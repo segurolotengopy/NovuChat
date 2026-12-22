@@ -43,7 +43,7 @@ const base = { hostsFoto: 'fotos.ejemplo.test', tratamiento: 'tu' };
 // Compuerta «solo números de prueba» (botón de Andres, 19/12/2026): el pase con recepción por una gestión del modelo solo corre para un teléfono de la lista; `ctx` habla desde 591 7000 0001.
 const basePrueba = { ...base, telefonosDePrueba: ['591', '7000', '0001'].join('') };
 const catalogo = (items: unknown[] = [item(), item({ id: 'p2', nombre: 'Pieza dos', precio: 50, precioCentavos: 5000 })]) => b('vxCatalogo')(http(items), AHORA, base, 'BO');
-const COBRO_REAL = { modo: 'real', mediaId: 'MEDIOQR12345', pendiente: false, monto: null, pedidoRef: '', enRevision: false, vencidoHaceMin: null };
+const COBRO_REAL = { modo: 'real', qrUrl: 'https://qr.ejemplo.com/qr.png', pendiente: false, monto: null, pedidoRef: '', enRevision: false, vencidoHaceMin: null };
 // 01/12/2026 (decisión de Andres): el envío y el recojo piden también el celular.
 const ENTREGA = { modo: 'envío', departamento: 'dep:cb', ciudad: 'Cochabamba', aclaracion: '', nombre: 'Ana Pérez', documento: '1234567', celular: '71234567' };
 const gemini = (j: unknown) => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(j) }] } }] });
@@ -145,13 +145,13 @@ describe('la decisión de la venta: el modelo conversa, el código calcula', () 
     const sinConfirmar = b('vxResolver')(ctx({ ficha: base2 }));
     expect(sinConfirmar.tipo).toBe('modelo');
     const pago = b('vxResolver')(ctx({ ficha: base2, plan: { tipo: 'modelo', textoCliente: 'quiero pagar' } }));
-    expect(pago).toMatchObject({ tipo: 'qr', total: 24000, mediaId: 'MEDIOQR12345' });
+    expect(pago).toMatchObject({ tipo: 'qr', total: 24000, qrUrl: 'https://qr.ejemplo.com/qr.png' });
     expect(pago.monto).toBe(240);
     const sinEntrega = b('vxResolver')(ctx({ ficha: { carrito: base2.carrito }, plan: { tipo: 'modelo', textoCliente: 'quiero pagar' } }));
     expect(sinEntrega.tipo).toBe('modelo');
   });
   it('sin QR de cobro real el pedido se anota y lo coordina recepción, sin comprobante aún', () => {
-    const r = b('vxResolver')(ctx({ ficha: { carrito: [{ id: 'p1', cantidad: 1, detalle: '' }], entrega: ENTREGA }, plan: { tipo: 'modelo', textoCliente: 'quiero pagar' }, modeloResp: gemini({ texto: 'Con gusto.', lineas: [{ id: 'p1', cantidad: 1 }] }), cobro: { ...COBRO_REAL, modo: 'ninguno', mediaId: '' } }));
+    const r = b('vxResolver')(ctx({ ficha: { carrito: [{ id: 'p1', cantidad: 1, detalle: '' }], entrega: ENTREGA }, plan: { tipo: 'modelo', textoCliente: 'quiero pagar' }, modeloResp: gemini({ texto: 'Con gusto.', lineas: [{ id: 'p1', cantidad: 1 }] }), cobro: { ...COBRO_REAL, modo: 'ninguno', qrUrl: '' } }));
     expect(r.tipo).toBe('pedido_sin_cobro');
     expect(r.aviso.cotejo).toBe('sin comprobante aún');
   });
@@ -499,7 +499,7 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
   it('con el pedido LISTO, un «quiereHablar» del modelo no lo desvía: se anota el pedido; sin el pedido listo, sí pasa con una persona', () => {
     const modos = ['recojo en tienda', 'envío'];
     const envio = { modo: 'envío', nombre: 'Ana Rojas', documento: '1234567', celular: '71234567', departamento: 'dep:or', ciudad: 'Oruro' };
-    const R = (entrega: Record<string, string>, plan = pagar) => b('vxResolver')(ctx({ modos, cobro: { ...COBRO_REAL, modo: 'ninguno', mediaId: '' }, ficha: { carrito: carro, entrega }, plan, modeloResp: gemini({ texto: 'El envío lo cotiza la tienda.', lineas: [{ id: 'p1', cantidad: 1 }], entrega: {}, quiereHablar: true }) }));
+    const R = (entrega: Record<string, string>, plan = pagar) => b('vxResolver')(ctx({ modos, cobro: { ...COBRO_REAL, modo: 'ninguno', qrUrl: '' }, ficha: { carrito: carro, entrega }, plan, modeloResp: gemini({ texto: 'El envío lo cotiza la tienda.', lineas: [{ id: 'p1', cantidad: 1 }], entrega: {}, quiereHablar: true }) }));
     expect(R(envio).tipo).toBe('pedido_sin_cobro');
     // B2 (24/11): el modo que SOLO propuso el modelo no cuenta como «reconocido por el código»: sin el pedido listo, el quiereHablar sigue derivando.
     expect(R({ ...envio, documento: '' }).tipo).toBe('derivar');
@@ -768,7 +768,7 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
       });
     });
     it('el resolvedor: «sí, confirmo, quiero pagar» anota el pedido; un nombre capturado NO ignora un quiereHablar (deriva y GUARDA lo capturado); con un modelo sano completa el pedido', () => {
-      const sinEntrega = (textoCliente: string, ficha: Record<string, unknown>, nueva: Record<string, unknown> = {}, quiereHablar = false) => b('vxResolver')(ctx({ modos, cobro: { ...COBRO_REAL, modo: 'ninguno', mediaId: '' }, ficha, plan: { tipo: 'modelo', textoCliente }, modeloResp: gemini({ texto: 'Con gusto.', lineas: [{ id: 'p1', cantidad: 1 }], entrega: nueva, quiereHablar }) }));
+      const sinEntrega = (textoCliente: string, ficha: Record<string, unknown>, nueva: Record<string, unknown> = {}, quiereHablar = false) => b('vxResolver')(ctx({ modos, cobro: { ...COBRO_REAL, modo: 'ninguno', qrUrl: '' }, ficha, plan: { tipo: 'modelo', textoCliente }, modeloResp: gemini({ texto: 'Con gusto.', lineas: [{ id: 'p1', cantidad: 1 }], entrega: nueva, quiereHablar }) }));
       const pidioElNombre = ['nombre'];   // el estado `pide` de la ficha (séptima ronda): lo escribió el código al preguntar
       const t1 = sinEntrega('Lo recojo en tienda', { carrito: carro });
       expect(t1.entrega.modo).toBe('recojo en tienda');
@@ -791,7 +791,7 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
       expect(t3.tipo).toBe('pedido_sin_cobro');
     });
     it('el último paso del ENVÍO dicho en una frase completa el pedido: nombre (del modelo) y CI (del código), aunque el modelo no repita lo demás', () => {
-      const ok = b('vxResolver')(ctx({ modos, cobro: { ...COBRO_REAL, modo: 'ninguno', mediaId: '' }, ficha: { carrito: carro, entrega: { modo: 'envío', departamento: 'dep:sc', ciudad: 'Santa Cruz', celular: '71234567' }, pide: ['nombre', 'documento'] }, plan: { tipo: 'modelo', textoCliente: 'Mi nombre es Juan Pérez, mi CI es 4567890' }, modeloResp: gemini({ texto: 'Gracias.', lineas: [{ id: 'p1', cantidad: 1 }], entrega: { nombre: 'Juan Pérez' } }) }));
+      const ok = b('vxResolver')(ctx({ modos, cobro: { ...COBRO_REAL, modo: 'ninguno', qrUrl: '' }, ficha: { carrito: carro, entrega: { modo: 'envío', departamento: 'dep:sc', ciudad: 'Santa Cruz', celular: '71234567' }, pide: ['nombre', 'documento'] }, plan: { tipo: 'modelo', textoCliente: 'Mi nombre es Juan Pérez, mi CI es 4567890' }, modeloResp: gemini({ texto: 'Gracias.', lineas: [{ id: 'p1', cantidad: 1 }], entrega: { nombre: 'Juan Pérez' } }) }));
       expect(b('vxEntregaCompleta')(ok.entrega, 'BO')).toBe(true);
     });
     it('el resumen muestra los datos capturados (modo, nombre y, en el envío, departamento, ciudad, CI y aclaración); el esquema del modelo EXIGE los campos de `entrega`', () => {

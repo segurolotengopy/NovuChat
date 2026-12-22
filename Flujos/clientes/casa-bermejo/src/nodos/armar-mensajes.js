@@ -413,14 +413,14 @@ if (puerta.ruta === 'sigue') {
   } else if (tipoDePlan === 'qr') {
     // Nunca un QR sin monto del carrito, sin id de medio o sin un id de pedido válido: se pasa con recepción (sin decir que se avisó: aquí no hay aviso).
     const lineas = pedConNombres(d.lineas, c.vendibles);
-    if (!Number.isSafeInteger(d.total) || d.total <= 0 || d.monto !== d.total / 100 || !/^[A-Za-z0-9_-]{5,100}$/.test(String(d.mediaId || '')) || !/^[A-Za-z0-9]{3,40}$/.test(String(d.pedidoId || ''))) {
+    if (!Number.isSafeInteger(d.total) || d.total <= 0 || d.monto !== d.total / 100 || !cbUrlSegura(d.qrUrl) || !/^[A-Za-z0-9]{3,40}$/.test(String(d.pedidoId || ''))) {
       tipoDePlan = 'derivar';
       msgs = [conRecepcion(conSaludo(vdIntro('monto_invalido') + ' ' + fg('escribeARecepcion')))];
     } else {
       const resumen = (d.desdeCatalogo === true ? fg('qrDelCatalogo') + '\n\n' : '') + (d.cambioDePedido ? (d.cancelarCobro === true ? fgT('qrActualizadoAnulado') + '\n\n' : fg('qrActualizado') + '\n\n') : '') + fg('qrResumen') + '\n\n' + vcResumen(lineas) + (notaDe(d) !== '' ? '\n\n' + notaDe(d) : '') + '\n\n' + fg('qrEntrega', { ENTREGA: String(vxEntregaTexto(d.entrega)) }) + (vxEsRetiro(vxEntregaDeFicha(d.entrega).modo) && uTienda.direccion !== '' ? ' ' + fg('qrRetiraEn', { DIRECCION: String(/[.!?]$/.test(uTienda.direccion) ? uTienda.direccion : uTienda.direccion + '.') }) : '') + ' ' + fg('qrTotalSinEntrega') + '\n\n' + fg('qrAbajo');
       const pie = vxSeguro(fg('qrPie', { MONTO: String(vcMonto(d.total)), PEDIDO: String(d.pedidoId) }), usted);
       const respaldo = fg('qrRespaldo');
-      const imagen = cmMensaje('cliente', Object.assign(cmBase('image'), { image: { id: d.mediaId, caption: pie } }), pie, respaldo, { tipoReporte: 'image' });
+      const imagen = cmMensaje('cliente', Object.assign(cmBase('image'), { image: { link: d.qrUrl, caption: pie } }), pie, respaldo, { tipoReporte: 'image' });
       // El evento que ABRE el cobro: `qr_enviado`, con `referencia` (el pedido) y `monto` (el del carrito, en bolivianos). Cobro real: regla 2 (15 minutos, 3 intentos).
       imagen.evento = 'qr_enviado'; imagen.reglaCobro = 2; imagen.referencia = String(d.pedidoId); imagen.monto = d.monto;
       // Para que el servidor cree el pedido `wa_<referencia>`: el catálogo es externo (NovuTienda) y el servidor no puede recalcularlo, así que viajan el precio y el nombre del CATÁLOGO, calculados aquí.

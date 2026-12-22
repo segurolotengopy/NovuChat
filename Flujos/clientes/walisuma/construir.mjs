@@ -35,7 +35,7 @@ export const FLUJO_PRUEBA = 'walisuma.prueba.json';
 // +1 el webhook «Carrito del catálogo» (módulo catalogo-web; tope 71 autorizado por Andres el 23/11/2026, «común, tope 71»): solo en la variante de producción.
 // +4 la RÁFAGA (pieza común `Flujos/src/core/rafaga/`: «¿Esperar ráfaga?», «Esperar ráfaga», «Consultar ráfaga» y «Agrupar ráfaga»): 71 → 75, autorizado por Andres el 25/11/2026 («Sí, +4 nodos por flujo»); docs/versiones-por-cliente.md.
 // +2 la llamada a Claude Haiku 5.5 (opción `modelo`, orden de Andres del 20/12/2026, igual que Casa Bermejo): «Preparar pedido» y «Conversar con el modelo (Anthropic)»: 76 → 78. docs/versiones-por-cliente.md.
-export const TOPE_DE_NODOS = 78; // +2 el indicador de escritura (21/11/2026, Andres); +1 «Comparar con fotos de referencia» (foto exacta, 07/12/2026)
+export const TOPE_DE_NODOS = 80; // +2 la vía «enlace» del guardado de la imagen saliente (QR por enlace, 22/12/2026, plan PR-2). // +2 el indicador de escritura (21/11/2026, Andres); +1 «Comparar con fotos de referencia» (foto exacta, 07/12/2026)
 /** La ráfaga: el ancla es «Puerta del turno» (tras ella solo quedan los medios y «Decidir turno»); el item sale de «Normalizar entrada», que emite `texto` (no `userInput`) y corre una vez por mensaje. */
 export const OPCIONES_DE_LA_RAFAGA = {
   ancla: { nodo: 'Puerta del turno', salida: 0, destino: '¿Bajar medio?' },

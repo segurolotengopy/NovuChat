@@ -97,8 +97,10 @@ describe('del pedido al QR', () => {
     expect(t.mensajes[0]?.cuerpo).toMatch(/Total: Bs 900/);
     expect(t.mensajes[0]?.cuerpo).toMatch(/no incluye el costo de entrega/);
     expect(t.mensajes[1]?.tipo).toBe('image');
-    expect((t.mensajes[1]?.payload['image'] as any).id).toBe(MEDIA_QR); // eslint-disable-line @typescript-eslint/no-explicit-any
-    expect(JSON.stringify(t.mensajes[1]?.payload)).not.toMatch(/"link"/);
+    // El QR sale por ENLACE (la imagen que sirve la consola), nunca por el id de medio `venta.mediaIdQr` (22/12/2026).
+    expect((t.mensajes[1]?.payload['image'] as any).link).toBe('https://qr.example.com/q.png'); // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect((t.mensajes[1]?.payload['image'] as any).id).toBeUndefined(); // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(JSON.stringify(t.mensajes[1]?.payload)).not.toContain(MEDIA_QR);
     const rep = t.llamadas.ingesta.find((x) => x['evento'] === 'qr_enviado');
     expect(rep).toMatchObject({ evento: 'qr_enviado', reglaCobro: 2, monto: 900 });
     expect(fichas(m)[ANA].qrHastaMs).toBeGreaterThan(m.ahora());

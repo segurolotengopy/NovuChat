@@ -88,7 +88,7 @@ function vxResolverCarrito(c) {   // el texto de `preciosCambiaron` (dato `texto
   const previa = Object.assign(vxEntregaDeFicha(f.entrega), { modo: '' });
   const entrega = vxMezclarEntrega(previa, { modo: e.modo }, c.modos);
   const completa = vxEntregaCompleta(entrega, c.mercado);
-  const cobroReal = c.mercado === 'BO' && c.cobro.modo === 'real' && c.cobro.mediaId !== '';
+  const cobroReal = c.mercado === 'BO' && c.cobro.modo === 'real' && c.cobro.qrUrl !== '';
   const x = { lineas: piezas.lineas, noEntraron: piezas.noEntraron, distintos: piezas.distintos, descartados: car.descartados, entregaCompleta: completa, cobroReal: cobroReal, mercadoCoincide: coincide };
   const decision = pcDecision(x);
   if (decision === 'derivar') return vxDerivar(c, 'carrito_sin_piezas');

@@ -56,7 +56,8 @@ describe('R13: el carrito con recojo produce el resumen y el QR REAL en el mismo
     expect(t.mensajes[0]!.cuerpo).toMatch(/Recibí (?:su|tu) pedido del catálogo/);
     expect(t.mensajes[0]!.cuerpo).toMatch(/Total: Bs 450/);
     expect(t.mensajes[1]!.tipo).toBe('image');
-    expect(((t.mensajes[1]!.payload['image']) as J)['id']).toBe(MEDIA_QR);
+    expect(((t.mensajes[1]!.payload['image']) as J)['link']).toBe('https://qr.example.com/q.png'); // por enlace, nunca por `venta.mediaIdQr` (22/12/2026)
+    expect(((t.mensajes[1]!.payload['image']) as J)['id']).toBeUndefined();
     expect(modelo0.n).toBe(0);
     expect(qrEnviado(t)).toMatchObject({ evento: 'qr_enviado', reglaCobro: 2, monto: 450 });
     expect(cuerpos(t)).not.toMatch(ACREDITADO);

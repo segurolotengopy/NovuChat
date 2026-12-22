@@ -258,12 +258,12 @@ describe('5. la tabla de diferencias declaradas solo puede achicarse', () => {
 });
 
 describe('6. la ráfaga (tramo 3b, 18/12/2026) se declara aparte: es la única diferencia estructural y se quita limpia', () => {
-  it('el flujo del disco lleva los 4 nodos de la ráfaga, sin hallazgos, y quitarla devuelve los 74 nodos (los 72 de la copia congelada más los 2 de Claude Haiku 5.5, sección HAIKU)', () => {
+  it('el flujo del disco lleva los 4 nodos de la ráfaga, sin hallazgos, y quitarla devuelve los 76 nodos (los 72 de la copia congelada más los 2 de Claude Haiku 5.5, sección HAIKU, y los 2 de la vía «enlace» del QR, 22/12/2026)', () => {
     const nombres = PRODUCCION.nodes.map((n) => n.name);
     for (const n of NODOS_DE_LA_RAFAGA as string[]) expect(nombres, n).toContain(n);
     // Con las mismas opciones con que lo arma `construir.mjs` (sin ellas la pieza común no termina: anotado para el revisor).
     expect(hallazgosDeLaRafaga(PRODUCCION, { exigir: true, campos: OPCIONES_DE_LA_RAFAGA.campos, fuente: OPCIONES_DE_LA_RAFAGA.fuente, consumidor: OPCIONES_DE_LA_RAFAGA.consumidor })).toEqual([]);
-    expect(sinRafaga(PRODUCCION).nodes).toHaveLength(74);
-    expect(PRODUCCION.nodes).toHaveLength(79);   // + «Traer catálogo del otro mercado» (19/12/2026), que `sinRafaga` también deshace
+    expect(sinRafaga(PRODUCCION).nodes).toHaveLength(76);
+    expect(PRODUCCION.nodes).toHaveLength(81);   // + «Traer catálogo del otro mercado» (19/12/2026), que `sinRafaga` también deshace
   });
 });
