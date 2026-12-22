@@ -817,6 +817,19 @@ describe('E9. UN solo reseteo para todos los flujos (09/11/2026)', () => {
     expect(m.esFlujoDelTenant('Flujo ajeno (casa-bermejo)', 'casa-bermejo')).toBe(false);
     expect(m.esFlujoDelTenant(undefined, 'qtaco')).toBe(false);
   });
+  it('ceami-demo se resuelve por su nombre fijo exacto; los nombres parecidos no, y dos coincidencias no son «exactamente una»', () => {
+    const exacto = 'CEAMI Calacoto (demostración de NovuChat)';
+    expect(m.FLUJO_DE_TENANT['ceami-demo']).toBe(exacto);
+    expect(m.analizarArgumentos(['--proyecto', PROY, '--tenant', 'ceami-demo', '--tel', TEL], ENV).ok).toBe(true);
+    expect(m.esFlujoDelTenant(exacto, 'ceami-demo')).toBe(true);
+    for (const n of ['CEAMI Calacoto (otra cosa)', `X ${exacto}`, `${exacto} `, 'NovuChat — CEAMI (ceami-demo)', 'ceami calacoto (demostración de novuchat)']) {
+      expect(m.esFlujoDelTenant(n, 'ceami-demo'), n).toBe(false);
+    }
+    // El nombre fijo es solo de ese tenant.
+    expect(m.esFlujoDelTenant(exacto, 'walisuma')).toBe(false);
+    // Dos flujos con el nombre exacto: el paso de n8n exige `hallados.length === 1`, así que no se resuelve ninguno.
+    expect([{ name: exacto }, { name: exacto }].filter((w) => m.esFlujoDelTenant(w.name, 'ceami-demo')).length).not.toBe(1);
+  });
   it('NEGADO: sin ficha, dada de baja o sin flujo, no hay reseteo', () => {
     expect(m.fichaConFlujo(undefined)).toBe(false);
     expect(m.fichaConFlujo({ estado: 'dado_de_baja', flujos: ['venta'] })).toBe(false);

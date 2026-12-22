@@ -100,9 +100,13 @@ fi
 valor_env() { grep -E "^$1=" "$ENV_N8N" 2>/dev/null | head -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//"; }
 N8N_BASE_URL="$(valor_env N8N_BASE_URL)"; N8N_API_KEY="$(valor_env N8N_API_KEY)"
 export N8N_BASE_URL N8N_API_KEY
-# La lista cerrada de flujos que el reseteo puede reescribir: SOLO flujos de NovuChat (nombre que empieza por «NovuChat»). El .mjs elige UNO por el nombre del comercio
+# La lista cerrada de flujos que el reseteo puede reescribir: flujos de NovuChat (nombre que empieza por «NovuChat») y los NOMBRES FIJOS EXACTOS de la tabla
+# `FLUJO_DE_TENANT` del .mjs (que se imprime desde allí: no se duplica a mano). Nunca un comodín. El .mjs elige UNO por el nombre del comercio
 # («(<comercio>)» o el nombre fijo de su tabla) y exige que esté en esta lista. Los ids no se imprimen.
 if [ -n "$N8N_BASE_URL" ]; then
+  NOMBRES_FIJOS="$( cd admin && "$NODO" --input-type=module -e "import('./scripts/plataforma/resetear-telefono-prueba.mjs').then((m) => console.log(JSON.stringify(Object.values(m.FLUJO_DE_TENANT))))" )" \
+    || { echo "✗ No pude leer la tabla de nombres fijos de flujos" >&2; exit 3; }
+  export NOMBRES_FIJOS
   # H2 (revisión de #1141): ni el host ni la clave van en la línea de comandos de ningún programa (ps, registros de procesos): la consulta la hace python con ambos por el ENTORNO de ese proceso.
   N8N_WORKFLOWS_PERMITIDOS="$(N8N_BASE_URL="$N8N_BASE_URL" N8N_API_KEY="$N8N_API_KEY" python3 -I -c '
 import json, os, urllib.request
@@ -113,7 +117,8 @@ try:
     d = json.load(urllib.request.urlopen(req, timeout=150)).get("data", [])
 except Exception:
     d = []
-print(",".join(w["id"] for w in d if str(w.get("name", "")).startswith("NovuChat")))' || true)"
+fijos = set(json.loads(os.environ.get("NOMBRES_FIJOS") or "[]"))
+print(",".join(w["id"] for w in d if str(w.get("name", "")).startswith("NovuChat") or w.get("name") in fijos))' || true)"
   export N8N_WORKFLOWS_PERMITIDOS
   echo "• flujos de NovuChat en la lista cerrada: $(printf '%s' "$N8N_WORKFLOWS_PERMITIDOS" | tr ',' '\n' | grep -c .)"
 fi

@@ -43,9 +43,11 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 21/12/2026: re-fijadas SOLO por la ronda 2 del PR #1395: el filtro común de promesas (tercera persona y contacto) y, en el módulo de venta, el rescate que sigue el pedido; Walisuma además existencias en positivo y cantidades en palabras por dato.
   // 21/12/2026: re-fijadas al unir main (ronda 2 del PR #1395) con las correcciones del cierre.
   // 21/12/2026: re-fijadas por la revisión del PR #1400 (en el cierre no sale lo que el modelo diga del envío ni un plazo; más formas de preguntar por la garantía; sin cambio de nodos ni de mensajes por conversación).
+  // 21/12/2026: re-fijadas por la tanda 5 de Walisuma, D9 = A (botón de Andres del 21/12/2026): Casa Bermejo incluye la pieza común `promesa-diferida.js` y, con la compuerta apagada, una promesa diferida del modelo pasa a la encargada con botón y aviso (`externo-modelo.js`, una línea).
   // 21/12/2026, noche: re-fijadas por la tanda aparte (rango de precios de otra familia, una sola pregunta en envíos, sin segundo saludo del modelo, «equipo» como aparato, red del envío en el cierre y en el pase; sin cambio de nodos ni de mensajes por conversación).
-  'casa-bermejo.json': 'f6a29795-edad3886-11f4b568-99d2a675-db465f5d-761c19a0-e53869a0-e4a111a4'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': 'c1da4b74-5a67c218-c276e922-fda2e59e-16a3a16b-0df8113f-c0eee9f1-fe71300a'.replace(/-/g, ''),
+  // 21/12/2026, noche: re-fijadas al unir main (tanda 5 de Walisuma, PR #1405) con la tanda aparte.
+  'casa-bermejo.json': 'b0a61d3e-33b44b65-cd37012b-ee71bf22-b2b7f02f-27a7ef03-6b03db2b-087f47ff'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '6cf64873-26c716a2-6196abdc-da7277f0-72b98c31-7b7585f3-f74e3bbf-03f08d24'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

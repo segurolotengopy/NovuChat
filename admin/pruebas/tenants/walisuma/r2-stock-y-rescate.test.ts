@@ -81,10 +81,13 @@ describe('1. «¿Cuántas quedan?» se responde en positivo, con el precio vivo 
 describe('2. Las cantidades de existencias en palabras se rechazan por código', () => {
   const FRASES = ['Tenemos dos.', 'Quedan tres unidades.', 'Hay cinco piezas disponibles.', 'Solo queda una.', 'Contamos con cuatro unidades.', 'Nos quedan solo dos de esa.', 'Tenemos una única unidad.', 'Quedan 3 unidades.'];
   for (const f of FRASES) {
-    it(`«${f}» no sale: cae en el texto fijo`, () => {
+    // Tanda 5 (21/12/2026): una cantidad de existencias del modelo ya no cae en el genérico «Cuéntenos un poco más…»: el código responde él mismo, en positivo, con la pieza y su precio vivo y el pase a la encargada
+    // (`vdHablaDeExistencias` fuerza `vdRespuestaExistencias`); lo que se prueba sigue siendo que la cifra no sale. El genérico lo prueban los casos de la sección 3 con otro texto rechazado.
+    it(`«${f}» no sale: responde el código, sin la cifra`, () => {
       const t = hablar(crear({ modeloDice: modelo(f) }), ANA, mTexto('Cuéntame de la billetera de cuero'));
       expect(cuerpo(t), f).not.toMatch(/dos|tres|cinco|cuatro|una única|quedan 3|queda una/i);
-      expect(cuerpo(t), f).toMatch(GENERICO);
+      expect(cuerpo(t), f).toMatch(/Billetera de cuero figura en nuestro catálogo a Bs 450/);
+      expect(t.avisos, f).toHaveLength(1);
     });
     it(`NEGADO (comportamiento viejo): sin el dato, «${f}» sale tal cual`, () => {
       if (/\d|nos quedan/i.test(f)) return; // las de dígitos y «nos quedan» las cubre además la lista de frases prohibidas de cada comercio
@@ -101,13 +104,33 @@ describe('2. Las cantidades de existencias en palabras se rechazan por código',
 });
 
 describe('3. El rescate genérico no pisa una compra', () => {
-  const RECHAZADO = 'Tenemos dos unidades, se lo anoto.'; // el filtro de cantidades lo rechaza
+  // Tanda 5: el texto con una cantidad de existencias ya no cae en el genérico (lo responde el código, ver la sección 2), así que el texto rechazado de esta sección es uno que rechaza OTRA regla del filtro: un monto que no es del catálogo.
+  const RECHAZADO = 'Le sale a Bs 123, se lo anoto.';
   it('«Quiero 1 …» con el texto rechazado y sin entrega: pide los datos que faltan y muestra el resumen; no sale el genérico', () => {
     const t = hablar(crear({ modeloDice: modelo(RECHAZADO, { lineas: [{ id: BIL, cantidad: 1 }] }) }), ANA, mTexto('Quiero 1 billetera de cuero'));
     expect(cuerpo(t)).not.toMatch(GENERICO);
     expect(cuerpo(t)).toMatch(/Para completar su pedido necesitamos:/);
     expect(cuerpo(t)).toMatch(/Billetera de cuero/);
     expect(t.mensajes).toHaveLength(1);
+  });
+  it('«Quiero 1 …» con una frase de existencias del modelo: el pedido sigue con lo que falta (paraCompletar), sin cifra y sin pisarlo', () => {
+    const t = hablar(crear({ modeloDice: modelo('Tenemos dos en tienda.', { lineas: [{ id: BIL, cantidad: 1 }] }) }), ANA, mTexto('Quiero 1 billetera de cuero'));
+    expect(t.mensajes).toHaveLength(1);
+    expect(cuerpo(t)).toMatch(/Para completar su pedido necesitamos:/);
+    expect(cuerpo(t)).not.toMatch(/Tenemos dos|figura en nuestro catálogo/);
+    expect(cuerpo(t)).not.toMatch(GENERICO);
+  });
+  it('NEGADO: la misma frase SIN pedido en el turno sí la responde el código (pieza, precio y aviso)', () => {
+    const t = hablar(crear({ modeloDice: modelo('Tenemos dos en tienda.') }), ANA, mTexto('Cuéntame de la billetera de cuero'));
+    expect(cuerpo(t)).toMatch(/Billetera de cuero figura en nuestro catálogo a Bs 450/);
+    expect(t.avisos).toHaveLength(1);
+  });
+  it('un precio o una descripción con «disponible» del modelo NO se toma por existencias: sale tal cual', () => {
+    const f = 'La Billetera de cuero cuesta Bs 450 y está disponible en arena y gris.';
+    const t = hablar(crear({ modeloDice: modelo(f) }), ANA, mTexto('Cuéntame de la billetera de cuero'));
+    expect(cuerpo(t)).toContain(f.replace(/\.$/, ''));
+    expect(cuerpo(t)).not.toMatch(/figura en nuestro catálogo/);
+    expect(t.avisos).toHaveLength(0);
   });
   it('«Quiero 2 …»: el resumen lleva las 2 unidades', () => {
     const t = hablar(crear({ modeloDice: modelo(RECHAZADO, { lineas: [{ id: BIL, cantidad: 2 }] }) }), ANA, mTexto('Quiero 2 billeteras de cuero'));

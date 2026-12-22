@@ -130,7 +130,8 @@ describe('7a · 4 · el dato `redaccion` se valida y falla en voz alta', () => {
   const con = (r: unknown): Record<string, string> => baseCon((d) => { d['redaccion'] = r; });
   const BUENO = { maximo: 700, maxOraciones: 4, piezasQueParecenPago: ['billetera'] };
   it('el dato de Walisuma es 700 caracteres, 4 oraciones y la palabra «billetera»', () => {
-    expect(DATOS['redaccion']).toEqual({ ...BUENO, negacionesFueraDeCatalogo: expect.any(Array), negativaSinRespaldo: { respaldos: [], formasAdicionales: ['\\bno disponemos\\b'] }, piezaNegada: true, sinCantidadesEnPalabras: true, existencias: { consulta: expect.any(Array), conPieza: expect.any(String), sinPieza: expect.any(String) } });
+    expect(DATOS['redaccion']).toEqual({ ...BUENO, negacionesFueraDeCatalogo: expect.any(Array), // 21/12/2026, tanda 5 (botones de Andres del 21/12/2026): `temasAdicionales` (regateo en positivo) y `promesaAPase` (pase real).
+    negativaSinRespaldo: { respaldos: [], formasAdicionales: ['\\bno disponemos\\b'], temasAdicionales: ['\\bprecios?\\b', '\\bdescuentos?\\b', '\\brebaj\\w*', '\\bregate\\w*'] }, promesaAPase: true, piezaNegada: true, sinCantidadesEnPalabras: true, existencias: { consulta: expect.any(Array), conPieza: expect.any(String), sinPieza: expect.any(String) } });
     const r = leer(baseCon());
     expect([r.maximo, r.maxOraciones]).toEqual([700, 4]);
     expect(r.piezas).not.toBeNull();
