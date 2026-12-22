@@ -343,9 +343,9 @@ function DetalleCobro({ cobro, tenantId, soyAdmin, cerrar }: {
     ? (cobro.cotejo.diferencias as unknown[]).filter((d): d is string => typeof d === 'string')
     : [];
   return (
-    <div className="dialog-backdrop" onClick={cerrar}>
-      <div className="dialog dialog-ancho" role="dialog" aria-modal="true" aria-label="Detalle del cobro"
-           onClick={(e) => e.stopPropagation()}>
+    <div className="dialog-backdrop" role="presentation"
+         onClick={(e) => { if (e.target === e.currentTarget) cerrar(); }}>
+      <div className="dialog dialog-ancho" role="dialog" aria-modal="true" aria-label="Detalle del cobro">
         <h3 className="dialog-title">
           Cobro del {cobro.ocurridoEn?.toDate?.().toLocaleString('es-BO') ?? '—'}
         </h3>
