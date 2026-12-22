@@ -75,14 +75,17 @@ describe('3 · cero mensajes por conversación agregados o quitados', () => {
   it('cada turno de cada guion envía los mismos mensajes al cliente y los mismos avisos al comercio', () => {
     for (const [i, g] of AHORA.entries()) {
       const a = ANTES[i]!;
-      expect(g.turnos.map((t) => [t.mensajes.length, t.avisos.length]), g.guion).toEqual(a.turnos.map((t) => [t.mensajes.length, t.avisos.length]));
+      // 21/12/2026, tanda 5 (botones de Andres del 21/12/2026): `fallas`, turnos 3 y 4 (índices 2 y 3), el modelo promete («Te aviso luego…», «Un asesor se comunicará contigo») y sale el pase real: el MISMO mensaje al cliente (con botón) y UN aviso más al comercio. Declarado en `TANDA5` de `paridad.ts`.
+      const avisoDeLaTanda5 = (guion: string, turno: number): number => (guion === 'fallas' && (turno === 2 || turno === 3) ? 1 : 0);
+      expect(g.turnos.map((t) => [t.mensajes.length, t.avisos.length]), g.guion).toEqual(a.turnos.map((t, n) => [t.mensajes.length, t.avisos.length + avisoDeLaTanda5(g.guion, n)]));
     }
   });
 });
 
 describe('4 · P1: el comprobante que no coincide sigue IGUAL que hoy', () => {
   it('los planes de cada turno de cada guion son los mismos (pedir otro, y la encargada al tercer intento)', () => {
-    for (const [i, g] of AHORA.entries()) expect(g.planes, g.guion).toEqual(ANTES[i]!.planes);
+    // 21/12/2026, tanda 5 (botones de Andres del 21/12/2026): `fallas`, turnos 3 y 4 (índices 2 y 3): la promesa del modelo pasa a `derivar` (pase real con botón y aviso) en vez de `modelo`. Declarado en `TANDA5` de `paridad.ts`.
+    for (const [i, g] of AHORA.entries()) expect(g.planes, g.guion).toEqual(g.guion === 'fallas' ? ANTES[i]!.planes.map((p, n) => (n === 2 || n === 3 ? 'derivar' : p)) : ANTES[i]!.planes);
     const g = AHORA.find((x) => x.guion === 'comprobante-por-corregir')!;
     expect(g.planes.filter((p) => p === 'comprobante_pedir').length).toBeGreaterThanOrEqual(2);
     expect(g.planes).toContain('derivar');

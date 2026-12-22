@@ -201,7 +201,25 @@ const RESCATE_SIGUE_EL_PEDIDO: [string, number | 'final', string[]][] = [
   ['textos-del-pedido', 28, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
   ['textos-del-pedido', 'final', ['estado.sd.walisuma.59100000084.hist[1].t', 'estado.sd.walisuma.59100000084.hist[3].t', 'estado.sd.walisuma.59100000085.hist[1].t', 'estado.sd.walisuma.59100000085.hist[3].t', 'estado.sd.walisuma.59100000086.hist[1].t', 'estado.sd.walisuma.59100000087.hist[1].t', 'estado.sd.walisuma.59100000088.hist[1].t', 'estado.sd.walisuma.59100000089.hist[1].t', 'estado.sd.walisuma.59100000095.hist[1].t', 'estado.sd.walisuma.59100000098.hist[1].t']],
 ];
+/**
+ * TANDA 5 (21/12/2026): la promesa de acción futura del modelo («Te aviso luego…», «Un asesor se comunicará contigo») se convierte en PASE REAL: el texto del modelo se quita y sale la frase `consultaSinDato` con el botón para escribirle a la
+ * encargada, más el aviso `consulta_sin_dato` al comercio (pieza común `promesa-diferida.js`, dato `redaccion.promesaAPase`). Antes el rescate genérico respondía «Cuéntenos un poco más…» en texto plano y sin aviso. Sigue siendo UN solo mensaje al cliente
+ * (0 mensajes agregados); el comercio recibe un aviso más, aceptado. Los guiones muestran la causa en `fallas` (turnos 3 y 4, con el modelo simulado que promete). En el final, la ficha guarda `avisoConsultaMs` y la charla ya no recuerda el rescate genérico.
+ */
+const TANDA5_AUTORIZADO = 'Andres, por botón, 21/12/2026 («Aceptar con límites»: pase real y existencias solo del dato; texto de «Ya pagué»)';
+const TANDA5_PASE = (guion: string, turno: number): DiferenciaDeclarada[] => ['avisos[0]', 'ingesta[1].cuerpo', 'llamadas[6]', 'llamadas[7]', 'llamadas[8]', 'mensajes[0]'].map((campo) => ({
+  guion, turno, campo,
+  porque: 'Tanda 5: el modelo promete una acción futura de la encargada; el código la quita y responde con la frase `consultaSinDato` + botón de la encargada + aviso `consulta_sin_dato` (un solo mensaje al cliente), en vez del rescate genérico «Cuéntenos un poco más…»',
+  autorizadoPor: TANDA5_AUTORIZADO,
+}));
+const TANDA5_FINAL = (guion: string, telefonos: number[]): DiferenciaDeclarada[] => telefonos.flatMap((n) => [`estado.sd.walisuma.591000000${n}.avisoConsultaMs`, `estado.sd.walisuma.591000000${n}.hist[1]`]).map((campo) => ({
+  guion, turno: 'final' as const, campo,
+  porque: 'Tanda 5: el pase real deja `avisoConsultaMs` (límite de un aviso cada 30 minutos) y la memoria de la charla ya no guarda el rescate genérico «Cuéntenos un poco más…» que antes salía en su lugar',
+  autorizadoPor: TANDA5_AUTORIZADO,
+}));
+export const TANDA5: DiferenciaDeclarada[] = [...TANDA5_PASE('fallas', 3), ...TANDA5_PASE('fallas', 4), ...TANDA5_FINAL('fallas', [81, 82])];
 export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
+  ...TANDA5,
   ...RESCATE_SIGUE_EL_PEDIDO.flatMap(([guion, turno, campos]) => campos.map((campo) => ({
     guion, turno, campo,
     porque: 'el rescate del texto rechazado del modelo sigue el pedido (qué falta o «Este es el resumen de su pedido:») en vez del genérico «Cuéntenos un poco más…» cuando el pedido cambió en el turno; después, la memoria de la charla recuerda ese texto',

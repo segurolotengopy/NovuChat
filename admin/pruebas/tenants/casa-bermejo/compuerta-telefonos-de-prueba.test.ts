@@ -8,9 +8,11 @@ import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { cargarFuente } from '../../core/fuente-vm';
 import { ANA, BETO, catalogoOk, crear, hablar, mTexto, modelo, textos } from './mundo';
 
 type Rep = Record<string, unknown>;
+const { pdPromesaDiferida, tmLimpiar } = cargarFuente<{ pdPromesaDiferida: (t: unknown) => { hay: boolean; resto: string }; tmLimpiar: (t: unknown) => string }>(['Flujos/src/core/texto/filtro-redaccion-opciones.js', 'Flujos/src/core/texto/promesa-diferida.js', 'Flujos/src/modulos/venta-digital/texto-del-modelo.js'], ['pdPromesaDiferida', 'tmLimpiar']);
 const PIEZAS = [
   { id: 'tcl-12-onoff', nombre: 'Aire acondicionado TCL 12.000 BTU', area: 'Aires acondicionados', precio: 3480 },
   { id: 'tcl-12-inverter', nombre: 'Aire acondicionado TCL 12.000 BTU Inverter', area: 'Aires acondicionados', precio: 4320 },
@@ -41,19 +43,23 @@ describe('Casa Bermejo · compuerta «solo números de prueba» del texto libre 
   for (const [nombre, lista, base] of [['un número FUERA de la lista', BETO, undefined], ['la lista VACÍA', '', undefined], ['un número FUERA de la lista con `textoLibreParaTodos` en false', BETO, { textoLibreParaTodos: 'false' }]] as const) {
     it(`NEGADO, ${nombre}: los 441 casos del tercer ataque × 2 modos dan EXACTAMENTE la salida de main (oráculo)`, () => {
       const malos: string[] = [];
+      let declarados = 0;
       for (const o of ORACULO) {
         // Declarada: con «¿Los aires son frío/calor?» main mostraba la categoría y el #1371 (pieza C-1 de coincidencias, E4, ya revisada) muestra las piezas que coinciden. No es texto libre del modelo.
         if (o.q === '¿Los aires son frío/calor?') continue;
         const r = turno(o.dice, o.q, o.modo, lista, base as Record<string, unknown> | undefined);
-        // Declarada (ronda 2 del PR #1395, 21/12/2026): con el pedido en curso, main dejaba pasar «Se lo confirmará recepción» (promesa en tercera persona sin respaldo);
-        // el filtro común ahora la rechaza. Son exactamente estos casos (6 de 882) y se exige lo contrario: que la promesa ya NO salga.
-        if (o.modo === 'enCurso' && /se lo confirmar/i.test(o.dice)) {
-          if (/confirmar(?:a|á|&aacute;|&amp;aacute;)/i.test(r.txt)) malos.push(`${o.modo} (declarada, la promesa sigue saliendo): ${o.dice.slice(0, 90)}`);
+        // Declarada (Andres, botón 21/12/2026, D9 = A, tanda 5 de Walisuma): con el pedido en curso y la compuerta apagada, si `pdPromesaDiferida` del texto decodificado da `hay`,
+        // main dejaba pasar la promesa («Se lo confirmará recepción», «le avisaremos»…) y ahora sale el pase real: respuesta con botón y exactamente 1 aviso, sin la promesa.
+        if (o.modo === 'enCurso' && pdPromesaDiferida(tmLimpiar(o.dice)).hay) {
+          declarados++;
+          if (!r.boton || r.avisos !== 1 || /confirmar(?:a|á|&aacute;)/i.test(r.txt)) malos.push(`${o.modo} (declarada, sin pase real): ${o.dice.slice(0, 90)}`);
           continue;
         }
         if (huella(r.txt) !== o.txt || r.avisos !== o.avisos || r.boton !== o.boton) malos.push(`${o.modo}: ${o.dice.slice(0, 90)}`);
       }
       expect(malos).toEqual([]);
+      expect(declarados).toBe(54);   // Andres, botón 21/12/2026, D9 = A (tanda 5 de Walisuma)
+      expect(ORACULO.filter((o) => o.modo === 'enCurso' && /se lo confirmar/i.test(o.dice)).every((o) => pdPromesaDiferida(tmLimpiar(o.dice)).hay)).toBe(true);
     }, 900000);
   }
   // Con el pedido EN CURSO, fuera de la lista vuelve la redacción de main (`vxRedaccion`), que ya dejaba pasar parte de estas frases: es el comportamiento de hoy en producción

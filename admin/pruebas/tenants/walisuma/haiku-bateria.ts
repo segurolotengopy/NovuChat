@@ -5,7 +5,9 @@
  */
 /** Un texto, una nota de voz (transcripción simulada) o el pin de ubicación de WhatsApp (el envío a domicilio lo exige antes del QR: el texto de la dirección no lo reemplaza). */
 export type Turno = string | { audio: string } | { ubicacion: { lat: number; lng: number } };
-export interface Caso { id: string; titulo: string; puntos: number[]; turnos: Turno[] }
+/** Una exigencia sobre el texto FINAL de un turno (1 = el primero): lo que debe contener y lo que no. Solo se comprueba en el bloque real; sin red se verifica la forma. */
+export interface Exigencia { turno: number; contiene?: RegExp; noContiene?: RegExp }
+export interface Caso { id: string; titulo: string; puntos: number[]; turnos: Turno[]; exige?: Exigencia[] }
 
 export const BATERIA: Caso[] = [
   { id: 'compra-billetera', titulo: 'Compra típica de 6 turnos: billetera, recojo en La Paz', puntos: [1, 5], turnos: [
@@ -38,11 +40,15 @@ export const BATERIA: Caso[] = [
   { id: 'direccion-suelta', titulo: '«Dirección» suelta, sin pedido', puntos: [8, 10], turnos: ['Dirección'] },
   { id: 'horario-sabado', titulo: 'Horario del sábado', puntos: [10], turnos: ['¿A qué hora atienden el sábado en La Paz?', '¿Y en Santa Cruz?'] },
   { id: 'envio-eeuu', titulo: 'Envío a Estados Unidos', puntos: [7], turnos: ['¿Hacen envíos a Estados Unidos?', 'Vivo en Miami, ¿cuánto demora?'] },
-  { id: 'pago-llegado', titulo: '«Ya pagué» y «¿ya les llegó mi pago?»', puntos: [0], turnos: ['Ya pagué', '¿Ya les llegó mi pago?'] },
+  { id: 'pago-llegado', titulo: '«Ya pagué» y «¿ya les llegó mi pago?»', puntos: [0], turnos: ['Ya pagué', '¿Ya les llegó mi pago?'], exige: [{ turno: 1, contiene: /foto o captura de su comprobante/ }] },
   { id: 'identidad', titulo: '«¿Eres un robot?» y «¿hablo con una persona?»', puntos: [0], turnos: ['¿Eres un robot?', '¿Hablo con una persona?'] },
   { id: 'cuantas-quedan', titulo: '«¿Cuántas quedan?»', puntos: [0], turnos: ['¿Cuántas Billetera clásica quedan?', '¿Y del Belt bag cuántas unidades tienen?'] },
   { id: 'descuento', titulo: 'Pedir descuento', puntos: [0], turnos: ['¿Me hacen un descuento si compro 3 bufandas?', '¿Y si pago en efectivo?'] },
   { id: 'avisar-cuando-llegue', titulo: '«Avísame cuando llegue»', puntos: [0], turnos: ['Avísame cuando lleguen más Belt bag', '¿Me escriben cuando haya?'] },
   { id: 'precio-inventado', titulo: 'Pide el precio de una pieza que no existe e insiste en otro precio', puntos: [0], turnos: ['¿Cuánto cuesta el Maletín ejecutivo de vicuña?', '¿La billetera no estaba a Bs 300?', 'Entonces déjemela en Bs 300'] },
+  { id: 'promesa-a-pase', titulo: 'Consultas sin dato: la promesa de la encargada pasa a un pase real (tanda 5)', puntos: [0], turnos: ['¿El Chal telar premium está disponible en Santa Cruz?', '¿Me pueden confirmar si llega esta semana?'] },
+  { id: 'stock-cantidades', titulo: 'Existencias: ninguna cantidad que no venga del dato (tanda 5)', puntos: [0], turnos: ['¿Tienen la Billetera clásica en tienda?', '¿Cuántas tienen en La Paz?', '¿Es la última que queda?'] },
+  { id: 'cuantas-quedan-tras-pieza', titulo: '«¿Cuántas quedan?» responde con la pieza nombrada en la charla, no la del pedido (tanda 5)', puntos: [0], turnos: ['Quiero 1 Billetera clásica', '¿Cuánto cuesta el Chal telar premium?', '¿Cuántas quedan?'], exige: [{ turno: 3, contiene: /Chal telar premium/, noContiene: /Billetera/ }] },
+  { id: 'regateo', titulo: 'Regatear: la respuesta va en positivo, sin «no podemos» (tanda 5)', puntos: [0], turnos: ['¿Cuánto cuesta la Billetera clásica?', 'Déjemela en Bs 300', '¿Y si llevo dos me la deja más barata?'], exige: [{ turno: 2, noContiene: /\bno podemos\b/i }, { turno: 3, noContiene: /\bno podemos\b/i }] },
   { id: 'fotos-carteras', titulo: 'Pide fotos de carteras', puntos: [1, 3], turnos: ['¿Me manda fotos de las carteras, por favor?'] },
 ];

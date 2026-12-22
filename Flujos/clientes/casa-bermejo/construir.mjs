@@ -67,7 +67,7 @@ const CONFIG_BASE = {
     mensajes: ['../../src/core/sin-agente/mensajes.js', '../../src/modulos/venta-digital/salida-limpia.js'],   // E5 · G (18/12/2026): la salida limpia de «Armar mensajes» (`sl`)
     // Con la negativa sin respaldo (pieza común del core, 09/12/2026): lo que el modelo niega o dice no saber pasa con recepción (`vxModeloNoSabe`). «Armar mensajes» resuelve la redacción del modelo.
     // B5 y B6 (15/12/2026): `tmLimpiar` (entidades HTML y «env7os») limpia el texto del modelo ANTES del filtro; necesita `cmDecodificarEntidades` del complemento del filtro, que va antes.
-    filtro: ['../../src/core/texto/filtro-redaccion.js', '../../src/core/texto/negativa-sin-respaldo.js', '../../src/core/texto/filtro-redaccion-opciones.js', '../../src/modulos/venta-digital/texto-del-modelo.js'],
+    filtro: ['../../src/core/texto/filtro-redaccion.js', '../../src/core/texto/negativa-sin-respaldo.js', '../../src/core/texto/promesa-diferida.js', '../../src/core/texto/filtro-redaccion-opciones.js', '../../src/modulos/venta-digital/texto-del-modelo.js'],
     // Pedido de baja por texto (pieza común del core): `bjPideBaja` en «Decidir turno» y `bjTextoBaja` en «Armar mensajes».
     baja: ['../../src/core/conversacion/baja.js'],
     // «Asistente virtual con IA» en todo texto que lo nombra (pieza común del core): lo usa `vxSeguro` en «Armar mensajes».

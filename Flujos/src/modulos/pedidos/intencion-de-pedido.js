@@ -10,6 +10,35 @@ function ipPreguntaPago(n) {
   if (/\d/.test(t) || /\b(no|comprobante|captura|capture|recibo|transferencia|transferi|deposito|deposite|ya pague|pague|pagado|qr|factura|nit)\b/.test(t)) return false;
   return /\b(tarjeta|tarjetas|efectivo|contra ?entrega|contraentrega|formas? de pago|metodos? de pago|medios? de pago|como (se |puedo |hago el )?(paga|pagar|pago)|aceptan .{0,20}(pago|tarjeta|efectivo))\b/.test(t);
 }
+// «Ya pagué», «ya les transferí», «¿ya les llegó mi pago?»: el cliente DICE que pagó (no pregunta cómo pagar ni pide anular). El código le pide la foto del comprobante; no afirma nada del pago.
+// Estrecha: nunca una negación («todavía no pagué»), un reembolso o anulación, ni un mensaje largo. La pregunta «¿ya les llegó mi pago?» cuenta como «dice que pagó» y por eso se prueba ANTES que la pregunta de formas de pago.
+function ipDiceQuePago(n) {
+  const t = String(n || '').trim();
+  if (t === '' || t.length > 200) return false;
+  if (/\b(?:anul\w*|devuelv\w*|devol\w*|reembols\w*|reintegr\w*)\b/.test(t)) return false;
+  if (/\b(?:no|aun no|todavia no|nunca)\s+(?:he\s+|hemos\s+|le\s+|les\s+)?(?:pag|transf|deposit|yape|cancel|abon)\w*/.test(t)) return false;
+  // Un problema, una duda o un pago parcial no son «ya pagué» a secas: van al modelo.
+  if (/\b(?:error|dos veces|mitad|equivoc\w*|mal|no me lleg\w*|no se si)\b/.test(t)) return false;
+  // Solo el pasado cuenta («pago» a secas es presente: «ya pago con QR» = «ahora pago»). Se quita cada expresión de pago y la cortesía: si queda contenido, el mensaje dice algo más y sigue al modelo.
+  const expresiones = [
+    /\bya\s+(?:le\s+|les\s+|lo\s+|la\s+)?(?:pague|pagamos|transferi|transferimos|deposite|depositamos|yapee|yapeamos|cancele|cancelamos|abone|abonamos)\b/g,
+    /\b(?:acabo|acabamos)\s+de\s+(?:pagar|transferir|depositar|yapear|cancelar|abonar)\b/g,
+    /\b(?:hice|hicimos|realice|realizamos|efectue)\s+(?:el|la|mi|un|una)\s+(?:pago|transferencia|deposito|yapeo)\b/g,
+    /^\s*(?:pague|pagado|transferido|depositado)\s*$/g,
+    /\b(?:les\s+|le\s+)?(?:llego|entro|cayo|recibieron|vieron)\s+(?:mi|el)\s+(?:pago|deposito|transferencia|yapeo)\b/g,
+  ];
+  let resto = ' ' + t + ' ';
+  let dice = false;
+  for (const e of expresiones) {
+    const quitado = resto.replace(e, ' ');
+    if (quitado !== resto) dice = true;
+    resto = quitado;
+  }
+  if (!dice) return false;
+  resto = resto.replace(/\b(?:hola|buenos dias|buenas tardes|buenas noches|buenas|ya|listo|ok|el pedido|mi pedido|el pago|por qr|por yape|gracias|muchas gracias|por favor)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  if (resto !== '') return false;
+  return !(ipPreguntaPago(t) || ipPreguntaDondePagar(t));
+}
 // Una ORDEN de pagar o de cerrar el pedido; «confirmo que es para Oruro» no lo es.
 function ipNoQuierePagarAun(n) {
   return /\b(no|aun no|todavia no)\s+(quiero\s+)?(pagar|confirmar|cerrar)\b/.test(String(n || ''));

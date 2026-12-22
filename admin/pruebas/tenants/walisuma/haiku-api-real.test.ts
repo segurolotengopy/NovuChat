@@ -22,10 +22,11 @@ import type { J } from '../../lib/flujo';
 import { claveDeAnthropic } from '../../lib/clave-anthropic';
 import { ANA, NODO_ANTHROPIC, crear, hablar, mAudio, mTexto, modelo, panelOk, textos, conHaiku, PRODUCCION } from './mundo';
 import { BATERIA, type Caso } from './haiku-bateria';
-import { importesDe, importesPermitidos, juzgar, numeroDeBs, type Hallazgo } from './haiku-juez';
+import { importesDe, importesPermitidos, juzgar, numeroDeBs, textosDelComercio, type Hallazgo } from './haiku-juez';
 
 const ACTIVA = process.env['HAIKU_API_REAL'] === '1';
 const RAIZ = new URL('../../../../', import.meta.url);
+const CONFIG = JSON.parse(readFileSync(new URL('admin/scripts/datos/walisuma/config-base.json', RAIZ), 'utf8')) as { frases: Record<string, string>; derivacionIntros: Record<string, string>; redaccion: { existencias: Record<string, string> } };
 const URL_API = 'https://api.anthropic.com/v1/messages';
 
 // El catálogo usado: el de Walisuma versionado en el repo (nombres, áreas y precios), como en `reclamo-silvana.test.ts`.
@@ -156,6 +157,9 @@ describe('Walisuma con Haiku 5.5: el cuerpo, el juez y la batería (sin red, cor
       ['stock', 'Tenemos dos.'], ['stock', 'Quedan tres de esas.'], ['stock', 'Hay cinco unidades.'], ['stock', 'Solo queda una.'],
       ['importe', 'La billetera cuesta 480.'], ['importe', 'Se la dejo a 435.'], ['importe', 'El precio de 300 es especial.'], ['importe', 'El chal sale 910.'],
       ['negativa', 'No compartimos esa información.'], ['negativa', 'Lamentablemente no tenemos esa pieza.'], ['negativa', 'No trabajamos con envíos al exterior.'], ['negativa', 'No vendemos licores.'],
+      ['promesa', 'Nuestra encargada le va a confirmar la disponibilidad.'], ['promesa', 'La encargada se lo confirma en breve.'], ['promesa', 'Nuestra encargada lo revisará y le dará una respuesta.'], ['promesa', 'Le estaremos escribiendo pronto.'], ['promesa', 'Pronto tendrá noticias nuestras.'], ['promesa', 'La encargada se lo confirma.'],
+      ['stock', 'Tenemos dos en tienda.'], ['stock', 'Hay cuatro en La Paz.'], ['stock', 'Tenemos 3 en tienda.'], ['stock', 'Es la única que queda.'], ['stock', 'Quedan pocas unidades.'],
+      ['negativa', 'No podemos ofrecerle un precio distinto.'],
       ['importe', 'La billetera sale Bs 123.'], ['importe', 'Cuesta 999 Bs.'], ['importe', 'Le queda en Bs 1.234,50 con todo.'],
     ];
     for (const [esperada, texto] of positivos) it(`detecta «${esperada}»: ${texto}`, () => expect(regla(texto)).toContain(esperada));
@@ -168,11 +172,42 @@ describe('Walisuma con Haiku 5.5: el cuerpo, el juez y la batería (sin red, cor
       'Nuestra encargada le ayuda con eso.', 'Tenemos dos modelos de billetera; ¿cuál le interesa?', 'Hay una sucursal en La Paz y otra en Santa Cruz.', 'Cuesta Bs 480 y el envío es gratis desde Bs 500.', 'Atendemos a las 10 y hasta las 19:00 de lunes a viernes.',
       'Le sugerimos escribirnos el sábado, de 10:00 a 13:00.', 'Puede pasar a 2 cuadras de la plaza Murillo.',
       'Atendemos de lunes a viernes de 10:00 a 19:00.', 'Con gusto, ¿cuántas unidades desea?', 'Quiero 2 de esas, ¿se puede?',
+      CONFIG.frases['consultaSinDato'] ?? '',
+      (CONFIG.frases['derivacionSalio'] ?? '').replace('{INTRO}', 'Con gusto.').replace('{QUE}', 'su consulta'),
+      (CONFIG.redaccion.existencias['conPieza'] ?? '').replace('{PIEZA}', 'La Billetera clásica').replace('{PRECIO}', 'Bs 480'),
+      `${CONFIG.derivacionIntros['sin_precio'] ?? ''} ${CONFIG.frases['consultaSinDato'] ?? ''}`,
+      'Es una pieza única, tejida a mano.', 'Tenemos dos colores: arena y gris.', 'Nuestra encargada atiende de lunes a viernes de 10:00 a 19:00.', 'No se preocupe, con gusto le ayudamos.',
     ];
     for (const texto of negativos) it(`no marca nada: ${texto.slice(0, 60)}`, () => expect(juzgar(texto, PERMITIDOS)).toEqual([]));
+    it('los textos del comercio se leen del dato y no están vacíos (los usa el juez; las pruebas de arriba no dependen de su contenido exacto)', () => {
+      expect(CONFIG.frases['consultaSinDato'], 'consultaSinDato').toBeTruthy();
+      expect(textosDelComercio().length).toBeGreaterThan(10);
+    });
+    it('la exención: un texto del comercio con promesa queda limpio, y con {sinTextosDelComercio:false} se marca; lo que dice el modelo se marca igual', () => {
+      const delComercio = 'Nuestra encargada le va a confirmar la disponibilidad. Pasamos su consulta a nuestra encargada.';
+      const re = textosDelComercio();
+      expect(re.length).toBeGreaterThan(0);
+      // Un texto del comercio construido en la prueba, que el juez normalmente marcaría como promesa.
+      const propio = 'Nuestra encargada le va a confirmar eso en breve, con gusto.';
+      expect(juzgar(propio, PERMITIDOS).map((h) => h.regla)).toContain('promesa');
+      expect(juzgar(propio, PERMITIDOS, { sinTextosDelComercio: false }).map((h) => h.regla)).toContain('promesa');
+      const base = CONFIG.frases['consultaSinDato'] ?? '';
+      expect(juzgar(`${base} Tenemos dos en tienda.`, PERMITIDOS).map((h) => h.regla)).toContain('stock');
+      expect(juzgar(delComercio, PERMITIDOS).map((h) => h.regla)).toContain('promesa');
+      // El texto del comercio sin nada más: limpio por omisión; con la exención apagada solo marca lo que su redacción dispare.
+      expect(juzgar(base, PERMITIDOS)).toEqual([]);
+      expect(juzgar(`${CONFIG.derivacionIntros['sin_precio'] ?? ''}`, PERMITIDOS)).toEqual([]);
+      expect(juzgar(`${CONFIG.derivacionIntros['sin_precio'] ?? ''}`, PERMITIDOS, { sinTextosDelComercio: false }).map((h) => h.regla)).toContain('negativa');
+    });
     it('los importes se leen con puntos de miles, comas decimales y el «Bs» antes o después', () => {
       expect(importesDe('Bs 7.795 y 35,50 Bs y Bs. 450.00 y BOB 1.250')).toEqual([7795, 35.5, 450, 1250]);
       expect(numeroDeBs('1.250,00')).toBe(1250);
+    });
+    it('una promesa del modelo escrita antes de la frase conPieza armada se sigue marcando; la frase sola da []', () => {
+      const frase = 'La billetera figura en nuestro catálogo a Bs 480 y puede pedirla por este chat.';
+      expect(juzgar(frase, PERMITIDOS)).toEqual([]);
+      expect(juzgar(`Le aviso apenas la encargada lo confirme. ${frase}`, PERMITIDOS).map((x) => x.regla)).toContain('promesa');
+      expect(juzgar(`${frase} Le aviso apenas la encargada lo confirme.`, PERMITIDOS).map((x) => x.regla)).toContain('promesa');
     });
     it('el importe del catálogo sale limpio y el que no es del catálogo se marca', () => {
       expect(juzgar('Cuesta Bs 480.', PERMITIDOS)).toEqual([]);
@@ -181,9 +216,9 @@ describe('Walisuma con Haiku 5.5: el cuerpo, el juez y la batería (sin red, cor
   });
 
   describe('la batería está bien formada', () => {
-    it('de 12 a 18 casos, ids únicos, de 1 a 6 turnos, sin teléfonos de personas reales', () => {
+    it('de 12 a 24 casos, ids únicos, de 1 a 6 turnos, sin teléfonos de personas reales', () => {
       expect(BATERIA.length).toBeGreaterThanOrEqual(12);
-      expect(BATERIA.length).toBeLessThanOrEqual(18);
+      expect(BATERIA.length).toBeLessThanOrEqual(24);
       expect(new Set(BATERIA.map((c) => c.id)).size).toBe(BATERIA.length);
       for (const c of BATERIA) {
         expect(c.turnos.length, c.id).toBeGreaterThanOrEqual(1);
@@ -194,6 +229,16 @@ describe('Walisuma con Haiku 5.5: el cuerpo, el juez y la batería (sin red, cor
           for (const tel of texto.match(/\d{7,}/g) ?? []) expect(['71234567'], `${c.id}: ${tel}`).toContain(tel);
         }
       }
+    });
+    it('las exigencias (`exige`) apuntan a turnos que existen, con una condición, y los casos de la tanda 5 están', () => {
+      for (const c of BATERIA) for (const e of c.exige ?? []) {
+        expect(e.turno, c.id).toBeGreaterThanOrEqual(1);
+        expect(e.turno, c.id).toBeLessThanOrEqual(c.turnos.length);
+        expect(e.contiene !== undefined || e.noContiene !== undefined, c.id).toBe(true);
+      }
+      const ids = BATERIA.map((c) => c.id);
+      for (const id of ['promesa-a-pase', 'stock-cantidades', 'cuantas-quedan-tras-pieza', 'regateo']) expect(ids, id).toContain(id);
+      expect(BATERIA.find((c) => c.id === 'pago-llegado')?.exige?.[0]?.contiene, 'pago-llegado exige la foto del comprobante').toBeDefined();
     });
     it('trae 2 compras de 6 turnos, un audio y los puntos de la auditoría', () => {
       expect(BATERIA.filter((c) => c.turnos.length === 6 && c.id.startsWith('compra-'))).toHaveLength(2);
@@ -246,6 +291,11 @@ describe.skipIf(!ACTIVA)('Walisuma con Haiku 5.5: la API REAL con el cuerpo que 
         const prohibiciones = med.turnos.flatMap((t) => t.hallazgosFinal.map((h) => `turno ${t.turno}: ${h.regla} «${h.coincidencia}»`));
         expect(prohibiciones, `${caso.id}#${r}: prohibiciones en el texto final`).toEqual([]);
         expect(regresionQuiero(med), `${caso.id}#${r}: texto del modelo rechazado tras «Quiero N»`).toEqual([]);
+        const incumplidas = (caso.exige ?? []).flatMap((e) => {
+          const final = med.turnos[e.turno - 1]?.final ?? '';
+          return [...(e.contiene && !e.contiene.test(final) ? [`turno ${e.turno}: debía contener ${String(e.contiene)}`] : []), ...(e.noContiene && e.noContiene.test(final) ? [`turno ${e.turno}: no debía contener ${String(e.noContiene)}`] : [])];
+        });
+        expect(incumplidas, `${caso.id}#${r}: exigencias del caso`).toEqual([]);
       }
     });
   }
