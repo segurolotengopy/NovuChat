@@ -184,6 +184,26 @@ describe('errorWorkflow por nombre', () => {
       expect(existsSync(p.local)).toBe(false);
     });
 
+    it('NEGATIVA: curl corta por tiempo (salida 28) pero imprime 200 y deja la lista truncada -> falla nombrando el tiempo agotado y pidiendo solo el flujo de alertas', () => {
+      // curl falso del corte real: escribe un JSON partido, imprime 200 y sale con 28.
+      writeFileSync(join(dir, 'bin', 'curl'), [
+        '#!/usr/bin/env bash',
+        'salida=""; url=""; a=("$@")',
+        'for ((i = 0; i < ${#a[@]}; i++)); do',
+        '  case "${a[i]}" in -o) salida="${a[i + 1]}"; i=$((i + 1));; http*://*) url="${a[i]}";; esac',
+        'done',
+        'cat > /dev/null',
+        'echo "$url" >> "$REGISTRO_CURL"',
+        'printf \'{"data":[{"id":"idAl\' > "$salida"',
+        'printf 200',
+        'exit 28', ''].join('\n'), { mode: 0o755 });
+      const p = preparar(flujo(), undefined);
+      expect(p.codigo, p.salida).not.toBe(0);
+      expect(p.salida).toContain('curl terminó con salida 28 (tiempo agotado)');
+      expect(p.salida).not.toContain('n8n no entregó la lista de flujos; no se puede resolver');
+      expect(existsSync(p.local)).toBe(false);
+      expect(readFileSync(join(dir, 'curl.log'), 'utf8')).toContain(`/api/v1/workflows?limit=250&name=${encodeURIComponent(NOMBRE)}`);
+    });
     it('comparación ESTRICTA: marcador resuelto con un id y vivo con otro -> diferencia que nombra solo la clave', () => {
       const r = publicar(flujo(), lista(NOMBRE), [], 'idDeOtroVivo');
       expect(r.salida).not.toContain('coincide con el origen');

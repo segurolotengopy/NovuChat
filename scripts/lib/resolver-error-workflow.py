@@ -30,6 +30,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 
 MARCADOR = "REEMPLAZAR_ID_ERROR_WORKFLOW"
 NOMBRE = "NovuChat — Error de envío incierto"
@@ -47,9 +48,15 @@ def main(argv):
             fallar("para consultar n8n hacen falta N8N_BASE_URL y N8N_API_KEY")
         with tempfile.TemporaryDirectory() as tdir:
             lista = os.path.join(tdir, "lista.json")
-            r = subprocess.run(["curl", "-s", "--max-time", "30", "-o", lista, "-w", "%{http_code}", "-H", "@-",
-                                f"{base}/api/v1/workflows?limit=250"],
+            # Solo se pide el flujo de alertas (filtro `name`): la lista completa ya pesa varios MB y no entra
+            # en 30 s. `resolver` sigue exigiendo UN solo flujo con el nombre exacto y compara el id concreto
+            # contra ese mismo flujo, así que el filtro no cambia ninguna de sus comprobaciones.
+            url = f"{base}/api/v1/workflows?limit=250&name={urllib.parse.quote(NOMBRE, safe='')}"
+            r = subprocess.run(["curl", "-s", "--max-time", "120", "-o", lista, "-w", "%{http_code}", "-H", "@-", url],
                                input=f"X-N8N-API-KEY: {clave}\n", capture_output=True, text=True)
+            if r.returncode != 0:
+                motivo = " (tiempo agotado)" if r.returncode == 28 else ""
+                fallar(f"curl terminó con salida {r.returncode}{motivo} al pedir la lista de flujos; sin ella no se resuelve ni se comprueba el flujo de alertas")
             if r.stdout.strip() != "200":
                 fallar(f"n8n no entregó la lista de flujos (HTTP {r.stdout.strip() or '000'}); sin ella no se resuelve ni se comprueba el flujo de alertas")
             resolver(argv[2], lista, argv[3])
