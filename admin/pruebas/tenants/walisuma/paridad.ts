@@ -218,8 +218,19 @@ const TANDA5_FINAL = (guion: string, telefonos: number[]): DiferenciaDeclarada[]
   autorizadoPor: TANDA5_AUTORIZADO,
 }));
 export const TANDA5: DiferenciaDeclarada[] = [...TANDA5_PASE('fallas', 3), ...TANDA5_PASE('fallas', 4), ...TANDA5_FINAL('fallas', [81, 82])];
+/**
+ * RECLAMO DE SILVANA (21/12/2026): la respuesta que da el código a una foto de una pieza, a un anuncio de Meta o a las piezas destacadas entra ahora a la memoria del modelo (`hist`), para que el turno siguiente («la quiero», «¿cuánto era?») tenga de qué hablar.
+ * Antes la charla no recordaba ni lo que el cliente envió ni lo que se le respondió. No cambia ningún mensaje, aviso ni llamada: solo la memoria. Guion `medios`, estado final: teléfonos 62 y 64 (foto de una pieza) y 68 (anuncio de Meta).
+ */
+const RECLAMO_SILVANA_AUTORIZADO = 'Andres, por botón, 21/12/2026: reclamo de Silvana';
+const RECLAMO_SILVANA_HIST = ['62', '64', '68'].flatMap((n) => [`estado.sd.walisuma.591000000${n}.hist[0]`, `estado.sd.walisuma.591000000${n}.hist[1]`]).map((campo): DiferenciaDeclarada => ({
+  guion: 'medios', turno: 'final', campo,
+  porque: 'Reclamo de Silvana: la respuesta del código a una foto, a un anuncio de Meta o a las piezas destacadas entra a `hist` (memoria del modelo) con lo que envió el cliente; antes la charla quedaba vacía. Sin cambio en mensajes, avisos ni llamadas',
+  autorizadoPor: RECLAMO_SILVANA_AUTORIZADO,
+}));
 export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
   ...TANDA5,
+  ...RECLAMO_SILVANA_HIST,
   ...RESCATE_SIGUE_EL_PEDIDO.flatMap(([guion, turno, campos]) => campos.map((campo) => ({
     guion, turno, campo,
     porque: 'el rescate del texto rechazado del modelo sigue el pedido (qué falta o «Este es el resumen de su pedido:») en vez del genérico «Cuéntenos un poco más…» cuando el pedido cambió en el turno; después, la memoria de la charla recuerda ese texto',

@@ -285,6 +285,18 @@ if (puerta.ruta === 'sigue') {
   }
 }
 
+// LA RESPUESTA DEL CÓDIGO A UNA PIEZA ENTRA A LA MEMORIA DEL MODELO: cuando la foto, el anuncio o las piezas destacadas se responden por código («Sí, tenemos X: Bs N. ¿Cuántas unidades desea?»), el cliente contesta a ESA pregunta
+// («quiero 1 unidad») y el modelo, que no la veía, preguntaba «¿qué pieza?» (reclamo del 21/12/2026). Se agrega el par (lo del cliente, lo que dijo el código) a `hist`, igual que un turno del modelo; 0 mensajes.
+if (puerta.ruta === 'sigue' && msgs.length === 1 && ['imagen_piezas', 'anuncio', 'anuncio_meta', 'piezas_destacadas'].indexOf(tipoDePlan) >= 0 && Array.isArray(nuevos.mostrados) && typeof msgs[0].texto === 'string' && msgs[0].texto !== '') {
+  // Sin el saludo de la primera vez: lo útil para el modelo es la pieza y la pregunta, y el recuerdo es corto.
+  const dicho = vdParaMemoria(saluda && msgs[0].texto.indexOf(saludo + '\n\n') === 0 ? msgs[0].texto.slice(saludo.length + 2) : msgs[0].texto);
+  if (dicho !== '') {
+    const delCliente = vdParaMemoria(c.plan.textoCliente) || 'Envié la imagen de una pieza.';
+    nuevos.hist = fichaAntes.hist.concat([{ r: 'u', t: delCliente }, { r: 'm', t: dicho }]).slice(-VD_RECUERDOS);
+    ev.hist = fichaAntes.hist;
+  }
+}
+
 // FRENO A LA RÁFAGA DE IMÁGENES (dato `imagenesDeProducto.frenoMinutos`, 1 a 60): la respuesta a una imagen SIN coincidencia (pasar con recepción, o el texto `imagenAlCatalogo`) abre la ventana; «Decidir turno» no responde otra
 // imagen sin coincidencia hasta que termine. Solo si el mensaje salió; una imagen con coincidencia, un comprobante y un texto no la abren. Sin la clave, nada cambia.
 if (puerta.ruta === 'sigue' && t.esMedioVisual === true && msgs.length > 0 && ((tipoDePlan === 'derivar' && d.motivo === 'imagen_sin_coincidencia') || (tipoDePlan === 'catalogo_web' && d.textoFijo === 'imagenAlCatalogo'))) {
