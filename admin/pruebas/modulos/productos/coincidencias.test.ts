@@ -47,6 +47,22 @@ describe('nombradasCompletas: lo que el texto del asistente ofreció (recorrido 
     expect(cz['nombradasCompletas']!('Tenemos modelos en roble y en pino.', CAT)).toEqual([]);
     expect(cz['nombradasCompletas']!('La MESA ROBLE 1200 no está.', CAT)).toEqual([]);
     expect(cz['nombradasCompletas']!('Hay sillas de roble.', CAT)).toEqual([]);   // un final SIN cifra no nombra («roble» de «SILLA ROBLE»)
+    // revisión previa (21/12/2026): un final que comparten varias piezas, o hecho solo de cifras y unidades, no nombra a nadie
+    const TV = [
+      { id: 'tv-tcl-65', nombre: 'Televisor TCL 65 pulgadas 4K Google TV' },
+      { id: 'tv-lg-55', nombre: 'Televisor LG NanoCell 55 pulgadas 4K UHD' },
+      { id: 'tv-lg-85', nombre: 'Televisor LG NanoCell 85 pulgadas 4K' },
+      { id: 'tv-xi-85', nombre: 'Televisor Xiaomi Mini LED 85 4K 144 Hz' },
+      { id: 'aire-tcl-24', nombre: 'Aire acondicionado TCL 24.000 BTU / 6000 FG' },
+      { id: 'aire-iff-24', nombre: 'Aire acondicionado iFFALCON 24.000 BTU / 6000 FG' },
+      { id: 'freezer', nombre: 'Freezer TCL 530 2 puertas' },
+    ] as never;
+    expect(cz['nombradasCompletas']!('El Televisor TCL 65 pulgadas 4K Google TV cuesta Bs 7.440.', TV)).toEqual(['tv-tcl-65']);
+    expect(cz['nombradasCompletas']!('Tenemos modelos de 55 pulgadas 4K.', TV)).toEqual([]);
+    expect(cz['nombradasCompletas']!('Cualquiera con 24.000 BTU / 6000 FG enfría bien.', TV)).toEqual([]);
+    expect(cz['nombradasCompletas']!('Garantía de 6 meses. 4K 144 Hz de refresco.', TV)).toEqual([]);
+    expect(cz['nombradasCompletas']!('Una heladera de 2 puertas.', TV)).toEqual([]);
+    expect(cz['nombradasCompletas']!('El Aire acondicionado TCL 24.000 BTU / 6000 FG cuesta Bs 6.120.', TV)).toEqual(['aire-tcl-24']);
     expect(cz['nombradasCompletas']!('', CAT)).toEqual([]);
     expect(cz['nombradasCompletas']!('MESA ROBLE 120', undefined)).toEqual([]);
   });

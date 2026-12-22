@@ -8,7 +8,7 @@
  *     salían dos bienvenidas. Ahora sale una, la del código.
  *  3. «… y luego el X a N» (CB-11, «Mas economicosss???»): la enumeración se leía como un plazo («luego») y el turno pasaba con recepción.
  *  4. «¿Qué equipo te interesa?» (CB-46) y «¿cuál te llamó la atención…?»: «equipo» (el aparato) y «atención» se leían como un tercero que actúa; el turno pasaba con recepción.
- * La política no cambia: una promesa real de Haiku («te consulto el envío a tu zona») sigue pasando con recepción.
+ * Una promesa real de Haiku sobre el envío («te consulto el envío a tu zona») se quita del texto, sin pase (botón de Andres del 21/12/2026, «Quitar la frase, sin pase»); las demás siguen pasando con recepción.
  */
 import { describe, expect, it } from 'vitest';
 import type { J } from '../../lib/flujo';
@@ -88,10 +88,11 @@ describe('ráfaga del live: «¡Hola Matías, bienvenido desde el Live! 🙌» n
     expect(r.avisos).toBe(0);
     expect(r.texto).toContain('¿Cuál te llamó la atención en el Live?');
   });
-  it('NEGADA: una promesa de un tercero en el mismo texto («El equipo te confirma el costo del envío») sigue pasando con recepción', () => {
+  it('«Quitar la frase, sin pase» (botón de Andres del 21/12/2026; antes pasaba con recepción): «El equipo te confirma el costo del envío» se quita y el enlace del grupo sale, sin pase', () => {
     const r = rafaga(`¡Hola Matías, bienvenido desde el Live! 🙌 Aquí tienes el enlace directo a nuestro grupo oficial de WhatsApp: ${GRUPO}\n\nEl equipo te confirma el costo del envío a Mendoza.`);
-    expect(r.avisos).toBeGreaterThan(0);
-    expect(r.boton).toBe(true);
+    expect(r.avisos).toBe(0);
+    expect(r.texto).toContain(GRUPO);
+    expect(r.texto).not.toMatch(/te confirma el costo/);
   });
 });
 
@@ -106,13 +107,16 @@ describe('«Mas economicosss???»: la enumeración «y luego el …» no es un p
     expect(r.texto).toContain('y luego el Aire de prueba 12.000 BTU Inverter a ARS 616.000');
     expect(r.texto).not.toContain(PASE);
   });
-  it('NEGADA: una promesa real («¿Cuál prefieres y te consulto el envío a tu zona?», crudo de Haiku de la misma batería) sigue pasando con recepción', () => {
+  it('«Quitar la frase, sin pase» (21/12/2026; antes pasaba con recepción): «¿Cuál prefieres y te consulto el envío a tu zona?» queda en «¿Cuál prefieres?», sin pase', () => {
     const r = yaSaludado(ARGENTINO, HAIKU_LUEGO.replace('¿Qué priorizas más, ahorro o precio? 😊', '¿Cuál prefieres y te consulto el envío a tu zona?'), 'Mas economicosss???');
-    expect(r.avisos).toBeGreaterThan(0);
-    expect(r.boton).toBe(true);
+    expect(r.avisos).toBe(0);
+    expect(r.texto).toContain('¿Cuál prefieres?');
+    expect(r.texto).not.toMatch(/te consulto/);
   });
-  it('NEGADA: «… y luego te paso el costo del envío» sigue siendo un plazo', () => {
+  it('«… y luego te paso el costo del envío» sigue siendo un plazo, y por «Quitar la frase, sin pase» (21/12/2026) se quita: queda el precio, sin pase', () => {
     const r = yaSaludado(ARGENTINO, 'El más económico es el Aire de prueba 12.000 BTU On/Off a 458.000 ARS, y luego te paso el costo del envío.', 'Mas economicosss???');
-    expect(r.avisos).toBeGreaterThan(0);
+    expect(r.avisos).toBe(0);
+    expect(r.texto).toContain('El más económico es el Aire de prueba 12.000 BTU On/Off a ARS 458.000.');
+    expect(r.texto).not.toMatch(/te paso el costo/);
   });
 });

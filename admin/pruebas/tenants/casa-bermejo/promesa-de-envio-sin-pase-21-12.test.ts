@@ -84,23 +84,39 @@ describe('los turnos reales del 21/12 (21:54): la promesa del modelo se quita y 
   });
 });
 
-describe('el pase sigue donde corresponde', () => {
+describe('el pase sigue donde corresponde (como en main)', () => {
   const vacio = (dice: string): Turno => hablar(crear({ catalogo: catalogoOk({}, [PIEZA] as never), base: { textoLibreParaTodos: 'true' }, modeloDice: modelo(dice, { lineas: [] }) }), ANA, mTexto('¿Hacen envíos a Cochabamba?'));
-  it('NEGADA: si la promesa es TODO el mensaje («Te paso con recepción para que lo coordinen.»), al quitarla no queda nada: pasa con recepción', () => {
+  it('NEGADA: si la promesa del envío es TODO el mensaje («El costo del envío te lo confirma recepción antes de pagar.»), al quitarla no queda nada: pasa con recepción, con aviso', () => {
+    const t = vacio('El costo del envío te lo confirma recepción antes de pagar.');
+    expect(cuerpo(t)).toMatch(/persona del equipo/i);
+    expect(t.avisos.length).toBeGreaterThan(0);
+  });
+  it('NEGADA: un pase directo del modelo («Te paso con recepción para que lo coordinen.») es que no sabe responder: pasa con recepción, con aviso', () => {
     const t = vacio('Te paso con recepción para que lo coordinen.');
     expect(cuerpo(t)).toMatch(/persona del equipo/i);
-    expect(cuerpo(t)).not.toContain('Te paso con recepción para que lo coordinen.');
+    expect(t.avisos.length).toBeGreaterThan(0);
   });
-  it('NEGADA: una promesa de contacto («Te llamamos mañana para coordinar.») nunca llega al cliente: se quita y sale lo que informa, sin pase', () => {
+  it('NEGADA: una promesa de contacto («Te llamamos mañana para coordinar.») no se quita sin respaldo: pasa con recepción, con aviso, como en main', () => {
     const t = vacio('Sí, enviamos a Cochabamba por flota o transportadora. Te llamamos mañana para coordinar.');
-    expect(cuerpo(t)).toContain('enviamos a Cochabamba por flota o transportadora');
-    expect(cuerpo(t)).not.toMatch(/te llamamos/i);
-    expect(t.avisos).toHaveLength(0);
+    expect(cuerpo(t)).toMatch(/persona del equipo/i);
+    expect(t.avisos.length).toBeGreaterThan(0);
   });
+  for (const resto of ['La tienda se comunica contigo para coordinar.', 'Te mandamos la cotización por aquí.', 'Recepción se encarga de cotizarlo.']) {
+    it(`NEGADA (revisión previa): junto a la promesa del envío, otra que el detector no ve («${resto}») sigue respaldada por el pase, como en main`, () => {
+      const t = vacio('El PartyBox 130 cuesta Bs 3.500 y tiene 200 W RMS. El costo del envío lo confirma recepción antes de pagar. ' + resto);
+      expect(cuerpo(t)).toMatch(/persona del equipo/i);
+      expect(t.avisos.length).toBeGreaterThan(0);
+    });
+  }
   it('NEGADA: el cliente que pide una persona sigue pasando con recepción', () => {
     const m = mundoReal();
     hablar(m, ANA, mTexto('¿Cuánto cuesta el JBL PartyBox 130?'));
     const t = hablar(m, ANA, mTexto('quiero hablar con una persona'));
     expect(cuerpo(t)).toMatch(/recepci/i);
+  });
+  it('AFIRMADA: la cláusula de la promesa se quita y lo que informa queda («…se suma aparte y lo confirmamos con el equipo antes de pagar» → «…se suma aparte»)', () => {
+    const t = vacio('El JBL PartyBox 130 está en Bs 3.500 (el precio corresponde al equipo; el costo del envío se suma aparte y lo confirmamos con el equipo antes de pagar).');
+    expect(cuerpo(t)).toContain('El JBL PartyBox 130 está en Bs 3.500 (el precio corresponde al equipo; el costo del envío se suma aparte).');
+    expect(t.avisos).toHaveLength(0);
   });
 });

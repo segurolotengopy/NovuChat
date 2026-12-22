@@ -19,11 +19,12 @@ function vxResolverModelo(c) {
   let preguntaCual = false;
   let ofrecidasPorTolerancia = [];
   let j = typeof j0.texto === 'string' ? Object.assign({}, j0, { texto: tmLimpiar(j0.texto) }) : j0;   // los detectores leen el texto ya limpio de entidades (B5)
-  // «Quitar la frase, sin pase» (botón de Andres, 21/12/2026): con el método libre, la promesa de gestión del modelo se QUITA y el turno sigue. Si no queda nada: con un pedido en curso
-  // (o propuesto en el turno) el mensaje lo pone el código (estado del pedido, resumen, «Confirmar pedido»); con el pedido vacío, o si el modelo dice que no sabe, el texto queda entero y las reglas de abajo pasan con recepción.
+  // «Quitar la frase, sin pase» (botón de Andres, 21/12/2026): con el método libre, la promesa del modelo sobre el costo o el plazo del ENVÍO se quita y el turno sigue (`vxSinPromesasDeEnvio`);
+  // toda otra promesa sigue como en main (pase con aviso y botón). Con un pedido en curso, si el cliente pide el QR, el texto del modelo no sale y responde el código (resumen y «Confirmar pedido»).
+  // Si no queda nada: con un pedido en curso el mensaje lo pone el código; con el pedido vacío el texto queda entero y pasa con recepción, como en main.
   if (vxMetodoLibre(c) && typeof j.texto === 'string' && vxPrometeGestion(j.texto) && !vxModeloNoSabe(j.texto, p.textoCliente)) {
-    const sinPromesas = vxSinPromesas(j.texto);
-    if (sinPromesas !== '' || antes.length > 0 || (Array.isArray(j.lineas) && j.lineas.length > 0)) j = Object.assign({}, j, { texto: sinPromesas });
+    const r = antes.length > 0 && /\bqr\b/.test(vcNorm(p.textoCliente)) ? { ok: true, texto: '' } : vxSinPromesasDeEnvio(j.texto);
+    if (r.ok && (r.texto !== '' || antes.length > 0)) j = Object.assign({}, j, { texto: r.texto });
   }
   const textoDelModelo = typeof j.texto === 'string' ? j.texto : '';   // n.º 7: con el pedido vacío el texto se lee aparte (`vxTextoLibre`), nunca para decidir el pedido
   if (vacioInicial) {
