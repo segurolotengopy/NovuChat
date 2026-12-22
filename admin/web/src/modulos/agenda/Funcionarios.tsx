@@ -16,7 +16,11 @@ interface Funcionario {
   calendarioId?: unknown;
   servicios?: unknown;
   activo?: unknown;
+  horarioTrabajo?: unknown;
 }
+/** Un horario propio solo se conserva si es un mapa con al menos un día; `{}` no es un horario. */
+const esMapaConDias = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) && Object.keys(v).length > 0;
 interface Servicio { id: string; nombre?: unknown }
 
 /**
@@ -136,7 +140,7 @@ export function Funcionarios() {
     setEstado(null);
     try {
       await escribir(`f${Date.now()}`, {
-        ...nuevo, horarioTrabajo: {}, activo: true,
+        ...nuevo, activo: true,
         actualizadoPor: auth.currentUser?.uid ?? '',
         actualizadoEn: serverTimestamp(),
       }, '', despues);
@@ -159,7 +163,7 @@ export function Funcionarios() {
         nombre: String(f.nombre ?? ''),
         especialidad: String(f.especialidad ?? ''),
         calendarioId: String(f.calendarioId ?? ''),
-        horarioTrabajo: {},
+        ...(esMapaConDias(f.horarioTrabajo) ? { horarioTrabajo: f.horarioTrabajo } : {}),
         servicios: Array.isArray(f.servicios) ? f.servicios : [],
         activo: f.activo !== true,
         actualizadoPor: auth.currentUser?.uid ?? '',
