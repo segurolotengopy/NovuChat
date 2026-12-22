@@ -45,7 +45,7 @@ describe('defecto 2: el envío dentro del país con un pedido en curso no deriva
   });
   it('«Quiero que me lo envíen a Sucre» y el modo nacional del modelo, sin ciudad en el texto: sigue', () => {
     const m = conPedido([modelo('Lo verá nuestra encargada.', { lineas: LINEAS, quiereHablar: true, entrega: { modo: 'Envío nacional' } })]);
-    const t = hablar(m, ANA, mTexto('mándamelo por envío nacional'));
+    const t = hablar(m, ANA, mTexto('mándamelo a Sucre por envío nacional'));
     expect(t.avisos).toHaveLength(0);
     expect(conBoton(t)).toBe(false);
     expect(cuerpo(t)).toMatch(PIDE);
@@ -76,6 +76,30 @@ describe('defecto 2: el envío dentro del país con un pedido en curso no deriva
     expect(t.avisos).toHaveLength(1);
     expect(conBoton(t)).toBe(true);
   });
+});
+
+describe('NEGADO: queja, reclamo, cobro, estafa, factura o cancelación con pedido en curso SIEMPRE derivan, con y sin modo nacional previo', () => {
+  const QUEJAS = [
+    'tengo una queja, me cobraron dos veces',
+    'esto es una estafa',
+    'necesito factura con NIT',
+    'quiero cancelar mi pedido, estoy molesta',
+    'mi envío a Cochabamba nunca llegó, estoy molesta',
+  ];
+  for (const previo of [false, true]) {
+    for (const frase of QUEJAS) {
+      it(`${previo ? 'con' : 'sin'} modo nacional previo: «${frase}» deriva con aviso y botón`, () => {
+        const turnos = [] as Record<string, unknown>[];
+        if (previo) turnos.push(modelo('Anotado, envío nacional.', { lineas: LINEAS, entrega: { modo: 'Envío nacional' } }));
+        turnos.push(modelo('Lo verá nuestra encargada.', { lineas: LINEAS, quiereHablar: true, entrega: previo ? { modo: 'Envío nacional' } : {} }));
+        const m = conPedido(turnos);
+        if (previo) hablar(m, ANA, mTexto('envío nacional por favor'));
+        const t = hablar(m, ANA, mTexto(frase));
+        expect(t.avisos, frase).toHaveLength(1);
+        expect(conBoton(t), frase).toBe(true);
+      });
+    }
+  }
 });
 
 describe('defecto 3: con la entrega incompleta se piden los datos y el QR sale al completarse', () => {

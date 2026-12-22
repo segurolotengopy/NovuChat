@@ -38,6 +38,20 @@ describe('defecto 1: la pieza reconocida en la foto llega al modelo', () => {
     expect(vistos[0]).toContain('Llavero de lagarto');
     expect(vistos[0]).toContain('Cuántas unidades desea');
   });
+  it('el texto real «0quiero 1 unidad» (cero pegado) tras la foto: el modelo recibe la pregunta del código con la pieza', () => {
+    const { m, vistos } = conversacion(['llavero-de-lagarto']);
+    hablar(m, ANA, mImagen({ caption: 'es de ustedes?' }));
+    hablar(m, ANA, mTexto('0quiero 1 unidad'));
+    expect(vistos).toHaveLength(1);
+    expect(vistos[0]).toContain('Llavero de lagarto');
+    expect(vistos[0]).toContain('Cuántas unidades desea');
+    expect(vistos[0]).toContain('0quiero 1 unidad');
+  });
+  it('NEGADO: sin foto previa, «0quiero 1 unidad» no trae pieza alguna', () => {
+    const { m, vistos } = conversacion(['llavero-de-lagarto']);
+    hablar(m, ANA, mTexto('0quiero 1 unidad'));
+    expect(vistos[0]).not.toContain('Llavero de lagarto');
+  });
   it('NEGADO: sin foto previa, el modelo no recibe pieza alguna', () => {
     const { m, vistos } = conversacion(['llavero-de-lagarto']);
     hablar(m, ANA, mTexto('quiero 1 unidad'));

@@ -25,8 +25,8 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 20/12/2026: re-fijadas SOLO por Haiku 5.5 para todos los clientes de Walisuma (orden de Andres): +2 nodos de la cadena de Claude, el reintento (2 intentos, 1000 ms) del nodo de Gemini y el bloque de voz de Silvana (`promptVoz`, commit 42cf4bcd).
   // 21/12/2026: re-fijadas SOLO por la ronda 2 del PR #1395: el filtro común de promesas (tercera persona y contacto) y, en el módulo de venta, el rescate que sigue el pedido; Walisuma además existencias en positivo y cantidades en palabras por dato.
   // 21/12/2026: re-fijadas por la tanda 5 de Walisuma (Andres, botones del 21/12/2026; incluye la ronda de corrección de la revisión previa): pieza común `promesa-diferida.js` incluida, promesa del modelo a pase real, existencias solo del dato, pieza de «¿cuántas quedan?», regateo por `temasAdicionales` y «Ya pagué» con `pidaComprobante`.
-  'walisuma.json': '6aff47d4-6b4d44ff-4460cb7d-5a23e6d4-fa42e1a0-1cc6f008-bf51ffc9-dd805eb8'.replace(/-/g, ''),
-  'walisuma.prueba.json': '6595aab7-f535acf5-5ffccfd9-a975b287-f1533653-d06e66c4-3ebdf0ce-6557d801'.replace(/-/g, ''),
+  'walisuma.json': 'ea468cf0-11af2ebb-cb19a0e9-2f6ed56b-e8a38dbb-84ce6f25-fb19da21-86f480fe'.replace(/-/g, ''),
+  'walisuma.prueba.json': '392e9752-7394f03e-d8c1df3d-c95a2b89-8e0812fa-426758f1-941265a7-ee845d1a'.replace(/-/g, ''),
 };
 
 describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

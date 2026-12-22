@@ -162,8 +162,7 @@ function vdTextoSinRedaccion(lineas, entrega, sigue, siempre) {
   return vdFrase('resumenDeSuPedido');
 }
 // ¿El cliente sigue con su pedido y habla de un envío DENTRO del país, de modo que `quiereHablar` del modelo no debe derivar? (reclamo del 21/12/2026: «envío a <ciudad del país>» con el pedido en curso pasaba con la encargada.)
-// Todo a la vez: (1) hay un pedido en curso o el cliente está dando su entrega; (2) NO pidió una persona (`vdQuiereHablar`); (3) no habla de un envío al exterior; (4) dice una ciudad del dato `tiendas` (con tienda u `otrasCiudades`)
-// o la entrega que quedó es un envío nacional. Devuelve { sigue, ciudad }: la ciudad es la que el cliente nombró (para guardarla si el modelo no la trajo). Las ciudades salen del dato del comercio; función pura.
+// Todo a la vez: (1) hay un pedido en curso o el cliente está dando su entrega; (2) NO pidió una persona (`vdQuiereHablar`); (3) no habla de un envío al exterior; (4) el texto de ESTE turno habla de envío o entrega y nombra una ciudad del dato `tiendas` (con tienda u `otrasCiudades`); (5) no trae queja, reclamo, cobro, cancelación, estafa, factura, molestia, «no llegó», devolución ni problema. Devuelve { sigue, ciudad }: la ciudad es la que el cliente nombró (para guardarla si el modelo no la trajo). Las ciudades salen del dato del comercio; función pura.
 function vdEnvioDentroDelPais(c, antes, lineas, entrega) {
   const n = fvNorm(c.plan.textoCliente);
   const no = { sigue: false, ciudad: '' };
@@ -173,8 +172,11 @@ function vdEnvioDentroDelPais(c, antes, lineas, entrega) {
   const d = vdDato('tiendas');
   const nombres = (Array.isArray(d.ciudades) ? d.ciudades.map((x) => x.nombre) : []).concat(Array.isArray(d.otrasCiudades) ? d.otrasCiudades : []).filter((x) => typeof x === 'string' && x.trim() !== '');
   const dicha = nombres.find((x) => new RegExp('\\b' + fvNorm(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(n));
-  const nacional = /\bnacional\b/.test(fvNorm(entrega.modo));
-  return dicha || nacional ? { sigue: true, ciudad: dicha || '' } : no;
+  // Queja, reclamo, cobro, cancelación, estafa, factura/NIT, molestia, «no llegó», devolución o problema: SIEMPRE derivan, aunque el texto nombre un destino.
+  if (/\b(queja\w*|reclam\w*|cobr\w*|cancel\w*|estaf\w*|factur\w*|nit|molest\w*|nunca (me )?lleg\w*|no (me )?lleg\w*|devol\w*|problema\w*)\b/.test(n)) return no;
+  // La excepción vale solo si el texto de ESTE turno habla de envío o entrega y nombra un destino del dato; el modo guardado de un turno anterior no basta.
+  const hablaDeEnvio = /\b(envi\w*|mand\w*|despach\w*|entreg\w*)/.test(n) || (dicha !== undefined && new RegExp('\\ba ' + fvNorm(dicha).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(n));
+  return dicha && hablaDeEnvio ? { sigue: true, ciudad: dicha } : no;
 }
 function vdDerivar(c, motivo) {
   return { tipo: 'derivar', motivo: motivo, aviso: vdAvisoConsulta(c, motivo) };
