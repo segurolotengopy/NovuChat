@@ -127,6 +127,17 @@ const IMAGEN_SIN_COINCIDENCIA = (guion: string, turno: number): DiferenciaDeclar
   autorizadoPor: 'Andres, orden del 19/12/2026 de aplicar los ajustes de Silvana a Walisuma (tanda 1 de datos; encargo de la Principal del 19/12)',
 }));
 /**
+ * EL QR ES SOLO POR LAS PIEZAS (22/12/2026; orden de Andres del 22/12/2026 de terminar Walisuma (frase del costo de envío repetida); diferencias a confirmar con el botón de fusión del PR): el dato `frases.qrSoloPiezas` pasa de «El QR es solo por las piezas; el costo del envío se lo indicará y cobrará nuestra encargada.» a «El QR es solo por las piezas.».
+ * En el resumen con envío a cotizar y QR, `armar-mensajes.js` agrega esa frase y DESPUÉS la intro de derivación `envio_a_cotizar` («El costo del envío se lo indicará y cobrará nuestra encargada.»): la frase del costo salía dos veces seguidas
+ * (prueba real por WhatsApp del 21/12/2026). Ahora sale una vez. Un mensaje, igual que antes (0 agregados), con el mismo aviso y el mismo botón; solo cambia el texto de ese resumen (cuerpo del botón, su copia en la llamada de envío y en la ingesta).
+ * `entrega.test.ts` prueba la conducta (la frase una sola vez); `etapa-3b.test.ts`, que el código de ahora, con el texto de antes, da el de la copia congelada. Los índices de campo son los medidos en cada turno.
+ */
+const QR_SOLO_PIEZAS = (guion: string, turno: number, ingesta: number, botonYEnvio: [number, number]): DiferenciaDeclarada[] => [`ingesta[${ingesta}].cuerpo.texto`, `llamadas[${botonYEnvio[0]}].cuerpo.interactive.body.text`, `llamadas[${botonYEnvio[1]}].cuerpo.texto`, 'mensajes[0].payload.interactive.body.text'].map((campo) => ({
+  guion, turno, campo,
+  porque: 'el dato `frases.qrSoloPiezas` queda «El QR es solo por las piezas.»: con envío a cotizar, la intro de derivación `envio_a_cotizar` ya dice que el costo del envío lo indica y cobra la encargada, y la frase salía dos veces seguidas en el resumen',
+  autorizadoPor: 'orden de Andres del 22/12/2026 de terminar Walisuma (frase del costo de envío repetida); diferencias a confirmar con el botón de fusión del PR',
+}));
+/**
  * FRENO A LA RÁFAGA DE IMÁGENES (19/12/2026; tanda 2 de Walisuma, P5): con el dato `imagenesDeProducto.frenoMinutos` el estado por teléfono guarda `imagenFrenoHastaMs` (hasta cuándo se frena una ráfaga de imágenes de ese cliente). Es la ÚNICA diferencia
  * de la tanda en los guiones: ninguna salida al cliente, aviso, ingesta, llamada al modelo ni fila del miniCRM cambia (0 mensajes agregados); solo aparece esa marca en el estado final de `derivacion-por-motivo`, que manda dos imágenes seguidas.
  * `tanda2-p5-freno.test.ts` prueba la conducta (con su contraprueba negada).
@@ -228,6 +239,11 @@ const RECLAMO_SILVANA_HIST = ['62', '64', '68'].flatMap((n) => [`estado.sd.walis
   porque: 'Reclamo de Silvana: la respuesta del código a una foto, a un anuncio de Meta o a las piezas destacadas entra a `hist` (memoria del modelo) con lo que envió el cliente; antes la charla quedaba vacía. Sin cambio en mensajes, avisos ni llamadas',
   autorizadoPor: RECLAMO_SILVANA_AUTORIZADO,
 }));
+/** Las del cambio de `qrSoloPiezas` (22/12/2026), exportadas: `etapa-3b.test.ts` («los guiones nuevos tienen dientes») corre esos guiones con el texto de ANTES y sin estas filas, para que la declaración no tape otro cambio en el mismo resumen. */
+export const QR_SOLO_PIEZAS_DECLARADAS: DiferenciaDeclarada[] = [
+  ...QR_SOLO_PIEZAS('envio-bajo-umbral-ubicacion', 3, 1, [4, 6]),
+  ...QR_SOLO_PIEZAS('qr-y-pedido', 6, 1, [4, 6]), ...QR_SOLO_PIEZAS('qr-y-pedido', 7, 2, [7, 9]), ...QR_SOLO_PIEZAS('qr-y-pedido', 9, 1, [4, 6]),
+];
 export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
   ...TANDA5,
   ...RECLAMO_SILVANA_HIST,
@@ -237,6 +253,7 @@ export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
     autorizadoPor: 'Revisión de la Principal, ronda 2 del PR #1395 (21/12/2026): el rescate genérico no pisa una compra; sobre la orden de Andres del 20/12 de pasar Walisuma a Haiku',
   }))),
   ...IMAGEN_SIN_COINCIDENCIA('derivacion-por-motivo', 16),
+  ...QR_SOLO_PIEZAS_DECLARADAS,
   ...FRENO_DE_IMAGENES('derivacion-por-motivo'),
   ...TEXTO_DE_RECHAZO('medios', 9),
   ...GUIONES_CON_MODELO.flatMap((g) => PRODUCTO_BUSCADO(g, 5)), ...PRODUCTO_BUSCADO('medios', 7),

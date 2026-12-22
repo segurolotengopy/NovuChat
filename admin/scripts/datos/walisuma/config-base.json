@@ -314,7 +314,7 @@
     "montoNoCoincide": "el monto del comprobante no coincide con su pedido",
     "montoNoCoincideCon": "el monto del comprobante no coincide con su pedido de {ESPERADO}",
     "envioSinCosto": "El envío no tiene costo.",
-    "qrSoloPiezas": "El QR es solo por las piezas; el costo del envío se lo indicará y cobrará nuestra encargada.",
+    "qrSoloPiezas": "El QR es solo por las piezas.",
     "recojoEn": "Recoge su pedido en: {DIRECCION}.",
     "recojoEnConHorario": "Recoge su pedido en: {DIRECCION}, {HORARIO}.",
     "ubicacionDeLaTienda": "Ubicación: {ENLACE}",

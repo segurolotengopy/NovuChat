@@ -83,6 +83,7 @@ export const SUITES_PURAS = [
   'pruebas/chat-novuchat-modelo.test.ts',
   'pruebas/core/modelo-proveedor.test.ts',
   'pruebas/chat-novuchat-bateria.test.ts',
+  'pruebas/chat-novuchat-calendario.test.ts',
   'pruebas/comun-sin-agente-sesion.test.ts',
   'pruebas/core/origen-chat-congelado.test.ts',
   'pruebas/venta-digital-base.test.ts',
