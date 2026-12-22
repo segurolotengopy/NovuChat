@@ -27,6 +27,8 @@ export const invitarUsuario = onCall(async (peticion) => {
 
   const destino = await getAuth().getUserByEmail(correo).catch(() => null);
   if (!destino) throw new HttpsError('failed-precondition', 'La persona debe ingresar una vez primero.');
+  // Nadie cambia su propio rol (ni siquiera a uno igual): va antes de leer el titular, escribir la ficha, asignar o auditar.
+  if (destino.uid === uid) throw new HttpsError('failed-precondition', MOTIVO_PROPIO_ROL);
 
   // El panel exige `email_verified` en las reglas, así que un administrador de
   // comercio sin verificar no ve nada aunque tenga el claim. Se avisa acá para
@@ -56,7 +58,8 @@ export const invitarUsuario = onCall(async (peticion) => {
  */
 export type GanchoAlQuitarUsuario = (tenantId: string, uidDestino: string, quien: string) => Promise<void>;
 
-export const MOTIVO_A_SI_MISMO = 'Usted no puede quitarse a sí mismo de este negocio. Si necesita dejarlo, pídaselo a otro administrador o a NovuChat desde «Reclamos».';
+export const MOTIVO_A_SI_MISMO = 'No puede quitar su propio acceso a este negocio. Si necesita dejarlo, pídaselo a otra persona con rol de administrador o a NovuChat desde «Reclamos».';
+export const MOTIVO_PROPIO_ROL = 'No puede cambiar su propio rol en este negocio. Si necesita otro rol, pídaselo a otra persona con rol de administrador o a NovuChat desde «Reclamos».';
 
 export const crearQuitarUsuario = (gancho?: GanchoAlQuitarUsuario) => onCall(async (peticion) => {
   const datos = peticion.data as Record<string, unknown>;
