@@ -144,11 +144,13 @@ describe('3. El rescate genérico no pisa una compra', () => {
     expect(cuerpo(t)).not.toMatch(GENERICO);
     expect(cuerpo(t)).toMatch(/Para completar su pedido necesitamos:/);
   });
-  it('NEGADO: con el pedido SIN cambio en el turno (p. ej. con un QR abierto) el genérico de siempre sigue saliendo', () => {
+  // Reclamo de Silvana (21/12/2026, defecto 3): con un pedido en curso y la entrega INCOMPLETA, un turno sin novedad con el texto rechazado también pide lo que falta (antes salía el genérico).
+  it('con el pedido SIN cambio en el turno y la entrega incompleta, también pide lo que falta (reclamo del 21/12/2026)', () => {
     const m = crear({ modeloDice: (ll) => (((ll.cuerpo?.['contents'] ?? []) as unknown[]).length <= 1 ? modelo('Anotado.', { lineas: [{ id: BIL, cantidad: 1 }] }) : modelo(RECHAZADO, { lineas: [{ id: BIL, cantidad: 1 }] })) });
     hablar(m, ANA, mTexto('Quiero 1 billetera de cuero'));
     const t = hablar(m, ANA, mTexto('Gracias'));
-    expect(cuerpo(t)).toMatch(GENERICO);
+    expect(cuerpo(t)).not.toMatch(GENERICO);
+    expect(cuerpo(t)).toMatch(/Para completar su pedido necesitamos:/);
   });
   it('con la entrega completa y el pedido cambiado: «Este es el resumen de su pedido:» y el resumen', () => {
     const m = crear({ base: RED({ sinCantidadesEnPalabras: true }), modeloDice: modelo(RECHAZADO, { lineas: [{ id: BIL, cantidad: 1 }], entrega: ENTREGA }), panel: panelOk({ cobro: { activo: false } }) });

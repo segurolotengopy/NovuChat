@@ -152,11 +152,31 @@ function vdContexto() {
 }
 // El texto fijo cuando la redacción del modelo no pasó el filtro. Con un pedido que CAMBIÓ en este turno o con datos de entrega nuevos (el cliente dijo «quiero 1…» o dio su nombre) NO sale el genérico «cuéntenos más»: sigue el pedido, con lo que falta de la entrega (`paraCompletar`) o,
 // si ya está todo, el encabezado del resumen (`resumenDeSuPedido`); el resumen con las piezas y el total lo agrega el código. Sin novedad en el pedido o sin piezas, el genérico de siempre.
-function vdTextoSinRedaccion(lineas, entrega, sigue) {
-  if (!sigue || !Array.isArray(lineas) || lineas.length === 0) return vdTextoFijo('modeloSinRedaccion');
+// Con un pedido en curso y la entrega INCOMPLETA se piden los datos que faltan aunque el turno no traiga novedad (el cliente pidió el QR, dijo «ok», el modelo no redactó nada válido): el genérico «cuéntenos más» no sirve a quien ya está comprando.
+// `siempre` (sin un cobro abierto): se piden los datos aunque `sigue` sea falso. Con un QR abierto rige lo de siempre (sin novedad, el genérico).
+function vdTextoSinRedaccion(lineas, entrega, sigue, siempre) {
+  if (!Array.isArray(lineas) || lineas.length === 0) return vdTextoFijo('modeloSinRedaccion');
   const faltan = VD_ENTREGA.faltaEntrega(entrega);
-  if (faltan.length) return vdFrase('paraCompletar', { FALTAN: faltan.join(', ') });
+  if (faltan.length && (sigue || siempre === true)) return vdFrase('paraCompletar', { FALTAN: faltan.join(', ') });
+  if (!sigue) return vdTextoFijo('modeloSinRedaccion');
   return vdFrase('resumenDeSuPedido');
+}
+// ¿El cliente sigue con su pedido y habla de un envío DENTRO del país, de modo que `quiereHablar` del modelo no debe derivar? (reclamo del 21/12/2026: «envío a <ciudad del país>» con el pedido en curso pasaba con la encargada.)
+// Todo a la vez: (1) hay un pedido en curso o el cliente está dando su entrega; (2) NO pidió una persona (`vdQuiereHablar`); (3) no habla de un envío al exterior; (4) el texto de ESTE turno habla de envío o entrega y nombra una ciudad del dato `tiendas` (con tienda u `otrasCiudades`); (5) no trae queja, reclamo, cobro, cancelación, estafa, factura, molestia, «no llegó», devolución ni problema. Devuelve { sigue, ciudad }: la ciudad es la que el cliente nombró (para guardarla si el modelo no la trajo). Las ciudades salen del dato del comercio; función pura.
+function vdEnvioDentroDelPais(c, antes, lineas, entrega) {
+  const n = fvNorm(c.plan.textoCliente);
+  const no = { sigue: false, ciudad: '' };
+  const hayEntrega = ['modo', 'ciudad', 'direccion', 'nombre', 'telefono'].some((k) => typeof entrega[k] === 'string' && entrega[k] !== '');
+  if (!(antes.length > 0 || lineas.length > 0 || hayEntrega)) return no;
+  if (n === '' || vdQuiereHablar(n) || /\b(exterior|extranjero|fuera del pais|internacional|otro pais)\b/.test(n)) return no;
+  const d = vdDato('tiendas');
+  const nombres = (Array.isArray(d.ciudades) ? d.ciudades.map((x) => x.nombre) : []).concat(Array.isArray(d.otrasCiudades) ? d.otrasCiudades : []).filter((x) => typeof x === 'string' && x.trim() !== '');
+  const dicha = nombres.find((x) => new RegExp('\\b' + fvNorm(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(n));
+  // Queja, reclamo, cobro, cancelación, estafa, factura/NIT, molestia, «no llegó», devolución o problema: SIEMPRE derivan, aunque el texto nombre un destino.
+  if (/\b(queja\w*|reclam\w*|cobr\w*|cancel\w*|estaf\w*|factur\w*|nit|molest\w*|nunca (me )?lleg\w*|no (me )?lleg\w*|devol\w*|problema\w*)\b/.test(n)) return no;
+  // La excepción vale solo si el texto de ESTE turno habla de envío o entrega y nombra un destino del dato; el modo guardado de un turno anterior no basta.
+  const hablaDeEnvio = /\b(envi\w*|mand\w*|despach\w*|entreg\w*)/.test(n) || (dicha !== undefined && new RegExp('\\ba ' + fvNorm(dicha).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(n));
+  return dicha && hablaDeEnvio ? { sigue: true, ciudad: dicha } : no;
 }
 function vdDerivar(c, motivo) {
   return { tipo: 'derivar', motivo: motivo, aviso: vdAvisoConsulta(c, motivo) };
@@ -167,13 +187,21 @@ function vdResolverModelo(c) {
   const j = cnJsonDeGemini(c.modeloResp);
   if (!j || typeof j.texto !== 'string' || j.texto.trim() === '') return vdDerivar(c, 'modelo_caido');
   j.texto = cmDecodificarEntidades(j.texto);
-  if (j.quiereHablar === true) return vdDerivar(c, 'quiere_hablar');
-  // Una promesa de acción futura de la encargada o del equipo (dato `redaccion.promesaAPase`) se quita del texto y, más abajo, se convierte en un pase real; el pedido del turno se conserva.
-  const prom = vdPromesaDelModelo(j.texto);
-  const textoModelo = prom.resto;
   const antes = vcLineas(f.carrito, c.vendibles, PED_TOPES).lineas;
   const lineas = Array.isArray(j.lineas) ? vcLineas(j.lineas, c.vendibles, PED_TOPES).lineas : antes;
   const entrega = VD_ENTREGA.mezclarEntrega(f.entrega, j.entrega, c.modos, c.from);
+  // `quiereHablar` del modelo deriva, salvo que el cliente siga con su pedido y hable de un envío dentro del país: entonces se descarta el texto del modelo («lo verá nuestra encargada»), se guarda la ciudad que dijo
+  // y sigue el pedido pidiendo lo que falta. El envío al exterior y el pedido explícito de una persona siguen derivando.
+  let sigueEnPais = false;
+  if (j.quiereHablar === true) {
+    const dentro = vdEnvioDentroDelPais(c, antes, lineas, entrega);
+    if (!dentro.sigue) return vdDerivar(c, 'quiere_hablar');
+    sigueEnPais = true;
+    if (dentro.ciudad !== '' && entrega.ciudad === '' && !VD_ENTREGA.esRecojo(entrega.modo)) entrega.ciudad = dentro.ciudad;
+  }
+  // Una promesa de acción futura de la encargada o del equipo (dato `redaccion.promesaAPase`) se quita del texto y, más abajo, se convierte en un pase real; el pedido del turno se conserva.
+  const prom = vdPromesaDelModelo(sigueEnPais ? '' : j.texto);
+  const textoModelo = prom.resto;
   const cambio = !vcMismoCarrito(antes, lineas);
   // EL QR SALE SOLO (Andres, 23/11/2026: «Enviar el QR solo»): cuando el pedido y la entrega quedan COMPLETOS en este turno (el carrito cambió o la entrega se completó ahora) y el cobro es REAL, el QR sale en este mismo turno
   // sin esperar «pagar»; el QR reemplaza la confirmación (0 mensajes nuevos). Quien dice «no quiero pagar aún» no lo recibe; con un QR ya abierto no se repite (lo cubre `abierto` y `VD_PEDIDO.cerrar`).
@@ -210,7 +238,7 @@ function vdResolverModelo(c) {
   const sinRedaccion = texto === '';
   // El pedido «sigue» en este turno si cambió o si el cliente dio datos de la entrega sin un QR abierto (aunque el texto del modelo, p. ej. un «Con gusto.» suelto, no pase el filtro).
   const sigue = cambio || (!abierto && JSON.stringify(entrega) !== JSON.stringify(vdEntregaDeFicha(f.entrega)));
-  if (sinRedaccion) texto = vdTextoSinRedaccion(lineas, entrega, sigue);
+  if (sinRedaccion) texto = vdTextoSinRedaccion(lineas, entrega, sigue, !abierto);
   // CON EL QR ABIERTO y la entrega cambiada en este turno (pidió envío, dio nombre o teléfono…) o el texto del modelo rechazado, el CÓDIGO antepone una frase fija del comercio, en el MISMO mensaje (0 mensajes agregados): el modelo nunca nombra el QR
   // (el filtro de datos de pago NO se afloja para esa palabra). La frase va aunque el texto del modelo no haya pasado el filtro: así el cliente sabe que su cobro sigue abierto y el turno no queda en el respaldo solo.
   // La memoria de la charla guarda el texto SIN la frase (`textoMemoria`): el modelo no debe verla en su historial ni imitarla.
