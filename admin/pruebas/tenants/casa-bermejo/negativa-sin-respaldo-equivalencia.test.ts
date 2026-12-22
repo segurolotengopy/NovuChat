@@ -47,8 +47,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 21/12/2026, noche: re-fijadas por la tanda aparte (rango de precios de otra familia, una sola pregunta en envíos, sin segundo saludo del modelo, «equipo» como aparato, red del envío en el cierre y en el pase; sin cambio de nodos ni de mensajes por conversación).
   // 21/12/2026, noche: re-fijadas al unir main (tanda 5 de Walisuma, PR #1405) con la tanda aparte.
   // 21/12/2026, noche: re-fijadas por «quiero 1 unidad» con el texto libre (lo ofrecido sale de las piezas que nombra el texto del modelo) y por «Quitar la frase, sin pase» (botón de Andres: la promesa del modelo sobre el costo o el plazo del envío se quita del texto; sin cambio de nodos ni de mensajes por conversación).
-  'casa-bermejo.json': 'c931483d-077a3964-a79cd1b5-77e02724-915b5345-1f9ffe0e-6d07d1dd-1e1d96e5'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '323df4bd-6f171c8f-d6faa967-dd6369b6-8bf7b3f9-5087d0a2-02129396-e2270cef'.replace(/-/g, ''),
+  // 22/12/2026: re-fijadas por la elección entre las piezas ofrecidas (orden de Andres «Sí, corrígelas»: «quiero 1 unidad» anota la pieza que el cliente nombró; «el 130» se resuelve primero entre las ofrecidas; la lista en tú; sin cambio de nodos ni de mensajes por conversación).
+  'casa-bermejo.json': 'd9d488de-99c9b168-b7de5091-93dcd3ef-3cb73201-88178171-d2918380-d7758128'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '13c9545d-4a2de46c-41f8dea0-7a686cdd-2b90060d-b54b15a7-d82ad2ef-6c01d076'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
