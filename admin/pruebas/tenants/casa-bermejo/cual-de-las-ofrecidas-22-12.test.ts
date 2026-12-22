@@ -61,12 +61,31 @@ describe('el turno real de las 07:29: «quiero 1 unidad» tras comparar dos piez
       expect(cuerpo(t2)).toMatch(LISTA);
     });
   }
-  it('AFIRMADA (decisión de Andres del 28/11, H1, sin cambio): un «sí» con la línea del modelo sobre una de las ofrecidas sigue anotando esa', () => {
+  it('NEGADA (como en main: el texto libre con dos o más no dejaba ninguna ofrecida; H1 del 28/11 vale para las ofrecidas por el CÓDIGO): «sí» tras comparar dos no anota la que propone el modelo; se pregunta con la lista', () => {
     const m = mundo();
     hablar(m, ANA, mTexto(PREGUNTA));
     const t2 = hablar(m, ANA, mTexto('sí'));
-    expect(carrito(m)).toEqual([{ id: P330.id, cantidad: 1, detalle: '' }]);
-    expect(cuerpo(t2)).not.toMatch(LISTA);
+    expect(carrito(m)).toEqual([]);
+    expect(cuerpo(t2)).toMatch(LISTA);
+  });
+  it('NEGADA (caso A del revisor, en el PR 7e7aa77e anotaba 1 × 330): comparar dos → «quiero 1 unidad» (la lista) → «envío»: el pedido sigue VACÍO y se vuelve a preguntar con la lista', () => {
+    const m = mundo();
+    hablar(m, ANA, mTexto(PREGUNTA));
+    expect(cuerpo(hablar(m, ANA, mTexto('quiero 1 unidad')))).toMatch(LISTA);
+    const t3 = hablar(m, ANA, mTexto('envío'));
+    expect(carrito(m)).toEqual([]);
+    expect(cuerpo(t3)).toMatch(LISTA);
+    expect(cuerpo(t3)).not.toMatch(/1 × /);
+  });
+  it('NEGADA (caso E del revisor, como en main): comparar dos → «envío» directo: el pedido sigue VACÍO', () => {
+    const m = mundo();
+    hablar(m, ANA, mTexto(PREGUNTA));
+    const t2 = hablar(m, ANA, mTexto('envío'));
+    expect(carrito(m)).toEqual([]);
+    expect(cuerpo(t2)).not.toMatch(/1 × /);
+    const t3 = hablar(m, ANA, mTexto('envío'));
+    expect(carrito(m)).toEqual([]);
+    expect(cuerpo(t3)).not.toMatch(/1 × /);
   });
   it('AFIRMADA: una PREGUNTA del cliente tras la comparación («¿hacen envíos a Cochabamba?») no recibe la lista: sigue su camino', () => {
     const m = mundo();
@@ -90,6 +109,21 @@ describe('la respuesta a «¿Cuál de ellas?» se anota y el recorrido llega al 
     hablar(m, ANA, mTexto('Cochabamba, zona sur'));
     const t7 = hablar(m, ANA, mTexto('Cliente de Prueba, CI 1234567, celular 70012345'));
     expect(idConfirmar(t7)).toMatch(/^pedido:confirmar:/);
+    const t8 = hablar(m, ANA, mToque(idConfirmar(t7), 'Confirmar pedido'));
+    expect(t8.mensajes.some((x) => x.tipo === 'image')).toBe(true);
+    expect(t8.avisos).toHaveLength(0);
+  });
+  it('AFIRMADA (caso B del revisor): comparar dos → «quiero 1 unidad» → «el 330» → envío a Cochabamba → datos → «Confirmar pedido» → QR', () => {
+    const m = mundo();
+    hablar(m, ANA, mTexto(PREGUNTA));
+    hablar(m, ANA, mTexto('quiero 1 unidad'));
+    const t3 = hablar(m, ANA, mTexto('el 330'));
+    expect(carrito(m)).toEqual([{ id: P330.id, cantidad: 1, detalle: '' }]);
+    expect(cuerpo(t3)).toContain('Total: Bs 5.100');
+    hablar(m, ANA, mTexto('Envío a Cochabamba'));
+    hablar(m, ANA, mLista('dep:cb', 'Cochabamba'));
+    hablar(m, ANA, mTexto('Cochabamba, zona sur'));
+    const t7 = hablar(m, ANA, mTexto('Cliente de Prueba, CI 1234567, celular 70012345'));
     const t8 = hablar(m, ANA, mToque(idConfirmar(t7), 'Confirmar pedido'));
     expect(t8.mensajes.some((x) => x.tipo === 'image')).toBe(true);
     expect(t8.avisos).toHaveLength(0);
