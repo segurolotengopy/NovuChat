@@ -210,9 +210,12 @@ function vxRedaccionLibre(texto, textoCliente, c) {
   const corregido = rxCorregirPrecios(crudo, vxPiezasConPrecios(c), (cent, mon) => vcMonto(cent, mon), precios);
   // Todo importe del texto (también los extremos de un rango, «de Bs N a M.», y de una lista, «N / M / K ARS») es el precio de una pieza en esa moneda; si no, el texto no sale.
   for (const x of rxImportesDelTexto(corregido)) if ((x.c === null || precios[x.moneda].indexOf(x.c) < 0) && !vxNumeroDeModelo(corregido, x, c.vendibles)) return '';
+  // Un rango con un extremo de OTRA familia («Televisores Alfa … con control remoto Alfa (Bs X a Bs Y según tamaño)», 20/12/2026: X es el precio del control): se quita ese paréntesis o esa oración y lo demás sale (`rxSinRangosDeOtraFamilia`).
+  const sinRangos = rxSinRangosDeOtraFamilia(corregido, [].concat(Array.isArray(c.vendibles) ? c.vendibles : [], Array.isArray(c.vendiblesOtroMercado) ? c.vendiblesOtroMercado : []), vcNorm);
+  if (sinRangos === '') return '';
   // El «$» solo es el peso argentino: se pasa a «ARS» si el contexto del turno es argentino (mercado AR, o el texto dice ARS o pesos argentinos); nunca se vuelve boliviano ni queda suelto (podría leerse como dólares).
   const esAR = c.mercado === 'AR' || /\bars\b|\bpesos\s+argentinos\b/i.test(corregido);
-  const formateado = rxFormatearImportes(corregido, precios, (cent, mon) => vcMonto(cent, mon), esAR);   // formato del sistema sin tocar la puntuación ni el resto del texto
+  const formateado = rxFormatearImportes(sinRangos, precios, (cent, mon) => vcMonto(cent, mon), esAR);   // formato del sistema sin tocar la puntuación ni el resto del texto
   return rxHayDolarSuelto(formateado) ? '' : formateado;
 }
 // Negación IMPLÍCITA de ser una IA (prohibición 4): la expresión de la marca y la firma con nombre propio, con los datos del comercio. Sin esos datos, falla en voz alta (no pasa nada sin revisar).
@@ -232,10 +235,10 @@ function vxNiegaIaImplicita(texto) {
 function vxPrometeGestion(texto) { return typeof texto === 'string' && (rxPrometeGestion(texto, vdDato('palabrasNoNombre')) || (typeof VX_METODO_LIBRE !== 'undefined' && VX_METODO_LIBRE === true && /\b(?:ya (?:le |les )?avis(?:e|amos)|avis(?:e|amos) a (?:recepcion|el equipo|la tienda)|(?:lo|la|los|las|te lo|se lo) (?:confirm|consult|verific|valid)\w* (?:con )?(?:nuestro |el |la )?(?:equipo(?: de recepcion)?|recepcion|tienda))\b/.test(vcNorm(texto)))); }
 function vxUtilSinGestion(texto, textoCliente, c, vacio, propuestas) {
   if (!vxTextoLibreHabilitado(c)) return '';
-  if (vxMetodoLibre(c)) return vxRedaccionLibre(texto, textoCliente, c);   // REGLA 5 del método: el texto de Haiku ENTERO, con sus datos; el pase le da el aviso y el botón (mismo mensaje, `rxConTextoUtil`)   // fuera de la lista de prueba no sale texto del modelo junto al pase (main)
+  if (vxMetodoLibre(c)) return vxSinEnvioInventado(vxRedaccionLibre(texto, textoCliente, c));   // REGLA 5 del método: el texto de Haiku ENTERO, con sus datos; el pase le da el aviso y el botón (mismo mensaje, `rxConTextoUtil`)   // fuera de la lista de prueba no sale texto del modelo junto al pase (main)
   const resto = rxSoloInforma(texto, vdDato('palabrasNoNombre'));
   if (resto === '') return '';
-  return vacio ? vxTextoLibre(resto, textoCliente, c, propuestas) : vxRedaccionAmpliada(resto, textoCliente, c);
+  return vxSinEnvioInventado(vacio ? vxTextoLibre(resto, textoCliente, c, propuestas) : vxRedaccionAmpliada(resto, textoCliente, c));
 }
 // B3 (seguridad, 18/12/2026): el texto sin las apariciones LITERALES de la dirección y del horario de la tienda (datos del comercio), para buscar cifras sin respaldo en lo demás.
 function vxSinDatosDelComercio(t, c) {
@@ -290,14 +293,29 @@ function vxTextoLibre(texto, textoCliente, c, propuestas) {
 // Devuelve lo que puede ir ANTES del texto del código: el texto del modelo por la misma redacción del texto libre de este comercio (`vxRedaccionLibre` con el método encendido, `vxRedaccionAmpliada` con la compuerta de prueba), sin las oraciones que preguntan (el código pregunta el paso)
 // ni las que dan por hecho un dato o el pedido («anoté tu ciudad», «tu pedido está confirmado»: las detectan las redes de siempre y, para el cierre, `VX_CIERRE_HECHO`). '' si no queda nada que informe. `tope` (opcional): caracteres máximos; se conservan solo oraciones enteras que quepan.
 const VX_CIERRE_HECHO = /\b(?:anot(?:e|amos|ado|ada)|registr(?:e|amos|ado|ada)|guard(?:e|amos|ado|ada)|qued(?:o|aron?|ado|ada) (?:registrad|guardad|anotad|confirmad)\w*|(?:esta|estan|queda|quedan|ya) (?:confirmad|registrad|guardad|anotad|listo|lista)\w*|confirm(?:e|amos|ado|ada)|capture|tome nota|(?:tu|su) pedido (?:esta|queda|fue|ya))\b/;
-// Revisión del PR #1400: en el cierre tampoco sale lo que el modelo diga del ENVÍO (su costo, «gratis», la encomienda) ni un PLAZO («llega en 2 días», «en 24 horas», «hoy mismo»).
-// Lo que se sabe del envío lo da el código con el texto del comercio («¿hacen envíos?»); dicho por el modelo en el cierre sería un compromiso inventado. Texto NORMALIZADO (`vcNorm`).
-const VX_CIERRE_ENVIO = /\b(?:envi\w*|despach\w*|encomiendas?|flete|delivery|courier|transportadoras?|lleg(?:a|an|ara|aran|aria|arian|ue|uen)|tard(?:a|an|ara|aran|aria|arian)|demor\w*|gratis|gratuit\w*|sin costo|sin cargo|por nuestra cuenta)\b|\bentreg\w*(?: \w+){0,6} (?:cuesta\w*|cobr\w*|costo|precio|tarifa|valor|incluid\w*|incluye\w*|pag\w*|cubr\w*)\b|\b(?:\d+|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte)(?: \w+)? (?:dias?|horas?|semanas?)\b|\b(?:hoy mismo|pasado manana|en el dia|esta misma semana)\b/;
+// Revisión del PR #1400: en el cierre tampoco sale lo que el modelo diga del ENVÍO (su costo, «gratis», la encomienda) ni un PLAZO de entrega («llega en 2 días», «en 24 horas la tienes», «hoy mismo»).
+// Lo que se sabe del envío lo da el código con el texto del comercio («¿hacen envíos?»); dicho por el modelo en el cierre sería un compromiso inventado. Un costo o un plazo cuentan SOLO si la oración habla de entregar
+// (ronda 2 de la revisión: «El grabado es gratis», «de 9 a 18 horas», «sin costo dentro de 7 días» para un cambio, «llegó hace una semana al local» sí salen). Texto NORMALIZADO (`vcNorm`).
+const VX_CIERRE_ENVIO = /\b(?:envi\w*|despach\w*|encomiendas?|flete|delivery|courier|transportadoras?)\b/;
+const VX_CIERRE_ENTREGA = /\b(?:lleg(?:a|an|ara|aran|aria|arian|ue|uen)|entreg\w*|recib(?:e|es|en|ira|iras|iran)|tard(?:a|an|ara|aria)|demor\w*|mand(?:a|amos|aremos|o)|(?:la|lo|las|los) (?:tienes|tendras|recibes|recibiras))\b/;
+const VX_CIERRE_COSTO_O_PLAZO = /\b(?:gratis|gratuit\w*|sin costo|sin cargo|por nuestra cuenta|cuesta\w*|cobr\w*|costo|tarifa|(?:\d+|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte)(?: \w+)? (?:dias?|horas?|semanas?)|hoy mismo|pasado manana|manana|en el dia|esta misma semana)\b/;
+const vxCierreHablaDelEnvio = (n) => VX_CIERRE_ENVIO.test(n) || VX_CIERRE_ENTREGA.test(n) && VX_CIERRE_COSTO_O_PLAZO.test(n);
+// Una oración que se apoya en la anterior («Además incluye la caja.», «Eso también…») no queda sola si la anterior se quitó (ronda 2 de la revisión).
+const VX_CIERRE_ARRASTRE = /^(?:ademas|tambien|eso|esto|ese|esa|asi que|por eso|incluso|igual|y)\b/;
+// Tanda aparte del 21/12/2026 (hallazgo de la revisión del PR #1400, ya en producción): el texto útil que acompaña el PASE con recepción (`vxUtilSinGestion`) tampoco lleva un COSTO o un PLAZO del envío
+// que dijo el modelo («El envío es gratis y te la mandamos hoy mismo», «el envío a Tarija cuesta Bs 80»): la persona de recepción no puede cumplir lo que el modelo inventó. Lo demás del texto sigue saliendo (REGLA 5 del método).
+// Más estrecha que la red del cierre: «el costo del envío se suma aparte y se confirma antes de pagar» es la política del comercio, no un costo inventado, y se queda.
+const VX_ENVIO_INVENTADO = /\b(?:gratis|gratuit\w*|sin costo|sin cargo|por nuestra cuenta|(?:\d+|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte)(?: \w+)? (?:dias?|horas?|semanas?)|hoy mismo|pasado manana|manana|en el dia|esta misma semana)\b|\b(?:envios?|flete|delivery|despacho)\b(?: \w+){0,4} (?:cuesta|sale|vale|es de|tiene un costo de|seria de) (?:bs|ars|pesos|bolivianos|\d)/;
+function vxSinEnvioInventado(t) {
+  if (typeof t !== 'string' || t === '') return '';
+  return t.split('\n').map((l) => l.split(/(?<=[.!?…])\s+/).filter((o) => { const n = vcNorm(o); return !((VX_CIERRE_ENVIO.test(n) || VX_CIERRE_ENTREGA.test(n)) && VX_ENVIO_INVENTADO.test(n)); }).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
 function vxRespuestaEnElCierre(textoModelo, textoCliente, c, tope) {
   if (typeof textoModelo !== 'string') return '';
   const red = !vxTextoLibreHabilitado(c) ? '' : vxMetodoLibre(c) ? vxRedaccionLibre(textoModelo, textoCliente, c) : vxRedaccionAmpliada(textoModelo, textoCliente, c);   // compuerta en la MISMA línea (prueba estática de «compuerta-entradas-extra»)
   if (red === '') return '';
-  const lineas = red.split('\n').map((l) => l.split(/(?<=[.!?…])\s+/).filter((o) => o.trim() !== '' && !/[¿?]/.test(o) && !VX_CIERRE_HECHO.test(vcNorm(o)) && !VX_CIERRE_ENVIO.test(vcNorm(o)) && !vxDaPorHecho(o) && !vxAfirmaAgregado(o, false) && !rxAfirmaAccion(o, vcNorm)));
+  const lineas = red.split('\n').map((l) => { let quitada = false; return l.split(/(?<=[.!?…])\s+/).filter((o) => { const n = vcNorm(o); if (o.trim() === '') return false;
+    const fuera = /[¿?]/.test(o) || VX_CIERRE_HECHO.test(n) || vxCierreHablaDelEnvio(n) || quitada && VX_CIERRE_ARRASTRE.test(n) || vxDaPorHecho(o) || vxAfirmaAgregado(o, false) || rxAfirmaAccion(o, vcNorm); quitada = fuera; return !fuera; }); });
   let r = lineas.map((p) => p.join(' ').trim()).filter((l) => /[a-z0-9]/i.test(vcNorm(l))).join('\n').trim();
   if (r === '' || vxPrometeGestion(r) || vxModeloNoSabe(r, textoCliente)) return '';
   if (typeof tope === 'number' && r.length > tope) { const o = r.split(/(?<=[.!?…])\s+/); r = ''; for (const x of o) { const n = r === '' ? x : r + ' ' + x; if (n.length > tope) break; r = n; } }

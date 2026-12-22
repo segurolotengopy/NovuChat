@@ -161,4 +161,42 @@ describe('una pregunta en medio del cierre: el asistente responde y el MISMO men
     expect(cuerpo(t)).toMatch(/ciudad/i);
     expect(ficha(m).pide).toEqual(['ciudad']);
   });
+  it('11c. ronda 2 de la revisión: un costo, un «gratis» o un plazo que NO hablan de entregar sí salen («de 9 a 18 horas», el grabado gratis, un cambio sin costo, «llegó hace una semana al local»)', () => {
+    for (const extra of ['Atendemos de lunes a viernes de 9 a 18 horas.', 'El grabado de iniciales es gratis.', 'El cambio de talla es sin costo dentro de 7 días.', 'El producto llegó hace una semana al local.']) {
+      const m = enCiudad(RESPUESTA + ' ' + extra);
+      const t = hablar(m, ANA, mTexto(PREG));
+      expect(t.mensajes).toHaveLength(1);
+      expect(cuerpo(t), extra).toContain(RESPUESTA);
+      expect(cuerpo(t), extra).toContain(extra);
+      expect(cuerpo(t)).toMatch(/ciudad/i);
+    }
+  });
+  it('11f. prueba real por WhatsApp (21/12/2026): la respuesta de Haiku con «(el precio es del equipo; el envío se suma aparte y se confirma antes de pagar)» ya no pasa con recepción: responde y vuelve a pedir la ciudad', () => {
+    const REAL = '¡Sí! La billetera tiene resistencia al agua y al polvo IP68, así que aguanta bien salpicaduras y lluvia. Tiene garantía de 6 meses.\n\nTu pedido es la billetera (el precio es del equipo; el envío se suma aparte y se confirma antes de pagar). Para cerrar el envío me falta la ciudad de destino en Cochabamba, y tu nombre completo, CI y celular. ¿Me los compartes?';
+    const m = enCiudad(REAL);
+    const t = hablar(m, ANA, mTexto('¿la billetera es resistente al agua?'));
+    expect(t.mensajes).toHaveLength(1);
+    expect(t.avisos).toHaveLength(0);
+    expect(cuerpo(t)).toContain('IP68');
+    expect(cuerpo(t)).toMatch(/ciudad/i);
+    expect(cuerpo(t)).not.toContain('Ya avisé a recepción');
+    expect(ficha(m).pide).toEqual(['ciudad']);
+  });
+  it('11e. tanda aparte (21/12/2026): una GESTIÓN con el envío pasa con recepción, y el texto que acompaña el pase ya no lleva el costo ni el plazo inventados', () => {
+    for (const m of [enCiudad('El envío es gratis y te la mandamos hoy mismo.'), enCiudad(RESPUESTA + ' El envío es gratis y te la mandamos hoy mismo.'), enCiudad(RESPUESTA + ' El envío a Tarija cuesta Bs 80 y te lo coordino.')]) {
+      const t = hablar(m, ANA, mTexto(PREG));
+      expect(t.mensajes).toHaveLength(1);
+      expect(t.avisos.length).toBeGreaterThanOrEqual(1);
+      expect(JSON.stringify(t.mensajes[0]!.payload)).toMatch(/cta_url|button/);
+      expect(cuerpo(t)).not.toMatch(/gratis|hoy mismo|Bs 80/i);
+    }
+  });
+  it('11d. ronda 2 de la revisión: la oración que se apoya en una quitada («Además incluye la caja.») tampoco sale; la respuesta útil sí', () => {
+    const m = enCiudad(RESPUESTA + ' El envío es gratis. Además incluye la caja.');
+    const t = hablar(m, ANA, mTexto(PREG));
+    expect(t.mensajes).toHaveLength(1);
+    expect(cuerpo(t)).toContain(RESPUESTA);
+    expect(cuerpo(t)).not.toMatch(/gratis|incluye la caja/i);
+    expect(cuerpo(t)).toMatch(/ciudad/i);
+  });
 });

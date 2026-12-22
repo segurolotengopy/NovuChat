@@ -193,10 +193,15 @@ const RX_RE_FUTURO_TILDE = /(?:^|[^\p{L}])\p{L}{2,}(?:rá|rán|rás|remos)(?![\p
 const RX_RE_FUTURO_YO = /(?:^|[^\p{L}])(\p{L}{2,})ré(?![\p{L}])/u;   // 1.ª persona en «-ré»: también es el pretérito de «-rar» («separé», «incorporé»): se quita, y es gestión solo con alguien o con un verbo de averiguar
 const RX_RE_FUTURO_INFO = /(?:^|[^\p{L}])(?:seré|serás|será|seremos|serán|habrá|habrán|tendré|tendrás|tendrá|tendremos|tendrán|podré|podrás|podrá|podremos|podrán|estaré|estarás|estará|estaremos|estarán)(?![\p{L}])/u;   // futuro de ser/haber/tener/poder/estar: se quita, pero no es una gestión
 const RX_RE_ATRAS = /(?:^|[^\p{L}])(?:atrás|detrás)(?![\p{L}])/gu;
-const RX_RE_PLAZO = /\b(?:luego(?! de\b)|mas tarde|en un rato|en un ratito|en breve|en un momento|un momento|un momentito|un segundo|un segundito|en unos minutos|en unas horas|apenas|en cuanto|ni bien|enseguida|ahorita|ahora mismo|despues te|despues le|pronto|a la brevedad|cuando (?:me|nos|tenga|tengamos|sepa|sepamos|llegue|lleguen|haya|confirme|confirmen|responda|respondan))\b/;
+// «y luego el/la/un …» ENUMERA («lo más económico es el X, y luego el Y»): no es un plazo. Batería con el modelo real (21/12/2026): una enumeración de dos modelos con sus precios
+// pasaba con recepción como una promesa. Sigue siendo plazo «luego» sin «y» delante («te aviso luego», «luego el equipo te confirma») y «y luego» con otra cosa detrás («y luego te paso el costo», «y luego coordinamos»).
+const RX_RE_PLAZO = /\b(?:(?<!\by )luego(?! de\b)|(?<=\by )luego(?! de\b| (?:el|la|los|las|un|una|unos|unas)\b)|mas tarde|en un rato|en un ratito|en breve|en un momento|un momento|un momentito|un segundo|un segundito|en unos minutos|en unas horas|apenas|en cuanto|ni bien|enseguida|ahorita|ahora mismo|despues te|despues le|pronto|a la brevedad|cuando (?:me|nos|tenga|tengamos|sepa|sepamos|llegue|lleguen|haya|confirme|confirmen|responda|respondan))\b/;
 const RX_RE_INTENCION = /\b(?:voy|vamos) a\b|\b(?:dejame|dejeme|dejanos|permiteme|permitame|permitenos|dame|deme|danos|espera(?:me)?|espere(?:me)?|aguarda|aguarde)\b|\b(?:te|le|les) (?:va|van) a\b|\b(?:quedo|quedamos) (?:pendiente|pendientes|atento|atenta|atentos|a la espera|a tu|a su)\b|\b(?:estoy|estamos) [a-z]+(?:ando|iendo)\b|\by (?:vuelvo|regreso|aviso|confirmo|averiguo|consulto|pregunto)\b|\by (?:te|le|les) (?:digo|decimos|aviso|avisamos|confirmo|confirmamos|respondo|respondemos|escribo|escribimos|cuento|contamos)\b/;
 // 1.ª persona con un clítico: «te comparto», «lo gestiono», «le confirmamos», «te lo averiguo», «me encargo».
-const RX_RE_PRIMERA = /\b(?:te lo|te la|te los|te las|se lo|se la|se los|se las|te|le|les|me|nos|lo|los|se)\s+(?!(?:lo|la|los|las|le|les|te|se|me|nos)\b)([a-z]{2,}(?:o|amos|emos|imos))\b/;
+// Verbos de GUSTO («¿qué equipo te interesa?», «¿qué color del Viajero te gusta?», «¿cuál te llamó la atención?»): el sujeto es la COSA que gusta, nunca alguien que actúa hacia el cliente; no son una gestión
+// (batería con el modelo real, 21/12/2026: «equipo» es también el aparato que se vende y el nombre de un modelo con mayúscula no es una persona). Sobre texto plegado y en minúsculas.
+const RX_VERBO_DE_GUSTO = '(?:(?:interes|gust|encant|sirv|conv[ie]n|parec)[a-z]*\\b|(?:agrada|atrae)n?\\b|llam[a-z]* la atencion\\b)';   // «agrada», no «agradece»: «Carla te agradece» sigue siendo alguien
+const RX_RE_PRIMERA = /\b(?:te lo|te la|te los|te las|se lo|se la|se los|se las|te|le|les|me|nos|lo|los|se)\s+(?!(?:lo|la|los|las|le|les|te|se|me|nos)\b)(?!llam[a-z]* la atencion\b)([a-z]{2,}(?:o|amos|emos|imos))\b/;
 // Lo único que una 1.ª persona con «te/le» puede decir SIN ser una gestión: lo que hace el propio mensaje («te comparto…», «te cuento…», «te recomiendo…», «te confirmo que…»).
 const RX_RE_DEL_MENSAJE = /^(?:comparto|compartimos|cuento|contamos|muestro|mostramos|recomiendo|recomendamos|dejo|dejamos|presento|presentamos|detallo|detallamos|explico|explicamos|ofrezco|ofrecemos|sugiero|sugerimos|resumo|aclaro|recuerdo|recordamos|comento|comentamos|ayudo|ayudamos|paso|pasamos|envio|enviamos|mando|mandamos|indico|indicamos|oriento|orientamos)$/;
 const RX_RE_VERBO_GESTION = /^(?:consult|averigu|verific|revis|chec|chequ|pregunt|gestion|coordin|avis|comunic|deriv|transfier|transfer|llam|escrib|contact|notific|ve(?:o|mos)$|fij|investig|indag|valid|evalu|hablo$|hablamos$)/;   // averiguar o pasar el caso (no «envío», «separo», «confirmo», que son acciones del propio asistente)
@@ -206,10 +211,11 @@ const RX_RE_LO_ADJETIVO = /^(?:unico|nuevo|bueno|malo|mismo|otro|primero|ultimo|
 const RX_RE_IDENTIDAD = /\b(?:soy|yo|estoy)\b|\b(?:somos|nosotros|nosotras|estamos)\b(?:\s+[a-z]+){0,3}?\s+(?:persona|personas|humano|humanos|humana|humanas|gente|equipo|vendedor(?:a|es|as)?|asesor(?:a|es|as)?|encargad[oa]s?|real|reales)\b|\b(?:somos|nosotros|nosotras|estamos)\b(?:\s+[a-z]+){0,3}?\s+(?:bots?|robots?|maquinas?|ia|inteligencia artificial|programas?|carne y hueso|de verdad)\b|\bno\s+(?:somos|estamos)\b|\b(?:nosotros|nosotras)\s+no\b|\bpersonas de verdad\b|\b(?:formo|formamos) parte\b|\bmi nombre\b|\bme llamo\b/;
 const RX_RE_ASISTENTE = /^(?:hola\s+)?(?:soy|somos)\s+(?:el|tu|su|la)\s+asistente\s+virtual\b/;
 const RX_RE_CON_ALGUIEN = new RegExp('\\b(?:con|a|al)\\s+(?:(?:el|la|los|las|un|una|mi|mis|nuestro|nuestra|su|sus)\\s+)?' + RX_AGENTE + '\\b');
-const RX_RE_TERCERO = new RegExp('\\b' + RX_AGENTE + '(?:\\s+(?:de|del)\\s+(?:la\\s+|el\\s+)?[a-z]+)?\\s+(?:se\\s+)?(?:te|le|les)\\s+[a-z]+');
-const RX_RE_NOMBRE_SUJETO = /\b([A-Z][a-z]{2,})\s+(?:se\s+)?(?:te|le|les)\s+[a-z]+/g;
+const RX_RE_TERCERO = new RegExp('\\b(?<!\\bllam[a-z]* la )' + RX_AGENTE + '(?:\\s+(?:de|del)\\s+(?:la\\s+|el\\s+)?[a-z]+)?\\s+(?:se\\s+)?(?:te|le|les)\\s+(?!' + RX_VERBO_DE_GUSTO + ')[a-z]+');
+const RX_RE_NOMBRE_SUJETO = new RegExp('\\b([A-Z][a-z]{2,})\\s+(?:se\\s+)?(?:te|le|les)\\s+(?!' + RX_VERBO_DE_GUSTO + ')[a-z]+', 'g');
 const RX_RE_NOMBRE_TRAS = /\b(?:[Tt]e|[Ll]e|[Ll]es)\s+[a-z]+\s+(?:[Dd]on\s+|[Dd]ona\s+)?([A-Z][a-z]{2,})\b/g;   // «Te atiende Lucía», «Le saluda Martín»
-const RX_RE_NOMBRE_CON = /\b(?:con|a)\s+(?:[Dd]on\s+|[Dd]ona\s+)?([A-Z][a-z]{2,})\b/g;   // «… con Carla», «… a Don Julio»
+// «enviarte a Rivera», «llega a Rivera»: tras un verbo de envío o de llegada, «a» + mayúscula es un LUGAR, no una persona (batería con el modelo real, 21/12/2026). Solo las formas que hablan de llevarle el equipo AL CLIENTE: «enviarle a Carla tu consulta» o «le envío a Carla» siguen siendo una persona.
+const RX_RE_NOMBRE_CON = /\b(?:con|(?<!\b(?:[Ee]nviarte(?:lo|la|los|las)?|[Ee]nvios|[Ee]nviamos|[Ll]lega|[Ll]legan|[Ll]legamos|[Dd]espachamos)\s+)a)\s+(?:[Dd]on\s+|[Dd]ona\s+)?([A-Z][a-z]{2,})\b/g;   // «… con Carla», «… a Don Julio»
 const RX_RE_NOMBRE_FIRMA = /(?:\b(?:[Aa]ca|[Aa]qui|[Hh]abla|[Aa]tte|[Aa]tentamente|[Ss]aludos?|[Ss]aludo de|[Ff]irma|[Dd]e parte de)[,:]?\s+(?:de\s+)?|^\s*[-—–]+\s*|^\s*)([A-Z][a-z]{2,})(?=\s*[,—–-]|\s*[.!]?\s*$)/g;
 // TERCER ATAQUE (19/12/2026): reglas por FORMA, no listas de frases. Cada una nombra la estructura que reconoce.
 // (a) Tras una marca de firma explícita («Atte.», «Atentamente», «Firma:», «De parte de»), cualquier palabra con mayúscula que no sea del idioma es una firma, cierre o no la oración.
@@ -222,8 +228,8 @@ const RX_RE_RAYA_FIRMA = /^\s*[—–]+\s*\p{L}{2,20}\s*(?:,\s*[\p{L} ]{2,25})?\
 const RX_AREA = '(?:ventas|recepcion|atencion(?: al cliente)?|la tienda|tienda|deposito|el deposito|el equipo|equipo|soporte|caja|administracion)';
 // (e) Un verbo que remite a una PERSONA por su nombre («pregunta por Sofía», «habla con Pedro», «busca a Ana»): ofrece una persona; el flujo solo cumple el pase con recepción.
 const RX_RE_REMITE_A_NOMBRE = /\b(?:pregunt|pid|ped|busc|consult|habl|llam|escrib|contact)[a-z]*\s+(?:por|a|con)\s+(?:[Dd]on\s+|[Dd]ona\s+)?([A-Z][a-z]{2,})\b/g;
-// (f) «Le saluda (cordialmente) el equipo de ventas», «Te atiende el encargado»: un tercero humano que firma o atiende (orden inverso de «X te …»).
-const RX_RE_CLITICO_Y_AGENTE = new RegExp('\\b(?:te|le|les)\\s+([a-z]+)(?:\\s+[a-z]+mente)?\\s+(?:el|la|los|las|un|una|tu|su|nuestro|nuestra)\\s+' + RX_AGENTE + '\\b');
+// (f) «Le saluda (cordialmente) el equipo de ventas», «Te atiende el encargado»: un tercero humano que firma o atiende (orden inverso de «X te …»). «Te llamó la atención» (el modelo que le gustó al cliente) no es un tercero: «atención» también es un agente (atención al cliente).
+const RX_RE_CLITICO_Y_AGENTE = new RegExp('\\b(?:te|le|les)\\s+(?!llam[a-z]* la atencion\\b)([a-z]+)(?:\\s+[a-z]+mente)?\\s+(?:el|la|los|las|un|una|tu|su|nuestro|nuestra)\\s+' + RX_AGENTE + '\\b');
 // (g) PASIVAS Y PARTICIPIOS: el caso del cliente ya «fue derivado», «escalado», «enviado al encargado», «abierto a tu nombre», «iniciado», «pendiente de confirmación», «en curso».
 //     Raíces de PASAR o ABRIR un caso (no de describir un producto): sin un caso, una persona o «fue/ha sido», un participio no decide nada.
 const RX_PARTICIPIO_PASE = '(?:deriv|escal|transfer|remit|reenvi|envi|pas|notific|comunic|report|registr|ingres|asign|elev|levant|inici|gestion|consult|solicit|coordin|agend|program|avis|deleg|tom)(?:ad|id)[oa]s?|abiert[oa]s?';
@@ -234,6 +240,9 @@ const RX_RE_PENDIENTE = /\bpendientes? de (?:confirmacion|respuesta|revision|apr
 // (h) Un TERCERO HUMANO con algo DEL CLIENTE («El técnico pasa por tu casa», «Un asesor gestiona tu caso», «Ventas se pone en contacto contigo», «Queda a cargo del encargado darte respuesta»):
 //     una persona que hará algo por este cliente es una gestión, con «te/le» o sin él.
 const RX_AGENTE_HUMANO = '(?:recepcion(?:ista)?|equipo|tecnic[oa]s?|asesor(?:a|es|as)?|encargad[oa]s?|vendedor(?:a|es|as)?|jef[ea]s?|supervisor(?:a|es|as)?|gerente|personal|alguien|persona|gente|deposito|administracion|duen[oa]s?|companer[oa]s?|colegas?|ventas|area)';
+// «Equipo» es también el APARATO que se vende («el precio es del equipo», «corresponde al equipo», «precio del equipo»): en esas formas no es una persona del comercio (prueba real del 21/12/2026:
+// «Tu pedido es … (el precio es del equipo; el envío se suma aparte…)» pasaba con recepción como una gestión). «El equipo de recepción te escribe» sigue siendo alguien.
+const RX_RE_EQUIPO_APARATO = /\b(?:(?:precios?|valor|costo|garantia|peso|medidas?)\s+(?:es\s+|son\s+)?(?:del|de este|de ese)\s+equipo|(?:corresponden?|es|son)\s+(?:del|al)\s+equipo)\b(?!\s+de\s+(?:recepcion|ventas|atencion))/g;
 const RX_RE_HACIA_EL_CLIENTE = /\b(?:contigo|con usted|con vos|darte|darle|escribirte|escribirle|llamarte|llamarle|contactarte|contactarle|avisarte|avisarle|responderte|responderle|tu (?:caso|consulta|casa|domicilio|pedido|solicitud|nombre|numero|reclamo|pregunta)|su (?:caso|consulta|domicilio|solicitud|reclamo|pregunta))\b/;
 // (i) Un verbo de APOYO con un caso («Hago la consulta al depósito», «Hacemos el seguimiento…», «Abro una solicitud»), y el contacto que sigue («Seguimos en contacto», «Te mantenemos al tanto»).
 const RX_RE_APOYO_Y_CASO = /\b(?:hago|hacemos|realizo|realizamos|tramito|tramitamos|elevo|elevamos|levanto|levantamos|abro|abrimos|genero|generamos|inicio|iniciamos|registro|registramos|paso|pasamos)\s+(?:(?:la|el|una|un|tu|su)\s+)?(?:consulta|seguimiento|gestion|solicitud|reclamo|tramite|averiguacion|ticket|derivacion|revision|verificacion)\b|\b(?:seguimos|quedamos|mantenemos|mantengo|estamos) (?:en contacto|al tanto|comunicados)\b|\bal tanto\b/;
@@ -264,7 +273,7 @@ function rxClaseTercerAtaque(o, p, n, lista) {
   // Un gerundio de averiguar o de pasar el caso CON alguien («Consultando con el depósito…», «Averiguando el stock con el encargado») y un subjuntivo de otro que lo hará («… para que lo revisen»).
   // Sin nadie, el gerundio describe lo que hace este mismo turno («Revisando su pedido.», texto del código para el carrito) y no es una gestión.
   if (/\b(?:consult|averigu|verific|revis|chequ|pregunt|gestion|coordin|deriv|escal)(?:ando|iendo)\b/.test(n) && (RX_RE_CON_ALGUIEN.test(n) || new RegExp('\\b' + RX_AGENTE_HUMANO + '\\b').test(n)) || /\bpara que (?:(?:lo|la|los|las|te|le|les|se lo|se la|te lo|te la)\s+)?(?:consult|averigu|verific|revis|chequ|gestion|coordin|confirm|llam|escrib|contact|avis|respond)[a-z]*(?:en|an)\b/.test(n)) return 'gestion';
-  const agente = new RegExp('\\b' + RX_AGENTE_HUMANO + '\\b').test(n);
+  const agente = new RegExp('\\b' + RX_AGENTE_HUMANO + '\\b').test(n.replace(RX_RE_EQUIPO_APARATO, ' '));
   if (agente && RX_RE_FUTURO_INFO.test(String(o).toLowerCase())) return 'gestion';   // «Ustedes tendrán respuesta del encargado»: el futuro de una persona que responde
   if (agente && RX_RE_HACIA_EL_CLIENTE.test(n)) return 'gestion';
   if (RX_RE_MOMENTO.test(n) && !/[¿?]/.test(String(o))) {   // una PREGUNTA con un momento («¿Qué tal si te envío… hoy mismo?») la quitan las redes de preguntas, no esta
@@ -476,6 +485,39 @@ function rxCorregirPrecios(texto, piezas, monto, precios) {
   let salida = t;
   for (const x of cambios.reverse()) salida = salida.slice(0, x.i) + x.nuevo + salida.slice(x.fin);
   return salida;
+}
+// RANGO CON UN PRECIO DE OTRA FAMILIA (conversación real del 20/12/2026: «Televisores Alfa (43", 50", 55" y 85"): … con control remoto Alfa (Bs X a Bs Y según tamaño)»). Los dos extremos eran precios
+// vivos y la regla de pertenencia los dejaba pasar, pero X era el precio del control remoto, no el del televisor más barato. Un RANGO de importes de la misma moneda («Bs X a Bs Y», «de Bs X a Y», «X a Y Bs»,
+// «desde Bs X hasta Bs Y», «Bs X - Bs Y», «entre Bs X y Bs Y») da el precio de UNA familia: sus extremos tienen que ser precios de dos piezas de la MISMA familia (misma categoría y misma primera palabra
+// del nombre: «Televisor…», «Aire acondicionado…», «Control remoto…»). Un precio que comparten varias piezas vale por cualquiera. Un extremo que no es precio de ninguna pieza no se juzga aquí (lo juzga el llamador).
+// `piezas`: [{ nombre, area, moneda, precioCentavos }]; `norm`: el normalizador del comercio.
+function rxRangoDeOtraFamilia(texto, piezas, norm) {
+  const t = String(texto === undefined || texto === null ? '' : texto);
+  const lista = (Array.isArray(piezas) ? piezas : []).filter((v) => v && typeof v.nombre === 'string' && Number.isSafeInteger(v.precioCentavos));
+  const familias = (c, m) => lista.filter((v) => v.moneda === m && v.precioCentavos === c).map((v) => norm(String(v.area || '')) + '|' + (norm(v.nombre).split(' ').find((w) => /\p{L}/u.test(w)) || ''));
+  const x = rxImportesDelTexto(t).filter((mo) => mo.lista !== true && mo.c !== null);
+  for (let k = 0; k + 1 < x.length; k++) {
+    const a = x[k], b = x[k + 1], entre = t.slice(a.fin, b.i);
+    if (a.moneda !== b.moneda || !(/^[^\S\n]*(?:a|al|hasta|-|–)[^\S\n]*$/i.test(entre) || (/^[^\S\n]*y[^\S\n]*$/i.test(entre) && /\bentre[^\S\n]*$/i.test(t.slice(0, a.i))))) continue;
+    const fa = familias(a.c, a.moneda), fb = familias(b.c, b.moneda);
+    if (fa.length > 0 && fb.length > 0 && !fa.some((f) => fb.indexOf(f) >= 0)) return true;
+  }
+  return false;
+}
+// El texto sin los rangos de otra familia (`rxRangoDeOtraFamilia`). Se tocan solo las líneas que los tienen: si el rango va entre paréntesis, se va el paréntesis («… control remoto Alfa (Bs X a Bs Y según
+// tamaño).» queda «… control remoto Alfa.»); si no, la oración (`rxPartes`). La línea que queda sin nada que informe, o solo con su rótulo («• Televisores Alfa:»), se va entera. Lo demás sale tal cual. '' si no queda nada.
+function rxSinRangosDeOtraFamilia(texto, piezas, norm) {
+  const t = String(texto === undefined || texto === null ? '' : texto);
+  const malo = (o) => rxRangoDeOtraFamilia(o, piezas, norm);
+  if (!malo(t)) return t;
+  const lineas = t.split('\n').map((l) => {
+    if (!malo(l)) return l;
+    const s = l.replace(/[^\S\n]*\([^()\n]*\)/g, (p) => (malo(p) ? '' : p));
+    if (!malo(s)) return rxSinAnuncioColgado(s) || null;
+    const partes = rxPartes(s), quedan = partes.filter((o) => !malo(o));
+    return quedan.length === partes.length ? null : rxSinAnuncioColgado(quedan.join(' ')) || null;
+  }).filter((l) => l !== null);
+  return rxSinAnuncioColgado(lineas.join('\n').replace(/\n{3,}/g, '\n\n').trim());
 }
 
 // El formato del sistema para los importes que SON el precio de una pieza (`precios` = { BOB: [centavos…], ARS: [centavos…] }; `monto(centavos, moneda)` da «Bs N» / «ARS N»), sin tocar nada más del texto:
