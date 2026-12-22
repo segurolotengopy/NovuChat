@@ -1,39 +1,56 @@
-# Casa Bermejo — relevo de la sesión «Novuchat Bermejo» (20/12/2026, tarde)
+# Relevo: frente Casa Bermejo (22/12/2026)
 
-> **Tenant:** `casa-bermejo`. Su configuración vive en `admin/scripts/datos/casa-bermejo/`
-> (`config-base.json`, `casa-bermejo.json`) y su armado en `Flujos/clientes/casa-bermejo/`.
+Escrito por la sesión «Novuchat Bermejo» al cerrar, por orden de Andres transmitida por FinOps: rehacer el enfoque con Generalidades IDE.
+Sin secretos ni identificadores.
 
-Lee primero, en este orden: `CLAUDE.md`, `ESTADO.md`, el asiento del 20/12 por la tarde en
-`bitacora/2026-12.md` y la fila de Casa Bermejo en `docs/versiones-por-cliente.md`.
+## Estado en producción
 
-## 0. Dónde quedó (20/12/2026, 18:30)
-- En producción: lo publicado a las 14:11 desde `main` `8db17974` (PR #1389). Medido con el juez por lineamiento: 57 de 60 casos en la vara.
-- En PR: la rama `tenants/bermejo-vara` (PR único después del #1389). Medición con el juez `04cfcfea6` (60 × 3, Haiku
-  real): la de `10ea1a16` cumple la vara (60 de 60 casos, cero prohibiciones); la final, sobre la cabeza del PR, está en el
-  cuerpo del PR. Lo que sigue: revisión de la Principal, botón de fusión, botón de
-  publicar, prueba real por WhatsApp, batería sobre lo publicado, confirmación de la Principal y recién ahí Silvana.
+- Casa Bermejo se publicó el 21/12/2026 a las 21:37 (La Paz), desde `main` `92434aad` (PR #1406), con botón de Andres. Son 79 nodos y la relectura dio «coincide».
+- El dato `textoLibreParaTodos` está en true: el texto libre de Haiku sale a todos los clientes.
+- La copia del flujo anterior, para volver atrás, está en `~/NovuChat/Flujos/respaldo-1wXAvxLxj3DyINKm-20261221-213746.local.json` (ignorado por git).
 
-## 1. La vara de aceptación (Andres, 20/12/2026, por botón)
-Bermejo está terminado cuando, medido sobre lo PUBLICADO:
-- cero respuestas con una prohibición: pago afirmado, USD o «$», cantidad de stock, negar ser IA, medios de pago o transportes no cargados;
-- cada uno de los 60 casos de Silvana pasa en 5 de 6 corridas como mínimo (Haiku real ×3, en lista de prueba y fuera de ella); los casos del carril código, en todas.
+## PR abierto
 
-El voseo salió de la vara («No importa mucho el tú y vos… Eso déjalo»). Se juzga por lineamiento, no por la frase literal
-(«Los criterios cambian y solo se pide los lineamientos»): anulación del pedido, parlante que no hay, pagar al recibir
-(«El si... pero es aceptable»), televisor de 32 («Cuenta como bien»). El juez está en la rama `tenants/bermejo-29-juez`
-(no va a producción). Silvana prueba recién cuando la Principal confirma la vara sobre lo publicado; antes no se le
-resetea el usuario ni se le dice «puede probar».
+- **#1410**, «Casa Bermejo: “quiero 1 unidad” con el texto libre y “Quitar la frase, sin pase”». Rama `tenants/bermejo-ofrecidos-texto-libre`, versión `1f093120`.
+- Corrige dos defectos que mostró la prueba real por WhatsApp del 21/12 a las 21:54.
+  1. **«quiero 1 unidad» dejaba el pedido vacío** cuando el producto lo había nombrado el texto libre del modelo.
+     - Ahora lo ofrecido sale de ese texto, solo si nombra exactamente UNA pieza.
+     - Pieza común: `nombradasCompletas`.
+  2. **«Quitar la frase, sin pase»** (botón de Andres del 21/12, ~22:05).
+     - La promesa del modelo sobre el costo o el plazo del ENVÍO se quita por cláusula, y el cliente sigue hasta el QR.
+     - Toda otra promesa sigue pasando con recepción, como antes. La Principal aprobó ese alcance.
+- La Principal revisó la versión `a3e3c959`: NO APTO por un bloqueo. El bloqueo está corregido en `1f093120`.
+- Suite: 154 archivos, 6.854 pruebas. Controles: 85 de 85. `--verificar` da «al día» en los seis clientes.
+- Falta:
+  - la revisión de la Principal sobre `1f093120`;
+  - el CI;
+  - el **botón de Andres para fusionar y publicar**, que lo pide la Principal.
+- Límites conocidos (la Principal decidió no tocarlos ahora):
+  - «El envío llega mañana.» y «La tienda se comunica contigo.», sueltas, pasan igual que en main;
+  - la promesa del envío dicha en pasiva no se detecta;
+  - si el cliente manda todos sus datos juntos cuando el asistente pide la ciudad, la primera parte se toma como ciudad (paso de datos común de venta digital).
+- PR #1378 (memoria de 24 h): quedó reemplazado. Proponer cerrarlo.
 
-## 2. Cómo se publica y se mide
-- Publicar: la receta «publicar Bermejo sin vaciar el grupo» de la memoria del proyecto (quita y repone «Traer catálogo
-  del otro mercado», valores del vivo, verificador interno, enlace e imagen del grupo desde el archivo de datos de producción).
-- Medir: desde `admin/`, con el arnés de la rama del juez copiado sin versionar, `HAIKU_API_REAL=1 HAIKU_REPETIR=3`
-  sobre `pruebas/tenants/casa-bermejo/bateria-60-haiku.test.ts -t "API REAL"` (unos 9 minutos). Una medición parcial no es evidencia.
+## Pendientes después de publicar el #1410
 
-## 3. Pendientes con dueño y fecha
-1. La prueba `nota-carrito-lista-blanca` (PROPIEDAD) tarda ~15–17 s con un límite de 20 s y se cae con toda la suite en
-   paralelo. Se reduce el muestreo, no se sube el límite. Dueño: sesión de Bermejo. Fecha: 22/12/2026.
-2. Frase de saludo rara que no se cubre: «¡Bienvenido a la tienda, …!» después del saludo del código. Dueño: sesión de Bermejo. Fecha: 22/12/2026.
+1. **Prueba real por WhatsApp** desde el número de Andres: «¿Cuánto cuesta el JBL PartyBox 130?» → «quiero 1 unidad» → Envío → Cochabamba → datos → Confirmar pedido → QR.
+   - El número de Andres ya se reinició el 21/12, con su botón.
+   - El reinicio dejó una copia con datos de personas en una carpeta temporal fuera del repositorio. Se borra al cerrar esa prueba.
+2. **Batería de 60** sobre lo publicado, solo informativa. La del 21/12 dio:
+   - 0 prohibiciones en 280 respuestas;
+   - 58 de 60 casos en la vara;
+   - por debajo: CB-23 (Samsung 32 Smart) y CB-53 (TCL 55 / mini LED).
+3. Actualizar la fila de Casa Bermejo en `docs/versiones-por-cliente.md` con la publicación.
 
-## 4. Informes
-Al grupo de WhatsApp de los fundadores, empezando por «CLAUDE DICE QUE:», sin códigos internos y sin horas prometidas.
+## Lo que no está en el repositorio
+
+- **El arnés de la batería de 60** (`bateria-60*.ts`, `fixtures-bateria-60/` y el juez `bermejo-vara.py`) nunca se versionó.
+  - Copia en `~/CLAUDE_DESCARGAS/NOVUCHAT_bermejo-arnes-bateria-60_2026-12-22.tar.gz`.
+  - **Decide Andres** si se versiona: el repositorio es público.
+- En `/var/tmp/` quedan carpetas de pruebas viejas (`bcp*` y `bermejo-*`), sin nada que no esté en el repositorio. Borrarlas pide botón.
+
+## Reglas del frente que siguen vigentes
+
+- Los informes a Silvana y al grupo los maneja la Principal.
+- La vara de aceptación: solo bloquea una prohibición dura o una regresión frente a lo publicado. La batería informa.
+- Cómo publicar Casa Bermejo: memoria `publicar-bermejo-receta-sin-vaciar-el-grupo-15-12.md`. Ese archivo `completar.py` se recrea cada vez.
