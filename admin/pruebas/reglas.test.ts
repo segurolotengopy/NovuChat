@@ -2414,6 +2414,26 @@ describe('Foto subida: en su documento, y acotada', () => {
     await assertFails(setDoc(doc(adminA(), `tenants/${A}/fotosCatalogo/gif`),
       foto('data:image/gif;base64,AAAABBBB')));
   });
+
+  it('NEGATIVA: el `tipo` declarado debe ser de la lista y coincidir con `datos`', async () => {
+    const webp = 'data:image/webp;base64,AAAABBBB';
+    const casos: Array<[string, Record<string, unknown>]> = [
+      ['gif', { ...foto(webp), tipo: 'image/gif' }],
+      ['png con datos webp', { ...foto(webp), tipo: 'image/png' }],
+      ['tipo larguísimo', { ...foto(webp), tipo: 'x'.repeat(5000) }],
+      ['tipo numérico', { ...foto(webp), tipo: 123 }],
+    ];
+    for (const [nombre, doc1] of casos) {
+      await assertFails(setDoc(doc(adminA(), `tenants/${A}/fotosCatalogo/${nombre}`), doc1));
+    }
+    const { tipo: _quitado, ...sinTipo } = foto(webp);
+    await assertFails(setDoc(doc(adminA(), `tenants/${A}/fotosCatalogo/sin-tipo`), sinTipo));
+  });
+
+  it('una foto jpeg con `tipo` coherente se guarda', async () => {
+    await assertSucceeds(setDoc(doc(adminA(), `tenants/${A}/fotosCatalogo/jpeg`),
+      { ...foto('data:image/jpeg;base64,AAAABBBB'), tipo: 'image/jpeg' }));
+  });
 });
 
 describe('Catálogo: servicios y productos, común a todos los flujos', () => {
