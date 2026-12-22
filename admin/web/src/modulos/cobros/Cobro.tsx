@@ -7,6 +7,7 @@ import { db, funciones } from '../../core/lib/firebase';
 import { capacidadesDeConsola, useModulos } from '../../central/lib/flujos';
 import { useConsolaOculta } from '../../central/componentes/ConsolaOculta';
 import { reemplazoQrOculto } from '../../../../functions/src/central/consola-oculta';
+import { textosDeMotivos } from '../../../../functions/src/modulos/cobros/activacion';
 import { ConfiguracionVertical } from '../../central/componentes/ConfiguracionModulo';
 import { TextoSeguro } from '../../central/componentes/TextoSeguro';
 import { Pista } from '../../central/componentes/Pista';
@@ -65,7 +66,7 @@ import { Pista } from '../../central/componentes/Pista';
 interface Registrado {
   activo?: unknown; nombreCuenta?: unknown; nombreEnElQr?: unknown;
   banco?: unknown; venceEl?: unknown; moneda?: unknown; montoFijo?: unknown;
-  cuentas?: unknown; familia?: unknown;
+  cuentas?: unknown; familia?: unknown; motivosPausa?: unknown;
 }
 
 /** Lee el código de una imagen. Devuelve el texto, o `null` si no hay ninguno. */
@@ -214,7 +215,7 @@ export function Cobro() {
       const registrar = httpsCallable<unknown, {
         registrado: boolean; problemas: Problema[]; advertencias: string[];
         documento?: 'venta' | 'agendamiento';
-        activo?: boolean; motivos?: string[];
+        activo?: boolean; motivos?: string[]; motivosPausa?: string[];
       }>(funciones, 'registrarQrDeCobro');
       const { data } = await registrar({
         tenantId, cargaUtil, nombreCuenta, cuentaDeclarada, banco, venceEl,
@@ -227,9 +228,15 @@ export function Cobro() {
         // pausa, y por qué. Solo se dice lo que el servidor devolvió.
         if (data.activo === true) {
           setEstado('QR guardado. Su asistente ya cobra con este QR.');
+        } else if (data.activo === false) {
+          // Los textos salen de los CÓDIGOS (`motivosPausa`), los mismos que se guardan y que el
+          // recuadro vuelve a mostrar al recargar. Una función vieja solo manda `motivos`.
+          const motivos = (Array.isArray(data.motivosPausa)
+            ? textosDeMotivos(data.motivosPausa) : (data.motivos ?? [])).join(' ');
+          setEstado(motivos === '' ? 'QR guardado, en pausa.' : `QR guardado, en pausa: ${motivos}`);
         } else {
-          const motivos = (data.motivos ?? []).join(' ');
-          setEstado(`QR guardado, en pausa: ${motivos}`.trim() + (motivos === '' ? '.' : ''));
+          // La función desplegada es una versión anterior y no dijo si cobra: no se inventa.
+          setEstado('QR guardado. Revise el estado en el recuadro.');
         }
         if (archivoRef.current) archivoRef.current.value = '';
       }
@@ -335,6 +342,11 @@ export function Cobro() {
                   no le quedó claro, escriba a NovuChat desde «Reclamos»; cuando el QR cobre,
                   el estado cambia aquí a «Cobrando».</>}
           </p>
+          {!activo && Array.isArray(registrado.motivosPausa) && registrado.motivosPausa.length > 0 && (
+            <ul className="ayuda" id="motivos-pausa">
+              {textosDeMotivos(registrado.motivosPausa).map((t, i) => <li key={i}>{t}</li>)}
+            </ul>
+          )}
           {typeof registrado.montoFijo === 'number' && (
             <p className="ayuda aviso-datos">
               Este QR cobra siempre {registrado.montoFijo}. Si algún día vende algo
