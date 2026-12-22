@@ -314,7 +314,7 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     porModulo: true,
     resumen: [
       'Aquí carga el QR de cobro de su banco y los datos con los que el servidor coteja los comprobantes (titular y cuenta destino), y la fecha de vencimiento del QR.',
-      'Un QR guardado queda en pausa hasta que NovuChat active el cobro real para su negocio. Solo entonces el asistente lo usa para pedir la seña de una cita o cobrar un pedido. El estado se ve en esta pantalla: «Guardado, todavía sin cobrar» o «Cobrando».',
+      'Un QR guardado empieza a cobrar si pasa las comprobaciones del servidor: que no esté vencido, que sea de monto abierto en una venta y que, en una agenda con seña, tenga el mismo importe que la seña. Si alguna falla, queda guardado en pausa y la pantalla le dice por qué. El estado se ve en esta pantalla: «Guardado, todavía sin cobrar» o «Cobrando».',
     ],
     pasos: [
       'En «Cargar mi QR», suba la imagen del QR que le da la aplicación de su banco.',
@@ -322,8 +322,8 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
       'Toque «Guardar mi QR».',
     ],
     elementos: [
-      { nombre: '¿Qué día vence el QR?', que: 'Lo dice la aplicación de su banco al generarlo. Antes de esa fecha, cargue aquí el QR nuevo y avise a NovuChat desde «Reclamos» para activarlo.' },
-      { nombre: 'Cambiar el QR', que: 'Guardar un QR nuevo deja el cobro en pausa hasta que NovuChat lo active: si su cobro está activo, la pantalla le pide marcar una casilla para confirmarlo. En algunos negocios el cambio lo hace NovuChat.' },
+      { nombre: '¿Qué día vence el QR?', que: 'Lo dice la aplicación de su banco al generarlo. Antes de esa fecha, cargue aquí el QR nuevo: si pasa las comprobaciones, empieza a cobrar al guardarlo.' },
+      { nombre: 'Cambiar el QR', que: 'Guardar un QR nuevo que pasa las comprobaciones sigue cobrando; si no las pasa, el cobro queda en pausa y la pantalla le dice por qué. Si NovuChat pausó su cobro, es NovuChat quien lo reanuda. En algunos negocios el cambio lo hace NovuChat.' },
       { nombre: 'Imagen del QR que administra NovuChat', que: 'Es una imagen de QR que NovuChat cargó para su asistente y administra. Para cambiarla, escríbanos desde «Reclamos». Aparece solo en negocios con venta.' },
       { nombre: 'Importe de la seña', que: 'En bolivianos redondos. Con 0 no se pide seña: el asistente agenda la cita directamente. Se guarda con el botón de su propio bloque.', campo: 'sena' },
       { nombre: 'Minutos que se retiene el horario', que: 'Entre 5 y 180. Pasado ese tiempo sin comprobante, la cita retenida se libera sola.', campo: 'sena' },
