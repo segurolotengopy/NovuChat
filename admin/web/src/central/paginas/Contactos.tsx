@@ -9,6 +9,7 @@ import {
   TEXTO_CONTACTO_QUITADO, TEXTO_ERROR_QUITAR_CONTACTO, textoConfirmarQuitarContacto,
 } from '../lib/quitarContacto';
 import { Pista } from '../componentes/Pista';
+import { BotonCancelarEnFila } from '../componentes/BotonCancelarEnFila';
 
 interface Contacto {
   id: string;
@@ -117,7 +118,7 @@ export function Contactos() {
                     <span>{textoConfirmarQuitarContacto(sanearTexto(c.nombre, 120))}</span>
                     <button type="button" className="btn btn-secondary" disabled={quitandoId !== null}
                             onClick={() => { void quitar(c.id); }}>Sí, quitar</button>
-                    <button type="button" className="btn btn-secondary" onClick={() => setConfirmandoQuitar(null)}>Cancelar</button>
+                    <BotonCancelarEnFila alCancelar={() => setConfirmandoQuitar(null)} />
                   </>
                 ) : (
                   <button type="button" className="btn btn-secondary" disabled={quitandoId !== null}

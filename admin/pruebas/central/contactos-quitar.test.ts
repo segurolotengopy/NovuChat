@@ -11,6 +11,8 @@ import {
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'web', 'src');
 const PAGINA = readFileSync(join(WEB, 'central', 'paginas', 'Contactos.tsx'), 'utf8');
+const BOTON_CANCELAR = readFileSync(join(WEB, 'central', 'componentes', 'BotonCancelarEnFila.tsx'), 'utf8');
+const USUARIOS = readFileSync(join(WEB, 'central', 'paginas', 'Usuarios.tsx'), 'utf8');
 const TUTEO_LOCAL = /(?<![\wáéíóúñ])(tú|tu|tus|te|vos|puedes|quieres|vuelve|recarga)(?![\wáéíóúñ])/i;
 
 describe('texto de confirmación de «Quitar» contacto', () => {
@@ -32,7 +34,8 @@ describe('texto de confirmación de «Quitar» contacto', () => {
 describe('Contactos.tsx: guarda de fuente', () => {
   it('tiene confirmación y cancelar', () => {
     expect(PAGINA).toContain('Sí, quitar');
-    expect(PAGINA).toContain('Cancelar');
+    expect(PAGINA).toContain('<BotonCancelarEnFila');
+    expect(BOTON_CANCELAR).toContain('>Cancelar</button>');
     expect(PAGINA).toContain('setConfirmandoQuitar(c.id)');
   });
   it('NIEGA: el botón ya no borra directo', () => {
@@ -44,5 +47,17 @@ describe('Contactos.tsx: guarda de fuente', () => {
     expect(desde).toBeGreaterThan(-1);
     expect(PAGINA.indexOf('deleteDoc(', desde)).toBeGreaterThan(desde);
     expect(PAGINA.indexOf('deleteDoc(')).toBeGreaterThan(desde);
+  });
+});
+
+describe('«Cancelar» de la confirmación en fila lleva el foco', () => {
+  const codigo = BOTON_CANCELAR.replace(/\/\*[\s\S]*?\*\//g, '');
+  it('pone el foco dentro de un useEffect y no usa autoFocus', () => {
+    expect(codigo).toMatch(/useEffect\(\(\) => \{[^}]*\.focus\(\);[^}]*\}, \[\]\)/);
+    expect(codigo).not.toContain('autoFocus');
+  });
+  it('Contactos y Usuarios lo usan en su confirmación', () => {
+    expect(PAGINA).toContain('<BotonCancelarEnFila alCancelar={() => setConfirmandoQuitar(null)} />');
+    expect(USUARIOS).toContain('<BotonCancelarEnFila alCancelar={() => setConfirmandoQuitar(null)} />');
   });
 });
