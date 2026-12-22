@@ -24,7 +24,7 @@
  * NINGUNA FRASE AFIRMA UN PAGO (prohibición 3): se comprueba con una expresión
  * regular sobre cada texto que sale del servidor.
  */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { modulosDeFlujos } from '../functions/src/registro.ts';
 const PROYECTO = 'demo-novuchat-pruebas';
@@ -42,6 +42,7 @@ const { ingesta, configuracionFlujo } = await import('../functions/src/ingesta.t
 const { cotejarComprobante } = await import('../functions/src/modulos/agenda/sena.ts');
 const { registrarCierre } = await import('../functions/src/ganchos.ts');
 const { imagenDeCobro, registrarQrDeCobro } = await import('../functions/src/modulos/cobros/cobro.ts');
+const qrSimpleMod = await import('../functions/src/modulos/cobros/qrSimple.ts');
 const {
   MINUTOS_QR_VENTA, cobroParaElFlujo, detalleDeLaVenta, esperadoDeLaVenta,
   idDeCierreDeVenta, qrDeVentaVencido, totalUtilizable,
@@ -132,6 +133,7 @@ beforeAll(async () => {
     tenantId: T, flujo: 'venta', aliasSecreto: 'cliente18', estado: 'activo',
   });
   await db.doc(`tenants/${T}`).set({ nombre: 'Tienda', estado: 'activo', flujos: ['venta'], modulos: modulosDeFlujos(['venta'] as never[]) });
+  await db.doc(`tenants/${T}/miembros/u-admin`).set({ correo: 'admin@cobro-tienda.ejemplo.com', rol: 'admin', estado: 'activo' });
   await db.doc(`tenants/${T}/cuenta/estado`).set({ plan: 'impulso', estadoPago: 'al_dia' });
   await db.doc(`tenants/${T}/config/negocio`).set({
     nombreNegocio: 'Tienda', zonaHoraria: 'America/La_Paz', moneda: 'BOB',
@@ -481,6 +483,9 @@ describe('8. Cobra al guardar (22/12/2026, opción A): solo si pasa las comproba
     }
     await db.doc(`tenants/${T_V}`).set({ nombre: 'V', estado: 'activo', flujos: ['venta'], modulos: modulosDeFlujos(['venta'] as never[]) });
     await db.doc(`tenants/${T_A}`).set({ nombre: 'A', estado: 'activo', flujos: ['agendamiento'], modulos: modulosDeFlujos(['agendamiento'] as never[]) });
+    for (const t of [T_V, T_A]) {
+      await db.doc(`tenants/${t}/miembros/u-${t}`).set({ correo: `admin@${t}.ejemplo.com`, rol: 'admin', estado: 'activo' });
+    }
   });
 
   it('venta con un QR de monto abierto: cobra, con `activadoEn` y auditoría', async () => {
@@ -500,18 +505,21 @@ describe('8. Cobra al guardar (22/12/2026, opción A): solo si pasa las comproba
     const r = await registrar(T_V, { cargaUtil: MONTO_CERRADO, aceptaMontoFijo: true });
     expect(r['registrado'], JSON.stringify(r)).toBe(true);
     expect(r['activo']).toBe(false);
-    expect((r['motivos'] as string[]).join(' ')).toContain('cobra siempre 150');
+    expect(r['motivosPausa']).toEqual(['montoFijoVenta']);
+    expect((r['motivos'] as string[]).join(' ')).toContain('importe fijo grabado');
     const c = await cobroDe(T_V, 'venta');
     expect(c?.['activo']).toBe(false);
     expect(await pedirImagen(String(c?.['ficha']))).toBe(404);
     const aud = (await db.collection(`tenants/${T_V}/auditoria`).where('accion', '==', 'registrar_qr_cobro').get()).docs.map((d) => d.data());
-    expect(aud.some((a) => a['activo'] === false && String(a['motivoPausa']).includes('cobra siempre 150'))).toBe(true);
+    expect(aud.some((a) => a['activo'] === false && a['motivoPausa'] === 'montoFijoVenta')).toBe(true);
   });
 
   it('agendamiento sin `senaImporte`: en pausa; con seña cargada y otro guardado: cobra', async () => {
     const r = await registrar(T_A);
     expect(r).toMatchObject({ registrado: true, activo: false });
-    expect((r['motivos'] as string[]).join(' ')).toContain('senaImporte');
+    expect(r['motivosPausa']).toEqual(['senaSinImporte']);
+    expect((r['motivos'] as string[]).join(' ')).toContain('Cargue el importe de la seña en esta pantalla');
+    expect((r['motivos'] as string[]).join(' ')).not.toContain('senaImporte');
     expect((await cobroDe(T_A, 'agendamiento'))?.['activo']).toBe(false);
     await db.doc(`tenants/${T_A}/config/agendamiento`).set({ senaImporte: 50 }, { merge: true });
     expect(await registrar(T_A)).toMatchObject({ activo: true, motivos: [] });
@@ -521,7 +529,7 @@ describe('8. Cobra al guardar (22/12/2026, opción A): solo si pasa las comproba
   it('agendamiento con `montoFijo` distinto de la seña: en pausa', async () => {
     const r = await registrar(T_A, { cargaUtil: MONTO_CERRADO, aceptaMontoFijo: true });
     expect(r['activo']).toBe(false);
-    expect((r['motivos'] as string[]).join(' ')).toContain('la seña es de 50');
+    expect(r['motivosPausa']).toEqual(['montoFijoDistinto']);
   });
 
   it('apagado por NovuChat: guardar otro QR NO lo reenciende', async () => {
@@ -531,6 +539,7 @@ describe('8. Cobra al guardar (22/12/2026, opción A): solo si pasa las comproba
       cobroReal: { activo: false, apagadoEn: Timestamp.fromMillis(Date.now() + 1000) } }, { merge: true });
     const r = await registrar(T_A);
     expect(r['activo']).toBe(false);
+    expect(r['motivosPausa']).toEqual(['pausadoPorNovuChat']);
     expect((r['motivos'] as string[]).join(' ')).toContain('NovuChat');
     expect((await cobroDe(T_A, 'agendamiento'))?.['activo']).toBe(false);
   });
@@ -559,6 +568,148 @@ describe('8. Cobra al guardar (22/12/2026, opción A): solo si pasa las comproba
       await registrar(T_V, { venceEl: '2020-01-01' }),
     ];
     for (const r of respuestas) expect(JSON.stringify(r)).not.toMatch(AFIRMA_PAGO);
+  });
+});
+
+// ===========================================================================
+describe('9. Cobra al guardar: la marca de pausa, la auditoría y los bloqueos del servidor', () => {
+  const T9 = 'cobro-guarda-bloqueos';
+  const { crc16 } = qrSimpleMod;
+  const sinCrc = QR_BUENO.slice(0, -4).replace('1000000890', '1000000891');
+  const QR_OTRA_CUENTA = sinCrc + crc16(sinCrc);
+  const uid = 'u-admin-9';
+  const admin = { uid, token: { nc: { t: { [T9]: 'admin' } } } };
+  const registrar = (extra: Record<string, unknown> = {}) => {
+    const f = registrarQrDeCobro as unknown as { run: (r: unknown) => Promise<Record<string, unknown>> };
+    return f.run({
+      data: { tenantId: T9, cargaUtil: QR_BUENO, nombreCuenta: TITULAR, banco: 'BNB', venceEl: VENCE_EL,
+        confirmaReutilizable: true, confirmaMontoAbierto: true, ...extra },
+      auth: admin, rawRequest: {},
+    });
+  };
+  const ref = db.doc(`tenants/${T9}/config/venta`);
+  const cobro = async () => (await ref.get()).get('cobroReal') as Record<string, any> | undefined;
+  const ficha = (extra: Record<string, unknown> = {}) => db.doc(`tenants/${T9}`).set({
+    nombre: 'Nueve', estado: 'activo', flujos: ['venta'], modulos: modulosDeFlujos(['venta'] as never[]), ...extra });
+  const miembro = (extra: Record<string, unknown> = {}) => db.doc(`tenants/${T9}/miembros/${uid}`).set({
+    correo: 'admin@nueve.ejemplo.com', rol: 'admin', estado: 'activo', ...extra });
+
+  beforeEach(async () => {
+    for (const d of (await db.collection(`tenants/${T9}/auditoria`).get()).docs) await d.ref.delete();
+    await ref.delete();
+    await ficha(); await miembro();
+  });
+
+  it('la marca `pausadoPorNovuChat` pausa aunque no haya `apagadoEn` ni `activadoEn`', async () => {
+    await ref.set({ cobroReal: { activo: false, pausadoPorNovuChat: true } });
+    const r = await registrar();
+    expect(r).toMatchObject({ registrado: true, activo: false, motivosPausa: ['pausadoPorNovuChat'] });
+    expect((await cobro())?.['activo']).toBe(false);
+    expect((await cobro())?.['motivosPausa']).toEqual(['pausadoPorNovuChat']);
+    expect((await cobro())?.['pausadoPorNovuChat']).toBe(true);
+  });
+
+  it('`apagadoEn` igual a `activadoEn`, o de un tipo raro: pausa (ante la duda, pausa)', async () => {
+    const t = Timestamp.fromMillis(1_700_000_000_000);
+    for (const previo of [{ apagadoEn: t, activadoEn: t }, { apagadoEn: 'ayer' }, { apagadoEn: 12345, activadoEn: t }]) {
+      await ref.set({ cobroReal: { activo: false, ...previo } });
+      expect(await registrar(), JSON.stringify(previo)).toMatchObject({ activo: false, motivosPausa: ['pausadoPorNovuChat'] });
+    }
+  });
+
+  it('reanudado por NovuChat (marca en false y `activadoEn` posterior): guardar sigue cobrando', async () => {
+    await ref.set({ cobroReal: { activo: true, pausadoPorNovuChat: false, cuentas: ['1000000890'],
+      apagadoEn: Timestamp.fromMillis(1_700_000_000_000), activadoEn: Timestamp.fromMillis(1_700_000_100_000) } });
+    expect(await registrar()).toMatchObject({ activo: true, motivosPausa: [] });
+  });
+
+  it('la auditoría guarda cuentas, sha256, cuentas previas, activo previo y si cambió la cuenta', async () => {
+    await registrar();
+    await registrar();
+    const aud = (await db.collection(`tenants/${T9}/auditoria`).where('accion', '==', 'registrar_qr_cobro').get())
+      .docs.map((d) => d.data());
+    expect(aud).toHaveLength(2);
+    const primera = aud.find((a) => a['activoPrevio'] === false)!;
+    expect(primera).toMatchObject({ cuentas: ['1000000890'], cuentasPrevias: [], cambiaCuenta: false, activo: true });
+    expect(String(primera['sha256'])).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(aud)).not.toContain(QR_BUENO);
+    expect(aud.find((a) => a['activoPrevio'] === true)).toMatchObject({ cuentasPrevias: ['1000000890'], cambiaCuenta: false });
+  });
+
+  it('cambiar la cuenta de un cobro ACTIVO lo deja en pausa (cambioDeCuenta) y la imagen no se sirve', async () => {
+    await registrar();
+    const r = await registrar({ cargaUtil: QR_OTRA_CUENTA });
+    expect(r).toMatchObject({ registrado: true, activo: false, motivosPausa: ['cambioDeCuenta'] });
+    expect((r['motivos'] as string[]).join(' ')).toContain('NovuChat lo confirma');
+    const aud = (await db.collection(`tenants/${T9}/auditoria`).where('cambiaCuenta', '==', true).get()).docs.map((d) => d.data());
+    expect(aud).toHaveLength(1);
+    expect(aud[0]).toMatchObject({ cuentas: ['1000000891'], cuentasPrevias: ['1000000890'], activoPrevio: true });
+  });
+
+  it('la pausa por cambio de cuenta no se levanta guardando otra vez el mismo QR', async () => {
+    await registrar();
+    await registrar({ cargaUtil: QR_OTRA_CUENTA });
+    expect(await registrar({ cargaUtil: QR_OTRA_CUENTA })).toMatchObject({ activo: false, motivosPausa: ['cambioDeCuenta'] });
+    expect((await cobro())?.['activo']).toBe(false);
+  });
+
+  it('renovar un QR de la MISMA cuenta sigue cobrando', async () => {
+    await registrar();
+    expect(await registrar()).toMatchObject({ activo: true, motivosPausa: [] });
+  });
+
+  it('un cobro que estaba en pausa y cambia de cuenta no suma el motivo `cambioDeCuenta` (no cobraba)', async () => {
+    await ref.set({ cobroReal: { activo: false, cuentas: ['1000000890'], cargaUtil: QR_BUENO } });
+    const r = await registrar({ cargaUtil: QR_OTRA_CUENTA });
+    expect(r['motivosPausa']).toEqual([]);
+  });
+
+  it('con `reemplazoQr` oculto y el cobro activo: permission-denied y no se toca nada', async () => {
+    await registrar();
+    const antes = await cobro();
+    await ficha({ consolaOculta: ['reemplazoQr'] });
+    await expect(registrar({ cargaUtil: QR_OTRA_CUENTA })).rejects.toMatchObject({ code: 'permission-denied' });
+    expect(await cobro()).toEqual(antes);
+  });
+
+  it('con `reemplazoQr` oculto: el PRIMER QR y el de un cobro en pausa siguen pudiendo guardarse', async () => {
+    await ficha({ consolaOculta: ['reemplazoQr'] });
+    expect(await registrar()).toMatchObject({ registrado: true, activo: true });
+    await ref.update({ 'cobroReal.activo': false });
+    expect(await registrar()).toMatchObject({ registrado: true });
+  });
+
+  it('un comercio no operativo (suspendido, de baja o sin ficha de estado): se rechaza y no se escribe', async () => {
+    for (const estado of ['suspendido', 'dado_de_baja', '']) {
+      await ficha({ estado });
+      await expect(registrar(), estado).rejects.toMatchObject({ code: 'failed-precondition' });
+      expect((await ref.get()).exists, estado).toBe(false);
+    }
+  });
+
+  it('una persona que ya no es administradora en la ficha de miembro: permission-denied', async () => {
+    for (const cambio of [{ rol: 'oper' }, { estado: 'pendiente_verificacion' }]) {
+      await miembro(cambio);
+      await expect(registrar(), JSON.stringify(cambio)).rejects.toMatchObject({ code: 'permission-denied' });
+    }
+    await db.doc(`tenants/${T9}/miembros/${uid}`).delete();
+    await expect(registrar()).rejects.toMatchObject({ code: 'permission-denied' });
+    expect((await ref.get()).exists).toBe(false);
+  });
+
+  it('ningún texto de los motivos nombra campos ni scripts internos, ni afirma un pago', async () => {
+    const MONTO = '00020101021126340016com.bcb.qrsimple0110100000089053030685406150.005802BO5923PEREZ GOMEZ JUAN CARLOS63047F6B';
+    await registrar();
+    const respuestas = [
+      await registrar({ cargaUtil: QR_OTRA_CUENTA }),
+      await registrar({ cargaUtil: MONTO, aceptaMontoFijo: true }),
+    ];
+    for (const r of respuestas) {
+      const t = (r['motivos'] as string[]).join(' ');
+      expect(t.length).toBeGreaterThan(0);
+      expect(t).not.toMatch(/senaImporte|cargar-negocio|\.mjs|cobroReal|motivosPausa/);
+      expect(t).not.toMatch(AFIRMA_PAGO);
+    }
   });
 });
 

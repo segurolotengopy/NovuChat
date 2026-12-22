@@ -141,6 +141,10 @@ beforeAll(async () => {
   await db.doc(`tenants/${T}`).set({ nombre: 'Clínica', estado: 'activo', flujos: ['agendamiento'], modulos: modulosDeFlujos(['agendamiento'] as never[]) });
   await db.doc(`tenants/${T_VENTA}`).set({ nombre: 'Mixto', estado: 'activo', flujos: ['agendamiento', 'venta'], modulos: modulosDeFlujos(['agendamiento', 'venta'] as never[]) });
   await db.doc(`tenants/${T_NADA}`).set({ nombre: 'Captación', estado: 'activo', flujos: ['onboarding'], modulos: modulosDeFlujos(['onboarding'] as never[]) });
+  // La función relee la ficha de miembro dentro de su transacción (cobra al guardar, 22/12/2026).
+  for (const t of [T, T_VENTA]) {
+    await db.doc(`tenants/${t}/miembros/u-admin-${t}`).set({ correo: `admin@${t}.ejemplo.com`, rol: 'admin', estado: 'activo' });
+  }
   await db.doc(`tenants/${T}/cuenta/estado`).set({ plan: 'impulso', estadoPago: 'al_dia' });
   await db.doc(`tenants/${T}/config/negocio`).set({
     nombreNegocio: 'Clínica', zonaHoraria: 'America/La_Paz', moneda: 'BOB',
