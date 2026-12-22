@@ -14,6 +14,7 @@ import {
   AVISO_SIN_USO, AVISO_TIENDA_EN_LINEA, TEXTO_FOTO, TEXTO_FOTO_SUBIDA, avisosDeCatalogo, catalogoExternoActivo, textoPrecioVacio,
 } from './avisosDeCatalogo';
 import { mensajeDeFalla, prepararFoto, type FotoLista } from './foto';
+import { TEXTO_CONFIRMAR_QUITAR_FOTO, TEXTO_ERROR_QUITAR_FOTO, TEXTO_FOTO_QUITADA } from './quitarFoto';
 import { pareceInstruccion } from '../../../../functions/src/modulos/productos/frasesDeInstruccion';
 
 /** Aviso fijo: no dice qué palabra lo dispara, solo que el asistente no mencionará el producto. */
@@ -604,6 +605,7 @@ export function Catalogo() {
 
   const cancelarAlta = () => {
     tandaFoto.current += 1;
+    setPreparandoFoto(false);
     setNuevo(NUEVO);
     setFotoNueva(null);
     setProblemaFoto(null);
@@ -616,7 +618,7 @@ export function Catalogo() {
     if (!archivo) return;
     setProblemaFoto(null);
     setPreparandoFoto(true);
-    const tanda = tandaFoto.current;
+    const tanda = ++tandaFoto.current;
     try {
       const r = await prepararFoto(archivo);
       if (tanda !== tandaFoto.current) return;
@@ -626,7 +628,7 @@ export function Catalogo() {
       if (tanda !== tandaFoto.current) return;
       setProblemaFoto('No se pudo preparar la foto. Intente con otra.');
     } finally {
-      setPreparandoFoto(false);
+      if (tanda === tandaFoto.current) setPreparandoFoto(false);
     }
   };
 
@@ -1250,6 +1252,23 @@ function SubirFoto({ tenantId, itemId, tieneFoto, onEstado }: {
 }) {
   const [trabajando, setTrabajando] = useState(false);
   const [problema, setProblema] = useState<string | null>(null);
+  const [confirmandoQuitarFoto, setConfirmandoQuitarFoto] = useState(false);
+  const [quitandoFoto, setQuitandoFoto] = useState(false);
+
+  const quitarFoto = async () => {
+    setConfirmandoQuitarFoto(false);
+    setQuitandoFoto(true);
+    setProblema(null);
+    onEstado(null);
+    try {
+      await deleteDoc(doc(db, 'tenants', tenantId, 'fotosCatalogo', itemId));
+      onEstado(TEXTO_FOTO_QUITADA);
+    } catch {
+      setProblema(TEXTO_ERROR_QUITAR_FOTO);
+    } finally {
+      setQuitandoFoto(false);
+    }
+  };
 
   const elegir = async (archivo: File | undefined) => {
     if (!archivo) return;
@@ -1273,7 +1292,7 @@ function SubirFoto({ tenantId, itemId, tieneFoto, onEstado }: {
     <span className="subir-foto">
       <label className="btn btn-secondary">
         {trabajando ? 'Preparando…' : tieneFoto ? 'Cambiar foto' : 'Subir foto'}
-        <input type="file" accept="image/*" disabled={trabajando} hidden
+        <input type="file" accept="image/*" disabled={trabajando || quitandoFoto} hidden
                onChange={(e) => { void elegir(e.target.files?.[0]); e.target.value = ''; }} />
       </label>
       {/* EL ERROR SE DICE ACÁ, al lado del botón que se apretó. Antes iba al
@@ -1281,11 +1300,18 @@ function SubirFoto({ tenantId, itemId, tieneFoto, onEstado }: {
           filas: se elegía una foto, fallaba, y no pasaba nada visible. Un
           mensaje que hay que ir a buscar es un mensaje que no existe. */}
       {problema && <span className="foto-mal">{problema}</span>}
-      {tieneFoto && (
-        <button type="button" className="btn btn-ghost" onClick={() => {
-          void deleteDoc(doc(db, 'tenants', tenantId, 'fotosCatalogo', itemId));
-        }}>Quitar</button>
-      )}
+      {tieneFoto && (confirmandoQuitarFoto ? (
+        <>
+          <span>{TEXTO_CONFIRMAR_QUITAR_FOTO}</span>
+          <button type="button" className="btn btn-secondary" disabled={quitandoFoto}
+                  onClick={() => { void quitarFoto(); }}>Sí, quitar</button>
+          <button type="button" className="btn btn-secondary"
+                  onClick={() => setConfirmandoQuitarFoto(false)}>Cancelar</button>
+        </>
+      ) : (
+        <button type="button" className="btn btn-ghost" disabled={quitandoFoto}
+                onClick={() => { onEstado(null); setConfirmandoQuitarFoto(true); }}>Quitar</button>
+      ))}
     </span>
   );
 }
