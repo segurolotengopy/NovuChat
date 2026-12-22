@@ -1,4 +1,10 @@
-# Consola de NovuChat — relevo de la sesión dueña (20/12/2026)
+# Consola de NovuChat — relevo de la sesión dueña (22/12/2026)
+
+> **Cierre del 22/12/2026.** Andres rehará el enfoque de desarrollo de NovuChat
+> y pidió, por medio de FinOps, que cada sesión termine lo que tenía en curso,
+> guarde todo y deje su relevo. Esta sesión **no dejó trabajo en curso**: la
+> consola está en producción en `v0.40.0`, sin PR de código abiertos y sin
+> decisiones que esperen a Andres. No se inició sucesora.
 
 > **Instancia de validación:** en producción, los comercios «Ensayo de NovuChat»
 > y «Salón & Clínica Demo NovuChat» (solo mirar; toda escritura pide botón). En
@@ -45,6 +51,17 @@ Lee primero, en este orden: `CLAUDE.md` entero, `ESTADO.md`,
   Ese servicio de prueba («ZZ prueba de área (borrar)») ya fue **eliminado**
   con botón de Andres (20/12); Ensayo quedó con 17 servicios. Verificado antes en staging (`demo-venta`): «Bebidas Frías» y
   «bebidas frias» quedaron los dos en «Bebidas Frías».
+
+- **«Quitar» con confirmación, «Guardar» dice por qué, textos, y el servidor
+  rechaza que un administrador se quite a sí mismo** (PR 1388, etiqueta
+  `v0.40.0`, en producción desde el 20/12). Verificado en staging
+  (`demo-venta`): confirmación de «Quitar» con un contacto ficticio, y la
+  Function llamada con el propio administrador de prueba respondió con el
+  rechazo. En producción: despliegue y `post-despliegue` en verde, y la consola
+  trae la ayuda y los textos nuevos. **Sin ejercitar en producción:** la
+  confirmación de «Quitar» (Ensayo no tiene contactos), el rechazo del servidor
+  y el motivo de «Guardar» en pantalla (solo aparece sin conexión o cargando).
+  Detalle: `bitacora/2026-12.md`, asiento del 20/12 (tarde).
 
 ### Fusionado y en staging, **NO publicado**
 - Nada de este frente.
@@ -103,13 +120,28 @@ administrador puede bajarse a operador invitando su propio correo, y el
 6. 19/12, por botón: fusionar el PR 1375, corregir los 6 productos de Walisuma
    y publicar `v0.39.1`. 20/12, por botón: aprobó el entorno, actualizar el
    Tablero y probar el guardado en Ensayo.
+7. 20/12, por botón: eliminar los servicios de prueba de Ensayo; en el PR 1388
+   el servidor solo impide **quitarse** (que un administrador se baje a
+   operador invitando su propio correo quedó fuera, anotado); «por acá» pasa a
+   «por aquí» en la página pública del catálogo sin tocar su tuteo; corregir la
+   pista del logo; fusionar 1387, 1388 y 1390; publicar `v0.40.0`; actualizar
+   el Tablero; avisar a FinOps del disco lleno.
+
+**Decisiones que esperan a Andres:** ninguna de este frente. Las observaciones
+«sin decidir» de la sección 2 no están pedidas ni en curso.
 
 ## 4. PR abiertos y trabajo sin versionar
 
-- PR abiertos de este frente: **ninguno** (este relevo abre el suyo).
-- `git status` limpio en los dos worktrees usados
-  (`.claude/worktrees/fervent-bartik-0f4c07` y
-  `.claude/worktrees/functions-por-tandas`).
+- PR abiertos de este frente: **ninguno** de código (este relevo abre el suyo,
+  solo documentación).
+- `git status` limpio en los worktrees usados el 20/12 y el 22/12
+  (`.claude/worktrees/adoring-goldberg-ddd25e`, de la sesión, y
+  `.claude/worktrees/agent-a3211a4e37881789e`, del agente que implementó el PR
+  1388: su rama está fusionada y subida; pesa unos 620 MB y se puede borrar
+  con botón de Andres). Ninguna rama con commits sin subir.
+- El plan del PR 1388 quedó fuera del repositorio, en la carpeta de notas de la
+  sesión; ya está implementado y resumido en la bitácora, no hace falta
+  conservarlo.
 - Fuera del repositorio, a propósito:
   - Contraseñas de los usuarios de prueba de staging: en
     `~/.local/state/novuchat/staging/` (archivo del 18/12, permisos 600). Nunca
@@ -123,9 +155,13 @@ administrador puede bajarse a operador invitando su propio correo, y el
 
 - Derivaron el pedido del área, por dos vías: la sesión de migración de Walisuma
   y la del chat de NovuChat. Las dos recibieron el resultado el 20/12.
-- FinOps Sesión Principal pidió este relevo: se le responde con la ruta.
+- FinOps Sesión Principal pidió este relevo (20/12 y 22/12): se le responde con
+  la ruta. El 20/12 se le avisó, por botón de Andres, que la carpeta temporal
+  de las sesiones llenó la cuota de disco; no se comprobó si ya se resolvió.
 - En el puente con Antigravity hay una solicitud sobre un webhook firmado hacia
-  el CRM. **No es de la consola**; no se tomó.
+  el CRM. **No es de la consola**; por orden de Andres (20/12) se pasó a
+  NovuChat Sesión Principal para que la asigne. No se comprobó si la asignó.
+- Sin mensajes en cola al 22/12.
 
 ## 6. Monitoreos y tareas programadas
 
@@ -135,8 +171,9 @@ administrador puede bajarse a operador invitando su propio correo, y el
 - En staging quedan dos comercios de prueba, cuatro usuarios `@ejemplo.com` y
   tres productos de prueba en `demo-venta`. No cuestan. Se borran con botón de
   Andres.
-- La pestaña del navegador integrado quedó con la sesión del administrador de
-  prueba de staging.
+  El contacto ficticio creado el 20/12 para probar «Quitar» ya se quitó.
+- La pestaña del navegador integrado quedó con sesión iniciada en la consola
+  de producción (comercio Ensayo) y en staging (administrador de prueba).
 
 ## 7. Reclamos de Andres de este frente
 
