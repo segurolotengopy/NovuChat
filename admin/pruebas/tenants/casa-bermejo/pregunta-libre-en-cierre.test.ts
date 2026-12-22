@@ -182,13 +182,13 @@ describe('una pregunta en medio del cierre: el asistente responde y el MISMO men
     expect(cuerpo(t)).not.toContain('Ya avisé a recepción');
     expect(ficha(m).pide).toEqual(['ciudad']);
   });
-  it('11e. tanda aparte (21/12/2026): una GESTIÓN con el envío pasa con recepción, y el texto que acompaña el pase ya no lleva el costo ni el plazo inventados', () => {
+  it('11e. «Quitar la frase, sin pase» (botón de Andres del 21/12/2026; antes pasaba con recepción): una GESTIÓN con el envío se quita, sin pase; no sale el costo ni el plazo inventados y el mismo mensaje vuelve a pedir el paso', () => {
     for (const m of [enCiudad('El envío es gratis y te la mandamos hoy mismo.'), enCiudad(RESPUESTA + ' El envío es gratis y te la mandamos hoy mismo.'), enCiudad(RESPUESTA + ' El envío a Tarija cuesta Bs 80 y te lo coordino.')]) {
       const t = hablar(m, ANA, mTexto(PREG));
       expect(t.mensajes).toHaveLength(1);
-      expect(t.avisos.length).toBeGreaterThanOrEqual(1);
-      expect(JSON.stringify(t.mensajes[0]!.payload)).toMatch(/cta_url|button/);
-      expect(cuerpo(t)).not.toMatch(/gratis|hoy mismo|Bs 80/i);
+      expect(t.avisos).toHaveLength(0);
+      expect(cuerpo(t)).not.toMatch(/gratis|hoy mismo|Bs 80|te lo coordino|te la mandamos/i);
+      expect(cuerpo(t)).toMatch(/ciudad/i);
     }
   });
   it('11d. ronda 2 de la revisión: la oración que se apoya en una quitada («Además incluye la caja.») tampoco sale; la respuesta útil sí', () => {

@@ -165,6 +165,42 @@ function czCrear(d) {
     return { todas: todas, p: todas.filter((x) => x.p === (todas[0] ? todas[0].p : 0)) };
   }
 
+  // Las piezas que NOMBRA un texto que el cliente LEYÓ (el del asistente), en el orden en que aparecen, hasta cuatro: lo que ese texto ofreció. Nombra una pieza su nombre completo o,
+  // sin sus primeras palabras genéricas («Lámpara Marca X 40» → «Marca X 40»), un final de su nombre de dos palabras o más con una cifra y una palabra que no sea una unidad,
+  // siempre que ese final no sea también el de OTRA pieza («pulgadas 4K», «144 Hz», «2 puertas» no nombran a nadie). Se compara sin espacios («PartyBox» = «Party Box»), pero
+  // empezando y terminando en borde de palabra: una palabra suelta («roble») no nombra una pieza, y «120» no se lee dentro de «1200».
+  const NC_UNIDADES = /^(?:pulgadas?|hz|btu|fg|uhd|fhd|hd|led|qled|oled|kg|gr|litros?|lts?|puertas?|watts?|rms|gb|tb|mah|cm|mm|mts?|metros?)$/;
+  function ncPalabras(x) {
+    const pal = norm(x).split(' ').filter((w) => w !== '');
+    let c = '';
+    const bordes = new Set([0]);
+    for (const w of pal) { c += w; bordes.add(c.length); }
+    return { pal: pal, c: c, bordes: bordes };
+  }
+  function ncEn(t, clave) {
+    let i = t.c.indexOf(clave);
+    while (i >= 0 && !(t.bordes.has(i) && t.bordes.has(i + clave.length))) i = t.c.indexOf(clave, i + 1);
+    return i;
+  }
+  function nombradasCompletas(texto, vendibles) {
+    const lista = Array.isArray(vendibles) ? vendibles : [];
+    const t = ncPalabras(texto);
+    const nombres = lista.map((v) => ncPalabras(v && v.nombre));
+    const halladas = [];
+    lista.forEach((v, k) => {
+      const pal = nombres[k].pal;
+      const claves = [pal.join('')];
+      for (let s = 1; s <= pal.length - 2; s++) {
+        const cola = pal.slice(s);
+        if (cola.some((w) => /\d/.test(w)) && cola.some((w) => /^[a-zñ]{3,}$/.test(w) && !NC_UNIDADES.test(w))) claves.push(cola.join(''));
+      }
+      const validas = claves.filter((cl, i) => cl.length >= 4 && (i === 0 || nombres.every((o, j) => j === k || ncEn(o, cl) < 0)));
+      const pos = validas.map((cl) => ncEn(t, cl)).filter((i) => i >= 0);
+      if (pos.length) halladas.push({ id: v.id, i: Math.min(...pos) });
+    });
+    return halladas.sort((a, b) => a.i - b.i).slice(0, 4).map((x) => x.id);
+  }
+
   // Los ids de las piezas que el código OFRECE (hasta cuatro) para que el «sí» del cliente siguiente las nombre.
   function idsOfrecidos(texto, vendibles) { return seleccion(texto, vendibles).p.slice(0, 4).map((x) => x.v.id); }
 
@@ -201,5 +237,5 @@ function czCrear(d) {
     return pedidas > 0 && p[0].m.split(' ').filter((w) => w !== '').length >= pedidas ? p[0].v.nombre : '';
   }
 
-  return { puntuar, fijarPieza, agregarPorOrden, nombradas, asiente, ordinalDe, preguntaCual, idsCoincidencias, coincidencias, seleccion, idsOfrecidos, textoDeCoincidencias, idPorNombreExacto, agotadoNombrado };
+  return { puntuar, fijarPieza, agregarPorOrden, nombradas, asiente, ordinalDe, preguntaCual, idsCoincidencias, coincidencias, seleccion, idsOfrecidos, nombradasCompletas, textoDeCoincidencias, idPorNombreExacto, agotadoNombrado };
 }
