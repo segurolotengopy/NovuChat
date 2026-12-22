@@ -490,6 +490,7 @@ const AFIRMACIONES: Record<string, (g: ResultadoGuion) => void> = {
     expect(textos(turno(g, 2))).toMatch(/Entrega: La Paz · Envío en La Paz\. El envío no tiene costo\.\n\nAbajo va el QR para pagar\./);
     expect(textos(turno(g, 3))).toMatch(/Recoge su pedido en: Calle Claudio Aliaga 1231, San Miguel, Lunes a sábado, 10:00 a 19:00\. Ubicación: https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=-16\.542254/);
     expect(textos(turno(g, 4))).toMatch(/Entrega: Santa Cruz · Recojo en tienda\. Recoge su pedido en: Av\. Marcelo Terceros/);
+    // Medido sobre el ANTES (copia congelada): dice el texto de antes de `qrSoloPiezas`. El de hoy («El QR es solo por las piezas.», 22/12/2026) está declarado en `paridad.ts` (QR_SOLO_PIEZAS) y lo prueba `entrega.test.ts`.
     expect(textos(turno(g, 6))).toMatch(/El QR es solo por las piezas; el costo del envío se lo indicará y cobrará nuestra encargada\./);
     expect(boton(turno(g, 6))).toBe(true);
     expect(avisosTxt(turno(g, 6))).toMatch(/COTIZAR ENVÍO/);

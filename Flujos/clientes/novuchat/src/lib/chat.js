@@ -1299,7 +1299,7 @@ const CH_SUSTANTIVO_COMUN = /^(?:dia|tiempo|perfeccion|minutos|segundos|momento|
 function chIntegraConAjeno(n) {
   const base = chTexto(n);
   for (const m of [...base.matchAll(CH_INTEGRA_CON), ...base.matchAll(CH_INTEGRA_A)]) {
-    const partes = m[1].split(/,| y | e | o |\bpara\b|\bpor\b|\bque\b|\bcuando\b|\bsi\b/);
+    const corte = /(?:,\s*|\s)(?:asi(?! como\b)|de (?:modo|manera|forma) que|por lo que|por eso|entonces|ademas)\b/.exec(m[1]); if (corte && chIntegraConAjeno(m[1].slice(corte.index + corte[0].length))) return true; const partes = (corte ? m[1].slice(0, corte.index) : m[1]).split(/,| y | e | o |\bpara\b|\bpor\b|\bque\b|\bcuando\b|\bsi\b/); // un conector de consecuencia («así que»…) abre otra oración: se corta y la cola se revisa aparte (21/12/2026: el «así» se leía como un sistema)
     for (let k = 0; k < partes.length; k++) {
       // La primera parte siempre se mira; las siguientes solo si son una enumeración corta de nombres («… y contifico»), no otra oración («… y responde en segundos»).
       const parte = partes[k];

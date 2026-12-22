@@ -179,7 +179,9 @@ const FRASES = DATOS['frases'] as Record<string, string>;
 // `imagenSinCoincidencia` cambió a propósito el 19/12/2026 (en positivo, sin «no la encontramos»): su texto de ANTES sí está en el código congelado (el `trozosFueraDeLugar` de abajo lo comprueba con ese texto, `FRASES_DE_ANTES`); su prueba de hoy es `leer-imagen.test.ts`.
 const FRASES_NUEVAS = ['fueraDeCatalogo', 'fotoExactaUnaPieza', 'fotoExactaVarias', 'fotoExactaSugerencia', 'consultaSinDato'];
 const IMAGEN_SIN_COINCIDENCIA_DE_ANTES = 'Recibimos su imagen (parece ser: {DESCRIPCION}), pero no la encontramos entre las piezas que tenemos disponibles.';
-const FRASES_DE_ANTES = { ...Object.fromEntries(Object.entries(FRASES).filter(([k]) => !FRASES_NUEVAS.includes(k))), imagenSinCoincidencia: IMAGEN_SIN_COINCIDENCIA_DE_ANTES };
+// `qrSoloPiezas` cambió a propósito el 22/12/2026 (orden de Andres del 22/12/2026 de terminar Walisuma (frase del costo de envío repetida); diferencias a confirmar con el botón de fusión del PR): en el resumen con envío a cotizar la frase del costo del envío salía dos veces seguidas (la de `qrSoloPiezas` y la intro de derivación `envio_a_cotizar`); queda «El QR es solo por las piezas.». Su texto de ANTES sí está en el código congelado; su prueba de hoy es `entrega.test.ts`.
+const QR_SOLO_PIEZAS_DE_ANTES = 'El QR es solo por las piezas; el costo del envío se lo indicará y cobrará nuestra encargada.';
+const FRASES_DE_ANTES = { ...Object.fromEntries(Object.entries(FRASES).filter(([k]) => !FRASES_NUEVAS.includes(k))), imagenSinCoincidencia: IMAGEN_SIN_COINCIDENCIA_DE_ANTES, qrSoloPiezas: QR_SOLO_PIEZAS_DE_ANTES };
 const MARCADOR = /\{[A-Z][A-Z0-9_]*\}/g;
 /** Cómo se ve un trozo de plantilla dentro de una cadena de comillas simples del código: barra, comilla y salto de línea, escapados. */
 const comoCadena = (t: string): string => t.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n');
