@@ -43,9 +43,15 @@ function ipDiceQuePago(n) {
 function ipNoQuierePagarAun(n) {
   return /\b(no|aun no|todavia no)\s+(quiero\s+)?(pagar|confirmar|cerrar)\b/.test(String(n || ''));
 }
+// El cliente PIDE EL QR con otras palabras («¿no me pasas qr?», «pásame el qr», «manda el qr», «me envías el QR»): es la orden de pagar. Un rechazo («no quiero el qr», «sin qr», «no me mandes el qr») no lo es.
+// Estrecha: un verbo de dar o enviar (o «quiero/necesito») pegado a «qr». «¿No me pasas qr?» empieza con «no» pero es un pedido; el rechazo usa el subjuntivo o «sin».
+const IP_PIDE_QR = /\b(?:me\s+)?(?:pasas?|pasame|pasarias?|pasan|mandas?|mandame|enviam?e|envias?|envian|dame|das|dan|compartes?|compartime|quiero|quisiera|necesito)\s+(?:me\s+)?(?:el\s+|un\s+|su\s+|ese\s+|este\s+|tu\s+|el\s+codigo\s+)?(?:codigo\s+)?qr\b/;
+const IP_RECHAZA_QR = /\bno\s+(?:me\s+)?(?:quiero|necesito|mandes|envies|pases|des|hace falta)\b.{0,20}\bqr\b|\bsin\s+(?:el\s+|un\s+|su\s+)?(?:codigo\s+)?qr\b/;
 function ipQuierePagar(n) {
   const t = String(n || '');
   if (ipNoQuierePagarAun(t)) return false;
+  if (IP_RECHAZA_QR.test(t)) return false;
+  if (IP_PIDE_QR.test(t)) return true;
   return /\b(pagar|pagare|pagamos|el qr|confirmo (el|mi|la) (pedido|compra)|confirmar (el|mi) pedido|cerrar (el|mi) pedido|cerremos (el|mi) pedido|me los? llevo|lo llevo|los llevo|proceder? (con )?(el|mi|la) (pedido|pago|compra))\b/.test(t);
 }
 // «¿Dónde pago?», «¿a qué cuenta deposito?»: pregunta POR EL LUGAR del pago (el QR), no por las formas de pago. Estrecha: sin cifras ni palabras de comprobante, y nunca una negación.
