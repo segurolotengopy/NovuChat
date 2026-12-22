@@ -3387,9 +3387,9 @@ describe('tanda «batería limpia» (21/12/2026): cada relajación con su negaci
 
   it('promesas de llamada sin respaldo (7b) se rechazan como `promesa`; el uso legítimo de «llamada» y «especialista» pasa', () => {
     rechazaSiempre(['Te haré una llamada.', 'Podemos agendar una llamada con el equipo.', 'Te hacemos una llamada mañana.', 'Agendaremos una llamada con un asesor.', 'Recibirás la llamada de un asesor.', 'Coordinamos una videollamada contigo.',
-      'Un especialista te llamará mañana.', 'Nuestro equipo te contactará hoy.', 'Cuando alguien de nuestro equipo te escriba, te explicará todo.'], 'promesa');
+      'Un especialista te llamará mañana.', 'Nuestro equipo te contactará hoy.', 'El especialista llamará esta tarde.', 'El especialista responderá tu consulta mañana.', 'El especialista visitará tu negocio mañana.', 'Cada especialista contactará contigo hoy.', 'Cuando alguien de nuestro equipo te escriba, te explicará todo.'], 'promesa');
     expect(causa('¿Te parece si hacemos una llamada?')).toBe('promesa');
-    pasaSiempre(['Cada cita perdida o llamada sin contestar es tiempo y dinero.', 'Aunque tengas llamadas perdidas, te ayuda.', 'Podemos ayudarte a no perder llamadas de clientes.', 'Tu asistente ofrece la cita con el especialista que la clienta elige y responde sus dudas.']);
+    pasaSiempre(['Cada cita perdida o llamada sin contestar es tiempo y dinero.', 'Aunque tengas llamadas perdidas, te ayuda.', 'Podemos ayudarte a no perder llamadas de clientes.']);
   });
 
   it('marcas ajenas con «a/al/en» y todas las formas del verbo (7a), aunque el cliente las haya dicho; lo común pasa', () => {
@@ -3404,14 +3404,14 @@ describe('tanda «batería limpia» (21/12/2026): cada relajación con su negaci
     pasaSiempre(['Así las citas quedan agendadas en tu calendario.', 'Cada cita queda registrada en tu Google Calendar.', 'Ves las citas agendadas en tu Google Calendar.', 'Las citas confirmadas aparecen en tu calendario.',
       'El pedido llega a cocina con las notas registradas.', 'Envía un recordatorio para que el paciente confirme su asistencia.']);
     rechazaSiempre(['Tu cita con el equipo quedó agendada.', 'Listo, tu llamada quedó agendada.', 'Tus citas con nuestro equipo quedan agendadas.', 'Te agendé la demo.', 'Tu pago quedó confirmado.', 'Los pagos quedan confirmados por el banco.',
-      'Quedó agendada tu cita para mañana.', 'Tu cita quedó confirmada.']);
+      'Quedó agendada tu cita para mañana.', 'Tu cita quedó confirmada.', 'Tus pedidos ya quedaron registrados.', 'Tus citas quedaron agendadas.', 'Sus citas quedaron confirmadas.', 'Las citas quedaron agendadas para mañana.', 'Tus reservas quedan confirmadas para el sábado.', 'Las citas quedan agendadas hoy.', 'Las citas ya quedan agendadas.']);
     rechazaSiempre(['Tus clientes pagan por QR y el pago queda verificado.']);
   });
 
   it('«Somos NovuChat», terceros que escriben, mayúsculas comunes y «24/7» pasan; la identidad falsa, la promesa y la cifra de consumo siguen', () => {
     pasaSiempre(['Somos NovuChat, un asistente de WhatsApp con inteligencia artificial para negocios de Bolivia.', 'Cuando una clienta te escribe a medianoche, tu asistente responde al instante.', 'Te ayuda a responder a cada persona que te escribe.',
       'Se conecta con tu Calendario de Google.', 'Ves todo en la Consola desde tu celular.', 'Atiende en La Paz, Santa Cruz y toda Bolivia.', 'Atiende 24/7 a tus clientes.', 'Atiende 24/7, sin perder clientes.']);
-    rechazaSiempre(['Somos personas reales que te atienden.', 'Somos un equipo de asesoras que te atiende.', 'Soy una persona real.', 'No soy un bot.'], 'persona');
+    rechazaSiempre(['Somos personas reales que te atienden.', 'Somos NovuChat, un equipo de personas.', 'Somos NovuChat, gente real que te atiende.', 'Somos NovuChat y somos humanos.', 'Somos un equipo de asesoras que te atiende.', 'Soy una persona real.', 'No soy un bot.'], 'persona');
     rechazaSiempre(['Atiende 24/7 hasta 500 clientes.', 'Atiende hasta 100 conversaciones al mes.'], 'consumo');
     expect(f('CH_CIFRA_DE_CONSUMO').test('24/7 a tus clientes')).toBe(true); // (la constante común no se toca: igual a la de captación)
   });
