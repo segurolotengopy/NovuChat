@@ -260,6 +260,10 @@ function czCrear(d) {
     return !/[?¿]/.test(String(texto || '')) && norm(texto).split(' ').every((w) => delNombre.has(w) || CZ_RELLENO.has(w));
   }
 
+  // ¿El mensaje NIEGA o RECHAZA la pieza o la orden («no quiero el 330», «ese no», «ni el 330», «tampoco», «ya no», «mejor no», «el 330 no, el otro»)? Entonces no elige nada.
+  const CZ_RECHAZO = /(?:^| )(?:no|ni|tampoco|nunca|jamas|otro|otra|otros|otras)(?: |$)/;
+  function rechaza(texto) { return CZ_RECHAZO.test(norm(texto)); }
+
   // La cantidad que el texto del cliente dice con una cifra o una palabra («2», «dos»); 0 si no dice ninguna. Las palabras del `nombre` de la pieza no cuentan («el 130» no son 130 unidades).
   function cantidadDe(texto, nombre) {
     const delNombre = new Set(norm(nombre || '').split(' '));
@@ -289,5 +293,5 @@ function czCrear(d) {
     return pedidas > 0 && p[0].m.split(' ').filter((w) => w !== '').length >= pedidas ? p[0].v.nombre : '';
   }
 
-  return { puntuar, fijarPieza, agregarPorOrden, nombradas, asiente, ordinalDe, preguntaCual, cantidadSinPieza, textoCualDeLas, unicaNombradaEntre, cantidadDe, soloLaPieza, idsCoincidencias, coincidencias, seleccion, idsOfrecidos, nombradasCompletas, textoDeCoincidencias, idPorNombreExacto, agotadoNombrado };
+  return { puntuar, fijarPieza, agregarPorOrden, nombradas, asiente, ordinalDe, preguntaCual, cantidadSinPieza, textoCualDeLas, unicaNombradaEntre, cantidadDe, soloLaPieza, rechaza, idsCoincidencias, coincidencias, seleccion, idsOfrecidos, nombradasCompletas, textoDeCoincidencias, idPorNombreExacto, agotadoNombrado };
 }

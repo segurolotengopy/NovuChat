@@ -47,9 +47,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 21/12/2026, noche: re-fijadas por la tanda aparte (rango de precios de otra familia, una sola pregunta en envíos, sin segundo saludo del modelo, «equipo» como aparato, red del envío en el cierre y en el pase; sin cambio de nodos ni de mensajes por conversación).
   // 21/12/2026, noche: re-fijadas al unir main (tanda 5 de Walisuma, PR #1405) con la tanda aparte.
   // 21/12/2026, noche: re-fijadas por «quiero 1 unidad» con el texto libre (lo ofrecido sale de las piezas que nombra el texto del modelo) y por «Quitar la frase, sin pase» (botón de Andres: la promesa del modelo sobre el costo o el plazo del envío se quita del texto; sin cambio de nodos ni de mensajes por conversación).
-  // 22/12/2026: re-fijadas por la elección entre las piezas ofrecidas (orden de Andres «Sí, corrígelas»: «quiero 1 unidad» anota la pieza que el cliente nombró; «el 130» se resuelve primero entre las ofrecidas; la lista en tú; ronda 2: una pregunta no anota y las dos marcas caducan; sin cambio de nodos ni de mensajes por conversación).
-  'casa-bermejo.json': '5817ea65-36bfe0b1-d1eba2ed-6d64bac0-091ed636-aac37843-7a2a61c4-f869d392'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '3af5bf97-5d8b9d80-e07f4516-2ac2ebb5-1db159ac-157870ea-fbe1e50a-54302090'.replace(/-/g, ''),
+  // 22/12/2026: re-fijadas por la elección entre las piezas ofrecidas (orden de Andres «Sí, corrígelas»: «quiero 1 unidad» anota la pieza que el cliente nombró; «el 130» se resuelve primero entre las ofrecidas; la lista en tú; ronda 2: una pregunta no anota y las dos marcas caducan; ronda 3: la negación no elige; sin cambio de nodos ni de mensajes por conversación).
+  'casa-bermejo.json': 'cabf6108-9f4d1e7c-c3cbade0-c97c8ab0-1339bb57-7002e476-a05a2b92-b5b15e28'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': 'c10ee230-6c6d9dfe-809b787b-4571621f-9b9ddd58-400258a9-5725b403-00404c03'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

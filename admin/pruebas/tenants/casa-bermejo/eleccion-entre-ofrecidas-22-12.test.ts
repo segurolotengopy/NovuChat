@@ -220,3 +220,20 @@ describe('revisión del PR #1417: una pregunta no anota y lo ofrecido caduca', (
     expect(pagos(tq)).toContain('Bs 3.500');
   });
 });
+
+// Revisión del PR #1417, tercera ronda (botón de Andres «Una ronda más, solo eso»): un mensaje que NIEGA o RECHAZA la pieza o la orden no elige nada por esta vía (como en main).
+describe('revisión del PR #1417 (ronda 3): la negación no anota la pieza que el cliente rechaza', () => {
+  for (const dice of ['no quiero el 330', 'no quiero el 130', 'no, el 330 no', 'ese no', 'ni el 330', 'tampoco', 'ya no', 'mejor no', 'el 330 no, el otro']) {
+    it(`NEGADA (en 82c635ec «no quiero el 330» anotaba 1 × 330): preguntar por el 130 → «${dice}» deja el pedido VACÍO, con el modelo sin proponer`, () => {
+      const m = crear({
+        catalogo: catalogoOk({}, [P130, P330, BOOM, TCL] as never),
+        base: { textoLibreParaTodos: 'true' },
+        modeloDice: (ll: LlamadaDoble) => (/cuánto/i.test(textoAlModelo(ll)) ? modelo(R1019, { lineas: [] }) : modelo('Entendido. ¿Qué uso le darías al parlante?', { lineas: [] })),
+      });
+      hablar(m, ANA, mTexto('¿Cuánto cuesta el JBL PartyBox 130?'));
+      const t2 = hablar(m, ANA, mTexto(dice));
+      expect(carrito(m)).toEqual([]);
+      expect(cuerpo(t2)).not.toMatch(/Total:|c[oó]mo prefieres recibir/);
+    });
+  }
+});
