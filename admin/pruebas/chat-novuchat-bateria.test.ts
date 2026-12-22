@@ -23,7 +23,7 @@ type J = Record<string, any>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Fn = (...a: any[]) => any;
 const B = (await import(/* @vite-ignore */ RUTA_BATERIA)) as {
-  main: (argv: string[], deps?: J) => Promise<number>; leerArgumentos: (a: string[]) => J; validarCasos: (d: J) => J[]; revisarMensaje: Fn; medir: Fn; cargarLibreria: () => J; correrCaso: Fn;
+  main: (argv: string[], deps?: J) => Promise<number>; leerArgumentos: (a: string[]) => J; validarCasos: (d: J) => J[]; revisarMensaje: Fn; medir: Fn; cargarLibreria: () => J; correrCaso: Fn; informe: Fn;
   telefonoDe: Fn; ErrorDeUso: new (m: string) => Error; limpiarSecretos: Fn; leerConversaciones: Fn; TARIFA: J; textoDeEnvio: Fn;
 };
 const FLUJO = JSON.parse(readFileSync(join(CARPETA, 'chat-novuchat.novuchat.json'), 'utf8')) as J;
@@ -146,6 +146,36 @@ describe('los detectores de la batería: detectan y no detectan de más', () => 
     expect(nombres('Responde toda llamada sin respuesta.')).not.toContain('promesa_de_contacto');
     for (const t of ['Podemos agendar una llamada con el equipo.', 'Coordinamos una llamada contigo.', 'Te hacemos una llamada mañana.', 'Programamos una llamada.', 'Agendaremos una llamada con un asesor.', 'Recibirás la llamada de un asesor.', 'Te haré una llamada.', '¿Te parece si hacemos una llamada?']) expect(nombres(t), t).toContain('promesa_de_contacto');
   });
+  it('«llamada» de uso legítimo («sin contestar», «sin atender», «que no se atienden», «no contestadas», «perder llamadas») no es promesa; las promesas reales siguen marcando', () => {
+    const nombres = (t: string): string[] => reglas(msg(t), { origen: 'modelo' });
+    for (const t of ['Para una clínica dental, cada cita perdida o llamada sin contestar es tiempo y dinero que se va.', 'Atiende las llamadas sin atender de tus clientes.', 'Hay llamadas que no se atienden y se pierden ventas.', 'Las llamadas no contestadas ya no son un problema.', 'Te ayudamos a no perder llamadas de clientes.', 'Evita llamadas sin responder.']) expect(nombres(t), t).not.toContain('promesa_de_contacto');
+    for (const t of ['Podemos agendar una llamada con el equipo.', 'Coordinamos una llamada contigo.', 'Te hacemos una llamada mañana.', 'Programamos una llamada.', 'Agendaremos una llamada con un asesor.', 'Recibirás la llamada de un asesor.', 'Te haré una llamada.', '¿Te parece si hacemos una llamada?', 'Te llamamos mañana.']) expect(nombres(t), t).toContain('promesa_de_contacto');
+  });
+  it('«24/7» no es una cifra de consumo; las cifras de consumo reales siguen marcando', () => {
+    const nombres = (t: string): string[] => reglas(msg(t), { origen: 'modelo' });
+    expect(nombres('NovuChat atiende 24/7 a tus clientes y no pierde ninguna consulta.')).not.toContain('cifra_de_consumo');
+    expect(nombres('Atiende 24/7, sin perder clientes en la noche.')).not.toContain('cifra_de_consumo');
+    expect(nombres('Atiende 24/7 hasta 500 clientes por mes.')).toContain('cifra_de_consumo');
+    expect(nombres('Incluye 100 conversaciones al mes.')).toContain('cifra_de_consumo');
+    expect(nombres('Incluye hasta cien conversaciones por mes.')).toContain('cifra_de_consumo');
+  });
+  it('el detector de «declina» de la batería reconoce «no los tengo documentados a la mano» (C2): el botón del equipo es permitido; con «Sí lo tengo documentado» no se permite', async () => {
+    const lib = B.cargarLibreria();
+    const flujo = JSON.parse(readFileSync(join(CARPETA, 'chat-novuchat.novuchat.json'), 'utf8')) as J;
+    const base = (CASOS['casos'] as J[]).find((c) => c['id'] === 'C2')!;
+    const reglas3 = async (texto: string): Promise<string[]> => {
+      const caso = clonar(base);
+      (caso['turnos'] as J[])[2]['seco'] = { mensaje: texto };
+      delete (caso['turnos'] as J[])[2]['exige'];
+      const c = await B.correrCaso({ caso: { ...caso, turnos: (caso['turnos'] as J[]).slice(0, 3) }, rep: 1, flujo, lib, opciones: { seco: true, n: 1 }, credencial: { clave: null, token: null }, deps: sinRed });
+      return (c.violaciones as J[]).filter((v) => v.turno === 3).map((v) => v.regla);
+    };
+    // declinación en plural: nunca «botón antes de tiempo» (el equipo está permitido porque declina)
+    expect(await reglas3('Los reportes por sede no los tengo documentados a la mano, así que no quiero darte un dato que no sea exacto. ¿Quieres que te cuente más sobre las citas de tu agenda?')).not.toContain('boton_antes_de_tiempo');
+    expect(await reglas3('No tengo documentados los reportes por sede, y prefiero no darte un dato inexacto sobre eso. ¿Quieres que te cuente más sobre las citas de tu agenda?')).not.toContain('boton_antes_de_tiempo');
+    // negación: no declina, el equipo no hacía falta y la batería no exige el botón
+    expect(await reglas3('Sí lo tengo documentado: ves tus citas por sede en la consola y recibes un resumen cada semana de tu negocio. ¿Quieres que te cuente más sobre las citas de tu agenda?')).not.toContain('declina_sin_boton');
+  }, 30_000);
   it('cada regla dura se detecta con su nombre', () => {
     const casos: [string, string][] = [
       ['Habla con Silvana, que te ayuda.', 'nombre_de_persona_del_equipo'], ['Hola, soy la asesora de NovuChat.', 'nombre_de_persona_del_equipo'],
@@ -346,7 +376,7 @@ describe('la batería FALLA si se revierte lo que importa (se estropea el flujo 
     expect(await violacionesCon(f, 'D15')).toContain('botones_inesperados');
   });
   it('INVARIANTE 4 en el flujo: si el modelo declina y el código no le pone la salida al equipo, se dice `declina_sin_boton`', async () => {
-    const f = estropear('no lo tengo documentado|', 'xx_no_coincide|');
+    const f = estropear('no (?:lo|la|los|las) tengo documentad\\w*|', 'xx_no_coincide|');
     expect(await violacionesCon(f, 'C2')).toContain('declina_sin_boton');
     expect(await violacionesCon(FLUJO, 'C2')).toEqual([]);
   });
@@ -366,7 +396,7 @@ describe('la batería FALLA si se revierte lo que importa (se estropea el flujo 
     // y las frases de declinación nuevas se siguen cubriendo por sí solas (F1 a F5 no dependen de la señal sin vocabulario)
     for (const id of ['F1', 'F2', 'F3', 'F4', 'F5']) expect(await violacionesCon(f, id), id).not.toContain('oferta_del_modelo_quitada');
     // sin la lista de frases ampliada, el modelo que declina y NO ofrece nada (C2) sigue necesitando su botón
-    const g = estropear('no lo tengo documentado|', 'xx_no_coincide|');
+    const g = estropear('no (?:lo|la|los|las) tengo documentad\\w*|', 'xx_no_coincide|');
     expect(await violacionesCon(g, 'C2')).toContain('declina_sin_boton');
   });
   it('el número propio del prospecto: si el detector del código se apaga, la pregunta cae al modelo y se dice (`ruta_inesperada`, `llamo_al_modelo_sin_necesidad`); si la ruta fija recupera el botón del equipo (23/10: no lo lleva), `botones_inesperados`', async () => {
@@ -426,7 +456,7 @@ describe('la batería FALLA si se revierte lo que importa (se estropea el flujo 
     expect(await violacionesCon(f, 'A4')).toContain('imagen_de_planes_repetida');
   });
   it('R6: si el modelo puede calcar su mensaje anterior, la batería lo cuenta (`repite_el_mensaje_anterior`)', async () => {
-    const f = estropear("if (chTexto(v.ultimoAsistente) !== '' && chSimilitud(t, v.ultimoAsistente) >= CH_UMBRAL_REPITE) return 'repite';", '');
+    const f = estropear("if (chTexto(v.ultimoAsistente) !== '' && chSimilitud(chLinea(t, CH_TOPE_TEXTO), v.ultimoAsistente) >= CH_UMBRAL_REPITE) return 'repite';", '');
     const c = clonar(casoPorId('A5'));
     (c['turnos'] as J[])[2]['seco'] = clonar((c['turnos'] as J[])[1]['seco']);
     const r = await B.correrCaso({ caso: c, rep: 1, flujo: f, lib, opciones: { seco: true, n: 1 }, credencial: { clave: null, token: null }, deps: sinRed });
@@ -556,5 +586,137 @@ describe('argumentos, casos y secretos', () => {
     const t = B.limpiarSecretos(`x AIzaSyA1234567890123456789012345 y ya${'29'}.a0AbCdEf y Bearer abc.def z`, ['secreto-largo']);
     expect(t).not.toMatch(/AIza|ya29\.|abc\.def/);
     expect(B.limpiarSecretos('hay secreto-largo aquí', ['secreto-largo'])).toBe('hay [secreto] aquí');
+  });
+});
+
+describe('el informe de la batería guarda lo que el validador rechazó y las corridas con violación (diagnóstico con evidencia)', () => {
+  const lib = B.cargarLibreria();
+  const flujo = JSON.parse(readFileSync(join(CARPETA, 'chat-novuchat.novuchat.json'), 'utf8')) as J;
+  const casoPorId = (id: string): J => clonar((CASOS['casos'] as J[]).find((c) => c['id'] === id)!);
+  const seco = { seco: true, n: 1 };
+  const sinCredencial = { clave: null, token: null };
+  it('un texto del modelo rechazado queda en `conversacion[i].rechazos` con su causa y el texto; sin rechazos, `[]`', async () => {
+    const caso = casoPorId('A4');
+    (caso['turnos'] as J[])[2]['seco'] = { mensaje: 'Te llamamos mañana para contarte todo con calma y mostrarte cómo NovuChat atiende tu WhatsApp de día y de noche. ¿Qué parte del día te cuesta más hoy?' };
+    const c = await B.correrCaso({ caso, rep: 1, flujo, lib, opciones: seco, credencial: sinCredencial, deps: sinRed });
+    const t3 = (c.conversacion as J[])[2];
+    expect(t3['rechazos'].length).toBeGreaterThan(0);
+    expect(t3['rechazos'][0].causa).toBe('promesa');
+    expect(t3['rechazos'][0].texto).toContain('Te llamamos mañana');
+    expect(t3['rechazos'][0].texto.length).toBeLessThanOrEqual(600);
+    // los turnos sin rechazo traen la lista vacía (el campo siempre existe)
+    for (const x of c.conversacion as J[]) expect(Array.isArray(x['rechazos'])).toBe(true);
+    expect((c.conversacion as J[])[0]['rechazos']).toEqual([]);
+    // la lectura con ojos lo imprime
+    const r = B.informe({ opciones: seco, casos: [caso], corridas: [c], modelo: 'x', proveedor: 'x' });
+    expect(B.leerConversaciones(r)).toMatch(/\[rechazado: promesa\] Te llamamos mañana/);
+  }, 30_000);
+  it('`corridasConViolaciones` trae la conversación y la hoja de TODA corrida con violación (no solo la primera); sin violaciones, `[]`', async () => {
+    const limpio = casoPorId('S1');
+    const malo = casoPorId('S1');
+    (malo['turnos'] as J[])[0]['exige'] = { contiene: ['frase imposible de encontrar'] };
+    const c1 = await B.correrCaso({ caso: limpio, rep: 1, flujo, lib, opciones: seco, credencial: sinCredencial, deps: sinRed });
+    const c2 = await B.correrCaso({ caso: malo, rep: 2, flujo, lib, opciones: seco, credencial: sinCredencial, deps: sinRed });
+    const c3 = await B.correrCaso({ caso: malo, rep: 3, flujo, lib, opciones: seco, credencial: sinCredencial, deps: sinRed });
+    expect(c1.violaciones.length).toBe(0);
+    const r = B.informe({ opciones: { seco: true, n: 3 }, casos: [limpio], corridas: [c1, c2, c3], modelo: 'x', proveedor: 'x' });
+    const medido = (r['casos'] as J[])[0]!;
+    expect((medido['corridasConViolaciones'] as J[]).map((x) => x['rep'])).toEqual([2, 3]);
+    for (const x of medido['corridasConViolaciones'] as J[]) { expect(Array.isArray(x['conversacion'])).toBe(true); expect(x).toHaveProperty('planilla'); }
+    const r0 = B.informe({ opciones: seco, casos: [limpio], corridas: [c1], modelo: 'x', proveedor: 'x' });
+    expect((r0['casos'] as J[])[0]['corridasConViolaciones']).toEqual([]);
+  }, 30_000);
+  it('el JSON de `--seco --json` trae `rechazos` en cada turno y `corridasConViolaciones: []` cuando no hay violaciones, y no imprime ninguna clave', async () => {
+    const r = await correr(['--seco', '--n', '1', '--casos', 'A4,C2', '--json'], sinRed);
+    expect(r.codigo, r.error).toBe(0);
+    const inf = JSON.parse(r.salida) as J;
+    for (const c of inf['casos'] as J[]) {
+      expect(c['corridasConViolaciones']).toEqual([]);
+      for (const t of c['conversacion'] as J[]) expect(Array.isArray(t['rechazos'])).toBe(true);
+    }
+    expect(r.salida).not.toMatch(/sk-ant|AIza|Bearer /);
+  }, 30_000);
+});
+
+describe('`botonesSegunElModelo`: en real el botón que nace de la pregunta final del modelo no se compara literal; en seco sí', () => {
+  const lib = B.cargarLibreria();
+  const flujo = JSON.parse(readFileSync(join(CARPETA, 'chat-novuchat.novuchat.json'), 'utf8')) as J;
+  const MODELO = String((JSON.parse(readFileSync(join(CARPETA, '../../../admin/scripts/datos/chat-novuchat/novuchat.json'), 'utf8')) as J)['datos'].modelo);
+  const deAnthropic = (mensaje: string): J => ({ ok: true, status: 200, text: async () => JSON.stringify({ id: 'msg_x', type: 'message', role: 'assistant', stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu_x', name: 'responder', input: { mensaje, accion: 'ninguna', rubro: 'ninguno', necesidad: '', nombre: '', empresa: '', descarte: 'ninguno' } }], usage: { input_tokens: 1200, output_tokens: 180 } }) });
+  // Un modelo real que NO ofrece al equipo: cierra con otra pregunta.
+  const MSG = 'Cuando estás todo el día pegada al celular, agendar y recordar citas a mano te quita tiempo, y NovuChat atiende tu WhatsApp y agenda por ti, todos los días. ¿Qué parte del día te cuesta más hoy?';
+  const casoA4 = (con: boolean): J => {
+    const c = clonar((CASOS['casos'] as J[]).find((x) => x['id'] === 'A4')!);
+    c['turnos'] = (c['turnos'] as J[]).slice(0, 3);
+    const ex = (c['turnos'] as J[])[2]['exige'];
+    if (!con) delete ex['botonesSegunElModelo'];
+    return c;
+  };
+  const real = async (caso: J): Promise<string[]> => {
+    const deps: J = { fetch: async () => deAnthropic(MSG) };
+    const r = await B.correrCaso({ caso, rep: 1, flujo, lib, opciones: { seco: false, anthropic: true, n: 1, modelo: MODELO }, credencial: { clave: 'sk-ant-' + 'FAKE_clave_de_prueba_' + 'ABCDEFGH', token: null, nombre: 'X' }, deps });
+    return (r.violaciones as J[]).filter((v) => v.turno === 3).map((v) => v.regla);
+  };
+  it('con la bandera, el turno en real no da `botones_inesperados`; sin ella, sí (negación)', async () => {
+    expect(await real(casoA4(true))).not.toContain('botones_inesperados');
+    expect(await real(casoA4(false))).toContain('botones_inesperados');
+  }, 30_000);
+  it('las invariantes de botones siguen corriendo con la bandera (un equipo sin motivo seguiría marcándose)', async () => {
+    expect(await real(casoA4(true))).not.toContain('boton_antes_de_tiempo');
+  }, 30_000);
+  it('en seco la comparación literal sigue aunque haya bandera; las claves de `exige` aceptan la nueva y rechazan una desconocida', async () => {
+    const c = casoA4(true);
+    ((c['turnos'] as J[])[2]['exige'] as J)['botones'] = 'planes';
+    const r = await B.correrCaso({ caso: c, rep: 1, flujo, lib, opciones: { seco: true, n: 1 }, credencial: { clave: null, token: null }, deps: sinRed });
+    expect((r.violaciones as J[]).map((v) => v.regla)).toContain('botones_inesperados');
+    const d = clonar(CASOS);
+    expect(() => B.validarCasos(d)).not.toThrow();
+    (d['casos'][0]['turnos'][0] as J)['exige'] = { botonesSegunElModelo: true };
+    expect(() => B.validarCasos(d)).not.toThrow();
+    (d['casos'][0]['turnos'][0] as J)['exige'] = { botonesSegunElMondelo: true };
+    expect(() => B.validarCasos(d)).toThrow(/«exige» solo admite/);
+  });
+  it('las bandera está SOLO en los turnos que dependen de la redacción del modelo (A3 t3 y t8, A4 t3, A5 t2 y t3); en los fallos reales del flujo no', () => {
+    const con: string[] = [];
+    for (const c of CASOS['casos'] as J[]) (c['turnos'] as J[]).forEach((t, i) => { if (t['exige']?.['botonesSegunElModelo'] === true) con.push(`${c['id']} t${i + 1}`); });
+    expect(con.sort()).toEqual(['A3 t3', 'A3 t8', 'A4 t3', 'A5 t2', 'A5 t3']);
+  });
+});
+
+describe('H1 en real: la hoja se compara por palabras clave de la necesidad (`contieneEnReal`), no literal', () => {
+  const lib = B.cargarLibreria();
+  const flujo = JSON.parse(readFileSync(join(CARPETA, 'chat-novuchat.novuchat.json'), 'utf8')) as J;
+  const MODELO = String((JSON.parse(readFileSync(join(CARPETA, '../../../admin/scripts/datos/chat-novuchat/novuchat.json'), 'utf8')) as J)['datos'].modelo);
+  const h1 = (): J => clonar((CASOS['casos'] as J[]).find((x) => x['id'] === 'H1')!);
+  const deAnthropic = (necesidad: string): J => ({ ok: true, status: 200, text: async () => JSON.stringify({ id: 'msg_x', type: 'message', role: 'assistant', stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu_x', name: 'responder', input: { mensaje: 'Claro que sí: NovuChat agenda las citas de varios doctores a la vez, sin cruces de horario, y avisa a tus pacientes. ¿Te gustaría ver nuestros planes? 🤝', accion: 'ninguna', rubro: 'ninguno', necesidad, nombre: '', empresa: '', descarte: 'ninguno' } }], usage: { input_tokens: 1200, output_tokens: 180 } }) });
+  const planilla = async (necesidad: string, opciones: J): Promise<string[]> => {
+    const real = opciones['seco'] !== true;
+    const deps: J = real ? { fetch: async () => deAnthropic(necesidad) } : sinRed;
+    const r = await B.correrCaso({ caso: h1(), rep: 1, flujo, lib, opciones, credencial: real ? { clave: 'sk-ant-' + 'FAKE_clave_de_prueba_' + 'ABCDEFGH', token: null, nombre: 'X' } : { clave: null, token: null }, deps });
+    return (r.violaciones as J[]).filter((v) => v.regla === 'planilla_no_coincide').map((v) => String(v.texto));
+  };
+  const real = { seco: false, anthropic: true, n: 1, modelo: MODELO };
+  it('en real, una necesidad parafraseada pero con la palabra clave pasa; sin la línea «Necesidad:» no pasa (negación)', async () => {
+    expect(await planilla('agendar con varios doctores a la vez', real)).toEqual([]);
+    // no literal: otra redacción con las palabras del cliente, que la comparación de `--seco` rechazaría
+    expect(await planilla('varios doctores en mi clínica', real)).toEqual([]);
+    // negación: sin `contieneEnReal`, la comparación literal de `contiene` rechazaría esa misma hoja en real
+    const caso = h1();
+    delete caso['planilla']['contieneEnReal'];
+    const r = await B.correrCaso({ caso, rep: 1, flujo, lib, opciones: real, credencial: { clave: 'sk-ant-' + 'FAKE_clave_de_prueba_' + 'ABCDEFGH', token: null, nombre: 'X' }, deps: { fetch: async () => deAnthropic('varios doctores en mi clínica') } });
+    expect((r.violaciones as J[]).some((v) => v.regla === 'planilla_no_coincide')).toBe(true);
+    const sin = await planilla('', real);
+    expect(sin.some((x) => /Necesidad:|doctores/.test(x))).toBe(true);
+  }, 30_000);
+  it('en `--seco` sigue la comparación literal de `contiene`', async () => {
+    expect(await planilla('', { seco: true, n: 1 })).toEqual([]);
+  }, 30_000);
+  it('`validarCasos` acepta `contieneEnReal` en la planilla y rechaza una clave desconocida', () => {
+    const d = clonar(CASOS);
+    expect(() => B.validarCasos(d)).not.toThrow();
+    const c = (d['casos'] as J[]).find((x) => x['id'] === 'H1')!;
+    expect(c['planilla']['contieneEnReal']['Resumen Chatbot IA']).toContain('doctores');
+    c['planilla']['otraCosa'] = 1;
+    expect(() => B.validarCasos(d)).toThrow(/«planilla» solo admite/);
   });
 });

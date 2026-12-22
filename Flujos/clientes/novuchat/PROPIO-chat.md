@@ -34,6 +34,8 @@ descuento, lista —también la lista con el pitch fijo en el primer «Quiero m�
 
 Propio también: el sitio web (`sitioWeb`) que anexa el código en las rutas específicas (empresa, sin dato, no documentado, complemento de planes, integraciones y costos de Meta), a lo más 2 veces por ventana y por teléfono; no agrega mensajes.
 
+Validador (21/12/2026): participios descriptivos, «Somos NovuChat», «24/7», marcas con «a/en», promesas de llamada, repetición de mensajes largos, declinar en plural, empresa descripción y necesidad con palabras del cliente. 0 mensajes por conversación.
+
 ## Mensajes por conversación
 
 Un mensaje por turno del cliente (una ráfaga de clics es UN turno) más la plantilla a recepción UNA vez por ventana de 24 h. **0 agregados y 0 quitados** respecto de Captación mínima por turno, salvo (ajustes del 09/10): **+1 mensaje** en el camino «Ver planes» como primera respuesta (pide el nombre y el negocio antes de los planes; el camino de texto libre lo pide en el mismo mensaje, 0 agregados) y **+1 plantilla** a recepción cuando un segundo traspaso trae una empresa distinta, con tope de **3 plantillas por teléfono y por ventana de 24 h**;
