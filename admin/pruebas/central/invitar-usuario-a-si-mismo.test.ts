@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const tocados = vi.hoisted(() => ({
-  db: vi.fn(), asignarRol: vi.fn(), auditar: vi.fn(), titularDe: vi.fn(), set: vi.fn(), getUserByEmail: vi.fn(),
+  db: vi.fn(), asignarRol: vi.fn(), auditar: vi.fn(), titularDe: vi.fn(), set: vi.fn(), getUserByEmail: vi.fn(), getUser: vi.fn(),
 }));
 
 vi.mock('../../functions/src/central/titular.ts', async (orig) => ({
@@ -20,13 +20,14 @@ vi.mock('../../functions/src/central/comunes.ts', async (orig) => ({
   db: tocados.db, auditar: tocados.auditar,
 }));
 vi.mock('../../functions/src/core/seguridad/claims.ts', () => ({ asignarRol: tocados.asignarRol }));
-vi.mock('firebase-admin/auth', () => ({ getAuth: () => ({ getUserByEmail: tocados.getUserByEmail }) }));
+vi.mock('firebase-admin/auth', () => ({ getAuth: () => ({ getUserByEmail: tocados.getUserByEmail, getUser: tocados.getUser }) }));
 
 const { invitarUsuario, MOTIVO_PROPIO_ROL } = await import('../../functions/src/central/usuarios.ts');
 const FUENTE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'functions', 'src', 'central', 'usuarios.ts'), 'utf8');
 
+const AHORA = Math.floor(Date.now() / 1000);
 const sesion = (uid: string) => ({
-  uid, token: { nc: { t: { 'ti-a': 'admin' }, v: 1 }, firebase: { sign_in_provider: 'password' }, email_verified: true },
+  uid, token: { nc: { t: { 'ti-a': 'admin' }, v: 1 }, firebase: { sign_in_provider: 'password' }, email_verified: true, auth_time: AHORA },
 });
 const invitar = (uid: string, correo: string, rol: string) => (invitarUsuario.run as (p: unknown) => Promise<unknown>)({
   data: { tenantId: 'ti-a', correo, rol }, auth: sesion(uid), rawRequest: {},
@@ -47,6 +48,7 @@ describe('invitarUsuario: nadie cambia su propio rol', () => {
     tocados.set.mockResolvedValue(undefined);
     tocados.asignarRol.mockResolvedValue(undefined);
     tocados.auditar.mockResolvedValue(undefined);
+    tocados.getUser.mockResolvedValue({ disabled: false, customClaims: { nc: { t: { 'ti-a': 'admin' }, v: 1 } } });
     // El correo resuelve al uid que lo lleva: el de la persona que llama, o el de otra.
     tocados.getUserByEmail.mockImplementation(async (correo: string) => ({
       uid: correo.startsWith('otra@') ? 'operA' : 'adminA', emailVerified: true,
@@ -80,6 +82,28 @@ describe('invitarUsuario: nadie cambia su propio rol', () => {
     expect(tocados.set).toHaveBeenCalledTimes(1);
     expect(tocados.asignarRol).toHaveBeenCalledWith('operA', 'ti-a', 'oper');
     expect(tocados.auditar).toHaveBeenCalledTimes(1);
+  });
+
+  it('NIEGA: la cuenta ya no tiene el negocio en sus permisos vigentes (sesión vieja de alguien quitado)', async () => {
+    tocados.getUser.mockResolvedValue({ disabled: false, customClaims: { nc: { t: {}, v: 2 } } });
+    await expect(invitar('adminA', 'otra@x.com', 'oper')).rejects.toMatchObject({ code: 'permission-denied' });
+    expect(tocados.getUserByEmail).not.toHaveBeenCalled();
+    nadaTocado();
+  });
+
+  it('NIEGA: la sesión es anterior a la revocación', async () => {
+    tocados.getUser.mockResolvedValue({
+      disabled: false, customClaims: { nc: { t: { 'ti-a': 'admin' }, v: 1 } },
+      tokensValidAfterTime: new Date((AHORA + 60) * 1000).toUTCString(),
+    });
+    await expect(invitar('adminA', 'otra@x.com', 'oper')).rejects.toMatchObject({ code: 'permission-denied' });
+    nadaTocado();
+  });
+
+  it('NIEGA: la sesión no trae auth_time', async () => {
+    const peticion = { data: { tenantId: 'ti-a', correo: 'otra@x.com', rol: 'oper' }, auth: { uid: 'adminA', token: { nc: { t: { 'ti-a': 'admin' }, v: 1 }, firebase: { sign_in_provider: 'password' }, email_verified: true } }, rawRequest: {} };
+    await expect((invitarUsuario.run as (p: unknown) => Promise<unknown>)(peticion)).rejects.toMatchObject({ code: 'permission-denied' });
+    nadaTocado();
   });
 
   it('guarda de fuente: la comparación va antes de leer el titular', () => {

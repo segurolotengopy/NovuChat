@@ -2,20 +2,32 @@
 // `index.ts` sin cambiar lógica (F2, P1); `index.ts` los reexporta.
 import { Timestamp } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
-import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { asignarRol } from '../core/seguridad/claims.js';
 import { exigirAdminDe } from '../core/seguridad/autorizacion.js';
+import { cuentaVigenteDe } from '../core/seguridad/vigencia.js';
 import { ID_TENANT, auditar, db, texto } from './comunes.js';
 import { decidirSobreTitular, titularDe } from './titular.js';
 
 // ---------------------------------------------------------------------------
 // USUARIOS DEL NEGOCIO
 // ---------------------------------------------------------------------------
+/**
+ * `exigirAdminDe` confía en el token, que vale hasta una hora después de que quitan a la persona. Aquí se comprueba
+ * contra Auth que la cuenta sigue siendo administradora de ESE negocio y que la sesión no es anterior a la revocación.
+ */
+const exigirCuentaVigente = async (peticion: CallableRequest, uid: string, tenantId: string): Promise<void> => {
+  if (!(await cuentaVigenteDe(uid, Number(peticion.auth?.token?.['auth_time']), 'admin', tenantId))) {
+    throw new HttpsError('permission-denied', 'Solo el administrador del negocio.');
+  }
+};
+
 export const invitarUsuario = onCall(async (peticion) => {
   const datos = peticion.data as Record<string, unknown>;
   const tenantId = texto(datos['tenantId'], 60);
   if (!ID_TENANT.test(tenantId)) throw new HttpsError('invalid-argument', 'Identificador inválido.');
   const uid = exigirAdminDe(peticion, tenantId);
+  await exigirCuentaVigente(peticion, uid, tenantId);
 
   const correo = texto(datos['correo'], 254).toLowerCase();
   const rol = datos['rol'] === 'admin' ? 'admin' : 'oper';
@@ -73,6 +85,7 @@ export const crearQuitarUsuario = (gancho?: GanchoAlQuitarUsuario) => onCall(asy
   // Un administrador no se quita a sí mismo (relevo de la consola §2, 20/12/2026): la pantalla ya no lo ofrecía
   // (`puedeQuitar`), pero el límite vive aquí. Va antes de leer la ficha, borrar, revocar o auditar nada.
   if (destino === uid) throw new HttpsError('failed-precondition', MOTIVO_A_SI_MISMO);
+  await exigirCuentaVigente(peticion, uid, tenantId);
 
   // Solo se quita a un MIEMBRO de este negocio. Sin esta comprobación, un administrador de A
   // que conociera el uid de alguien de B (o del propietario) le revocaba todas las sesiones

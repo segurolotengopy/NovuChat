@@ -47,7 +47,7 @@ const claimsDe = async (uid: string) =>
 const validoDesde = async (uid: string) => (await getAuth().getUser(uid)).tokensValidAfterTime ?? '';
 /** El token de quien llama, con la forma que ve la callable. */
 const sesionDe = async (uid: string) => ({
-  uid, token: { nc: await claimsDe(uid), firebase: { sign_in_provider: 'password' }, email_verified: true },
+  uid, token: { nc: await claimsDe(uid), firebase: { sign_in_provider: 'password' }, email_verified: true, auth_time: Math.floor(Date.now() / 1000) },
 });
 const auditoriaDe = async (t: string) =>
   (await db.collection(`tenants/${t}/auditoria`).where('accion', '==', 'quitar_usuario').get()).docs.map((d) => d.data());
