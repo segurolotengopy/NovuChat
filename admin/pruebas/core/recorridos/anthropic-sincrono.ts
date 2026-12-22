@@ -15,7 +15,7 @@ process.stdin.on('end', async () => {
   for (let i = 0; i < 3; i++) {
     if (i > 0) await new Promise((s) => setTimeout(s, pausaMs * i));
     try {
-      const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' }, body: JSON.stringify(cuerpo), signal: AbortSignal.timeout(90000) });
+      const r = await fetch(url, { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' }, body: JSON.stringify(cuerpo), signal: AbortSignal.timeout(90000) });
       if (r.status === 429 || r.status >= 500) { salida = { error: { message: 'HTTP ' + r.status } }; continue; }
       salida = await r.json().catch(() => ({ error: { message: 'respuesta que no es JSON' } }));
       break;

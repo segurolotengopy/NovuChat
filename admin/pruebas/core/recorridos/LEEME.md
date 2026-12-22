@@ -17,7 +17,7 @@ Con el modelo real (cuesta centavos; `HAIKU_ENV` es la ruta del archivo que trae
 RECORRIDOS_REAL=1 RECORRIDOS_N=6 HAIKU_ENV=<archivo> RECORRIDOS_INFORME=<informe.md> npx vitest run --project emulador pruebas/core/recorridos/correr.test.ts
 ```
 
-`RECORRIDOS_N=1` es la muestra corta para una vuelta de ajuste. El modo real informa y no bloquea: lea la primera línea del informe.
+`RECORRIDOS_N=1` es la muestra corta para una vuelta de ajuste; el tope es 20. Deje el informe fuera del repositorio. El modo real informa y no bloquea: lea la primera línea del informe.
 
 ## La vara
 
@@ -42,7 +42,7 @@ Cero prohibiciones duras (afirmar un pago, negar ser una IA, prometer sin respal
 | `turnos[].accion` | La acción de un turno intermedio; por omisión, `respuesta` |
 | `turnos[].debe`, `noDebe` | Expresiones sobre lo que ve el cliente, sin distinguir mayúsculas |
 
-Sin teléfonos ni identificadores: un número de 7 dígitos o más se rechaza.
+Sin teléfonos ni identificadores: un número de 7 dígitos o más se rechaza. Solo nombres inventados: el repositorio es público y ningún control los revisa aquí.
 
 ## Lo que no mide
 

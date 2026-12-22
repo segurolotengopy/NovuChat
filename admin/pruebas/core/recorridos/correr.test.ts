@@ -8,6 +8,8 @@ import { claveDeAnthropic } from '../../lib/clave-anthropic';
 import { llamadorDeAnthropic } from './anthropic-sincrono';
 import { comerciosConRecorridos, correr, informe, leerComercio } from './corredor';
 
+/** Un error de tecleo (600 por 6) no puede multiplicar el gasto. */
+const MAX_REPETICIONES = 20;
 const COMERCIOS = comerciosConRecorridos();
 
 describe('Recorridos sin modelo', () => {
@@ -29,7 +31,9 @@ describe.runIf(process.env['RECORRIDOS_REAL'] === '1')('Recorridos con el modelo
     const llamar = llamadorDeAnthropic(claveDeAnthropic());
     const partes = COMERCIOS.map((tenant) => {
       const c = leerComercio(tenant);
-      const r = correr(c, 'real', Number(process.env['RECORRIDOS_N'] || c.archivo.repeticiones), { llamar });
+      const n = Number(process.env['RECORRIDOS_N'] || c.archivo.repeticiones);
+      expect(n, 'RECORRIDOS_N tiene tope').toBeLessThanOrEqual(MAX_REPETICIONES);
+      const r = correr(c, 'real', n, { llamar });
       console.log(`${tenant}, real: ${r.primeraLinea}`);
       return { r, texto: informe(r) };
     });
