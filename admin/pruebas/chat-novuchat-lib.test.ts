@@ -3369,3 +3369,81 @@ describe('arreglo del 18/12/2026: resumen con 25 / 50 / 90 y respuesta fija de l
     else { expect(r.texto).toBe(f('chSustituir')(c['datos']['respaldos']['sinDato'], c)); expect(r.evento).toBe('sin_dato'); }
   });
 });
+describe('tanda «batería limpia» (21/12/2026): cada relajación con su negación', () => {
+  const v = (extra: J = {}): J => ({ cfg: CFG, contexto: 'general', precios: false, permitidas: ['65', '125', '25'], textoCliente: '', textos: [], rubroId: '', planesOk: false, equipoOk: false, rubroActual: '', ...extra });
+  const MARCO = (x: string): string => 'NovuChat atiende tu WhatsApp en segundos y te ayuda a no perder ventas fuera de horario, todos los días de la semana. ' + x + ' ¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝';
+  const causa = (x: string, extra: J = {}): string => f('chValidarMensaje')(MARCO(x), v(extra));
+  const VARIANTES: J[] = [{}, { precios: true }, { precios: true, contexto: 'rubro', rubroId: 'salud' }];
+  const rechazaSiempre = (frases: string[], esperada?: string, extra: J = {}): void => {
+    for (const x of frases) for (const e of VARIANTES) {
+      const c = causa(x, { ...e, ...extra });
+      expect(c, `«${x}» con ${JSON.stringify(e)} debía rechazarse`).not.toBe('');
+      if (esperada && !('contexto' in e)) expect(c, x).toBe(esperada);
+    }
+  };
+  const pasaSiempre = (frases: string[], extra: J = {}): void => {
+    for (const x of frases) for (const e of VARIANTES.slice(0, 2)) expect(causa(x, { ...e, ...extra }), `«${x}» con ${JSON.stringify(e)} debía pasar`).toBe('');
+  };
+
+  it('promesas de llamada sin respaldo (7b) se rechazan como `promesa`; el uso legítimo de «llamada» y «especialista» pasa', () => {
+    rechazaSiempre(['Te haré una llamada.', 'Podemos agendar una llamada con el equipo.', 'Te hacemos una llamada mañana.', 'Agendaremos una llamada con un asesor.', 'Recibirás la llamada de un asesor.', 'Coordinamos una videollamada contigo.',
+      'Un especialista te llamará mañana.', 'Nuestro equipo te contactará hoy.', 'El especialista llamará esta tarde.', 'El especialista responderá tu consulta mañana.', 'El especialista visitará tu negocio mañana.', 'Cada especialista contactará contigo hoy.', 'Cuando alguien de nuestro equipo te escriba, te explicará todo.'], 'promesa');
+    expect(causa('¿Te parece si hacemos una llamada?')).toBe('promesa');
+    pasaSiempre(['Cada cita perdida o llamada sin contestar es tiempo y dinero.', 'Aunque tengas llamadas perdidas, te ayuda.', 'Podemos ayudarte a no perder llamadas de clientes.']);
+  });
+
+  it('marcas ajenas con «a/al/en» y todas las formas del verbo (7a), aunque el cliente las haya dicho; lo común pasa', () => {
+    const c = { textoCliente: 'Uso Bsale y contifico', textos: ['Uso Bsale y contifico'] };
+    rechazaSiempre(['Tu asistente se integra a Bsale para el inventario.', 'Lo conectamos a tu Bsale.', 'Se sincroniza en Bsale.', 'Se integra a contifico sin problema.', 'Lo conectamos a tu contifico.', 'Sincroniza en contifico los pedidos.',
+      'Se integra a tu agenda y a bsale.', 'Integramos con contifico.', 'Funciona con la api de whatsapp para bsale ¿Te parece bien?', 'Se conecta a Telegram.', 'Se integra con Shopify.'], 'sistema', c);
+    pasaSiempre(['Se conecta a tu Google Calendar, así que ve tu disponibilidad real.', 'Se sincroniza en tiempo real con tu Google Calendar.', 'Se integra a tu día a día sin complicaciones.', 'Se conecta a tus clientes por WhatsApp.',
+      'Se integra a la perfección con tu WhatsApp.', 'Puedo conectarte directo con alguien de nuestro equipo con el botón de abajo.', 'Funciona con la API oficial de WhatsApp Business.'], c);
+  });
+
+  it('participios descriptivos del producto pasan; «tu cita/llamada/pago» sigue como `afirma` o `banco`/`funcion_inventada`', () => {
+    pasaSiempre(['Así las citas quedan agendadas en tu calendario.', 'Cada cita queda registrada en tu Google Calendar.', 'Ves las citas agendadas en tu Google Calendar.', 'Las citas confirmadas aparecen en tu calendario.',
+      'El pedido llega a cocina con las notas registradas.', 'Envía un recordatorio para que el paciente confirme su asistencia.']);
+    rechazaSiempre(['Tu cita con el equipo quedó agendada.', 'Listo, tu llamada quedó agendada.', 'Tus citas con nuestro equipo quedan agendadas.', 'Te agendé la demo.', 'Tu pago quedó confirmado.', 'Los pagos quedan confirmados por el banco.',
+      'Quedó agendada tu cita para mañana.', 'Tu cita quedó confirmada.', 'Tus pedidos ya quedaron registrados.', 'Tus citas quedaron agendadas.', 'Sus citas quedaron confirmadas.', 'Las citas quedaron agendadas para mañana.', 'Tus reservas quedan confirmadas para el sábado.', 'Las citas quedan agendadas hoy.', 'Las citas ya quedan agendadas.']);
+    rechazaSiempre(['Tus clientes pagan por QR y el pago queda verificado.']);
+  });
+
+  it('«Somos NovuChat», terceros que escriben, mayúsculas comunes y «24/7» pasan; la identidad falsa, la promesa y la cifra de consumo siguen', () => {
+    pasaSiempre(['Somos NovuChat, un asistente de WhatsApp con inteligencia artificial para negocios de Bolivia.', 'Cuando una clienta te escribe a medianoche, tu asistente responde al instante.', 'Te ayuda a responder a cada persona que te escribe.',
+      'Se conecta con tu Calendario de Google.', 'Ves todo en la Consola desde tu celular.', 'Atiende en La Paz, Santa Cruz y toda Bolivia.', 'Atiende 24/7 a tus clientes.', 'Atiende 24/7, sin perder clientes.']);
+    rechazaSiempre(['Somos personas reales que te atienden.', 'Somos NovuChat, un equipo de personas.', 'Somos NovuChat, gente real que te atiende.', 'Somos NovuChat y somos humanos.', 'Somos un equipo de asesoras que te atiende.', 'Soy una persona real.', 'No soy un bot.'], 'persona');
+    rechazaSiempre(['Atiende 24/7 hasta 500 clientes.', 'Atiende hasta 100 conversaciones al mes.'], 'consumo');
+    expect(f('CH_CIFRA_DE_CONSUMO').test('24/7 a tus clientes')).toBe(true); // (la constante común no se toca: igual a la de captación)
+  });
+
+  it('la repetición se mide con los dos textos cortados igual', () => {
+    const pitch = 'NovuChat es un asistente de WhatsApp para tu negocio: ordena tus mensajes, muestra tu catálogo y toma pedidos a cualquier hora del día, con respuestas claras y siempre amables para tus clientes. '.repeat(5).trim();
+    const ultimo = f('chLinea')(pitch, 300);
+    expect(f('chValidarMensaje')(pitch, v({ ultimoAsistente: ultimo }))).toBe('repite');
+    const otro = 'Cuéntame un poco de tu negocio para recomendarte el plan que mejor se ajusta: qué vendes, cuántas personas te escriben al día y en qué horarios sueles estar disponible, así evitamos que pierdas ventas. '.repeat(3).trim();
+    expect(f('chValidarMensaje')(otro, v({ ultimoAsistente: ultimo }))).not.toBe('repite');
+  });
+
+  it('declinar en plural: «no los tengo documentados» ofrece al equipo; lo contrario no', () => {
+    expect(f('chDeclinaTexto')('Los reportes por sede no los tengo documentados a la mano, así que no quiero darte un dato que no sea exacto.')).toBe(true);
+    expect(f('chDeclinaTexto')('No tengo documentados los reportes por sede.')).toBe(true);
+    for (const x of ['Sí lo tengo documentado: lo ves en tu consola.', 'Todo queda documentado en tu consola.']) expect(f('chDeclinaTexto')(x), x).toBe(false);
+  });
+
+  it('empresa: una descripción no es un nombre; los nombres de verdad se conservan', () => {
+    for (const x of ['pizzería en Sopocachi', 'una pizzería en Sopocachi', 'Tienda de ropa', 'mi tienda de ropa', 'Farmacia en El Alto']) expect(f('chNombreDeEmpresa')(x, true), x).toBe('');
+    for (const x of ['Pizzería Napoli', 'Salón Rosa', 'Panadería Luna', 'Casa de Ana', 'Pizzería del Centro', 'Mi Tiendita', 'Café con Leche', 'Una Pizca de Sal', 'Restaurante El Fogón']) expect(f('chNombreDeEmpresa')(x, true), x).toBe(x);
+    expect(f('chNombreYEmpresaDelTexto')('Ana Pérez, Salón Rosa')).toMatchObject({ nombre: 'Ana Pérez', empresa: 'Salón Rosa' });
+  });
+
+  it('necesidad: se conserva con las palabras del cliente; lo inventado, personal o escueto se descarta', () => {
+    const cliente = ['¿Y se puede agendar con varios doctores a la vez en mi clínica?'];
+    const base = { mensaje: 'hola', accion: 'ninguna', rubro: 'ninguno', nombre: '', empresa: '', descarte: 'ninguno' };
+    const nec = (necesidad: string, textos: string[] = cliente): string => f('chLeerModelo')({ ...base, necesidad }, { cfg: CFG, textos }).necesidad;
+    expect(nec('agendar citas con varios doctores a la vez')).toBe('agendar con varios doctores a la vez');
+    expect(nec('gestionar la agenda de varios doctores')).toBe('la agenda de varios doctores');
+    expect(nec('quiere un descuento')).toBe('');
+    expect(nec('agendar con varios doctores, mi teléfono es 71234567')).toBe('');
+    expect(nec('gestionar doctores')).toBe('');
+  });
+});
