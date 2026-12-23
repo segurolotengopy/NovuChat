@@ -154,7 +154,13 @@ export function motivosDePausa(e: EntradaPausa): { motivos: MotivoPausa[]; cambi
     // ya quedó en pausa por eso, sigue hasta que NovuChat lo confirme (el script lo reanuda).
     const yaPausadoPorCuenta = Array.isArray(e.previo?.motivosPausa)
       && (e.previo?.motivosPausa as unknown[]).includes('cambioDeCuenta');
-    if (yaPausadoPorCuenta || (cambiaCuenta && e.previo?.activo === true)) motivos.push('cambioDeCuenta');
+    // «Alguna vez cobró», no «cobra ahora»: si bastara con que hoy esté en pausa, se podría
+    // provocar una pausa cualquiera (seña en 0, un QR de monto fijo) y después guardar el QR de
+    // otra cuenta sin que salte esta (revisión de seguridad, segunda ronda, 22/12/2026). El
+    // primer QR de un comercio, que nunca cobró, no tiene `activadoEn` y sigue cobrando al guardar.
+    const algunaVezCobro = e.previo?.activo === true
+      || (e.previo?.activadoEn !== undefined && e.previo?.activadoEn !== null);
+    if (yaPausadoPorCuenta || (cambiaCuenta && algunaVezCobro)) motivos.push('cambioDeCuenta');
   }
   return { motivos, cambiaCuenta };
 }

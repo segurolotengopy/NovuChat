@@ -132,12 +132,26 @@ describe('motivosDePausa: la política de cambio de cuenta está en UNA constant
     expect(r.motivos.includes('cambioDeCuenta')).toBe(CAMBIO_DE_CUENTA_PAUSA);
   });
   for (const politica of [true, false]) {
-    it(`política ${politica}: la MISMA cuenta, o un cobro previo que no cobraba, o ninguno, no pausan por cambio`, () => {
+    it(`política ${politica}: la MISMA cuenta, o un cobro previo que NUNCA cobró, o ninguno, no pausan por cambio`, () => {
       expect(motivosDePausa({ ...base, cobroReal: nuevo, previo: { activo: true, cuentas: ['1000000891'] }, pausaPorCambioDeCuenta: politica }).motivos).toEqual([]);
       expect(motivosDePausa({ ...base, cobroReal: nuevo, previo: { activo: false, cuentas: ['1000000890'] }, pausaPorCambioDeCuenta: politica }).motivos).toEqual([]);
       expect(motivosDePausa({ ...base, cobroReal: nuevo, previo: undefined, pausaPorCambioDeCuenta: politica })).toEqual({ motivos: [], cambiaCuenta: false });
     });
   }
+  it('el rodeo de la pausa intermedia: un cobro que ALGUNA VEZ cobró y hoy está en pausa por otra causa también pausa al cambiar de cuenta', () => {
+    // Cadena negada: seña en 0 -> se guarda el mismo QR (pausa por seña) -> se repone la seña -> QR de otra cuenta.
+    const enPausaPorSena = { activo: false, cuentas: ['1000000890'], activadoEn: new Date('2026-12-01T12:00:00Z'), motivosPausa: ['senaSinImporte'] };
+    expect(motivosDePausa({ ...base, cobroReal: nuevo, previo: enPausaPorSena, pausaPorCambioDeCuenta: true }))
+      .toEqual({ motivos: ['cambioDeCuenta'], cambiaCuenta: true });
+    // Un `activadoEn` de tipo raro también cuenta como «alguna vez cobró»: ante la duda, pausa.
+    expect(motivosDePausa({ ...base, cobroReal: nuevo, previo: { activo: false, cuentas: ['1000000890'], activadoEn: 'raro' }, pausaPorCambioDeCuenta: true }).motivos)
+      .toEqual(['cambioDeCuenta']);
+    // La misma cuenta, tras esa pausa intermedia, vuelve a cobrar.
+    expect(motivosDePausa({ ...base, cobroReal: nuevo, previo: { ...enPausaPorSena, cuentas: ['1000000891'] }, pausaPorCambioDeCuenta: true }).motivos)
+      .toEqual([]);
+    // Con la política apagada no pausa.
+    expect(motivosDePausa({ ...base, cobroReal: nuevo, previo: enPausaPorSena, pausaPorCambioDeCuenta: false }).motivos).toEqual([]);
+  });
   it('política true: un cobro que ya quedó en pausa por cambio de cuenta sigue en pausa al guardar lo mismo', () => {
     const r = motivosDePausa({ ...base, cobroReal: nuevo,
       previo: { activo: false, cuentas: ['1000000891'], motivosPausa: ['cambioDeCuenta'] }, pausaPorCambioDeCuenta: true });
