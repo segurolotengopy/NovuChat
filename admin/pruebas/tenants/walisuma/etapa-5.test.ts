@@ -38,7 +38,7 @@ describe('1 · la paridad de la etapa: la única diferencia es la declarada (P2)
   };
   it('cada diferencia declarada es EXACTAMENTE el cambio de nombre: «Pieza fantasma» pasa a «una pieza» y no cambia ni una letra más', () => {
     const r = compararConDetalle(ANTES, AHORA);
-    for (const d of r.descontadas.filter((x) => x.guion.startsWith('carrito-') && !/responseSchema|systemInstruction/.test(x.campo)) /* la llamada al modelo suma `productoBuscado` (reclamo de Silvana, ronda 2): se declara aparte */) expect(soloElNombre(String(d.antes), String(d.ahora)), `${d.guion}/${d.turno}/${d.campo}`).toBe(true);
+    for (const d of r.descontadas.filter((x) => x.guion.startsWith('carrito-') && !/responseSchema|systemInstruction/.test(x.campo) && !/\.image\.(id|link)$/.test(x.campo) /* el QR por enlace (22/12/2026) se declara aparte: `QR_POR_ENLACE` */) /* la llamada al modelo suma `productoBuscado` (reclamo de Silvana, ronda 2): se declara aparte */) expect(soloElNombre(String(d.antes), String(d.ahora)), `${d.guion}/${d.turno}/${d.campo}`).toBe(true);
   });
   it('NEGADO: lo que NO es ese cambio (otro texto, otro monto, un nombre que no era el de la carga) no pasa por «solo el nombre»', () => {
     const antes = 'Este es su pedido:\n\n1 × Billetera clásica — Bs 450\nTotal: Bs 450\n\nNo incluimos en el pedido: Pieza fantasma (no está disponible para pedir por aquí).';
@@ -91,7 +91,7 @@ describe('4 · P1: el comprobante que no coincide sigue IGUAL que hoy', () => {
     expect(g.planes).toContain('derivar');
   });
   it('los textos del comprobante que no coincide son los mismos letra por letra, en cada turno', () => {
-    const cuerpo = (t: ResultadoGuion['turnos'][number]): string => t.mensajes.map((m) => JSON.stringify((m['payload'] as J) ?? {})).join('|');
+    const cuerpo = (t: ResultadoGuion['turnos'][number]): string => t.mensajes.map((m) => JSON.stringify((m['payload'] as J) ?? {})).join('|').replace(/"(?:id":"media-qr-1|link":"https:\/\/qr\.example\.com\/q\.png)"/g, '"qr":"(referencia de la imagen del QR, declarada: QR_POR_ENLACE)"');
     const a = ANTES.find((x) => x.guion === 'comprobante-por-corregir')!; const b = AHORA.find((x) => x.guion === 'comprobante-por-corregir')!;
     // El turno 1 (el pedido, con el texto del modelo rechazado) cambió a propósito el 21/12/2026 (`RESCATE_SIGUE_EL_PEDIDO` de `paridad.ts`); del comprobante en adelante, letra por letra.
     expect(b.turnos.slice(1).map(cuerpo)).toEqual(a.turnos.slice(1).map(cuerpo));

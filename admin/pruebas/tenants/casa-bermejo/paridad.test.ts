@@ -16,9 +16,10 @@ import { alOrdenViejo } from '../../modulos/crm/orden-de-lecturas';
 import { hallazgosDeLaRafaga, NODOS_DE_LA_RAFAGA, quitarRafaga } from '../../../../Flujos/src/core/rafaga/rafaga.mjs';
 // @ts-expect-error — el armador es un módulo .mjs sin tipos
 import { OPCIONES_DE_LA_RAFAGA } from '../../../../Flujos/clientes/casa-bermejo/construir.mjs';
+import { sinViaEnlace } from '../../lib/via-enlace-del-guardado';
 import { PRODUCCION } from './mundo';
 import {
-  DIFERENCIAS_ANTERIORES, DIFERENCIAS_CUERPO_DEL_MODELO, DIFERENCIAS_DECLARADAS, DIFERENCIAS_HAIKU, DIFERENCIAS_SILVANA_CODIGO, DIFERENCIAS_SILVANA_RECIBE, GUIONES, GUIONES_PENDIENTES, canonico, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
+  DIFERENCIAS_ANTERIORES, DIFERENCIAS_CUERPO_DEL_MODELO, DIFERENCIAS_DECLARADAS, DIFERENCIAS_HAIKU, DIFERENCIAS_SILVANA_CODIGO, DIFERENCIAS_SILVANA_RECIBE, GUIONES, QR_POR_ENLACE, GUIONES_PENDIENTES, canonico, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
   type DiferenciaDeclarada, type ResultadoGuion,
 } from './paridad';
 
@@ -40,7 +41,7 @@ const sinOtroMercado = (f: Flujo): Flujo => {
   return c;
 };
 const sinRafaga = (f: Flujo): Flujo => sinOtroMercado(quitarRafaga(JSON.parse(JSON.stringify(f)) as Flujo) as Flujo);
-const AHORA_F: Flujo = sinRafaga(PRODUCCION);
+const AHORA_F: Flujo = sinViaEnlace(sinRafaga(PRODUCCION));
 
 /** Deshace SOLO la cadena de Claude de la opción `modelo` (18/12/2026): quita «Preparar pedido (Conversar con el modelo)» y «Conversar con el modelo (Anthropic)», pone el nodo de Gemini de ANTES y vuelve a conectar su entrada. Lo demás queda como está. */
 function alModeloViejo(f: Flujo, antes: Flujo): Flujo {
@@ -98,7 +99,7 @@ describe('1. la copia congelada es la que se dice', () => {
     const ahoraF = JSON.parse(disco.toString('utf8')) as Flujo;
     // 17/12/2026: admite SOLO el nuevo orden de lecturas del miniCRM (conexiones de esos cuatro nodos, posición, executeOnce y los dos lookupValue); `alOrdenViejo` lo deshace y nada más.
     // 18/12/2026: sin los 4 nodos de la ráfaga (sección 6) y (Haiku 5.5) admitiendo SOLO la cadena de Claude en lugar de la llamada a Gemini (`alModeloViejo`).
-    expect(sinCodigoNiDatos(alModeloViejo(alOrdenViejo(sinRafaga(ahoraF)), ANTES_F))).toEqual(sinCodigoNiDatos(ANTES_F));
+    expect(sinCodigoNiDatos(alModeloViejo(alOrdenViejo(sinViaEnlace(sinRafaga(ahoraF))), ANTES_F))).toEqual(sinCodigoNiDatos(ANTES_F));
     // «Config base»: cada asignación de ANTES sigue con el mismo nombre, tipo y valor; las únicas nuevas son los datos del tenant (`datosDelTenant` del manifiesto).
     const asignaciones = (f: Flujo): Record<string, unknown>[] => (((f.nodes.find((n) => n.name === 'Config base')!.parameters as Record<string, unknown>)['assignments'] as Record<string, unknown>)['assignments']) as Record<string, unknown>[];
     const sinId = (x: Record<string, unknown>): unknown => ({ name: x['name'], type: x['type'], value: x['value'] });
@@ -239,7 +240,7 @@ describe('5. la tabla de diferencias declaradas solo puede achicarse', () => {
   });
   it('los ajustes de Silvana n.º 6 y n.º 2 (18/12/2026) declaran SOLO el cuerpo del modelo (`llamadas` y `modelo`), en 130 turnos, y nada de lo que reciben el cliente o el comercio', () => {
     expect(DIFERENCIAS_CUERPO_DEL_MODELO).toHaveLength(130 * 2);
-    expect(DIFERENCIAS_DECLARADAS).toHaveLength(DIFERENCIAS_ANTERIORES.length + DIFERENCIAS_CUERPO_DEL_MODELO.length + DIFERENCIAS_HAIKU.length + DIFERENCIAS_SILVANA_CODIGO.length + DIFERENCIAS_SILVANA_RECIBE.length);
+    expect(DIFERENCIAS_DECLARADAS).toHaveLength(DIFERENCIAS_ANTERIORES.length + DIFERENCIAS_CUERPO_DEL_MODELO.length + DIFERENCIAS_HAIKU.length + DIFERENCIAS_SILVANA_CODIGO.length + DIFERENCIAS_SILVANA_RECIBE.length + QR_POR_ENLACE.length);
     expect(DIFERENCIAS_SILVANA_RECIBE).toHaveLength(24);   // batería de Silvana CB-34: «Recibe:» en el resumen de Argentina (12 turnos × 2 campos)
     expect(DIFERENCIAS_SILVANA_CODIGO).toHaveLength(0);   // el saludo del Live solo sale con señal del Live: sin diferencias del grupo
     expect([...new Set(DIFERENCIAS_CUERPO_DEL_MODELO.map((d) => d.campo))].sort()).toEqual(['llamadas', 'modelo']);
@@ -265,5 +266,34 @@ describe('6. la ráfaga (tramo 3b, 18/12/2026) se declara aparte: es la única d
     expect(hallazgosDeLaRafaga(PRODUCCION, { exigir: true, campos: OPCIONES_DE_LA_RAFAGA.campos, fuente: OPCIONES_DE_LA_RAFAGA.fuente, consumidor: OPCIONES_DE_LA_RAFAGA.consumidor })).toEqual([]);
     expect(sinRafaga(PRODUCCION).nodes).toHaveLength(76);
     expect(PRODUCCION.nodes).toHaveLength(81);   // + «Traer catálogo del otro mercado» (19/12/2026), que `sinRafaga` también deshace
+  });
+});
+
+describe('7. el QR por enlace (22/12/2026): la declaración es angosta', () => {
+  const imagenDelQr = (g: ResultadoGuion[], nombre: string, t: number): Record<string, unknown> => (((g.find((x) => x.guion === nombre)!.turnos[t - 1]!.mensajes[1] as Record<string, unknown>)['payload'] as Record<string, unknown>)['image']) as Record<string, unknown>;
+  const nuevas = (g: ResultadoGuion[]): string[] => compararConDetalle(ANTES, g, DIFERENCIAS_DECLARADAS).nuevas.map((d) => `${d.guion}·${d.turno}·${d.campo}`);
+  it('lo declarado es SOLO la referencia al QR (image.id y image.link), autorizado por Andres, y el AHORA la cambia de verdad (id → link)', () => {
+    expect(QR_POR_ENLACE.length).toBeGreaterThan(0);
+    for (const d of QR_POR_ENLACE) {
+      expect(d.campo, d.guion).toMatch(/^(mensajes\[1\]\.payload|llamadas\[\d+\]\.cuerpo)\.image\.(id|link)$/);
+      expect(d.autorizadoPor).toBe('Andres (botón, 22/12/2026)');
+    }
+    expect(imagenDelQr(ANTES, 'venta-bo-valido', 5)['id']).toBe('media-qr-1');
+    expect(imagenDelQr(AHORA, 'venta-bo-valido', 5)['link']).toBe('https://qr.example.com/q.png');
+    expect(imagenDelQr(AHORA, 'venta-bo-valido', 5)['id']).toBeUndefined();
+  });
+  it('NEGADO: una diferencia distinta de la declarada sigue haciendo fallar la paridad (otra hoja del mismo mensaje, otro guion)', () => {
+    expect(nuevas(AHORA)).toEqual([]);
+    const x = JSON.parse(JSON.stringify(AHORA)) as ResultadoGuion[];
+    imagenDelQr(x, 'venta-bo-valido', 5)['caption'] = 'otro pie';
+    expect(nuevas(x)).toEqual(['venta-bo-valido·5·mensajes[1].payload.image.caption']);
+    const y = JSON.parse(JSON.stringify(AHORA)) as ResultadoGuion[];
+    (y.find((g) => g.guion === 'medios')!.turnos[0]!.mensajes[0] as Record<string, unknown>)['payload'] = { type: 'image', image: { link: 'https://x.example.com/otro.png' } };
+    expect(nuevas(y).length).toBeGreaterThan(0);
+  });
+  it('sin la declaración, la referencia al QR sí es una diferencia (la declaración hace algo y cada fila ocurre)', () => {
+    const c = compararConDetalle(ANTES, AHORA, DIFERENCIAS_DECLARADAS.filter((d) => !QR_POR_ENLACE.includes(d)));
+    expect(c.nuevas.length).toBe(QR_POR_ENLACE.length);
+    expect(c.nuevas.every((d) => /image\.(id|link)$/.test(d.campo))).toBe(true);
   });
 });

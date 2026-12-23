@@ -14,10 +14,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { alOrdenViejo } from '../../modulos/crm/orden-de-lecturas';
 import type { Flujo, J } from '../../lib/flujo';
 import { CARPETA } from './mundo';
-import { PRODUCCION_GEMINI, conGemini } from './gemini-de-antes';
+import { PRODUCCION_GEMINI, conGemini, sinViaEnlace } from './gemini-de-antes';
 import { TABLA_DE_PLANES } from './derivacion';
 import {
-  DIFERENCIAS_DECLARADAS, GUIONES, GUIONES_PENDIENTES, canonico, comparar, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
+  DIFERENCIAS_DECLARADAS, GUIONES, QR_POR_ENLACE, GUIONES_PENDIENTES, canonico, comparar, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
   asignacionesConLosDatosDeHoy, conLosDatosDeHoy, VALOR_CIERRES_POR_TIENDA, type DiferenciaDeclarada, type Huella, type ResultadoGuion,
 } from './paridad';
 
@@ -226,7 +226,7 @@ describe('1 · la copia congelada de origin/main (29/11/2026)', () => {
     const disco = JSON.parse(readFileSync(`${CARPETA}/walisuma.json`, 'utf8')) as Flujo;
     // Desde el 20/12/2026 el JSON en disco trae además la cadena de Claude (+2 nodos): sin ella es el AHORA que se compara (código contra código).
     expect(disco.nodes.some((n) => n.name === 'Conversar con el modelo (Anthropic)')).toBe(true);
-    expect(JSON.stringify(conGemini(disco))).toBe(JSON.stringify(AHORA_F));
+    expect(JSON.stringify(sinViaEnlace(conGemini(disco)))).toBe(JSON.stringify(AHORA_F));
     expect(readFileSync(`${CARPETA}/walisuma.json`).equals(BYTES_CONGELADOS)).toBe(false);
   });
 });
@@ -719,5 +719,32 @@ describe('6 · el comparador y las diferencias declaradas', () => {
       expect(d.porque.length).toBeGreaterThan(10);
       expect(d.autorizadoPor.length).toBeGreaterThan(3);
     }
+  });
+});
+
+describe('7 · el QR por enlace (22/12/2026): la declaración es angosta', () => {
+  const qr = (g: ResultadoGuion[], nombre: string, t: number): J => ((g.find((x) => x.guion === nombre)!.turnos[t - 1] as Huella).mensajes[1]!['payload'] as J)['image'] as J;
+  it('lo declarado es SOLO la referencia al QR (image.id y image.link), autorizado por Andres, y el AHORA la cambia de verdad (id → link)', () => {
+    expect(QR_POR_ENLACE.length).toBeGreaterThan(0);
+    for (const d of QR_POR_ENLACE) {
+      expect(d.campo, d.guion).toMatch(/^(mensajes\[1\]\.payload|llamadas\[\d+\]\.cuerpo)\.image\.(id|link)$/);
+      expect(d.autorizadoPor).toBe('Andres (botón, 22/12/2026)');
+    }
+    expect(qr(ANTES, 'venta-completa-texto', 4)['id']).toBe('media-qr-1');
+    expect(qr(AHORA, 'venta-completa-texto', 4)['link']).toBe('https://qr.example.com/q.png');
+    expect(qr(AHORA, 'venta-completa-texto', 4)['id']).toBeUndefined();
+  });
+  it('NEGADO: una diferencia distinta de la declarada sigue haciendo fallar la paridad (otra hoja del mismo mensaje, otro turno, otro guion)', () => {
+    const base = comparar(ANTES, AHORA);
+    expect(base).toEqual([]);
+    const tocar = (hacer: (g: ResultadoGuion[]) => void): string[] => { const x = clonar(AHORA); hacer(x); return comparar(ANTES, x).map((d) => `${d.guion}·${d.turno}·${d.campo}`); };
+    // otra hoja del mismo mensaje del QR: el pie de la imagen
+    expect(tocar((g) => { qr(g, 'venta-completa-texto', 4)['caption'] = 'otro pie'; })).toEqual(['venta-completa-texto·4·mensajes[1].payload.image.caption']);
+    // el enlace del QR apunta a otro lado en un turno donde no hay QR declarado: el mensaje de texto de otro turno cambia
+    expect(tocar((g) => { (((g.find((x) => x.guion === 'venta-completa-texto')!.turnos[2] as Huella).mensajes[0] as J)['payload'] as J)['type'] = 'image'; }).length).toBeGreaterThan(0);
+    // el mismo cambio de id → link, pero en un guion que no lo declara
+    expect(tocar((g) => { const t = (g.find((x) => x.guion === 'medios')!.turnos[0] as Huella); (t.mensajes[0]!['payload'] as J)['image'] = { link: 'https://x.example.com/otro.png' }; }).length).toBeGreaterThan(0);
+    // sin la declaración, la referencia al QR sí es una diferencia (la declaración hace algo)
+    expect(comparar(ANTES, AHORA, DIFERENCIAS_DECLARADAS.filter((d) => !QR_POR_ENLACE.includes(d))).length).toBe(QR_POR_ENLACE.length);
   });
 });
