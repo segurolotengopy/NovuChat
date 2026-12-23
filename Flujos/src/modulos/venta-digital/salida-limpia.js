@@ -104,6 +104,38 @@ function slCortarEnOracion(texto, max) {
   while (fines.exec(corte + (/\s/.test(t.charAt(max)) ? ' ' : '')) !== null) fin = fines.lastIndex;
   return fin > max / 2 ? corte.slice(0, fin) : corte;
 }
+// EL SIGNO «$» PARA ARGENTINA (auditoría del 23/12/2026: un cliente no entendió «ARS»). Por dentro (cobro, validadores, memoria, avisos a la tienda) la moneda sigue siendo «ARS»; solo cambia lo que ve el cliente:
+// «ARS N» → «$ N», sin «(ARS)», y la PRIMERA vez de la conversación dice «pesos argentinos». Devuelve { msgs, aclaro }. No toca ids de botones ni de filas.
+function slPesosEnMensajes(msgs, yaAclarada) {
+  let aclaro = false;
+  const signo = (t) => String(t).replace(/[ \t]*\(ARS\)/g, '').replace(/\bARS\s?(\d[\d.,]*\d|\d)/g, '$ $1').replace(/(^|[^$\d.,])(\d[\d.,]*\d|\d)\s?ARS\b/g, '$1$ $2');
+  const lista = (Array.isArray(msgs) ? msgs : []).map((m) => {
+    const falta = yaAclarada !== true && !aclaro;
+    let puesta = false;
+    const ver = (t, tope) => {
+      if (typeof t !== 'string') return t;
+      let r = signo(t);
+      if (!falta || tope === 0) return r;
+      if (/pesos argentinos/i.test(r)) { if (/\$ \d/.test(r)) puesta = true; return r; }
+      const con = r.replace(/\$ (\d[\d.,]*\d|\d)/, '$& pesos argentinos');
+      if (con !== r && con.length <= tope) { puesta = true; r = con; }
+      return r;
+    };
+    const p = JSON.parse(JSON.stringify(m.payload === undefined ? null : m.payload));
+    if (p && p.text) p.text.body = ver(p.text.body, 4096);
+    if (p && p.image && p.image.caption !== undefined) p.image.caption = ver(p.image.caption, 1024);
+    const i = p && p.interactive;
+    if (i) {
+      if (i.body) i.body.text = ver(i.body.text, 1024);
+      if (i.footer) i.footer.text = ver(i.footer.text, 0);
+      for (const s of (i.action && i.action.sections) || []) for (const f of s.rows || []) { f.title = ver(f.title, 0); if (f.description !== undefined) f.description = ver(f.description, 0); }
+    }
+    const out = Object.assign({}, m, { texto: ver(m.texto, 4096), respaldo: ver(m.respaldo, 4096) }, m.payload === undefined ? {} : { payload: p });
+    aclaro = aclaro || puesta;
+    return out;
+  });
+  return { msgs: lista, aclaro: aclaro };
+}
 function slSinRepetidos(msgs) {
   if (!Array.isArray(msgs)) return msgs;
   const vistos = [];

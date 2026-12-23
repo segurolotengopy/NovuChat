@@ -557,7 +557,7 @@ if (fichas.sd) {
 
 const resumen = { plan: tipoDePlan === 'nada' ? (puerta.ruta || 'nada') : tipoDePlan, mensajes: 0, categoria: t.categoria || '', llamadasModelo: llamadasModelo, aviso: avisoPlaneado ? (salio === true ? 'salio' : 'no_salio') : 'ninguno' };
 let numero = from; msgs = slSinRepetidos(msgs.map((m) => slLimpiarMensaje(m, (x) => vxSeguro(x, usted))));   // Silvana n.º 11 (17/12): todo lo que sale va sin entidades HTML ni mojibake, y un mensaje que repite a otro del mismo turno no sale (pieza común `salida-limpia.js`: solo quita, nunca agrega)
-if (prueba) numero = telPrueba;
+if (prueba) numero = telPrueba; if (ceMercadoDePrefijo(from) === 'AR' && msgs.length) { const pa = slPesosEnMensajes(msgs, fichas.mapa[from] !== undefined && fichas.mapa[from].monedaAclarada === true); msgs = pa.msgs; if (pa.aclaro && fichas.mapa[from] !== undefined) { fichas.mapa[from].monedaAclarada = true; ev.monedaAclarada = false; } }   // 2a (23/12/2026): el «+54» ve «$»
 // `mensajes` se calcula DESPUÉS de decidir el número: en prueba con un teléfono no permitido (`telPrueba` vacío) no sale nada y el resumen lo dice.
 const sale = msgs.length > 0 && numero !== '';
 resumen.mensajes = sale ? msgs.length : 0;

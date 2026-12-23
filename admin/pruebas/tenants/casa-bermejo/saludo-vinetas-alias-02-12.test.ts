@@ -129,9 +129,9 @@ describe('M2.3 / M2.4 / M2.5 / C: dos o más modelos con precio, en viñetas; si
       expect(c).not.toMatch(/ a Bs 3\.451, /);   // ya no es el párrafo corrido separado por comas
     });
   }
-  it('Argentina: la misma lista en pesos con el formato de siempre («ARS 345.100»)', () => {
+  it('Argentina: la misma lista en pesos con el formato de siempre («$ 345.100», desde el 23/12/2026)', () => {
     const { t } = consultaAire(ARGENTINO, catAr(clima(AR)));
-    expect(cuerpos(t)).toContain('• AIRE TCL 12 BTU — ARS 345.100');
+    expect(cuerpos(t)).toContain('• AIRE TCL 12 BTU — $ 345.100');
     expect(cuerpos(t)).not.toMatch(/\bBs\b/);
   });
   it('M2.5: con el área ya consultada NO sale «Tenemos productos en N categorías»: sale la lista interactiva de los aires (y solo de ellos), más el botón «Ver catálogo» aparte; 0 mensajes más que antes (2)', () => {
@@ -226,28 +226,27 @@ describe('E / A3.1 a A3.3: el mensaje del alias con titular y enlace (Argentina)
     m.dobles['Avisar al servidor'] = () => (extra === null ? { statusCode: 200, body: { estado: 'abierto', alias: ALIAS, montoCentavos: 45000000, venceEn: new Date(m.ahora() + 30 * 60_000).toISOString() } } : abierto(m, extra)) as never;
     return hablar(m, ARGENTINO, mToque('pedido:alias', 'Pagar'));
   };
+  // Auditoría del 23/12/2026, punto 2b: el enlace de pago NO sale aunque el servidor lo devuelva (queda el alias, el titular, el monto y los minutos). Punto 2a: el «+54» ve «$», no «ARS».
   for (const [trato, base] of TRATOS) {
-    it(`${trato}: con titular y enlace muestra alias, «a nombre de …» y el enlace de pago, más la frase de que mande igual el comprobante`, () => {
+    it(`${trato}: con titular y enlace muestra alias y «a nombre de …», sin ningún enlace de pago`, () => {
       const t = pagar(base, { titular: TITULAR, enlace: PAGO });
       const c = cuerpos(t);
       expect(t.mensajes).toHaveLength(1);
       expect(c).toContain(ALIAS + '\na nombre de ' + TITULAR);
-      expect(c).toContain(PAGO);
-      expect(c).toContain('ARS 450.000');
-      expect(c).toContain(trato === 'usted' ? 'Para pagar su pedido de ARS 450.000, transfiera a este alias:' : 'Para pagar tu pedido de ARS 450.000, transfiere a este alias:');
-      expect(c).toContain(trato === 'usted' ? 'si paga por el enlace, envíeme igual la captura del comprobante' : 'si pagas por el enlace, envíame igual la captura del comprobante');
+      expect(c).not.toMatch(/mpago|https:\/\/|enlace/i);
+      expect(c).toContain(trato === 'usted' ? 'Para pagar su pedido de $ 450.000' : 'Para pagar tu pedido de $ 450.000');
+      expect(c).not.toMatch(/\bARS\b/);
       expect(c).not.toMatch(PROHIBIDO);
       if (trato === 'usted') expect(c).not.toMatch(/\b(?:tienes|transfiere|envíame|hagas|puedes|tu pedido)\b/i);   // en usted no queda tuteo
     });
-    it(`${trato}: solo con titular, o solo con enlace, sale lo que hay`, () => {
+    it(`${trato}: con solo el enlace no sale ni el enlace ni «a nombre de»`, () => {
       expect(cuerpos(pagar(base, { titular: TITULAR }))).toContain('a nombre de ' + TITULAR);
-      expect(cuerpos(pagar(base, { titular: TITULAR }))).not.toContain('https://');
-      expect(cuerpos(pagar(base, { enlace: PAGO }))).toContain(PAGO);
+      expect(cuerpos(pagar(base, { enlace: PAGO }))).not.toMatch(/mpago|https:\/\//);
       expect(cuerpos(pagar(base, { enlace: PAGO }))).not.toContain('a nombre de');
     });
   }
   it('A3.1 / A3.3: sin titular ni enlace (o con el servidor aún sin los campos) el mensaje sale EXACTAMENTE como hoy', () => {
-    const hoy = 'Para pagar tu pedido de ARS 450.000, transfiere a este alias:\n\n' + ALIAS + '\n\nEl monto es exacto y tienes 30 minutos para transferir. Cuando lo hagas, envíame la foto del comprobante por este chat.';
+    const hoy = 'Para pagar tu pedido de $ 450.000, transfiere a este alias:\n\n' + ALIAS + '\n\nEl monto es exacto y tienes 30 minutos para transferir. Cuando lo hagas, envíame la foto del comprobante por este chat.';
     expect(cuerpos(pagar({}, null))).toBe(hoy);
     expect(cuerpos(pagar({}, {}))).toBe(hoy);
   });
