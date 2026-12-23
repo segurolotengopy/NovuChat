@@ -255,7 +255,7 @@ function vxContextoTurno(c) {
   return f2('b.contextoTitulo') + '\n' + f2('b.promptAhora', { FECHA: utFechaLaPaz(c.ahora) })
     + (c.modos.length ? '\n' + f2('b.promptModos', { MODOS: c.modos.join(', ') }) : '\n' + f2('b.promptSinModos'))
     + '\n' + vxTi.datosParaPrompt(c.base, c.cfg, c.respCatalogo)
-    + '\n\n' + f2('b.promptPedido', { PEDIDO: carrito.length ? '\n' + vcResumen(carrito.map((l) => Object.assign({}, l, { detalle: '' }))) : f2('b.promptPedidoVacio') })
+    + '\n\n' + f2('b.promptPedido', { PEDIDO: carrito.length ? '\n' + vcResumen(carrito.map((l) => Object.assign({}, l, { detalle: '' }))) : f2('b.promptPedidoVacio') + vxContextoSinCarrito(f, c.vendibles) })
     + (notaCarrito !== '' ? '\n' + f2('b.promptNotaCarrito', { NOTA: '<<<' + notaCarrito.replace(/[<>]/g, ' ') + '>>>' }) : '')
     + (notas.length ? '\n' + f2('b.promptNotas', { NOTAS: '<<<' + notas.join(' | ').replace(/[<>]/g, ' ') + '>>>' }) : '')
     + '\n' + f2('b.promptEntrega', { DATOS: e.modo || e.ciudad || e.nombre || e.departamento || e.provincia || e.direccion || e.documento ? '<<<' + [e.modo, e.provincia !== '' ? e.provincia : vxTituloDeId(e.departamento), e.ciudad, e.direccion, e.aclaracion, e.nombre, e.documento ? f2('b.promptDocumentoRecibido') : ''].filter((x) => x !== '').join(' · ').replace(/<<<|>>>/g, ' ') + '>>>' : f2('b.promptEntregaNinguno') })

@@ -94,6 +94,16 @@ function slLimpiarMensaje(m, filtro) {
 function slNormal(t) {
   return String(t || '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
+// Un texto que no cabe se corta al final de una oración (o de una línea), no a mitad de palabra; si no hay un corte razonable (pasada la mitad), al tope, como antes.
+function slCortarEnOracion(texto, max) {
+  const t = String(texto === undefined || texto === null ? '' : texto);
+  if (t.length <= max) return t;
+  const corte = t.slice(0, max);
+  const fines = /[.!?…](?=\s)|\n/g;
+  let fin = 0;
+  while (fines.exec(corte + (/\s/.test(t.charAt(max)) ? ' ' : '')) !== null) fin = fines.lastIndex;
+  return fin > max / 2 ? corte.slice(0, fin) : corte;
+}
 function slSinRepetidos(msgs) {
   if (!Array.isArray(msgs)) return msgs;
   const vistos = [];

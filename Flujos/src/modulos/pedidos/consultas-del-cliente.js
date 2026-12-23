@@ -88,6 +88,7 @@ function qdConsulta(n, crudo, hayPedido) {
   var plazo = /\b(?:cuando|cuanto|hora|horas|dia|dias|hoy|manana|semana|demora|tarda)\b/.test(t);
   if (pregunta && !/\b(?:fotos?|imagen|imagenes|videos?|catalogo|lista|informacion|cotizacion|link|enlace)\b/.test(t) && QD_CONFIANZA.test(t) && !QD_RECLAMO.test(t) && !/\bllego\b/.test(t) && !(plazo && /\bllega/.test(t))) return 'confianza';
   if (QD_AJENO_AL_ENVIO.test(t) || QD_LEYENDA.test(t)) return '';
+  if (qdCostoDeEnvio(n)) return 'envios';   // «¿cuánto me sale puesto en <lugar>?» es el costo del envío (auditoría del 23/12/2026)
   if (pvPreguntaEnvio(t)) return 'envios';
   if (pregunta && QD_ENVIO.test(t)) return 'envios';
   return '';

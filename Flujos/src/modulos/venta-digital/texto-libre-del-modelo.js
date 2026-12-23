@@ -194,6 +194,26 @@ function vxSinFugas(texto) {
   const sale = (o) => VX_RE_FUGA.test(o) || VX_RE_CONTACTO.test(vcNorm(o));
   return VX_RE_FUGA.test(t) || VX_RE_CONTACTO.test(vcNorm(t)) ? vxSinOraciones(t, sale) : t;
 }
+// EL MODELO NO NIEGA UN DESTINO (auditoría del 23/12/2026: «no tengo una ciudad llamada Orán en nuestra zona de envío»; el comercio envía a todo el país): la oración se cambia, una sola vez, por la política de envíos del
+// mercado del cliente, sin su pregunta final. Un país extranjero sí se puede negar.
+const VX_RE_NIEGA_DESTINO = /\b(?:no (?:tengo|tenemos|encuentro|figura|aparece|existe|llegamos|enviamos|hacemos envios?|realizamos envios?)\b.{0,60}\b(?:ciudad|localidad|zona|destino|cobertura)|(?:ciudad|localidad|destino|lugar)\b.{0,50}\b(?:no (?:existe|figura|aparece|esta en (?:nuestra |la )?(?:zona|cobertura|lista))|fuera de (?:nuestra |la )?(?:zona|cobertura))|fuera de (?:nuestra )?zona de (?:envio|cobertura))\b/;
+const VX_RE_OTRO_PAIS = /\b(?:chile|peru|brasil|paraguay|uruguay|colombia|espana|exterior|internacional)\b/;
+function vxSinNegarDestino(texto, c) {
+  const niega = (o) => { const n = vcNorm(o); return VX_RE_NIEGA_DESTINO.test(n) && !VX_RE_OTRO_PAIS.test(n); };
+  if (!niega(texto)) return texto;
+  const clave = (c.mercado === 'AR' ? 'd.envioArgentina' : 'd.envioBolivia') + (c.base && c.base.tratamiento === 'usted' ? 'Usted' : 'Tu');
+  let politica = qdSinPreguntaFinal(vdFrase(clave, { LUGAR: '' }));
+  return texto.split('\n').map((l) => l.split(/(?<=[.!?…])\s+/).map((o) => { if (!niega(o)) return o; const p = politica; politica = ''; return p; }).filter((o) => o !== '').join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+// Lo que el modelo necesita saber cuando NO hay carrito (auditoría del 23/12/2026: «olvidó el carrito»): el pedido ya anotado y pendiente de pago, y las piezas de las que se venía hablando.
+function vxContextoSinCarrito(f, vendibles) {
+  const out = [];
+  if ((f.aliasEstado === 'pedido' || f.aliasEstado === 'abierto') && f.aliasMontoCent > 0) out.push(vdTextoFijo('promptPedidoAnotado').replace('{MONTO}', vcMonto(f.aliasMontoCent, 'ARS')));
+  const ids = [...new Set([].concat(Array.isArray(f.ofrecidos) ? f.ofrecidos : [], Array.isArray(f.mostrados) ? f.mostrados.slice(-3) : []))];
+  const nombres = ids.map((id) => (vendibles.find((v) => v.id === id) || {}).nombre).filter((x) => typeof x === 'string').slice(0, 4);
+  if (nombres.length) out.push(vdTextoFijo('promptSeHablaDe').replace('{PIEZAS}', () => nombres.join('; ')));
+  return out.length ? '\n' + out.join('\n') : '';
+}
 // El prompt de UN mercado (dato del comercio): una línea marcada «[[AR]]» o «[[BO]]» solo va en ese mercado; las demás van en los dos (moneda, pago y detalle de envío no se cruzan).
 function vxPromptDelMercado(texto, mercado) {
   const mio = mercado === 'AR' ? 'AR' : 'BO';
@@ -223,7 +243,7 @@ function vxNumeroDeModelo(texto, x, vendibles) {
 const VX_STOCK_DISPONIBLE = /\b\d+\s+(?:unidades|unidad)\s+(?:disponibles?|en stock|en existencia)\b/gi;
 const VX_STOCK_CUENTA = /\b(?:quedan?|hay|tenemos|contamos con|tengo)\s+(?:solo\s+|solamente\s+|apenas\s+)?\d+\s+(?:unidades|unidad)\b|\bquedan?\s+(?:solo\s+|solamente\s+|apenas\s+)?\d+\s*(?:[.,;:!)]|$|disponibles?\b)|\bstock\s*(?:de|:)?\s*\d+|\b\d+\s+en (?:stock|existencia)\b|\(\s*\d+\s+unidad/;
 function vxRedaccionLibre(texto, textoCliente, c) {
-  const crudo = typeof texto === 'string' ? vxSinFugas(mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles).replace(VX_STOCK_DISPONIBLE, 'disponible')) : '';
+  const crudo = typeof texto === 'string' ? vxSinNegarDestino(vxSinFugas(mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles).replace(VX_STOCK_DISPONIBLE, 'disponible')), c) : '';
   if (VX_STOCK_CUENTA.test(crudo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return '';
   if (crudo === '' || crudo.length > 4000) return '';   // 4000: el tope del cuerpo de un mensaje de texto de WhatsApp (límite técnico de Meta)
   if (vxAfirmaPagoRecibido(crudo) || vxDatosDePagoInventados(crudo) || vxNiegaSerIA(crudo) || vxMencionaDolares(crudo)) return '';   // regla 6: orden de Andres del 19/12/2026, NUNCA en USD
@@ -286,7 +306,10 @@ function vxSinClausulaDeEnvio(o) {
     const queda = (cabeza + resto).trim();
     if (/^\s*¿/.test(cola) || queda.split(/\s+/).length < (/^\s*¿/.test(queda) ? 2 : 4)) continue;   // «¿Cuál prefieres y te consulto el envío?» → «¿Cuál prefieres?»
     if (pasada === 1 && queda.split(/[;,]/).some((sg) => /env[ií]o/i.test(sg) && /\d/.test(sg))) continue;
-    if (vxPrometeGestion(cola) && !vxPrometeGestion(queda)) return queda + (/¿[^?]*$/.test(queda) ? '?' : '.');
+    if (!vxPrometeGestion(cola) || vxPrometeGestion(queda)) continue;
+    // Si lo que queda es una subordinada sin oración principal («Si quieres la cotización del envío a tu ciudad.»), sale la oración entera (auditoría del 23/12/2026).
+    if (!/[?¿,;:]/.test(queda) && /^(?:si|cuando|para|como|aunque|apenas|mientras|porque|en cuanto)\b/.test(vcNorm(queda))) return '';
+    return queda + (/¿[^?]*$/.test(queda) ? '?' : '.');
   }
   return '';
 }

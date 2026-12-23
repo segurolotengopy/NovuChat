@@ -84,7 +84,7 @@ describe('E2 · los datos del comercio de Casa Bermejo', () => {
     const frasesSalida = DATOS['frasesSalida'] as Record<string, string>;
     const deSilvanaSalida = trozosDe(['g.plazoDespacho', 'g.pagoArTu', 'g.pagoArUsted', 'g.grupoLiveTu', 'g.grupoLiveUsted', 'g.envioProvinciaTu', 'g.envioProvinciaUsted', 'g.despedidaTu', 'g.despedidaUsted', 'g.costoPedidoTu', 'g.costoPedidoUsted', 'g.retomarTu', 'g.retomarUsted', 'g.saludoLugarTu', 'g.saludoLugarUsted', 'g.saludoLugarLiveTu', 'g.saludoLugarLiveUsted'].map((k) => frasesSalida[k]), true);
     // Auditoría de la comercial (23/12/2026): textos NUEVOS (pedido anotado y costo exacto del envío con el pedido confirmado). Nunca estuvieron en el código de ANTES.
-    const del2312 = trozosDe([(DATOS['textos'] as J)['pedidoAnotado'], (DATOS['derivacionIntros'] as J)['envio_a_cotizar'], (DATOS['motivosAviso'] as J)['envio_a_cotizar']]);
+    const del2312 = trozosDe([(DATOS['textos'] as J)['pedidoAnotado'], (DATOS['derivacionIntros'] as J)['envio_a_cotizar'], (DATOS['motivosAviso'] as J)['envio_a_cotizar'], (DATOS['textos'] as J)['promptPedidoAnotado'], (DATOS['textos'] as J)['promptSeHablaDe']]);
     const hallados = TROZOS.filter((t) => enElCodigo(CODIGO_CONGELADO, t));
     expect(TROZOS.filter((t) => !hallados.includes(t) && !nuevos.includes(t) && !deE4.includes(t) && !deC.includes(t) && !delPrompt.includes(t) && !deSilvana.includes(t) && !deSilvanaSalida.includes(t) && !del2312.includes(t))).toEqual([]);
   });

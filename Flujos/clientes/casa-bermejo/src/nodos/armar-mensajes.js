@@ -55,12 +55,12 @@ const textoConEnlace = (cuerpo) => {
   const x = vxSeguro(cuerpo, usted);
   const m = cmMensaje('cliente', cmTexto(x), x, x, { tipoReporte: 'text' });
   if (enlaceCat === '' || (x.length <= 1000 && cwConBotonCatalogo(m, enlaceCat))) return m;
-  const y = x.slice(0, 4000 - lineaEnlace.length - enlaceCat.length - 2).trimEnd() + '\n\n' + lineaEnlace + enlaceCat;
+  const y = slCortarEnOracion(x, 4000 - lineaEnlace.length - enlaceCat.length - 2).trimEnd() + '\n\n' + lineaEnlace + enlaceCat;
   return cmMensaje('cliente', cmTexto(y), y, y, { tipoReporte: 'text' });
 };
 // Una lista interactiva (cuerpo ≤1024, SIN enlace: WhatsApp no junta lista y botón) con el texto con viñetas como respaldo. El botón «Ver catálogo» va en un SEGUNDO mensaje (`conBotonAparte`).
 const listaSola = (cuerpo, boton, titulo, filas, respaldoExtra) => {
-  const cuerpoL = vxSeguro(cuerpo, usted).slice(0, 1024).trimEnd();
+  const cuerpoL = slCortarEnOracion(vxSeguro(cuerpo, usted), 1024).trimEnd();
   const extraL = respaldoExtra ? (usted ? utAUsted(respaldoExtra) : respaldoExtra) : '';   // el respaldo (pieza común, en tuteo) también sale en el tratamiento del comercio
   return cmMensaje('cliente', cmLista(cuerpoL, boton, titulo, filas), cuerpoL, cuerpoL + (extraL ? '\n\n' + extraL : ''), { tipoReporte: 'interactive', conBoton: true });
 };
@@ -132,7 +132,7 @@ const uTienda = vxTi.ubicacion(c.base, cnPrimero('Traer catálogo'), cfg);
 const pideUA = c.plan.tipo !== 'ubicacion_tienda' && c.plan.ubicacion === true;
 const pideHA = c.plan.tipo !== 'ubicacion_tienda' && c.plan.horario === true;
 const uTiendaSola = (pideUA || pideHA) && vxTi.tieneDato(uTienda, pideUA, pideHA) ? vxTi.respuesta(uTienda, pideUA, pideHA, true) : '';   // CB-39 (lote 3): solo lo de la tienda, sin el dato fijo del comercio
-const uAntes = [uTiendaSola, typeof c.plan.datoTexto === 'string' && d.contestaDato !== true ? c.plan.datoTexto.slice(0, 900) : ''].filter((x) => x !== '').join('\n\n');   // B9, B15 y B20 (15/12/2026): el dato del comercio (envíos, confianza) o lo que el código sabe del pedido va antepuesto en el MISMO mensaje
+const uAntes = [uTiendaSola, typeof c.plan.datoTexto === 'string' && d.contestaDato !== true ? slCortarEnOracion(c.plan.datoTexto, 900).trimEnd() : ''].filter((x) => x !== '').join('\n\n');   // B9, B15 y B20 (15/12/2026): el dato del comercio (envíos, confianza) o lo que el código sabe del pedido va antepuesto en el MISMO mensaje
 const antepone = (cuerpo) => (uAntes === '' ? cuerpo : /\?[^\p{L}\p{N}]*$/u.test(uAntes) && String(cuerpo).trim() === vxIcx.preguntaFija(c).trim() ? uAntes : uAntes + '\n\n' + cuerpo);   // tanda aparte (21/12/2026): si lo antepuesto ya termina en una pregunta del código (la oferta de cotizar el envío), no se le suma la pregunta genérica «¿Qué producto buscas?»
 // La NOTA del cliente (una por pedido, hasta 500 caracteres): va UNA sola vez, debajo del resumen y rotulada. Las piezas y el total tienen prioridad: la nota ocupa lo que sobra del cuerpo (1.024 en un mensaje con botones) y, si no cabe entera, termina en «…» (nunca oculta una pieza).
 const notaDe = (d) => (typeof d.nota === 'string' && d.nota !== '' ? fg('notaDelCliente', { NOTA: vxNs.notaMostrable(d.nota) ? d.nota : fgT('notaAnotada') }) : '');
@@ -233,13 +233,13 @@ if (puerta.ruta === 'sigue') {
     // PR-3: la campaña de aires. Los modelos de la marca con su precio vivo (moneda del país), la guía y la entrega salen de DATOS del comercio (`kaTexto`); sin modelos «Decidir turno» ya pasó con recepción. El botón «Ver modelos» abre la lista de toda la categoría (`cat:`); «Ver catálogo» aparte, una vez por conversación.
     const cuerpoK = vxSeguro(conSaludo(kaTexto({ modelos: kaModelos(c.vendibles, base.campanaArea, base.campanaMarca), guia: base.campanaGuia, entrega: base.campanaEntrega, monto: montoCat, usted: usted })), usted);
     const botonK = [{ id: 'cat:' + lcSlugCategoria(String(base.campanaArea).split(' · ')[0]), title: fg('botonVerModelos') }];
-    msgs = conBotonAparte(cmMensaje('cliente', cmBotones(cuerpoK.slice(0, 1024), botonK), cuerpoK, cuerpoK, { tipoReporte: 'interactive', conBoton: true }), 0);
+    msgs = conBotonAparte(cmMensaje('cliente', cmBotones(slCortarEnOracion(cuerpoK, 1024), botonK), cuerpoK, cuerpoK, { tipoReporte: 'interactive', conBoton: true }), 0);
     nuevos.catalogoOfrecido = enlaceCat !== '' ? true : fichaAntes.catalogoOfrecido;
     recordar(c.plan.textoCliente, fg('memoriaCampana'));
   } else if (tipoDePlan === 'grupo') {
     // El grupo de WhatsApp (Emil, 09/12/2026): UN mensaje, la imagen del QR con el enlace en el pie (o solo el texto si no hay imagen). 0 mensajes agregados: reemplaza la respuesta.
     const cuerpoG = conSaludo(fgT(/\b(?:live|en vivo|del vivo|transmision)\b/.test(vcNorm(String(c.plan.textoCliente || ''))) ? 'grupoLive' : 'grupo', { ENLACE: String(base.grupoEnlace) }));
-    msgs = [/^https:\/\//.test(String(base.grupoImagen || '')) ? cmMensaje('cliente', Object.assign(cmBase('image'), { image: { link: base.grupoImagen, caption: cuerpoG.slice(0, 1024) } }), cuerpoG, cuerpoG, { tipoReporte: 'image' }) : texto(cuerpoG)];
+    msgs = [/^https:\/\//.test(String(base.grupoImagen || '')) ? cmMensaje('cliente', Object.assign(cmBase('image'), { image: { link: base.grupoImagen, caption: slCortarEnOracion(cuerpoG, 1024) } }), cuerpoG, cuerpoG, { tipoReporte: 'image' }) : texto(cuerpoG)];
     recordar(c.plan.textoCliente, fg('memoriaGrupo'));
   } else if (tipoDePlan === 'modelo') {
     llamadasModelo = c.plan.tipo === 'modelo' ? 1 : 0;   // el toque de «Confirmar pedido» o de un botón de entrega lo decide el código: 0 llamadas
@@ -287,7 +287,7 @@ if (puerta.ruta === 'sigue') {
         if (fijo.length + cola.length + 2 > sitio - extra) { fijo = armarCabeza(false, true); cola = colaCon(fijo.length, extra); }
         if (fijo.length + cola.length + 2 > sitio - extra) { fijo = armarCabeza(false, false); cola = colaCon(fijo.length, extra); }
         const sitioTexto = sitio - extra - cola.length - 2 - fijo.length;
-        const textoModelo = dTexto.length > sitioTexto ? (sitioTexto > 1 ? dTexto.slice(0, sitioTexto - 1).trimEnd() + '…' : '') : dTexto;
+        const textoModelo = dTexto.length > sitioTexto ? (sitioTexto > 1 ? slCortarEnOracion(dTexto, sitioTexto - 1).trimEnd() + '…' : '') : dTexto;
         const cabezaCorta = (fijo + textoModelo).trimEnd();
         return (cabezaCorta !== '' ? cabezaCorta + '\n\n' : '') + cola;
       };
@@ -302,7 +302,7 @@ if (puerta.ruta === 'sigue') {
     } else if (d.botonesEntrega === true && vxBotonesDeEntrega(c.modos).length > 0) {
       // Lo único que falta es el modo de entrega: el MISMO mensaje lleva «Recojo en tienda» y «Envío» (0 mensajes más); tocar uno lo anota sin modelo. Si el texto no pregunta por la entrega, la pregunta la agrega el código.
       const pregunta = /\b(recib|entrega|retir|recoj|envi)/.test(vcNorm(d.texto)) ? '' : fg('preguntaEntrega');
-      const cuerpoBe = vxSeguro(pregunta === '' ? cuerpoModelo : (cuerpoModelo.length > 1024 - pregunta.length - 2 ? cuerpoModelo.slice(0, Math.max(0, 1024 - pregunta.length - 3)).trimEnd() + '…' : cuerpoModelo) + '\n\n' + pregunta, usted);
+      const cuerpoBe = vxSeguro(pregunta === '' ? cuerpoModelo : (cuerpoModelo.length > 1024 - pregunta.length - 2 ? slCortarEnOracion(cuerpoModelo, Math.max(0, 1024 - pregunta.length - 3)).trimEnd() + '…' : cuerpoModelo) + '\n\n' + pregunta, usted);
       msgs = [cmMensaje('cliente', cmBotones(cuerpoBe, vxBotonesDeEntrega(c.modos)), cuerpoBe, cuerpoBe, { tipoReporte: 'interactive', conBoton: true })];
     } else if (vxInteractivoDePide(d.pide, d.entrega) !== null) {
       // El dato que pide el código es de una LISTA (departamento, región, provincia): el MISMO mensaje lleva la lista (0 mensajes más); el texto libre nunca fija una opción de lista.
@@ -524,7 +524,7 @@ if (puerta.ruta === 'sigue' && msgs.length === 1 && enlaceCat !== '' && msgs[0] 
   if (esSaludo || mencionaEnlace || (tipoDePlan === 'modelo' && sinDatos && (d.lineas || []).length === 0 && dvPideCatalogo(c.plan.textoCliente, vcNorm))) {
     if (msgs[0].texto.length <= 1000 && cwConBotonCatalogo(msgs[0], enlaceCat)) nuevos.catalogoOfrecido = true;
     else {
-      const y = msgs[0].texto.slice(0, 4000 - lineaEnlace.length - enlaceCat.length - 2).trimEnd() + '\n\n' + lineaEnlace + enlaceCat;
+      const y = slCortarEnOracion(msgs[0].texto, 4000 - lineaEnlace.length - enlaceCat.length - 2).trimEnd() + '\n\n' + lineaEnlace + enlaceCat;
       msgs[0].payload = cmTexto(y); msgs[0].texto = y; msgs[0].respaldo = y;
       nuevos.catalogoOfrecido = true;
     }
