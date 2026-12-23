@@ -35,7 +35,7 @@ describe('El formato', () => {
   it('`exentos`: solo frases que están literalmente en los datos del comercio', () => {
     expect(validar({ exentos: ['Te llamaremos mañana sin falta'] })).toThrow(/no está en config-base/);
     expect(validar({ exentos: ['te va'] })).toThrow(/letras o más/);
-    expect(validar({ exentos: ['En CEAMI Calacoto somos una gran familia'] })).not.toThrow();
+    expect(validar({ exentos: ['En {NEGOCIO} somos una gran familia'] })).not.toThrow();
   });
 });
 

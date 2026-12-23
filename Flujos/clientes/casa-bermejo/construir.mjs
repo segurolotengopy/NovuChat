@@ -36,7 +36,7 @@ export const ARCHIVO_DE_DATOS = join(AQUI, '../../../admin/scripts/datos/casa-be
 // +4 la RÁFAGA (pieza común `Flujos/src/core/rafaga/`; E5/E6 tramo 3b, 18/12/2026; ajuste n.º 1 de Silvana, «Sí, en E6» de Andres el 17/12/2026 y su orden del 18/12/2026 de terminar Bermejo con los ajustes, ráfaga incluida): 72 → 76; docs/versiones-por-cliente.md.
 // +2 la llamada a Claude Haiku 5.5 (opción `modelo`, 18/12/2026, orden de Andres): «Preparar pedido» y «Conversar con el modelo (Anthropic)» por variante: 76 → 78 en producción y 70 → 72 en prueba.
 // +1 «Traer catálogo del otro mercado» (19/12/2026): EXCEPCIÓN AUTORIZADA por Andres el 19/12/2026 («Agregar el nodo»): su regla de precios es +54 → ARS, otro → Bs y, si el cliente pide cambiar de moneda, la otra; sin este nodo el modelo no tiene el precio de la otra moneda (el contrato v1 da un solo mercado por llamada). 78 → 79 en producción y 72 → 73 en prueba. docs/versiones-por-cliente.md.
-export const TOPE_DE_NODOS = 79; // +2 el indicador de escritura (21/11/2026, Andres)
+export const TOPE_DE_NODOS = 81; // +2 la vía «enlace» del guardado de la imagen saliente (QR por enlace, 22/12/2026, plan PR-2). // +2 el indicador de escritura (21/11/2026, Andres)
 // El tenant de este flujo para el marcador de la ruta del webhook del carrito (`REEMPLAZAR_RUTA_CARRITO_CASA_BERMEJO`).
 export const TENANT = 'casa-bermejo';
 /** La ráfaga: el ancla es «Puerta del turno» (antes de «Traer catálogo»: la ejecución que calla no lee el catálogo); el item sale de «Normalizar entrada», que emite `texto`, y corre una vez por mensaje. «Decidir turno» lee `textoDelTurno` de «Agrupar ráfaga». */

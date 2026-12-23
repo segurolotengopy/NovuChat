@@ -38,7 +38,7 @@ const vendibles = M['pedVendibles']!({ ok: true, cuerpo: { catalogo: CATALOGO } 
 const ficha = (extra: J = {}): J => ({ carrito: [], entrega: entregaDeFicha({}), cierre: false, pedidos: 0, qrHastaMs: 0, qrCarrito: [], avisoConsultaMs: 0, ...extra });
 const contexto = (carrito: J, extra: J = {}): J => ({
   ficha: ficha(), plan: { tipo: 'carrito', carrito, textoCliente: '' }, vendibles, modos: MODOS, from: '59100000011', ahora: 1_000_000, base: {},
-  cobro: { modo: 'real', mediaId: 'MEDIA12345', pendiente: false, monto: null, pedidoRef: '' }, ...extra,
+  cobro: { modo: 'real', qrUrl: 'https://ejemplo.test/qr.png', pendiente: false, monto: null, pedidoRef: '' }, ...extra,
 });
 const recojo = { entrega: 'retiro', telefono: '71230000', nombre: 'Ana Pérez' };
 const carrito = (items: J[], extra: J = {}): J => ({ items, moneda: 'Bs', entrega: 'retiro', descartados: 0, nota: '', ...extra });
@@ -87,7 +87,7 @@ describe('P2 · el pedido del catálogo web adopta la regla común de `pedido-de
     expect(qr['tipo']).toBe('carrito_listo'); // el total de la carga (1) no es el real: se dice, no se cobra
     const real = decidir(ctxCompleto(carrito([pieza('manta-01', 2), pieza('manta-02', 1)])));
     expect(real).toMatchObject({ tipo: 'qr', total: 45000, monto: 450, pedidoId: expect.stringMatching(/^XY[A-Z0-9]+1$/) });
-    const sinCobro = decidir({ ...ctxCompleto(carrito([pieza('manta-01', 1)])), cobro: { modo: 'ninguno', mediaId: '', pendiente: false, monto: null, pedidoRef: '' } });
+    const sinCobro = decidir({ ...ctxCompleto(carrito([pieza('manta-01', 1)])), cobro: { modo: 'ninguno', qrUrl: '', pendiente: false, monto: null, pedidoRef: '' } });
     expect(sinCobro['tipo']).toBe('pedido_sin_cobro');
     const incompleta = decidir(contexto(carrito([pieza('manta-01', 1)], recojo)));
     expect(incompleta['tipo']).toBe('carrito_pide');
@@ -117,11 +117,11 @@ describe('cerrar, confirmar y ubicación: el QR cobra SOLO los productos', () =>
   const P = pedido();
   const lineas = [{ id: 'manta-01', nombre: 'Manta uno', cantidad: 2, precioCentavos: 10000, subtotalCentavos: 20000, detalle: '' }];
   const completa = entregaDeFicha({ modo: 'Envío en Alfa Norte', ciudad: 'Alfa Norte', direccion: 'Av. Principal 123', nombre: 'Ana Pérez', telefono: '71230000', ubicacion: { lat: -10, lng: -60 } });
-  const c = (extra: J = {}): J => ({ ficha: ficha({ pedidos: 2 }), plan: { textoCliente: '' }, vendibles, ahora: 1_000_000, base: { envioGratisDesdeBs: 500 }, cobro: { modo: 'real', mediaId: 'MEDIA12345', pendiente: false }, ...extra });
+  const c = (extra: J = {}): J => ({ ficha: ficha({ pedidos: 2 }), plan: { textoCliente: '' }, vendibles, ahora: 1_000_000, base: { envioGratisDesdeBs: 500 }, cobro: { modo: 'real', qrUrl: 'https://ejemplo.test/qr.png', pendiente: false }, ...extra });
   const base = (e: J = completa, extra: J = {}): J => ({ lineas, entrega: e, cierre: true, cambio: false, aviso: null, cancelarCobro: false, ...extra });
   it('bajo el umbral, el QR sale por los productos y el envío se cotiza aparte con UN aviso; sin el pin se pide la ubicación', () => {
     const qr = P['cerrar'](c(), base(), false, false);
-    expect(qr).toMatchObject({ tipo: 'qr', total: 20000, monto: 200, envio: 'cotizar', mediaId: 'MEDIA12345' });
+    expect(qr).toMatchObject({ tipo: 'qr', total: 20000, monto: 200, envio: 'cotizar', qrUrl: 'https://ejemplo.test/qr.png' });
     expect(qr['aviso']).toMatchObject({ tipo: 'pedido', cotejo: expect.stringMatching(/COTIZAR ENVÍO/) });
     expect(P['cerrar'](c(), base({ ...completa, ubicacion: null }), false, false)).toMatchObject({ tipo: 'pedir_ubicacion', cierre: true });
   });

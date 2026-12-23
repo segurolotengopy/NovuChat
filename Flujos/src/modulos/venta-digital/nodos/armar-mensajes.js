@@ -214,9 +214,9 @@ if (puerta.ruta === 'sigue') {
     if (d.patch) Object.assign(nuevos, d.patch); if (d.recepcion === true && salio === true) { nuevos.avisoConsultaMs = ahora; ev.avisoConsultaMs = fichaAntes.avisoConsultaMs; } // fuera de catálogo: la guarda de 30 minutos de las consultas
     for (const k of ['carrito', 'entrega', 'cierre', 'mostrados', 'hist', 'qrHastaMs', 'qrCarrito']) ev[k] = fichaAntes[k];
   } else if (tipoDePlan === 'qr') {
-    // Nunca un QR sin monto del carrito, sin id de medio o sin un id de pedido válido: se pasa con recepción (sin decir que se avisó: aquí no hay aviso).
+    // Nunca un QR sin monto del carrito, sin URL segura del QR o sin un id de pedido válido: se pasa con recepción (sin decir que se avisó: aquí no hay aviso).
     const lineas = pedConNombres(d.lineas, c.vendibles);
-    if (!Number.isSafeInteger(d.total) || d.total <= 0 || d.monto !== d.total / 100 || !/^[A-Za-z0-9_-]{5,100}$/.test(String(d.mediaId || '')) || !/^[A-Za-z0-9_-]{3,40}$/.test(String(d.pedidoId || ''))) {
+    if (!Number.isSafeInteger(d.total) || d.total <= 0 || d.monto !== d.total / 100 || !cbUrlSegura(d.qrUrl) || !/^[A-Za-z0-9_-]{3,40}$/.test(String(d.pedidoId || ''))) {
       tipoDePlan = 'derivar';
       msgs = [conRecepcion(conSaludo(vdIntro('monto_invalido') + ' ' + vdFrase('escribaleConElBoton')))];
     } else {
@@ -239,7 +239,7 @@ if (puerta.ruta === 'sigue') {
       const resumen = cabeza + filas.concat(omitidas > 0 ? [vdFrase('yMas', { N: omitidas })] : [], filaTotal ? [filaTotal] : []).join('\n') + cola;
       const pie = vdSeguro(vdFrase('pieDelQr', { MONTO: vcMonto(d.total), PEDIDO: d.pedidoId }));
       const respaldo = vdSeguro(vdFrase('respaldoDelQr'));
-      const imagen = cmMensaje('cliente', Object.assign(cmBase('image'), { image: { id: d.mediaId, caption: pie } }), pie, respaldo, { tipoReporte: 'image' });
+      const imagen = cmMensaje('cliente', Object.assign(cmBase('image'), { image: { link: d.qrUrl, caption: pie } }), pie, respaldo, { tipoReporte: 'image' });
       // El evento que ABRE el cobro: `qr_enviado`, con `referencia` (el pedido) y `monto` (el del carrito, en bolivianos). Cobro real: regla 2 (15 minutos, 3 intentos).
       imagen.evento = 'qr_enviado'; imagen.reglaCobro = 2; imagen.referencia = String(d.pedidoId); imagen.monto = d.monto;
       // Para que el servidor cree el pedido `wa_<referencia>`: solo ids, cantidades y entrega (el servidor recalcula precios y total desde el catálogo).

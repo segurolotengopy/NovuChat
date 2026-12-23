@@ -243,7 +243,31 @@ export const DIFERENCIAS_SILVANA_CODIGO: DiferenciaDeclarada[] = [];
 const PORQUE_SILVANA_RECIBE = 'Batería de Silvana CB-34 (19/12/2026): en el envío a Argentina el resumen dice «Recibe: <nombre>» y no «Recoge el envío», porque el pedido lo recibe esa persona';
 const TURNOS_RESUMEN_AR: Record<string, number[]> = { 'carrito-catalogo-web-argentina': [3], 'argentina-pedido-sin-cobro': [4, 9], 'argentina-alias-abierto': [4], 'argentina-alias-cotejos': [4], 'argentina-alias-terminales': [4, 10, 17, 23, 30, 37, 44] };
 export const DIFERENCIAS_SILVANA_RECIBE: DiferenciaDeclarada[] = Object.entries(TURNOS_RESUMEN_AR).flatMap(([guion, turnos]) => turnos.flatMap((turno) => ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text'].map((campo) => ({ guion, turno, campo, porque: PORQUE_SILVANA_RECIBE, autorizadoPor: 'Andres, orden del 19/12/2026 (batería de Silvana, carril código)' }))));
-export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [...DIFERENCIAS_ANTERIORES, ...DIFERENCIAS_CUERPO_DEL_MODELO, ...DIFERENCIAS_HAIKU, ...DIFERENCIAS_SILVANA_CODIGO, ...DIFERENCIAS_SILVANA_RECIBE];
+/**
+ * QR DE COBRO REAL POR ENLACE (22/12/2026): el QR del comercio sale con `image.link` (el enlace que publica la consola) en lugar de `image.id` (media id de Meta), y el guardado de la imagen saliente suma la vía «enlace» (+2 nodos por flujo).
+ * La declaración es lo más angosta posible: SOLO las hojas `image.id` y `image.link` del mensaje del QR (en `mensajes[1]` y, cuando la llamada a Meta no está ya cubierta por otra declaración del mismo turno, en la llamada que lo envía); nada más del mensaje
+ * (pie, tipo, destinatario) se declara. Los 2 nodos nuevos se deshacen con el adaptador estructural `sinViaEnlace` (`pruebas/lib/via-enlace-del-guardado.ts`) y las llamadas de la rama del guardado de la imagen saliente no se registran en ninguno de los dos lados (ver `envolver`).
+ * Cada fila es [guion, turno, índice de la llamada a Meta que envía el QR, o null si ese turno ya la declara entera otra tabla]. Una diferencia distinta NO queda cubierta y falla la paridad (prueba negada en `paridad.test.ts`).
+ */
+const QR_POR_ENLACE_AUTORIZADO = 'Andres (botón, 22/12/2026)';
+const QR_POR_ENLACE_PORQUE = 'QR de cobro real por enlace (image.link desde la consola) en lugar de media id; vía enlace del guardado saliente, +2 nodos por flujo';
+export const QR_POR_ENLACE: DiferenciaDeclarada[] = ([
+  ['carrito-catalogo-web', 1, 3],
+  ['carrito-catalogo-web', 2, null],
+  ['carrito-catalogo-web', 5, 3],
+  ['carrito-catalogo-web', 10, null],
+  ['entrega-envio-bo', 7, null],
+  ['entrega-recojo-y-confirmo', 5, null],
+  ['miniCRM', 5, 5],
+  ['qr-abierto-anular-b3a', 4, 5],
+  ['qr-abierto-consulta-b3b', 4, 5],
+  ['venta-bo-comprobante-sin-cotejo', 5, 5],
+  ['venta-bo-comprobantes', 4, 5],
+  ['venta-bo-valido', 5, 5]
+] as const).flatMap(([guion, turno, llamada]) => ['mensajes[1].payload.image', ...(llamada === null ? [] : [`llamadas[${llamada}].cuerpo.image`])].flatMap((base) => ['id', 'link'].map((hoja): DiferenciaDeclarada => ({
+  guion, turno, campo: `${base}.${hoja}`, porque: QR_POR_ENLACE_PORQUE, autorizadoPor: QR_POR_ENLACE_AUTORIZADO,
+}))));
+export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [...DIFERENCIAS_ANTERIORES, ...DIFERENCIAS_CUERPO_DEL_MODELO, ...DIFERENCIAS_HAIKU, ...DIFERENCIAS_SILVANA_CODIGO, ...DIFERENCIAS_SILVANA_RECIBE, ...QR_POR_ENLACE];
 
 // ------------------------------------------------------------------------------------------------ el miniCRM (dobles de Google Sheets)
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -311,6 +335,8 @@ function sinHoraDeRecuerdos<T>(valor: T): T {
   if (valor === null || typeof valor !== 'object') return valor;
   return Object.fromEntries(Object.entries(valor as Record<string, unknown>).map(([k, v]) => [k, k === 'hist' && Array.isArray(v) ? v.map((r) => (r !== null && typeof r === 'object' ? Object.fromEntries(Object.entries(r as Record<string, unknown>).filter(([c]) => c !== 'ms')) : r)) : sinHoraDeRecuerdos(v)])) as T;
 }
+/** Los nodos HTTP de la rama del guardado de la imagen saliente, por media id y por enlace: sus llamadas no entran en la red de paridad (ver `envolver`). */
+const LLAMADAS_DEL_GUARDADO_SALIENTE = ['Pedir imagen a Meta (guardado saliente)', 'Descargar imagen de Meta (guardado saliente)', 'Descargar enlace (guardado saliente)', 'Guardar imagen enviada'];
 export function correrGuion(flujo: Flujo, guion: Guion): ResultadoGuion {
   const crm = guion.planilla ? planilla() : null;
   /** Las llamadas a dobles del turno en curso (todas, en orden). */
@@ -320,6 +346,9 @@ export function correrGuion(flujo: Flujo, guion: Guion): ResultadoGuion {
       const original = dobles[nombre] as Doble;
       dobles[nombre] = (ll: LlamadaDoble) => {
         const parametros = Object.fromEntries(Object.entries(ll.parametros).filter(([k]) => !PARAMETROS_OCULTOS.includes(k)));
+        // Guardado de la imagen saliente (22/12/2026, QR por enlace, autorizado por Andres, botón del 22/12/2026): ANTES lo hace por media id (3 llamadas) y AHORA por enlace (2 llamadas), así que sus llamadas no se registran en ninguno de los dos lados
+        // (el doble sí corre), para no correr los índices de `llamadas[n]` que siguen. Lo prueban su propia suite (`guardado-saliente.test.ts`, core) y las de armado.
+        if (LLAMADAS_DEL_GUARDADO_SALIENTE.includes(ll.nodo)) return typeof original === 'function' ? original(ll) : original;
         llamadasDelTurno.push({ nodo: ll.nodo, metodo: ll.metodo, url: sinSecretos(ll.url), parametros: sinSecretos(parametros), cuerpo: sinSecretos(ll.cuerpo ?? null) } as J);
         return typeof original === 'function' ? original(ll) : original;
       };
@@ -767,7 +796,8 @@ const GUIONES_BASE: Guion[] = [
   {
     nombre: 'qr-sin-imagen-del-comercio',
     descripcion: 'el comercio sin imagen de QR cargada: nunca sale un QR sin su imagen; el pedido queda anotado sin cobro y recepción coordina',
-    opciones: { modeloDice: modeloVenta, panel: panelOk({ venta: {} }) },
+    // «Sin imagen de QR» son las dos formas: sin `venta.mediaIdQr` (la de ANTES) y sin `cobro.qr.url` (la de AHORA, QR por enlace del 22/12/2026); ANTES no lee `cobro.qr`, así que el mismo panel sirve a los dos lados.
+    opciones: { modeloDice: modeloVenta, panel: panelOk({ venta: {}, cobro: { activo: true, qr: {}, pendiente: false, regla: 2 } }) },
     pasos: hastaElQr(tel(86)),
   },
   {
