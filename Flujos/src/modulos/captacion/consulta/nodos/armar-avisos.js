@@ -1,0 +1,67 @@
+// ARMAR AVISOS (catálogo consultable): valida la salida del modelo, calcula el motivo de derivación y arma el aviso a quien atiende, ANTES del mensaje al cliente.
+//   Ventana de 24 h de recepción abierta: texto completo; cerrada con la plantilla APPROVED: la plantilla; cerrada sin ella: nada sale y el cliente nunca oye que se avisó.
+//   Un aviso por conversación; uno más como máximo si cambia el ítem o la disponibilidad.
+const cfg = cnCfg();
+const t = cnPrimero('Normalizar entrada') || {};
+const puerta = cnPrimero('Puerta del turno') || {};
+const turno = cnPrimero('Decidir turno') || {};
+const from = String(turno.from || t.from || '');
+const ahora = Number(t.ahoraMs) || Date.now();
+const ficha = CN_TENANT.fichaVigente(cnFichaDe(cnMapaDeFichas(false).mapa, from), ahora);
+
+const salida = (turno.plan || {}).tipo === 'modelo' ? cnJsonDeGemini(cnPrimero('Conversar con el modelo')) : null;
+const valida = !!salida && typeof salida.texto === 'string';
+let propiedad = null;
+let ids = [];
+let datos = null;
+let motivo = '';
+if (valida) {
+  const catalogo = cqDato('catalogo');
+  // Un ID fuera de la lista se descarta. Uno solo: ese es el ítem; varios: ambiguo (sin documento); ninguno: el de la marca o el de la conversación (no si busca otra cosa).
+  ids = cqValidos(salida.propiedades, catalogo);
+  const id = ids.length === 1 ? ids[0] : ids.length === 0 && salida.otraBusqueda !== true ? cqMarcas(salida.texto, catalogo).id || ficha.propiedad : '';
+  propiedad = catalogo.find((p) => p.id === id) || null;
+  const busqueda = salida.otraBusqueda === true ? fvLinea(salida.datosBusqueda, 200) : '';
+  // La disponibilidad es del ítem para el que se dio: al preguntar por otro solo cuenta si en este turno pide visitarlo.
+  const mismo = !ficha.visitaDe || !propiedad || ficha.visitaDe === propiedad.id;
+  const pide = salida.quiereVisita === true;
+  datos = {
+    quiereVisita: pide || (mismo && ficha.quiereVisita),
+    dia: mismo ? fvLinea(salida.dia, 60) || ficha.dia : pide ? fvLinea(salida.dia, 60) : '',
+    horario: mismo ? fvLinea(salida.horario, 60) || ficha.horario : pide ? fvLinea(salida.horario, 60) : '',
+    nombre: fvLinea(salida.nombre, 80) || ficha.nombre, observaciones: busqueda || fvLinea(salida.observaciones, 200) || ficha.observaciones,
+    negociacion: salida.negociacion === true, pideAsesor: salida.pideAsesor === true, aceptaPrecioPersonal: salida.aceptaPrecioPersonal === true, datoNoFigura: salida.datoNoFigura === true,
+    otraBusqueda: salida.otraBusqueda === true, datosBusqueda: busqueda,
+  };
+  // Quien busca otra cosa no arrastra la visita de la conversación anterior.
+  motivo = cqMotivo(datos.otraBusqueda ? Object.assign({}, datos, { quiereVisita: salida.quiereVisita === true }) : datos, propiedad);
+}
+const operador = puerta.ruta === 'uso_extendido' && puerta.responder === true;
+const resultado = { salida: valida ? salida : null, ids: ids, propiedad: propiedad ? propiedad.id : '', datos: datos, motivo: motivo, phoneNumberId: String(cfg.phoneNumberId || ''), waGraphVersion: cfg.waGraphVersion || 'v26.0' };
+const sin = (motivoFallo) => [{ json: Object.assign(resultado, { sinAviso: true, planeado: !!motivoFallo, motivoFallo: motivoFallo || '' }) }];
+
+const disponibilidad = datos ? [datos.dia, datos.horario].filter(Boolean).join(' ') : '';
+const cambio = resultado.propiedad !== ficha.avisos.propiedad || disponibilidad !== ficha.avisos.disponibilidad;
+const toca = (operador || motivo !== '') && (ficha.avisos.n === 0 || (motivo !== '' && ficha.avisos.n < 2 && cambio));
+if (!toca) return sin('');
+
+const prueba = cfg.modoPrueba === true;
+const destino = cnDigitos(prueba ? cfg.telefonoDePrueba : cfg.numeroRecepcion);
+if (!destino) return sin('sin_destinatario');
+if (!prueba && destino === from) return sin('mismo_numero');
+
+const clave = operador ? 'uso_extendido' : motivo;
+const etiquetas = cqDato('etiquetasEspeciales');
+const nombre = (datos && datos.nombre) || t.nombrePerfil;
+const aviso = cqAviso(Object.assign({}, datos, {
+  textos: cqDato('textos'), nombre: nombre, telefono: from, propiedad: propiedad,
+  sinPropiedad: datos && datos.otraBusqueda ? etiquetas.otraBusqueda : etiquetas.sinDefinir,
+  etapa: (etiquetas.etapas[4] || {}).nombre, motivoTexto: cqDato('motivosAviso')[clave] || clave,
+}));
+let sd = null;
+try { sd = $getWorkflowStaticData('global'); } catch (e) { sd = null; }
+const abierta = apVentanaAbierta(sd, destino, ahora);
+const payload = abierta ? cmTexto(aviso.texto) : apElegirPlantilla(cnPrimero('Config base') || {}, sd, destino, ahora, nombre, from, aviso.resumen);
+if (!payload) return sin('ventana_cerrada_sin_plantilla');
+payload.to = destino;
+return [{ json: Object.assign(resultado, { sinAviso: false, planeado: true, motivoFallo: '', para: destino, canal: abierta ? 'texto' : 'plantilla', payload: payload, disponibilidad: disponibilidad }) }];

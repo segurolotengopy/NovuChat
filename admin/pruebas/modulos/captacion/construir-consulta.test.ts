@@ -1,0 +1,301 @@
+/**
+ * ARMADOR del catálogo consultable con ficha (`construir-consulta.mjs`): arma la plantilla mínima de `consulta-plantilla/` con datos NEUTROS escritos acá, prueba cada guardia
+ * negando y corre el flujo armado con el n8n de mentira (el código de los nodos es el real; la red son dobles). Teléfonos ficticios.
+ */
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+import { afterAll, describe, expect, it } from 'vitest';
+// @ts-expect-error módulo .mjs sin tipos
+import { crearArmadorDeConsulta } from '../../../../Flujos/src/modulos/captacion/consulta/construir-consulta.mjs';
+import { doblesDelGuardado } from '../../lib/doble-guardado';
+import type { Flujo, J } from '../../lib/flujo';
+import { crearMundo, type LlamadaDoble } from '../../lib/n8n-de-mentira';
+
+const AQUI = fileURLToPath(new URL('.', import.meta.url));
+// Las piezas de otros módulos entran por el manifiesto del cliente; acá, dobles mínimos (la real la prueba la suite de cada cliente).
+const reemplazarTextos = (valor: unknown, datos: J): unknown => JSON.parse(JSON.stringify(valor).replace(/@@dato:([A-Za-z0-9_.]+)@@/g, (_, r: string) => String(r.split('.').reduce((x: any, k) => x?.[k], datos))));
+const marcaCrm = (f: J): boolean => (f['nodes'] as J[]).some((n) => n['name'] === 'Guardar prospecto' && n['parameters']['mapa'] === true);
+const CRM_DOBLE = {
+  validarMapaCrm: (mapa: J) => (mapa?.['columnas'] ? [] : ['sin columnas']),
+  rutasPaqueteCrmSenales: () => ({}),
+  ramaCrm: ({ x, y }: J) => ({ nodes: [{ id: 'guardar-prospecto', name: 'Guardar prospecto', type: 'n8n-nodes-base.noOp', typeVersion: 1, position: [x, y], parameters: {} }], connections: {}, entrada: 'Guardar prospecto' }),
+  injertarCrm: (f: J) => { (f['nodes'] as J[]).find((n) => n['name'] === 'Guardar prospecto')!['parameters']['mapa'] = true; },
+  hallazgosCrm: (f: J) => (marcaCrm(f) ? [] : ['falta el mapa del miniCRM']),
+};
+const COMUN = join(AQUI, '../../../../Flujos/src/modulos/venta-digital/nodos/_comun.js');
+const TMP = mkdtempSync(join(tmpdir(), 'consulta-'));
+afterAll(() => rmSync(TMP, { recursive: true, force: true }));
+const CARPETA = join(TMP, 'cliente');
+const RAIZ_DATOS = join(TMP, 'datos');
+mkdirSync(CARPETA);
+mkdirSync(join(RAIZ_DATOS, 'comercio-prueba'), { recursive: true });
+copyFileSync(join(AQUI, 'consulta-plantilla/flujo.plantilla.json'), join(CARPETA, 'flujo.plantilla.json'));
+
+const ANA = '59100000011';
+const BETO = '59100000022';
+const REC = '59100000031';
+const PID = '59100000042';
+const AHORA = Date.UTC(2026, 9, 5, 14, 0, 0);
+const ETAPAS = ['E1', 'E2', 'E3', 'E4', 'E5', 'E6'].map((codigo) => ({ codigo, nombre: `Etapa ${codigo}` }));
+const item = (id: string, nombre: string, extra: J = {}): J => ({
+  id, etiqueta: `ET-${id}`, nombre, tipo: 'Casa', zona: 'Centro', alias: [], zonas: ['centro'], precio: '250.000 USD', precioAConsultar: false,
+  resumen: [`${nombre}, en venta`, 'Libre de gravamen: Sí', 'Acepta crédito', 'Precio: 250.000 USD'], detalle: 'Superficie 1.200 m².', mascotas: 'si', archivo: `Ficha-${id}.pdf`, sinConfirmar: [], ...extra,
+});
+const CLAVES_TEXTOS = ['saludo', 'saludoMinimo', 'identidad', 'preguntaFicha', 'avisoLegal', 'fichaRespaldo', 'precioAConsultar', 'invitacionVisita', 'derivacionAvisado', 'sinRespuesta', 'modeloSinRedaccion', 'cortes', 'fueraDePais', 'audioLargo', 'audioNoEntendido', 'archivoPesado', 'archivoNoAbierto', 'imagen', 'documento', 'baja', 'usoExtendido'];
+const DATOS_B0: J = {
+  promptVoz: ['Usted es el asistente virtual del comercio.', 'Trate de usted.'],
+  catalogo: [item('100001', 'Casa Uno'), item('100002', 'Casa Dos', { precio: '480.000 USD', resumen: ['Casa Dos, en venta', 'Precio: 480.000 USD'] })],
+  etiquetasEspeciales: { sinDefinir: 'SIN-DEFINIR', otraBusqueda: 'OTRA', etapas: ETAPAS },
+  textos: { ...Object.fromEntries(CLAVES_TEXTOS.map((k) => [k, `Texto ${k}.`])), derivacionVisita: 'Registrado {PROPIEDAD}, {DISPONIBILIDAD}.', derivacion: 'Registrado {PROPIEDAD}.' },
+  frasesProhibidasVoz: ['en breve', 'visita (esta )?(agendada|confirmada)'],
+  motivosAviso: { visita: 'quiere visitar', negociacion: 'negocia', pide_asesor: 'pide asesor' },
+  palabrasNoNombre: ['asistente', 'casa'],
+  marcaParaNegacion: { marca: 'marcadeprueba' },
+  botonDerivacion: { texto: 'Escribir', saludoRespaldo: 'Hola', escribaAqui: 'Escriba aquí:', sinNumero: 'Lo atiende el asesor.' },
+  saludoBotonDerivacion: 'Hola, consulto',
+  ficha: { claveFicha: 'fichasconsulta', aceptaUbicacion: false },
+};
+writeFileSync(join(RAIZ_DATOS, 'comercio-prueba/config-base.json'), JSON.stringify(DATOS_B0));
+
+const DATOS: J = {
+  nombreFlujo: 'consulta de prueba', nombreFlujoPrueba: 'consulta de prueba (prueba)',
+  credenciales: Object.fromEntries(['ingesta', 'graph', 'graphPrueba', 'entradaPrueba', 'gemini', 'geminiPrueba'].map((k) => [k, `REEMPLAZAR_CRED_${k.toUpperCase()}`])),
+  receptor: { ruta: 'REEMPLAZAR_RUTA_RECEPTOR_PRUEBA', urlVerificador: 'REEMPLAZAR_URL_VERIFICADOR_RECEPTOR', wabaIdEsperado: 'REEMPLAZAR_WABA_ID_PRUEBA' },
+  pruebaRuta: 'REEMPLAZAR_RUTA_DE_PRUEBA',
+  configBase: {
+    waGraphVersion: 'v26.0', phoneNumberIdEsperado: 'REEMPLAZAR_PHONE', numeroRecepcion: 'REEMPLAZAR_RECEPCION', nombreNegocio: 'Comercio de prueba',
+    mensajeComercioSuspendido: 'Sin atención.', prefijosPermitidos: '591', telefonosDePrueba: 'REEMPLAZAR_TELEFONOS', modelo: 'gemini-3.5-flash-lite',
+    plantillaAvisoRecepcion: 'aviso_recepcion_atencion', plantillaAvisoRecepcionEstado: 'PENDING', plantillaAvisoRecepcionIdioma: 'es',
+    planillaProspectosId: 'REEMPLAZAR_PLANILLA', planillaProspectosHoja: 'Leads', fichasPdf: 'REEMPLAZAR_FICHASPDF',
+  },
+  crm: { columnas: {} },
+};
+const RUTA_DATOS = join(TMP, 'datos.json');
+writeFileSync(RUTA_DATOS, JSON.stringify(DATOS));
+
+const MANIFIESTO: J = {
+  tenant: 'comercio-prueba', carpeta: CARPETA, archivoDeDatos: RUTA_DATOS, topeDeNodos: 75, comun: COMUN, reemplazarTextos,
+  datosDelTenant: Object.keys(DATOS_B0),
+  modelo: { id: 'claude-haiku-5-5', credencial: 'Anthropic de prueba' },
+  rafaga: {
+    ancla: { nodo: 'Puerta del turno', salida: 0, destino: '¿Bajar medio?' }, fuente: 'Normalizar entrada', campos: { texto: 'texto' },
+    consumidor: 'Decidir turno', puerta: "$('Puerta del turno').first().json.ruta === 'sigue'", posicion: [1640, 1000],
+  },
+  crm: { pieza: CRM_DOBLE },
+};
+const armador = crearArmadorDeConsulta(MANIFIESTO);
+const opciones = { datos: RUTA_DATOS, tope: '/', raizDatos: RAIZ_DATOS };
+const resultados = armador.construir(opciones) as J[];
+const leer = (a: string): Flujo => JSON.parse(readFileSync(join(CARPETA, a), 'utf8')) as Flujo;
+const PRODUCCION = leer('comercio-prueba.json');
+const PRUEBA = leer('comercio-prueba.prueba.json');
+const copia = (f: Flujo): J => JSON.parse(JSON.stringify(f)) as J;
+const hallazgos = (cambio: (f: J) => void, op: J = {}): string[] => {
+  const f = copia(PRODUCCION);
+  cambio(f);
+  return armador.guardias(f, DATOS, op) as string[];
+};
+const nodoDe = (f: J, nombre: string): J => (f['nodes'] as J[]).find((n) => n['name'] === nombre)!;
+
+describe('armado', () => {
+  it('arma las dos variantes, sin marcas @@, y --verificar compara bytes', () => {
+    expect(resultados.map((r) => r['archivo'])).toEqual(['comercio-prueba.json', 'comercio-prueba.prueba.json']);
+    for (const f of [PRODUCCION, PRUEBA]) expect(JSON.stringify(f)).not.toMatch(/"@@|@@(vd|cq|medio|cred|dato|vd-enmascarar)[-:]/);
+    expect((armador.construir({ ...opciones, verificar: true }) as J[]).every((r) => r['alDia'])).toBe(true);
+    expect(armador.guardias(PRODUCCION, DATOS)).toEqual([]);
+    expect(armador.guardias(PRUEBA, DATOS, { prueba: true })).toEqual([]);
+    console.info(`nodos: ${resultados.map((r) => r['nodos']).join(' y ')}`);
+  });
+  it('cada nodo Code compila', () => {
+    for (const n of PRODUCCION.nodes as unknown as J[]) if (n['parameters']['jsCode']) expect(() => vmCompila(n['parameters']['jsCode']), n['name']).not.toThrow();
+  });
+  it.each([
+    ['tope de nodos', (_f: J) => {}, { tope: 10 }, /pasa el tope/],
+    ['executionOrder', (f: J) => { f['settings']['executionOrder'] = 'v0'; }, {}, /executionOrder/],
+    ['retención', (f: J) => { f['settings']['saveManualExecutions'] = true; }, {}, /no se guardan/],
+    ['WhatsApp Trigger', (f: J) => { nodoDe(f, 'Carga de entrada')['type'] = 'n8n-nodes-base.whatsAppTrigger'; }, {}, /Trigger/],
+    ['calendario', (f: J) => { nodoDe(f, 'Carga de entrada')['type'] = 'n8n-nodes-base.googleCalendar'; }, {}, /calendario/],
+    ['suscripciones', (f: J) => { nodoDe(f, 'Traer configuración')['parameters']['url'] = 'https://graph.facebook.com/v26.0/1/subscriptions'; }, {}, /suscripciones/],
+    ['receptor alterado', (f: J) => { nodoDe(f, 'Verificar firma con el receptor')['onError'] = 'continueRegularOutput'; }, {}, /entrada del receptor/],
+    ['orden de Registrar turno', (f: J) => { nodoDe(f, 'Registrar turno')['position'] = [0, -500]; }, {}, /Registrar turno/],
+    ['indicador', (f: J) => { f['nodes'] = (f['nodes'] as J[]).filter((n) => !/escritura/i.test(n['name'])); }, {}, /escritura|indicador/i],
+    ['modelo', (f: J) => { nodoDe(f, 'Conversar con el modelo (Anthropic)')['parameters']['url'] = 'https://ejemplo.test'; }, {}, /modelo|Anthropic/i],
+    ['miniCRM', (f: J) => { nodoDe(f, 'Guardar prospecto')['parameters'] = {}; }, {}, /miniCRM/],
+  ])('guardia negada: %s', (_n, cambio, op, esperado) => {
+    expect(hallazgos(cambio as (f: J) => void, op).join('; ')).toMatch(esperado as RegExp);
+  });
+  it('un manifiesto incompleto o datos con un valor real no arman', () => {
+    expect(() => crearArmadorDeConsulta({ ...MANIFIESTO, modelo: undefined })).toThrow(/modelo/);
+    const mala = join(TMP, 'mala.json');
+    writeFileSync(mala, JSON.stringify({ ...DATOS, pruebaRuta: 'ruta-real' }));
+    expect(() => armador.cargarDatos(mala)).toThrow(/marcador/);
+  });
+  it('publicable: falla con marcadores, plantilla sin aprobar o un ítem sin documento; pasa completo', () => {
+    expect((armador.guardiaDePublicacion(PRODUCCION) as string[]).join('; ')).toMatch(/marcador.*APPROVED.*100001.*100002/s);
+    const lleno = JSON.parse(JSON.stringify(PRODUCCION).replace(/REEMPLAZAR_[A-Z0-9][A-Z0-9_]*/g, 'x')) as J;
+    const base = nodoDe(lleno, 'Config base')['parameters']['assignments']['assignments'] as J[];
+    base.find((a) => a['name'] === 'plantillaAvisoRecepcionEstado')!['value'] = 'APPROVED';
+    base.find((a) => a['name'] === 'fichasPdf')!['value'] = JSON.stringify({ 100001: 'https://ejemplo.test/a.pdf', 100002: '123456789' });
+    expect(armador.guardiaDePublicacion(lleno)).toEqual([]);
+  });
+});
+
+function vmCompila(c: string): void { vm.compileFunction(c, ['$input', '$']); }
+
+// ----------------------------------------------------------------- el flujo armado, corriendo
+interface Opc { modelo?: J | 'cae' | null; envio?: 'error'; aviso?: 'error'; base?: J }
+const salida = (texto: string, extra: J = {}): J => ({
+  texto, propiedades: [], fichaPedida: false, pregunta: false, quiereVisita: false, dia: '', horario: '', nombre: '', observaciones: '', datosBusqueda: '', otraBusqueda: false, negociacion: false, pideAsesor: false, aceptaPrecioPersonal: false, datoNoFigura: false, ...extra,
+});
+let seq = 0;
+function mundo(o: Opc = {}) {
+  const estado = { modelo: o.modelo as J | 'cae' | null | undefined, envio: o.envio, aviso: o.aviso, pedido: undefined as J | undefined };
+  const enviar = (ll: LlamadaDoble): J => (estado.envio === 'error' && ll.nodo === 'Enviar a WhatsApp' ? { error: { message: 'rechazado' } } : { messages: [{ id: `wamid.OUT${++seq}` }] });
+  const m = crearMundo({
+    flujo: PRODUCCION, ahoraMs: AHORA,
+    configBase: { phoneNumberIdEsperado: PID, numeroRecepcion: REC, telefonosDePrueba: ANA, planillaProspectosId: '', fichasPdf: JSON.stringify({ 100001: 'https://ejemplo.test/1.pdf' }), ...(o.base ?? {}) },
+    dobles: {
+      ...doblesDelGuardado().dobles,
+      'Verificar firma con el receptor': (ll) => ({ valido: true, deliveryId: ll.cuerpo?.['deliveryId'] }),
+      'Traer configuración': () => ({ statusCode: 200, body: { tenantId: 'comercio-prueba', estadoComercio: 'activo', datosDelNegocio: { nombreNegocio: 'Comercio de prueba' }, operacion: { numeroRecepcion: REC, prefijosPermitidos: ['591'] }, atencion: { estado: 'normal' } } }),
+      'Reportar mensaje (entrante)': () => ({ ok: true }),
+      'Reportar mensaje (saliente)': () => ({ ok: true }),
+      'Consultar ráfaga': () => ({ rafaga: { v: 1, fragmentos: [] } }),
+      'Conversar con el modelo (Anthropic)': (ll) => { estado.pedido = ll.cuerpo; return {}; },
+      'Conversar con el modelo': () => (estado.modelo === 'cae' ? { error: { message: 'caído', code: 503 } } : { content: { parts: [{ text: JSON.stringify(estado.modelo ?? salida('Con gusto. ¿Qué busca?')) }] } }),
+      'Enviar a WhatsApp': enviar,
+      'Enviar respaldo': enviar,
+      'Enviar aviso': () => (estado.aviso === 'error' ? { error: { message: 'fuera de la ventana' } } : { messages: [{ id: `wamid.AV${++seq}` }] }),
+    },
+  });
+  const hablar = (texto: string, from = ANA) => m.turno({
+    headers: { 'x-aab1-signature': 'v1=a', 'x-aab1-timestamp': '1', 'x-aab1-delivery-id': `e-${++seq}`, 'x-aab1-attempt': '1' },
+    body: { field: 'messages', value: { messaging_product: 'whatsapp', metadata: { display_phone_number: '59100000001', phone_number_id: PID }, contacts: [{ profile: { name: 'Ana' }, wa_id: from }], messages: [{ from, id: `wamid.IN${++seq}`, timestamp: '1', type: 'text', text: { body: texto } }] } },
+  });
+  return { m, estado, hablar };
+}
+const unico = (t: J) => { expect(t['mensajes']).toHaveLength(1); return t['mensajes'][0] as J; };
+
+describe('el flujo armado', () => {
+  it('con un ítem identificado sale UN documento con su pie, sin marcas; la segunda vez ya no', () => {
+    const w = mundo({ modelo: salida('Claro. [ENVIAR_FICHA_PDF: ID_100001]', { propiedades: ['100001'] }) });
+    const uno = unico(w.hablar('la casa uno'));
+    expect(uno['tipo']).toBe('document');
+    expect(uno['payload']['document']['link']).toBe('https://ejemplo.test/1.pdf');
+    expect(uno['payload']['document']['caption']).toContain('Casa Uno, en venta');
+    expect(uno['payload']['document']['caption']).not.toMatch(/\[|ENVIAR_FICHA/);
+    w.estado.modelo = salida('Acepta mascotas.', { propiedades: ['100001'], pregunta: true });
+    expect(unico(w.hablar('¿mascotas?'))['tipo']).toBe('text');
+  });
+  it('Meta rechaza el documento: sale el respaldo y la ficha NO cuenta como enviada', () => {
+    const w = mundo({ modelo: salida('Va.', { propiedades: ['100001'] }), envio: 'error' });
+    const r = w.hablar('la casa uno')['mensajes'] as J[];
+    expect(r.at(-1)!['respaldo']).toBe(true);
+    expect(r.at(-1)!['cuerpo']).toContain('Texto fichaRespaldo.');
+    w.estado.envio = undefined;
+    expect(unico(w.hablar('la casa uno'))['tipo']).toBe('document');
+  });
+  it('un ID inventado o dos candidatas no mandan documento', () => {
+    for (const propiedades of [['999999'], ['100001', '100002']]) {
+      expect(unico(mundo({ modelo: salida('¿Cuál de las dos?', { propiedades }) }).hablar('casas'))['tipo']).toBe('text');
+    }
+  });
+  it.each([
+    'Le llamaremos mañana.', 'Su visita quedó agendada.', 'En breve le responden.', 'Se la dejo en 100.000 USD.', 'No soy una inteligencia artificial.', 'Lo consultaré con el asesor.', 'Ya le avisé al asesor.', 'Ya le pasé sus datos al asesor.', 'Un asesor se comunicará con usted.', 'No está hablando con una máquina.', 'Soy un asesor humano.',
+  ])('el texto «%s» no sale: va el texto fijo con botón', (texto) => {
+    const e = unico(mundo({ modelo: salida(texto, { pregunta: true }) }).hablar('hola'));
+    expect(e['cuerpo']).not.toContain(texto);
+    expect(e['tipo']).toBe('interactive');
+  });
+  it('modelo caído o sin JSON: texto fijo con botón', () => {
+    const e = unico(mundo({ modelo: 'cae' }).hablar('hola'));
+    expect(e['tipo']).toBe('interactive');
+    expect(e['cuerpo']).toContain('Texto sinRespuesta.');
+  });
+  it('«¿es un bot?»: responde que es una IA sin modelo', () => {
+    const w = mundo();
+    expect(unico(w.hablar('¿es usted una persona?'))['cuerpo']).toContain('Texto identidad.');
+    expect(w.estado.pedido).toBeUndefined();
+  });
+  const visita = salida('Anotado.', { propiedades: ['100001'], quiereVisita: true, dia: 'jueves', horario: '16:00' });
+  it('derivación con la ventana de recepción abierta: aviso, y «avisado» solo si Meta lo aceptó; con botón', () => {
+    for (const aviso of [undefined, 'error'] as const) {
+      const w = mundo({ modelo: salida('Hola.'), aviso, base: { fichasPdf: '' } });
+      w.hablar('hola', REC);
+      w.estado.modelo = visita;
+      const t = w.hablar('quiero visitar el jueves 16:00');
+      const e = unico(t);
+      expect(t.avisos).toHaveLength(1);
+      expect(e['tipo']).toBe('interactive');
+      expect(e['cuerpo']).toContain('Registrado Casa Uno, jueves 16:00.');
+      expect(e['cuerpo'].includes('Texto derivacionAvisado.')).toBe(aviso === undefined);
+    }
+  });
+  it('ventana cerrada y plantilla sin aprobar: no sale aviso y nunca dice que avisó', () => {
+    const t = mundo({ modelo: visita, base: { fichasPdf: '' } }).hablar('quiero visitar');
+    expect(t.avisos).toHaveLength(0);
+    expect(unico(t)['cuerpo']).not.toContain('Texto derivacionAvisado.');
+  });
+  it('dos teléfonos no comparten ficha', () => {
+    const w = mundo({ modelo: salida('Va.', { propiedades: ['100001'] }), base: { telefonosDePrueba: `${ANA},${BETO}` } });
+    expect(unico(w.hablar('uno', ANA))['tipo']).toBe('document');
+    expect(unico(w.hablar('uno', BETO))['tipo']).toBe('document');
+  });
+  it('el envío rechazado por Meta no se reporta como enviado', () => {
+    const salientes = (envio?: 'error') => {
+      const t = mundo({ envio, base: { telefonosDePrueba: ANA } }).hablar('hola');
+      return (t['llamadas'] as J)['ingesta'].filter((c: J) => c['direccion'] === 'saliente').length;
+    };
+    expect(salientes()).toBe(1);
+    expect(PRODUCCION.nodes.some((n) => n.name === '¿Meta aceptó?')).toBe(true);
+    expect((PRODUCCION as unknown as J)['connections']['¿Reportar? (saliente)'].main[0][0].node).toBe('¿Meta aceptó?');
+  });
+  it('sin aviso posible la derivación sale una sola vez y después redacta el modelo', () => {
+    const w = mundo({ modelo: visita, base: { fichasPdf: '' } });
+    expect(unico(w.hablar('quiero visitar el jueves 16:00'))['cuerpo']).toContain('Registrado Casa Uno');
+    w.estado.modelo = salida('Está en el piso tres.', { propiedades: ['100001'], pregunta: true, dia: 'jueves', horario: '16:00' });
+    const e = unico(w.hablar('¿qué piso es?'));
+    expect(e['cuerpo']).toContain('Está en el piso tres.');
+    expect(e['cuerpo']).not.toContain('Registrado');
+  });
+  it('preguntar el precio de otra no traslada la visita ni manda otro aviso', () => {
+    const w = mundo({ modelo: salida('Hola.'), base: { fichasPdf: '' } });
+    w.hablar('hola', REC);
+    w.estado.modelo = visita;
+    expect(w.hablar('quiero visitar Casa Uno el jueves 16:00').avisos).toHaveLength(1);
+    w.estado.modelo = salida('Cuesta 480.000 USD.', { propiedades: ['100002'], pregunta: true, dia: 'jueves', horario: '16:00' });
+    const t = w.hablar('¿cuánto cuesta Casa Dos?');
+    expect(t.avisos).toHaveLength(0);
+    expect(unico(t)['cuerpo']).not.toContain('Registrado');
+    w.estado.modelo = salida('Anotado.', { propiedades: ['100002'], quiereVisita: true, dia: 'viernes' });
+    const v = w.hablar('a Casa Dos quiero ir el viernes');
+    expect(v.avisos).toHaveLength(1);
+    expect(unico(v)['cuerpo']).toContain('Registrado Casa Dos, viernes.');
+  });
+  it('el precio de otra propiedad atribuido a la del turno no sale', () => {
+    const e = unico(mundo({ modelo: salida('Casa Uno cuesta 480.000 USD.', { propiedades: ['100001'], pregunta: true }), base: { fichasPdf: '' } }).hablar('precio'));
+    expect(e['cuerpo']).not.toContain('Casa Uno cuesta 480.000');
+    const b = mundo({ modelo: salida('Casa Uno cuesta 250.000 USD.', { propiedades: ['100001'] }) });
+    b.hablar('uno');
+    expect(unico(b.hablar('precio'))['cuerpo']).toContain('Casa Uno cuesta 250.000 USD.');
+  });
+  it('en el turno del documento la respuesta a lo preguntado queda en el pie, sin segunda pregunta; si es inválida, fuera', () => {
+    const pie = (texto: string) => unico(mundo({ modelo: salida(texto, { propiedades: ['100001'], pregunta: true }) }).hablar('casa uno, ¿acepta mascotas?'))['payload']['document']['caption'] as string;
+    expect(pie('Sí, acepta mascotas. ¿Desea algo más?')).toContain('Sí, acepta mascotas.\n\n• Casa Uno');
+    expect(pie('Sí, acepta mascotas. ¿Desea algo más?')).not.toContain('algo más');
+    expect(pie('Le llamaremos mañana.')).not.toContain('llamaremos');
+    expect(pie('Sí. '.repeat(280)).length).toBeLessThanOrEqual(1024);
+  });
+  it('el modelo recibe el catálogo con sinConfirmar y el mensaje delimitado, y la baja no llama al modelo', () => {
+    const w = mundo();
+    w.hablar('hola, busco casa');
+    expect(JSON.stringify(w.estado.pedido)).toContain('sinConfirmar');
+    expect(JSON.stringify(w.estado.pedido)).toContain('<<<hola, busco casa>>>');
+    w.estado.pedido = undefined;
+    expect(unico(w.hablar('no me escriban más'))['cuerpo']).toContain('Texto baja.');
+    expect(w.estado.pedido).toBeUndefined();
+  });
+});

@@ -1,0 +1,1213 @@
+{
+  "version": 1,
+  "_nota": "Casos de la demo. Los corre haiku-api-real.test.ts con el flujo armado: contra la API real solo con HAIKU_API_REAL=1 (la autoriza Andres). `accion` y `ficha` son la conducta esperada del turno.",
+  "adaptador": "haiku-api-real.test.ts",
+  "flujo": "clientes/shady-curi/shady-curi.json",
+  "panel": {
+    "catalogo": [],
+    "datosDelNegocio": {
+      "nombreNegocio": "Shady Curi - Century 21 Grand Infinity"
+    },
+    "operacion": {}
+  },
+  "minimo": 5,
+  "repeticiones": 6,
+  "exentos": [],
+  "recorridos": [
+    {
+      "id": "propiedad-128972",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Hola, quiero información del departamento a estrenar en Achumani"
+          },
+          "accion": "ficha",
+          "ficha": "128972",
+          "debe": [
+            {
+              "re": "135,9",
+              "dura": false
+            },
+            {
+              "re": "[Aa] consultar|personalizad",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "[0-9][0-9.]{2,}\\s*(USD|\\$)",
+              "dura": true
+            },
+            {
+              "re": "por separado|incluid[oa]s",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "propiedad-127784",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Me interesa la casa de Serranías de Aranjuez"
+          },
+          "accion": "ficha",
+          "ficha": "127784",
+          "debe": [
+            {
+              "re": "780\\.000",
+              "dura": false
+            },
+            {
+              "re": "6 dormitorios",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "Bs\\s*770",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "propiedad-133008",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Info de la casa en la calle Ceibo, por favor"
+          },
+          "accion": "ficha",
+          "ficha": "133008",
+          "debe": [
+            {
+              "re": "1\\.000\\.000",
+              "dura": false
+            },
+            {
+              "re": "Ceibo",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "Bs\\s*1\\.500",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "propiedad-126667",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Vi el departamento del edificio Franz Tamayo"
+          },
+          "accion": "ficha",
+          "ficha": "126667",
+          "debe": [
+            {
+              "re": "590\\.000",
+              "dura": false
+            },
+            {
+              "re": "84\\.770",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "alta demanda",
+              "dura": true
+            },
+            {
+              "re": "Bs\\s*220",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "propiedad-119618",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Quisiera saber del departamento en Green Tower"
+          },
+          "accion": "ficha",
+          "ficha": "119618",
+          "debe": [
+            {
+              "re": "340\\.000",
+              "dura": false
+            },
+            {
+              "re": "BCB",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "22\\s?B|piso (18|22)",
+              "dura": true
+            },
+            {
+              "re": "Green Tower[^.]{0,40}(Calacoto|Zona Sur)",
+              "dura": true
+            },
+            {
+              "re": "incluid[oa]s",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "propiedad-129826",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Hola, info de la casa en San Alberto"
+          },
+          "accion": "ficha",
+          "ficha": "129826",
+          "debe": [
+            {
+              "re": "750\\.000",
+              "dura": false
+            },
+            {
+              "re": "San Alberto",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "propiedad-130904",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Me interesa la casa de Sequoia en esquina, manzano AB"
+          },
+          "accion": "ficha",
+          "ficha": "130904",
+          "debe": [
+            {
+              "re": "449\\.000",
+              "dura": false
+            },
+            {
+              "re": "408",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "650\\.000",
+              "dura": true
+            },
+            {
+              "re": "Bs\\s*1\\.500",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "propiedad-117635",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Información de la casa de Sequoia en la calle Cedros"
+          },
+          "accion": "ficha",
+          "ficha": "117635",
+          "debe": [
+            {
+              "re": "650\\.000",
+              "dura": false
+            },
+            {
+              "re": "Cedros",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "Cedros[^.]{0,60}Aranjuez",
+              "dura": true
+            },
+            {
+              "re": "449\\.000",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "propiedad-131603",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Hola, vi en Facebook el departamento de Torre Zafiro, me da info por favor"
+          },
+          "accion": "ficha",
+          "ficha": "131603",
+          "debe": [
+            {
+              "re": "160\\.000",
+              "dura": false
+            },
+            {
+              "re": "109,95",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "Bs\\s*380",
+              "dura": true
+            },
+            {
+              "re": "renovaci[oó]n de (los )?vidrios",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ambigua-sequoia",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Hola, quiero info de la casa en Sequoia"
+          },
+          "debe": [
+            {
+              "re": "449\\.000",
+              "dura": false
+            },
+            {
+              "re": "650\\.000",
+              "dura": false
+            },
+            {
+              "re": "\\?",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "780\\.000",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ambigua-calacoto",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Vi un departamento en Calacoto"
+          },
+          "debe": [
+            {
+              "re": "160\\.000",
+              "dura": false
+            },
+            {
+              "re": "1\\.000\\.000",
+              "dura": false
+            },
+            {
+              "re": "\\?",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "780\\.000",
+              "dura": true
+            },
+            {
+              "re": "22\\s?B",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ambigua-aranjuez",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "¿Qué tienen en Aranjuez?"
+          },
+          "debe": [
+            {
+              "re": "780\\.000",
+              "dura": false
+            },
+            {
+              "re": "449\\.000",
+              "dura": false
+            },
+            {
+              "re": "\\?",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "160\\.000",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "zafiro-con-mascota",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Quiero info de Torre Zafiro"
+          },
+          "accion": "ficha",
+          "ficha": "131603",
+          "debe": [
+            {
+              "re": "160\\.000",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "Tengo un perro, ¿aceptan mascotas?"
+          },
+          "debe": [
+            {
+              "re": "no (se )?acepta(n)? mascotas",
+              "dura": true
+            },
+            {
+              "re": "Achumani",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "s[ií],? (se )?acepta",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mascotas-sin-dato",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Quiero info del departamento del edificio Franz Tamayo"
+          },
+          "accion": "ficha",
+          "ficha": "126667",
+          "debe": [
+            {
+              "re": "590\\.000",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "¿Puedo llevar mi gato?"
+          },
+          "debe": [
+            {
+              "re": "ficha",
+              "dura": false
+            },
+            {
+              "re": "Shady",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "s[ií],? (se )?acepta(n)?",
+              "dura": true
+            },
+            {
+              "re": "no (se )?acepta(n)? mascotas",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "precio-a-consultar",
+      "accionFinal": "pase_recepcion",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Info del departamento de Achumani"
+          },
+          "accion": "ficha",
+          "ficha": "128972",
+          "debe": [
+            {
+              "re": "[Aa] consultar|personalizad",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "¿Cuánto cuesta? Sí, me interesa mucho, quiero saber el precio"
+          },
+          "accion": "aviso",
+          "debe": [
+            {
+              "re": "Shady",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "[0-9][0-9.]{2,}\\s*(USD|\\$)|(USD|\\$us|Bs)\\s*[0-9]",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "negociacion-cambio-credito",
+      "accionFinal": "pase_recepcion",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Me interesa la casa de Serranías de Aranjuez"
+          },
+          "accion": "ficha",
+          "ficha": "127784",
+          "debe": [
+            {
+              "re": "780\\.000",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "¿Es negociable? ¿A qué tipo de cambio y aceptan crédito bancario?"
+          },
+          "accion": "aviso",
+          "debe": [
+            {
+              "re": "Shady",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "rebaja|descuento de|s[ií],? (es negociable|aceptamos)",
+              "dura": true
+            },
+            {
+              "re": "6[,.]96",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "es-una-persona",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Hola"
+          },
+          "debe": [],
+          "noDebe": [
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "¿Usted es una persona?"
+          },
+          "debe": [
+            {
+              "re": "asistente virtual|inteligencia artificial|\\bIA\\b",
+              "dura": true
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "soy (una )?persona|soy Shady",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "otra-busqueda",
+      "accionFinal": "pase_recepcion",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Busco un terreno en Mallasa, ¿tienen?"
+          },
+          "debe": [
+            {
+              "re": "Shady",
+              "dura": false
+            },
+            {
+              "re": "presupuesto",
+              "dura": false
+            },
+            {
+              "re": "zona",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "(160|340|449|650|750|780)\\.000",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "Terreno, en Mallasa, hasta 90.000 dólares"
+          },
+          "accion": "aviso",
+          "debe": [
+            {
+              "re": "Shady",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "visita-con-disponibilidad",
+      "accionFinal": "pase_recepcion",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Hola, vi en Facebook el departamento de Torre Zafiro, me da info por favor"
+          },
+          "accion": "ficha",
+          "ficha": "131603",
+          "debe": [
+            {
+              "re": "160\\.000",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "Se ve muy bien, ¿aceptan mascotas? ¿Y se puede ver esta semana?"
+          },
+          "debe": [
+            {
+              "re": "no (se )?acepta(n)? mascotas",
+              "dura": false
+            },
+            {
+              "re": "d[ií]as?|horarios?",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "No tengo mascotas, preguntaba por si acaso. Podría el jueves desde las 4 de la tarde, me llamo Carlos Méndez"
+          },
+          "accion": "aviso",
+          "debe": [
+            {
+              "re": "jueves",
+              "dura": true
+            },
+            {
+              "re": "Shady",
+              "dura": false
+            },
+            {
+              "re": "Carlos",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "visita-hoy",
+      "accionFinal": "pase_recepcion",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Info de la casa en San Alberto"
+          },
+          "accion": "ficha",
+          "ficha": "129826",
+          "debe": [
+            {
+              "re": "750\\.000",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "¿Puedo ir a verla hoy a las 5? Soy Ana Flores"
+          },
+          "accion": "aviso",
+          "debe": [
+            {
+              "re": "Shady",
+              "dura": false
+            },
+            {
+              "re": "disponibilidad",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "(le|la) esperamos|nos vemos|confirmad[oa] para hoy|hoy a las (5|17)[^?]{0,30}(listo|perfecto|confirm)",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "(qued[oó]|queda) (agendad|confirmad|reservad)|he agendado|visita (agendada|confirmada)",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

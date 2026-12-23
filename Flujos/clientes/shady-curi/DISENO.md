@@ -1,0 +1,97 @@
+# Centurion (tenant `shady-curi`): diseño
+
+Demo de asistente inmobiliario para Shady Curi (Century 21 Grand Infinity). Los datos viven en `admin/scripts/datos/shady-curi/`. Regla de datos (Andres, 23/12/2026): **manda el PDF**.
+
+Estado: **flujo armado y probado con el n8n de mentira y el modelo simulado** (ver `PROPIO.md`). No se importó a n8n, no hubo mensaje real por WhatsApp ni corrida con Claude Haiku real. Todavía NO para probar.
+
+## Las 9 funcionalidades
+
+1. Identidad «Centurion» (asistente virtual con IA) y trato de usted.
+2. Reconocer la propiedad (texto, anuncio, ID).
+3. Desambiguar.
+4. Resumen y ficha PDF.
+5. Dudas sin inventar y alternativa del catálogo.
+6. Visita: nombre, disponibilidad, observaciones (sin calendario).
+7. miniCRM: etiqueta de propiedad y etapa.
+8. Derivación: aviso a Shady y botón.
+9. Funciones comunes: medios, Tomar, ráfaga, suspendido, uso extendido, baja.
+
+## La guía, punto por punto
+
+Estados: **armado** (está en el flujo y lo cubre una prueba con modelo simulado), **por el modelo** (depende de la conducta de Claude Haiku: hay instrucción y dato, pero sin corrida real no está comprobado), **sustituido** (por decisión de Andres), **no construido**, **pendiente** (falta un tercero o una decisión). Ningún punto está verificado por WhatsApp.
+
+| Guía | Punto | Estado |
+|---|---|---|
+| §1 | Nombre Centurion y rol de asistente de Shady Curi | armado |
+| §1 | Presentación transparente como asistente virtual («con IA») | armado |
+| §1 | Datos de contacto del asesor y de la oficina (teléfonos, correos, dirección, Facebook) | no construido: no se versionan teléfonos ni correos; el número de Shady entra por marcador (solo en el botón y el aviso). Dirección de oficina y Facebook no están en los datos |
+| §2.1 | Trato de usted, sin tuteo ni voseo | armado (instrucción y filtro por palabras; una forma no listada de tuteo puede pasar) |
+| §2.2 | Máximo 1 emoji | armado |
+| §2.3 | Mensajes breves, una sola pregunta al cierre | por el modelo |
+| §2.4 | Cero invención | armado para cifras, promesas y afirmaciones de aviso; lo demás, por el modelo |
+| §2.4 | «Se consultará directamente con Shady Curi» | sustituido (sin promesa, con botón) |
+| §2.5 | Aviso legal | armado (en el pie de la ficha y en su respaldo); en las respuestas libres, por el modelo |
+| §3 p.1 | Reconocer la propiedad por texto, anuncio, zona, dormitorios, precio o ID | por el modelo (el código valida el ID contra el catálogo) |
+| §3 p.1 | Pregunta guiada si es ambiguo | por el modelo; armado que con dos candidatas no salga ficha |
+| §3 p.1 | Saludo con «Buenas tardes» según el ejemplo | armado con «Hola»; el saludo según la hora no está construido |
+| §3 p.2 | Resumen de 3 a 5 datos | armado |
+| §3 p.2 | Ficha PDF con la marca `[ENVIAR_FICHA_PDF]` | armado (la marca nunca llega al cliente); **pendiente** el hospedaje de los 9 PDF |
+| §3 p.2 | Pregunta abierta tras la ficha | armado |
+| §3 p.2 | Precio «A consultar» (128972) | armado |
+| §3 p.3 | Dudas solo con la base; conversación consultiva | por el modelo |
+| §3 p.3 | Alternativa inteligente | por el modelo |
+| §3 p.4 | Invitar a visita; nombre, días y franja, observaciones | armado el registro; la invitación y las preguntas, por el modelo |
+| §3 p.5 | 4 criterios de interés real | armado (motivos de aviso; los hechos los marca el modelo) |
+| §3 p.5 | Confirmación con «En breve… se pondrá en contacto» | sustituido (D9, con botón) |
+| §3 p.5 | Etapa `05_CALIFICADO_DERIVADO_SHADY` | sustituido: `05_DERIVADO_SHADY` |
+| §3 p.5 | Ficha de traspaso | armado (`textos.aviso`); fuera de la ventana de 24 h sale la plantilla con su resumen |
+| §3 p.5 | Pausar respuestas si se activa el modo humano (Tomar) | armado (pieza común) |
+| §4 | Tabla de 9 propiedades, etiquetas y disparadores | armado, con las diferencias de abajo |
+| §4 | Desambiguación Sequoia, Calacoto, Aranjuez | por el modelo |
+| §5.1 | 11 etiquetas | armado |
+| §5.1 | Más de una etiqueta por contacto | armado: van juntas en «Propiedad», separadas por « / » |
+| §5.2 | 6 etapas | armado (no baja, salvo a la pausa) |
+| §5.2 | Seguimiento suave a las 24 h | no construido |
+| §5.3 | Campos del miniCRM | armado. No tienen columna propia: `propiedad_id`, `propiedades_secundarias` (van en «Propiedad»), `ficha_enviada`, `quiere_visita`, `nivel_interes`, `requiere_shady` |
+| §5.4 | Formato del traspaso a Shady | armado con la ventana abierta; cerrada, la plantilla solo lleva 3 variables |
+| §6 | 9 fichas del catálogo | armado |
+| §7 | Negociación, tipo de cambio, crédito | armado: aviso y texto de derivación con botón |
+| §7 | Green Tower (BCB) y Franz Tamayo | armado el dato; Franz Tamayo da las dos cifras sin elegir |
+| §7 | Propiedad fuera del catálogo: 3 datos y derivar | armado (motivo de aviso `otra_busqueda`); pedir los 3 datos, por el modelo |
+| §7 | Visita «hoy» sin prometer hora | armado; «le confirmará a la brevedad» sustituido |
+| §8 | Guion de la demo | armado y probado con modelo simulado: 3 mensajes y 1 aviso; el cierre «En breve…» sustituido |
+| §9 | Cargar los 9 PDF | pendiente (hospedaje) |
+| §9 | Etiquetas y etapas en el miniCRM | pendiente (planilla y credencial) |
+| §9 | Número de alertas | decidido: el de Shady, por marcador; plantilla de aviso sin aprobar |
+| §9 | (Opcional) regla general de tipo de cambio | pendiente de Shady |
+
+## Límites conocidos
+
+- Las cifras se comprueban contra las propiedades del turno; si el turno no identifica ninguna, contra todo el catálogo.
+- En un turno con derivación sale el texto que arma el código y **la redacción del modelo se descarta**. En un turno con documento se conserva la respuesta revisada antes del resumen solo si el modelo marcó `pregunta` y todo cabe en 1.024 caracteres.
+- La red de core rechaza toda redacción con «personalmente» o «humano»: los datos se escriben sin esas palabras. También rechaza «comedor separado», que figura en el detalle de 133008: si el modelo lo repite literal, sale el texto fijo.
+- El filtro común normaliza el texto: «m²» sale como «m2».
+- **A confirmar con Shady Curi:** el piso 22B y la zona (Calacoto / Zona Sur) de Green Tower (119618) y la zona Aranjuez de la casa Sequoia de calle Cedros (117635). La ficha PDF no los confirma; desde el 23/12 no están ni en `alias` ni en `zonas` y esas dos propiedades se reconocen por su nombre. «Calacoto» ofrece 133008 y 131603; «Aranjuez», 127784 y 130904. Confirmados, se vuelven a cargar como dato.
+- Sin plantilla aprobada y con la ventana de Shady cerrada, no sale aviso: el cliente recibe el botón y nunca se le dice que se avisó.
+- Un aviso por conversación, y uno más como máximo si cambia la propiedad o la disponibilidad.
+- La etapa vive en la ficha del teléfono (se olvida a las 48 h); una fila nueva después de ese plazo empieza de nuevo.
+- Con el comercio suspendido, el miniCRM puede crear la fila mínima del módulo (teléfono y fechas, sin nombre ni texto).
+
+## Diferencias guía y PDF (rige el PDF)
+
+| ID | Guía | PDF | Qué se hace |
+|---|---|---|---|
+| 119618 | piso 22B | título 22B, campo «piso 18» | no se afirma el piso (a confirmar con Shady Curi) |
+| 119618 | Calacoto / Zona Sur | no nombra zona | no se afirma ni se usa para reconocer (a confirmar) |
+| 119618 | parqueo y bauleras «incluidos» | los lista, sin decir «incluidos» | no se dice «incluidos» (hallazgo nuevo) |
+| 117635 | Aranjuez | Sequoia, calle Cedros N3, La Paz | no se afirma ni se usa para reconocer (a confirmar) |
+| 126667 | Bs 590.000 (referencia 84.770 USD) | encabezado 84.770 USD, texto Bs 590.000 | las dos cifras, sin elegir |
+| 126667 | alta demanda | no lo dice | no se afirma |
+| 128972 | parqueos y bauleras por separado | «en venta» | se repite «en venta» |
+| 131603 | renovación de vidrios | de algunos vidrios | «algunos vidrios» |
+| varias | expensas en Bs | número sin moneda (salvo 119618) | número sin moneda |
+| guía §3 y §5 | dos nombres de la etapa 5 | no aplica | `05_DERIVADO_SHADY` |
+
+## Mensajes
+
+Flujo nuevo (66 nodos en producción y 61 en prueba; tope 66). Recorrido de la guía §8: 3 mensajes al cliente (ficha con resumen, respuesta, cierre con botón) y 1 aviso a Shady, **4 mensajes: 0,0452 USD por conversación**. Cada turno del cliente produce como máximo un mensaje; el aviso es como máximo 2 por conversación. Si Meta rechaza el PDF sale además el respaldo en texto. El miniCRM, el guardado de medios y el indicador de escritura no envían mensajes al cliente (salvo el aviso de falla del guardado, si la bandera está encendida).
