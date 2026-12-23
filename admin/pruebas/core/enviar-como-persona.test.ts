@@ -582,6 +582,17 @@ describe('el bloqueo de 45 s tras un entrante sin responder', () => {
     expect(await enviar(base())).toMatchObject({ estado: 'pendiente' });
   });
 
+  it('escribir con el turno ya tomado apaga el pase a recepción', async () => {
+    await conEntrante(60_000, {
+      turno: { responde: 'persona', tomadoPor: 'u-ana', tomadoEn: ts(AHORA - 5000), actividadPersonaEn: ts(AHORA - 5000) },
+      necesitaHumano: true, necesitaHumanoEn: ts(AHORA - 10_000),
+    });
+    expect(await enviar(base())).toMatchObject({ estado: 'pendiente' });
+    const d = await leerConv();
+    expect(d).not.toHaveProperty('necesitaHumano');
+    expect(d).not.toHaveProperty('necesitaHumanoEn');
+  });
+
   it('NEGATIVA: la marca de un entrante ANTERIOR (distinta de `ultimoEntranteEn`) no salta el bloqueo', async () => {
     await conEntrante(10_000, {
       turno: { responde: 'persona', tomadoPor: 'u-ana', tomadoEn: ts(AHORA - 15_000), actividadPersonaEn: ts(AHORA - 15_000) },

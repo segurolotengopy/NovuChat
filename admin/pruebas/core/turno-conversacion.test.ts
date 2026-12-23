@@ -206,6 +206,14 @@ describe('tomar: el camino feliz', () => {
     expect(despues).not.toHaveProperty('necesitaHumano');
   });
 
+  it('repetir la toma de quien ya la tiene apaga un pase que haya quedado, sin tocar el turno', async () => {
+    await tomar({ tenantId: A, conversacionId: CONV1 }, ANA(A));
+    const antes = await leerConv(A, CONV1);
+    await db.doc(`tenants/${A}/conversaciones/${CONV1}`).update({ necesitaHumano: true, necesitaHumanoEn: ts(AHORA) });
+    await tomar({ tenantId: A, conversacionId: CONV1 }, ANA(A));
+    expect(await leerConv(A, CONV1)).toEqual(antes);
+  });
+
   it('tomar apaga el pase a recepción (`necesitaHumano` y `necesitaHumanoEn`) y no toca nada más', async () => {
     const antes = await leerConv(A, CONV1);
     await db.doc(`tenants/${A}/conversaciones/${CONV1}`).update({ necesitaHumano: true, necesitaHumanoEn: ts(AHORA) });

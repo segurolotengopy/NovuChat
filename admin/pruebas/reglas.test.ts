@@ -4503,6 +4503,23 @@ describe('H2-R: intervención de una persona, cerrada al navegador', () => {
       await assertSucceeds(updateDoc(doc(ingestaA(), c1()), { ultimoMensaje: 'Otro', mensajesTotal: 3 }));
     });
 
+    it('necesitaHumano: ningún cliente lo crea, cambia ni borra; con la marca puesta, la ingesta sigue actualizando', async () => {
+      const marca = { necesitaHumano: true, necesitaHumanoEn: Timestamp.now() };
+      const base = { telefono: '59170000007', ultimoMensaje: 'Hola', canal: 'whatsapp', ultimoEn: Timestamp.now(), mensajesTotal: 1 };
+      for (const [campo, valor] of Object.entries(marca)) {
+        await assertFails(setDoc(doc(ingestaA(), `tenants/${A}/conversaciones/c-pase`), { ...base, [campo]: valor }));
+        for (const fs of [ingestaA(), operA(), adminA(), adminB()]) {
+          await assertFails(updateDoc(doc(fs, c1()), { [campo]: valor }));
+        }
+      }
+      await entorno.withSecurityRulesDisabled(async (ctx) => { await updateDoc(doc(ctx.firestore(), c1()), marca); });
+      for (const fs of [ingestaA(), operA(), adminA()]) {
+        await assertFails(updateDoc(doc(fs, c1()), { necesitaHumano: deleteField() }));
+        await assertFails(updateDoc(doc(fs, c1()), { necesitaHumanoEn: deleteField() }));
+      }
+      await assertSucceeds(updateDoc(doc(ingestaA(), c1()), { ultimoMensaje: 'Otro', mensajesTotal: 3 }));
+    });
+
     it('otro comercio no escribe el turno de A', async () => {
       await assertFails(updateDoc(doc(adminB(), c1()), { turno: turnoOk }));
       await assertFails(updateDoc(doc(ingestaA(), c1(B)), { turno: turnoOk }));

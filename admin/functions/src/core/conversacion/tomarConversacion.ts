@@ -42,8 +42,8 @@
  * (el soporte y el propietario siguen fuera), comercio activo y habilitado, salida publicada, ventana de
  * 24 h, contacto no bloqueado y topes. `devolverConversacion` NO cambia: el operador no devuelve la ajena.
  *
- * APAGA EL PASE: la toma efectiva borra `necesitaHumano` y `necesitaHumanoEn` (ya hay una persona); la
- * repetición idempotente no escribe nada. Marcarlo es de la ingesta (`core/turno/transferencia.ts`).
+ * APAGA EL PASE: la toma borra `necesitaHumano` y `necesitaHumanoEn` (ya hay una persona), también al repetirla;
+ * sin marca, la repetición no escribe nada. Marcarlo es de la ingesta (`core/turno/transferencia.ts`).
  *
  * NO HACE: no marca la
  * conversación como leída, no toca `atencionEstado`, el conteo de 25, `mensajesVentana` ni los
@@ -81,7 +81,11 @@ export async function tomar(c: ContextoDeTurno, reemplazarA?: string): Promise<S
     const { veredicto, turno } = turnoEfectivo(snap.get('turno'), { ultimoEntranteEn }, c.ahoraMs, inactividadMsDeFicha(fichaComercio?.data()));
 
     if (veredicto.motivo === 'tomado' && turno !== null) {
-      if (turno.tomadoPor === c.uid) return { turno }; // idempotente: ya es suya
+      if (turno.tomadoPor === c.uid) { // idempotente: ya es suya; solo apaga un pase que haya quedado
+        const limpiezaPropia = limpiezaDePase(snap);
+        if (Object.keys(limpiezaPropia).length > 0) tx.update(c.ref, limpiezaPropia);
+        return { turno };
+      }
       if (reemplazarA === undefined || turno.tomadoPor !== reemplazarA) throw errorDeTurno('ocupada', { tomadoPor: turno.tomadoPor });
       // Comparar y cambiar: la pantalla vio a `reemplazarA` y sigue siendo quien la tiene. Se sigue con la
       // comprobación de la ventana y se escribe más abajo, en la misma transacción.

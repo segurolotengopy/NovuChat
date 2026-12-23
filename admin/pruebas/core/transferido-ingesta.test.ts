@@ -238,17 +238,35 @@ describe('pase en un saliente contado', () => {
     expect(await lineas(A)).toHaveLength(0);
   });
 
-  it('una ventana nueva limpia la marca; dentro de la misma ventana se conserva', async () => {
+  const marcadaHace = (ms: number) => refConv(A).update({ necesitaHumano: true, necesitaHumanoEn: Timestamp.fromMillis(Date.now() - ms) });
+
+  it('la marca vencida (24 h) se limpia con el siguiente mensaje contado, entrante o saliente', async () => {
     await entrante(A);
-    await saliente(A, PASE);
+    for (const contar of [() => entrante(A), () => saliente(A)]) {
+      await marcadaHace(25 * 3_600_000);
+      await contar();
+      const d = await conv(A);
+      expect(d['necesitaHumano']).toBeUndefined();
+      expect(d['necesitaHumanoEn']).toBeUndefined();
+    }
+  });
+
+  it('NEGATIVA: un pase de hace 15 minutos sobrevive a una ventana nueva', async () => {
+    await entrante(A);
+    await marcadaHace(15 * 60_000);
+    await vencerVentana();
     await entrante(A);
     expect((await conv(A))['necesitaHumano']).toBe(true);
     await saliente(A);
     expect((await conv(A))['necesitaHumano']).toBe(true);
-    await vencerVentana();
+  });
+
+  it('NEGATIVA: con el turno vigente de una persona, el pase no marca ni anota', async () => {
     await entrante(A);
-    const d = await conv(A);
-    expect(d['necesitaHumano']).toBeUndefined();
-    expect(d['necesitaHumanoEn']).toBeUndefined();
+    const ahora = Timestamp.now();
+    await refConv(A).update({ turno: { responde: 'persona', tomadoPor: 'u-ana', tomadoEn: ahora, actividadPersonaEn: ahora } });
+    expect((await saliente(A, PASE)).codigo).toBe(200);
+    expect((await conv(A))['necesitaHumano']).toBeUndefined();
+    expect(await lineas(A)).toHaveLength(0);
   });
 });

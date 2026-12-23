@@ -26,7 +26,7 @@ import { validarRafaga, leerRafaga, tomarCupoDeRafaga } from './core/conversacio
 // H1-6: los campos derivados de Conversaciones (búsqueda y no leídos). Son más
 // campos en los MISMOS create/set de la transacción: cero lecturas ni escrituras
 // nuevas y cero mensajes. Los escribe el Core para todos los comercios, inertes.
-import { inactividadMsDeFicha } from './core/conversacion/turno.js';
+import { inactividadMsDeFicha, turnoEfectivo } from './core/conversacion/turno.js';
 import { decidirPausa, persistirVencimientoDeIngesta, conPausa, estaBloqueada, camposDeRenovacion } from './core/conversacion/pausa.js';
 import { BLOQUEO_DE_CARRERA_MS } from './core/conversacion/salidaPersona.js';
 import { camposDeConversacionPorMensaje, camposDeMensajeIndexado } from './core/conversacion/derivados.js';
@@ -1216,9 +1216,12 @@ export const ingesta = onRequest(
       const renovacionDeRetomada = camposDeRenovacion(pausa, ahoraMs);
 
       // EL PASE A RECEPCIÓN de este saliente. Con la marca ya vigente no se reescribe ni se anota otra línea; a
-      // un contacto bloqueado no se le marca (igual que con el evento `transferido`). Sin lecturas nuevas.
-      const paseNuevo = mensaje.pase !== undefined && !estaBloqueada(conversacion.get('bloqueada'))
-        && !marcaVigente(conversacion.get('necesitaHumano'), conversacion.get('necesitaHumanoEn'), ahoraMs)
+      // un contacto bloqueado no se le marca (igual que con el evento `transferido`), ni a una conversación que
+      // ya tiene una persona (turno vigente). Sin lecturas nuevas.
+      const marcaDelPaseVigente = marcaVigente(conversacion.get('necesitaHumano'), conversacion.get('necesitaHumanoEn'), ahoraMs);
+      const paseNuevo = mensaje.pase !== undefined && !estaBloqueada(conversacion.get('bloqueada')) && !marcaDelPaseVigente
+        && turnoEfectivo(conversacion.get('turno'), { ultimoEntranteEn: conversacion.get('ultimoEntranteEn') },
+          ahoraMs, inactividadMsDeFicha(ficha)).veredicto.motivo !== 'tomado'
         ? mensaje.pase : null;
       const camposDelPase = paseNuevo !== null ? marcaDePase(ahoraMs) : {};
 
@@ -1477,9 +1480,9 @@ export const ingesta = onRequest(
         // `normalizar`, el reloj no retrocede y un nombre sin palabras borra el viejo.
         ...derivadosDeConversacion(),
         ...renovacionDeRetomada,
-        // Una ventana de 24 h nueva apaga el pase anterior (solo un entrante la abre, y un entrante no trae
-        // pase). El bloque 26 de la misma ventana no la apaga: la persona sigue haciendo falta.
-        ...(conteo.atencion ? limpiezaDePase(conversacion) : {}),
+        // La marca se apaga sola cuando ya no está vigente (24 h desde que se puso), no al abrir una ventana:
+        // un pase de hace minutos que nadie atendió sobrevive al cambio de ventana.
+        ...(marcaDelPaseVigente ? {} : limpiezaDePase(conversacion)),
         ...camposDelPase,
       }, { merge: true });
 

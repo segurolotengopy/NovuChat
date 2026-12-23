@@ -23,9 +23,10 @@
  * mensaje manda `pase` en ese reporte. Misma marca y misma línea de Bitácora, en la transacción que cuenta el
  * mensaje. Un `pase` mal formado (o en un entrante) se ignora y el mensaje se cuenta igual.
  *
- * CUÁNDO SE APAGA: al abrir una ventana de 24 h nueva sin pase, y cuando una persona toma la conversación
- * (`limpiezaDePase`). Un bloque adicional de 25 dentro de la misma ventana no la apaga. Para el filtro de la
- * consola, además, solo vale con actividad de las últimas 24 h.
+ * CUÁNDO SE APAGA (`limpiezaDePase`): con el primer mensaje contado cuando la marca ya no está vigente (24 h),
+ * y cuando una persona toma la conversación o escribe en ella. Abrir una ventana nueva no la apaga. Un saliente
+ * con `pase` no marca si la conversación ya tiene una persona. Para el filtro de la consola, además, solo vale
+ * con actividad de las últimas 24 h.
  */
 import { FieldValue, Timestamp, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
 import { estaBloqueada } from '../conversacion/pausa.js';
