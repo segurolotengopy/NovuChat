@@ -336,7 +336,7 @@ describe('(5) El cobro de demostración, entero', () => {
     expect(String((qr.mensajes[0]!.payload['image'] as J)['caption'])).toMatch(/^🧪 DEMOSTRACIÓN — cobro SIMULADO/);
   });
   it('NIEGA: con cobro REAL el cobro de demostración no actúa (los dos modos son excluyentes): pasa con una persona', () => {
-    const real = () => panelSimulado({ catalogo: [], cobroSimulado: undefined, cobroReal: { nombreCuenta: 'Cuenta', banco: 'Banco' } }, { activo: true, qr: { url: 'https://ejemplo.test/qr.png' } });
+    const real = () => panelSimulado({ catalogo: [], cobroSimulado: undefined, cobroReal: { nombreCuenta: 'Cuenta', banco: 'Banco' } }, { activo: true, qr: { url: 'https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=' + 'a'.repeat(32) } });
     const w = conMenu(MENU, {}, real);
     w.mundo.turno(texto('Hola'));
     const r = w.mundo.turno(toqueFila('mi:pagar', 'Pagar mensualidad'));
