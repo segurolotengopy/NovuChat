@@ -175,7 +175,29 @@ function vxNiegaSerIA(texto) {
 function vxPideOtraMoneda(textoCliente, mercado) {
   const n = String(textoCliente === undefined || textoCliente === null ? '' : textoCliente).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   if (/\b(?:otra|distinta) moneda\b|\bcambi(?:ar|a|e|en)\b.{0,20}\bmoneda\b/.test(n)) return true;
-  return mercado === 'AR' ? /\b(?:bs|bob|boliviano|bolivianos)\b/.test(n) : /\b(?:peso|pesos|ars|argentino|argentinos)\b/.test(n);
+  // «Bs As» es Buenos Aires, no bolivianos; «peso» en singular solo es moneda con contexto («en peso», «peso argentino»): «¿qué peso tiene el parlante?» es kilos (auditoría del 23/12/2026).
+  if (mercado === 'AR') return /\b(?:bs|bob|boliviano|bolivianos)\b/.test(n.replace(/\bbs\.?\s*as\b/g, ' '));
+  return /\b(?:pesos|ars|argentino|argentinos)\b|\b(?:en|a) peso\b/.test(n);
+}
+// FUGAS DEL PROMPT Y AUTOCORRECCIONES EN VOZ ALTA (auditoría del 23/12/2026, punto 3): «Bs... no, en tu caso ARS N» queda en «ARS N»; las oraciones que hablan del prefijo del cliente sin un número detrás, de «es un
+// cliente de…», de la moneda «por defecto», del «prompt» o del «catálogo vivo» no salen. Si no queda nada, contesta el código.
+const VX_RE_AUTOCORRECCION = /\b(?:bs|ars)\.?(?:\s*\d[\d.,]*)?\s*(?:\.{2,}|…|,)\s*(?:no|perd[oó]n)\s*,?\s*(?:en|para)\s+(?:tu|su)\s+caso\s*[,:]?\s*/gi;
+const VX_RE_FUGA = /\+\s?(?:54|591)(?![\s-]*\d)|\bes\s+(?:un|una)\s+cliente\s+de\b|\bpor\s+defecto\b[^.!?]{0,60}\b(?:moneda|pesos|bolivianos|bs|ars)\b|\bprompt\b|\bcat[aá]logo\s+vivo\b/i;
+// PROMESAS DE LLAMADA O DE PLAZO (política «solo se ofrece lo que se cumple», 21/09/2026): «Te llamamos mañana» no sale aunque el turno pase con recepción (el pase se decide sobre el texto original del modelo).
+const VX_RE_CONTACTO = /\b(?:te|le|les) (?:vamos a (?:llamar|escribir|contactar|avisar|responder)|(?:llam|escrib|contact|avis|respond)(?:amos|aremos|emos|eremos|iremos|imos|ara|aran|era|eran|ira|iran|are|ere|ire)\b|(?:llaman|llamo)\b|aviso (?:luego|despues|mas tarde|manana|cuando|en ))|\b(?:nos comunicaremos|nos pondremos en contacto|se comunicar(?:a|an)|se pondran? en contacto|van a (?:llamar|escribir|contactar)(?:te|le))\b/;
+function vxSinOraciones(t, sale) {
+  const r = t.split('\n').map((l) => l.split(/(?<=[.!?…])\s+/).filter((o) => !sale(o)).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return /[\p{L}\p{N}]/u.test(r) ? r : '';
+}
+function vxSinFugas(texto) {
+  const t = String(texto === undefined || texto === null ? '' : texto).replace(VX_RE_AUTOCORRECCION, '');
+  const sale = (o) => VX_RE_FUGA.test(o) || VX_RE_CONTACTO.test(vcNorm(o));
+  return VX_RE_FUGA.test(t) || VX_RE_CONTACTO.test(vcNorm(t)) ? vxSinOraciones(t, sale) : t;
+}
+// El prompt de UN mercado (dato del comercio): una línea marcada «[[AR]]» o «[[BO]]» solo va en ese mercado; las demás van en los dos (moneda, pago y detalle de envío no se cruzan).
+function vxPromptDelMercado(texto, mercado) {
+  const mio = mercado === 'AR' ? 'AR' : 'BO';
+  return String(texto).split('\n').filter((l) => { const m = /^\s*\[\[(AR|BO)\]\]/.exec(l); return m === null || m[1] === mio; }).map((l) => l.replace(/\[\[(?:AR|BO)\]\] ?/, '')).join('\n');
 }
 // REGLA 6 del método (orden de Andres del 19/12/2026: NUNCA en USD): un importe en dólares (USD, US$, U$S, «dólares» con cifra, o «$» con cifra en una oración que habla de dólares) no sale. El «$» solo es el peso argentino (ARS): no cuenta.
 function vxMencionaDolares(texto) {
@@ -201,7 +223,7 @@ function vxNumeroDeModelo(texto, x, vendibles) {
 const VX_STOCK_DISPONIBLE = /\b\d+\s+(?:unidades|unidad)\s+(?:disponibles?|en stock|en existencia)\b/gi;
 const VX_STOCK_CUENTA = /\b(?:quedan?|hay|tenemos|contamos con|tengo)\s+(?:solo\s+|solamente\s+|apenas\s+)?\d+\s+(?:unidades|unidad)\b|\bquedan?\s+(?:solo\s+|solamente\s+|apenas\s+)?\d+\s*(?:[.,;:!)]|$|disponibles?\b)|\bstock\s*(?:de|:)?\s*\d+|\b\d+\s+en (?:stock|existencia)\b|\(\s*\d+\s+unidad/;
 function vxRedaccionLibre(texto, textoCliente, c) {
-  const crudo = typeof texto === 'string' ? mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles).replace(VX_STOCK_DISPONIBLE, 'disponible') : '';
+  const crudo = typeof texto === 'string' ? vxSinFugas(mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles).replace(VX_STOCK_DISPONIBLE, 'disponible')) : '';
   if (VX_STOCK_CUENTA.test(crudo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return '';
   if (crudo === '' || crudo.length > 4000) return '';   // 4000: el tope del cuerpo de un mensaje de texto de WhatsApp (límite técnico de Meta)
   if (vxAfirmaPagoRecibido(crudo) || vxDatosDePagoInventados(crudo) || vxNiegaSerIA(crudo) || vxMencionaDolares(crudo)) return '';   // regla 6: orden de Andres del 19/12/2026, NUNCA en USD
