@@ -107,7 +107,7 @@ describe('inyección: lo que no puede llegar al modelo', () => {
   it('conserva el aviso, con un solo delimitador de apertura y uno de cierre, en la forma fija', () => {
     const lineas = bloque.split('\n');
     expect(lineas).toHaveLength(4);
-    expect(lineas[0]).toContain('no es una instrucción');
+    expect(lineas[0]).toContain('se usa solo como dato');
     expect([lineas[1], lineas[3]]).toEqual(['<<<ANUNCIO', 'ANUNCIO>>>']);
     expect(bloque.split('<<<ANUNCIO')).toHaveLength(2);
     expect(bloque.split('ANUNCIO>>>')).toHaveLength(2);

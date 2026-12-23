@@ -138,6 +138,8 @@ export function hallazgosDeLaFicha(flujo) {
   if (!(Number.isFinite(opciones.timeout) && opciones.timeout > 0 && opciones.timeout <= TIMEOUT_FICHA_MS)) falla(`tiene que tener un tiempo máximo de ${TIMEOUT_FICHA_MS} ms o menos`);
   if ((((opciones.redirect || {}).redirect || {}).followRedirects) !== false) falla('no puede seguir redirecciones');
   if (http.retryOnFail) falla('no puede reintentar (retryOnFail)');
+  if ((((opciones.response || {}).response || {}).neverError) !== true) falla('tiene que seguir ante un error HTTP (neverError): un 404 o un 429 no corta el turno');
+  if (http.alwaysOutputData !== true) falla('tiene que entregar siempre un item (alwaysOutputData)');
   const credenciales = Object.keys(http.credentials || {});
   if (p.authentication !== 'genericCredentialType' || p.genericAuthType !== 'httpHeaderAuth' || credenciales.length !== 1 || credenciales[0] !== 'httpHeaderAuth'
     || !credencialValida(http.credentials.httpHeaderAuth.name)) {
