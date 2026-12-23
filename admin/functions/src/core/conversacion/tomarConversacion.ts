@@ -42,7 +42,10 @@
  * (el soporte y el propietario siguen fuera), comercio activo y habilitado, salida publicada, ventana de
  * 24 h, contacto no bloqueado y topes. `devolverConversacion` NO cambia: el operador no devuelve la ajena.
  *
- * NO HACE: no escribe `necesitaHumano` (es del evento `transferido`, en otro PR), no marca la
+ * APAGA EL PASE: la toma borra `necesitaHumano` y `necesitaHumanoEn` (ya hay una persona), también al repetirla;
+ * sin marca, la repetición no escribe nada. Marcarlo es de la ingesta (`core/turno/transferencia.ts`).
+ *
+ * NO HACE: no marca la
  * conversación como leída, no toca `atencionEstado`, el conteo de 25, `mensajesVentana` ni los
  * umbrales. Cero mensajes por conversación.
  *
@@ -60,6 +63,7 @@ import {
   type ContextoDeTurno, type SalidaDeTurno,
 } from './turnoServidor.js';
 import { estaBloqueada } from './pausa.js';
+import { limpiezaDePase } from '../turno/transferencia.js';
 import { inactividadMsDeFicha, personaPuedeEscribirDeFicha, turnoEfectivo, ventanaDeMetaAbierta, UID_DE_PERSONA, type Turno } from './turno.js';
 
 /** La transacción de la toma (exportada para las pruebas). */
@@ -77,7 +81,11 @@ export async function tomar(c: ContextoDeTurno, reemplazarA?: string): Promise<S
     const { veredicto, turno } = turnoEfectivo(snap.get('turno'), { ultimoEntranteEn }, c.ahoraMs, inactividadMsDeFicha(fichaComercio?.data()));
 
     if (veredicto.motivo === 'tomado' && turno !== null) {
-      if (turno.tomadoPor === c.uid) return { turno }; // idempotente: ya es suya
+      if (turno.tomadoPor === c.uid) { // idempotente: ya es suya; solo apaga un pase que haya quedado
+        const limpiezaPropia = limpiezaDePase(snap);
+        if (Object.keys(limpiezaPropia).length > 0) tx.update(c.ref, limpiezaPropia);
+        return { turno };
+      }
       if (reemplazarA === undefined || turno.tomadoPor !== reemplazarA) throw errorDeTurno('ocupada', { tomadoPor: turno.tomadoPor });
       // Comparar y cambiar: la pantalla vio a `reemplazarA` y sigue siendo quien la tiene. Se sigue con la
       // comprobación de la ventana y se escribe más abajo, en la misma transacción.
@@ -92,6 +100,8 @@ export async function tomar(c: ContextoDeTurno, reemplazarA?: string): Promise<S
 
     const nuevo: Turno = turnoNuevoDePersona(c);
     escribirTomaEnTransaccion(tx, c, nuevo, veredicto.motivo, anterior !== undefined ? { tomadoPorAnterior: anterior } : {});
+    const limpieza = limpiezaDePase(snap);
+    if (Object.keys(limpieza).length > 0) tx.update(c.ref, limpieza);
     return { turno: nuevo };
   });
   if (r.cerrada) throw errorDeTurno('ventanaCerrada');

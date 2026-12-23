@@ -418,6 +418,15 @@ describe('pausa automática por persona: escribir sin turno TOMA la conversació
     expect(d['mensajesTotal']).toBe(3);
   });
 
+  it('la toma automática apaga el pase a recepción (`necesitaHumano` y `necesitaHumanoEn`)', async () => {
+    await ENCENDIDA(); await SIN_TURNO();
+    await db.doc(`tenants/${A}/conversaciones/${CONV1}`).update({ necesitaHumano: true, necesitaHumanoEn: ts(AHORA) });
+    await enviar(base());
+    const d = await leerConv();
+    expect(d).not.toHaveProperty('necesitaHumano');
+    expect(d).not.toHaveProperty('necesitaHumanoEn');
+  });
+
   it('NEGATIVA: apagada (sin dato o en false) el mensaje es el de siempre y no se escribe nada', async () => {
     for (const extra of [{}, { pausaAutomaticaPorPersona: false }, { pausaAutomaticaPorPersona: 'true' }, { pausaAutomaticaPorPersona: 1 }]) {
       await db.doc(`tenants/${A}`).set({ nombre: A, estado: 'activo', consolaConversaciones: 'nueva', personaPuedeEscribir: true, ...extra });
@@ -571,6 +580,17 @@ describe('el bloqueo de 45 s tras un entrante sin responder', () => {
       ultimoEntrantePausadoEn: entrante,
     });
     expect(await enviar(base())).toMatchObject({ estado: 'pendiente' });
+  });
+
+  it('escribir con el turno ya tomado apaga el pase a recepción', async () => {
+    await conEntrante(60_000, {
+      turno: { responde: 'persona', tomadoPor: 'u-ana', tomadoEn: ts(AHORA - 5000), actividadPersonaEn: ts(AHORA - 5000) },
+      necesitaHumano: true, necesitaHumanoEn: ts(AHORA - 10_000),
+    });
+    expect(await enviar(base())).toMatchObject({ estado: 'pendiente' });
+    const d = await leerConv();
+    expect(d).not.toHaveProperty('necesitaHumano');
+    expect(d).not.toHaveProperty('necesitaHumanoEn');
   });
 
   it('NEGATIVA: la marca de un entrante ANTERIOR (distinta de `ultimoEntranteEn`) no salta el bloqueo', async () => {

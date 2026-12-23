@@ -26,7 +26,7 @@ import { validarRafaga, leerRafaga, tomarCupoDeRafaga } from './core/conversacio
 // H1-6: los campos derivados de Conversaciones (búsqueda y no leídos). Son más
 // campos en los MISMOS create/set de la transacción: cero lecturas ni escrituras
 // nuevas y cero mensajes. Los escribe el Core para todos los comercios, inertes.
-import { inactividadMsDeFicha } from './core/conversacion/turno.js';
+import { inactividadMsDeFicha, turnoEfectivo } from './core/conversacion/turno.js';
 import { decidirPausa, persistirVencimientoDeIngesta, conPausa, estaBloqueada, camposDeRenovacion } from './core/conversacion/pausa.js';
 import { BLOQUEO_DE_CARRERA_MS } from './core/conversacion/salidaPersona.js';
 import { camposDeConversacionPorMensaje, camposDeMensajeIndexado } from './core/conversacion/derivados.js';
@@ -59,7 +59,9 @@ import { citarTerminos } from './central/asistente/terminos.js';
 import {
   aplicarRespuestaDeCampana, campanaIdValido, contextoIdValido, hechosDeCampana, normalizarRespuestaDeCampana, respuestaPorValida,
 } from './core/conversacion/bajas.js';
-import { aplicarTransferencia, motivoDeTransferencia } from './core/turno/transferencia.js';
+import {
+  aplicarTransferencia, limpiezaDePase, marcaDePase, marcaVigente, motivoDelPase, motivoDeTransferencia,
+} from './core/turno/transferencia.js';
 import { aplicarEventoDeFactura, codigoDePedidoValido, ultimoPedidoParaElFlujo } from './core/turno/facturaPedido.js';
 
 /**
@@ -188,6 +190,11 @@ interface Entrante {
   codigoPedido?: string;
   /** Solo con `transferido`: la clave corta del motivo del pase (`motivoDeTransferencia`). */
   motivo?: string;
+  /**
+   * Solo en un SALIENTE: el motivo de `pase: { motivo }` (este mensaje pasa el chat a recepción). Marca
+   * `necesitaHumano` en la misma transacción que lo cuenta (`core/turno/transferencia.ts`).
+   */
+  pase?: string;
   /**
    * LA REGLA DEL COBRO QUE ELIGE EL FLUJO (D1, `cobros.md` §4duodecies.6). Solo
    * `2` con `qr_enviado`: plazo de 15 min, prórroga única y 3 intentos. Cualquier
@@ -333,6 +340,8 @@ function normalizar(cuerpo: unknown): Entrante | null {
 
   // Solo con `transferido`: una clave corta; con otra forma cae en 'otro' (el pase igual se anota).
   const motivo = evento === 'transferido' ? motivoDeTransferencia(c['motivo']) : undefined;
+  // El pase de un saliente: en un entrante se ignora y con otra forma también (el mensaje se cuenta igual).
+  const pase = direccion === 'saliente' ? motivoDelPase(c['pase']) : undefined;
   const riesgo = evento === 'no_contactar' && c['riesgo'] === true ? true as const : undefined;
   // Solo el código: cualquier otro campo del cuerpo (razón social, NIT) se ignora y no se guarda.
   const codigoPedido = evento === 'factura_dada' || evento === 'factura_sin'
@@ -387,6 +396,7 @@ function normalizar(cuerpo: unknown): Entrante | null {
            ...(riesgo ? { riesgo } : {}),
            ...(codigoPedido ? { codigoPedido } : {}),
            ...(motivo ? { motivo } : {}),
+           ...(pase ? { pase } : {}),
            ...(respuestaCampana ?? {}),
            ...(referencia ? { referencia } : {}),
            ...(calendario ? { calendario } : {}),
@@ -1205,6 +1215,16 @@ export const ingesta = onRequest(
       // escritura de la conversación de la rama de corte y de la normal (la del contacto bloqueado no decide pausa).
       const renovacionDeRetomada = camposDeRenovacion(pausa, ahoraMs);
 
+      // EL PASE A RECEPCIÓN de este saliente. Con la marca ya vigente no se reescribe ni se anota otra línea; a
+      // un contacto bloqueado no se le marca (igual que con el evento `transferido`), ni a una conversación que
+      // ya tiene una persona (turno vigente). Sin lecturas nuevas.
+      const marcaDelPaseVigente = marcaVigente(conversacion.get('necesitaHumano'), conversacion.get('necesitaHumanoEn'), ahoraMs);
+      const paseNuevo = mensaje.pase !== undefined && !estaBloqueada(conversacion.get('bloqueada')) && !marcaDelPaseVigente
+        && turnoEfectivo(conversacion.get('turno'), { ultimoEntranteEn: conversacion.get('ultimoEntranteEn') },
+          ahoraMs, inactividadMsDeFicha(ficha)).veredicto.motivo !== 'tomado'
+        ? mensaje.pase : null;
+      const camposDelPase = paseNuevo !== null ? marcaDePase(ahoraMs) : {};
+
       // EL MENSAJE SE GUARDA SIEMPRE, también cortado: el comercio tiene que
       // ver QUIÉN le escribió mientras el asistente no atendía.
       // LOS CAMPOS DERIVADOS DE LA CONVERSACIÓN (H1-6), en un solo lugar para las dos
@@ -1328,6 +1348,7 @@ export const ingesta = onRequest(
           // negocio sí tiene que ver que le escribieron (no leídos y búsqueda).
           ...derivadosDeConversacion(),
           ...renovacionDeRetomada,
+          ...camposDelPase,
         }, { merge: true });
         escribirMensaje();
         // CRM externo: el aviso a la bandeja de salida, en esta misma transacción (solo escribe; con el módulo apagado no hace nada).
@@ -1337,7 +1358,7 @@ export const ingesta = onRequest(
           conversacionNueva: false, conversacionDesdeMs: null, evento: mensaje.evento, aviso: null,
           respuestaCampana: mensaje.respuestaCampana, campanaEnvioId: mensaje.campanaEnvioId, resultadoDeCampana,
         });
-        return { atencion, aviso: null, avisoConsumo: null, conteo, servicio, corte, cortado: true, conModalidad, pausadaPorPersona, pedidos: null, bloqueadoPorContacto: false,
+        return { atencion, aviso: null, avisoConsumo: null, conteo, servicio, corte, cortado: true, conModalidad, pausadaPorPersona, pedidos: null, bloqueadoPorContacto: false, paseNuevo,
           conversacion: { desdeMs: null, nueva: false } };
       }
 
@@ -1459,6 +1480,10 @@ export const ingesta = onRequest(
         // `normalizar`, el reloj no retrocede y un nombre sin palabras borra el viejo.
         ...derivadosDeConversacion(),
         ...renovacionDeRetomada,
+        // La marca se apaga sola cuando ya no está vigente (24 h desde que se puso), no al abrir una ventana:
+        // un pase de hace minutos que nadie atendió sobrevive al cambio de ventana.
+        ...(marcaDelPaseVigente ? {} : limpiezaDePase(conversacion)),
+        ...camposDelPase,
       }, { merge: true });
 
       escribirMensaje();
@@ -1576,7 +1601,7 @@ export const ingesta = onRequest(
         respuestaCampana: mensaje.respuestaCampana, campanaEnvioId: mensaje.campanaEnvioId, resultadoDeCampana,
       });
       return { atencion, aviso, avisoConsumo, conteo, servicio, corte, cortado: false, conModalidad, pausadaPorPersona, bloqueadoPorContacto: false, pedidos,
-        conversacion: conversacionDelTurno };
+        paseNuevo, conversacion: conversacionDelTurno };
     });
 
     if (mensaje.evento === 'campana_respuesta') {
@@ -1671,6 +1696,13 @@ export const ingesta = onRequest(
           && typeof (peticion.body as Record<string, unknown>)['latenciaMs'] === 'number'
         ? { latenciaMs: (peticion.body as Record<string, number>)['latenciaMs'] } : {}),
     });
+    if ('paseNuevo' in veredicto && veredicto.paseNuevo) {
+      // Una línea por pase: solo la transacción que puso la marca llega aquí.
+      await registrar(tenantId, {
+        tipo: 'transferencia_humano', resultado: 'ok', canal: 'whatsapp',
+        telefono: mensaje.telefono, conversacionId: idConversacion, codigo: veredicto.paseNuevo,
+      });
+    }
     if (veredicto.corte.nuevo && veredicto.corte.aplicado) {
       // El comercio ve en su bitácora que el asistente dejó de atender, y por
       // qué (`codigo`). Un corte solo observado NO llega acá: para el comercio

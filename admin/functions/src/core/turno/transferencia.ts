@@ -18,10 +18,17 @@
  *  - No es un mensaje: no cuenta, no abre ventana, no toca `ultimoMensaje`. Cero mensajes por conversación.
  *  - El motivo es dato no confiable: una clave `^[a-z][a-z0-9_]{0,39}$`; otra forma cae en `otro`, sin error.
  *
- * NO HACE: no apaga la marca. Apagarla es de una persona (tomar o devolver desde la consola) y queda para
- * otro bloque; hoy la marca vence sola para el filtro solo en el sentido de que un pase nuevo la renueva.
+ * EL PASE EN UN SALIENTE NORMAL (`pase: { motivo }`, auditoría de producción de Casa Bermejo, punto 7): el
+ * evento `transferido` descarta el texto y no cuenta, así que un flujo que responde y transfiere en el mismo
+ * mensaje manda `pase` en ese reporte. Misma marca y misma línea de Bitácora, en la transacción que cuenta el
+ * mensaje. Un `pase` mal formado (o en un entrante) se ignora y el mensaje se cuenta igual.
+ *
+ * CUÁNDO SE APAGA (`limpiezaDePase`): con el primer mensaje contado cuando la marca ya no está vigente (24 h),
+ * y cuando una persona toma la conversación o escribe en ella. Abrir una ventana nueva no la apaga. Un saliente
+ * con `pase` no marca si la conversación ya tiene una persona. Para el filtro de la consola, además, solo vale
+ * con actividad de las últimas 24 h.
  */
-import { Timestamp, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
 import { estaBloqueada } from '../conversacion/pausa.js';
 
 export const VENTANA_TRANSFERENCIA_MS = 24 * 3_600_000;
@@ -29,6 +36,27 @@ export const VENTANA_TRANSFERENCIA_MS = 24 * 3_600_000;
 /** La clave del motivo, o `otro` si no tiene la forma. Nunca devuelve texto libre. */
 export function motivoDeTransferencia(crudo: unknown): string {
   return typeof crudo === 'string' && /^[a-z][a-z0-9_]{0,39}$/.test(crudo) ? crudo : 'otro';
+}
+
+/**
+ * El motivo del `pase` que acompaña a un saliente, o `undefined` si no hay pase utilizable. A diferencia del
+ * evento `transferido`, aquí un motivo con forma rara no cae en `otro`: se ignora el pase entero.
+ */
+export function motivoDelPase(pase: unknown): string | undefined {
+  if (typeof pase !== 'object' || pase === null || Array.isArray(pase)) return undefined;
+  const crudo = (pase as Record<string, unknown>)['motivo'];
+  return typeof crudo === 'string' && motivoDeTransferencia(crudo) === crudo ? crudo : undefined;
+}
+
+/** Los dos campos de la marca. */
+export function marcaDePase(ahoraMs: number): Record<string, unknown> {
+  return { necesitaHumano: true, necesitaHumanoEn: Timestamp.fromMillis(ahoraMs) };
+}
+
+/** Los borrados que apagan la marca; vacío si el documento no la tiene (no agrega campos a la escritura). */
+export function limpiezaDePase(conv: { get(campo: string): unknown }): Record<string, FieldValue> {
+  return conv.get('necesitaHumano') === undefined && conv.get('necesitaHumanoEn') === undefined
+    ? {} : { necesitaHumano: FieldValue.delete(), necesitaHumanoEn: FieldValue.delete() };
 }
 
 export type ResultadoDeTransferencia =
@@ -55,7 +83,7 @@ export async function aplicarTransferencia(
     if (marcaVigente(conv.get('necesitaHumano'), conv.get('necesitaHumanoEn'), ahoraMs)) {
       return { resultado: 'ya_marcada' } as const;
     }
-    tx.update(ref, { necesitaHumano: true, necesitaHumanoEn: Timestamp.fromMillis(ahoraMs) });
+    tx.update(ref, marcaDePase(ahoraMs));
     return { resultado: 'marcada', motivo } as const;
   });
 }

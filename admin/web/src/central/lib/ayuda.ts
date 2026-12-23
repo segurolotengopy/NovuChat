@@ -125,19 +125,19 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     titulo: 'Inicio',
     roles: TODOS,
     resumen: [
-      'Es la primera pantalla después de ingresar. El administrador ve de un vistazo cómo va su asistente: las conversaciones del mes (lo que cuenta en su plan), los mensajes enviados y recibidos, las personas atendidas y los clientes que pasaron a su equipo por llegar al límite de respuestas del asistente.',
+      'Es la primera pantalla después de ingresar. El administrador ve de un vistazo cómo va su asistente: las conversaciones del mes (lo que cuenta en su plan), los mensajes enviados y recibidos, las personas atendidas y las veces que una conversación pasó a una persona de su equipo.',
       'Todos ven si su negocio está abierto hoy según el horario cargado, cuántos servicios o productos sabe ofrecer el asistente y, el administrador, el estado de su cuenta.',
     ],
     elementos: [
-      { nombre: 'Hoy', que: 'Junto con «7 días» y «30 días», cambia el período de los mensajes y de los clientes que pasaron a su equipo. Las conversaciones del mes siempre van por mes.' },
-      { nombre: 'Pasaron a su equipo por muchas respuestas', que: 'Cuenta los clientes que llegaron al límite de respuestas del asistente en el período y quedaron para una persona de su equipo. No cuenta los casos en que usted tomó la conversación.' },
+      { nombre: 'Hoy', que: 'Junto con «7 días» y «30 días», cambia el período de los mensajes y de las veces que una conversación pasó a su equipo. Las conversaciones del mes siempre van por mes.' },
+      { nombre: 'Pasaron a su equipo', que: 'Cuenta las veces que, en el período, el asistente pasó una conversación a una persona de su equipo o esta llegó al límite de respuestas. No cuenta los casos en que usted tomó la conversación.' },
       { nombre: 'Lo que el asistente sabe ofrecer', que: 'Cuántos servicios o productos tiene cargados. Si su asistente ofrece el catálogo de su tienda en línea, la tarjeta lo dice.' },
       { nombre: 'Ver el consumo', que: 'Abre el detalle mes a mes.' },
       { nombre: 'Ver conversaciones', que: 'Abre la lista de conversaciones.' },
       { nombre: 'Ver detalle', que: 'Abre el estado de su cuenta.' },
     ],
     consejos: [
-      'Un cliente que pasó a su equipo por muchas respuestas espera a una persona: revise «Necesita humano» en Conversaciones.',
+      'Un cliente que pasó a su equipo espera a una persona: revise «Necesita humano» en Conversaciones.',
       'Si no cargó un horario, la tarjeta dice «Sin horario fijo».',
     ],
   },
@@ -147,7 +147,7 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     roles: TODOS,
     resumen: [
       'Aquí está cada conversación de WhatsApp de su negocio, la más reciente arriba. Usted ve lo que el asistente responde y decide cuándo atender en persona.',
-      'Cada conversación muestra el nombre del cliente, su último mensaje y la fecha. El número verde indica mensajes que nadie de su equipo leyó todavía. «Necesita humano» reúne las conversaciones que llegaron al límite de respuestas del asistente en sus 24 horas y esperan a su equipo. «Ventana cerrada» significa que pasaron más de 24 horas desde el último mensaje del cliente.',
+      'Cada conversación muestra el nombre del cliente, su último mensaje y la fecha. El número verde indica mensajes que nadie de su equipo leyó todavía. «Necesita humano» reúne las conversaciones que el asistente pasó a una persona o que llegaron a su límite de respuestas, con actividad en las últimas 24 horas. «Ventana cerrada» significa que pasaron más de 24 horas desde el último mensaje del cliente.',
       'WhatsApp permite escribirle libremente a un cliente durante las 24 horas siguientes a su último mensaje: esa es la ventana. La consola le muestra cuánto tiempo queda.',
     ],
     pasos: [
