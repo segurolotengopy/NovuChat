@@ -53,7 +53,7 @@ describe('G1 a G5: el saludo vago cuenta como 1.º; la pieza pedida se atiende n
       expect(ts[ts.length - 1]!.txt).toContain(COINC);
     });
   }
-  for (const [id, msgs] of [['G1', ['hola', 'qué tal', 'estoy buscando algo para regalar', 'una billetera']], ['G5', ['hola', 'gracias', 'quiero ver opciones', 'una billetera']]] as Array<[string, string[]]>) {
+  for (const [id, msgs] of [['G1', ['hola', 'qué tal', 'estoy buscando algo para regalar', 'una billetera']], /* 23/12/2026, punto 6c: «gracias» tras el saludo ya es una despedida (respuestas-23-12.test.ts); el vago de este guion es «ok» */ ['G5', ['hola', 'ok', 'quiero ver opciones', 'una billetera']]] as Array<[string, string[]]>) {
     it(`${id}: «${msgs.join('» / «')}»: 1.º pregunta fija, 2.º categorías sin recepción, 3.º recepción SIN ventana, y «una billetera» se atiende normal`, () => {
       const ts = charla(mundo(), msgs);
       expect(ts[0]!.txt).toContain(P);

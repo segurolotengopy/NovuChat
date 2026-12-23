@@ -132,7 +132,7 @@ const uTienda = vxTi.ubicacion(c.base, cnPrimero('Traer catálogo'), cfg);
 const pideUA = c.plan.tipo !== 'ubicacion_tienda' && c.plan.ubicacion === true;
 const pideHA = c.plan.tipo !== 'ubicacion_tienda' && c.plan.horario === true;
 const uTiendaSola = (pideUA || pideHA) && vxTi.tieneDato(uTienda, pideUA, pideHA) ? vxTi.respuesta(uTienda, pideUA, pideHA, true) : '';   // CB-39 (lote 3): solo lo de la tienda, sin el dato fijo del comercio
-const uAntes = [uTiendaSola, typeof c.plan.datoTexto === 'string' ? c.plan.datoTexto.slice(0, 900) : ''].filter((x) => x !== '').join('\n\n');   // B9, B15 y B20 (15/12/2026): el dato del comercio (envíos, confianza) o lo que el código sabe del pedido va antepuesto en el MISMO mensaje
+const uAntes = [uTiendaSola, typeof c.plan.datoTexto === 'string' && d.contestaDato !== true ? c.plan.datoTexto.slice(0, 900) : ''].filter((x) => x !== '').join('\n\n');   // B9, B15 y B20 (15/12/2026): el dato del comercio (envíos, confianza) o lo que el código sabe del pedido va antepuesto en el MISMO mensaje
 const antepone = (cuerpo) => (uAntes === '' ? cuerpo : /\?[^\p{L}\p{N}]*$/u.test(uAntes) && String(cuerpo).trim() === vxIcx.preguntaFija(c).trim() ? uAntes : uAntes + '\n\n' + cuerpo);   // tanda aparte (21/12/2026): si lo antepuesto ya termina en una pregunta del código (la oferta de cotizar el envío), no se le suma la pregunta genérica «¿Qué producto buscas?»
 // La NOTA del cliente (una por pedido, hasta 500 caracteres): va UNA sola vez, debajo del resumen y rotulada. Las piezas y el total tienen prioridad: la nota ocupa lo que sobra del cuerpo (1.024 en un mensaje con botones) y, si no cabe entera, termina en «…» (nunca oculta una pieza).
 const notaDe = (d) => (typeof d.nota === 'string' && d.nota !== '' ? fg('notaDelCliente', { NOTA: vxNs.notaMostrable(d.nota) ? d.nota : fgT('notaAnotada') }) : '');
@@ -491,8 +491,8 @@ if (puerta.ruta === 'sigue') {
   } else if (tipoDePlan === 'derivar') {
     // Pasar con recepción: el aviso MÁS el botón. «Ya avisé» solo con un `wamid` real; un motivo sin aviso nunca lo dice.
     const cuerpo = d.motivo === 'no_cancelo' ? vdIntro(d.introClave === 'no_cancelo_anular' ? 'no_cancelo_anular' : 'no_cancelo') + ' ' + fg('escribeARecepcion')
-      : d.motivo === 'comprobante_en_revision' ? vxTextoEnRevision(c) : vxTextoDerivacion(d.motivo, salio);
-    const textoUtil = sinSaludoRepetido(d.textoUtil);   // ya saludado, sin otro «¡Hola!» del modelo (ver `sinSaludoRepetido`)
+      : d.motivo === 'comprobante_en_revision' ? vxTextoEnRevision(c) : vxTextoDerivacion(d.motivo, salio) + (d.motivo === 'envio_a_cotizar' && vxQrAbierto(c) ? '\n\n' + vdFrase(usted ? 'd.qrRecordatorioUsted' : 'd.qrRecordatorioTu') : '');   // 23/12/2026: con el QR abierto, la derivación conserva el recordatorio
+    const textoUtil = sinSaludoRepetido(typeof c.plan.datoClave === 'string' ? qdSinContestacion(c.plan.datoClave, d.textoUtil) : d.textoUtil);   // ya saludado, sin otro «¡Hola!» del modelo (ver `sinSaludoRepetido`)
     const util = typeof textoUtil === 'string' ? textoUtil.trim() : '', conUtil0 = rxConTextoUtil(textoUtil, cuerpo);
     const conUtil = conUtil0 === cuerpo && d.motivo === 'no_sabe' && util !== '' && conSaludo(util).length <= 1000 ? util : conUtil0, conFijo = conSaludo(antepone(conUtil));   // CB-39: si Haiku no cabe CON el texto fijo del pase («Ya avisé a recepción…»), sale él solo con el botón (su texto ya ofrece a recepción; el aviso se envía igual): nunca se pierde su respuesta
     // CB-39: la respuesta de Haiku sale ENTERA; si con el dato fijo del comercio delante (envíos, confianza) no cabe en el cuerpo de 1.024, el dato fijo cede (Haiku ya lo dice) y no se corta el pase a recepción.
@@ -537,7 +537,7 @@ if (puerta.ruta === 'sigue' && d.aviso && d.aviso.clave === 'otro_pais' && salio
 if (puerta.ruta === 'sigue') {
   nuevos.sinAvance = (tipoDePlan === 'modelo' || tipoDePlan === 'cortes') && typeof d.sinAvance === 'number' ? d.sinAvance : 0;
   nuevos.fallos = tipoDePlan === 'modelo' && typeof d.fallos === 'number' ? d.fallos : 0;
-  nuevos.ofrecidos = tipoDePlan === 'modelo' && Array.isArray(d.ofrecidos) ? d.ofrecidos : []; if (tipoDePlan === 'modelo' && d.ofrecidosSinEleccion === true) nuevos.ofrecidosSinEleccion = true; else delete nuevos.ofrecidosSinEleccion; if (tipoDePlan === 'modelo' && typeof d.ofrecidaNombrada === 'string' && d.ofrecidaNombrada !== '') nuevos.ofrecidaNombrada = d.ofrecidaNombrada; else delete nuevos.ofrecidaNombrada;   // lo ofrecido en ESTE turno (el «sí» del siguiente lo nombra) y si el modelo puede elegir entre ellas
+  nuevos.ofrecidos = tipoDePlan === 'modelo' && Array.isArray(d.ofrecidos) ? d.ofrecidos : []; if (tipoDePlan === 'modelo' && d.ofrecidosSinEleccion === true) nuevos.ofrecidosSinEleccion = true; else delete nuevos.ofrecidosSinEleccion; if (tipoDePlan === 'modelo' && typeof d.ofrecidaNombrada === 'string' && d.ofrecidaNombrada !== '') nuevos.ofrecidaNombrada = d.ofrecidaNombrada; else delete nuevos.ofrecidaNombrada; nuevos.tema = vxCz.temaDelTurno(c.plan.textoCliente, c.vendibles, nuevos.ofrecidos, fichaAntes.ultimoMensajeMs > 0 && (Number(t.mensajeMs) || ahora) - fichaAntes.ultimoMensajeMs > VX_CADUCA_SIN_AVANCE_MS ? '' : fichaAntes.tema);   // lo ofrecido en ESTE turno (el «sí» del siguiente lo nombra) y si el modelo puede elegir entre ellas
   nuevos.ultimoMensajeMs = Number(t.mensajeMs) > 0 ? Number(t.mensajeMs) : ahora;   // la hora del MENSAJE, no la de la ejecución: un reintento de n8n no reinicia el contador
 }
 // La ficha: se escribe siempre (también cuando no sale nada), una vez por turno, y solo la de ESTE teléfono.

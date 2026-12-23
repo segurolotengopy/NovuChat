@@ -26,7 +26,8 @@ const CZ_OTRA_UNIDAD = /^(?:btu|kg|kgs|kilos?|kilogramos?|gr|gramos?|km|kms|kilo
 // UNA CIFRA CON UNIDAD DE PESO O DISTANCIA NO NOMBRA UN MODELO (auditoría de la comercial, 23/12/2026: «50 kilos» traía el televisor de 50). Los kilos se leen pegados («9 kg», «9 kilos» → «9kg», como los nombres
 // del catálogo); gramos, kilómetros, cuadras y toneladas se quitan.
 const CZ_PESO_O_DISTANCIA = /\b(\d+) (?:(kg|kgs|kilos?|kilogramos?)|gr|gramos?|km|kms|kilometros?|cuadras?|toneladas?)\b/g;
-function czSinMedidas(norma) { return norma.replace(CZ_PESO_O_DISTANCIA, (m, n, kg) => (kg ? n + 'kg' : ' ')).replace(/\s+/g, ' ').trim(); }
+// Si el catálogo trae una pieza de esos kilos («lavadora de 9 kg»), el texto queda como lo escribió el cliente.
+function czSinMedidas(norma, nombres) { return norma.replace(CZ_PESO_O_DISTANCIA, (m, n, kg) => (kg ? n + (new RegExp('\\b' + n + ' ?kg\\b').test(nombres) ? ' kg' : 'kg') : ' ')).replace(/\s+/g, ' ').trim(); }
 function czPulgadas(t) { const s = new Set(); for (const m of String(t === undefined || t === null ? '' : t).matchAll(CZ_PULGADAS)) s.add(Number(m[1])); return s; }
 // Las pulgadas que PIDE el cliente: las que escribió con su marca y, además, un número suelto («televisor 55») que es el tamaño en pulgadas de alguna pieza del catálogo. Sin tamaño pedido, conjunto vacío (no se filtra nada).
 function czPulgadasPedidas(texto, lista, norma) {
@@ -53,7 +54,7 @@ function czCrear(d) {
 
   // Las piezas del catálogo que el cliente nombra: se buscan en TODO el catálogo (palabras del texto contra las del nombre; las cifras cuentan). Sin coincidencia devuelve null (sin palabras o sin catálogo) o [].
   function puntuar(texto, vendibles, sinTope) {
-    const entera = norm(texto).replace(/\b(?:buenos|bs) aires\b/g, ' ').replace(/\s+/g, ' ').trim(), norma = czSinMedidas(entera);   // «Buenos Aires» es un lugar, no un aire acondicionado
+    const entera = norm(texto).replace(/\b(?:buenos|bs) aires\b/g, ' ').replace(/\s+/g, ' ').trim(), norma = czSinMedidas(entera, (Array.isArray(vendibles) ? vendibles : []).map((v) => norm(String((v && v.nombre) || ''))).join(' | '));   // «Buenos Aires» es un lugar, no un aire acondicionado
     // «9 kg» y «18 BTU» se leen también pegados («9kg», «18btu»), como están en los nombres del catálogo.
     const juntas = norma.replace(/(\d+) (kg|btu|litros|lts|l|pulgadas|w)\b/g, '$1$2');
     const pal = [...new Set(norma.split(' ').concat(juntas === norma ? [] : juntas.split(' ')))].filter((w) => (w.length >= 3 || /\d/.test(w)) && !CZ_FUERA.has(w));
@@ -257,6 +258,34 @@ function czCrear(d) {
     return suya && p.length > 0 && suya.p === p[0].p ? suya.v.id : '';
   }
 
+  // Entre las piezas que EMPATAN en lo que dice el texto, la ÚNICA de la que se venía hablando (`ids`): lo ofrecido (aunque sea una sola) o las del rubro del tema. '' si ninguna o dos o más, y si el texto
+  // además nombra otra cosa (una pieza que no comparte ninguna palabra con ella: «el 130 y la billetera» no es una sola elección).
+  function unicaEnContexto(texto, vendibles, ids) {
+    const s = seleccion(texto, vendibles);
+    if (s.todas.length < 2) return '';   // solo desempata: una pieza que el texto ya identifica sola sigue el camino de siempre
+    const suyas = s.p.filter((x) => (Array.isArray(ids) ? ids : []).includes(x.v.id));
+    if (suyas.length !== 1) return '';
+    const palabras = suyas[0].m.split(' ');
+    return s.todas.every((x) => x.m.split(' ').some((w) => palabras.includes(w))) ? suyas[0].v.id : '';
+  }
+
+  // EL TEMA de la conversación (decisión de Andres, 23/12/2026: viniendo de parlantes, «quiero el 130» es el parlante aunque haya turnos en medio): el rubro (el área antes de « · ») de lo último de lo que se habló.
+  // Si el cliente nombra piezas de OTRO rubro, el tema cambia; si nombra varios sin el de antes, se suelta; si no nombra nada, vale el rubro único de lo ofrecido y, sin eso, el de antes.
+  function rubroDe(v) { return norm(String((v && v.area) || '').split(' · ')[0]); }
+  function temaDelTurno(texto, vendibles, ofrecidos, anterior) {
+    const previo = typeof anterior === 'string' ? anterior : '';
+    const lista = Array.isArray(vendibles) ? vendibles : [];
+    const unicos = (vs) => [...new Set(vs.map(rubroDe).filter((r) => r !== ''))];
+    const singular = norm(texto).replace(/([a-z]{4,}[dlnrz])es\b/g, '$1');   // «televisores», «refrigeradores»: el plural en «-es»
+    const dichos = unicos(seleccion(singular, lista).p.filter((x) => x.p >= 1).map((x) => x.v));
+    if (previo !== '' && dichos.includes(previo)) return previo;
+    if (dichos.length === 1) return dichos[0];
+    const de = unicos((Array.isArray(ofrecidos) ? ofrecidos : []).map((id) => lista.find((v) => v.id === id)).filter((v) => v));
+    if (de.length === 1) return de[0];
+    return dichos.length > 1 || de.length > 1 ? '' : previo;
+  }
+  function idsDelTema(vendibles, tema) { return typeof tema === 'string' && tema !== '' ? (Array.isArray(vendibles) ? vendibles : []).filter((v) => rubroDe(v) === tema).map((v) => v.id) : []; }
+
   // ¿El mensaje ENTERO es solo la pieza, con artículos o cortesías («el 130», «sí, la PartyBox 330 por favor»)? Una respuesta así ELIGE; una pregunta o un comentario no.
   const CZ_RELLENO = new Set(['', 'el', 'la', 'los', 'las', 'lo', 'un', 'una', 'uno', 'de', 'del', 'ese', 'esa', 'este', 'esta', 'mismo', 'misma', 'modelo', 'si', 'ok', 'bueno', 'dale', 'entonces', 'por', 'favor', 'porfa', 'gracias', 'mejor']);
   function soloLaPieza(texto, nombre) {
@@ -297,5 +326,5 @@ function czCrear(d) {
     return pedidas > 0 && p[0].m.split(' ').filter((w) => w !== '').length >= pedidas ? p[0].v.nombre : '';
   }
 
-  return { puntuar, fijarPieza, agregarPorOrden, nombradas, asiente, ordinalDe, preguntaCual, cantidadSinPieza, textoCualDeLas, unicaNombradaEntre, cantidadDe, soloLaPieza, rechaza, idsCoincidencias, coincidencias, seleccion, idsOfrecidos, nombradasCompletas, textoDeCoincidencias, idPorNombreExacto, agotadoNombrado };
+  return { puntuar, fijarPieza, agregarPorOrden, nombradas, asiente, ordinalDe, preguntaCual, cantidadSinPieza, textoCualDeLas, unicaNombradaEntre, unicaEnContexto, temaDelTurno, idsDelTema, cantidadDe, soloLaPieza, rechaza, idsCoincidencias, coincidencias, seleccion, idsOfrecidos, nombradasCompletas, textoDeCoincidencias, idPorNombreExacto, agotadoNombrado };
 }

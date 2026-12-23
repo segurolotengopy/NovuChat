@@ -14,6 +14,7 @@
 //   qdPideDescuento(n)                -> el mensaje normalizado pide un descuento o una rebaja
 //   qdEsPregunta(crudo, n)            -> el mensaje es una pregunta (signo o inicio interrogativo, tras un saludo)
 //   qdConsulta(n, crudo, hayPedido)   -> 'seguimiento' | 'confianza' | 'envios' | ''
+//   qdContesta(clave, texto)          -> el texto (crudo) del modelo YA contesta la consulta 'envios' o 'confianza' en una oración que informa (no en una pregunta)
 //   qdCostoDeEnvio(n)                 -> pregunta CUÁNTO cuesta el envío, en cualquier orden, o «cuánto me sale puesto en <lugar>»
 //   qdPreguntaPago(n)                 -> pregunta cómo se paga o si aceptan un medio (el texto lo arma el flujo según lo que el comercio tiene cargado)
 //   qdTextoPago(medio, usted)         -> cómo se paga: 'transferencia', 'qr' o, sin cobro cargado, lo coordina recepción. Nunca afirma un pago ni da un alias
@@ -103,6 +104,20 @@ function qdCostoDeEnvio(n) {
   if (t === '' || t.length > 200) return false;
   if (QD_PUESTO_EN.test(t)) return true;
   return QD_ENVIO_NOMBRADO.test(t) && !QD_MANDAME.test(t) && QD_PALABRA_DE_COSTO.test(t);
+}
+
+// ¿El texto del modelo YA contesta lo que preguntó? (auditoría de la comercial, 23/12/2026, punto 4a: salían pegados el dato fijo del comercio y la respuesta del modelo sobre lo mismo). Solo cuentan las oraciones que
+// INFORMAN: «¿prefieres recojo o envío?» no dice si hacen envíos. Si contesta, el dato fijo sobra; si no, sale el dato fijo con el paso del código.
+function qdContesta(clave, texto) {
+  var n = String(texto === undefined || texto === null ? '' : texto).split(/(?<=[.!?…])\s+|\n+/).filter(function (o) { return !/[?¿]/.test(o); }).join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (clave === 'envios') return /\b(?:enviamos|envian|envio a |envios? (?:a|al|hacia|hasta|por) |(?:hacemos|realizamos|si,? hay) envios?|(?:el|los) envios? (?:se|es|son|va|van|sale|salen|cuesta|depende|llega|llegan)|despachamos|despachos?|flotas?|encomiendas?|transportadoras?)/.test(n);
+  return clave === 'confianza' ? /\b(?:garantias?|importadores|segur[oa]s?|confia\w*)\b/.test(n) : false;
+}
+
+// El texto del modelo sin las oraciones que ya contestan `clave` (para cuando el dato del comercio sale de todos modos: nunca las dos).
+function qdSinContestacion(clave, texto) {
+  if (typeof texto !== 'string') return texto;
+  return texto.split('\n').map(function (l) { return l.split(/(?<=[.!?…])\s+/).filter(function (o) { return !qdContesta(clave, o); }).join(' '); }).join('\n').trim();
 }
 
 function qdTexto(clave, base) {

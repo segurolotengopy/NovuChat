@@ -2,7 +2,7 @@
 // MÓDULO VENTA DIGITAL · ATAJOS DEL TURNO (prefijo `at`) · batería de 60 casos de Silvana, carril CÓDIGO (19/12/2026)
 // =============================================================================
 // Qué es: cinco decisiones que el CÓDIGO toma sin modelo sobre un mensaje corto del cliente, con los textos como DATO del comercio (nunca un texto, un lugar ni un nombre de cliente aquí):
-//   1. despedida       «gracias» solo, tras recibir el catálogo y sin pedido ni QR: se despide; no reabre el menú.
+//   1. despedida       «gracias» solo, con la conversación ya empezada y sin carrito ni QR abierto: se despide; no reabre el menú.
 //   2. retomar         «hola, tengo una consulta» con un pedido pendiente de HACE HORAS: saluda, pregunta en qué ayudar y ofrece retomar el pedido (no repite el paso de datos).
 //   3. costo           «¿cuánto cuesta el pedido?» con el pedido en curso: el monto vigente, que el envío se suma aparte y si sigue con sus datos.
 //   4. pasero          cualquier mención de «pasero» (solo en el mercado `AR`): NO se cambia el pedido ni se busca como producto; pasa con recepción (aviso + botón). Corrección de Silvana del 19/12/2026.
@@ -18,7 +18,7 @@
 //   atTexto(plan, d)      -> el texto de la despedida, del retomar o del costo. `d`: { frase(clave, valores), monto(centavos), nombres [string], total (centavos) }
 //   atResolverEntrega(c, d) -> el resultado del turno para `pasero` y `envio_provincia` (mismo contrato que el de «Corregir datos»). `c`: el contexto del resolvedor; `d`: { qrAbierto(c), modoDeBoton(id, modos), idRetiro, idEnvio, topes(),
 //                            entregaBase(), pide(entrega, mercado), toqueViejo(c), nombres(lineas, vendibles), frase(clave, valores) }
-const AT_RE_GRACIAS = /^(?:(?:ok|okey|listo|dale|bueno|perfecto|genial|excelente|muchas|mil|muy amable) )*gracias(?: (?:por todo|igual|de todos modos))?$/;
+const AT_RE_GRACIAS = /^(?:(?:ok|okey|listo|dale|bueno|perfecto|genial|excelente|muchas|mil|muy amable) )*gracias(?: (?:por (?:todo|la info|la informacion|la ayuda|tu ayuda|la atencion|su atencion)|igual|de todos modos|amigo|amiga))*$/;
 const AT_RE_CONSULTA_SOLA = /^(?:(?:hola|buenas|buenos dias|buenas tardes|buenas noches) )*(?:tengo|quiero hacer|queria hacer|quisiera hacer) (?:una|otra) (?:consulta|pregunta|duda)$/;
 const AT_RE_COSTO = /\bcuanto\b[^?]{0,40}\b(?:costo|cuesta|cuestan|sale|salen|total|pagar)\b[^?]{0,40}\b(?:pedido|compra|todo)\b/;
 const AT_RE_PASERO = /\b(?:pasero|paseros|paseo)\b/;
@@ -29,7 +29,7 @@ function atAtajo(d) {
   if (d === null || typeof d !== 'object' || d.esAudio === true || d.seleccion === true) return null;
   const n = String(d.n === undefined || d.n === null ? '' : d.n);
   const hayPedido = Array.isArray(d.carrito) && d.carrito.length > 0;
-  if (AT_RE_GRACIAS.test(n) && d.catalogoOfrecido === true && !hayPedido && d.qrAbierto !== true && d.pedidos === 0 && d.qrCarrito === 0) return { tipo: 'despedida' };
+  if (AT_RE_GRACIAS.test(n) && d.ultimoMs !== 0 && !hayPedido && d.qrAbierto !== true) return { tipo: 'despedida' };   // 6c (23/12/2026): con la charla ya empezada, sin carrito ni QR abierto, «gracias» se despide aunque no se haya ofrecido el catálogo
   if (d.esAr === true && AT_RE_PASERO.test(n) && d.qrAbierto !== true) return { tipo: 'derivar', motivo: 'quiere_hablar', sinVentana: true };
   if (d.pideTienda === true || !hayPedido || d.qrAbierto === true) return null;
   if (AT_RE_CONSULTA_SOLA.test(n) && d.ultimoMs > 0 && d.ahora - d.ultimoMs > AT_HORA_MS) return { tipo: 'texto_codigo', texto_codigo: 'retomar' };

@@ -16,7 +16,7 @@
 // (las expresiones que reconocen «recojo», «envío», «dirección», las palabras de consulta), declarados abajo, y los separadores de puntuación (`, `, ` · `, salto de línea).
 // Mensajes por conversación: 0 agregados, 0 quitados (no envía nada: devuelve texto y decisiones). Sin texto ni nombre de cliente. JavaScript plano: sin `require`, red, reloj ni `Date`. Los errores salen en voz alta.
 //
-// LA FÁBRICA: `epCrear(d)` devuelve { esEnvio, esRetiro, modos, mezclar, modoDeBoton, botones, ofreceBotones, sinConfirmacion, esConsulta, fraseDeModo, modoDicho, ciudadYAclaracion, provinciaCiudadDireccion, entregaDeTurno, pidioDato,
+// LA FÁBRICA: `epCrear(d)` devuelve { esEnvio, esRetiro, modos, mezclar, modoDeBoton, botones, ofreceBotones, sinConfirmacion, esConsulta, fraseDeModo, modoDicho, ciudadYAclaracion, destinoConAclaracion, provinciaCiudadDireccion, entregaDeTurno, pidioDato,
 // pasosDe, datoFalta, etiquetaDeDato, pasoActual, falta, completa, pide, preguntaDeDato, preguntaDelPaso, interactivoDePide, lugar, direccionPedido, datosResumen, enmascararDocumento, enmascararContacto, entregaTexto,
 // filasDeLista, idDeLista, tituloDeId }. Constantes: EP_ID_RETIRO, EP_ID_ENVIO, EP_ID_CORREGIR, EP_RE_VERBO_PEDIR (y los léxicos EP_RE_*).
 //
@@ -361,6 +361,13 @@ function epCrear(d) {
     }
     return { ciudad: valido(sinRotuloDeCiudad(crudo), true), aclaracion: '' };
   }
+  // «Cochabamba, oficina Zona Sur» ADELANTADO, sin haber tocado la lista (auditoría de la comercial, 23/12/2026, punto 6d): el primer tramo es el nombre exacto de un departamento y la aclaración empieza por
+  // oficina, agencia, sucursal, terminal o zona, sin otro destino en el texto. Devuelve { departamento, ciudad, aclaracion } o null.
+  function destinoConAclaracion(texto, vendibles) {
+    const ca = ciudadYAclaracion(texto, vendibles);
+    const id = ca.ciudad === '' || !/^(?:oficina|agencia|sucursal|terminal|zona)\b/.test(norm(ca.aclaracion)) ? '' : idPorNombreExacto('departamento', ca.ciudad);
+    return id === '' || !duLugaresDeLaCiudad(texto, listaDe('departamento').filas).every((x) => x === id) ? null : { departamento: id, ciudad: ca.ciudad, aclaracion: ca.aclaracion };
+  }
   // ARGENTINA: la provincia, la ciudad y la dirección van en UN mensaje, en ESE orden y separadas por comas, punto y coma o saltos de línea.
   // `pideLista` = lo que falta, en el orden del paso: con un solo dato por pedir el mensaje ENTERO es ese dato; con varios cada tramo es un dato y la dirección (siempre la última) se queda con el resto del mensaje.
   // Con menos tramos que datos se guarda lo que vino, en orden, y el paso repregunta SOLO lo que falta. La provincia y la ciudad pasan por la validación de la ciudad; la dirección, por la del texto libre. Devuelve solo lo válido.
@@ -613,7 +620,7 @@ function epCrear(d) {
   }
 
   return {
-    esEnvio, esRetiro, modos, mezclar, modoDeBoton, botones, ofreceBotones, sinConfirmacion, esConsulta, fraseDeModo, modoDicho, ciudadYAclaracion, provinciaCiudadDireccion, entregaDeTurno, pidioDato,
+    esEnvio, esRetiro, modos, mezclar, modoDeBoton, botones, ofreceBotones, sinConfirmacion, esConsulta, fraseDeModo, modoDicho, ciudadYAclaracion, destinoConAclaracion, provinciaCiudadDireccion, entregaDeTurno, pidioDato,
     pasosDe, datoFalta, etiquetaDeDato, pasoActual, falta, completa, pide, preguntaDeDato, preguntaDelPaso, interactivoDePide, lugar, direccionPedido, datosResumen, enmascararDocumento, enmascararContacto, entregaTexto,
     filasDeLista, idDeLista, tituloDeId,
   };
