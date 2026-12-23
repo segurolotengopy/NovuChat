@@ -76,5 +76,5 @@ Código de Bellido **descongelado por orden expresa de Andres el 04/11/2026 solo
   - A core, `Flujos/src/core/sin-agente/agenda/atencion-del-telefono.js` (20 líneas): `cnAtencion`.
   - Queda propio: `src/nodos/_comun.js` (16 líneas: encabezado y constantes) y `src/nodos/_estado.js` (28 líneas: estado por teléfono).
 - **Armado:** `construir.mjs` (`COMUN`) une las cuatro partes en el orden `_comun.js`, `utilidades-de-nodo.js`, `_estado.js`, `atencion-del-telefono.js`.
-- **Líneas de código propio:** 3246 de tope antes; 2852 medidas después (`docs/arquitectura/codigo-propio.json`).
+- **Líneas de código propio:** 2957 medidas antes y 2852 después: la tanda quita 105. El tope declarado era 3246 (289 líneas de holgura sin usar) y baja a 2852 (`docs/arquitectura/codigo-propio.json`).
 - **Mensajes por conversación: 0.** Los dos JSON son idénticos byte a byte a los de `main`: no hay nada que publicar.

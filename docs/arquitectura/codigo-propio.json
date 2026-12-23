@@ -2,7 +2,7 @@
   "agenda-minima": {
     "lineasMax": 2852,
     "declaracion": "NO USA LA NUEVA ARQUITECTURA",
-    "motivo": "excepción existente al 29/11/2026: código propio de Bellido; a migrar a piezas comunes; 2852 líneas tras la tanda 1 (23/12/2026): utilidades de nodo y atención pasan a core",
+    "motivo": "excepción existente al 29/11/2026: código propio de Bellido; a migrar a piezas comunes; 2852 líneas tras la tanda 1 (23/12/2026), que quita 105 de las 2957 medidas: utilidades de nodo y atención pasan a core",
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
   },
   "casa-bermejo": {
