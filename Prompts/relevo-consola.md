@@ -1,10 +1,10 @@
-# Consola de NovuChat — relevo de la sesión dueña (22/12/2026)
+# Consola de NovuChat — relevo de la sesión dueña (23/12/2026)
 
-> **Cierre del 22/12/2026.** Andres rehará el enfoque de desarrollo de NovuChat
-> y pidió, por medio de FinOps, que cada sesión termine lo que tenía en curso,
-> guarde todo y deje su relevo. Esta sesión **no dejó trabajo en curso**: la
-> consola está en producción en `v0.40.0`, sin PR de código abiertos y sin
-> decisiones que esperen a Andres. No se inició sucesora.
+> **Estado al 23/12/2026.** Producción: `v0.40.0`. **Fusionado y en staging,
+> sin publicar:** PR 1419, 1420 y 1423 (ver 1). Por botón de Andres salen con
+> la etiqueta de servidor de la Principal, después de los flujos de su segundo
+> PR. **Lo único pendiente de este frente** es verificar esos tres bloques en
+> producción cuando esa etiqueta esté desplegada. Sin PR de código abiertos.
 
 > **Instancia de validación:** en producción, los comercios «Ensayo de NovuChat»
 > y «Salón & Clínica Demo NovuChat» (solo mirar; toda escritura pide botón). En
@@ -64,7 +64,17 @@ Lee primero, en este orden: `CLAUDE.md` entero, `ESTADO.md`,
   Detalle: `bitacora/2026-12.md`, asiento del 20/12 (tarde).
 
 ### Fusionado y en staging, **NO publicado**
-- Nada de este frente.
+- **PR 1419** (`central/usuarios.ts`): nadie cambia su propio rol invitándose;
+  invitar y quitar exigen la cuenta vigente; redacción neutra del rechazo.
+- **PR 1420**: la Agenda exige su módulo; accesibilidad de Cobros y Captación
+  (línea de base de 16 a 10); foco en «Cancelar» en Contactos y Usuarios.
+- **PR 1423**: confirmación al quitar la foto subida; carrera de
+  «Preparando…»; `fotoValida` valida el tipo; Ayuda y script.
+- Verificado en staging el 23/12 (`demo-venta`); lo verificado, lo no
+  verificado y lo anotado están en `bitacora/2026-12.md`, asiento del 23/12.
+- **Al publicarse:** verificar en producción, solo mirando, en Ensayo: que la
+  consola traiga los textos nuevos y que la Agenda redirija o abra según el
+  módulo. No invitarse ni quitarse con una cuenta real.
 
 ### No verificado
 - Verificado el 20/12 en producción, en Ensayo, con botón de Andres: alta con
@@ -131,6 +141,13 @@ administrador puede bajarse a operador invitando su propio correo, y el
 «sin decidir» de la sección 2 no están pedidas ni en curso.
 
 ## 4. PR abiertos y trabajo sin versionar
+
+- Al 23/12: los worktrees de los tres implementadores
+  (`.claude/worktrees/agent-aad057ff084d7cc9b`, `agent-a5bac203c4a4a4296` y
+  `agent-a6705fbe9484510ee`) tienen sus ramas fusionadas y subidas; se pueden
+  borrar con botón de Andres. El 22/12 Andres eligió por botón «Avanzar las
+  anotadas», y el 23/12, fusionar 1419, 1420 y 1423 y publicar con la tanda de
+  la Principal.
 
 - PR abiertos de este frente: **ninguno** de código (este relevo abre el suyo,
   solo documentación).

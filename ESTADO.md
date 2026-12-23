@@ -29,7 +29,11 @@ está en `bitacora/2026-12.md`.
 - **Consola y Functions:** `v0.40.0`, en producción desde el 20/12/2026 (tarde): «Quitar» de
   Contactos pide confirmación, «Guardar» dice por qué está deshabilitado, textos sin «acá» ni
   recortes, y el servidor rechaza que un administrador se quite a sí mismo (PR #1388; verificado
-  en staging, y en producción la versión desplegada). Antes, `v0.39.1` (20/12) y `v0.39.0` (18/12): en
+  en staging, y en producción la versión desplegada). **Fusionado y en staging, sin publicar
+  (23/12):** PR #1419, #1420 y #1423 de la consola (nadie cambia su propio rol y una cuenta
+  quitada no invita ni quita; la Agenda exige su módulo; confirmación al quitar la foto y tipo de
+  la foto validado en las reglas); salen con la próxima etiqueta de servidor, junto al PR #1422,
+  cuando la Principal publique sus flujos. Antes, `v0.39.1` (20/12) y `v0.39.0` (18/12): en
   Productos, «Agregar» va arriba con un botón que abre los campos y deja subir la foto; primera
   etiqueta con las Functions por tandas (3 tandas, sin error de cuota). `v0.39.1`: el área de un
   producto se guarda con la forma que el comercio ya usa (verificado en Ensayo el 20/12: alta con foto, edición
