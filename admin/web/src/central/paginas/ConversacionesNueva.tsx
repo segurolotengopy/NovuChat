@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Timestamp, collection, doc, documentId, getCountFromServer, getDoc, getDocs, limit, onSnapshot, orderBy, query, startAfter,
-  updateDoc, where, type DocumentSnapshot, type Query, type QueryConstraint,
+  collection, doc, getCountFromServer, getDoc, getDocs, onSnapshot, startAfter,
+  updateDoc, type DocumentSnapshot, type Query, type QueryConstraint,
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, funciones } from '../../core/lib/firebase';
@@ -12,7 +12,7 @@ import { rolEn } from '../../core/lib/sesion';
 import { ListaConversaciones, type Renglon } from '../componentes/ListaConversaciones';
 import { DetalleConversacion } from '../componentes/DetalleConversacion';
 import {
-  CAMPOS_FECHA, CONTADORES_CADA_MS, CONTADORES_MINIMO_MS, CONTADORES_VACIOS, PAGINA_LISTA, PAGINACION_INICIAL,
+  CONTADORES_CADA_MS, CONTADORES_MINIMO_MS, CONTADORES_VACIOS, PAGINA_LISTA, PAGINACION_INICIAL,
   REBOTE_MARCA_LEIDA_MS, RESUSCRIBIR_FILTROS_MS, alAceptarPagina, alSnapshot, alSuscribir, aplicarFiltro, buscarPorNombre,
   buscarPorTelefono, clasificarConsulta, consultaDeFiltro, consultaDeIds, consultaDeNombre, consultasDeTelefono,
   cursorInvalidado, debeMarcarLeida, esIdConversacion, esIdMensaje, fichaDeDocumento, filtroConReloj, mensajeContiene, mezclarLista,
@@ -20,6 +20,7 @@ import {
   textoErrorBusqueda, unirFichas, vecina, PREFIJOS_PAIS_DEFECTO, MAX_DIGITOS_TELEFONO,
   type Consulta, type ConsultaPlana, type Contadores, type Ficha, type Filtro, type Paginacion,
 } from '../lib/conversaciones';
+import { consultaDe } from '../lib/consultaFirestore';
 import { capaTurnoReal } from '../lib/turno';
 import { useNombresDeMiembros } from '../lib/nombresDeMiembros';
 import { useEjesDeCuenta } from '../lib/lecturas';
@@ -94,24 +95,11 @@ function usePestanaVisible(): boolean {
   return visible;
 }
 
-// ── De la consulta descrita como datos a la consulta de Firestore ────────────
-
-function restriccionesDe(c: ConsultaPlana): QueryConstraint[] {
-  const salida: QueryConstraint[] = [];
-  for (const r of c.restricciones) {
-    const valor = typeof r.valor === 'number' && CAMPOS_FECHA.includes(r.campo) ? Timestamp.fromMillis(r.valor) : r.valor;
-    salida.push(where(r.campo === '__name__' ? documentId() : r.campo, r.op, valor));
-  }
-  for (const o of c.orden) salida.push(orderBy(o.campo, o.dir));
-  return salida;
-}
+// ── De la consulta descrita como datos a la consulta de Firestore (`lib/consultaFirestore.ts`) ──
 
 /** Siempre bajo `/tenants/{t}/conversaciones`. `despues` va tras el orden y antes del límite (el SDK lo exige). */
 function consultaFirestore(tenantId: string, c: ConsultaPlana, despues: QueryConstraint[] = []): Query {
-  return query(
-    collection(db, 'tenants', tenantId, 'conversaciones'),
-    ...restriccionesDe(c), ...despues, ...(c.limite !== undefined ? [limit(c.limite)] : []),
-  );
+  return consultaDe(collection(db, 'tenants', tenantId, 'conversaciones'), c, despues);
 }
 
 // ── La lista: primera página en vivo, el resto a pedido ──────────────────────
