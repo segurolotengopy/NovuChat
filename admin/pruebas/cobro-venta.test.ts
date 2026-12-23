@@ -613,7 +613,11 @@ describe('9. Cobra al guardar: la marca de pausa, la auditoría y los bloqueos d
     const t = Timestamp.fromMillis(1_700_000_000_000);
     for (const previo of [{ apagadoEn: t, activadoEn: t }, { apagadoEn: 'ayer' }, { apagadoEn: 12345, activadoEn: t }]) {
       await ref.set({ cobroReal: { activo: false, ...previo } });
-      expect(await registrar(), JSON.stringify(previo)).toMatchObject({ activo: false, motivosPausa: ['pausadoPorNovuChat'] });
+      // Estos previos no traen `cuentas`: si además alguna vez cobraron (`activadoEn`), se suma
+      // `cambioDeCuenta` (ante la duda, cambió). Lo que se afirma aquí es la pausa de NovuChat.
+      const r = await registrar();
+      expect(r, JSON.stringify(previo)).toMatchObject({ activo: false });
+      expect((r as { motivosPausa: string[] }).motivosPausa, JSON.stringify(previo)).toContain('pausadoPorNovuChat');
     }
   });
 
