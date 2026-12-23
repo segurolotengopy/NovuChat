@@ -26,8 +26,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 21/12/2026: re-fijadas SOLO por la ronda 2 del PR #1395: el filtro común de promesas (tercera persona y contacto) y, en el módulo de venta, el rescate que sigue el pedido; Walisuma además existencias en positivo y cantidades en palabras por dato.
   // 21/12/2026: re-fijadas por la tanda 5 de Walisuma (Andres, botones del 21/12/2026; incluye la ronda de corrección de la revisión previa): pieza común `promesa-diferida.js` incluida, promesa del modelo a pase real, existencias solo del dato, pieza de «¿cuántas quedan?», regateo por `temasAdicionales` y «Ya pagué» con `pidaComprobante`.
   // 22/12/2026: re-fijadas SOLO por el dato `frases.qrSoloPiezas` de Walisuma, que pasa a «El QR es solo por las piezas.» (orden de Andres del 22/12/2026 de terminar Walisuma (frase del costo de envío repetida); diferencias a confirmar con el botón de fusión del PR): en el resumen con envío a cotizar la frase del costo del envío salía dos veces seguidas. Comprobado que el JSON de HEAD (824d3e49) con la pieza vuelta daba las huellas anteriores; cada JSON cambia en esa sola línea.
-  'walisuma.json': '5a24d905-33af247d-93060170-a8c9391a-696cd8c0-f351cf1c-33b96260-a018f05a'.replace(/-/g, ''),
-  'walisuma.prueba.json': 'f75db360-8c7fe7b8-27087ddb-6dded795-31c1ee39-fb7eb2e9-2d0f5143-0208ed29'.replace(/-/g, ''),
+  // 23/12/2026: re-fijadas por el QR de cobro real por enlace, autorizado por Andres, botón, 22/12/2026: cambian los nodos de cobro y de guardado saliente de cada JSON (+2 nodos por flujo, 0 mensajes por conversación); incluye además la lista blanca de la imagen del QR real y las marcas del guion en una pasada.
+  'walisuma.json': '0a3a3919-93264f9d-9c7d49e7-81ec86e0-b6a90b87-43c59598-3cbffb68-3ccfc3ba'.replace(/-/g, ''),
+  'walisuma.prueba.json': '35dff8e4-5c1fddfc-f7e36495-dbb1da64-62b2ec4f-ba6e4e26-70917dcb-519eb7c4'.replace(/-/g, ''),
 };
 
 describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

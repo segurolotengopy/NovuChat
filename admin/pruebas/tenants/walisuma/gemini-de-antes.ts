@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Flujo, J } from '../../lib/flujo';
 import { CARPETA, PRODUCCION, PRUEBA } from './mundo';
+import { sinViaEnlace } from '../../lib/via-enlace-del-guardado';
 
 const PREPARAR = 'Preparar pedido (Conversar con el modelo)';
 const HTTP = 'Conversar con el modelo (Anthropic)';
@@ -29,5 +30,7 @@ export function conGemini(conClaude: Flujo): Flujo {
   for (const de of Object.keys(c)) for (const salida of c[de].main as J[][]) for (const e of salida ?? []) if (e['node'] === PREPARAR) e['node'] = LLAMADA;
   return f;
 }
-export const PRODUCCION_GEMINI = conGemini(PRODUCCION);
-export const PRUEBA_GEMINI = conGemini(PRUEBA);
+
+export { sinViaEnlace };
+export const PRODUCCION_GEMINI = sinViaEnlace(conGemini(PRODUCCION));
+export const PRUEBA_GEMINI = sinViaEnlace(conGemini(PRUEBA));

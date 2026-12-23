@@ -336,7 +336,7 @@ describe('(5) El cobro de demostración, entero', () => {
     expect(String((qr.mensajes[0]!.payload['image'] as J)['caption'])).toMatch(/^🧪 DEMOSTRACIÓN — cobro SIMULADO/);
   });
   it('NIEGA: con cobro REAL el cobro de demostración no actúa (los dos modos son excluyentes): pasa con una persona', () => {
-    const real = () => panelSimulado({ catalogo: [], cobroSimulado: undefined, cobroReal: { nombreCuenta: 'Cuenta', banco: 'Banco' } }, { activo: true, qr: { url: 'https://ejemplo.test/qr.png' } });
+    const real = () => panelSimulado({ catalogo: [], cobroSimulado: undefined, cobroReal: { nombreCuenta: 'Cuenta', banco: 'Banco' } }, { activo: true, qr: { url: 'https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=' + 'a'.repeat(32) } });
     const w = conMenu(MENU, {}, real);
     w.mundo.turno(texto('Hola'));
     const r = w.mundo.turno(toqueFila('mi:pagar', 'Pagar mensualidad'));
@@ -541,5 +541,61 @@ describe('(6) «Catálogo por código» respeta un `porCodigo` previo', () => {
       expect(s['porCodigo'], JSON.stringify(extra)).toBe(true);
       expect(JSON.stringify(s['mensajeCodigo']), JSON.stringify(extra)).toContain('Ver productos');
     }
+  });
+});
+
+describe('(8) Las marcas {NEGOCIO}, {DIRECCION} y {HORARIO} del menú se reemplazan con los datos de la consola (22/12/2026)', () => {
+  const panelDe = (nombre: string, direccion = 'Calle Uno 12') => (): J => panelSimulado({ catalogo: [], datosDelNegocio: { nombreNegocio: nombre, direccion } });
+  const MENU_MARCAS = menuCon((m) => {
+    m.saludo = 'Hola, soy el asistente virtual de {NEGOCIO}. Estamos en {DIRECCION}.';
+    (m as J)['titulo'] = '{NEGOCIO}';
+    m.filas[0]!.texto = 'Atendemos {HORARIO} en {NEGOCIO}.';
+  });
+  const salida = (menu: unknown, nombre: string) => {
+    const w = conMenu(menu, {}, panelDe(nombre));
+    const r = w.mundo.turno(texto('Hola, quiero información'));
+    expect(r.fallo).toBeNull();
+    return { r, it0: r.salidas['Menú por código']![0]![0]! };
+  };
+  it('el saludo y la fila llevan los valores de la consola y el título cabe', () => {
+    const { r, it0 } = salida(MENU_MARCAS, 'Otro Nombre');
+    expect(it0['porCodigo']).toBe(true);
+    const lista = JSON.stringify(r.mensajes.map((m) => m.payload));
+    expect(lista).toContain('Hola, soy el asistente virtual de Otro Nombre. Estamos en Calle Uno 12.');
+    expect(lista).toContain('"title":"Otro Nombre"');
+    expect(lista).not.toContain('{NEGOCIO}');
+    expect(lista).not.toContain('Nombre Base');
+  });
+  it('el texto de una fila lleva los valores de la consola al tocarla', () => {
+    const w = conMenu(MENU_MARCAS, {}, panelDe('Otro Nombre'));
+    w.mundo.turno(texto('Hola, quiero información'));
+    const r = w.mundo.turno(toqueFila('mi:guarderia', 'Guardería'));
+    expect(JSON.stringify(r.mensajes.map((m) => m.payload))).toContain('Atendemos lunes a sábado en Otro Nombre.');
+  });
+  it('NEGADO: un nombre de 30 caracteres no cabe de título y la sección queda «Opciones» (nada se recorta)', () => {
+    const nombre = 'N'.repeat(30);
+    const { r } = salida(MENU_MARCAS, nombre);
+    const lista = JSON.stringify(r.mensajes.map((m) => m.payload));
+    expect(lista).toContain('"title":"Opciones"');
+    expect(lista).not.toContain('"title":"' + nombre.slice(0, 24));
+    expect(lista).toContain(nombre); // el saludo lo lleva entero
+  });
+  it('NEGADO: un saludo de más de 1024 tras expandir es `menu_invalido` y el turno sigue (lo contesta el agente)', () => {
+    const menu = menuCon((m) => { m.saludo = 'x'.repeat(1010) + ' {NEGOCIO}'; });
+    const { r, it0 } = salida(menu, 'Nombre Largo De Prueba');
+    expect(it0['porCodigo']).toBeUndefined();
+    expect((it0['avisos'] as string[]).join(' | ')).toMatch(/^menu_invalido: saludo/);
+    expect(r.mensajes).toHaveLength(1);
+  });
+  it('NEGADO: un nombre que contiene otra marca o `$&` sale literal en el menú (una sola pasada)', () => {
+    for (const nombre of ['A {HORARIO}', 'A $& $1 {x}']) {
+      const { r } = salida(MENU_MARCAS, nombre);
+      expect(JSON.stringify(r.mensajes.map((m) => m.payload))).toContain(`de ${nombre}. Estamos en`);
+    }
+  });
+  it('NEGADO: una frase prohibida en el nombre se rechaza igual que hoy', () => {
+    const { it0 } = salida(MENU_MARCAS, 'Pago verificado SA');
+    expect(it0['porCodigo']).toBeUndefined();
+    expect((it0['avisos'] as string[]).join(' | ')).toMatch(/^menu_invalido: .*frase prohibida/);
   });
 });

@@ -113,7 +113,24 @@ const identidadDelAsistente = (v) => {
   if (t === '' || t.length > 80 || /[\[\]{}<>«»$\x60]/.test(t) || !/asistente virtual/i.test(t) || red.test(avCanon(t)) || red.test(avNorm(t))) return IDENTIDAD_DE_RESPALDO;
   return t;
 };
-const conPresentacion = (cfg) => {
+// LAS MARCAS DEL GUION (22/12/2026): `{NEGOCIO}`, `{DIRECCION}` y `{HORARIO}` dentro de `instruccionesExtra` se reemplazan por los valores YA combinados (consola sobre `Config base`): el nombre, la direccion
+// y el horario no se escriben fijos en el guion. UNA sola pasada: un valor que contiene otra marca NO se vuelve a expandir. Con funcion y no cadena de reemplazo: `$&`, `$1` y llaves salen literales.
+// Marca con valor vacio: se quita sin dejar dobles espacios. Sin marcas, el texto sale identico byte a byte.
+const MARCAS_DEL_GUION = { NEGOCIO: 'nombreNegocio', DIRECCION: 'direccion', HORARIO: 'horarioAtencion' };
+const conMarcasDelGuion = (cfg) => {
+  if (typeof cfg.instruccionesExtra !== 'string') return cfg;
+  let vacia = false;
+  let t = cfg.instruccionesExtra.replace(/\{(NEGOCIO|DIRECCION|HORARIO)\}/g, (_, k) => {
+    const v = cfg[MARCAS_DEL_GUION[k]];
+    const valor = typeof v === 'string' ? v.trim() : '';
+    if (valor === '') vacia = true;
+    return valor;
+  });
+  if (vacia) t = t.replace(/ {2,}/g, ' ');
+  return t === cfg.instruccionesExtra ? cfg : { ...cfg, instruccionesExtra: t };
+};
+const conPresentacion = (cfg0) => {
+  const cfg = conMarcasDelGuion(cfg0);
   const nombre = util(cfg.nombreAsistente);
   let texto = String(base.textoBienvenida ?? '');
   // Funcion y no cadena de reemplazo: un `$&` dentro del nombre no se expande.
@@ -221,10 +238,8 @@ const venta = r.venta ?? {};
 // --- EL COBRO: REAL O SIMULADO, NUNCA LOS DOS -------------------------------
 //
 // `cobroReal` y `cobroSimulado` son excluyentes en el servidor (`ingesta.ts`) y
-// aca se exige ademas que el real venga USABLE: con la direccion de su imagen.
-// Un cobro real a medio armar no se convierte en «cobro real sin QR» --eso seria
-// pedirle plata a alguien sin darle a donde pagarla--: cae a simulado, que es el
-// modo que no mueve dinero.
+// aca tambien: con `cobroReal` el turno queda en modo REAL, aunque su imagen no sea usable. En ese caso NO hay QR (ni el del comercio ni el de
+// demostracion: prohibicion 3, los dos modos nunca se mezclan) y `Procesar respuesta` pasa el pago a una persona (23/12/2026).
 //
 // `cobro` es otra cosa y sale en los DOS modos: es el estado de ESTE telefono
 // --si hay un QR esperando su comprobante, por cuanto, y de que pedido--. Lo
@@ -232,13 +247,17 @@ const venta = r.venta ?? {};
 const cr = (r.cobroReal && typeof r.cobroReal === 'object') ? r.cobroReal : null;
 const cb = (r.cobro && typeof r.cobro === 'object') ? r.cobro : {};
 const qrUrlDelPanel = typeof (cb.qr || {}).url === 'string' ? cb.qr.url.trim() : '';
-const cobroRealUsable = cr !== null && /^https:\/\//.test(qrUrlDelPanel);
+// LISTA BLANCA DE LA IMAGEN DEL QR REAL (revision de seguridad, 22/12/2026): solo la Function `imagenDeCobro` de la consola (`ingesta.ts`, `urlDelQr`), sin puerto y con la ficha de 32 hexadecimales.
+// Cualquier otra direccion no es un cobro real usable: el QR no se envia ni se descarga. La misma expresion esta en `cobros/panel-de-cobro-y-comprobante.js` (una prueba exige que sean identicas).
+const QR_DEL_SERVIDOR = /^https:\/\/[a-z0-9-]+\.cloudfunctions\.net\/imagenDeCobro\?f=[0-9a-f]{32}$/;
+const cobroRealUsable = cr !== null && QR_DEL_SERVIDOR.test(qrUrlDelPanel);
 const cs = (r.cobroSimulado && typeof r.cobroSimulado === 'object') ? r.cobroSimulado : {};
 
-const elCobro = cobroRealUsable
+const cobroQrUsable = cobroRealUsable ? qrUrlDelPanel : '';
+const elCobro = cr !== null
   ? {
       cobroRealActivo: 'si',
-      cobroQrUrl: qrUrlDelPanel,
+      cobroQrUrl: cobroQrUsable,
       cobroNombreCuenta: String(cr.nombreCuenta || '').trim().slice(0, 120),
       cobroBanco: String(cr.banco || '').trim().slice(0, 80),
       // LOS ROTULOS DE SIMULADO SE APAGAN. No se dejan «por las dudas»: si
@@ -248,7 +267,7 @@ const elCobro = cobroRealUsable
       captionQr: '',
       textoPagoSimulado: '',
       qrMediaId: '',
-      qrUrl: qrUrlDelPanel,
+      qrUrl: cobroQrUsable,
     }
   : {
       cobroRealActivo: '',
