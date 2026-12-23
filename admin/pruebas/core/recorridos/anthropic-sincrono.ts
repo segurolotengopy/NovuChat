@@ -24,7 +24,8 @@ process.stdin.on('end', async () => {
   process.stdout.write(JSON.stringify(salida));
 });`;
 
-export interface RespuestaDelModelo { texto: string; entrada: number; salida: number }
+/** `crudo`: la respuesta entera de la API, solo cuando trae una herramienta (la venta digital pide la salida así y la lee el propio flujo). */
+export interface RespuestaDelModelo { texto: string; entrada: number; salida: number; crudo?: J }
 export type LlamarAlModelo = (cuerpo: J) => RespuestaDelModelo;
 
 /** Devuelve la función que llama a la API con esa clave. Sin clave, falla de entrada. Un error de la API se LANZA (en el flujo actúa el `onError` del nodo). */
@@ -42,6 +43,7 @@ export function llamadorDeAnthropic(clave: string, lanzar: typeof spawnSync = sp
     if (j['error']) return fallo(String((j['error'] as J)['message'] ?? 'error sin mensaje'));
     const texto = ((j['content'] ?? []) as J[]).filter((b) => b['type'] === 'text').map((b) => String(b['text'])).join('');
     const uso = (j['usage'] ?? {}) as J;
-    return { texto, entrada: Number(uso['input_tokens'] ?? 0), salida: Number(uso['output_tokens'] ?? 0) };
+    const conHerramienta = ((j['content'] ?? []) as J[]).some((b) => b['type'] === 'tool_use');
+    return { texto, entrada: Number(uso['input_tokens'] ?? 0), salida: Number(uso['output_tokens'] ?? 0), ...(conHerramienta ? { crudo: j } : {}) };
   };
 }

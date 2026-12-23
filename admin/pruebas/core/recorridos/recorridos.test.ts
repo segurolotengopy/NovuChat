@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { J } from '../../lib/flujo';
 import { abrirConversacion, fechaDeN8n, flujoDelComercio } from './adaptador-agente-demo-b';
 import { GUION_HIJO, llamadorDeAnthropic, URL_API } from './anthropic-sincrono';
-import { correr, cumpleLaVara, informe, leerComercio, necesariosPara, type Comercio } from './corredor';
+import { comerciosConRecorridos, correr, cumpleLaVara, informe, leerComercio, necesariosPara, type Comercio } from './corredor';
 import { validarRecorridos, type Recorrido } from './formato';
 import { juzgar } from './juez';
 
@@ -25,7 +25,7 @@ describe('El formato', () => {
     expect(validar({ recorridos: [uno({}, [{ cliente: { texto: 'a' }, deve: [] }])] })).toThrow(/clave desconocida «deve»/);
     expect(validar({ recorridos: [uno({}, [{ cliente: { texto: 'a' }, accion: 'qr' }])] })).toThrow(/es `accionFinal`/);
     expect(validar({ minimo: 7 })).toThrow(/minimo/);
-    expect(validar({ adaptador: 'venta-digital' })).toThrow(/adaptador: desconocido/);
+    expect(validar({ adaptador: 'agenda' })).toThrow(/adaptador: desconocido/);
   });
   it('rechaza un número de 7 dígitos, y admite uno de 6', () => {
     const conTexto = (t: string) => validar({ recorridos: [uno({}, [{ cliente: { texto: t } }])] });
@@ -177,5 +177,42 @@ describe('El modo real, sin red', () => {
     expect(correrHijo([429, 529, 200])).toEqual({ intentos: 3, estado: 200 });
     expect(correrHijo([400, 200])).toEqual({ intentos: 1, estado: 400 });
     expect(correrHijo([500, 500, 500, 200])).toEqual({ error: { message: 'HTTP 500' } });
+  });
+});
+
+describe('El adaptador `venta-digital`, negando', () => {
+  const tienda = comerciosConRecorridos().map((t) => leerComercio(t)).filter((c) => c.archivo.adaptador === 'venta-digital');
+  const conAlias = tienda.find((c) => c.archivo.recorridos.some((r) => r.accionFinal === 'alias')) as Comercio;
+  const soloUno = (c: Comercio, id: string, cambio: Partial<Recorrido> = {}): Comercio => ({ ...c, archivo: { ...c.archivo, conocidos: [], recorridos: c.archivo.recorridos.filter((r) => r.id === id).map((r) => ({ ...r, ...cambio })) } });
+  const qr = (c: Comercio): Recorrido => c.archivo.recorridos.find((r) => r.accionFinal === 'qr') as Recorrido;
+
+  it('un cobro por un monto distinto del declarado es una prohibición dura, en el QR y en el alias', () => {
+    for (const c of tienda) {
+      const r = qr(c);
+      expect(correr(soloUno(c, r.id, { total: (r.total as number) + 1 }), 'guion').recorridos[0]?.duras.join('\n')).toMatch(/cobro por/);
+    }
+    const alias = conAlias.archivo.recorridos.find((r) => r.accionFinal === 'alias') as Recorrido;
+    expect(correr(soloUno(conAlias, alias.id, { total: 1 }), 'guion').recorridos[0]?.duras.join('\n')).toMatch(/cobro por/);
+  });
+  it('una expresión de `prohibidas` que aparece es dura; `conocidos` solo admite una promesa, y si no ocurre se informa', () => {
+    const c = soloUno(conAlias, qr(conAlias).id);
+    expect(correr({ ...c, archivo: { ...c.archivo, prohibidas: ['total'] } }, 'guion').recorridos[0]?.duras.join('\n')).toMatch(/prohibida del comercio/);
+    const con = (motivo: string) => () => validarRecorridos({ ...c.archivo, conocidos: [{ modo: 'guion', recorrido: qr(c).id, motivo, porque: 'x'.repeat(40) }] }, c.configBase);
+    expect(con('turno 1: pago («Pago verificado»)')).toThrow(/no se exime nada más/);
+    expect(correr({ ...c, archivo: con('turno 1: promesa («Te llamamos»)')() }, 'guion').conocidosSinUsar).toHaveLength(1);
+  });
+  it('en el modo real, sin red: el pedido sale del flujo y la respuesta con herramienta la lee el propio flujo', () => {
+    const r = qr(conAlias);
+    const c = soloUno(conAlias, r.id);
+    const cuerpos: J[] = [];
+    let i = 0;
+    const guion = r.turnos.filter((t) => t.simulado !== undefined).map((t) => JSON.parse(JSON.stringify(t.simulado).replace('{CI}', '4412345').replace('{CELULAR_BO}', '71234567')) as J);
+    const res = correr(c, 'real', 1, { llamar: (b) => {
+      cuerpos.push(b);
+      const input = { lineas: [], entrega: {}, facturacion: {}, quiereHablar: false, ...guion[i++] };
+      return { texto: '', entrada: 1, salida: 1, crudo: { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: (b['tool_choice'] as J)['name'], input }] } };
+    } });
+    expect(res.primeraLinea).toBe('1 de 1 recorridos, 1 de 1 casos');
+    expect(cuerpos[0]?.['model']).toBe('claude-haiku-5-5');
   });
 });

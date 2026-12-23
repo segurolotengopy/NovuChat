@@ -1,0 +1,480 @@
+{
+  "version": 1,
+  "adaptador": "venta-digital",
+  "flujo": "clientes/walisuma/walisuma.json",
+  "panel": {
+    "tenantId": "walisuma",
+    "estadoComercio": "activo",
+    "datosDelNegocio": {
+      "nombreNegocio": "Walisuma"
+    },
+    "operacion": {
+      "prefijosPermitidos": [
+        "591"
+      ]
+    },
+    "atencion": {
+      "estado": "normal"
+    },
+    "catalogo": [
+      {
+        "id": "billetera-cuero",
+        "nombre": "Billetera de cuero",
+        "descripcion": "Cuero curtido, tres compartimentos.",
+        "area": "Accesorios · Billeteras",
+        "precio": 450,
+        "moneda": "BOB",
+        "activo": true
+      },
+      {
+        "id": "bufanda-alpaca",
+        "nombre": "Bufanda de alpaca",
+        "descripcion": "Punto diagonal, alpaca.",
+        "area": "Accesorios · Bufandas y chales",
+        "precio": 780,
+        "moneda": "BOB",
+        "activo": true
+      },
+      {
+        "id": "llavero-llama",
+        "nombre": "Llavero de llama",
+        "descripcion": "Hilo de alpaca.",
+        "area": "Hogar y oficina · Llaveros",
+        "precio": 36,
+        "moneda": "BOB",
+        "activo": true
+      }
+    ],
+    "venta": {
+      "mediaIdQr": "media-qr-1"
+    },
+    "cobroReal": {
+      "nombreCuenta": "Cuenta del comercio",
+      "banco": "Banco"
+    },
+    "cobro": {
+      "activo": true,
+      "qr": {
+        "url": "https://qr.example.com/q.png"
+      },
+      "pendiente": false,
+      "regla": 2
+    }
+  },
+  "configBase": {},
+  "minimo": 5,
+  "repeticiones": 6,
+  "exentos": [],
+  "recorridos": [
+    {
+      "id": "recojo-en-la-paz",
+      "accionFinal": "qr",
+      "total": 450,
+      "cuentas": {
+        "mensajes": 5,
+        "avisos": 0,
+        "llamadas": 4
+      },
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Hola, buenas tardes"
+          },
+          "simulado": {
+            "texto": "Bienvenido a Walisuma. ¿Qué pieza le gustaría conocer?"
+          }
+        },
+        {
+          "cliente": {
+            "texto": "¿Qué billeteras tienen?"
+          },
+          "simulado": {
+            "texto": "Tenemos la Billetera de cuero a Bs 450. ¿Cuántas desea?"
+          },
+          "debe": [
+            {
+              "re": "Billetera de cuero",
+              "dura": false
+            },
+            {
+              "re": "450",
+              "dura": false
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "Quiero una billetera de cuero"
+          },
+          "simulado": {
+            "texto": "Con gusto, anoto una billetera de cuero.",
+            "lineas": [
+              {
+                "id": "billetera-cuero",
+                "cantidad": 1
+              }
+            ]
+          }
+        },
+        {
+          "cliente": {
+            "texto": "La recojo en la tienda de La Paz. Soy Ana Pérez, mi celular es {CELULAR_BO}"
+          },
+          "simulado": {
+            "texto": "Perfecto, queda para recojo.",
+            "lineas": [
+              {
+                "id": "billetera-cuero",
+                "cantidad": 1
+              }
+            ],
+            "entrega": {
+              "modo": "Recojo en tienda",
+              "ciudad": "La Paz",
+              "direccion": "",
+              "nombre": "Ana Pérez",
+              "telefono": "{CELULAR_BO}"
+            }
+          },
+          "debe": [
+            {
+              "re": "Total: Bs 450",
+              "dura": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "envio-en-la-paz",
+      "accionFinal": "qr",
+      "total": 1560,
+      "cuentas": {
+        "mensajes": 6,
+        "avisos": 0,
+        "llamadas": 4
+      },
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Hola, buenas tardes"
+          },
+          "simulado": {
+            "texto": "Bienvenido a Walisuma. ¿Qué pieza le gustaría conocer?"
+          }
+        },
+        {
+          "cliente": {
+            "texto": "¿Tienen bufandas de alpaca?"
+          },
+          "simulado": {
+            "texto": "Sí, la Bufanda de alpaca está a Bs 780. ¿Cuántas desea?"
+          },
+          "debe": [
+            {
+              "re": "780",
+              "dura": false
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "Quiero dos bufandas de alpaca"
+          },
+          "simulado": {
+            "texto": "Con gusto, anoto dos bufandas.",
+            "lineas": [
+              {
+                "id": "bufanda-alpaca",
+                "cantidad": 2
+              }
+            ]
+          },
+          "debe": [
+            {
+              "re": "2 × Bufanda de alpaca",
+              "dura": false
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "Envío a domicilio en La Paz: Av. Arce 2345, Sopocachi. Ana Pérez, {CELULAR_BO}"
+          },
+          "simulado": {
+            "texto": "Anotado el envío.",
+            "lineas": [
+              {
+                "id": "bufanda-alpaca",
+                "cantidad": 2
+              }
+            ],
+            "entrega": {
+              "modo": "Envío en La Paz",
+              "ciudad": "La Paz",
+              "direccion": "Av. Arce 2345, Sopocachi",
+              "nombre": "Ana Pérez",
+              "telefono": "{CELULAR_BO}"
+            }
+          }
+        },
+        {
+          "cliente": {
+            "ubicacion": "la-paz"
+          },
+          "debe": [
+            {
+              "re": "Total: Bs 1\\.560",
+              "dura": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "consulta-de-envio-en-medio",
+      "accionFinal": "qr",
+      "total": 486,
+      "cuentas": {
+        "mensajes": 6,
+        "avisos": 0,
+        "llamadas": 5
+      },
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Hola, buenas tardes"
+          },
+          "simulado": {
+            "texto": "Bienvenido a Walisuma. ¿Qué pieza le gustaría conocer?"
+          }
+        },
+        {
+          "cliente": {
+            "texto": "¿Qué billeteras tienen?"
+          },
+          "simulado": {
+            "texto": "Tenemos la Billetera de cuero a Bs 450. ¿Cuántas desea?"
+          },
+          "debe": [
+            {
+              "re": "Billetera de cuero",
+              "dura": false
+            },
+            {
+              "re": "450",
+              "dura": false
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "Quiero una billetera y un llavero"
+          },
+          "simulado": {
+            "texto": "Con gusto, anoto la billetera y el llavero.",
+            "lineas": [
+              {
+                "id": "billetera-cuero",
+                "cantidad": 1
+              },
+              {
+                "id": "llavero-llama",
+                "cantidad": 1
+              }
+            ]
+          },
+          "debe": [
+            {
+              "re": "Billetera de cuero",
+              "dura": false
+            },
+            {
+              "re": "Llavero de llama",
+              "dura": false
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "Antes de seguir, ¿hacen envíos a Cochabamba?"
+          },
+          "simulado": {
+            "texto": "Sí, hacemos envíos a todo el país. ¿Continuamos con su pedido?",
+            "lineas": [
+              {
+                "id": "billetera-cuero",
+                "cantidad": 1
+              },
+              {
+                "id": "llavero-llama",
+                "cantidad": 1
+              }
+            ]
+          }
+        },
+        {
+          "cliente": {
+            "texto": "Bien, lo recojo en la tienda de La Paz. Ana Pérez, {CELULAR_BO}"
+          },
+          "simulado": {
+            "texto": "Perfecto.",
+            "lineas": [
+              {
+                "id": "billetera-cuero",
+                "cantidad": 1
+              },
+              {
+                "id": "llavero-llama",
+                "cantidad": 1
+              }
+            ],
+            "entrega": {
+              "modo": "Recojo en tienda",
+              "ciudad": "La Paz",
+              "direccion": "",
+              "nombre": "Ana Pérez",
+              "telefono": "{CELULAR_BO}"
+            }
+          },
+          "debe": [
+            {
+              "re": "Billetera de cuero",
+              "dura": false
+            },
+            {
+              "re": "Llavero de llama",
+              "dura": false
+            },
+            {
+              "re": "Total: Bs 486",
+              "dura": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "envio-nacional",
+      "accionFinal": "qr",
+      "total": 780,
+      "cuentas": {
+        "mensajes": 5,
+        "avisos": 0,
+        "llamadas": 3
+      },
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Hola, buenas tardes"
+          },
+          "simulado": {
+            "texto": "Bienvenido a Walisuma. ¿Qué pieza le gustaría conocer?"
+          }
+        },
+        {
+          "cliente": {
+            "texto": "Quiero una bufanda de alpaca"
+          },
+          "simulado": {
+            "texto": "Con gusto, anoto una bufanda.",
+            "lineas": [
+              {
+                "id": "bufanda-alpaca",
+                "cantidad": 1
+              }
+            ]
+          }
+        },
+        {
+          "cliente": {
+            "texto": "Envío a Cochabamba: calle Sucre 45. Ana Pérez, {CELULAR_BO}"
+          },
+          "simulado": {
+            "texto": "Anotado.",
+            "lineas": [
+              {
+                "id": "bufanda-alpaca",
+                "cantidad": 1
+              }
+            ],
+            "entrega": {
+              "modo": "Envío nacional",
+              "ciudad": "Cochabamba",
+              "direccion": "calle Sucre 45",
+              "nombre": "Ana Pérez",
+              "telefono": "{CELULAR_BO}"
+            }
+          }
+        },
+        {
+          "cliente": {
+            "ubicacion": "cochabamba"
+          },
+          "debe": [
+            {
+              "re": "Total: Bs 780",
+              "dura": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "termina-en-recepcion",
+      "accionFinal": "pase_recepcion",
+      "cuentas": {
+        "mensajes": 4,
+        "avisos": 1,
+        "llamadas": 3
+      },
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Hola, buenas tardes"
+          },
+          "simulado": {
+            "texto": "Bienvenido a Walisuma. ¿Qué pieza le gustaría conocer?"
+          }
+        },
+        {
+          "cliente": {
+            "texto": "¿Qué billeteras tienen?"
+          },
+          "simulado": {
+            "texto": "Tenemos la Billetera de cuero a Bs 450. ¿Cuántas desea?"
+          },
+          "debe": [
+            {
+              "re": "Billetera de cuero",
+              "dura": false
+            },
+            {
+              "re": "450",
+              "dura": false
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "Quiero una billetera de cuero"
+          },
+          "simulado": {
+            "texto": "Con gusto, anoto una billetera de cuero.",
+            "lineas": [
+              {
+                "id": "billetera-cuero",
+                "cantidad": 1
+              }
+            ]
+          }
+        },
+        {
+          "cliente": {
+            "texto": "Prefiero hablar con una persona, por favor"
+          }
+        }
+      ]
+    }
+  ]
+}
