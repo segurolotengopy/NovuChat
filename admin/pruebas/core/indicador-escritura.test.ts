@@ -363,3 +363,50 @@ describe('indicador de escritura: el ensamblador lo agrega a los demos que lo pi
     expect(JSON.stringify(alterado, null, 2) + '\n').toBe(e.texto);
   });
 });
+
+describe('indicador de escritura: por el relé B9 (opción `canal: rele`)', () => {
+  const CRED = { tipo: 'httpHeaderAuth' as const, nombre: 'AAB1 envío · prueba' };
+  const OPC = { canal: 'rele' as const, cliente: 'comercio-prueba', credencial: CRED };
+  const enElRele = (): Flujo => {
+    const f = copia(BERMEJO);
+    quitarIndicador(f);
+    const enviar = nodo(f, 'Enviar a WhatsApp');
+    enviar.parameters.url = '=REEMPLAZAR_URL_INTERNA_DEL_RELE/v1/envio/mensajes/{{ $json.phoneNumberId }}';
+    enviar.credentials = { httpHeaderAuth: { id: '', name: CRED.nombre } };
+    return injertarIndicador(f, { canal: 'rele', cliente: OPC.cliente, ancla: { nodo: '¿Conversar con el modelo?' } });
+  };
+  it('mismo cuerpo y mismo tiempo; cambia la URL, la credencial y suma la Idempotency-Key; sin la opción no cambia nada', () => {
+    const [, graph] = nodosDelIndicador({ credencial: CRED });
+    const [, rele] = nodosDelIndicador(OPC);
+    expect(rele.parameters.url).toContain('REEMPLAZAR_URL_INTERNA_DEL_RELE/v1/envio/mensajes/');
+    expect(rele.parameters.url).not.toContain('graph.facebook.com');
+    expect(rele.parameters.jsonBody).toBe(graph.parameters.jsonBody);
+    expect(rele.parameters.options).toEqual({ timeout: TIMEOUT_INDICADOR_MS });
+    expect(rele.parameters.headerParameters.parameters.map((p: Nodo) => p.name)).toEqual(['Idempotency-Key']);
+    expect(rele.parameters.headerParameters.parameters[0].value).toContain("'comercio-prueba-'");
+    expect(rele.onError).toBe('continueRegularOutput');
+    expect(nodosDelIndicador({ credencial: CRED, canal: 'graph' })[1]).toEqual(graph);
+    expect(esNodoIndicador(rele)).toBe(true);
+  });
+  it('injertado toma la credencial de «Enviar a WhatsApp» y ninguna guardia lo objeta', () => {
+    const f = enElRele();
+    expect(nodo(f, NODO_INDICADOR).credentials).toEqual({ httpHeaderAuth: { id: '', name: CRED.nombre } });
+    expect(hallazgosDelIndicador(f)).toEqual([]);
+  });
+  it('NEGADO: sin Idempotency-Key, con otra credencial o con la de ingesta, la guardia falla', () => {
+    const sin = enElRele();
+    delete nodo(sin, NODO_INDICADOR).parameters.headerParameters;
+    expect(hallazgosDelIndicador(sin).length).toBeGreaterThan(0);
+    const otra = enElRele();
+    nodo(otra, NODO_INDICADOR).credentials = { httpHeaderAuth: { id: '', name: 'AAB1 envío · otro' } };
+    expect(hallazgosDelIndicador(otra).join('\n')).toContain('por el relé');
+    const ingesta = enElRele();
+    nodo(ingesta, NODO_INDICADOR).credentials = structuredClone(nodo(ingesta, ANCLA_REPORTE).credentials);
+    expect(hallazgosDelIndicador(ingesta).join('\n')).toContain('usa la credencial de ingesta');
+  });
+  it('sin envío por el relé no se arma', () => {
+    const f = copia(BERMEJO);
+    quitarIndicador(f);
+    expect(() => injertarIndicador(f, { canal: 'rele', cliente: 'x', ancla: { nodo: '¿Conversar con el modelo?' } })).toThrow(/relé/);
+  });
+});

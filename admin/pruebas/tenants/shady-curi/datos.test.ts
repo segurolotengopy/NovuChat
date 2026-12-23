@@ -129,8 +129,12 @@ describe('shady-curi · datos del tenant', () => {
     expect(norm('Shady Curi confirma la visita directamente con usted; puede escribirle aquí.')).not.toMatch(PROHIBIDAS);
   });
   it('marcadores del armado, plantilla sin aprobar y mapa del miniCRM válido', () => {
-    for (const c of ['phoneNumberIdEsperado', 'numeroRecepcion', 'telefonosDePrueba', 'planillaProspectosId', 'fichasPdf', 'anfitrionesDeFichas']) expect(ARMADO.configBase[c], c).toBe(`REEMPLAZAR_${c.toUpperCase()}_SHADY_CURI`);
+    for (const c of ['phoneNumberIdEsperado', 'numeroRecepcion', 'telefonosDePrueba', 'planillaProspectosId', 'anfitrionesDeFichas']) expect(ARMADO.configBase[c], c).toBe(`REEMPLAZAR_${c.toUpperCase()}_SHADY_CURI`);
     expect(ARMADO.configBase['plantillaAvisoRecepcionEstado']).toBe('PENDING');
+    // Envío por el relé: la ficha sale por id de medio de Meta; un marcador por ítem mientras no se suban.
+    const fichas = JSON.parse(ARMADO.configBase['fichasPdf']!) as Record<string, string>;
+    const ids = (DATOS['catalogo'] as { id: string }[]).map((p) => p.id);
+    expect(fichas).toEqual(Object.fromEntries(ids.map((id) => [id, `REEMPLAZAR_IDMEDIO_FICHA_${id}_SHADY_CURI`])));
     expect((DATOS['marcaParaNegacion'] as { marca: string }).marca).toMatch(/^[a-z0-9]{2,40}$/);
     expect((DATOS['botonDerivacion'] as { texto: string }).texto.length).toBeLessThanOrEqual(20);
     // Quien atiende: sin su nombre no se bloquea la suplantación.

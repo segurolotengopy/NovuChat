@@ -3,11 +3,14 @@
   "nombreFlujoPrueba": "NovuChat — Centurion, demo inmobiliaria (shady-curi, prueba)",
   "credenciales": {
     "ingesta": "REEMPLAZAR_CREDENCIAL_INGESTA",
-    "graph": "REEMPLAZAR_CREDENCIAL_GRAPH",
-    "graphPrueba": "REEMPLAZAR_CREDENCIAL_GRAPH_PRUEBA",
+    "rele": "AAB1 envío · cliente13",
     "entradaPrueba": "REEMPLAZAR_CREDENCIAL_ENTRADA_PRUEBA",
     "gemini": "REEMPLAZAR_CREDENCIAL_GEMINI",
     "geminiPrueba": "REEMPLAZAR_CREDENCIAL_GEMINI_PRUEBA"
+  },
+  "envio": {
+    "canal": "rele",
+    "cliente": "shady-curi"
   },
   "receptor": {
     "ruta": "REEMPLAZAR_RUTA_RECEPTOR_SHADY_CURI",
@@ -28,7 +31,7 @@
     "plantillaAvisoRecepcionIdioma": "es",
     "planillaProspectosId": "REEMPLAZAR_PLANILLAPROSPECTOSID_SHADY_CURI",
     "planillaProspectosHoja": "Leads_CRM",
-    "fichasPdf": "REEMPLAZAR_FICHASPDF_SHADY_CURI",
+    "fichasPdf": "{\"128972\":\"REEMPLAZAR_IDMEDIO_FICHA_128972_SHADY_CURI\",\"127784\":\"REEMPLAZAR_IDMEDIO_FICHA_127784_SHADY_CURI\",\"133008\":\"REEMPLAZAR_IDMEDIO_FICHA_133008_SHADY_CURI\",\"126667\":\"REEMPLAZAR_IDMEDIO_FICHA_126667_SHADY_CURI\",\"119618\":\"REEMPLAZAR_IDMEDIO_FICHA_119618_SHADY_CURI\",\"129826\":\"REEMPLAZAR_IDMEDIO_FICHA_129826_SHADY_CURI\",\"130904\":\"REEMPLAZAR_IDMEDIO_FICHA_130904_SHADY_CURI\",\"117635\":\"REEMPLAZAR_IDMEDIO_FICHA_117635_SHADY_CURI\",\"131603\":\"REEMPLAZAR_IDMEDIO_FICHA_131603_SHADY_CURI\"}",
     "anfitrionesDeFichas": "REEMPLAZAR_ANFITRIONESDEFICHAS_SHADY_CURI"
   },
   "crm": {

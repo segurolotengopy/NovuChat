@@ -146,6 +146,32 @@ describe('armado', () => {
 
 function vmCompila(c: string): void { vm.compileFunction(c, ['$input', '$']); }
 
+// ----------------------------------------------------------------- el canal de envío sale de los datos del tenant
+describe('canal de envío', () => {
+  const armar = (datos: J, archivo: string): string[] => {
+    writeFileSync(join(TMP, archivo), JSON.stringify(datos));
+    const carpeta = join(TMP, archivo.replace('.json', ''));
+    mkdirSync(carpeta);
+    copyFileSync(join(AQUI, 'consulta-plantilla/flujo.plantilla.json'), join(carpeta, 'flujo.plantilla.json'));
+    crearArmadorDeConsulta({ ...MANIFIESTO, carpeta }).construir({ ...opciones, datos: join(TMP, archivo) });
+    return ['comercio-prueba.json', 'comercio-prueba.prueba.json'].map((a) => readFileSync(join(carpeta, a), 'utf8'));
+  };
+  it('SIN «envio» el flujo sigue saliendo por Graph, byte a byte igual que con «graph» declarado', () => {
+    for (const f of [PRODUCCION, PRUEBA]) {
+      const t = JSON.stringify(f);
+      expect(t).toContain('https://graph.facebook.com/');
+      expect(t).not.toMatch(/\/v1\/envio\/|"Idempotency-Key"|AAB1 envío ·|cqTurno/);
+    }
+    expect(armar({ ...DATOS, envio: { canal: 'graph' } }, 'graph.json')).toEqual(['comercio-prueba.json', 'comercio-prueba.prueba.json'].map((a) => readFileSync(join(CARPETA, a), 'utf8')));
+  });
+  it('con «rele» arma sin credencial de Graph; un canal desconocido o una credencial que no es del relé no arman', () => {
+    const rele = { ...DATOS, envio: { canal: 'rele', cliente: 'comercio-prueba' }, credenciales: { ...(DATOS['credenciales'] as J), graph: undefined, graphPrueba: undefined, rele: 'AAB1 envío · prueba' } };
+    for (const t of armar(rele, 'rele.json')) expect(t).not.toMatch(/graph\.facebook\.com|lookaside\.fbsbx\.com\/'\) && /);
+    expect(() => armar({ ...DATOS, envio: { canal: 'otro' } }, 'canal.json')).toThrow(/envio\.canal/);
+    expect(() => armar({ ...rele, credenciales: { ...rele.credenciales, rele: 'Graph de prueba' } }, 'cred.json')).toThrow(/marcador/);
+  });
+});
+
 // ----------------------------------------------------------------- el flujo armado, corriendo
 interface Opc { modelo?: J | 'cae' | null; envio?: 'error'; aviso?: 'error'; base?: J; dobles?: Record<string, (ll: LlamadaDoble) => J> }
 const salida = (texto: string, extra: J = {}): J => ({

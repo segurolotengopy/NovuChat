@@ -35,7 +35,7 @@ Estados: **armado** (está en el flujo y lo cubre una prueba con modelo simulado
 | §3 p.1 | Pregunta guiada si es ambiguo | por el modelo; armado que con dos candidatas no salga ficha |
 | §3 p.1 | Saludo con «Buenas tardes» según el ejemplo | armado con «Hola»; el saludo según la hora no está construido |
 | §3 p.2 | Resumen de 3 a 5 datos | armado |
-| §3 p.2 | Ficha PDF con la marca `[ENVIAR_FICHA_PDF]` | armado (la marca nunca llega al cliente); **pendiente** el hospedaje de los 9 PDF |
+| §3 p.2 | Ficha PDF con la marca `[ENVIAR_FICHA_PDF]` | armado (la marca nunca llega al cliente); **pendiente** subir los 9 PDF como medio (por el relé la ficha sale solo por id) |
 | §3 p.2 | Pregunta abierta tras la ficha | armado |
 | §3 p.2 | Precio «A consultar» (128972) | armado |
 | §3 p.3 | Dudas solo con la base; conversación consultiva | por el modelo |
@@ -60,7 +60,7 @@ Estados: **armado** (está en el flujo y lo cubre una prueba con modelo simulado
 | §7 | Propiedad fuera del catálogo: 3 datos y derivar | armado (motivo de aviso `otra_busqueda`); pedir los 3 datos, por el modelo |
 | §7 | Visita «hoy» sin prometer hora | armado; «le confirmará a la brevedad» sustituido |
 | §8 | Guion de la demo | armado y probado con modelo simulado: 3 mensajes y 1 aviso; el cierre «En breve…» sustituido |
-| §9 | Cargar los 9 PDF | pendiente (hospedaje) |
+| §9 | Cargar los 9 PDF | pendiente (subirlos como medio por el relé; el id caduca a los 30 días) |
 | §9 | Etiquetas y etapas en el miniCRM | pendiente (planilla y credencial) |
 | §9 | Número de alertas | decidido: el de Shady, por marcador; plantilla de aviso sin aprobar |
 | §9 | (Opcional) regla general de tipo de cambio | pendiente de Shady |
@@ -76,6 +76,15 @@ Estados: **armado** (está en el flujo y lo cubre una prueba con modelo simulado
 - Quien insiste con la misma visita ya registrada no recibe botón en ese turno; un texto pegado como «av.arce» en día u horario se descarta como dominio.
 - Revisión (23/12/2026): seguridad APTO con observaciones; código APTO con límites en la segunda ronda (`cf2191172`). El ajuste posterior a esa ronda está cubierto por pruebas y no tuvo tercera pasada de revisor.
 - El filtro común normaliza el texto: «m²» sale como «m2».
+- Las fichas PDF se suben como medio y salen por su id. **Los id de medio de Meta caducan a los 30 días**: renovarlos es un pendiente operativo, hoy sin automatismo: hace falta un flujo aparte que las suba de a una por el relé y las renueve cada 25 días (dueño: sesión del cliente Shady Curi; antes de la prueba con Shady). Qué pasa con un id caducado depende del código que devuelva Meta: **pendiente de confirmar**. Si es uno de los conocidos sale el texto de respaldo; si no, el envío queda incierto, sin respaldo.
+- Envío por el relé: un resultado incierto o agotado termina la ejecución en error (decisión I4 del 03/11/2026). En ese turno no corren «Registrar turno», la fila del miniCRM ni el guardado del medio, y el aviso a recepción puede repetirse en el turno siguiente. Es un **límite aceptado por Andres el 23/12/2026 para la demo; dueño: sesión del cliente Shady Curi; a corregir después de la prueba con Shady**.
+- **Punto obligatorio del ensayo:** enviar una foto real. El relé exige `?telefono=` en los GET de medios (sin él responde WM-3032); falta probar del lado de Meta que acepte ese filtro para un medio **recibido**.
+- **Punto del ensayo:** enviar un documento con un id de medio inventado, para conocer el código que devuelve Meta ante un id vencido o inexistente (no está confirmado; `core/rele/codigos.js` no se toca).
+- La variante de prueba usa la misma credencial del relé que producción y gasta su cupo.
+- El indicador de escritura consume cupo de mensajes del relé (60 por minuto y 1.000 por día).
+- Un 429 por concurrencia espera de 61 a 64 s; junto a un modelo lento puede pasar el `executionTimeout` de 120 s: en ese caso el cliente queda sin respuesta y no se registran el turno ni la fila del miniCRM.
+- La lectura general de medios no tiene cupo por teléfono y comparte las 500 descargas diarias del relé.
+- Envío por el relé: el guardado de medios tiene cupo (10 medios por teléfono y 30 por flujo al día) y el relé admite 500 descargas diarias por WABA, que comparten la lectura del medio para Gemini y el guardado.
 - **A confirmar con Shady Curi:** el piso 22B y la zona (Calacoto / Zona Sur) de Green Tower (119618) y la zona Aranjuez de la casa Sequoia de calle Cedros (117635). La ficha PDF no los confirma; desde el 23/12 no están ni en `alias` ni en `zonas` y esas dos propiedades se reconocen por su nombre. «Calacoto» ofrece 133008 y 131603; «Aranjuez», 127784 y 130904. Confirmados, se vuelven a cargar como dato.
 - Sin plantilla aprobada y con la ventana de Shady cerrada, no sale aviso: el cliente recibe el botón y nunca se le dice que se avisó.
 - Un aviso por conversación, y uno más como máximo si cambia la propiedad o la disponibilidad.
@@ -99,4 +108,4 @@ Estados: **armado** (está en el flujo y lo cubre una prueba con modelo simulado
 
 ## Mensajes
 
-Flujo nuevo (67 nodos en producción y 62 en prueba; tope 67). Recorrido de la guía §8: 3 mensajes al cliente (ficha con resumen, respuesta, cierre con botón) y 1 aviso a Shady, **4 mensajes: 0,0452 USD por conversación**. Cada turno del cliente produce como máximo un mensaje; el aviso es como máximo 2 por conversación. Si Meta rechaza el PDF sale además el respaldo en texto. El miniCRM, el guardado de medios y el indicador de escritura no envían mensajes al cliente (salvo el aviso de falla del guardado, si la bandera está encendida).
+Flujo nuevo (70 nodos en producción y 65 en prueba; tope 70). Envía por el relé del receptor (decisión de Andres, 23/12/2026): respecto del envío por Graph, **0 mensajes agregados o quitados por conversación**. Recorrido de la guía §8: 3 mensajes al cliente (ficha con resumen, respuesta, cierre con botón) y 1 aviso a Shady, **4 mensajes: 0,0452 USD por conversación**. Cada turno del cliente produce como máximo un mensaje; el aviso es como máximo 2 por conversación, salvo tras un envío incierto o agotado, que puede repetirlo (límite declarado arriba). Si Meta rechaza el PDF con un código conocido sale además el respaldo en texto; con uno desconocido el envío queda incierto. El miniCRM, el guardado de medios y el indicador de escritura no envían mensajes al cliente (salvo el aviso de falla del guardado, si la bandera está encendida).

@@ -52,7 +52,8 @@ describe('guion de la guía §8', () => {
     const doc = unico(uno);
     expect(doc['tipo']).toBe('document');
     const d = (doc['payload'] as J)['document'] as J;
-    expect(d['link']).toBe(FICHAS_DE_PRUEBA[ZAFIRO]);
+    expect(d['id']).toBe(FICHAS_DE_PRUEBA[ZAFIRO]);
+    expect(d['link']).toBeUndefined();
     expect(d['filename']).toBe(`Ficha-${ZAFIRO}.pdf`);
     for (const r of ficha(ZAFIRO)['resumen'] as string[]) expect(String(d['caption']).replace(/m2/g, 'm²')).toContain(r);
     expect(String(d['caption'])).toContain('asistente virtual con IA');

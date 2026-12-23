@@ -463,7 +463,7 @@ describe('--aplicar', () => {
     expect(existsSync(ruta)).toBe(true);
     limpia(r.salida);
   });
-  for (const [alias, quien] of [['cliente07', 'Emma'], ['cliente08', 'Evy'], ['qtaco', "Q'Taco"], ['cliente03', 'Bellido']] as const) {
+  for (const [alias, quien] of [['cliente07', 'Emma'], ['cliente08', 'Evy'], ['qtaco', "Q'Taco"], ['cliente03', 'Bellido'], ['cliente13', 'Shady Curi']] as const) {
     it(`${alias} (${quien}): seco encuentra la credencial; aplicar hace PATCH en el lugar y borra la entrega`, async () => {
       creds.push({ id: `${alias}abcd`, name: `AAB1 envío · ${alias}`, type: 'httpHeaderAuth' });
       flujos.push({ name: `Flujo ${alias}`, nodes: [{ credentials: { httpHeaderAuth: { id: `${alias}abcd`, name: 'x' } } }] });

@@ -29,7 +29,8 @@ export const BETO = '59100000022';
 export const SHADY = '59100000031'; // quien recibe los avisos
 export const AHORA = Date.UTC(2026, 9, 5, 14, 0, 0);
 export const SUSPENDIDO = 'En este momento no podemos atenderle por este medio. Gracias por escribirnos.';
-export const FICHAS_DE_PRUEBA = Object.fromEntries(CATALOGO.map((p) => [String(p['id']), `https://ejemplo.test/fichas/${String(p['id'])}.pdf`]));
+// El flujo envía por el relé: la ficha sale por id de medio de Meta (un enlace no sale).
+export const FICHAS_DE_PRUEBA = Object.fromEntries(CATALOGO.map((p) => [String(p['id']), `900000${String(p['id'])}`]));
 
 /** Lo que escribe el modelo: el JSON de salida completo, con todo apagado salvo lo que la prueba diga. */
 export const salida = (texto: string, extra: J = {}): J => ({
@@ -41,7 +42,7 @@ export interface Opciones {
   flujo?: Flujo;
   /** El JSON del modelo, un texto crudo (JSON roto) o 'cae' (el servicio responde error). */
   modelo?: J | string | 'cae';
-  /** `error`: Meta rechaza «Enviar a WhatsApp» (el respaldo sí sale). */
+  /** `error`: el relé devuelve el rechazo de Meta a «Enviar a WhatsApp» (el respaldo sí sale). */
   envio?: 'error';
   aviso?: 'error';
   /** El estado de la consola: 409 = comercio suspendido. */
@@ -75,9 +76,20 @@ export function valorMeta(msg: J, from: string, nombre = 'Cliente de Prueba'): J
 
 export function crear(o: Opciones = {}): Banco {
   const pedidos: J[] = [];
-  const enviar = (ll: LlamadaDoble): J => (o.envio === 'error' && ll.nodo === 'Enviar a WhatsApp' ? { error: { message: '(#131053) Media upload error' } } : { messaging_product: 'whatsapp', messages: [{ id: `wamid.OUT${++seq}` }] });
+  const enviar = (ll: LlamadaDoble): J => (o.envio === 'error' && ll.nodo === 'Enviar a WhatsApp' ? { error: { codigo: 'WM-3040', metaCodigo: '131053', reintentable: false } } : { messaging_product: 'whatsapp', messages: [{ id: `wamid.OUT${++seq}` }] });
+  // Como el relé: un GET de medios sin `?telefono=<phone_number_id>` responde 400. La URL vacía la resuelve cada doble (no sale ninguna llamada).
+  const conTelefono = (d: Doble): Doble => (ll) => {
+    if (ll.url !== '' && !ll.url.endsWith(`?telefono=${PID}`)) throw new Error('400 WM-3032: falta o no es válido «telefono»');
+    return typeof d === 'function' ? d(ll) : d;
+  };
+  const guardado = doblesDelGuardado().dobles;
   const dobles: Record<string, Doble> = {
-    ...doblesDelGuardado().dobles,
+    ...guardado,
+    'Pedir el medio a Meta (guardado)': conTelefono(guardado['Pedir el medio a Meta (guardado)']!),
+    'Descargar medio (guardado)': conTelefono(guardado['Descargar medio (guardado)']!),
+    'Obtener URL del medio (general)': conTelefono(() => ({ id: 'M1', mime_type: 'image/jpeg', file_size: 2048 })),
+    'Descargar medio': conTelefono(() => ({ descargado: true })),
+    'Describir imagen': () => ({ content: { parts: [{ text: '{"categoria":"foto","descripcion":"una casa"}' }] } }),
     'Verificar firma con el receptor': (ll) => ({ valido: o.firmaValida !== false, deliveryId: ll.cuerpo?.['deliveryId'] }),
     'Traer configuración': () => o.panel ?? { statusCode: 200, body: { tenantId: 'shady-curi', estadoComercio: 'activo', datosDelNegocio: { nombreNegocio: 'Shady Curi - Century 21 Grand Infinity' }, operacion: { numeroRecepcion: SHADY, prefijosPermitidos: ['591'] }, atencion: { estado: 'normal' } } },
     'Reportar mensaje (entrante)': () => (typeof o.ingesta === 'function' ? o.ingesta() : (o.ingesta ?? { ok: true })),

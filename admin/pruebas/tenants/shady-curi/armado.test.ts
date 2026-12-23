@@ -7,9 +7,14 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error módulo .mjs sin tipos
 import * as C from '../../../../Flujos/clientes/shady-curi/construir.mjs';
+import { hallazgosDelIndicador } from '../../../../Flujos/src/core/indicador/indicador-escritura.mjs';
+import { hallazgosDelEnvioRele } from '../../../../Flujos/src/core/sin-agente/envio.mjs';
+import { hallazgosDelGuardado } from '../../../../Flujos/src/core/sin-agente/guardado.mjs';
 import { entornoDelEmulador } from '../../core/entorno-del-hijo.ts';
 import type { Flujo, J } from '../../lib/flujo';
-import { ANA, BETO, CARPETA, PRODUCCION, PRUEBA, crear, salida } from './mundo';
+import { doblesDelGuardado } from '../../lib/doble-guardado';
+import type { LlamadaDoble } from '../../lib/n8n-de-mentira';
+import { ANA, BETO, CARPETA, FICHAS_DE_PRUEBA, PID, PRODUCCION, PRUEBA, SHADY, crear, entrega, salida, valorMeta } from './mundo';
 
 const clonar = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 const nodo = (f: Flujo, n: string): J => (f.nodes as unknown as J[]).find((x) => x['name'] === n) as J;
@@ -25,10 +30,10 @@ describe('armado', () => {
     expect(r.stdout).toContain('al día');
     expect(r.stdout).not.toContain('DIFIERE');
   });
-  it('las guardias pasan y el tope de nodos es 67 (producción 67, prueba 62)', () => {
+  it('las guardias pasan y el tope de nodos es 70 (producción 70, prueba 65)', () => {
     expect(guardias(PRODUCCION)).toBe('');
     expect(guardias(PRUEBA, true)).toBe('');
-    expect([PRODUCCION.nodes.length, PRUEBA.nodes.length, C.TOPE_DE_NODOS]).toEqual([67, 62, 67]);
+    expect([PRODUCCION.nodes.length, PRUEBA.nodes.length, C.TOPE_DE_NODOS]).toEqual([70, 65, 70]);
   });
   it('todavía NO es publicable: solo por marcadores, la plantilla sin aprobar y las fichas sin hospedaje', () => {
     const r = corrida('--publicable');
@@ -53,7 +58,7 @@ describe('armado', () => {
       nodos(f).push({ id: 'extra', name: 'Extra', type, typeVersion: 1, position: [0, 0], parameters: {} });
       return guardias(f);
     };
-    expect(extra('n8n-nodes-base.noOp')).toMatch(/pasa el tope de 67/);
+    expect(extra('n8n-nodes-base.noOp')).toMatch(/pasa el tope de 70/);
     expect(extra('n8n-nodes-base.whatsAppTrigger')).toMatch(/Trigger/);
     expect(extra('n8n-nodes-base.googleCalendar')).toMatch(/calendario/);
   });
@@ -69,6 +74,152 @@ describe('armado', () => {
       // El flujo de errores común se enlaza por nombre al publicar.
       expect(s['errorWorkflow']).toBe('REEMPLAZAR_ID_ERROR_WORKFLOW');
     }
+  });
+});
+
+describe('envío por el relé (ni una llamada directa a Meta)', () => {
+  const sinCodigo = (n: J): string => { const { jsCode: _js, ...p } = (n['parameters'] ?? {}) as J; return JSON.stringify(p); };
+  const claves = (n: J): string[] => ((((n['parameters'] as J)['headerParameters'] ?? {}) as J)['parameters'] as J[] | undefined ?? []).map((x) => String(x['name']));
+  const alRele = (f: Flujo): J[] => nodos(f).filter((n) => String((n['parameters'] as J)['url'] ?? '').includes('/v1/envio/'));
+  it('ningún nodo llama a Graph o a su CDN ni lleva la credencial de Graph; todo POST al relé trae Idempotency-Key', () => {
+    for (const f of [PRODUCCION, PRUEBA]) {
+      for (const n of nodos(f)) {
+        expect(sinCodigo(n), String(n['name'])).not.toMatch(/graph\.facebook\.com|lookaside\.fbsbx\.com/);
+        expect(JSON.stringify(n['credentials'] ?? {}), String(n['name'])).not.toMatch(/graph|whatsAppApi/i);
+      }
+      expect(alRele(f).map((n) => String(n['name'])).sort()).toEqual(['Avisar falla del guardado', 'Descargar medio', 'Descargar medio (guardado)', 'Enviar a WhatsApp', 'Enviar aviso', 'Enviar respaldo', 'Indicador de escritura', 'Obtener URL del medio (general)', 'Pedir el medio a Meta (guardado)']);
+      for (const n of alRele(f)) {
+        expect((n['credentials'] as J)['httpHeaderAuth'], String(n['name'])).toEqual({ id: '', name: 'AAB1 envío · cliente13' });
+        if ((n['parameters'] as J)['method'] === 'POST') expect(claves(n), String(n['name'])).toContain('Idempotency-Key');
+      }
+      expect(hallazgosDelEnvioRele(f)).toEqual([]);
+      expect(hallazgosDelGuardado(f)).toEqual([]);
+      expect(hallazgosDelIndicador(f, { exigir: true })).toEqual([]);
+    }
+  });
+  it('NEGADO: un nodo a Graph, la credencial de Graph o un POST sin Idempotency-Key violan la guardia', () => {
+    const danar = (cambio: (f: Flujo) => void): string => { const f = clonar(PRODUCCION); cambio(f); return guardias(f); };
+    expect(danar((f) => { (nodo(f, 'Enviar aviso')['parameters'] as J)['url'] = '=https://graph.facebook.com/v26.0/1/messages'; })).toMatch(/«Enviar aviso»: llama a Meta directo/);
+    expect(danar((f) => { nodo(f, 'Descargar medio')['credentials'] = { httpHeaderAuth: { id: '', name: 'Graph WhatsApp' } }; })).toMatch(/«Descargar medio»: lleva la credencial de Graph/);
+    for (const n of ['Enviar a WhatsApp', 'Enviar aviso', 'Indicador de escritura']) {
+      expect(danar((f) => { delete (nodo(f, n)['parameters'] as J)['headerParameters']; }), n).toContain(`«${n}»: POST al relé sin Idempotency-Key`);
+    }
+  });
+  /** Un turno capturando lo que sale hacia el relé y hacia la consola. */
+  const capturar = (op: { envio?: 'error'; modelo?: J }, texto: string): LlamadaDoble[] => {
+    const vistas: LlamadaDoble[] = [];
+    const anota = (nodoEnvio: string, r: (ll: LlamadaDoble) => J) => ({ [nodoEnvio]: (ll: LlamadaDoble): J => { vistas.push(ll); return r(ll); } });
+    const acepta = (): J => ({ messaging_product: 'whatsapp', messages: [{ id: `wamid.R${vistas.length}` }] });
+    crear({
+      modelo: op.modelo ?? salida('Con gusto.'),
+      dobles: {
+        ...anota('Enviar a WhatsApp', () => (op.envio === 'error' ? { error: { codigo: 'WM-3040', metaCodigo: '131053', reintentable: false } } : acepta())),
+        ...anota('Enviar respaldo', acepta),
+        ...anota('Indicador de escritura', () => ({ success: true })),
+        ...anota('Reportar mensaje (saliente)', () => ({ ok: true })),
+      },
+    }).hablar(texto);
+    return vistas;
+  };
+  it('el envío y el indicador llevan claves distintas y con la forma que el relé acepta', () => {
+    const vistas = capturar({}, 'hola').filter((l) => /\/v1\/envio\/mensajes\//.test(l.url));
+    const usadas = vistas.map((l) => String(l.encabezados['Idempotency-Key']));
+    expect(usadas.some((c) => /^shady-curi-.+-enviar-1$/.test(c))).toBe(true);
+    expect(usadas.some((c) => /^shady-curi-.+-indicador-1$/.test(c))).toBe(true);
+    expect(new Set(usadas).size).toBe(usadas.length);
+    for (const c of usadas) expect(c).toMatch(/^[A-Za-z0-9_.:-]{16,128}$/);
+    const indicador = vistas.find((l) => l.nodo === 'Indicador de escritura')!;
+    expect(Object.keys(indicador.cuerpo as J).sort()).toEqual(['message_id', 'messaging_product', 'status', 'typing_indicator']);
+  });
+  it('lo que el relé acepta se reporta como saliente; si rechaza el PDF, se reporta el respaldo como texto', () => {
+    const reportes = (v: LlamadaDoble[]): J[] => v.filter((l) => l.nodo === 'Reportar mensaje (saliente)').map((l) => l.cuerpo as J);
+    const bien = reportes(capturar({ modelo: salida('Va.', { propiedades: ['131603'] }) }, 'la torre zafiro'));
+    expect(bien).toHaveLength(1);
+    expect(bien[0]!['tipo']).toBe('document');
+    expect(String(bien[0]!['idMeta'])).toMatch(/^wamid\./);
+    const mal = reportes(capturar({ envio: 'error', modelo: salida('Va.', { propiedades: ['131603'] }) }, 'la torre zafiro'));
+    expect(mal).toHaveLength(1);
+    expect(mal[0]!['tipo']).toBe('text');
+  });
+  it('los GET de medios llevan ?telefono=<phone_number_id>: el doble del relé responde 400 si falta', () => {
+    const foto = { type: 'image', image: { id: '1234567890', mime_type: 'image/jpeg' } };
+    const urls: string[] = [];
+    const anota = (r: J) => (ll: LlamadaDoble): J => { urls.push(ll.url); return r; };
+    crear({ dobles: {
+      'Obtener URL del medio (general)': anota({ id: 'M1', mime_type: 'image/jpeg', file_size: 2048 }), 'Descargar medio': anota({ descargado: true }),
+      'Pedir el medio a Meta (guardado)': anota({ id: 'M1', mime_type: 'image/jpeg', file_size: 2048 }), 'Descargar medio (guardado)': anota({ descargado: true }),
+    } }).mensaje(foto);
+    expect(urls).toHaveLength(4);
+    for (const u of urls) expect(u).toMatch(new RegExp(`/v1/envio/medios/1234567890(/contenido)?[?]telefono=${PID}$`));
+    // Con los dobles por defecto del mundo (que niegan sin teléfono) la foto se lee: llega hasta el modelo.
+    expect(crear().mensaje(foto).orden).toEqual(expect.arrayContaining(['Describir imagen', 'Guardar medio']));
+    const sin = clonar(PRODUCCION);
+    for (const n of ['Obtener URL del medio (general)', 'Descargar medio']) { const p = nodo(sin, n)['parameters'] as J; p['url'] = String(p['url']).split('?telefono=')[0]; }
+    expect(crear({ flujo: sin }).mensaje(foto).orden).not.toContain('Describir imagen');
+  });
+  it('NEGADO: un GET de medios sin telefono, otro anfitrión o seguir redirecciones violan la guardia', () => {
+    const danar = (cambio: (f: Flujo) => void): string => { const f = clonar(PRODUCCION); cambio(f); return guardias(f); };
+    const url = (f: Flujo, n: string): string => String((nodo(f, n)['parameters'] as J)['url']);
+    const poner = (f: Flujo, n: string, u: string): void => { (nodo(f, n)['parameters'] as J)['url'] = u; };
+    for (const n of ['Obtener URL del medio (general)', 'Descargar medio', 'Pedir el medio a Meta (guardado)', 'Descargar medio (guardado)']) {
+      expect(danar((f) => poner(f, n, url(f, n).replace('?telefono=', '?otro='))), n).toMatch(n.includes('(guardado)') ? /telefono/ : /GET de medios al relé sin [?]telefono/);
+    }
+    const delRele = alRele(PRODUCCION).map((n) => String(n['name']));
+    expect(delRele).toHaveLength(9);
+    for (const n of delRele) {
+      expect(danar((f) => poner(f, n, url(f, n).replace('REEMPLAZAR_URL_INTERNA_DEL_RELE', 'https://otro.example'))), n).toContain(`«${n}»: lleva la credencial del relé y su URL no empieza por el marcador`);
+    }
+    for (const n of ['Obtener URL del medio (general)', 'Descargar medio']) {
+      expect(danar((f) => { delete ((nodo(f, n)['parameters'] as J)['options'] as J)['redirect']; }), n).toContain(`«${n}»: no puede seguir redirecciones`);
+    }
+  });
+  it('en una misma ejecución, enviar, respaldo, aviso, avisoguardado e indicador usan claves distintas', () => {
+    const vistas: LlamadaDoble[] = [];
+    let rechazar = false;
+    const anota = (r: () => J) => (ll: LlamadaDoble): J => { vistas.push(ll); return r(); };
+    const acepta = (): J => ({ messaging_product: 'whatsapp', messages: [{ id: `wamid.K${vistas.length}` }] });
+    const b = crear({ base: { plantillaAvisoRecepcionEstado: 'APPROVED' }, dobles: {
+      ...doblesDelGuardado({ respuesta: { statusCode: 413, body: { error: 'demasiado_grande' } } }).dobles,
+      'Enviar a WhatsApp': anota(() => (rechazar ? { error: { codigo: 'WM-3040', metaCodigo: '131053', reintentable: false } } : acepta())),
+      'Enviar respaldo': anota(acepta), 'Enviar aviso': anota(acepta), 'Indicador de escritura': anota(() => ({ success: true })),
+      'Avisar falla del guardado': anota(acepta),
+      'Transcribir audio': () => ({ content: { parts: [{ text: 'quiero hablar con Shady sobre la torre zafiro' }] } }),
+    } });
+    b.hablar('hola', SHADY); // abre la ventana de quien atiende
+    vistas.length = 0;
+    rechazar = true;
+    b.o.modelo = salida('Va.', { propiedades: ['131603'], pideAsesor: true });
+    // Una nota de voz: se guarda (medio) y además conversa con el modelo.
+    b.mensaje({ type: 'audio', audio: { id: '1234567890', mime_type: 'audio/ogg', voice: true } });
+    expect([...new Set(vistas.map((l) => l.nodo))].sort()).toEqual(['Avisar falla del guardado', 'Enviar a WhatsApp', 'Enviar aviso', 'Enviar respaldo', 'Indicador de escritura']);
+    const claves = vistas.map((l) => String(l.encabezados['Idempotency-Key']));
+    expect(claves.map((c) => c.split('-').at(-2)).sort()).toEqual(['aviso', 'avisoguardado', 'enviar', 'indicador', 'respaldo']);
+    expect(new Set(claves).size).toBe(5);
+  });
+  const NO_CORRE = ['Registrar turno', 'Preparar guardado', 'Reportar mensaje (saliente)', 'Enviar respaldo'];
+  it.each([
+    ['incierto (504 WM-3041)', { codigo: 'WM-3041', reintentable: false }],
+    ['agotado (409 WM-3035 repetido)', { codigo: 'WM-3035', reintentable: true }],
+    // Comportamiento ACTUAL: un WM-3040 con un metaCodigo fuera de la lista de `core/rele/codigos.js` es incierto (sin respaldo).
+    ['incierto (WM-3040 con metaCodigo fuera de la lista)', { codigo: 'WM-3040', metaCodigo: '999999', reintentable: false }],
+  ])('envío %s: la ejecución termina en error; qué corre y qué no', (_n, error) => {
+    const b = crear({ base: { plantillaAvisoRecepcionEstado: 'APPROVED' }, modelo: salida('Va.', { pideAsesor: true }), dobles: { 'Enviar a WhatsApp': () => ({ error }) } });
+    const turnoConError = (): ReturnType<typeof b.hablar> => { b.m.avanzar(1); return b.m.turno(entrega(valorMeta({ type: 'text', text: { body: 'quiero hablar con Shady' } }, ANA)), { tolerarFallo: true }); };
+    const t = turnoConError();
+    expect(t.fallo?.nodo).toBe('Detener por envío incierto');
+    expect(t.orden).toEqual(expect.arrayContaining(['Reportar mensaje (entrante)', 'Enviar aviso', 'Enviar a WhatsApp', 'Leer respuesta del relé']));
+    for (const n of NO_CORRE) expect(t.orden, n).not.toContain(n);
+    // Límite conocido: la ficha no se guardó, así que el aviso a recepción se repite en el turno siguiente.
+    expect(t.avisos).toHaveLength(1);
+    expect(turnoConError().avisos).toHaveLength(1);
+  });
+  it('con un enlace https como ficha no sale un documento sin medio: sale el texto con el botón', () => {
+    const fichasPdf = JSON.stringify(Object.fromEntries(Object.keys(FICHAS_DE_PRUEBA).map((id) => [id, `https://ejemplo.test/fichas/${id}.pdf`])));
+    const t = crear({ base: { fichasPdf }, modelo: salida('Le envío la ficha.', { propiedades: ['131603'] }) }).hablar('la torre zafiro');
+    expect(t.mensajes).toHaveLength(1);
+    expect(t.mensajes[0]!.tipo).not.toBe('document');
+    expect(JSON.stringify(t.mensajes[0]!.payload)).not.toContain('ejemplo.test');
+    expect(String(t.mensajes[0]!.cuerpo)).not.toContain('Le envío la ficha');
   });
 });
 

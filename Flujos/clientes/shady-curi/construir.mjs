@@ -15,7 +15,7 @@ import * as crm from '../../src/modulos/crm/construir-crm.mjs';
 
 export const AQUI = dirname(fileURLToPath(import.meta.url));
 export const ARCHIVO_DE_DATOS = join(AQUI, '../../../admin/scripts/datos/shady-curi/shady-curi.json');
-export const TOPE_DE_NODOS = 67;
+export const TOPE_DE_NODOS = 70;
 
 /** La ráfaga de textos (pieza común del core): el segundo mensaje seguido no produce una segunda respuesta. */
 export const OPCIONES_DE_LA_RAFAGA = {
