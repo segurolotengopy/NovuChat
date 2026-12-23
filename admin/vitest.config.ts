@@ -196,6 +196,9 @@ export const SUITES_PURAS = [
   'pruebas/core/texto-identidad.test.ts', 'pruebas/core/ux-identidad.test.ts',
   'pruebas/core/marcador-local-reemplazar.test.ts',
   'pruebas/core/horario-funcionario-ilegible.test.ts',
+  'pruebas/core/horario-funcionario-vacio.test.ts',
+  'pruebas/modulos/agenda/funcionarios-sin-horario-vacio.test.ts',
+  'pruebas/modulos/cobros/activacion.test.ts',
   // La campaña por Ad ID y por texto en todos los esqueletos (17/11/2026): código de los JSON y n8n de mentira; sin emulador ni red.
   'pruebas/campana-ad-id.test.ts', 'pruebas/core/campana-por-texto.test.ts',
   'pruebas/campanas-consola.test.ts',
