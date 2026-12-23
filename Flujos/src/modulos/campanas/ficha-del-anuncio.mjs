@@ -24,6 +24,9 @@
  *  - LA URL lleva el marcador `REEMPLAZAR_URL_INTERNA_DEL_RELE` (el repositorio es público): la base real la repone la importación.
  *  - LA CREDENCIAL es la del relé del comercio (`httpHeaderAuth`, «AAB1 envío · <alias>»), por NOMBRE. El token de Meta nunca llega a n8n.
  *
+ *  - EL ID SE FILTRA AQUÍ: la pregunta y la URL no usan la expresión del consumidor tal cual, sino solo si da de 8 a 20 dígitos (si no, ''). Un texto
+ *    cualquiera no llega al relé ni cambia la ruta.
+ *
  * `opciones` de `injertarFichaDelAnuncio`:
  *   antes, despues   nombres de los dos nodos entre los que se inserta (tienen que estar conectados)
  *   salida           salida de `antes` por la que se conectan (por defecto 0)
@@ -32,6 +35,8 @@
  *   posicion         [x, y] del primer nodo
  * Devuelve una COPIA del flujo con los dos nodos; el de entrada no se toca. Lanza si falta algo: no se arma a medias.
  */
+
+import { isDeepStrictEqual } from 'node:util';
 
 export const NODO_PREGUNTA = '¿Pedir la ficha del anuncio?';
 export const NODO_FICHA = 'Ficha del anuncio';
@@ -47,6 +52,24 @@ const por = (flujo, nombre) => nodosDe(flujo).find((n) => n.name === nombre);
 const enlace = (a, indice = 0) => ({ node: a, type: 'main', index: indice });
 const credencialValida = (nombre) => typeof nombre === 'string' && nombre.startsWith(PREFIJO_CREDENCIAL) && nombre.slice(PREFIJO_CREDENCIAL.length).trim() !== '';
 
+const ID_ANTES = "(/^\\d{8,20}$/.test(String((";
+const ID_MEDIO = ") || '')) ? String((";
+const ID_DESPUES = ")) : '')";
+/** La expresión del consumidor, convertida en «el id si son de 8 a 20 dígitos, o ''». */
+const idSeguro = (interior) => `${ID_ANTES}${interior}${ID_MEDIO}${interior}${ID_DESPUES}`;
+const BASE_URL = `=${MARCADOR_URL}${RUTA}`;
+
+/** La expresión del consumidor que lleva una URL canónica, o null si la URL no lo es. */
+function interiorDeLaUrl(url) {
+  const texto = String(url || '');
+  if (!texto.startsWith(`${BASE_URL}{{ `) || !texto.endsWith(' }}')) return null;
+  const id = texto.slice(BASE_URL.length + 3, -3);
+  const largo = (id.length - ID_ANTES.length - ID_MEDIO.length - ID_DESPUES.length) / 2;
+  if (!Number.isInteger(largo) || largo < 1) return null;
+  const interior = id.slice(ID_ANTES.length, ID_ANTES.length + largo);
+  return id === idSeguro(interior) && !/\{\{|\}\}/.test(interior) ? interior : null;
+}
+
 /** El interior de `={{ … }}`, o null si no es UNA sola expresión. */
 function interiorDe(expresion) {
   const m = /^=\{\{([\s\S]+)\}\}$/.exec(String(expresion || ''));
@@ -61,7 +84,7 @@ function nodosDeLaFicha(interior, credencial, [x, y]) {
       parameters: {
         conditions: {
           options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
-          conditions: [{ id: 'c1', leftValue: `={{ !!(${interior}) }}`, rightValue: true, operator: { type: 'boolean', operation: 'true', singleValue: true } }],
+          conditions: [{ id: 'c1', leftValue: `={{ ${idSeguro(interior)} !== '' }}`, rightValue: true, operator: { type: 'boolean', operation: 'true', singleValue: true } }],
           combinator: 'and',
         },
         options: {},
@@ -73,7 +96,7 @@ function nodosDeLaFicha(interior, credencial, [x, y]) {
       credentials: { httpHeaderAuth: { id: '', name: credencial } }, onError: 'continueRegularOutput', alwaysOutputData: true, retryOnFail: false,
       parameters: {
         method: 'GET',
-        url: `=${MARCADOR_URL}${RUTA}{{ ${interior} }}`,
+        url: `${BASE_URL}{{ ${idSeguro(interior)} }}`,
         authentication: 'genericCredentialType',
         genericAuthType: 'httpHeaderAuth',
         options: {
@@ -110,40 +133,64 @@ export function injertarFichaDelAnuncio(flujo, opciones) {
   return copia;
 }
 
-/** Lo que le sobra o le falta a la lectura de la ficha en un flujo armado. Vacío si está bien o si el flujo no la tiene. */
+const sinIds = (nodo) => {
+  const n = structuredClone(nodo);
+  delete n.id;
+  if (n.credentials?.httpHeaderAuth) delete n.credentials.httpHeaderAuth.id;
+  return n;
+};
+/** Las claves (y las de `parameters`) en las que dos nodos difieren. */
+function diferencias(real, canonico) {
+  const claves = (a, b) => [...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])].filter((k) => !isDeepStrictEqual(a?.[k], b?.[k]));
+  return claves(real, canonico).flatMap((k) => (k === 'parameters' ? claves(real[k], canonico[k]).map((x) => `parameters.${x}`) : [k]));
+}
+const posicionValida = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+
+/** Lo que le sobra o le falta a la lectura de la ficha en un flujo armado. Vacío si está bien o si el flujo no la tiene. No lanza. */
 export function hallazgosDeLaFicha(flujo) {
   const h = [];
-  const pregunta = por(flujo, NODO_PREGUNTA);
-  const http = por(flujo, NODO_FICHA);
-  for (const n of nodosDe(flujo)) {
-    if (n.name !== NODO_FICHA && String((n.parameters || {}).url || '').includes(RUTA_SIN_BARRA)) {
-      h.push(`ficha del anuncio: «${n.name}» usa una URL con «${RUTA_SIN_BARRA}» (solo «${NODO_FICHA}» lee anuncios)`);
+  const nodos = nodosDe(flujo).filter((n) => n && typeof n === 'object');
+  const falla = (nombre, texto) => h.push(`ficha del anuncio: «${nombre}» ${texto}`);
+  for (const n of nodos) {
+    if (n.name !== NODO_FICHA && String(n.parameters?.url || '').includes(RUTA_SIN_BARRA)) {
+      falla(n.name, `usa una URL con «${RUTA_SIN_BARRA}» (solo «${NODO_FICHA}» lee anuncios)`);
     }
   }
+  const [pregunta, http] = NODOS_DE_LA_FICHA.map((nombre) => {
+    const iguales = nodos.filter((n) => n.name === nombre);
+    if (iguales.length > 1) falla(nombre, 'está repetido: el nombre tiene que ser único');
+    return iguales[0];
+  });
   if (!pregunta && !http) return h;
-  if (!pregunta) h.push(`ficha del anuncio: está «${NODO_FICHA}» y falta «${NODO_PREGUNTA}» (van los dos o ninguno)`);
-  if (!http) {
-    h.push(`ficha del anuncio: está «${NODO_PREGUNTA}» y falta «${NODO_FICHA}» (van los dos o ninguno)`);
+  if (!pregunta) falla(NODO_FICHA, `está sin «${NODO_PREGUNTA}» (van los dos o ninguno)`);
+  if (!http) falla(NODO_PREGUNTA, `está sin «${NODO_FICHA}» (van los dos o ninguno)`);
+  if (!pregunta || !http) return h;
+
+  // pregunta (sí) → ficha; pregunta (no) y ficha → el mismo único destino.
+  const salidas = flujo.connections?.[NODO_PREGUNTA];
+  const destino = salidas?.main?.[1]?.[0];
+  if (!destino || NODOS_DE_LA_FICHA.includes(destino.node)
+    || !isDeepStrictEqual(salidas, { main: [[enlace(NODO_FICHA)], [destino]] })
+    || !isDeepStrictEqual(flujo.connections?.[NODO_FICHA], { main: [[destino]] })) {
+    falla(NODO_PREGUNTA, `tiene que ir por «sí» a «${NODO_FICHA}», y por «no» y desde «${NODO_FICHA}» a un mismo destino, sin otras salidas`);
+  }
+
+  // Los dos nodos, completos, contra los que arma el injerto con su misma expresión, credencial y posición.
+  const interior = interiorDeLaUrl(http.parameters?.url);
+  if (interior === null) {
+    falla(NODO_FICHA, `tiene que tener la URL canónica «${BASE_URL}{{ … }}», sin nada más`);
     return h;
   }
-  const falla = (texto) => h.push(`ficha del anuncio: «${NODO_FICHA}» ${texto}`);
-  const p = http.parameters || {};
-  const opciones = p.options || {};
-  if (p.method !== 'GET') falla('tiene que ser GET');
-  const url = String(p.url || '');
-  const base = `=${MARCADOR_URL}${RUTA}`;
-  if (!url.startsWith(base) || interiorDe(`=${url.slice(base.length)}`) === null) falla(`tiene que tener la URL «${base}{{ una sola expresión }}», sin nada más`);
-  if (p.sendBody || p.body !== undefined || p.jsonBody !== undefined || p.bodyParameters !== undefined) falla('no lleva cuerpo');
-  if (p.sendQuery || p.queryParameters !== undefined || p.jsonQuery !== undefined) falla('no lleva parámetros de consulta (query)');
-  if (!(Number.isFinite(opciones.timeout) && opciones.timeout > 0 && opciones.timeout <= TIMEOUT_FICHA_MS)) falla(`tiene que tener un tiempo máximo de ${TIMEOUT_FICHA_MS} ms o menos`);
-  if ((((opciones.redirect || {}).redirect || {}).followRedirects) !== false) falla('no puede seguir redirecciones');
-  if (http.retryOnFail) falla('no puede reintentar (retryOnFail)');
-  if ((((opciones.response || {}).response || {}).neverError) !== true) falla('tiene que seguir ante un error HTTP (neverError): un 404 o un 429 no corta el turno');
-  if (http.alwaysOutputData !== true) falla('tiene que entregar siempre un item (alwaysOutputData)');
-  const credenciales = Object.keys(http.credentials || {});
-  if (p.authentication !== 'genericCredentialType' || p.genericAuthType !== 'httpHeaderAuth' || credenciales.length !== 1 || credenciales[0] !== 'httpHeaderAuth'
-    || !credencialValida(http.credentials.httpHeaderAuth.name)) {
-    falla(`tiene que usar UNA credencial httpHeaderAuth llamada «${PREFIJO_CREDENCIAL}<alias>»`);
+  const nombreCredencial = http.credentials?.httpHeaderAuth?.name;
+  const canonicos = nodosDeLaFicha(interior, nombreCredencial, [0, 0]);
+  if (!credencialValida(nombreCredencial)) {
+    falla(NODO_FICHA, `tiene que usar una credencial httpHeaderAuth llamada «${PREFIJO_CREDENCIAL}<alias>»`);
+    canonicos[1].credentials = http.credentials;
   }
+  [pregunta, http].forEach((real, i) => {
+    if (posicionValida(real.position)) canonicos[i].position = real.position;
+    const distintas = diferencias(sinIds(real), sinIds(canonicos[i]));
+    if (distintas.length) falla(real.name, `no es el nodo canónico (difiere: ${distintas.join(', ')})`);
+  });
   return h;
 }

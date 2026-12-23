@@ -258,10 +258,17 @@ Sin `--aplicar` no se escribe nada; contra producción, `--aplicar` exige `--con
 **Piezas comunes (incluidas, nunca copiadas).** `Flujos/src/modulos/campanas/ficha-del-anuncio.js` (pura, prefijo `fa`: qué id se pide, qué respuesta vale, saneado y bloque delimitado) y `Flujos/src/modulos/campanas/ficha-del-anuncio.mjs` (injerto de los dos nodos, `¿Pedir la ficha del anuncio?` y `Ficha del anuncio`, y `hallazgosDeLaFicha`).
 
 **Reglas que hace cumplir el código, no el prompt.**
-- Solo `source_type` `ad` y un `source_id` de 8 a 20 dígitos; una vez por anuncio y conversación; plazo de 5 s; sin reintento; sin seguir redirecciones.
-- La ficha vale solo con 200, versión 1 y el mismo id. Con 401, 404, 409, 429, 5xx o plazo vencido el turno sigue igual que sin ficha, con el título y el texto del `referral` si vinieron.
-- Es texto de un tercero: va en un bloque delimitado y serializado en el mensaje del turno, nunca en el mensaje de sistema; se le quitan URL, series de 7 o más dígitos, cifras con moneda o porcentaje, controles, invisibles y los delimitadores; tope de 700 caracteres. Nunca pasan los nombres internos de campaña, conjunto o anuncio, ni el enlace.
-- La credencial del relé («AAB1 envío · <alias>») solo se usa en el nodo `Ficha del anuncio`, y solo con GET.
+- La pregunta y la URL solo dejan pasar un id de 8 a 20 dígitos, cualquiera sea la expresión que entregue el flujo; plazo de 5 s; sin reintento; sin seguir redirecciones. `faIdAPedir` exige además `source_type` `ad`.
+- La ficha vale solo con 200, versión 1 y el mismo id. Con 401, 404, 409, 429, 5xx o plazo vencido el turno sigue sin ficha, con el título y el texto del `referral` si vinieron.
+- Es texto de un tercero: `faBloque` lo entrega en un bloque delimitado y serializado, con tope de 700 caracteres. **Del anuncio no sale ninguna cifra: el saneado quita todos los números**, además de los signos de moneda y de porcentaje, las abreviaturas de moneda, las palabras que parezcan enlace o contacto, los invisibles y los delimitadores. Se pierden con eso fechas, tallas y «2x1». Nunca pasan los nombres internos de campaña, conjunto o anuncio, ni el enlace.
+- El nodo `Ficha del anuncio` solo puede ser un GET a esa ruta con una credencial del relé («AAB1 envío · <alias>»): `hallazgosDeLaFicha` compara los dos nodos completos con los canónicos, sus conexiones y que sus nombres sean únicos, y ningún otro nodo puede usar esa ruta. La credencial misma la usan legítimamente también los nodos de envío por el relé.
+
+**Lo que cumple el cableado de cada flujo** (el injerto no lo garantiza).
+- Pedir la ficha una vez por anuncio y conversación, con `faIdAPedir`.
+- Ponerla en el mensaje del turno con `faBloque`, nunca en el mensaje de sistema, y sin que su contenido dispare herramientas ni acciones.
+- Los nodos posteriores leen los datos del turno y la respuesta por nombre de nodo (por la rama «sí» el item que les llega es la respuesta HTTP), y la respuesta solo a través de `faDeLaRespuesta`.
+
+**Desvío de la regla 8 del contrato del relé.** Ante un 429 no se reintenta: el `Retry-After` puede superar el turno. Se sigue con el `referral`.
 
 **Encendido por comercio, como dato; apagado por omisión.** Apagado, el flujo armado es idéntico. Encender un comercio pide: su clave de envío y su permiso de lectura de anuncios (los da la sesión de WhatsApp-Modular con botón de Andres), el dato `fichaDelAnuncio` y el nombre de su credencial, y publicar su flujo.
 

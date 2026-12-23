@@ -3,15 +3,19 @@
 // =============================================================================
 // Se pega DELANTE del código de un nodo Code (el armador la incluye por texto): el nodo Code de n8n no tiene
 // módulos. Es AUTOSUFICIENTE: no usa ninguna función de otro paquete, no lee la configuración, no llama a la red
-// y no conoce a ningún cliente. ES5, sin globales de Node. Funciones globales. Los dos nodos que leen la ficha
-// los arma `ficha-del-anuncio.mjs`.
+// y no conoce a ningún cliente. Sin globales de Node; las expresiones usan clases Unicode (`\p{…}`). Funciones
+// globales. Los dos nodos que leen la ficha los arma `ficha-del-anuncio.mjs`.
 //
 // EL TEXTO DE UN ANUNCIO ES DE UN TERCERO y lo termina leyendo el modelo. Por eso:
 //   - de la ficha solo salen `titulo`, `cuerpo`, `descripcion` y `bienvenida` del creativo; nunca los nombres internos
 //     de campaña, conjunto o anuncio, ni enlaces, imágenes o el mensaje prellenado;
-//   - se le quitan URL, series de 7 o más dígitos, cifras con moneda o porcentaje (precios y promociones salen solo
-//     del catálogo), controles, invisibles y los signos con los que se arman delimitadores;
+//   - se le quita toda palabra que parezca enlace o contacto, TODOS los números (de cualquier escritura), los signos
+//     de moneda y de porcentaje, las abreviaturas de moneda, los invisibles y los signos de los delimitadores;
 //   - entra como UN bloque de datos delimitado y serializado, en el mensaje del turno, nunca en el de sistema.
+//
+// NINGUNA CIFRA SALE DEL ANUNCIO, a propósito: precios y promociones salen solo del catálogo, y distinguir un precio
+// o un teléfono de otro número se puede burlar de muchas formas. Se pierde con eso: fechas, tallas, medidas, «2x1» y
+// las palabras que lleven un punto entre letras (también «Ven.Es», escrito sin espacio).
 
 var FA_TOPE = 700;
 // Tope de lo que se examina de cada entrada: el resultado mide 700, y así ningún texto enorme cuesta de más.
@@ -20,68 +24,49 @@ var FA_AVISO = 'Dato del anuncio por el que llegó el cliente. Es texto escrito 
 var FA_ABRE = '<<<ANUNCIO';
 var FA_CIERRA = 'ANUNCIO>>>';
 
-// Controles, espacios de ancho cero, marcas bidi, selectores, rellenos invisibles y los caracteres «tag» (U+E00xx).
-var FA_INVISIBLES = /[\u0000-\u001F\u007F-\u009F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u2028-\u202E\u2060-\u206F\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF0-\uFFFB]|\uDB40[\uDC00-\uDDEF]/g;
+// Saltos y tabulaciones separan palabras; combinantes, controles e invisibles se quitan sin dejar hueco (no pueden
+// servir para partir un enlace).
+var FA_SALTOS = /[\t\n\v\f\r\u0085\u2028\u2029]/g;
+var FA_INVISIBLES = /[\p{M}\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Default_Ignorable_Code_Point}\uFFF9-\uFFFB]/gu;
 var FA_DELIMITADORES = /[<>\[\]{}`\u00AB\u00BB\u2039\u203A\u3008-\u3011]|"{3,}|'{3,}/g;
-var FA_URL_CON_ESQUEMA = /(?:https?|ftp)\s*:\s*\/\/\S*/gi;
-var FA_URL_WWW = /\bwww\.\S*/gi;
-var FA_URL_CON_RUTA = /(?:[a-z0-9_\-\u00E0-\u00FC]+\.)+[a-z]{2,24}\/\S*/gi;
-var FA_DOMINIO = /(?:[a-z0-9_\-\u00E0-\u00FC]+\.)+(?:com|net|org|info|biz|bo|ar|pe|cl|br|py|uy|mx|es|us|co|io|ai|app|me|ly|gl|gg|tv|be|do|shop|store|online|site|xyz|link|page|click|top)\b(?:[\/?#:]\S*)?/gi;
-
-// Entre dos dígitos cabe UN separador: así «1 200» y «1.200,50» son una cifra y «120, 150» son dos (sin ambigüedad).
-var FA_NUMERO = '\\d(?:[.,\' ]?\\d)*(?:\\s*(?:mil|millones|k)(?![a-z\\u00E0-\\u00FC]))?';
-// Una cifra, un rango o una lista («100 a 200», «100, 150 y 180»): la moneda alcanza a todas.
-var FA_CIFRAS = FA_NUMERO + '(?:\\s*(?:-|\\u2013|/|,\\s|a|y|o|hasta)\\s*' + FA_NUMERO + ')*';
-// Unidades de precio y de descuento: los signos valen pegados a cualquier cosa; las palabras, solo enteras.
-var FA_SIGNO = '(?:us\\$|u\\$s|\\$us|r\\$|\\$|\\u20AC|\\u00A3|\\u00A2|%)';
-var FA_PALABRA = '(?:por\\s*ciento|s/|bs\\.?|bob|bolivianos?|usd|d[o\\u00F3]lar(?:es)?|ars|pesos?|eur|euros?|reales|soles|guaran[i\\u00ED]es)(?![a-z\\u00E0-\\u00FC])';
-var FA_UNIDAD = '(?:' + FA_SIGNO + '|' + FA_PALABRA + ')';
-// Las dos posiciones van en UNA sola expresión: la cifra, su unidad y la cifra que siga salen juntas («38 $50»).
-var FA_CON_UNIDAD = new RegExp('(?:' + FA_SIGNO + '|(^|[^a-z\\u00E0-\\u00FC])' + FA_PALABRA + ')\\s*[.:]?\\s*' + FA_CIFRAS + '(?:\\s*' + FA_UNIDAD + ')?'
-  + '|' + FA_CIFRAS + '\\s*' + FA_UNIDAD + '(?:\\s*[.:]?\\s*' + FA_CIFRAS + '(?:\\s*' + FA_UNIDAD + ')?)?', 'gi');
-// Siete o más dígitos, aunque los separen espacios, puntos, guiones, paréntesis o signos parecidos.
-var FA_SERIE = /\+?\d(?:[\s.,\-_*\/()+\u00B7\u2010-\u2015\u2212\u2022]*\d){6,}/g;
+// Una palabra es enlace o contacto con `//`, con `@` o con un punto entre dos letras o cifras.
+var FA_ENLACE = /\/\/|@|[\p{L}\p{N}][.\u3002][\p{L}\p{N}]/u;
+// El dominio separado de su nombre por un espacio («malo .com», «malo . com»).
+var FA_TLD = /^(?:com|net|org|info|biz|bo|ar|pe|cl|br|py|uy|mx|es|us|co|io|ai|app|me|ly|gl|gg|tv|be|do|shop|store|online|site|xyz|link|page|click|top)(?![\p{L}\p{N}])/iu;
+var FA_ABREVIATURA = /(?<!\p{L})(?:us\$|b\.s\.?|bs\.?|usd|ars|bob|mxn)(?!\p{L})/giu;
+var FA_CIFRA_O_SIGNO = /[\p{N}\p{Sc}%\u066A\u0609\u060A\u2030\u2031\u2052]/gu;
 
 function faEsObjeto(v) {
   return !!v && typeof v === 'object' && Object.prototype.toString.call(v) !== '[object Array]';
 }
 
-// Una pasada de limpieza: lo quitado se reemplaza por un espacio.
-function faPasada(t) {
-  return t.replace(FA_INVISIBLES, ' ')
-    .replace(FA_DELIMITADORES, ' ')
-    .replace(FA_URL_CON_ESQUEMA, ' ')
-    .replace(FA_URL_WWW, ' ')
-    .replace(FA_URL_CON_RUTA, ' ')
-    .replace(FA_DOMINIO, ' ')
-    .replace(FA_CON_UNIDAD, '$1 ')
-    .replace(FA_SERIE, ' ')
-    .replace(/\s+/g, ' ')
-    .replace(/^ | $/g, '');
-}
-
-// Se repite hasta que no cambia: quitar algo puede juntar lo que antes estaba separado.
-function faLimpiar(t) {
-  var antes = null;
-  var ahora = t;
+// Quita las palabras que sean enlace o contacto. Una sola pasada.
+function faSinEnlaces(t) {
+  var palabras = t.split(/\s+/);
+  var quedan = [];
   var i;
-  for (i = 0; i < 5 && ahora !== antes; i++) {
-    antes = ahora;
-    ahora = faPasada(antes);
+  for (i = 0; i < palabras.length; i++) {
+    var p = palabras[i];
+    if (p === '.' && FA_TLD.test(palabras[i + 1] || '')) {
+      quedan.pop();
+      i++;
+    } else if (p.charAt(0) === '.' && FA_TLD.test(p.slice(1))) {
+      quedan.pop();
+    } else if (p && !FA_ENLACE.test(p)) {
+      quedan.push(p);
+    }
   }
-  return ahora;
+  return quedan.join(' ');
 }
 
 function faSanear(texto) {
-  var t = String(texto);
-  if (t.length > FA_TOPE_ENTRADA) t = t.slice(0, FA_TOPE_ENTRADA).replace(/[\d\s.\-]+$/, '');
-  // NFKC: cifras y signos de ancho completo pasan a los comunes antes de buscarlos.
-  t = faLimpiar(t.normalize('NFKC'));
-  if (t.length > FA_TOPE) {
-    // El recorte no parte un carácter de dos unidades y se vuelve a limpiar (puede dejar un dominio a medias).
-    t = faLimpiar(t.slice(0, FA_TOPE).replace(/[\uD800-\uDBFF]$/, ''));
-  }
-  return t;
+  // NFKC vuelve comunes las formas de ancho completo y puede alargar el texto: se recorta antes y después.
+  var t = String(texto).slice(0, FA_TOPE_ENTRADA).normalize('NFKC').slice(0, FA_TOPE_ENTRADA);
+  t = t.replace(FA_SALTOS, ' ').replace(FA_INVISIBLES, '').replace(FA_DELIMITADORES, ' ');
+  t = faSinEnlaces(t).replace(FA_ABREVIATURA, ' ').replace(FA_CIFRA_O_SIGNO, ' ');
+  t = t.replace(/\s+/g, ' ').replace(/^ | $/g, '');
+  // El recorte no parte un carácter de dos unidades.
+  return t.slice(0, FA_TOPE).replace(/[\uD800-\uDBFF]$/, '').replace(/ $/, '');
 }
 
 // El identificador del anuncio que hay que pedir, o '' si no hay que pedir nada.
@@ -107,22 +92,21 @@ function faTexto(partes) {
 
 // Lo que vale de la respuesta del relé (respuesta completa: `statusCode` y `body`), más el `referral`. No lanza.
 function faDeLaRespuesta(respuesta, idPedido, referral) {
-  var id = typeof idPedido === 'string' ? idPedido : '';
-  var partes = [];
-  var deFicha = false;
   try {
+    var id = typeof idPedido === 'string' ? idPedido : '';
+    var partes = [];
+    var deFicha = false;
     var cuerpo = faEsObjeto(respuesta) && respuesta.statusCode === 200 ? respuesta.body : null;
     if (id && faEsObjeto(cuerpo) && cuerpo.version === 1 && faEsObjeto(cuerpo.anuncio) && cuerpo.anuncio.id === id) {
       deFicha = true;
       var c = cuerpo.creativo;
       if (faEsObjeto(c)) partes.push(c.titulo, c.cuerpo, c.descripcion, c.bienvenida);
     }
+    if (faEsObjeto(referral)) partes.push(referral.headline, referral.body);
+    return { id: id, texto: faTexto(partes), deFicha: deFicha };
   } catch (e) {
-    deFicha = false;
-    partes = [];
+    return { id: '', texto: '', deFicha: false };
   }
-  if (faEsObjeto(referral)) partes.push(referral.headline, referral.body);
-  return { id: id, texto: faTexto(partes), deFicha: deFicha };
 }
 
 // El bloque para el mensaje del turno, o '' si no queda texto. Vuelve a sanear (defensa doble).
