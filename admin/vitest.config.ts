@@ -351,6 +351,7 @@ export const SUITES_PURAS = [
   'pruebas/parametros-del-despliegue.test.ts',
   'pruebas/central/contactos-quitar.test.ts',
   'pruebas/central/quitar-usuario-a-si-mismo.test.ts',
+  'pruebas/central/invitar-usuario-a-si-mismo.test.ts',
   'pruebas/central/motivo-guardar.test.ts',
   'pruebas/central/textos-de-la-consola.test.ts',
   'pruebas/modulos/productos/foto-textos.test.ts',
