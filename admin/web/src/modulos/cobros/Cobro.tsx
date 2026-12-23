@@ -7,10 +7,10 @@ import { db, funciones } from '../../core/lib/firebase';
 import { capacidadesDeConsola, useModulos } from '../../central/lib/flujos';
 import { useConsolaOculta } from '../../central/componentes/ConsolaOculta';
 import { reemplazoQrOculto } from '../../../../functions/src/central/consola-oculta';
+import { textosDeMotivos } from '../../../../functions/src/modulos/cobros/activacion';
 import { ConfiguracionVertical } from '../../central/componentes/ConfiguracionModulo';
 import { TextoSeguro } from '../../central/componentes/TextoSeguro';
 import { Pista } from '../../central/componentes/Pista';
-import { puedeEnviar } from './cobroQr';
 
 /**
  * CONFIGURACIÓN DE QR — el QR propio del comercio, para el flujo que cobra.
@@ -66,7 +66,7 @@ import { puedeEnviar } from './cobroQr';
 interface Registrado {
   activo?: unknown; nombreCuenta?: unknown; nombreEnElQr?: unknown;
   banco?: unknown; venceEl?: unknown; moneda?: unknown; montoFijo?: unknown;
-  cuentas?: unknown; familia?: unknown;
+  cuentas?: unknown; familia?: unknown; motivosPausa?: unknown;
 }
 
 /** Lee el código de una imagen. Devuelve el texto, o `null` si no hay ninguno. */
@@ -108,7 +108,7 @@ async function leerCodigo(archivo: File): Promise<string | null> {
  * bastó para trabar a un administrador que tenía todo lo demás bien.
  */
 type CampoDelFormulario = 'imagen' | 'nombreCuenta' | 'cuentaDeclarada' | 'venceEl'
-  | 'confirmaReutilizable' | 'confirmaMontoAbierto' | 'aceptaMontoFijo' | 'confirmaPausa';
+  | 'confirmaReutilizable' | 'confirmaMontoAbierto' | 'aceptaMontoFijo';
 interface Problema { campo: CampoDelFormulario; texto: string }
 
 /** El rótulo con el que se nombra cada campo en el resumen de arriba. */
@@ -120,7 +120,6 @@ const ROTULO: Record<CampoDelFormulario, string> = {
   confirmaReutilizable: 'Se puede usar muchas veces',
   confirmaMontoAbierto: 'No tiene importe fijo grabado',
   aceptaMontoFijo: 'Todos mis cobros son del mismo importe',
-  confirmaPausa: 'El cobro queda en pausa al guardar',
 };
 
 export function Cobro() {
@@ -150,7 +149,6 @@ export function Cobro() {
   const [confirmaMontoAbierto, setConfirmaMontoAbierto] = useState(false);
   const [venceEl, setVenceEl] = useState('');
   const [aceptaMontoFijo, setAceptaMontoFijo] = useState(false);
-  const [confirmaPausa, setConfirmaPausa] = useState(false);
   const [problemas, setProblemas] = useState<Problema[]>([]);
   const [advertencias, setAdvertencias] = useState<string[]>([]);
   /** Fallos que no pertenecen a ningún campo: red, permiso, un código de error. */
@@ -205,11 +203,6 @@ export function Cobro() {
       setProblemas([{ campo: 'imagen', texto: 'La imagen pesa demasiado. Saque una captura en vez de una foto.' }]); return;
     }
 
-    if (!puedeEnviar({ activo: registrado?.activo === true, confirmaPausa })) {
-      setProblemas([{ campo: 'confirmaPausa', texto: 'Marque la casilla para confirmar que el cobro queda en pausa.' }]);
-      return;
-    }
-
     setOcupado(true);
     try {
       const cargaUtil = await leerCodigo(archivo);
@@ -222,6 +215,7 @@ export function Cobro() {
       const registrar = httpsCallable<unknown, {
         registrado: boolean; problemas: Problema[]; advertencias: string[];
         documento?: 'venta' | 'agendamiento';
+        activo?: boolean; motivos?: string[]; motivosPausa?: string[];
       }>(funciones, 'registrarQrDeCobro');
       const { data } = await registrar({
         tenantId, cargaUtil, nombreCuenta, cuentaDeclarada, banco, venceEl,
@@ -230,15 +224,20 @@ export function Cobro() {
       setProblemas(data.problemas ?? []);
       setAdvertencias(data.advertencias ?? []);
       if (data.registrado) {
-        setConfirmaPausa(false);
-        // El servidor dice en qué documento lo guardó; si no lo dice (versión
-        // anterior de la función), vale lo que esta pantalla dedujo.
-        setEstado((data.documento ?? documento) === 'agendamiento'
-          ? 'QR guardado y verificado. Queda en pausa hasta que NovuChat active el '
-            + 'cobro real para su negocio; cuando esté activo, el asistente lo manda '
-            + 'con el resumen de cada cita que tenga seña. El estado se ve en esta pantalla.'
-          : 'QR guardado y verificado. Queda en pausa hasta que NovuChat active el '
-            + 'cobro real para su negocio. El estado se ve en esta pantalla.');
+        // COBRA AL GUARDAR (22/12/2026): el servidor dice si el QR quedó cobrando o en
+        // pausa, y por qué. Solo se dice lo que el servidor devolvió.
+        if (data.activo === true) {
+          setEstado('QR guardado. Su asistente ya cobra con este QR.');
+        } else if (data.activo === false) {
+          // Los textos salen de los CÓDIGOS (`motivosPausa`), los mismos que se guardan y que el
+          // recuadro vuelve a mostrar al recargar. Una función vieja solo manda `motivos`.
+          const motivos = (Array.isArray(data.motivosPausa)
+            ? textosDeMotivos(data.motivosPausa) : (data.motivos ?? [])).join(' ');
+          setEstado(motivos === '' ? 'QR guardado, en pausa.' : `QR guardado, en pausa: ${motivos}`);
+        } else {
+          // La función desplegada es una versión anterior y no dijo si cobra: no se inventa.
+          setEstado('QR guardado. Revise el estado en el recuadro.');
+        }
         if (archivoRef.current) archivoRef.current.value = '';
       }
     } catch (e) {
@@ -263,9 +262,9 @@ export function Cobro() {
   };
 
   const activo = registrado?.activo === true;
-  // REEMPLAZO DEL QR CON EL COBRO REAL ACTIVO: cada registro vuelve a `activo:false`
-  // (`cobro.ts`), o sea que «Cambiar el QR» apagaría el cobro de quien ya cobra.
-  // Si NovuChat lo ocultó para este comercio, el formulario solo se pinta cuando
+  // REEMPLAZO DEL QR CON EL COBRO REAL ACTIVO: desde el 22/12/2026 guardar un QR
+  // que pasa las comprobaciones sigue cobrando (`cobro.ts`); uno que no las pasa
+  // deja el cobro en pausa. Si NovuChat lo ocultó para este comercio, el formulario solo se pinta cuando
   // ya se sabe que NO hay cobro activo: el registro del PRIMER QR sigue disponible.
   // Mientras carga la lista o el documento, tampoco. Solo presentación: el
   // servidor no cambia (`registrarQrDeCobro`).
@@ -339,10 +338,15 @@ export function Cobro() {
                     ? 'El asistente manda este QR con el resumen de la cita cuando la seña tiene un importe.'
                     : 'El asistente envía este QR a sus clientes.'}</>
               : <><span className="tag tag-neutral">Guardado, todavía sin cobrar</span> Está
-                  verificado y en pausa: su asistente todavía no cobra con este QR.
-                  Para activarlo, avise a NovuChat desde «Reclamos»; cuando esté
-                  activo, el estado cambia aquí a «Cobrando».</>}
+                  en pausa: su asistente todavía no cobra con este QR. Si el aviso al guardarlo
+                  no le quedó claro, escriba a NovuChat desde «Reclamos»; cuando el QR cobre,
+                  el estado cambia aquí a «Cobrando».</>}
           </p>
+          {!activo && Array.isArray(registrado.motivosPausa) && registrado.motivosPausa.length > 0 && (
+            <ul className="ayuda" id="motivos-pausa">
+              {textosDeMotivos(registrado.motivosPausa).map((t, i) => <li key={i}>{t}</li>)}
+            </ul>
+          )}
           {typeof registrado.montoFijo === 'number' && (
             <p className="ayuda aviso-datos">
               Este QR cobra siempre {registrado.montoFijo}. Si algún día vende algo
@@ -495,21 +499,6 @@ export function Cobro() {
               Marque esto solo si es literalmente cierto. Habilita los QR de monto
               cerrado, que en cualquier otro caso cobrarían de menos o de más.
             </p>
-
-            {activo && (
-              <>
-                <label className="field campo-casilla">
-                  <input type="checkbox" checked={confirmaPausa}
-                         id="campo-confirmaPausa"
-                         aria-invalid={problemaDe('confirmaPausa') !== null}
-                         aria-describedby={problemaDe('confirmaPausa') ? 'error-confirmaPausa' : undefined}
-                         onChange={(e) => setConfirmaPausa(e.target.checked)} />
-                  {' '}Entiendo que, al guardar este QR, el cobro real queda en pausa hasta que
-                  NovuChat lo vuelva a activar. Mientras tanto, mi asistente no cobra con mi QR.
-                </label>
-                <MensajeDelCampo campo="confirmaPausa" />
-              </>
-            )}
 
             <button type="submit" className="btn btn-primary" disabled={ocupado}>
               {ocupado ? 'Revisando el código…' : 'Guardar mi QR'}

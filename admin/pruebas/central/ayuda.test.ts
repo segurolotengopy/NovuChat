@@ -314,8 +314,10 @@ describe('ayuda · honestidad sobre lo que hace la consola (revisión contra el 
 
   it('no dice que el cobro empieza al cargar el QR, ni «pago verificado» o «acreditado»', () => {
     expect(texto).not.toMatch(/pago (verificado|acreditado)|recibimos tu pago/i);
-    expect(texto).toMatch(/queda en pausa hasta que NovuChat active el cobro real/);
-    expect(texto).toMatch(/Guardar un QR nuevo deja el cobro en pausa/);
+    // Cobra al guardar si pasa las comprobaciones (22/12/2026): ya no se promete una pausa fija.
+    expect(texto).toMatch(/empieza a cobrar si pasa las comprobaciones del servidor/);
+    expect(texto).not.toMatch(/queda en pausa hasta que NovuChat active el cobro real/);
+    expect(texto).not.toMatch(/Guardar un QR nuevo deja el cobro en pausa/);
   });
 
   it('lo que ya no es cierto no vuelve', () => {

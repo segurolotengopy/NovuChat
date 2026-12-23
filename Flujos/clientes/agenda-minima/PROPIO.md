@@ -50,7 +50,7 @@ Código de Bellido **descongelado por orden expresa de Andres el 04/11/2026 solo
 ## El trato de los textos fijos: tuteo o usted (04/12/2026; sin publicar)
 
 - **Decisión de Andres (04/12/2026):** solo dos tratos, tuteo y usted; el texto fijo NUNCA vosea. El aviso de uso extendido se corrige solo en Bellido (el servidor no se toca).
-- **Cómo:** los textos fijos al paciente siguen escritos en tuteo y cada literal pasa por `agmT(x)` (`src/nodos/_comun.js`), que con `voz.tratamientoClave === 'usted'` devuelve `utAUsted(x)`. Se convierte el literal, nunca el mensaje ya armado (nombres, direcciones y textos del panel quedan intactos). Quedan fuera los saludos prellenados que escribe el paciente y los avisos a recepción.
+- **Cómo:** los textos fijos al paciente siguen escritos en tuteo y cada literal pasa por `agmT(x)` (`Flujos/src/core/sin-agente/agenda/utilidades-de-nodo.js` desde la tanda 1; antes, `src/nodos/_comun.js`), que con `voz.tratamientoClave === 'usted'` devuelve `utAUsted(x)`. Se convierte el literal, nunca el mensaje ya armado (nombres, direcciones y textos del panel quedan intactos). Quedan fuera los saludos prellenados que escribe el paciente y los avisos a recepción.
 - **Incluido desde el core (nunca copiado):** `Flujos/src/core/texto/utilidades-de-texto.js` (`utAUsted`), delante del código propio de «Config del negocio», «Comercio no operativo» y «Armar mensajes» (`construir.mjs`, `NODOS_CON_TRATO`).
 - **«Config del negocio»:** `voz.tratamientoClave` (solo `tu` o `usted`; otro valor o ausente, `tu`). Con usted, los textos que conservan el valor de `RESPALDO` pasan por `utAUsted`, y la instrucción «Tutea…» del prompt (la del respaldo o la de «Config base») sale «Trata siempre de usted…». Lo que el comercio escribió en el panel no se toca.
 - **«Uso extendido»:** texto propio por trato (tuteo «Gracias por tu paciencia. Para atenderte mejor…», usted «Gracias por su paciencia. Para atenderle mejor…»); ya no usa `mensajeFijo` del servidor ni `atencionMensajeFijo`.
@@ -68,3 +68,13 @@ Código de Bellido **descongelado por orden expresa de Andres el 04/11/2026 solo
 - **Propio de Bellido (11 líneas en `src/nodos/armar-mensajes.js`, tope `codigo-propio.json` sin subir):** `niegaSinRespaldo(texto)` y su enganche en `ofrecer` / `responder`: si la redacción válida del modelo niega algo que ningún dato respalda, el turno transfiere (aviso a recepción + botón, derivación en positivo) y la oferta de ese turno no se muestra. Una consulta de disponibilidad respondida con horarios NO deriva y conserva sus botones.
 - **Datos (en «Config base»):** `negativaSinRespaldo` (`si` la enciende), `negativaSinRespaldoTemas` y `negativaSinRespaldoRespaldos` (listas `a|b|c`); la lectura de los tres campos vive en core (`CAMPOS_BASE` de `Flujos/src/core/sin-agente/agenda/config-del-negocio.js`).
 - **Mensajes por conversación: 0 al paciente; un aviso a recepción por cada derivación.** Pruebas: `admin/pruebas/tenants/bellido/negativa-sin-respaldo.test.ts`.
+
+## Tanda 1: utilidades de nodo y atención pasan a core (23/12/2026; sin publicar)
+
+- **Qué se movió, sin reescribir nada (partición por líneas de `src/nodos/_comun.js`, 149 líneas):**
+  - A core, `Flujos/src/core/sin-agente/agenda/utilidades-de-nodo.js` (82 líneas): `cnNodo`, `cnPrimero`, `cnTodos`, `cnCfg`, `agmT`, `cnNorm`, `cnDigitos`, `cnRecorte`, `cnRegexDeLista`, `cnTextoDeGemini`, `cnJsonDeGemini`.
+  - A core, `Flujos/src/core/sin-agente/agenda/atencion-del-telefono.js` (20 líneas): `cnAtencion`.
+  - Queda propio: `src/nodos/_comun.js` (16 líneas: encabezado y constantes) y `src/nodos/_estado.js` (28 líneas: estado por teléfono).
+- **Armado:** `construir.mjs` (`COMUN`) une las cuatro partes en el orden `_comun.js`, `utilidades-de-nodo.js`, `_estado.js`, `atencion-del-telefono.js`.
+- **Líneas de código propio:** 2957 medidas antes y 2852 después: la tanda quita 105. El tope declarado era 3246 (289 líneas de holgura sin usar) y baja a 2852 (`docs/arquitectura/codigo-propio.json`).
+- **Mensajes por conversación: 0.** Los dos JSON son idénticos byte a byte a los de `main`: no hay nada que publicar.

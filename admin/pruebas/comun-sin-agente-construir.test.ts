@@ -10,7 +10,7 @@
  *     repetir ids o nombres de nodo, quitar un nodo que no existe, o escribir en el modo `--verificar`.
  */
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,7 +38,7 @@ const CONFIG_AGENDA: ConfigDeConstruccion = {
   // Los tres módulos comunes de medios (`Flujos/src/core/medios/`): el flujo los INCLUYE con `@@medio:<paquete>`.
   raiz: '../..',
   librerias: ['src/lib/agenda.js'],
-  comun: ['src/nodos/_comun.js'],
+  comun: ['src/nodos/_comun.js', '../../src/core/sin-agente/agenda/utilidades-de-nodo.js', 'src/nodos/_estado.js', '../../src/core/sin-agente/agenda/atencion-del-telefono.js'],
   paquetes: {
     'm-transcripcion': ['../../src/core/medios/preparar-transcripcion.js'],
     'm-imagen': ['../../src/core/medios/anuncio-por-titular.js', '../../src/core/medios/preparar-imagen.js'],
@@ -131,10 +131,53 @@ describe('el armador genérico produce los JSON de Agenda mínima, byte por byte
       mkdirSync(join(raiz, 'Flujos/src/core/medios'), { recursive: true });
       cpSync(join(COMUN, '../medios', m), join(raiz, 'Flujos/src/core/medios', m));
     }
+    mkdirSync(join(raiz, 'Flujos/src/core/sin-agente/agenda'), { recursive: true });
+    for (const m of ['utilidades-de-nodo.js', 'atencion-del-telefono.js']) cpSync(deCore(m), join(raiz, 'Flujos/src/core/sin-agente/agenda', m));
     const antes = CONFIG_AGENDA.variantes.map((v) => readFileSync(join(copia, v.archivo), 'utf8'));
     const r = construir(copia, { verificar: true, config: CONFIG_AGENDA, tope: raiz });
     expect(r.every((x) => x.existia && !x.alDia)).toBe(true);
     expect(CONFIG_AGENDA.variantes.map((v) => readFileSync(join(copia, v.archivo), 'utf8'))).toEqual(antes);
+  });
+});
+
+// --- TANDA 1 (23/12/2026): `COMUN` de Agenda mínima son cuatro partes, dos propias y dos de core -------
+describe('las cuatro partes de `COMUN` de Agenda mínima (dos propias y dos de core)', () => {
+  const PARTES = (CONFIG_AGENDA.comun as string[]).map((r) => readFileSync(join(AGENDA, r), 'utf8').trimEnd());
+  const UNION = PARTES.join('\n\n');
+  const veces = (texto: string, parte: string): number => texto.split(parte).length - 1;
+  const nodosConComun = (archivo: string): string[] => (JSON.parse(readFileSync(join(AGENDA, archivo), 'utf8')) as { nodes: { parameters: { jsCode?: string } }[] })
+    .nodes.map((n) => n.parameters.jsCode ?? '').filter((js) => js.includes(PARTES[0]!));
+  const ARCHIVOS = CONFIG_AGENDA.variantes.map((v) => v.archivo);
+
+  it.each(ARCHIVOS)('%s: 12 nodos llevan las cuatro partes, en orden y una sola vez', (archivo) => {
+    const nodos = nodosConComun(archivo);
+    expect(nodos).toHaveLength(12);
+    for (const js of nodos) {
+      expect(veces(js, UNION)).toBe(1);
+      for (const parte of PARTES) expect(veces(js, parte)).toBe(1);
+    }
+  });
+  it.each(ARCHIVOS)('NIEGA: %s no contiene la unión con un byte alterado en una pieza', (archivo) => {
+    PARTES.forEach((parte, i) => {
+      const alterada = PARTES.map((p, j) => (j === i ? `${parte.slice(0, -1)}~` : p)).join('\n\n');
+      expect(alterada).not.toBe(UNION);
+      for (const js of nodosConComun(archivo)) expect(js).not.toContain(alterada);
+    });
+  });
+  it.each(ARCHIVOS)('NIEGA: %s no contiene las cuatro partes en otro orden', (archivo) => {
+    const [a, b, c, d] = PARTES as [string, string, string, string];
+    for (const otro of [[b, a, c, d], [a, c, b, d], [a, b, d, c], [d, c, b, a]]) {
+      for (const js of nodosConComun(archivo)) expect(js).not.toContain(otro.join('\n\n'));
+    }
+  });
+  it('NIEGA: ningún `.js` de `clientes/agenda-minima/src/` vuelve a declarar una función movida a core', () => {
+    const movidas = ['cnNodo', 'cnPrimero', 'cnTodos', 'cnCfg', 'agmT', 'cnNorm', 'cnDigitos', 'cnRecorte', 'cnRegexDeLista', 'cnTextoDeGemini', 'cnJsonDeGemini', 'cnAtencion'];
+    const declaradas = (codigo: string): string[] => movidas.filter((n) => new RegExp(`(^|[^\\w$.])(function\\s+${n}\\s*\\(|(const|let|var)\\s+${n}\\b)`).test(codigo));
+    // Las dos piezas de core sí las declaran (la búsqueda ve lo que busca).
+    expect(declaradas(`${PARTES[1]}\n${PARTES[3]}`)).toEqual(movidas);
+    const propios = readdirSync(join(AGENDA, 'src'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.js'));
+    expect(propios.length).toBeGreaterThan(3);
+    for (const f of propios) expect(declaradas(readFileSync(join(AGENDA, 'src', f), 'utf8')), f).toEqual([]);
   });
 });
 

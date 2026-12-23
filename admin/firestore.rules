@@ -1288,6 +1288,9 @@ service cloud.firestore {
             // Solo imágenes en línea. Sin esto, `datos` podría ser cualquier
             // texto y la consola lo pondría en un `src`.
             && d.datos.matches('^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$')
+            // El `tipo` declarado es de una lista cerrada y coincide con el de `datos`.
+            && d.tipo is string && d.tipo in ['image/webp', 'image/jpeg', 'image/png']
+            && d.datos.matches('^data:' + d.tipo + ';base64,.*')
             && d.ancho is int && d.ancho > 0 && d.ancho <= 4000
             && d.alto is int && d.alto > 0 && d.alto <= 4000
             && d.bytes is int && d.bytes > 0 && d.bytes <= 210000

@@ -46,6 +46,10 @@ const DATOS_DEL_COMERCIO_DOS_COPIAS = ['vdCampo', 'vdDato', 'vdFrase', 'vdIntro'
 const MOTIVO_DATOS = 'Dos copias idénticas (byte a byte, lo vigila `datos-del-comercio.test.ts`) del bloque de accesores de «Config base»: `ficha.js` lo trae con la ficha de la venta común y `datos-del-comercio.js` lo trae solo, para Casa Bermejo, '
   + 'cuya ficha es propia. Ningún flujo incluye los dos archivos. Se retira `datos-del-comercio.js` cuando Casa Bermejo use `ficha.js` (etapa de la ficha común de su migración).';
 
+/** Utilidades de nodo de los esqueletos de agenda (core) y de venta digital. Dueño: Sesión Principal. */
+const MOTIVO_DOS_ESQUELETOS = 'Utilidades de nodo de dos esqueletos; ningún flujo incluye los dos archivos. `cnJsonDeGemini` y `cnAtencion` difieren en conducta. '
+  + 'Se unifican al regenerar los flujos de venta digital. Dueño: Sesión Principal.';
+
 /**
  * Nombres repetidos DECLARADOS: nombre → los archivos (relativos a `Flujos/`) que lo declaran, el porqué y hasta cuándo.
  * SOLO BAJA. Medido el 29/11/2026 sobre main (menos las dos copias de nodos que se borraron en la Etapa 1a): 21 nombres en 3 parejas de archivos (`ascendientes` está en dos `.mjs` y no cuenta).
@@ -80,6 +84,13 @@ export const EXCEPCIONES: Record<string, Excepcion> = {
     archivos: ['src/core/captacion/config-del-negocio.js', 'src/core/sin-agente/chat/config-del-negocio.js'],
     motivo: 'Dos variantes de «Config del negocio»: la de captación mínima (congelada) y la del chat; un flujo incluye UNA por nodo. Se unifican cuando se retire captación mínima.',
     vence: VENCE_MAXIMO,
+  },
+  // Tanda 1 (23/12/2026): las utilidades de nodo y la atención del teléfono del esqueleto de agenda pasan a core. Dueño: Sesión Principal.
+  ...Object.fromEntries(['cnNodo', 'cnPrimero', 'cnTodos', 'cnCfg', 'cnDigitos', 'cnRecorte', 'cnTextoDeGemini', 'cnJsonDeGemini'].map((n) => [n, {
+    archivos: ['src/core/sin-agente/agenda/utilidades-de-nodo.js', 'src/modulos/venta-digital/nodos/_comun.js'], motivo: MOTIVO_DOS_ESQUELETOS, vence: VENCE_MAXIMO,
+  }])),
+  cnAtencion: {
+    archivos: ['src/core/sin-agente/agenda/atencion-del-telefono.js', 'src/modulos/venta-digital/nodos/_comun.js'], motivo: MOTIVO_DOS_ESQUELETOS, vence: VENCE_MAXIMO,
   },
 };
 

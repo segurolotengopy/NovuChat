@@ -16,11 +16,14 @@ vi.mock('../../functions/src/central/comunes.ts', async (orig) => ({
 }));
 vi.mock('../../functions/src/core/seguridad/claims.ts', () => ({ asignarRol: tocados.asignarRol }));
 vi.mock('firebase-admin/auth', () => ({
-  getAuth: () => ({ getUserByEmail: async () => ({ uid: 'TA', emailVerified: true }) }),
+  getAuth: () => ({
+    getUserByEmail: async () => ({ uid: 'TA', emailVerified: true }),
+    getUser: async () => ({ disabled: false, customClaims: { nc: { t: { 'ti-a': 'admin' }, v: 1 } } }),
+  }),
 }));
 
 const { quitarUsuario, invitarUsuario } = await import('../../functions/src/central/usuarios.ts');
-const sesion = { uid: 'adminA', token: { nc: { t: { 'ti-a': 'admin' }, v: 1 }, firebase: { sign_in_provider: 'password' }, email_verified: true } };
+const sesion = { uid: 'adminA', token: { nc: { t: { 'ti-a': 'admin' }, v: 1 }, firebase: { sign_in_provider: 'password' }, email_verified: true, auth_time: Math.floor(Date.now() / 1000) } };
 
 describe('la lectura fallida de la ficha no deja pasar la accion', () => {
   beforeEach(() => { for (const f of Object.values(tocados)) f.mockClear(); });

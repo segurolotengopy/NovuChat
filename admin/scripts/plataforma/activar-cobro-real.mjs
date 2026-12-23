@@ -3,15 +3,18 @@
  * ENCENDER (O APAGAR) EL COBRO REAL DE UN COMERCIO
  * =============================================================================
  *
- * POR QUÉ EXISTE. `registrarQrDeCobro` guarda el QR **apagado**, a propósito:
- * entre registrar un QR y empezar a cobrar de verdad con él tiene que haber una
- * decisión, no un efecto secundario de guardar un formulario. La consola se lo
- * dice al comercio con todas las letras —«Guardado, todavía sin cobrar… te
- * avisamos cuando lo activemos»— y por eso NO trae interruptor.
+ * POR QUÉ EXISTE. Hasta el 22/12/2026 `registrarQrDeCobro` guardaba el QR apagado y
+ * este script lo encendía. Desde entonces el QR que el comercio guarda EMPIEZA A
+ * COBRAR si pasa las mismas comprobaciones (`functions/src/modulos/cobros/activacion.ts`),
+ * y si no, queda guardado en pausa con sus motivos (`cobroReal.motivosPausa`).
  *
- * Pero hasta el 19/09/2026 ese acto deliberado no existía en ninguna parte: el
- * QR quedaba apagado para siempre, o alguien tenía que escribir a mano en
- * Firestore. Esto es ese acto, revisable y con auditoría.
+ * Este script es la mano de NovuChat sobre ese cobro:
+ *   - `--apagar` PAUSA el cobro a propósito y deja la marca `pausadoPorNovuChat: true`
+ *     (con `apagadoEn`), aunque ya estuviera apagado: mientras la marca exista, guardar
+ *     otro QR en la consola NO lo vuelve a encender. Solo este script lo reanuda;
+ *   - encender (sin `--apagar`) comprueba lo mismo que la función, reanuda el cobro y
+ *     quita la marca (`pausadoPorNovuChat: false`, `motivosPausa: []`).
+ * Lectura y escritura van en UNA transacción, con auditoría.
  *
  * QUÉ COMPRUEBA ANTES DE ENCENDER, y aborta si algo no cuadra:
  *   - que el comercio exista y tenga un flujo que cobre (venta o agendamiento);
@@ -84,7 +87,8 @@ if (!qr) {
 
 const estabaActivo = qr.activo === true;
 const importe = cfg.get('senaImporte');
-const hoy = new Date().toISOString().slice(0, 10);
+// Hoy en La Paz (UTC-4 fijo), como el chequeo de vencimiento de `cobro.ts`.
+const hoy = new Date(Date.now() - 4 * 3_600_000).toISOString().slice(0, 10);
 
 console.log();
 console.log(`  Comercio  : ${TENANT} — ${comercio.get('nombre') ?? ''}`);
@@ -94,13 +98,16 @@ console.log(`  Estado    : ${estabaActivo ? 'COBRANDO' : 'guardado, sin cobrar'}
 if (documento === 'agendamiento') console.log(`  Seña      : importe ${importe ?? '(sin importe)'} · retención ${cfg.get('senaMinutosRetencion') ?? '(respaldo)'} min`);
 console.log();
 
-if (!APAGAR) {
+// LAS COMPROBACIONES, como función: se corren para mostrarlas y de nuevo DENTRO de la transacción,
+// sobre lo que se relee, para no encender con datos que cambiaron en el medio.
+function problemasParaEncender(qr, importe) {
   const problemas = [];
+  const motivar = (codigo, texto) => problemas.push({ codigo, texto });
   if (typeof qr.venceEl === 'string' && qr.venceEl !== '' && qr.venceEl < hoy) {
-    problemas.push(`El QR venció el ${qr.venceEl}. Que el comercio cargue uno nuevo antes de encender el cobro.`);
+    motivar('vencido', `El QR venció el ${qr.venceEl}. Que el comercio cargue uno nuevo antes de encender el cobro.`);
   }
   if (documento === 'agendamiento' && !(Number.isInteger(importe) && importe > 0)) {
-    problemas.push('La seña no tiene importe (`senaImporte`), así que el asistente no pediría nada. '
+    motivar('senaSinImporte', 'La seña no tiene importe (`senaImporte`), así que el asistente no pediría nada. '
       + 'Cárguelo con `cargar-negocio.mjs` antes de encender.');
   }
   // EL QR DE MONTO CERRADO QUE NO COINCIDE CON LA SEÑA (19/09/2026). Si el
@@ -112,7 +119,7 @@ if (!APAGAR) {
   // encender algo roto. Solo se puede comprobar en los QR legibles: en un
   // cifrado no hay nada que leer, y por eso el comercio lo declara.
   if (documento === 'agendamiento' && typeof qr.montoFijo === 'number' && qr.montoFijo !== importe) {
-    problemas.push(`El QR cobra siempre ${qr.montoFijo} y la seña es de ${importe}. `
+    motivar('montoFijoDistinto', `El QR cobra siempre ${qr.montoFijo} y la seña es de ${importe}. `
       + 'El banco le cobraría al cliente el monto del QR, el cotejo nunca cuadraría y cada reserva '
       + 'terminaría en una persona. Iguale la seña al QR, o que el comercio genere uno de monto abierto.');
   }
@@ -123,19 +130,24 @@ if (!APAGAR) {
   // cotejo dice «no cuadra» siempre y TODOS los pedidos terminan en una
   // persona. No hay número con el que igualarlo; hay que cambiar el QR.
   if (documento === 'venta' && typeof qr.montoFijo === 'number') {
-    problemas.push(`Ese QR cobra siempre ${qr.montoFijo}, y en una venta el total cambia con cada `
+    motivar('montoFijoVenta', `Ese QR cobra siempre ${qr.montoFijo}, y en una venta el total cambia con cada `
       + 'pedido: el banco le cobraría al cliente ese monto y no el del pedido, el cotejo no cuadraría '
       + 'nunca y todas las ventas terminarían en una persona. Que el comercio genere uno de MONTO '
       + 'ABIERTO en su banco y lo vuelva a cargar en la consola.');
   }
+  return problemas;
+}
+
+if (!APAGAR) {
+  const problemas = problemasParaEncender(qr, importe);
   if (problemas.length > 0) {
-    for (const p of problemas) rojo(`✗ ${p}`);
+    for (const p of problemas) rojo(`✗ [${p.codigo}] ${p.texto}`);
     process.exit(1);
   }
 }
 
-if (estabaActivo === !APAGAR) {
-  verde(`✓ Ya estaba ${APAGAR ? 'apagado' : 'encendido'}: no hay nada que cambiar.`);
+if (APAGAR ? false : (estabaActivo && qr.pausadoPorNovuChat !== true)) {
+  verde('✓ Ya estaba encendido: no hay nada que cambiar.');
   process.exit(0);
 }
 
@@ -144,16 +156,27 @@ if (!APLICAR) {
   process.exit(0);
 }
 
-await ref.set({
-  cobroReal: {
-    activo: !APAGAR,
-    [APAGAR ? 'apagadoEn' : 'activadoEn']: Timestamp.now(),
-  },
-}, { merge: true });
-
-await db.collection(`tenants/${TENANT}/auditoria`).add({
-  accion: APAGAR ? 'apagar_cobro_real' : 'activar_cobro_real',
-  en: Timestamp.now(), documento, motivo: MOTIVO.slice(0, 200), porScript: true,
+// UNA TRANSACCIÓN: se relee el cobro y se escribe sobre lo leído. `--apagar` escribe SIEMPRE la
+// marca, aunque el cobro ya estuviera apagado (p. ej. en pausa por vencido): sin la marca,
+// guardar otro QR en la consola lo volvería a encender.
+const ahoraTs = Timestamp.now();
+await db.runTransaction(async (tx) => {
+  const actual = await tx.get(ref);
+  const qrActual = actual.get('cobroReal');
+  if (!qrActual) throw new Error('El QR desapareció mientras se corría el script.');
+  if (!APAGAR) {
+    const nuevos = problemasParaEncender(qrActual, actual.get('senaImporte'));
+    if (nuevos.length > 0) throw new Error(`El cobro cambió mientras tanto y ya no cumple: ${nuevos.map((p) => p.codigo).join(', ')}.`);
+  }
+  tx.set(ref, {
+    cobroReal: APAGAR
+      ? { activo: false, pausadoPorNovuChat: true, apagadoEn: ahoraTs, motivosPausa: ['pausadoPorNovuChat'] }
+      : { activo: true, pausadoPorNovuChat: false, activadoEn: ahoraTs, motivosPausa: [] },
+  }, { merge: true });
+  tx.create(db.collection(`tenants/${TENANT}/auditoria`).doc(), {
+    accion: APAGAR ? 'apagar_cobro_real' : 'activar_cobro_real',
+    en: ahoraTs, documento, motivo: MOTIVO.slice(0, 200), porScript: true,
+  });
 });
 
 const releido = (await ref.get()).get('cobroReal');

@@ -13,7 +13,7 @@
  *     src/lib/agenda.js  +  línea en blanco  +  src/nodos/_comun.js  +  línea en blanco  +  src/nodos/<archivo>.js
  *
  * (la librería de agenda y las utilidades comunes, delante del código del nodo: el nodo
- * Code de n8n no tiene módulos). Dos marcas más, para no repetir código que el nodo no usa:
+ * Code de n8n no tiene módulos; donde se lee `_comun.js`, son las cuatro partes de `COMUN`). Dos marcas más, para no repetir código que el nodo no usa:
  *   `"@@comun:nodos/<archivo>.js"`  utilidades comunes + el archivo (sin la librería de agenda);
  *   `"@@solo:nodos/<archivo>.js"`   solo el archivo.
  *   (el nodo «Armar mensajes» lleva además `NIEGA_IA_CORE`, la regla de IDENTIDAD del filtro común del core derivada de su fuente, justo delante de su propio código: ver `conReglaDeIdentidad`.)
@@ -59,7 +59,9 @@ const NODOS_EN_CORE = Object.fromEntries(['normalizar-entrada', 'config-del-nego
   .map((n) => [`nodos/${n}.js`, `../../src/core/sin-agente/agenda/${n}.js`]));
 const fuenteDe = (ruta) => (Object.hasOwn(NODOS_EN_CORE, ruta) ? NODOS_EN_CORE[ruta] : `src/${ruta}`);
 const LIB = leer('src/lib/agenda.js').trimEnd();
-const COMUN = leer('src/nodos/_comun.js').trimEnd();
+// `COMUN` es la unión, en este orden, de: las constantes propias (`_comun.js`), las utilidades de nodo (core), el estado por teléfono propio (`_estado.js`) y la atención del teléfono (core).
+const COMUN = ['src/nodos/_comun.js', '../../src/core/sin-agente/agenda/utilidades-de-nodo.js', 'src/nodos/_estado.js', '../../src/core/sin-agente/agenda/atencion-del-telefono.js']
+  .map((r) => leer(r).trimEnd()).join('\n\n');
 const plantilla = JSON.parse(leer('flujo.plantilla.json'));
 
 const MARCADOR_ERROR_WORKFLOW = 'REEMPLAZAR_ID_ERROR_WORKFLOW';

@@ -233,7 +233,7 @@ test.describe('COB-08 · Configuración de QR: textos en cada estado', () => {
 
   test('tras guardar (con advertencias) y tras un rechazo del servidor, los mensajes tampoco afirman un pago acreditado', async ({ page }) => {
     await simularFuncion(page, 'registrarQrDeCobro', {
-      resultado: { registrado: true, problemas: [], advertencias: ['El QR vence en menos de 180 días.'], documento: 'venta' },
+      resultado: { registrado: true, problemas: [], advertencias: ['El QR vence en menos de 180 días.'], documento: 'venta', activo: true, motivos: [] },
     });
     await abrirQr(page);
     const llenar = async () => {
@@ -246,8 +246,9 @@ test.describe('COB-08 · Configuración de QR: textos en cada estado', () => {
     };
     await llenar();
     await page.getByRole('button', { name: 'Guardar mi QR' }).click();
-    await expect(page.getByText('QR guardado y verificado')).toBeVisible();
-    await expect(page.getByText('Queda en pausa hasta que NovuChat active el cobro real para su negocio.')).toBeVisible();
+    await expect(page.getByText('QR guardado')).toBeVisible();
+    await expect(page.getByText('QR guardado. Su asistente ya cobra con este QR.')).toBeVisible();
+    await expect(page.getByText('Queda en pausa hasta que NovuChat active')).toHaveCount(0);
     await expect(page.getByText('El QR vence en menos de 180 días.')).toBeVisible();
     await barrer(page, 'QR · guardado con advertencias');
   });
