@@ -670,8 +670,8 @@ export function Captacion() {
                 <input maxLength={40} value={p.nombre} placeholder="Plan Básico"
                        onChange={(e) => cambiarPlan({ nombre: e.target.value })} />
               </label>
-              <label>Precio
-                <CampoMonto moneda="USD" value={p.precioUsd}
+              <label htmlFor={`precio-plan-${p._k}`}>Precio
+                <CampoMonto id={`precio-plan-${p._k}`} moneda="USD" value={p.precioUsd}
                             onChange={(e) => cambiarPlan({ precioUsd: e.target.value })} />
               </label>
               <label>Período
@@ -714,8 +714,8 @@ export function Captacion() {
                 <input maxLength={60} value={c.nombre} placeholder="Instalación"
                        onChange={(e) => cambiarCargo({ nombre: e.target.value })} />
               </label>
-              <label>Precio
-                <CampoMonto moneda="USD" value={c.precioUsd}
+              <label htmlFor={`precio-cargo-${c._k}`}>Precio
+                <CampoMonto id={`precio-cargo-${c._k}`} moneda="USD" value={c.precioUsd}
                             onChange={(e) => cambiarCargo({ precioUsd: e.target.value })} />
               </label>
               <label className="campo-casilla">

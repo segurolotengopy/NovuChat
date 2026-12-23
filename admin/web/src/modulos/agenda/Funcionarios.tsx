@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { collection, doc, onSnapshot, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router-dom';
 import { auth, db } from '../../core/lib/firebase';
 import { TextoSeguro } from '../../central/componentes/TextoSeguro';
+import { capacidadesDeConsola, useModulos } from '../../central/lib/flujos';
 import { limitesDeCuenta } from '../../central/lib/planes';
 import { Pista } from '../../central/componentes/Pista';
 import {
@@ -63,9 +64,20 @@ export function calendarioInvalido(id: string): string | null {
  * El teléfono y el correo del funcionario NO se editan acá: son datos personales
  * de un tercero y viven en un documento aparte que solo ve el administrador
  * (`/funcionarios/{id}/privado/datos`).
+ *
+ * LA RUTA EXIGE EL MÓDULO (mismo patrón que Inventario). Sin el módulo `agenda`,
+ * la ruta lleva al inicio y NO abre ninguna lectura; mientras la ficha carga, no
+ * muestra el contenido. Es cosmético: el servidor es quien manda.
  */
 export function Funcionarios() {
   const { tenantId = '' } = useParams();
+  const modulos = useModulos(tenantId);
+  if (modulos === null) return <section><h2>Agenda</h2><p>Cargando…</p></section>;
+  if (!capacidadesDeConsola(modulos).conAgenda) return <Navigate to="/" replace />;
+  return <AgendaDelNegocio tenantId={tenantId} />;
+}
+
+function AgendaDelNegocio({ tenantId }: { tenantId: string }) {
   const [funcionarios, setFuncionarios] = useState<Funcionario[]>([]);
   const [servicios, setServicios] = useState<Servicio[]>([]);
   const [nuevo, setNuevo] = useState({
