@@ -72,7 +72,7 @@ describe('invitarUsuario: nadie cambia su propio rol', () => {
   });
 
   it('NIEGA: el correo propio en mayúsculas', async () => {
-    await expect(invitar('adminA', 'YO@EJEMPLO.COM', 'oper')).rejects.toMatchObject({ code: 'failed-precondition', message: MOTIVO_PROPIO_ROL });
+    await expect(invitar('adminA', 'yo@ejemplo.com'.toUpperCase(), 'oper')).rejects.toMatchObject({ code: 'failed-precondition', message: MOTIVO_PROPIO_ROL });
     expect(tocados.getUserByEmail).toHaveBeenCalledWith('yo@ejemplo.com');
     nadaTocado();
   });
