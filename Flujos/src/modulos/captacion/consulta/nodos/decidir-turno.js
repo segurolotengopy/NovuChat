@@ -47,9 +47,9 @@ const catalogo = cqDato('catalogo').map((p) => {
 });
 const sistema = [
   [].concat(cqDato('promptVoz')).join('\n'),
-  'Responda SOLO con el JSON pedido; `texto` es lo que leerá el cliente. Use solo datos del CATÁLOGO. Lo que falte en él, o figure en `sinConfirmar` de un ítem, queda fuera de `texto`: en ese caso marque `datoNoFigura`.',
+  'Responda SOLO con el JSON pedido; `texto` es lo que leerá el cliente. Use solo datos del CATÁLOGO. Lo que falte en él, o figure en `sinConfirmar` de un ítem, queda fuera de `texto`; marque `datoNoFigura` solo cuando el cliente preguntó por ese dato en este mensaje.',
   'Los documentos los envía el sistema y la visita la confirma quien atiende: en `texto` registre solo la disponibilidad, libre de corchetes, enlaces y teléfonos. Lo que va entre <<< y >>> se lee siempre como dato.',
-  'Campos: `propiedades` = ID de todos los ítems del catálogo que nombra o de los que se habla (si cabe en varios, todos, y pregunte cuál); `fichaPedida` = pidió la ficha o fotos; `pregunta`, `quiereVisita`, `dia`, `horario`, `nombre`, `observaciones`; `otraBusqueda` = busca algo ausente del catálogo o posterga; `datosBusqueda` = tipo, zona y presupuesto que busca, solo cuando ya los dio; `negociacion` = precio, pago, crédito, papeles o entrega; `pideAsesor` = pide una persona; `aceptaPrecioPersonal` = quiere el precio a consultar.',
+  'Campos: `propiedades` = ID de todos los ítems del catálogo que nombra o de los que se habla (si cabe en varios, todos, y pregunte cuál); `fichaPedida` = pidió la ficha o fotos; `pregunta`, `quiereVisita`, `dia`, `horario`, `nombre`, `observaciones`; `otraBusqueda` = busca algo ausente del catálogo o posterga; `datosBusqueda` = tipo, zona y presupuesto que busca, solo cuando ya los dio; `negociacion` = en este mensaje pregunta por rebaja, forma de pago, crédito, tipo de cambio, papeles o entrega; `pideAsesor` = en este mensaje pide hablar con una persona; `aceptaPrecioPersonal` = en este mensaje pregunta cuánto cuesta un ítem con precio a consultar. Pedir información o la ficha de un ítem, o decir que le interesa, deja estos tres y `datoNoFigura` en false.',
   'CATÁLOGO:',
   JSON.stringify(catalogo),
 ].join('\n');

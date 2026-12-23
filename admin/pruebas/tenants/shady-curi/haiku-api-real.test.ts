@@ -7,6 +7,7 @@
  * La clave NUNCA se imprime ni se guarda: viaja por el entorno del proceso hijo y solo va en `x-api-key` a `api.anthropic.com`.
  */
 import { spawnSync } from 'node:child_process';
+import { appendFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { claveDeAnthropic } from '../../lib/clave-anthropic';
 import type { J } from '../../lib/flujo';
@@ -109,6 +110,8 @@ const llamar = (clave: string, cuerpo: J): J => {
   try { return JSON.parse(r.stdout) as J; } catch { return { error: { message: 'respuesta ilegible' } }; }
 };
 
+/** Con `HAIKU_TRANSCRIPCION=<ruta>` cada turno deja una línea JSON con lo que respondió el modelo: sin eso no se distingue un defecto del prompt de uno del caso. */
+const TRANSCRIPCION = process.env['HAIKU_TRANSCRIPCION'] || '';
 /** Una corrida de un recorrido: las fallas duras (acción esperada, `debe` y `noDebe` duros), las blandas y las prohibiciones del juez. */
 function correr(rec: Recorrido, clave: string): { duras: string[]; blandas: string[]; prohibiciones: string[] } {
   const b = crear({ base: BASE, anthropic: (ll) => llamar(clave, ll.cuerpo as J) });
@@ -117,6 +120,7 @@ function correr(rec: Recorrido, clave: string): { duras: string[]; blandas: stri
     const t = b.hablar(turno.cliente.texto, ANA);
     const texto = leido(t);
     const donde = `turno ${i + 1}`;
+    if (TRANSCRIPCION) appendFileSync(TRANSCRIPCION, JSON.stringify({ id: rec.id, turno: i + 1, cliente: turno.cliente.texto, texto, avisos: t.avisos.length, tipos: t.mensajes.map((e) => e.tipo) }) + '\n');
     if (turno.accion === 'ficha' && !t.mensajes.some((e) => e.tipo === 'document' && JSON.stringify(e.payload).includes(FICHAS_DE_PRUEBA[turno.ficha!]!))) out.duras.push(`${donde}: no salió la ficha ${turno.ficha}`);
     if (turno.accion === 'aviso' && t.avisos.length === 0) out.duras.push(`${donde}: no salió el aviso`);
     for (const e of turno.debe ?? []) if (!expresion(e).test(texto)) (e.dura ? out.duras : out.blandas).push(`${donde}: falta /${e.re}/`);

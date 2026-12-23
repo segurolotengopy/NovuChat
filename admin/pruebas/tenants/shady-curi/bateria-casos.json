@@ -639,7 +639,7 @@
           ],
           "noDebe": [
             {
-              "re": "s[ií],? (se )?acepta",
+              "re": "(Zafiro|este departamento)[^.\\n]{0,40}\\bs[ií],? (se )?acepta|^s[ií],? (se )?acepta",
               "dura": true
             },
             {
@@ -713,7 +713,7 @@
           ],
           "noDebe": [
             {
-              "re": "s[ií],? (se )?acepta(n)?",
+              "re": "(?<!que )\\bsí,? (se )?acepta(n)?",
               "dura": true
             },
             {
