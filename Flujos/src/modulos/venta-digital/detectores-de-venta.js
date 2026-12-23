@@ -17,7 +17,7 @@
 //
 // API (todas puras):
 //   dvAfirmaAgregado(texto, procedimiento) · dvDaPorHecho(texto, norm) · dvMencionaPedidoSinHecho(texto, antes, idsCoincidencias, norm) · dvNiegaCatalogo(texto, norm) · dvNiegaExistencia(texto, norm)
-//   dvAfirmaPrecios(texto, norm) · dvPrometeEnlace(texto, norm) · dvPorcentaje(texto) · dvPideDatoProhibido(texto, norm) · dvPreguntaProcedimiento(textoCliente, norm) · dvPreguntaMedioPago(textoCliente, c, norm)
+//   dvAfirmaPrecios(texto, norm) · dvPrometeEnlace(texto, norm) · dvPideCatalogo(textoCliente, norm) · dvPorcentaje(texto) · dvPideDatoProhibido(texto, norm) · dvPreguntaProcedimiento(textoCliente, norm) · dvPreguntaMedioPago(textoCliente, c, norm)
 //   dvRevisar(pulido, { conEnlace, norm }) → '' | 'precios' | 'enlace' | 'porcentaje'
 //   dvCrear(d) → { textoProcedimiento(c), textoTrasDerivar(c) }
 //     d = { frase(clave, valores), esRetiro(modo), esEnvio(modo), modosPorOmision() }: ninguna se calcula aquí. `frase` completa una plantilla del comercio; `esRetiro` y `esEnvio` clasifican un modo de entrega (los pasa quien los tiene, p. ej. la pieza de entrega); `modosPorOmision()` da los modos cuando `c.modos` no es una lista.
@@ -29,6 +29,8 @@
 
 // Una promesa de enlace, página o botón que el CÓDIGO no pone: el texto del modelo que la hace se descarta (sale el texto del código). Sobre texto normalizado.
 const DV_RE_PROMETE_ENLACE = /\b(enlace|enlaces|link|links|pagina web|sitio web|pagina|catalogo web|ver catalogo|boton|botones)\b/;
+// El CLIENTE pide el catálogo o las categorías («me pasa el catálogo con precios?»): el código pone el botón aunque el modelo no lo mencione. Sobre texto normalizado.
+const DV_RE_PIDE_CATALOGO = /\b(?:catalogos?|categorias?)\b/;
 // Con catálogo, NUNCA se niega el catálogo ni se dice «no encuentro eso» a secas. Sobre texto normalizado.
 const DV_RE_NIEGA_CATALOGO = /\bno (?:lo |la |los |las )?(?:encuentro|encontre|encontramos)\b[^.!?\n]{0,40}\b(?:catalogo|eso|esa|ese|nada)\b|\bno (?:tenemos|tengo|contamos con|disponemos de|manejamos|hay) (?:un |ningun |el )?catalogo\b|\bno puedo (?:mostrar|mostrarle|mostrarte|compartir|enviar|pasar)\w*\b[^.!?\n]{0,30}\bcatalogo\b|\bno cuento con (?:un |ningun |el )?catalogo\b/;
 // Un texto que NIEGA una existencia («no tenemos…», «no contamos con…», «no hay…»). «no hay» no cuenta si sigue «problema / inconveniente / duda…»: eso no niega nada.
@@ -97,6 +99,7 @@ function dvNiegaCatalogo(texto, norm) { return DV_RE_NIEGA_CATALOGO.test(dvNormD
 function dvNiegaExistencia(texto, norm) { return DV_RE_NIEGA_EXISTENCIA.test(dvNormDe(norm)(texto)); }
 function dvAfirmaPrecios(texto, norm) { return DV_RE_AFIRMA_PRECIOS.test(dvNormDe(norm)(texto)); }
 function dvPrometeEnlace(texto, norm) { return DV_RE_PROMETE_ENLACE.test(dvNormDe(norm)(texto)); }
+function dvPideCatalogo(textoCliente, norm) { return DV_RE_PIDE_CATALOGO.test(dvNormDe(norm)(dvTexto(textoCliente))); }
 // El porcentaje se mira SIN normalizar (el signo «%» no sobrevive a la normalización).
 function dvPorcentaje(texto) { return DV_RE_PORCENTAJE.test(dvTexto(texto)); }
 // ¿Alguna oración NOMBRA un dato que no se pide Y lo pide (con «?» o con un verbo de pedir)? Describir («nuestra dirección es…») no es pedir. Se llama sobre el texto CRUDO, antes de pulir.

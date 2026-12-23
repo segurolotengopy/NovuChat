@@ -516,12 +516,12 @@ if (puerta.ruta === 'sigue') {
   }
 }
 
-// EL BOTÓN «VER CATÁLOGO» en el MISMO mensaje del turno (0 mensajes más), desde el dato `enlaceCatalogo` del comercio (la «D7» está derogada, 27/11/2026): en el SALUDO (4.2: el saludo trae opciones) y siempre que lo que el modelo escribió mencione el catálogo, un enlace
+// EL BOTÓN «VER CATÁLOGO» en el MISMO mensaje del turno (0 mensajes más), desde el dato `enlaceCatalogo` del comercio (la «D7» está derogada, 27/11/2026): en el SALUDO (4.2: el saludo trae opciones; también cuando el cliente vuelve a saludar), cuando el cliente pide «catálogo» o «categorías» sin pedido en curso, y siempre que lo que el modelo escribió mencione el catálogo, un enlace
 // o una página (el código cumple lo que el texto dice), también con un pedido o un QR en curso. Un texto que no cabe en el cuerpo del botón lleva la dirección en una línea al final. Sin enlace del comercio, nada lo promete.
 if (puerta.ruta === 'sigue' && msgs.length === 1 && enlaceCat !== '' && msgs[0] && msgs[0].payload && msgs[0].payload.type === 'text' && String(msgs[0].texto).indexOf(enlaceCat) < 0) {
-  const esSaludo = fichaAntes.saludado !== true && ['modelo', 'cortes', 'anuncio'].indexOf(tipoDePlan) >= 0;
+  const esSaludo = (fichaAntes.saludado !== true || clienteSaluda) && ['modelo', 'cortes', 'anuncio'].indexOf(tipoDePlan) >= 0;
   const mencionaEnlace = tipoDePlan === 'modelo' && dvPrometeEnlace(d.texto, vcNorm);
-  if (esSaludo || mencionaEnlace) {
+  if (esSaludo || mencionaEnlace || (tipoDePlan === 'modelo' && (d.lineas || []).length === 0 && dvPideCatalogo(c.plan.textoCliente, vcNorm))) {
     if (cwConBotonCatalogo(msgs[0], enlaceCat)) nuevos.catalogoOfrecido = true;
     else {
       const y = msgs[0].texto.slice(0, 4000 - lineaEnlace.length - enlaceCat.length - 2).trimEnd() + '\n\n' + lineaEnlace + enlaceCat;
