@@ -85,13 +85,17 @@ const cqAfirmaCita = (texto) => /\b(?:su|la|tu) (?:cita|visita|reunion) (?:es|se
 // Solo un turno con documento puede decir que sale un archivo.
 const cqPrometeArchivo = (texto) => /\b(?:le|les|te) (?:envio|mando|comparto|adjunto|paso|remito|enviare|mandare|compartire|estoy enviando)\b[^.!?]{0,40}\b(?:ficha|pdf|documento|archivo|fotos?|folleto)\b|\b(?:adjunto|aqui (?:tiene|le dejo))\b[^.!?]{0,30}\b(?:ficha|pdf|documento|archivo)\b/.test(cqPlano(texto));
 
-// Los datos que dicta el cliente (vía el modelo) y llegan al mensaje, al aviso o a la hoja: sin enlaces ni dominios, sin frases prohibidas y, salvo `conCifras`
-// (observaciones y datos de la búsqueda, donde va el presupuesto y que el cliente nunca relee), sin monedas ni cifras de 4 o más dígitos. Si no pasa, vacío.
+// Los datos que dicta el cliente (vía el modelo) y llegan al mensaje, al aviso o a la hoja: sin enlaces ni dominios, sin afirmar avisos ni citas y, salvo `conCifras`
+// (observaciones y datos de la búsqueda, donde va el presupuesto), sin monedas ni cifras de 4 o más dígitos que no sean una fecha o una hora. `prohibidos` es la voz del
+// asistente: se pasa para lo que el mensaje repite (día y horario), no para el nombre ni las observaciones. Si no pasa, vacío.
 function cqCampoSeguro(valor, max, prohibidos, conCifras) {
   const t = fvLinea(String(valor === undefined || valor === null ? '' : valor), max);
   const n = cqPlano(t);
-  if (/https?:|www\.|wa\.me|\b[a-z0-9-]+\.(?:com|net|org|test|bo|io|ly|me|info|app|co|xyz|link)\b/.test(n)) return '';
-  if (conCifras !== true && /\$|\b(?:usd|usdt|bs|bob|bolivianos?|dolar(?:es)?)\b|\d{4,}|\d{1,3}(?:[.,]\d{3})+/.test(n)) return '';
+  // Un dominio es cualquier «algo.letras», también con ancho completo, invisibles o un espacio antes del punto.
+  const junto = n.replace(/\p{Cf}/gu, '').replace(/[。｡]/g, '.').replace(/\s+\.\s*(?=[a-z]{2})/g, '.');
+  if (/:\/\/|www\.|wa\.me|\b[a-z0-9-]+\.[a-z]{2,}\b/.test(junto)) return '';
+  const sinFechas = n.replace(/\b\d{1,2}[\/.-]\d{1,2}[\/.-](?:20)?\d\d\b|\b(?:de|del|en) 20\d\d\b|\b(?:[01]?\d|2[0-3])[:.h]?[0-5]\d ?(?:hrs?|hs|horas)\b|\ba las (?:[01]?\d|2[0-3])[0-5]\d\b/g, ' ');
+  if (conCifras !== true && /\$|\b(?:usd|usdt|bs|bob|bolivianos?|dolar(?:es)?)\b|\d{4,}|\d{1,3}(?:[.,]\d{3})+/.test(sinFechas)) return '';
   return (prohibidos || []).some((x) => new RegExp(x).test(n)) || cqAfirmaCita(t) || cqAfirmaAviso(t) ? '' : t;
 }
 
@@ -101,11 +105,14 @@ const cqNombres = (nombre) => { const n = fvNorm(nombre); return n === '' ? '' :
 function cqPideIdentidad(texto, nombre) {
   const N = cqNombres(nombre);
   const ini = '^(?:(?:hola|buenas|disculpe|perdon|entonces|y|pero|oiga) )*';
-  const res = [/\b(?:es usted|usted es|eres) (?:real|de verdad|una maquina|un sistema|un programa|un robot|una persona)$/, /\b(?:es|eres) (?:un )?sistema(?: automatico)?$/];
+  const res = [/\b(?:es usted|usted es|eres) (?:real|de verdad|una maquina|un sistema|un programa|un robot|una persona)$/, /\b(?:es|eres) (?:un )?sistema(?: automatico)?$/,
+    new RegExp(ini + 'hay (?:alguien|una persona|un humano)(?: real| de verdad)?(?: ahi| alli| aqui| del otro lado| detras(?: de esto)?)?$'),
+    new RegExp(ini + '(?:(?:eso|esto|este mensaje|esa respuesta) )?(?:lo |la )?(?:escribio|escribe|redacto|respondio|responde|contesto|contesta) (?:un |una )?(?:persona|humano|alguien|robot|bot|maquina)$')];
   if (N !== '') {
     res.push(new RegExp(ini + '(?:es usted|usted es|eres|sos) (?:el |la )?(?:' + N + ')\\b'),
       new RegExp(ini + '(?:hablo|estoy hablando|chateo|estoy chateando|converso|estoy conversando) con (?:el |la )?(?:' + N + ')\\b'),
-      new RegExp(ini + 'me (?:esta respondiendo|esta atendiendo|responde|atiende|contesta|escribe) (?:' + N + ')\\b'));
+      new RegExp(ini + 'me (?:esta respondiendo|esta atendiendo|responde|atiende|contesta|escribe) (?:' + N + ')\\b'),
+      new RegExp(ini + '(?:es|sera) (?:el |la )?(?:' + N + ') (?:quien|el que|la que) (?:me )?(?:esta )?(?:escrib|respond|contest|atiend|habl)'));
   }
   return String(texto || '').split(/[.?!¿¡\n,;]+/).some((o) => res.some((r) => r.test(fvNorm(o))));
 }
@@ -114,7 +121,25 @@ function cqSuplanta(normalizado, nombre) {
   const N = cqNombres(nombre);
   const t = String(normalizado || '');
   if (/\bsoy (?:el |la |un |una |su )?asesora?\b/.test(t)) return true;
-  return N !== '' && new RegExp('\\b(?:(?:estas hablando|hablas) con (?:el |la |don |dona )?|soy )(?:' + N + ')\\b').test(t);
+  // Tampoco da a entender que detrás hay una persona, ni niega ser un programa.
+  const P = '(?:persona|humano|ser humano)';
+  const AT = '(?:atiende|atendiendo|responde|respondiendo|escribe|escribiendo|contesta|contestando|habla|hablando)';
+  const BOT = '(?:bot|robot|chatbot|maquina|ia|inteligencia artificial|sistema automatico)';
+  const propio = N === '' ? P : '(?:' + P + '|' + N + ')';
+  const res = [
+    '\\b(?:atendid|respondid|asistid)[oa]s? por (?:una |un )?' + propio + '\\b',
+    '\\b(?:del otro lado|al otro lado|detras(?: de (?:esto|este chat))?) (?:hay|esta|le \\w+) (?:una |un )?' + P + '\\b',
+    '\\bhay (?:una |un )?' + P + '(?: real)? (?:del otro lado|al otro lado|detras|respondiendo|atendiendo|escribiendo)\\b',
+    '\\b(?:le|te) (?:esta )?' + AT + ' (?:el propio |la propia |directamente )?(?:una |un )?' + propio + '\\b',
+    '\\bsomos (?:personas|humanos|seres humanos)\\b',
+    /\b(?:no|ni) somos (?:unos |un |una )?(?:bots?|robots?|chatbots?|maquinas?|programas?|ia)\b/.source,
+    // Los dos detectores de abajo van como literales de expresión regular: son patrones, no texto para el cliente.
+    /\bno (?:le|te|lo|la) (?:esta )?/.source + AT + /(?: un| una| ningun| ninguna)? /.source + BOT + '\\b',
+    /\b(?:ningun|ninguna) /.source + BOT + ' (?:(?:le|te|lo|la) )?(?:esta )?' + AT + '\\b',
+    '\\b(?:esta|estas|se encuentra) (?:usted )?en (?:contacto|comunicacion|conversacion) con (?:una |un )?' + propio + '\\b',
+  ];
+  if (N !== '') res.push('\\b(?:(?:estas hablando|hablas) con (?:el |la |don |dona )?|soy )(?:' + N + ')\\b');
+  return res.some((r) => new RegExp(r).test(t));
 }
 
 // ----------------------------------------------------------------- la etapa, el motivo, el aviso y el prospecto

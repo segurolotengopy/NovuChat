@@ -17,7 +17,7 @@ estado `mudado`. Una mudanza **nunca publica**: mueve la carpeta con `git mv` y 
 | error-envio-incierto.json | . | barrido | ensamblador | M1 | por asignar (Principal) | pendiente | 2ff4b291-ed46e596-13a95489-8cccdf57-adc9df5b-079cd030-7eb163fa-0c73fe27 |
 | novuchat-onboarding.json | . | congelado | ensamblador | M1 M6 M7 | por asignar (Principal) | pendiente | 1b446d46-a1fa5ed6-0d9f2cb6-75320c3f-12429fe5-718ac9c8-e7004ff1-8e6563f4 |
 | salida-de-persona.json | . | barrido | ensamblador | M1 M7 | por asignar (Principal) | pendiente | b4b45eef-f326ed2f-189066a8-bce521b9-4915b95c-6e460b9a-62418d24-0f7ecafc |
-| shady-curi.json | clientes/shady-curi | demo | construir.mjs | ninguno (flujo nuevo, sin publicar) | por asignar (Principal) | mudado | 92f0ceac-3f8c5050-b86692b0-237f8209-a3b76f09-bf33d25d-527fb571-75b238e5 |
+| shady-curi.json | clientes/shady-curi | demo | construir.mjs | ninguno (flujo nuevo, sin publicar) | por asignar (Principal) | mudado | 4670c632-c9cd22ae-bf579f12-65d91beb-5bfcd3e3-32c9c732-e716fb77-8c2a92b0 |
 | latido-n8n.json | . | barrido | ninguno | M1 | por asignar (Principal) | pendiente | 2f4160a4-4f1447ee-bf929d0f-1006e97d-8cc2e711-cb09925a-7ba38cb0-4e84282f |
 | sonda-modelo-gemini.json | . | barrido | ninguno | M1 | por asignar (Principal) | pendiente | 3fcf45bb-6bef9da6-8cb4fbdf-2d72ff40-853fce6b-22c2ead3-726d05ac-546d9453 |
 | vigilancia-numero-demos.json | . | barrido | ensamblador | M1 | por asignar (Principal) | pendiente | 73dd579f-0f16d3a5-56da66f7-4cf6a9bd-07bec9a3-79eeb8dd-ab4d6d0f-46248023 |

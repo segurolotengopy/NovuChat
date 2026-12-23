@@ -46,7 +46,7 @@ if (guardar) {
   let lista = [ficha.propiedad].concat((ficha.consultadas || []).filter((id) => id !== ficha.propiedad)).map((id) => (catalogo.find((p) => p.id === id) || {}).etiqueta).filter(Boolean);
   if (ficha.otraBusqueda) lista = [etiquetas.otraBusqueda].concat(lista);
   prospecto = cqProspecto({
-    telefono: from, nombre: ficha.nombre, nombreDePerfil: cqCampoSeguro(t.nombrePerfil, 80, cqDatoOpcional('frasesProhibidasVoz')), etiquetas: lista.length ? lista : [etiquetas.sinDefinir], etapa: ficha.etapa, dia: ficha.dia, horario: ficha.horario,
+    telefono: from, nombre: ficha.nombre, nombreDePerfil: cqCampoSeguro(t.nombrePerfil, 80), etiquetas: lista.length ? lista : [etiquetas.sinDefinir], etapa: ficha.etapa, dia: ficha.dia, horario: ficha.horario,
     motivo: ficha.motivo, motivoTexto: ficha.motivo ? cqDato('motivosAviso')[ficha.motivo] || ficha.motivo : '', anuncio: t.anuncio === true, ahoraMs: ahora,
   });
 }

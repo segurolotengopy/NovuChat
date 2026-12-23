@@ -70,7 +70,11 @@ Estados: **armado** (está en el flujo y lo cubre una prueba con modelo simulado
 - Las cifras se comprueban contra las propiedades del turno; si el turno no identifica ninguna, contra todo el catálogo.
 - En un turno con derivación sale el texto que arma el código y **la redacción del modelo se descarta**. En un turno con documento se conserva la respuesta revisada antes del resumen solo si el modelo marcó `pregunta` y todo cabe en 1.024 caracteres.
 - La red de core rechaza toda redacción con «personalmente», «humano» o «comedor separado»: los datos se escriben sin esas formas (133008 dice «comedor independiente»).
-- Dos propiedades con sus precios cruzados en UNA sola oración que nombra a las dos no se detectan.
+- Precios cruzados entre dos propiedades: se detectan por cláusula cuando la frase nombra la propiedad; si no la nombra («el primero cuesta…») todavía pasan. «A y B cuestan X e Y respectivamente» cae en el texto fijo.
+- Negar ser una IA: la pieza cubre el trato de «usted» y las preguntas directas de identidad (al inicio de la oración). Quedan fuera «lo atiende Shady» y «Shady le responde» (rechazarlas tumbaba el texto de derivación). El filtro común de core no cubre «usted»: pendiente para su dueño.
+- Si Meta responde sin identificador y sin error, el cliente queda sin mensaje y la ejecución termina en error (visible por el flujo de errores).
+- Quien insiste con la misma visita ya registrada no recibe botón en ese turno; un texto pegado como «av.arce» en día u horario se descarta como dominio.
+- Revisión (23/12/2026): seguridad APTO con observaciones; código APTO con límites en la segunda ronda (`cf2191172`). El ajuste posterior a esa ronda está cubierto por pruebas y no tuvo tercera pasada de revisor.
 - El filtro común normaliza el texto: «m²» sale como «m2».
 - **A confirmar con Shady Curi:** el piso 22B y la zona (Calacoto / Zona Sur) de Green Tower (119618) y la zona Aranjuez de la casa Sequoia de calle Cedros (117635). La ficha PDF no los confirma; desde el 23/12 no están ni en `alias` ni en `zonas` y esas dos propiedades se reconocen por su nombre. «Calacoto» ofrece 133008 y 131603; «Aranjuez», 127784 y 130904. Confirmados, se vuelven a cargar como dato.
 - Sin plantilla aprobada y con la ventana de Shady cerrada, no sale aviso: el cliente recibe el botón y nunca se le dice que se avisó.

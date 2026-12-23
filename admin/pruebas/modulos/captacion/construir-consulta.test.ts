@@ -478,3 +478,64 @@ describe('publicar: enlaces solo de anfitriones declarados y nombre de quien ati
     expect(listo({ fichasPdf: fichas, anfitrionesDeFichas: 'malo.test', botonDerivacion: JSON.stringify({ texto: 'Escribir' }) })).toMatch(/botonDerivacion\.nombre/);
   });
 });
+
+describe('ajuste final: identidad, enlaces, datos del cliente y botón', () => {
+  it.each(['¿Hay una persona real ahí?', '¿Es Juan quien escribe?', '¿Eso lo escribió una persona?'])('«%s» va al texto de identidad, sin modelo', (texto) => {
+    const w = mundo();
+    w.hablar('hola');
+    w.estado.pedido = undefined;
+    expect(unico(w.hablar(texto))['cuerpo']).toContain('Texto identidad.');
+    expect(w.estado.pedido).toBeUndefined();
+  });
+  it.each(['¿Hay una persona que administre el edificio?', 'En el departamento hay una persona', '¿Quién escribe el contrato?'])('«%s» sigue yendo al modelo', (texto) => {
+    const w = mundo();
+    w.hablar(texto);
+    expect(w.estado.pedido).toBeDefined();
+  });
+  it.each([
+    'Usted está siendo atendido por una persona', 'Del otro lado hay una persona', 'Le atiende el propio Juan Perez', 'No somos robots', 'No le atiende un sistema automático', 'Somos personas',
+    'Ningún robot le está respondiendo', 'Está en contacto con una persona',
+  ])('segundo turno: la respuesta «%s» no sale', (texto) => {
+    const w = mundo();
+    w.hablar('hola');
+    w.estado.modelo = salida(texto, { pregunta: true });
+    expect(unico(w.hablar('¿y entonces?'))['cuerpo']).not.toContain(texto);
+  });
+  it.each(['Ese punto lo atiende directamente Juan Perez.', 'La casa no tiene ninguna máquina de lavar.', 'La visita la confirma Juan.'])('control: «%s» sí sale', (texto) => {
+    const w = mundo();
+    w.hablar('hola');
+    w.estado.modelo = salida(texto, { pregunta: true });
+    expect(unico(w.hablar('¿y entonces?'))['cuerpo']).toContain(texto);
+  });
+  const anotado = (extra: J) => {
+    const w = mundo({ modelo: salida('Hola.'), base: { fichasPdf: '', frasesProhibidasVoz: JSON.stringify(['\\b(te|tu)\\b']) } });
+    w.hablar('hola', REC);
+    w.estado.modelo = salida('Anotado.', { propiedades: ['100001'], quiereVisita: true, ...extra });
+    return w.hablar('quiero visitar');
+  };
+  it.each(['malo.tienda/x', 'malo . com', 'malo。com', 'ma\u200blo.xyz/a', 'www.malo.test'])('«%s» no llega al mensaje ni al aviso', (enlace) => {
+    const t = anotado({ dia: `jueves ${enlace}`, horario: '16:00', nombre: enlace, observaciones: `ver ${enlace}` });
+    expect(JSON.stringify([t.mensajes, t.avisos])).not.toMatch(/malo|ma\u200blo/);
+  });
+  it.each(['15/01/2027', '12 de enero de 2027', '1600 hrs', '16:00', 'jueves a las 1600'])('«%s» se conserva como disponibilidad', (dia) => {
+    expect(unico(anotado({ dia }))['cuerpo']).toContain(dia);
+  });
+  it('una cifra suelta de cuatro dígitos sigue fuera', () => {
+    expect(unico(anotado({ dia: 'jueves 5000' }))['cuerpo']).not.toContain('5000');
+  });
+  it('el nombre y las observaciones del cliente no pasan por la regla de voz; el día, que el asistente repite, sí', () => {
+    const t = anotado({ dia: 'te digo el lunes', horario: '16:00', nombre: 'Te Rojas', observaciones: 'te confirmo que viajo' });
+    expect(JSON.stringify(t.avisos)).toContain('Te Rojas');
+    expect(JSON.stringify(t.avisos)).toContain('te confirmo que viajo');
+    expect(unico(t)['cuerpo']).not.toContain('te digo');
+  });
+  it('el modelo repite la visita ya registrada: sin botón ni aviso de más', () => {
+    const v = salida('Anotado.', { propiedades: ['100001'], quiereVisita: true, dia: 'jueves', horario: '16:00' });
+    const w = mundo({ modelo: v });
+    expect(unico(w.hablar('quiero visitar el jueves 16:00'))['tipo']).toBe('document');
+    w.estado.modelo = salida('Está en el piso tres.', { propiedades: ['100001'], pregunta: true, quiereVisita: true, dia: 'jueves', horario: '16:00' });
+    const t = w.hablar('¿qué piso es?');
+    expect(unico(t)['tipo']).toBe('text');
+    expect(t.avisos).toHaveLength(0);
+  });
+});
