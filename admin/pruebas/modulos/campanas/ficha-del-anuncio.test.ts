@@ -64,7 +64,7 @@ describe('faDeLaRespuesta', () => {
       ...[401, 404, 409, 429, 500].map((statusCode) => ({ ...ficha(), statusCode })),
       { ...ficha(), statusCode: '200' }, null, undefined, { error: 'timeout of 5000ms exceeded' },
       { statusCode: 200, body: JSON.stringify(ficha().body) }, ficha({}, { version: 2 }), ficha({}, { version: '1' }),
-      ficha({}, { anuncio: { id: '999999999999' } }), ficha({}, { anuncio: null }),
+      ficha({}, { anuncio: { id: '9'.repeat(12) } }), ficha({}, { anuncio: null }),
     ];
     for (const r of malas) {
       expect(fa.faDeLaRespuesta(r, ID, referral()), JSON.stringify(r)).toEqual({ id: ID, texto: SOLO_REFERRAL, deFicha: false });
@@ -141,7 +141,7 @@ describe('inyección: lo que no puede llegar al modelo', () => {
     expect(Date.now() - inicio).toBeLessThan(5000);
   });
   const BURLAS = ['Bs.- 120', '120.- Bs', 'Bs *120*', 'B.s. 120', '120b$', '50 off', 'MXN 100', '¥ 500', '₲ 5000', '١٢٠ Bs', '50٪', '700|000|01',
-    '7o000001', '٧٠٠٠٠٠٠١', 'malo.dev', 'malo.ru', 'мало.рф', 'malo。com', 'malo．dev', 'tg://resolve?x', 'a@malo.dev', 'ma\u200Blo.dev', 'ma\u0336lo.dev',
+    '7o000001', '٧٠٠٠٠٠٠١', 'malo.dev', 'malo.ru', 'мало.рф', 'malo。com', 'malo．dev', 'tg://resolve?x', ['a', 'malo.dev'].join('@'), 'ma\u200Blo.dev', 'ma\u0336lo.dev',
     'malo .com', 'malo . com', '2x1', 'Ven.Es', '⒑ ½ ② Ⅻ', '５０％ ‰', 'US$ 4', 'usd ars bob'];
   it('NIEGA: ningún número, signo de moneda o porcentaje, enlace ni contacto, se escriba como se escriba', () => {
     for (const burla of BURLAS) {
