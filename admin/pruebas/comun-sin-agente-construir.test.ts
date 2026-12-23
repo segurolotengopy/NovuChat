@@ -142,7 +142,7 @@ describe('el armador genérico produce los JSON de Agenda mínima, byte por byte
 
 // --- TANDA 1 (23/12/2026): `COMUN` de Agenda mínima son cuatro partes, dos propias y dos de core -------
 describe('las cuatro partes de `COMUN` de Agenda mínima (dos propias y dos de core)', () => {
-  const PARTES = CONFIG_AGENDA.comun!.map((r) => readFileSync(join(AGENDA, r), 'utf8').trimEnd());
+  const PARTES = (CONFIG_AGENDA.comun as string[]).map((r) => readFileSync(join(AGENDA, r), 'utf8').trimEnd());
   const UNION = PARTES.join('\n\n');
   const veces = (texto: string, parte: string): number => texto.split(parte).length - 1;
   const nodosConComun = (archivo: string): string[] => (JSON.parse(readFileSync(join(AGENDA, archivo), 'utf8')) as { nodes: { parameters: { jsCode?: string } }[] })
