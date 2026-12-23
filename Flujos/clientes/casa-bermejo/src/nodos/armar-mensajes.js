@@ -411,7 +411,7 @@ if (puerta.ruta === 'sigue') {
     hist(fg('memoriaCatalogo'));
     nuevos.catalogoOfrecido = enlaceCat !== '' ? true : fichaAntes.catalogoOfrecido;
   } else if (tipoDePlan === 'qr') {
-    // Nunca un QR sin monto del carrito, sin id de medio o sin un id de pedido válido: se pasa con recepción (sin decir que se avisó: aquí no hay aviso).
+    // Nunca un QR sin monto del carrito, sin URL válida de la imagen o sin un id de pedido válido: se pasa con recepción (sin decir que se avisó: aquí no hay aviso).
     const lineas = pedConNombres(d.lineas, c.vendibles);
     if (!Number.isSafeInteger(d.total) || d.total <= 0 || d.monto !== d.total / 100 || !cbUrlSegura(d.qrUrl) || !/^[A-Za-z0-9]{3,40}$/.test(String(d.pedidoId || ''))) {
       tipoDePlan = 'derivar';

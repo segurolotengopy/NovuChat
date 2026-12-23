@@ -49,8 +49,8 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 21/12/2026, noche: re-fijadas por «quiero 1 unidad» con el texto libre (lo ofrecido sale de las piezas que nombra el texto del modelo) y por «Quitar la frase, sin pase» (botón de Andres: la promesa del modelo sobre el costo o el plazo del envío se quita del texto; sin cambio de nodos ni de mensajes por conversación).
   // 22/12/2026: re-fijadas por la elección entre las piezas ofrecidas (orden de Andres «Sí, corrígelas»: «quiero 1 unidad» anota la pieza que el cliente nombró; «el 130» se resuelve primero entre las ofrecidas; la lista en tú; ronda 2: una pregunta no anota y las dos marcas caducan; ronda 3: la negación no elige; sin cambio de nodos ni de mensajes por conversación).
   // 23/12/2026: re-fijadas por el QR de cobro real por enlace, autorizado por Andres, botón, 22/12/2026: cambian los nodos de cobro y de guardado saliente de cada JSON (+2 nodos por flujo, 0 mensajes por conversación); incluye además la lista blanca de la imagen del QR real y las marcas del guion en una pasada.
-  'casa-bermejo.json': 'c060d404-01c65df3-6a6a983e-59bff75f-90885699-33244cc6-6abbde25-9e804845'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': 'e2e92ff9-3c26439b-0e71e2f7-a95de3f7-0998aa88-8ac1a4f3-ee96e9c8-b2399dfa'.replace(/-/g, ''),
+  'casa-bermejo.json': '3270edfe-21994b35-7c469fcb-732e18d4-f6b8bc5c-e6b51ecf-86f3d266-ffd0f2ea'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '2a7597b4-47e56e92-7dbcf555-97ac6030-4b91a66e-159b29b7-f92b1a08-9554febc'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
