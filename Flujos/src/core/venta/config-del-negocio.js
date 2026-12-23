@@ -238,10 +238,8 @@ const venta = r.venta ?? {};
 // --- EL COBRO: REAL O SIMULADO, NUNCA LOS DOS -------------------------------
 //
 // `cobroReal` y `cobroSimulado` son excluyentes en el servidor (`ingesta.ts`) y
-// aca se exige ademas que el real venga USABLE: con la direccion de su imagen.
-// Un cobro real a medio armar no se convierte en «cobro real sin QR» --eso seria
-// pedirle plata a alguien sin darle a donde pagarla--: cae a simulado, que es el
-// modo que no mueve dinero.
+// aca tambien: con `cobroReal` el turno queda en modo REAL, aunque su imagen no sea usable. En ese caso NO hay QR (ni el del comercio ni el de
+// demostracion: prohibicion 3, los dos modos nunca se mezclan) y `Procesar respuesta` pasa el pago a una persona (23/12/2026).
 //
 // `cobro` es otra cosa y sale en los DOS modos: es el estado de ESTE telefono
 // --si hay un QR esperando su comprobante, por cuanto, y de que pedido--. Lo
@@ -255,10 +253,11 @@ const QR_DEL_SERVIDOR = /^https:\/\/[a-z0-9-]+\.cloudfunctions\.net\/imagenDeCob
 const cobroRealUsable = cr !== null && QR_DEL_SERVIDOR.test(qrUrlDelPanel);
 const cs = (r.cobroSimulado && typeof r.cobroSimulado === 'object') ? r.cobroSimulado : {};
 
-const elCobro = cobroRealUsable
+const cobroQrUsable = cobroRealUsable ? qrUrlDelPanel : '';
+const elCobro = cr !== null
   ? {
       cobroRealActivo: 'si',
-      cobroQrUrl: qrUrlDelPanel,
+      cobroQrUrl: cobroQrUsable,
       cobroNombreCuenta: String(cr.nombreCuenta || '').trim().slice(0, 120),
       cobroBanco: String(cr.banco || '').trim().slice(0, 80),
       // LOS ROTULOS DE SIMULADO SE APAGAN. No se dejan «por las dudas»: si
@@ -268,7 +267,7 @@ const elCobro = cobroRealUsable
       captionQr: '',
       textoPagoSimulado: '',
       qrMediaId: '',
-      qrUrl: qrUrlDelPanel,
+      qrUrl: cobroQrUsable,
     }
   : {
       cobroRealActivo: '',

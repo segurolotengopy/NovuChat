@@ -161,7 +161,7 @@ for (let i = 0; i < $input.all().length; i++) {
   // ella el modelo INVENTA (Platinum, 20/09/2026: «el sistema automatico de
   // pagos por QR no esta disponible», que era mentira). Solo vale si hay un QR
   // pendiente de verdad; si no lo hay, la marca se ignora y el turno sigue.
-  const reenviarQr = !ventaApagada && /\[REENVIAR_QR\]/i.test(bruto)
+  let reenviarQr = !ventaApagada && /\[REENVIAR_QR\]/i.test(bruto)
     && String(ent.cobroPendiente || '') === 'si';
 
   // Quita las marcas conocidas y cualquier otra marca en corchetes que el
@@ -272,6 +272,21 @@ for (let i = 0; i < $input.all().length; i++) {
     texto = transferir
       ? 'Disculpa, tu pedido tiene productos con precios en monedas distintas, así que todavía no te envío el QR de pago. Toca el botón y escríbele directo a ' + quienAtiendeM + ' para revisar tu pedido.'
       : 'Disculpa, tu pedido tiene productos con precios en monedas distintas, así que todavía no te envío el QR de pago. Dime qué prefieres cambiar y lo revisamos.';
+  }
+
+  // --- COBRO REAL SIN IMAGEN USABLE: NO SALE NINGÚN QR (23/12/2026) ------------------------------------------------------------------------
+  // `Config del negocio` deja `cobroQrUrl` vacío cuando el servidor manda `cobroReal` y su imagen no pasa la lista blanca. Nunca se reemplaza
+  // por el QR de demostración: el turno pasa con una persona (aviso + botón) y el texto es el de `QR no enviado`. Un solo mensaje al cliente.
+  if ((enviarQr || reenviarQr) && !fallo && String(ent.cobroRealActivo || '') === 'si' && String(ent.cobroQrUrl || '').trim() === '') {
+    enviarQr = false;
+    reenviarQr = false;
+    pedidoConfirmado = false;
+    pideTransferir = true;
+    transferir = numeroDuenoLimpio !== '';
+    avisos.push('cobro_real_sin_qr');
+    texto = transferir
+      ? 'El QR de tu pedido lo coordina una persona del negocio: te paso con ella.'
+      : 'La imagen del QR de tu pedido quedó sin enviarse.';
   }
 
   // ¿EL TEXTO VA EN EL PIE DE LA IMAGEN, O APARTE? (23/09/2026)
