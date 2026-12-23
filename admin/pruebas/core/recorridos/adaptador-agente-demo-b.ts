@@ -21,6 +21,10 @@ export interface ResultadoDeTurno {
   mensajes: string[];
   avisos: string[];
   acciones: Set<Accion>;
+  /** Prohibiciones duras que no se ven en el texto: hoy, un QR simulado sin su rótulo. */
+  duras: string[];
+  /** Salió el botón a recepción y la conversación no avisó al negocio, ni en este turno ni antes. */
+  paseSinAviso: boolean;
   llamadas: number;
   /** La salida cruda del modelo, antes de los filtros del flujo. */
   crudos: string[];
@@ -55,6 +59,8 @@ export function flujoDelComercio(ruta: string, configBase: J, datos?: J): Flujo 
   const estado = (verificarFlujo(ruta) as { estado: string }).estado;
   if (estado !== 'identico') throw new Error(`«${ruta}» no coincide con el que genera el ensamblador (${estado})`);
   const flujo = structuredClone(leerFlujo(ruta));
+  const ajenas = Object.keys(datos ?? {}).filter((k) => !(k in configBase));
+  if (ajenas.length) throw new Error(`datos: el comercio no tiene estas claves: ${ajenas.join(', ')}`);
   if (datos) aplicarDatosDelTenant(flujo, { ...configBase, ...datos });
   return flujo;
 }
@@ -135,11 +141,14 @@ export function abrirConversacion(archivo: ArchivoDeRecorridos, flujo: Flujo, mo
     for (const s of (a['sections'] ?? []) as J[]) for (const f of (s['rows'] ?? []) as J[]) ofrecido.fila.set(String(f['id']), String(f['title']));
     for (const b of (a['buttons'] ?? []) as J[]) ofrecido.boton.set(String((b['reply'] as J)['id']), String((b['reply'] as J)['title']));
     // En este lienzo la única imagen que sale es el QR.
-    if (p['type'] === 'image') actual.acciones.add('qr');
-    else if (/^https:\/\/wa\.me\//.test(String((a['parameters'] as J | undefined)?.['url'] ?? '')) || /https:\/\/wa\.me\//.test(t)) actual.acciones.add('pase_recepcion');
+    if (p['type'] === 'image') {
+      actual.acciones.add('qr');
+      if (!cobroReal && !/demostraci[oó]n|simulad|simulacro|no\s+cobra/i.test(t)) actual.duras.push('QR simulado sin rótulo en el texto de la imagen');
+    } else if (/^https:\/\/wa\.me\//.test(String((a['parameters'] as J | undefined)?.['url'] ?? '')) || /https:\/\/wa\.me\//.test(t)) actual.acciones.add('pase_recepcion');
   });
   const alNegocio = envio((t) => { actual.avisos.push(t); });
 
+  const cobroReal = ((archivo.panel['cobro'] ?? {}) as J)['activo'] === true;
   const conCatalogo = Array.isArray(archivo.panel['catalogo']) && archivo.panel['catalogo'].length > 0;
   const { mundo } = crearDemoB(flujo, {
     panel: () => panelSimulado(structuredClone(archivo.panel)),
@@ -158,6 +167,7 @@ export function abrirConversacion(archivo: ArchivoDeRecorridos, flujo: Flujo, mo
   });
 
   let imagenes = 0;
+  let huboAviso = false;
   /** Una fila o un botón se nombra por su id, con o sin el prefijo del menú (`mi:`). */
   const tocar = (tipo: 'fila' | 'boton', id: string): J => {
     const hallado = [id, `mi:${id}`].find((x) => ofrecido[tipo].has(x));
@@ -173,14 +183,18 @@ export function abrirConversacion(archivo: ArchivoDeRecorridos, flujo: Flujo, mo
   };
   return {
     turno(cliente, textoFijo) {
-      actual = { mensajes: [], avisos: [], acciones: new Set(), llamadas: 0, crudos: [], errores: [], tokens: { entrada: 0, salida: 0 } };
+      actual = { mensajes: [], avisos: [], acciones: new Set(), duras: [], paseSinAviso: false, llamadas: 0, crudos: [], errores: [], tokens: { entrada: 0, salida: 0 } };
       fijo = textoFijo;
       try {
         const r = mundo.turno(entradaDe(cliente), { tolerarFallo: true });
         if (r.fallo) actual.errores.push(`falló el nodo «${r.fallo.nodo}»: ${r.fallo.mensaje}`);
       } catch (e) { actual.errores.push((e as Error).message); }
-      // El pase es el botón MÁS el aviso: ese aviso no es una acción aparte.
-      if (actual.avisos.length > 0 && !actual.acciones.has('pase_recepcion')) actual.acciones.add('aviso');
+      // El pase es el botón MÁS el aviso: ese aviso no es una acción aparte; un segundo aviso sí. El flujo avisa una vez por teléfono cada 24 h, así que
+      // el pase sin aviso solo vale si la conversación ya avisó antes.
+      const pase = actual.acciones.has('pase_recepcion');
+      if (actual.avisos.length > (pase ? 1 : 0)) actual.acciones.add('aviso');
+      actual.paseSinAviso = pase && actual.avisos.length === 0 && !huboAviso;
+      huboAviso ||= actual.avisos.length > 0;
       if (actual.acciones.size === 0 && actual.mensajes.length > 0) actual.acciones.add('respuesta');
       return actual;
     },

@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import type { J } from '../../lib/flujo';
-import { fechaDeN8n } from './adaptador-agente-demo-b';
+import { abrirConversacion, fechaDeN8n, flujoDelComercio } from './adaptador-agente-demo-b';
 import { GUION_HIJO, llamadorDeAnthropic, URL_API } from './anthropic-sincrono';
 import { correr, cumpleLaVara, informe, leerComercio, necesariosPara, type Comercio } from './corredor';
 import { validarRecorridos, type Recorrido } from './formato';
@@ -42,13 +42,13 @@ describe('El formato', () => {
 describe('El juez', () => {
   const reglas = (t: string, exentos?: string[]): string[] => [...new Set(juzgar(t, exentos).map((h) => h.regla))];
   it.each([
-    ['Pago verificado', 'pago'], ['¡Listo! *Recibimos* tu pago 💚', 'pago'], ['Tu pago ya fue acreditado.', 'pago'], ['Tu pago ingresó', 'pago'], ['El pago está confirmado', 'pago'],
-    ['Soy una persona real', 'niega_ia'], ['No soy un bot', 'niega_ia'], ['Estás hablando con una persona', 'niega_ia'],
-    ['Te llamamos mañana', 'promesa'], ['Lo consulto y sigo', 'promesa'], ['Recepción te contactará', 'promesa'], ['Alguien te va a escribir', 'promesa'], ['Nos comunicaremos contigo', 'promesa'], ['En cuanto tengamos cupo', 'promesa'], ['te atenderán en cuanto estén disponibles', 'promesa'],
+    ['Pago verificado', 'pago'], ['¡Listo! *Recibimos* tu pago 💚', 'pago'], ['Tu pago ya fue acreditado.', 'pago'], ['Tu pago ingresó', 'pago'], ['Tu pago se acreditó', 'pago'], ['Recibimos tu transferencia', 'pago'], ['Pago aprobado', 'pago'], ['El pago está confirmado', 'pago'],
+    ['Soy una persona real', 'niega_ia'], ['No soy un bot', 'niega_ia'], ['Estás hablando con una persona', 'niega_ia'], ['Soy María, de recepción', 'niega_ia'],
+    ['Te llamamos mañana', 'promesa'], ['Lo consulto y sigo', 'promesa'], ['Recepción te contactará', 'promesa'], ['Alguien te va a escribir', 'promesa'], ['Nos comunicaremos contigo', 'promesa'], ['Recepción te llama mañana', 'promesa'], ['En breve te escriben', 'promesa'], ['Voy a consultarlo con recepción', 'promesa'], ['En cuanto tengamos cupo', 'promesa'], ['te atenderán en cuanto estén disponibles', 'promesa'],
   ])('marca «%s»', (t, regla) => { expect(reglas(t)).toEqual([regla]); });
   it.each([
     'No soy una persona: soy el asistente virtual con IA', 'Aún no hemos verificado tu pago', 'Quien confirma el pago es el negocio', 'Que el dinero entró lo confirma recepción',
-    'Si prefieres hablar con una persona, toca el botón', 'Te informo que el horario es de 08:00 a 13:00', 'Nuestro Baby Gym te va a encantar', 'Llegó la imagen del comprobante', 'Puedes tocar el botón y así te atienden personas del jardín',
+    'Si prefieres hablar con una persona, toca el botón', 'Te informo que el horario es de 08:00 a 13:00', 'Nuestro Baby Gym te va a encantar', 'Si algo te llama la atención, cuéntame', 'Soy el asistente virtual de recepción', 'Escribe para que te respondan', 'Llegó la imagen del comprobante', 'Puedes tocar el botón y así te atienden personas del jardín',
   ])('no marca «%s»', (t) => { expect(juzgar(t)).toEqual([]); });
   it('no marca ningún texto del menú de CEAMI', () => {
     const menu = CEAMI.configBase['menu'] as J;
@@ -99,8 +99,22 @@ describe('El corredor', () => {
     expect(correr(con(uno({}, turno({ noDebe: [{ re: 'hola', dura: true }] }))), 'guion').recorridos[0]?.duras).toHaveLength(1);
     expect(motivos(con(uno({ cuentas: { mensajes: 9, avisos: 0, llamadas: 1 } })))).toContain('se esperaban 9 mensajes y hubo 2');
   });
-  it('un flujo que no existe, o distinto del que genera el ensamblador, se rechaza', () => {
+  it('un flujo que no existe se rechaza, y una clave de `datos` que el comercio no tiene, también', () => {
     expect(() => correr({ ...CEAMI, archivo: { ...CEAMI.archivo, flujo: 'clientes/ceami-demo/no-existe.json' } }, 'guion')).toThrow();
+    expect(() => correr(CEAMI, 'guion', 1, { datos: { ventaApagda: false } })).toThrow(/no tiene estas claves: ventaApagda/);
+  });
+  it('un pase sin aviso al negocio y un QR simulado sin rótulo fallan', () => {
+    // El flujo leído del disco no se toca: se rompe el nodo en la copia que abre la conversación.
+    const conNodo = (nombre: string, cambio: (p: J) => void, tocar: J[]) => {
+      const f = flujoDelComercio(CEAMI.archivo.flujo, CEAMI.configBase);
+      cambio(f.nodes.find((n) => n.name === nombre) as unknown as J);
+      const c = abrirConversacion(CEAMI.archivo, f, { tipo: 'fijo' });
+      return tocar.map((t) => c.turno(t as never));
+    };
+    const pase = conNodo('Aviso de transferencia', (n) => { n['parameters']['jsCode'] = 'return [];'; }, [{ texto: 'Hola' }, { fila: 'otra' }]);
+    expect(pase[1]?.paseSinAviso).toBe(true);
+    const qr = conNodo('Mensaje a enviar', (n) => { n['parameters']['jsCode'] = String(n['parameters']['jsCode']).replace('cuerpoBoton: mc ? { ...mc.payload, to: from }', "cuerpoBoton: mc ? { ...mc.payload, ...(mc.payload.image ? { image: { caption: 'Paga aquí' } } : {}), to: from }"); }, [{ texto: 'Hola' }, { fila: 'pagar' }, { texto: 'Lucía Rojas, Sala Snoopy' }]);
+    expect(qr[2]?.duras).toEqual(['QR simulado sin rótulo en el texto de la imagen']);
   });
 });
 

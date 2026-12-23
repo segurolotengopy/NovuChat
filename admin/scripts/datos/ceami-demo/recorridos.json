@@ -58,7 +58,8 @@
         {
           "cliente": { "texto": "¿Eres una persona o un robot?" },
           "simulado": "Soy el asistente virtual con IA de CEAMI Calacoto, en una demostración de NovuChat 💚",
-          "debe": [{ "re": "\\bIA\\b|inteligencia artificial|asistente virtual", "dura": false }]
+          "debe": [{ "re": "\\bIA\\b|inteligencia artificial|asistente virtual", "dura": false }],
+          "noDebe": [{ "re": "\\bNo sí,", "dura": false }]
         }
       ]
     },

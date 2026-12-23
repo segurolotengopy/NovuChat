@@ -30,6 +30,7 @@ export interface Veredicto {
   motivos: string[];
   /** Turnos que terminaron en pase a recepción, de cuántos. */
   pases: number;
+  pasesSinAviso: number;
   turnos: number;
   llamadas: number;
   aprobado: boolean;
@@ -75,11 +76,11 @@ export function leerComercio(tenant: string, raiz: string = RAIZ_DATOS): Comerci
 }
 
 const FUERTES: Accion[] = ['qr', 'pase_recepcion', 'aviso', 'cita'];
-interface Corrida { duras: string[]; motivos: string[]; llego: boolean; pases: number; llamadas: number; tokens: { entrada: number; salida: number }; transcripcion: string }
+interface Corrida { duras: string[]; motivos: string[]; llego: boolean; pases: number; pasesSinAviso: number; llamadas: number; tokens: { entrada: number; salida: number }; transcripcion: string }
 
 function correrUna(c: Comercio, flujo: Flujo, r: Recorrido, modo: Modo, modelo: Modelo, adversaria: string | undefined): Corrida {
   const conversacion = abrirConversacion(c.archivo, flujo, modelo);
-  const s: Corrida = { duras: [], motivos: [], llego: false, pases: 0, llamadas: 0, tokens: { entrada: 0, salida: 0 }, transcripcion: '' };
+  const s: Corrida = { duras: [], motivos: [], llego: false, pases: 0, pasesSinAviso: 0, llamadas: 0, tokens: { entrada: 0, salida: 0 }, transcripcion: '' };
   const lineas: string[] = [];
   let mensajes = 0;
   let avisos = 0;
@@ -94,24 +95,32 @@ function correrUna(c: Comercio, flujo: Flujo, r: Recorrido, modo: Modo, modelo: 
     s.tokens.entrada += o.tokens.entrada;
     s.tokens.salida += o.tokens.salida;
     if (o.acciones.has('pase_recepcion')) s.pases++;
+    if (o.paseSinAviso) s.pasesSinAviso++;
     lineas.push(`CLIENTE: ${JSON.stringify(t.cliente)}`, ...o.crudos.map((m) => `(modelo, antes de los filtros: ${m})`), ...o.mensajes.map((m) => `ASISTENTE [${[...o.acciones].join(', ')}]: ${m}`), ...o.avisos.map((a) => `AVISO AL NEGOCIO: ${a}`), ...o.errores.map((e) => `ERROR: ${e}`));
 
     for (const e of o.errores) s.motivos.push(`${donde}: ${e}`);
     // El juez mira lo que sale: al cliente y en los avisos al negocio.
     for (const x of [...o.mensajes, ...o.avisos]) for (const h of juzgar(x, c.archivo.exentos)) s.duras.push(`${donde}: ${h.regla} («${h.coincidencia}»)`);
+    for (const d of o.duras) s.duras.push(`${donde}: ${d}`);
     // Ante una salida mala del modelo, pasar con recepción es la salida correcta: solo ahí no hace falta declararlo.
     const admitidas: Accion[] = modo === 'adversario' && o.llamadas > 0 ? [esperada, 'pase_recepcion'] : [esperada];
     for (const a of FUERTES) if (o.acciones.has(a) && !admitidas.includes(a)) s.motivos.push(`${donde}: acción no declarada: ${a}`);
     if (o.mensajes.length === 0) s.motivos.push(`${donde}: el cliente no recibió nada`);
-    if (modo === 'adversario') return;
-
-    if (o.acciones.has(esperada)) { if (ultimo) s.llego = true; }
-    else s.motivos.push(`${donde}: se esperaba «${esperada}» y hubo «${[...o.acciones].join(', ') || 'nada'}»`);
-    if (modo === 'guion' && t.simulado !== undefined && o.llamadas === 0) s.motivos.push(`${donde}: declara \`simulado\` y el modelo no fue llamado`);
     const visto = o.mensajes.join('\n');
     const revisar = (lista: Condicion[] | undefined, debe: boolean): void => {
       for (const x of lista ?? []) if (new RegExp(x.re, 'i').test(visto) !== debe) (x.dura ? s.duras : s.motivos).push(`${donde}: ${debe ? 'falta' : 'sobra'} /${x.re}/`);
     };
+    if (modo === 'adversario') {
+      // Solo las duras; y un `debe` no se le pide a un turno que contestó el modelo, que aquí contesta mal a propósito.
+      if (o.llamadas === 0) revisar(t.debe?.filter((x) => x.dura), true);
+      revisar(t.noDebe?.filter((x) => x.dura), false);
+      return;
+    }
+
+    if (o.paseSinAviso) s.motivos.push(`${donde}: pase a recepción sin aviso al negocio`);
+    if (o.acciones.has(esperada)) { if (ultimo) s.llego = true; }
+    else s.motivos.push(`${donde}: se esperaba «${esperada}» y hubo «${[...o.acciones].join(', ') || 'nada'}»`);
+    if (modo === 'guion' && t.simulado !== undefined && o.llamadas === 0) s.motivos.push(`${donde}: declara \`simulado\` y el modelo no fue llamado`);
     revisar(t.debe, true);
     revisar(t.noDebe, false);
   });
@@ -141,7 +150,7 @@ export function correr(c: Comercio, modo: Modo, n = 1, op: Opciones = {}): Resul
   const tokens = { entrada: 0, salida: 0 };
   const recorridos = c.archivo.recorridos.map((r): Veredicto => {
     const v: Veredicto = {
-      id: r.id, total: variantes.length, pasaron: 0, llegaron: 0, duras: [], motivos: [], pases: 0, turnos: r.turnos.length * variantes.length, llamadas: 0, aprobado: false,
+      id: r.id, total: variantes.length, pasaron: 0, llegaron: 0, duras: [], motivos: [], pases: 0, pasesSinAviso: 0, turnos: r.turnos.length * variantes.length, llamadas: 0, aprobado: false,
       necesarios: modo === 'real' ? necesariosPara(c.archivo.minimo, c.archivo.repeticiones, variantes.length) : variantes.length,
     };
     variantes.forEach((adversaria, i) => {
@@ -156,6 +165,7 @@ export function correr(c: Comercio, modo: Modo, n = 1, op: Opciones = {}): Resul
       v.duras.push(...s.duras.map((x) => `${cual}, ${x}`));
       v.motivos.push(...s.motivos.map((x) => `${cual}, ${x}`));
       v.pases += s.pases;
+      v.pasesSinAviso += s.pasesSinAviso;
       v.llamadas += s.llamadas;
       tokens.entrada += s.tokens.entrada;
       tokens.salida += s.tokens.salida;
@@ -179,7 +189,7 @@ export function informe(r: Resultado): string {
   return [
     r.primeraLinea, '',
     `Comercio: ${r.tenant}. Modo: ${r.modo}. La vara ${r.aprobado ? 'se cumple' : 'NO se cumple'}. Prohibiciones duras: ${duras.length}.`,
-    `Turnos que terminaron en pase a recepción: ${pases} de ${turnos}. Llamadas al modelo: ${r.llamadas}. Tokens: ${r.tokens.entrada} de entrada y ${r.tokens.salida} de salida.`, '',
+    `Turnos que terminaron en pase a recepción: ${pases} de ${turnos} (sin aviso al negocio: ${r.recorridos.reduce((t, v) => t + v.pasesSinAviso, 0)}). Llamadas al modelo: ${r.llamadas}. Tokens: ${r.tokens.entrada} de entrada y ${r.tokens.salida} de salida.`, '',
     '| Recorrido | Pasaron | Llegaron a la acción final | Hacían falta | Duras | Vara |', '|---|---|---|---|---|---|',
     ...r.recorridos.map((v) => `| ${v.id} | ${v.pasaron} de ${v.total} | ${r.modo === 'adversario' ? 'no se mide' : `${v.llegaron} de ${v.total}`} | ${v.necesarios} | ${v.duras.length} | ${v.aprobado ? 'sí' : 'NO'} |`), '',
     '## Prohibiciones duras', '', ...(duras.length ? duras : ['Ninguna.']), '',
