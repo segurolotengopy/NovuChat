@@ -98,6 +98,7 @@ import { estaBloqueada } from './pausa.js';
 import {
   auditarEnTransaccion, codigoDe, errorDeTurno, escribirTomaEnTransaccion, opcionesDeTurno, registrar, turnoAFirestore, turnoNuevoDePersona, type ContextoDeTurno, type NombreDeCallableDeTurno,
 } from './turnoServidor.js';
+import { limpiezaDePase } from '../turno/transferencia.js';
 
 // ---------------------------------------------------------------------------
 // LO QUE LLEGA POR INYECCIÓN (lo arma `index.ts`)
@@ -381,6 +382,8 @@ export async function crearMensajeDePersona(
       ultimoMensaje: d.clase === 'texto' ? d.texto.slice(0, 300) : (textoDelMensaje !== '' ? textoDelMensaje.slice(0, 300) : rotuloDe(d.adjunto)),
       ultimoEn: ts, ultimoSalientePersonaEn: ts,
       ...(tomaAutomatica ? { turno: turnoAFirestore(turno) } : { 'turno.actividadPersonaEn': ts }),
+      // Escribe una persona (con el turno ya tomado o por la toma automática): el pase a recepción queda atendido.
+      ...limpiezaDePase(conv),
       envioPersona: { desde: Timestamp.fromMillis(desdeVentana), n: enVentana + 1 },
     });
     tx.set(refUsuario, { min: minuto, n: uMin + 1, actualizadoEn: ts });

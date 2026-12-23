@@ -278,7 +278,7 @@ function useActividad(tenantId: string, periodo: Periodo, activo: boolean): Acti
             entrantes += 1; if (casilla) casilla.entrantes += 1;
           } else if (tipo === 'mensaje_saliente') {
             salientes += 1; if (casilla) casilla.salientes += 1;
-          } else if (tipo === 'derivacion_operador') {
+          } else if (tipo === 'derivacion_operador' || tipo === 'transferencia_humano') {
             derivaciones += 1;
           }
         }
@@ -446,8 +446,8 @@ export function TableroComercio({ tenantId, esAdmin }: { tenantId: string; esAdm
               asistente haciendo lo correcto cuando algo lo excede, y es lo que
               el comercio quiere mirar para saber cuánto trabajo le llega.
               Contarlo como falla enseñaba a leer el tablero al revés. */}
-          <Tarjeta titulo="Pasaron a su equipo por muchas respuestas"
-                   pista="Clientes que llegaron al límite de respuestas del asistente en el período y quedaron para una persona de su equipo.">
+          <Tarjeta titulo="Pasaron a su equipo"
+                   pista="Veces que, en el período, el asistente pasó una conversación a una persona de su equipo o esta llegó al límite de respuestas.">
             <div className="datos">
               <Dato valor={actividad?.derivaciones ?? 0} rotulo="en el período" />
             </div>

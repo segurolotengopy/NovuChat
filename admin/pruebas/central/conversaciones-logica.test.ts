@@ -338,6 +338,10 @@ describe('filtros', () => {
     expect(necesitaHumanoDe(ficha('x', { atencionEstado: 'normal' }), AHORA)).toBe(false);
     expect(necesitaHumanoDe(ficha('x', { atencionEstado: '' }), AHORA)).toBe(false);
     expect(necesitaHumanoDe(ficha('x', { atencionEstado: 'operador', ultimoEn: null }), AHORA)).toBe(false);
+    // La marca del pase a recepción también caduca con las 24 h sin actividad.
+    expect(necesitaHumanoDe(ficha('x', { necesitaHumano: true, atencionEstado: 'normal' }), AHORA)).toBe(true);
+    expect(necesitaHumanoDe(ficha('x', { necesitaHumano: true, ultimoEn: AHORA - 30 * HORA }), AHORA)).toBe(false);
+    expect(necesitaHumanoDe(ficha('x', { necesitaHumano: true, ultimoEn: null }), AHORA)).toBe(false);
   });
 
   it('«por vencer» es la ventana que vence dentro de 0 a 6 h (sobre `ventanaVenceEn`)', () => {
@@ -405,10 +409,11 @@ describe('las consultas a Firestore, descritas como datos', () => {
     expect(consultaDeFiltro('noLeidas', AHORA).limite).toBeUndefined();   // para contar no hay límite
   });
 
-  it('«necesita humano»: estados operador/bloqueado Y las últimas 24 h', () => {
-    expect(consultaDeFiltro('humano', AHORA).restricciones).toEqual([
+  it('«necesita humano»: (estados operador/bloqueado O pase a recepción) Y las últimas 24 h', () => {
+    expect(consultaDeFiltro('humano', AHORA).restricciones).toEqual([{ campo: 'ultimoEn', op: '>=', valor: AHORA - 24 * HORA }]);
+    expect(consultaDeFiltro('humano', AHORA).alguna).toEqual([
       { campo: 'atencionEstado', op: 'in', valor: ['operador', 'bloqueado'] },
-      { campo: 'ultimoEn', op: '>=', valor: AHORA - 24 * HORA },
+      { campo: 'necesitaHumano', op: '==', valor: true },
     ]);
   });
 
@@ -439,15 +444,15 @@ describe('las consultas a Firestore, descritas como datos', () => {
   });
 
   it('TODA consulta que arma la pantalla tiene su forma en FORMAS_CONSULTA (la lista que se prueba contra los índices)', () => {
-    const formas = FORMAS_CONSULTA.map(({ filtros, orden }) => JSON.stringify({ filtros, orden }));
+    const formas = FORMAS_CONSULTA.map(({ filtros, alguna, orden }) => JSON.stringify({ filtros, alguna, orden }));
     const armadas = [
       ...FILTROS.map((f) => consultaDeFiltro(f.id, AHORA, PAGINA_LISTA)),
       ...consultasDeTelefono('0047', ['591', '593']), consultaDeNombre('marcela'),
       consultaDeIds(['wa_59100000047', 'wa_59100000074']) as NonNullable<ReturnType<typeof consultaDeIds>>,
     ];
     for (const c of armadas) {
-      const { filtros, orden } = formaDe(c);
-      expect(formas, JSON.stringify(c)).toContain(JSON.stringify({ filtros, orden }));
+      const { filtros, alguna, orden } = formaDe(c);
+      expect(formas, JSON.stringify(c)).toContain(JSON.stringify({ filtros, alguna, orden }));
     }
   });
 });
@@ -782,6 +787,7 @@ describe('NEGATIVA: lo que la pantalla escribe, llama y usa (guardas de fuente)'
     'web/src/central/componentes/ListaConversaciones.tsx',
     'web/src/central/componentes/ConsolaConversaciones.tsx',
     'web/src/central/lib/conversaciones.ts',
+    'web/src/central/lib/consultaFirestore.ts',
     // H2 (intervención de una persona): las mismas guardas valen para lo nuevo.
     'web/src/central/componentes/BarraTurno.tsx',
     'web/src/central/componentes/EscribirComoPersona.tsx',
@@ -837,8 +843,13 @@ describe('NEGATIVA: lo que la pantalla escribe, llama y usa (guardas de fuente)'
 
   it('todas las consultas de conversaciones pasan por `consultaFirestore` (la forma que se prueba contra los índices)', () => {
     const f = codigo('web/src/central/paginas/ConversacionesNueva.tsx');
-    expect(f.match(/\bwhere\(/g)).toHaveLength(1);
-    expect(f.match(/\borderBy\(/g)).toHaveLength(1);
+    // La traducción a `where`/`orderBy` vive en `lib/consultaFirestore.ts` (la ejecuta también la prueba con emulador):
+    // la pantalla no escribe ninguno por su cuenta y todo pasa por `consultaDe`.
+    const traduccion = codigo('web/src/central/lib/consultaFirestore.ts');
+    expect(traduccion.match(/\bwhere\(/g)).toHaveLength(1);
+    expect(traduccion.match(/\borderBy\(/g)).toHaveLength(1);
+    expect(f).not.toMatch(/\b(where|orderBy|query)\(/);
+    expect(f.match(/consultaDe\(/g)).toHaveLength(1);
     expect(f.match(/collection\(db, 'tenants', tenantId, 'conversaciones'\)/g)).toHaveLength(1);
     // la pantalla nunca lee mensajes de otras conversaciones: el detalle lee los de UNA, y la palabra va por la callable
     expect(f).not.toMatch(/'conversaciones',[^)]*'mensajes'/);
@@ -851,7 +862,8 @@ describe('NEGATIVA: lo que la pantalla escribe, llama y usa (guardas de fuente)'
     expect(f).toMatch(/if \(!esIdConversacion\(conversacionId\)\) \{ setAbierta\(\{ estado: 'no-existe' \}\); return; \}\s*setAbierta\(\{ estado: 'cargando' \}\);/);
     expect(f).toContain('const mensajeId = esIdMensaje(mensajeCrudo) ? mensajeCrudo : null;');
     // Las fichas de los resultados, en UNA consulta por ids (sin un `getDoc` por resultado).
-    expect(f.match(/documentId\(\)/g)).toHaveLength(1);
+    expect(codigo('web/src/central/lib/consultaFirestore.ts').match(/documentId\(\)/g)).toHaveLength(1);
+    expect(f).not.toContain('documentId(');
     expect(f).toContain('const consultaIds = consultaDeIds(faltan);');
     expect(f).not.toMatch(/faltan\.map\(/);
     // La lista y la foto de la abierta: lo vivo gana.
