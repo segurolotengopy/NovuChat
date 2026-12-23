@@ -112,7 +112,7 @@ const ref = msg.referral && typeof msg.referral === 'object' && !Array.isArray(m
 // (`referral.source_id`, igualdad exacta de la cadena contra los `adIds` de la campaña vigente, para cualquier tipo de mensaje) y LUEGO por su texto exacto en palabras (solo `text`).
 // Reconocerla solo VINCULA la conversación: no salta ningún menú ni cambia la respuesta. Sin referral y sin texto igual, `campana` es null.
 const planoAd = (v, max) => String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
-const anuncio = ref ? { titular: planoAd(ref.headline, 120), fuente: planoAd(ref.source_type, 20), idAnuncio: planoAd(ref.source_id, 40), ctwaClid: planoAd(ref.ctwa_clid, 200) } : null;
+const anuncio = ref ? { titular: planoAd(ref.headline, 120), fuente: planoAd(ref.source_type, 20), idAnuncio: planoAd(ref.source_id, 40), ctwaClid: planoAd(ref.ctwa_clid, 200), texto: planoAd(ref.body, 500) } : null;
 const palabrasAd = (t) => String(t === undefined || t === null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 let campanasAd = [];
 try { campanasAd = JSON.parse(String(cfg.campanasActivas || '[]')); } catch (e) { campanasAd = []; }
@@ -132,6 +132,9 @@ if (Array.isArray(campanasAd)) {
 }
 const campana = laCampana ? { id: planoAd(laCampana.id, 60), texto: planoAd(laCampana.texto, 300), por: campanaPor } : null;
 const esAudio = tipo === 'audio' && mediaId !== '';
+// LA FICHA DEL ANUNCIO se pide UNA vez por anuncio y conversación: solo si `source_type` es `ad`, el `source_id` CRUDO es de 8 a 20 dígitos (va a la URL del relé) y no es el que ya guarda la ficha.
+const idAd = ref && ref.source_type === 'ad' && typeof ref.source_id === 'string' && /^\d{8,20}$/.test(ref.source_id) && cfg.sesion && cfg.sesion.ok === true ? ref.source_id : '';
+const pedirFicha = idAd && (chFichaVigente(cfg.sesion.estado, Number(carga.ahoraMs) || Date.now()).fichaAnuncio || {}).id !== idAd ? idAd : '';
 const esVisual = (tipo === 'image' || tipo === 'document') && mediaId !== '';
 
 return [{ json: {
@@ -146,6 +149,7 @@ return [{ json: {
   pie: pie,
   evento: evento,
   anuncio: anuncio,
+  pedirFicha: pedirFicha,
   campana: campana,
   adId: idDelAnuncio,
   campanaId: campana ? campana.id : '',

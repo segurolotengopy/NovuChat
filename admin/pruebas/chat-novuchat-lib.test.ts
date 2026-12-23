@@ -1739,7 +1739,7 @@ describe('construir.mjs: lo versionado coincide con lo que se arma, y no escribe
     expect(r.huerfanos).toEqual([]);
     // 53 de antes (44 + los 9 de la rama común del guardado de medios) y los 20 del estado de la conversación en el servidor (PR-4c2).
     // (con un modelo `claude-*` la cadena de Anthropic agrega 4 nodos: 2 por cada llamada al modelo)
-    const nodos = String(NOVUCHAT['modelo']).startsWith('claude-') ? 82 : 78;
+    const nodos = String(NOVUCHAT['modelo']).startsWith('claude-') ? 84 : 80;
     expect(r.resultado.map((x) => x.nodos)).toEqual([nodos, nodos, nodos]);
   });
   it('un dato cambiado, un archivo borrado a mano o una guardia violada a mano hacen fallar `--verificar` en una copia temporal; un JSON sin datos es un huérfano', () => {

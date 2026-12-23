@@ -12,7 +12,7 @@
  * `../../src/core/sin-agente/construir.mjs` (importado), con el config de `CONFIG_BASE` (librería `src/lib/chat.js`, comunes `src/nodos/_comun.js` y los paquetes `mensajes` y `filtro`,
  * en una marca como `"jsCode": "@@todo+mensajes+filtro:nodos/armar-mensajes.js"`). Lo propio de este archivo:
  *
- *   - `@@dato:a.b.c@@` (en cualquier texto de la plantilla) por ese dato; `@@cred:trigger|ingesta|graph|planilla|entradaPrueba` (nombre de credencial) por el del archivo de datos;
+ *   - `@@dato:a.b.c@@` (en cualquier texto de la plantilla) por ese dato; `@@cred:trigger|ingesta|graph|planilla|rele|entradaPrueba` (nombre de credencial) por el del archivo de datos;
  *   - «Config base» se llena con `configBase` (texto, número o booleano);
  *   - LA INYECCIÓN: la línea `const CH_DATOS = null; // @@datos` (en «Config del negocio») se reemplaza por `datos.datos` (las instrucciones del documento comercial, los rubros, los cierres
  *     exactos, los respaldos, los textos fijos y el modelo) como literal JS. Tiene que aparecer EXACTAMENTE una vez en todo el flujo;
@@ -36,7 +36,7 @@ import { hallazgosDelIndicador, injertarIndicador } from '../../src/core/indicad
 import { ANFITRION_ANTHROPIC, esModeloClaude, hallazgosDelModelo, ID_DE_MODELO, injertarModeloClaude } from '../../src/core/modelo/modelo.mjs';
 import { textosDeHallazgos as hallazgosDeExpresionesN8n } from '../../src/core/sin-agente/expresiones.mjs';
 // LA CADENA DE ENVÍO ES COMÚN (no se copia): se injerta desde `Flujos/src/core/sin-agente/envio.mjs` (enviar, respaldo en texto, reporte saliente).
-import { injertar } from '../../src/core/sin-agente/envio.mjs';
+import { injertar, PREFIJO_CREDENCIAL_RELE } from '../../src/core/sin-agente/envio.mjs';
 // EL miniCRM ES UN MÓDULO (no se copia): los paquetes `crm-prospecto` y `crm-decidir`, y el injerto del mapa de columnas del tenant (dato `crm`).
 import { injertarCrm, rutasPaquetesCrm, validarMapaCrm } from '../../src/modulos/crm/construir-crm.mjs';
 
@@ -178,7 +178,7 @@ const FORMAS_CONFIG = {
 };
 const CAMPOS_CONFIG = ['waGraphVersion', 'phoneNumberIdEsperado', 'numeroRecepcion', 'nombreNegocio', 'plantillaAviso', 'idiomaPlantillaAviso', 'planillaProspectosId',
   'planillaProspectosHoja', 'prefijosPermitidos', 'nivelEmojis', 'mensajeComercioSuspendido'];
-const CREDENCIALES = ['trigger', 'ingesta', 'graph', 'planilla'];
+const CREDENCIALES = ['trigger', 'ingesta', 'graph', 'planilla', 'rele'];
 const ID_RUBRO = /^[a-z0-9_-]{1,40}$/;
 const CIERRE_RUBRO_EXACTO = '¿Te gustaría ver nuestros planes? 🤝'; // (el equipo ya no se ofrece junto a «Ver planes»: solo cuando hace falta o se acabaron las preguntas; decisión de Andres del 11/10)
 const CIERRE_PRECIOS_EXACTO = '¿Te gustaría hablar con alguien de nuestro equipo para evaluar juntos qué plan es el ideal para empezar? 🤝';
@@ -261,6 +261,7 @@ export function validarDatos(datos, archivo) {
   for (const [k, v] of Object.entries(cred)) {
     if (typeof v !== 'string' || !v || v.length > 100 || v.startsWith('=') || /["\\]|\{\{/.test(v) || CONTROLES.test(v)) e(`credenciales.${k}`, 'no es un nombre de credencial válido');
     else if (k === 'trigger' && /aab1|wa-prod/i.test(v)) e('credenciales.trigger', 'es una credencial de AAB1-WA-Prod: un WhatsApp Trigger con ella reescribe el webhook de toda la app (prohibición 7)');
+    else if (k === 'rele' && (!v.startsWith(PREFIJO_CREDENCIAL_RELE) || v.length <= PREFIJO_CREDENCIAL_RELE.length)) e('credenciales.rele', `tiene que ser «${PREFIJO_CREDENCIAL_RELE}<alias>» (Header Auth)`);
   }
 
   // --- configBase
@@ -616,7 +617,10 @@ export function inyectar(flujo, marca, nombre, valor) {
 const ANFITRION_CONSOLA = 'us-east1-novuchat-demo.cloudfunctions.net';
 const ANFITRIONES = ['graph.facebook.com', 'generativelanguage.googleapis.com', ANFITRION_ANTHROPIC, ANFITRION_CONSOLA];
 // Una URL por expresión (`={{ … }}`) solo vale para la descarga del medio (la URL que devuelve Meta): las del modelo llevan el host fijo y solo el id del modelo por expresión.
-const URL_POR_EXPRESION = { 'Descargar medio': '={{ $json.url }}', 'Descargar medio (guardado)': URL_DESCARGA_GUARDADO };
+// LA FICHA DEL ANUNCIO: el único nodo que usa la credencial del relé, solo en GET y con esta URL exacta (el marcador lo repone `preparar-import.sh`; la URL interna nunca va en el repositorio).
+const NODO_FICHA = 'Ficha del anuncio';
+const URL_FICHA = "=REEMPLAZAR_URL_INTERNA_DEL_RELE/v1/envio/anuncios/{{ $('Interpretar entrada').first().json.pedirFicha }}";
+const URL_POR_EXPRESION = { [NODO_FICHA]: URL_FICHA, 'Descargar medio': '={{ $json.url }}', 'Descargar medio (guardado)': URL_DESCARGA_GUARDADO };
 export function anfitrionPermitido(nombreDelNodo, url) {
   if (/^REEMPLAZAR_[A-Z0-9_]+$/.test(url)) return true;
   if (URL_POR_EXPRESION[nombreDelNodo] === url) return true;
@@ -731,6 +735,13 @@ export function guardias(entrada, flujo, datos = {}, destino = '') {
   // Un nodo HTTP solo habla con Meta, con Gemini y con las Functions de la consola (o con un marcador por reemplazar).
   for (const n of nodos.filter((x) => x.type === 'n8n-nodes-base.httpRequest')) {
     if (!anfitrionPermitido(n.name, String(parametros(n).url || ''))) h.push(`el nodo «${n.name}» llama a un anfitrión fuera de la lista (graph.facebook.com, generativelanguage.googleapis.com, api.anthropic.com, las Functions de la consola)`);
+  }
+  // LA CREDENCIAL DEL RELÉ (prohibición 5: solo lee la ficha del anuncio; nunca envía): en un único nodo, HTTP, GET y con la URL exacta.
+  if (nodos.length) {
+    const esDelRele = (n) => Object.values(n.credentials || {}).some((c) => String((c && c.name) || '').startsWith(PREFIJO_CREDENCIAL_RELE));
+    for (const n of nodos) if (n.name !== NODO_FICHA && esDelRele(n)) h.push(`el nodo «${n.name}» usa la credencial del relé: solo «${NODO_FICHA}» puede`);
+    const ficha = nodos.find((n) => n.name === NODO_FICHA);
+    if (!ficha || ficha.type !== 'n8n-nodes-base.httpRequest' || parametros(ficha).method !== 'GET' || parametros(ficha).url !== URL_FICHA || !esDelRele(ficha)) h.push(`«${NODO_FICHA}» tiene que ser un GET, con la credencial del relé y la URL exacta del marcador`);
   }
   // Sin agente y sin memoria de n8n: ocultan los errores de las herramientas y pierden el contexto. El historial lo guarda y lo pasa este flujo, explícito, en cada llamada.
   for (const n of nodos) {
@@ -899,7 +910,9 @@ export function guardias(entrada, flujo, datos = {}, destino = '') {
   for (const n of nodos) {
     if (n.name === 'Config base') continue;
     const sinRuta = n.name === NODO_PRUEBA ? { ...n, parameters: { ...parametros(n), path: '' } } : n;
-    if (/REEMPLAZAR_[A-Z0-9]/.test(JSON.stringify(sinRuta))) h.push(`el nodo «${n.name}» trae un marcador REEMPLAZAR_: solo va en «Config base» (y la ruta de prueba)`);
+    const crudo = JSON.stringify(sinRuta);
+    const texto = n.name === NODO_FICHA ? crudo.split(URL_FICHA.split('{{')[0]).join('') : crudo; // (la URL de la ficha lleva el marcador del relé)
+    if (/REEMPLAZAR_[A-Z0-9]/.test(texto)) h.push(`el nodo «${n.name}» trae un marcador REEMPLAZAR_: solo va en «Config base» (y la ruta de prueba)`);
   }
   return h;
 }
@@ -927,7 +940,7 @@ export function armarTenant(proyecto, datos, archivo) {
   for (const n of plantilla.nodes) {
     n.parameters = reemplazarTextos(n.parameters, datos, `${archivo} · ${n.name}`);
     for (const c of Object.values(n.credentials || {})) {
-      const m = /^@@cred:(trigger|ingesta|graph|planilla|entradaPrueba)$/.exec(String(c.name));
+      const m = /^@@cred:(trigger|ingesta|graph|planilla|rele|entradaPrueba)$/.exec(String(c.name));
       if (m) c.name = dato(datos, `credenciales.${m[1]}`, `${archivo} · ${n.name}`);
     }
     if (n.name === 'Config base') n.parameters.assignments.assignments = asignaciones(datos.configBase || {});

@@ -255,6 +255,80 @@
       "notes": "¿Se sigue con este mensaje? Reúne el comercio suspendido (texto neutro, sin revelar el motivo) y el uso extendido (aviso fijo y aviso a recepción la primera vez; bloqueado no responde). Solo «sigue» llega al modelo."
     },
     {
+      "id": "si-pedir-ficha",
+      "name": "¿Pedir la ficha del anuncio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1640,
+        620
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $('Puerta del turno').first().json.ruta === 'sigue' && !!$('Interpretar entrada').first().json.pedirFicha }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "notes": "Solo el primer mensaje de un anuncio (source_type ad, id de 8 a 20 dígitos) que la conversación aún no conoce pide su ficha al relé."
+    },
+    {
+      "id": "ficha-del-anuncio",
+      "name": "Ficha del anuncio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        760
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=REEMPLAZAR_URL_INTERNA_DEL_RELE/v1/envio/anuncios/{{ $('Interpretar entrada').first().json.pedirFicha }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 5000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "@@cred:rele"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "notes": "GET de la ficha saneada del anuncio (relé, ADR-014 del receptor). Con 401, 404, 409, 429, 500 o tiempo agotado el chat sigue igual; sin reintento."
+    },
+    {
       "id": "si-bajar-medio",
       "name": "¿Bajar medio?",
       "type": "n8n-nodes-base.if",
@@ -2025,7 +2099,7 @@
       "main": [
         [
           {
-            "node": "¿Bajar medio?",
+            "node": "¿Pedir la ficha del anuncio?",
             "type": "main",
             "index": 0
           }
@@ -2684,6 +2758,35 @@
         [
           {
             "node": "¿Actualizar fila?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Pedir la ficha del anuncio?": {
+      "main": [
+        [
+          {
+            "node": "Ficha del anuncio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Bajar medio?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ficha del anuncio": {
+      "main": [
+        [
+          {
+            "node": "¿Bajar medio?",
             "type": "main",
             "index": 0
           }

@@ -44,11 +44,11 @@ const CONSTRUIR = (await import(/* @vite-ignore */ join(CARPETA, 'construir.mjs'
   construir: (o?: J) => { resultado: J[]; huerfanos: string[] }; salidaDe: (a: string) => string;
 };
 
-// El modelo es un parámetro del dato: con `claude-*` la cadena de Anthropic suma 4 nodos a los 78 de la variante Gemini.
-const NODOS = String((CONSTRUIR.cargarDatos('novuchat.json') as J)['datos'].modelo).startsWith('claude-') ? 82 : 78;
+// El modelo es un parámetro del dato: con `claude-*` la cadena de Anthropic suma 4 nodos a los 80 de la variante Gemini.
+const NODOS = String((CONSTRUIR.cargarDatos('novuchat.json') as J)['datos'].modelo).startsWith('claude-') ? 84 : 80;
 
 describe('el armador: datos y salida del ensayo en el Demo A', () => {
-  it('arma tres salidas al día (78 nodos cada una con Gemini, 82 con Claude: 76 + los 2 del indicador de escritura, 21/11/2026, + los 4 del modelo), con la del ensayo con el miniCRM conectado y su Trigger', () => {
+  it('arma tres salidas al día (80 nodos cada una con Gemini, 84 con Claude: 76 + 2 de la ficha del anuncio (23/12/2026) + los 2 del indicador de escritura, 21/11/2026, + los 4 del modelo), con la del ensayo con el miniCRM conectado y su Trigger', () => {
     const r = CONSTRUIR.construir({ verificar: true });
     expect(r.resultado.map((x) => [x.archivo, x.alDia, x.versionado, x.nodos])).toEqual([
       ['chat-novuchat.ensayo-demo-a.json', true, [], NODOS],

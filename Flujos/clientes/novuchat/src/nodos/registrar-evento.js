@@ -37,8 +37,9 @@ if (cfg.promo && ev) {
   const crudoPromo = (t.tipo === 'image' || t.tipo === 'document') && t.esVisual ? (cnPrimero('Describir documento') || cnPrimero('Describir imagen')) : null;
   const lecturaPromo = crudoPromo ? cnJsonDeGemini(crudoPromo) : null;
   const textoPromo = t.tipo === 'text' ? ev.c : (t.tipo === 'audio' ? ev.c : t.pie);
-  if (chEsDeLaPromo(cfg, { texto: textoPromo, lectura: lecturaPromo && typeof lecturaPromo.texto === 'string' ? lecturaPromo.texto : '', campanaId: t.campana && t.campana.id })) {
-    ev = Object.assign({}, ev, { promo: true, promoImagen: (t.tipo === 'image' || t.tipo === 'document') && !chEsDeLaPromo(cfg, { texto: t.pie, campanaId: t.campana && t.campana.id }) });
+  const porAnuncio = !!t.anuncio && chEsDeLaPromo(cfg, { texto: t.anuncio.titular + ' ' + t.anuncio.texto }); // (el título y el cuerpo del `referral`)
+  if (porAnuncio || chEsDeLaPromo(cfg, { texto: textoPromo, lectura: lecturaPromo && typeof lecturaPromo.texto === 'string' ? lecturaPromo.texto : '', campanaId: t.campana && t.campana.id })) {
+    ev = Object.assign({}, ev, { promo: true, promoImagen: (t.tipo === 'image' || t.tipo === 'document') && !porAnuncio && !chEsDeLaPromo(cfg, { texto: t.pie, campanaId: t.campana && t.campana.id }) });
   }
 }
 // El estado sobre el que se registra: en la 1.ª pasada el que leyó «Traer configuración»; en las otras, el ESTADO GANADOR del conflicto anterior.
@@ -49,6 +50,13 @@ const version = pasada === 1 ? cfg.sesion.version : previo.version;
 const f = chFichaVigente(base, t.ahoraMs);
 // Meta reenvió este mensaje y otra ejecución ya lo registró: esa responde.
 if (pasada > 1 && chYaVisto(f, t.mensajeId)) return [];
+// EL ANUNCIO: el intento se anota aunque falle (no se vuelve a pedir). La ficha vale solo con 200, versión 1 y el MISMO id; con cualquier otra cosa queda solo el texto del `referral`.
+if (t.anuncio && (t.pedirFicha || !(f.fichaAnuncio && f.fichaAnuncio.id))) {
+  const r = t.pedirFicha ? cnPrimero('Ficha del anuncio') : null;
+  const b = r && r.statusCode === 200 && r.body && r.body.version === 1 && r.body.anuncio && r.body.anuncio.id === t.pedirFicha ? r.body.creativo || {} : {};
+  const texto = chTextoDeAnuncio([b.titulo, b.cuerpo, b.descripcion, b.bienvenida, t.anuncio.titular, t.anuncio.texto]);
+  if (t.pedirFicha || texto) f.fichaAnuncio = { id: t.pedirFicha || '', t: texto };
+}
 f.seq += 1;
 const saneado = chEventoSaneado(Object.assign({}, ev, { seq: f.seq, id: t.mensajeId, ms: t.ahoraMs }));
 if (!saneado) return sin();
