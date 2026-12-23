@@ -54,17 +54,17 @@ function miLeer(v) {
 // LAS MARCAS DEL GUION (22/12/2026): `{NEGOCIO}`, `{DIRECCION}` y `{HORARIO}` en el saludo, el titulo y el texto de las filas se reemplazan, literal, por el nombre, la direccion y el horario de la
 // consola (`it.nombreNegocio`, `it.direccion`, `it.horarioAtencion`, ya combinados con «Config base» por «Config del negocio»). Nada se recorta: si tras reemplazar algo no cabe, `miValidar` lo rechaza como siempre,
 // salvo el titulo de la seccion, que con una marca y mas de 24 caracteres vuelve al titulo por defecto. Marca con valor vacio: se quita sin dobles espacios. Sin marcas, el dato sale igual.
-const MI_MARCAS = [['{NEGOCIO}', 'nombreNegocio'], ['{DIRECCION}', 'direccion'], ['{HORARIO}', 'horarioAtencion']];
+// UNA sola pasada: un valor que contiene otra marca NO se vuelve a expandir; con funcion, `$&` y llaves del valor salen literales.
+const MI_MARCAS = { NEGOCIO: 'nombreNegocio', DIRECCION: 'direccion', HORARIO: 'horarioAtencion' };
 function miMarcas(texto, it) {
   if (typeof texto !== 'string') return texto;
-  let t = texto;
-  for (const par of MI_MARCAS) {
-    if (t.indexOf(par[0]) < 0) continue;
-    const valor = miTextoDe(it[par[1]]);
-    t = t.split(par[0]).join(valor);
-    if (valor === '') t = t.replace(/ {2,}/g, ' ');
-  }
-  return t;
+  let vacia = false;
+  const t = texto.replace(/\{(NEGOCIO|DIRECCION|HORARIO)\}/g, (_, k) => {
+    const valor = miTextoDe(it[MI_MARCAS[k]]);
+    if (valor === '') vacia = true;
+    return valor;
+  });
+  return vacia ? t.replace(/ {2,}/g, ' ') : t;
 }
 function miExpandir(dato, it) {
   if (dato === null || typeof dato !== 'object' || Array.isArray(dato)) return dato;

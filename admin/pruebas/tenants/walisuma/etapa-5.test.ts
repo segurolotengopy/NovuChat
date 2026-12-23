@@ -91,7 +91,7 @@ describe('4 · P1: el comprobante que no coincide sigue IGUAL que hoy', () => {
     expect(g.planes).toContain('derivar');
   });
   it('los textos del comprobante que no coincide son los mismos letra por letra, en cada turno', () => {
-    const cuerpo = (t: ResultadoGuion['turnos'][number]): string => t.mensajes.map((m) => JSON.stringify((m['payload'] as J) ?? {})).join('|').replace(/"(?:id":"media-qr-1|link":"https:\/\/qr\.example\.com\/q\.png)"/g, '"qr":"(referencia de la imagen del QR, declarada: QR_POR_ENLACE)"');
+    const cuerpo = (t: ResultadoGuion['turnos'][number]): string => t.mensajes.map((m) => JSON.stringify((m['payload'] as J) ?? {})).join('|').replace(/"(?:id":"media-qr-1|link":"https:\/\/us-east1-demo-novuchat-pruebas\.cloudfunctions\.net\/imagenDeCobro\?f=a{32})"/g, '"qr":"(referencia de la imagen del QR, declarada: QR_POR_ENLACE)"');
     const a = ANTES.find((x) => x.guion === 'comprobante-por-corregir')!; const b = AHORA.find((x) => x.guion === 'comprobante-por-corregir')!;
     // El turno 1 (el pedido, con el texto del modelo rechazado) cambió a propósito el 21/12/2026 (`RESCATE_SIGUE_EL_PEDIDO` de `paridad.ts`); del comprobante en adelante, letra por letra.
     expect(b.turnos.slice(1).map(cuerpo)).toEqual(a.turnos.slice(1).map(cuerpo));

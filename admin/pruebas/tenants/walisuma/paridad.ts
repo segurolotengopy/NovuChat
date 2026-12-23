@@ -830,7 +830,7 @@ export const GUIONES: Guion[] = [
         },
         nota: 'el carrito de un envío sin ciudad conocida: se pide «la ciudad del envío»',
       },
-      med(tel(96), IMG(5), { opciones: { panel: panelOk({ cobro: { activo: true, qr: { url: 'https://qr.example.com/q.png' }, pendiente: true, pedido: 'WL9', regla: 2 } }), medio: { clasificacion: COMPROBANTE_W }, cotejo: cotejoValidoConCodigo(450) }, nota: 'comprobante válido sin total conocido: «Pedido confirmado» sin el monto' }),
+      med(tel(96), IMG(5), { opciones: { panel: panelOk({ cobro: { activo: true, qr: { url: 'https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }, pendiente: true, pedido: 'WL9', regla: 2 } }), medio: { clasificacion: COMPROBANTE_W }, cotejo: cotejoValidoConCodigo(450) }, nota: 'comprobante válido sin total conocido: «Pedido confirmado» sin el monto' }),
       med(tel(97), IMG(6), { opciones: { cotejo: { statusCode: 200, body: { estado: 'reintentar', motivo: 'monto_distinto' } } }, nota: 'monto distinto sin los montos del servidor ni total: «no coincide con su pedido»' }),
       msg(tel(98), 'quiero una billetera', { opciones: { panel: panelOk(), base: { modosDeEntrega: 'Envío en La Paz, Envío en Santa Cruz, Envío nacional, Recojo en tienda' } } }),
       msg(tel(98), 'quiero pagar: recojo en tienda', { nota: 'el QR sale' }),

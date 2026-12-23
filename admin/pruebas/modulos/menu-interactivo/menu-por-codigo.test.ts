@@ -587,6 +587,12 @@ describe('(8) Las marcas {NEGOCIO}, {DIRECCION} y {HORARIO} del menú se reempla
     expect((it0['avisos'] as string[]).join(' | ')).toMatch(/^menu_invalido: saludo/);
     expect(r.mensajes).toHaveLength(1);
   });
+  it('NEGADO: un nombre que contiene otra marca o `$&` sale literal en el menú (una sola pasada)', () => {
+    for (const nombre of ['A {HORARIO}', 'A $& $1 {x}']) {
+      const { r } = salida(MENU_MARCAS, nombre);
+      expect(JSON.stringify(r.mensajes.map((m) => m.payload))).toContain(`de ${nombre}. Estamos en`);
+    }
+  });
   it('NEGADO: una frase prohibida en el nombre se rechaza igual que hoy', () => {
     const { it0 } = salida(MENU_MARCAS, 'Pago verificado SA');
     expect(it0['porCodigo']).toBeUndefined();

@@ -48,7 +48,7 @@ const idsDe = (t: Turno): string[] => t.mensajes.flatMap((x) => ((x.payload['int
 const qrEv = (t: Turno): J | undefined => t.llamadas.ingesta.find((x) => x['evento'] === 'qr_enviado');
 const SIN_PAGO = /pago acreditado|pago verificado|recib[ií]mos? tu pago|acreditad[oa]|verificad[oa]|pagad[oa]/i;
 /** El servidor ya no da el cobro por pendiente (el QR de ayer): el panel sin cobro abierto y la guarda de 15 min vencida. */
-const deAyer = (m: Mund): void => { m.dobles['Traer configuración'] = () => ({ statusCode: 200, body: { ...(panelConQr(16017).body as J), cobro: { activo: true, qr: { url: 'https://qr.example.com/q.png' }, pendiente: false, regla: 2 } } }); ficha(m)['qrHastaMs'] = 0; };
+const deAyer = (m: Mund): void => { m.dobles['Traer configuración'] = () => ({ statusCode: 200, body: { ...(panelConQr(16017).body as J), cobro: { activo: true, qr: { url: 'https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }, pendiente: false, regla: 2 } } }); ficha(m)['qrHastaMs'] = 0; };
 const ESCENARIOS: [string, (m: Mund) => void][] = [['G1 QR abierto según el servidor', () => undefined], ['G2 QR de ayer, el servidor ya no lo da por pendiente', deAyer]];
 
 describe('F1 (1 a 5): carrito del sitio sobre un pedido CONFIRMADO = pedido NUEVO; el viejo sigue', () => {

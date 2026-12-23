@@ -129,7 +129,7 @@ describe('el envío es gratis desde 500 Bs (incluido) y bajo el umbral va a rece
     hablar(m, ANA, mTexto('quiero pagar'));
     const t1 = hablar(m, ANA, { type: 'location', location: { latitude: -16.5, longitude: -68.12 } });
     expect(t1.avisos).toHaveLength(1);
-    m.dobles['Traer configuración'] = () => panelOk({ catalogo: [...CATALOGO, ...BORDE].map((c) => ({ ...c })), cobro: { activo: true, qr: { url: 'https://qr.example.com/q.png' }, pendiente: true, monto: 300, pedido: 'WL1', regla: 2 } });
+    m.dobles['Traer configuración'] = () => panelOk({ catalogo: [...CATALOGO, ...BORDE].map((c) => ({ ...c })), cobro: { activo: true, qr: { url: 'https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }, pendiente: true, monto: 300, pedido: 'WL1', regla: 2 } });
     const t2 = hablar(m, ANA, mTexto('mejor cuatro'));
     expect(hayQr(t2)).toBe(true);
     expect(t2.avisos).toHaveLength(0);

@@ -731,7 +731,7 @@ describe('7 · el QR por enlace (22/12/2026): la declaración es angosta', () =>
       expect(d.autorizadoPor).toBe('Andres (botón, 22/12/2026)');
     }
     expect(qr(ANTES, 'venta-completa-texto', 4)['id']).toBe('media-qr-1');
-    expect(qr(AHORA, 'venta-completa-texto', 4)['link']).toBe('https://qr.example.com/q.png');
+    expect(qr(AHORA, 'venta-completa-texto', 4)['link']).toBe('https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     expect(qr(AHORA, 'venta-completa-texto', 4)['id']).toBeUndefined();
   });
   it('NEGADO: una diferencia distinta de la declarada sigue haciendo fallar la paridad (otra hoja del mismo mensaje, otro turno, otro guion)', () => {

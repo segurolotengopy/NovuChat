@@ -202,6 +202,23 @@ describe('(1) Los dos modos son EXCLUYENTES, y lo decide el servidor', () => {
   });
 });
 
+describe('(1 bis) La imagen del QR real tiene lista blanca (revisión de seguridad, 22/12/2026)', () => {
+  const FICHA = 'a'.repeat(32);
+  const HOST = 'us-east1-novuchat-demo.cloudfunctions.net';
+  it('NEGADO: otro anfitrión, con puerto, otra ruta o una ficha de otro largo: el QR real no se envía ni se descarga', () => {
+    for (const mala of [
+      `https://x.test/imagenDeCobro?f=${FICHA}`, `https://${HOST}.x.test/imagenDeCobro?f=${FICHA}`, `https://${HOST}:8443/imagenDeCobro?f=${FICHA}`,
+      `https://${HOST}/otraRuta?f=${FICHA}`, `https://${HOST}/imagenDeCobro?f=${'a'.repeat(31)}`, `https://${HOST}/imagenDeCobro?f=${'a'.repeat(33)}`,
+    ]) {
+      const cfg = fusionar(real({ qr: { url: mala, nombreCuenta: 'X', banco: 'Y' } }));
+      expect(cfg['cobroRealActivo'], mala).toBe('');
+      expect(cfg['cobroQrUrl'], mala).toBe('');
+      expect(cfg['qrUrl'], mala).not.toBe(mala);
+      expect(JSON.stringify(cfg), mala).not.toContain(mala);
+    }
+  });
+});
+
 describe('(2) La red de la prohibición 3 cambia con el modo', () => {
   it('SIMULADO: si el modelo afirma un cobro sin decir que es simulado, se rotula', () => {
     const cfg = fusionar(simulado());

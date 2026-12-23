@@ -95,13 +95,22 @@ describe('del pedido al QR', () => {
     expect(t.mensajes[0]?.cuerpo).not.toMatch(/envío/i);
     expect(t.mensajes[1]?.tipo).toBe('image');
     // El QR sale por ENLACE (la imagen que sirve la consola), nunca por el id de medio `venta.mediaIdQr` (22/12/2026).
-    expect((t.mensajes[1]?.payload['image'] as any).link).toBe('https://qr.example.com/q.png'); // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect((t.mensajes[1]?.payload['image'] as any).link).toBe('https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'); // eslint-disable-line @typescript-eslint/no-explicit-any
     expect((t.mensajes[1]?.payload['image'] as any).id).toBeUndefined(); // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(JSON.stringify(t.mensajes[1]?.payload)).not.toContain(MEDIA_QR);
     const rep = t.llamadas.ingesta.find((x) => x['evento'] === 'qr_enviado');
     expect(rep).toMatchObject({ evento: 'qr_enviado', reglaCobro: 2, monto: 900 });
     expect(fichas(m)[ANA].qrHastaMs).toBeGreaterThan(m.ahora());
     expect(fichas(m)[ANA].pedidos).toBe(1);
+  });
+  it('NEGADO: con la imagen del QR fuera de la lista blanca no sale ninguna imagen ni se registra `qr_enviado`', () => {
+    const m = crear({ modeloDice: entregaEnElSegundoTurno(pide([{ id: BIL, cantidad: 2 }], { entrega: ENTREGA })) });
+    const panel = panelOk();
+    m.dobles['Traer configuración'] = () => ({ ...panel, body: { ...panel.body, cobro: { activo: true, qr: { url: 'https://qr.example.com/q.png' }, pendiente: false, regla: 2 } } });
+    const t = confirmar(m);
+    expect(t.mensajes.every((x) => x.tipo !== 'image')).toBe(true);
+    expect(JSON.stringify(t.mensajes.map((x) => x.payload))).not.toContain('qr.example.com');
+    expect(t.llamadas.ingesta.some((x) => x['evento'] === 'qr_enviado')).toBe(false);
   });
   it('el reporte del QR lleva ids, cantidades y entrega para el pedido de la Consola; nunca precio, nombre ni total del modelo', () => {
     const m = crear({ modeloDice: entregaEnElSegundoTurno(pide([{ id: BIL, cantidad: 2, precio: 1 }], { entrega: ENTREGA, total: 1 })) });

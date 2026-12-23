@@ -29,6 +29,15 @@ describe('marcas del guion en instruccionesExtra', () => {
     const s = correr(panel({ nombreNegocio: 'A $& B', direccion: 'X', instruccionesExtra: '{NEGOCIO}' }));
     expect(s['instruccionesExtra']).toBe('A $& B');
   });
+  it('NEGADO: un valor que contiene otra marca sale literal, no se vuelve a expandir', () => {
+    const s = correr(panel({ nombreNegocio: 'Tienda {DIRECCION} {HORARIO}', direccion: 'Calle {NEGOCIO}', instruccionesExtra: '{NEGOCIO} | {DIRECCION}' }));
+    expect(s['instruccionesExtra']).toBe('Tienda {DIRECCION} {HORARIO} | Calle {NEGOCIO}');
+  });
+  it('NEGADO: `$&`, `$1`, llaves y saltos de línea del valor salen literales', () => {
+    const raro = "A $& B $1 $$ $' {x} }{\nsegunda línea";
+    const s = correr(panel({ nombreNegocio: raro, direccion: 'X', instruccionesExtra: '[{NEGOCIO}]' }));
+    expect(s['instruccionesExtra']).toBe(`[${raro}]`);
+  });
   it('una marca con valor vacío se quita sin dejar dobles espacios', () => {
     const s = correr(panel({ instruccionesExtra: 'Estamos en {DIRECCION} todo el año.' }), { ...BASE, direccion: '' });
     expect(s['instruccionesExtra']).toBe('Estamos en todo el año.');
