@@ -573,7 +573,7 @@ const salida = msgs.map((m, i) => {
     phoneNumberId: cfg.phoneNumberId, waGraphVersion: cfg.waGraphVersion || 'v26.0', from: from, sinMensajes: false,
     plan: resumen.plan, resumen: resumen, ...crmPlanillaDeVenta(i === 0 ? { cfg: cfg, prueba: prueba, puerta: puerta, t: t, from: from, msgs: msgs, tipoDePlan: tipoDePlan, plan: d, fichaAntes: fichaAntes, avisoSalio: salio === true, ahoraMs: ahora } : null),  // miniCRM: solo el ítem 0 lleva el prospecto (un turno con dos mensajes guarda UN solo)
   };
-  if (m.reglaCobro === 2) item.reglaCobro = 2;
+  if (m.reglaCobro === 2) item.reglaCobro = 2; if (i === 0 && av.pase && tipoDePlan !== 'alias_texto' && tipoDePlan !== 'alias_cerrado') item.pase = { motivo: av.pase.etiqueta.slice(3) };   // el reporte al servidor marca «Necesita humano» (23/12/2026)
   if (m.referencia) item.referencia = m.referencia;
   if (m.monto !== undefined) item.monto = m.monto;
   if ((m.evento === 'qr_enviado' || m.evento === 'pedido_sin_cobro') && Array.isArray(m.lineas) && m.lineas.length) { item.lineas = m.lineas; if (m.entrega) item.entrega = m.entrega; if (typeof m.nota === 'string' && m.nota !== '') item.nota = m.nota; if (m.evento === 'qr_enviado' && typeof m.reemplaza === 'string' && m.reemplaza !== '') item.reemplaza = m.reemplaza; if (m.evento === 'qr_enviado' && m.aparte === true) item.aparte = true; }

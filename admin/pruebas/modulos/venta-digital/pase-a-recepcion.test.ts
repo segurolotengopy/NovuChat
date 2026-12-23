@@ -17,8 +17,8 @@ describe('prPase', () => {
   it('un aviso repetido conserva la marca y la etiqueta, pero no suma otra línea a la Bitácora', () => {
     expect(pr.prPase({ tipo: 'consulta', clave: 'quiere_hablar', repetido: true })).toEqual({ necesitaHumano: true, bitacora: null, etiqueta: 'AV:quiere_hablar' });
   });
-  it('NIEGA: el pedido registrado no es un pase', () => {
-    expect(pr.prPase({ tipo: 'pedido', clave: 'pedido', repetido: false })).toBeNull();
+  it('decisión de Andres del 23/12/2026: el pedido anotado y el comprobante por revisar SÍ marcan «Necesita humano»', () => {
+    expect(pr.prPase({ tipo: 'pedido', clave: 'pedido', repetido: false })).toEqual({ necesitaHumano: true, bitacora: { tipo: 'transferencia_humano', codigo: 'pedido' }, etiqueta: 'AV:pedido' });
   });
   it('NIEGA: lo que no es un aviso (nada, texto, número, lista) no es un pase', () => {
     for (const x of [null, undefined, 'consulta', 7, [], {}, { tipo: 'otro', clave: 'quiere_hablar' }]) expect(pr.prPase(x), String(x)).toBeNull();
