@@ -14,6 +14,7 @@
 //   qdPideDescuento(n)                -> el mensaje normalizado pide un descuento o una rebaja
 //   qdEsPregunta(crudo, n)            -> el mensaje es una pregunta (signo o inicio interrogativo, tras un saludo)
 //   qdConsulta(n, crudo, hayPedido)   -> 'seguimiento' | 'confianza' | 'envios' | ''
+//   qdCostoDeEnvio(n)                 -> pregunta CUÁNTO cuesta el envío, en cualquier orden, o «cuánto me sale puesto en <lugar>»
 //   qdPreguntaPago(n)                 -> pregunta cómo se paga o si aceptan un medio (el texto lo arma el flujo según lo que el comercio tiene cargado)
 //   qdTextoPago(medio, usted)         -> cómo se paga: 'transferencia', 'qr' o, sin cobro cargado, lo coordina recepción. Nunca afirma un pago ni da un alias
 //   qdTexto(clave, base)              -> el texto del comercio para 'envios' o 'confianza' ('' si falta o es un marcador), sin su pregunta final (`qdSinPreguntaFinal`)
@@ -89,6 +90,19 @@ function qdConsulta(n, crudo, hayPedido) {
   if (pvPreguntaEnvio(t)) return 'envios';
   if (pregunta && QD_ENVIO.test(t)) return 'envios';
   return '';
+}
+
+// ¿Pregunta CUÁNTO cuesta el envío? (auditoría de la comercial, 23/12/2026). En cualquier orden («el envío cuánto sale», «cuánto cuesta enviar 50 kilos a Salta») y «¿cuánto me sale puesto en <lugar>?».
+// NO es el costo: el plazo («cuánto tarda el envío») ni pedir que le MANDEN algo («envíame el precio»).
+var QD_PUESTO_EN = /\bcuanto\b.{0,40}\bpuest[oa]s? en\b(?! (?:oferta|vitrina|la (?:foto|vitrina|pagina)|el (?:catalogo|estante))\b)/;
+var QD_ENVIO_NOMBRADO = /\b(?:envios?|flete|enviar(?:lo|la|los|las)?|envian|envia(?:n)?(?:lo|la|los|las)|mandarlo|mandarla|delivery)\b/;
+var QD_MANDAME = /\b(?:envia|envie|enviar|manda|mande|mandar)(?:me|nos)(?:lo|la|los|las)?\b|\b(?:me|nos) (?:(?:pueden|puede|podes|podrias|puedes) )?(?:enviar|envias|envia|envian|mandar|mandas|mandan)\b/;
+var QD_PALABRA_DE_COSTO = /\b(?:costo|precio|valor|tarifa|exacto)\b|\bcuant[oa](?: (?:me|nos|le))? (?:sale|salen|saldria|cuesta|cuestan|costaria|cobran|cobra|vale|valdria|queda|quedaria|es|seria|sera|por|el|del)\b|\bcuanto$/;
+function qdCostoDeEnvio(n) {
+  var t = qdSinTipeo(n);
+  if (t === '' || t.length > 200) return false;
+  if (QD_PUESTO_EN.test(t)) return true;
+  return QD_ENVIO_NOMBRADO.test(t) && !QD_MANDAME.test(t) && QD_PALABRA_DE_COSTO.test(t);
 }
 
 function qdTexto(clave, base) {

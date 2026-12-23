@@ -22,7 +22,11 @@ const CZ_CANTIDADES = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco
 // LAS PULGADAS (calidad del catálogo, orden de Andres del 19/12/2026 «Mientras hay las pruebas sigue mejorando la calidad de las respuestas»): «televisor de 55 pulgadas», «tv 55"», «55 pulg» piden un TAMAÑO.
 // Se leen en el texto CRUDO (la normalización borra las comillas): un número de dos o tres cifras pegado a la marca de pulgadas (", '', ”, ″, «pulgadas», «pulg», «plg», «inch»).
 const CZ_PULGADAS = /(?:^|[^\d.,])(\d{2,3})\s*(?:"|''|”|″|“|pulgadas?\b|pulg\b|plg\b|inch(?:es)?\b)/gi;
-const CZ_OTRA_UNIDAD = /^(?:btu|kg|kgs|kilos?|w|watts?|l|lt|lts|litros?|ml|cc|cm|mm|m|metros?|hp|v|voltios?|a|hz|gb|tb|mah|mil|000|x|por|unidades?|piezas?|meses|anos?|dias?|horas?|bs|ars|pesos?|dolares?|usd)$/;
+const CZ_OTRA_UNIDAD = /^(?:btu|kg|kgs|kilos?|kilogramos?|gr|gramos?|km|kms|kilometros?|cuadras?|toneladas?|w|watts?|l|lt|lts|litros?|ml|cc|cm|mm|m|metros?|hp|v|voltios?|a|hz|gb|tb|mah|mil|000|x|por|unidades?|piezas?|meses|anos?|dias?|horas?|bs|ars|pesos?|dolares?|usd)$/;
+// UNA CIFRA CON UNIDAD DE PESO O DISTANCIA NO NOMBRA UN MODELO (auditoría de la comercial, 23/12/2026: «50 kilos» traía el televisor de 50). Los kilos se leen pegados («9 kg», «9 kilos» → «9kg», como los nombres
+// del catálogo); gramos, kilómetros, cuadras y toneladas se quitan.
+const CZ_PESO_O_DISTANCIA = /\b(\d+) (?:(kg|kgs|kilos?|kilogramos?)|gr|gramos?|km|kms|kilometros?|cuadras?|toneladas?)\b/g;
+function czSinMedidas(norma) { return norma.replace(CZ_PESO_O_DISTANCIA, (m, n, kg) => (kg ? n + 'kg' : ' ')).replace(/\s+/g, ' ').trim(); }
 function czPulgadas(t) { const s = new Set(); for (const m of String(t === undefined || t === null ? '' : t).matchAll(CZ_PULGADAS)) s.add(Number(m[1])); return s; }
 // Las pulgadas que PIDE el cliente: las que escribió con su marca y, además, un número suelto («televisor 55») que es el tamaño en pulgadas de alguna pieza del catálogo. Sin tamaño pedido, conjunto vacío (no se filtra nada).
 function czPulgadasPedidas(texto, lista, norma) {
@@ -49,13 +53,13 @@ function czCrear(d) {
 
   // Las piezas del catálogo que el cliente nombra: se buscan en TODO el catálogo (palabras del texto contra las del nombre; las cifras cuentan). Sin coincidencia devuelve null (sin palabras o sin catálogo) o [].
   function puntuar(texto, vendibles, sinTope) {
-    const norma = norm(texto).replace(/\b(?:buenos|bs) aires\b/g, ' ').replace(/\s+/g, ' ').trim();   // «Buenos Aires» es un lugar, no un aire acondicionado
+    const entera = norm(texto).replace(/\b(?:buenos|bs) aires\b/g, ' ').replace(/\s+/g, ' ').trim(), norma = czSinMedidas(entera);   // «Buenos Aires» es un lugar, no un aire acondicionado
     // «9 kg» y «18 BTU» se leen también pegados («9kg», «18btu»), como están en los nombres del catálogo.
     const juntas = norma.replace(/(\d+) (kg|btu|litros|lts|l|pulgadas|w)\b/g, '$1$2');
     const pal = [...new Set(norma.split(' ').concat(juntas === norma ? [] : juntas.split(' ')))].filter((w) => (w.length >= 3 || /\d/.test(w)) && !CZ_FUERA.has(w));
     const lista = Array.isArray(vendibles) ? vendibles : [];
     if (!pal.length || !lista.length) return null;
-    const pulgadas = czPulgadasPedidas(texto, lista, norma);
+    const pulgadas = czPulgadasPedidas(texto, lista, entera);
     return lista.filter((v) => czTamanoCompatible(v, pulgadas)).map((v) => {
       const n = ' ' + norm(v.nombre + ' ' + (v.area || '')) + ' ';
       const unidos = n.replace(/(\d+) (kg|btu|litros|lts|l|pulgadas|w)\b/g, '$1$2');
