@@ -56,29 +56,29 @@ describe('invitarUsuario: nadie cambia su propio rol', () => {
   });
 
   it('NIEGA: un admin se invita como oper', async () => {
-    await expect(invitar('adminA', 'yo@x.com', 'oper')).rejects.toMatchObject({ code: 'failed-precondition', message: MOTIVO_PROPIO_ROL });
+    await expect(invitar('adminA', 'yo@ejemplo.com', 'oper')).rejects.toMatchObject({ code: 'failed-precondition', message: MOTIVO_PROPIO_ROL });
     nadaTocado();
   });
 
   it('NIEGA: un admin se invita como admin', async () => {
-    await expect(invitar('adminA', 'yo@x.com', 'admin')).rejects.toMatchObject({ code: 'failed-precondition', message: MOTIVO_PROPIO_ROL });
+    await expect(invitar('adminA', 'yo@ejemplo.com', 'admin')).rejects.toMatchObject({ code: 'failed-precondition', message: MOTIVO_PROPIO_ROL });
     nadaTocado();
   });
 
   it('NIEGA: el titular se invita como oper', async () => {
     tocados.titularDe.mockResolvedValue('adminA');
-    await expect(invitar('adminA', 'yo@x.com', 'oper')).rejects.toMatchObject({ code: 'failed-precondition', message: MOTIVO_PROPIO_ROL });
+    await expect(invitar('adminA', 'yo@ejemplo.com', 'oper')).rejects.toMatchObject({ code: 'failed-precondition', message: MOTIVO_PROPIO_ROL });
     nadaTocado();
   });
 
   it('NIEGA: el correo propio en mayúsculas', async () => {
-    await expect(invitar('adminA', 'YO@X.COM', 'oper')).rejects.toMatchObject({ code: 'failed-precondition', message: MOTIVO_PROPIO_ROL });
-    expect(tocados.getUserByEmail).toHaveBeenCalledWith('yo@x.com');
+    await expect(invitar('adminA', 'YO@EJEMPLO.COM', 'oper')).rejects.toMatchObject({ code: 'failed-precondition', message: MOTIVO_PROPIO_ROL });
+    expect(tocados.getUserByEmail).toHaveBeenCalledWith('yo@ejemplo.com');
     nadaTocado();
   });
 
   it('CONTROL: invitar a otra persona resuelve', async () => {
-    await expect(invitar('adminA', 'otra@x.com', 'oper')).resolves.toEqual({ ok: true, verificado: true });
+    await expect(invitar('adminA', 'otra@ejemplo.com', 'oper')).resolves.toEqual({ ok: true, verificado: true });
     expect(tocados.set).toHaveBeenCalledTimes(1);
     expect(tocados.asignarRol).toHaveBeenCalledWith('operA', 'ti-a', 'oper');
     expect(tocados.auditar).toHaveBeenCalledTimes(1);
@@ -86,7 +86,7 @@ describe('invitarUsuario: nadie cambia su propio rol', () => {
 
   it('NIEGA: la cuenta ya no tiene el negocio en sus permisos vigentes (sesión vieja de alguien quitado)', async () => {
     tocados.getUser.mockResolvedValue({ disabled: false, customClaims: { nc: { t: {}, v: 2 } } });
-    await expect(invitar('adminA', 'otra@x.com', 'oper')).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(invitar('adminA', 'otra@ejemplo.com', 'oper')).rejects.toMatchObject({ code: 'permission-denied' });
     expect(tocados.getUserByEmail).not.toHaveBeenCalled();
     nadaTocado();
   });
@@ -96,12 +96,12 @@ describe('invitarUsuario: nadie cambia su propio rol', () => {
       disabled: false, customClaims: { nc: { t: { 'ti-a': 'admin' }, v: 1 } },
       tokensValidAfterTime: new Date((AHORA + 60) * 1000).toUTCString(),
     });
-    await expect(invitar('adminA', 'otra@x.com', 'oper')).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(invitar('adminA', 'otra@ejemplo.com', 'oper')).rejects.toMatchObject({ code: 'permission-denied' });
     nadaTocado();
   });
 
   it('NIEGA: la sesión no trae auth_time', async () => {
-    const peticion = { data: { tenantId: 'ti-a', correo: 'otra@x.com', rol: 'oper' }, auth: { uid: 'adminA', token: { nc: { t: { 'ti-a': 'admin' }, v: 1 }, firebase: { sign_in_provider: 'password' }, email_verified: true } }, rawRequest: {} };
+    const peticion = { data: { tenantId: 'ti-a', correo: 'otra@ejemplo.com', rol: 'oper' }, auth: { uid: 'adminA', token: { nc: { t: { 'ti-a': 'admin' }, v: 1 }, firebase: { sign_in_provider: 'password' }, email_verified: true } }, rawRequest: {} };
     await expect((invitarUsuario.run as (p: unknown) => Promise<unknown>)(peticion)).rejects.toMatchObject({ code: 'permission-denied' });
     nadaTocado();
   });
