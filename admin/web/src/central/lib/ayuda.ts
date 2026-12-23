@@ -248,6 +248,10 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
       { nombre: 'Cómo lo ve su cliente', que: 'Muestra su página de catálogo web como la ve el cliente, solo para mirar. No se publica lo que no tiene precio ni lo que está agotado.' },
     ],
     siFalla: ['Si «Agregar» no se habilita, la pantalla indica el motivo junto al botón: el tope de ítems de su plan, o una foto que todavía se está preparando.'],
+    consejos: [
+      'El área se guarda con la forma que ya usan sus otros ítems. Si varios ítems comparten un área, cambiarle las mayúsculas o las tildes en una sola fila con «Editar» no la cambia: esa fila vuelve a escribirse como las demás.',
+      '«Quitar» en la foto subida pide confirmación: toque «Sí, quitar» para borrarla o «Cancelar» para dejarla. Una foto quitada no se recupera; si fue un error, vuelva a subirla con «Subir foto».',
+    ],
   },
   {
     id: 'campanas',
