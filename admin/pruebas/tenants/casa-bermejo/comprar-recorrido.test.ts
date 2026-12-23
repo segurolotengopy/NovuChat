@@ -96,7 +96,7 @@ describe('C) Argentina: pesos con «$» y el redondeo al millar', () => {
   it('«$ 991.000 c/u» + «2 x … $ 977.000»: el total del catálogo es ARS 2.945.000, sin aviso, y no se emite un QR de Bolivia', () => {
     const m = crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, AR as never), modeloDice: modeloDelSitio() });
     const t = hablar(m, ARGENTINO, mTexto(MENSAJE_C));
-    expect(textos(t).join(' ')).toContain('Total: ARS 2.945.000');
+    expect(textos(t).join(' ')).toContain('Total: $ 2.945.000');   // 23/12/2026 (punto 2a): «$» para el «+54»
     expect(textos(t).join(' ')).not.toMatch(/no coinciden con los del catálogo/);
     expect(hayQr(t)).toBe(false);
     expect(fichaDe(m, ARGENTINO)['carrito']).toEqual([{ id: 'samsung-65-u8000f', cantidad: 1, detalle: '' }, { id: 'aire-tcl-24-btu', cantidad: 2, detalle: '' }]);

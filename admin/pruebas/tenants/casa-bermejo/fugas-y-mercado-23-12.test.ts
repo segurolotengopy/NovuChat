@@ -34,6 +34,10 @@ describe('el prompt de cada mercado no trae la moneda del otro', () => {
 });
 
 describe('las fugas del prompt y las autocorrecciones no salen', () => {
+  it('NEGADA: «¿Cuál te llamó la atención?» no es una promesa de llamada y sale', () => {
+    const t = hablar(libre('La billetera es de cuero curtido. ¿Cuál te llamó la atención?'), ANA, mTexto('¿de qué material es la billetera?'));
+    expect(dicho(t)).toContain('¿Cuál te llamó la atención?');
+  });
   it('«Bs... no, en tu caso ARS N» queda en «ARS N»', () => {
     const t = hablar(argentino('Colores disponibles:\n• Azul: Bs... no, en tu caso ARS 595.000'), ARGENTINO, mTexto('¿qué colores tienen de la billetera?'));
     expect(dicho(t)).toMatch(/Azul: (ARS|\$) ?595\.000/);

@@ -267,3 +267,11 @@ Plan: `NOVUCHAT_bermejo-E4-plan-paralelo_2026-12-16.md`. Se incluyen desde su fu
 - **Mensajes por conversación:** 0. Tope de código propio: sin cambio (3.423 tras E3).
 
 - **Modelo: Claude Haiku 5.5 (18/12/2026, orden de Andres).** Opción `modelo` del armador común de venta digital (`modelo: { proveedor: 'anthropic', id: 'claude-haiku-5-5', credencial: 'Anthropic NovuChat' }` en `construir.mjs`): «Conversar con el modelo» pasa a la cadena común del core (`Preparar pedido (Conversar con el modelo)` → `Conversar con el modelo (Anthropic)` → `Conversar con el modelo`), +2 nodos por variante (74 y 68), 0 mensajes por conversación. El prompt estable (`promptVoz` + los datos del comercio) va entero en el bloque de sistema con `cache_control`; lo del turno (fecha, carrito, catálogo vivo) va en el último mensaje del cliente, fuera de la caché. La lectura de imágenes y de audio sigue con Gemini (`configBase.modelo`). Reversión: quitar la opción `modelo`, regenerar y republicar. Prueba contra la API real: `admin/pruebas/tenants/casa-bermejo/haiku-api-real.test.ts` (solo con `HAIKU_API_REAL=1`).
+
+## Auditoría de la comercial (23/12/2026; botones de Andres)
+
+- **Puntos 2 a 7 y decisiones 1 a 5:** costo de envío y envío a cotizar, especificaciones y kilos, elección entre las piezas ofrecidas y tema recordado (con trato de «tú»), prompt y filtro de salida por mercado, sin promesas de llamada, Orán y contexto del pedido, cortes de oración, «$» para el «+54», sin enlace de Mercado Pago, `pase: { motivo }` en el reporte saliente y categorías en texto con botón desde la segunda vez.
+- **Código propio:** 2.092 líneas, el tope, sin subirlo. Lo general quedó en `Flujos/src/modulos/`.
+- **Datos:** textos nuevos en `config-base.json`; `promptVoz` y `promptVozB` separan por mercado con `[[AR]]` y `[[BO]]`.
+- **Mensajes por conversación:** 0 agregados y 0 quitados al cliente. Costo nuevo: un aviso al comercio por envío a cotizar y por las promesas que antes salían sin aviso.
+- **Publicación:** pendiente, con botón de Andres. El `pase` necesita desplegado el servidor (PR 1428) para que la consola marque el chat.

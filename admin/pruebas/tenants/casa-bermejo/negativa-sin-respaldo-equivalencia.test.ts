@@ -49,8 +49,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 21/12/2026, noche: re-fijadas por «quiero 1 unidad» con el texto libre (lo ofrecido sale de las piezas que nombra el texto del modelo) y por «Quitar la frase, sin pase» (botón de Andres: la promesa del modelo sobre el costo o el plazo del envío se quita del texto; sin cambio de nodos ni de mensajes por conversación).
   // 22/12/2026: re-fijadas por la elección entre las piezas ofrecidas (orden de Andres «Sí, corrígelas»: «quiero 1 unidad» anota la pieza que el cliente nombró; «el 130» se resuelve primero entre las ofrecidas; la lista en tú; ronda 2: una pregunta no anota y las dos marcas caducan; ronda 3: la negación no elige; sin cambio de nodos ni de mensajes por conversación).
   // 23/12/2026: re-fijadas por el botón «Ver catálogo» al volver a saludar y al pedir «catálogo» o «categorías» (`dvPideCatalogo`; reclamo de Andres; sin cambio de nodos ni de mensajes por conversación).
-  'casa-bermejo.json': '43b73fe6-0128e0be-9f99bf41-132dab97-c7735a4e-f0336d27-f1e47ee8-3a1b9d2d'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '3c20793c-cc67cdbb-1ca94e42-fc50413e-21d412f7-dd5e5dd6-d71c22fb-9ade64cd'.replace(/-/g, ''),
+  // 23/12/2026: re-fijadas por la auditoría de la comercial (puntos 2 a 7 y decisiones 1 a 5 de Andres; sin cambio de nodos ni de mensajes por conversación al cliente).
+  'casa-bermejo.json': '45605e26-cee4efbb-98e5e36f-49f4b697-9e197c85-6741ec53-bc18bfd1-850d02bd'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': 'be21cfae-01190e2a-b1f87655-33f9ddbc-bf0c4e0b-56d5aaa6-fca8dafe-5b6dbe71'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
