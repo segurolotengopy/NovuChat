@@ -42,7 +42,10 @@
  * (el soporte y el propietario siguen fuera), comercio activo y habilitado, salida publicada, ventana de
  * 24 h, contacto no bloqueado y topes. `devolverConversacion` NO cambia: el operador no devuelve la ajena.
  *
- * NO HACE: no escribe `necesitaHumano` (es del evento `transferido`, en otro PR), no marca la
+ * APAGA EL PASE: la toma efectiva borra `necesitaHumano` y `necesitaHumanoEn` (ya hay una persona); la
+ * repetición idempotente no escribe nada. Marcarlo es de la ingesta (`core/turno/transferencia.ts`).
+ *
+ * NO HACE: no marca la
  * conversación como leída, no toca `atencionEstado`, el conteo de 25, `mensajesVentana` ni los
  * umbrales. Cero mensajes por conversación.
  *
@@ -60,6 +63,7 @@ import {
   type ContextoDeTurno, type SalidaDeTurno,
 } from './turnoServidor.js';
 import { estaBloqueada } from './pausa.js';
+import { limpiezaDePase } from '../turno/transferencia.js';
 import { inactividadMsDeFicha, personaPuedeEscribirDeFicha, turnoEfectivo, ventanaDeMetaAbierta, UID_DE_PERSONA, type Turno } from './turno.js';
 
 /** La transacción de la toma (exportada para las pruebas). */
@@ -92,6 +96,8 @@ export async function tomar(c: ContextoDeTurno, reemplazarA?: string): Promise<S
 
     const nuevo: Turno = turnoNuevoDePersona(c);
     escribirTomaEnTransaccion(tx, c, nuevo, veredicto.motivo, anterior !== undefined ? { tomadoPorAnterior: anterior } : {});
+    const limpieza = limpiezaDePase(snap);
+    if (Object.keys(limpieza).length > 0) tx.update(c.ref, limpieza);
     return { turno: nuevo };
   });
   if (r.cerrada) throw errorDeTurno('ventanaCerrada');

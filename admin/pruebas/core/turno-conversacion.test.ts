@@ -206,6 +206,14 @@ describe('tomar: el camino feliz', () => {
     expect(despues).not.toHaveProperty('necesitaHumano');
   });
 
+  it('tomar apaga el pase a recepción (`necesitaHumano` y `necesitaHumanoEn`) y no toca nada más', async () => {
+    const antes = await leerConv(A, CONV1);
+    await db.doc(`tenants/${A}/conversaciones/${CONV1}`).update({ necesitaHumano: true, necesitaHumanoEn: ts(AHORA) });
+    await tomar({ tenantId: A, conversacionId: CONV1 }, ANA(A));
+    const { turno: _t, ...resto } = await leerConv(A, CONV1);
+    expect(resto).toEqual(antes);
+  });
+
   it('escribe la auditoría `conversacion_tomada` (quién, con qué rol, últimos 4 dígitos) y NADA más fuera del tope', async () => {
     await tomar({ tenantId: A, conversacionId: CONV1 }, ANA(A));
     expect(await auditorias(A)).toEqual([{
@@ -1225,6 +1233,7 @@ describe('el despliegue y lo que el código NO hace', () => {
 
   it('el turno no toca el conteo ni el flujo: ningún archivo nuevo menciona los campos de facturación ni de umbrales', () => {
     for (const f of ['turno.ts', 'turnoServidor.ts', 'tomarConversacion.ts', 'devolverConversacion.ts', 'accesoPersona.ts']) {
+      // `necesitaHumano` no se nombra aquí: la toma solo lo APAGA, a través de `limpiezaDePase` (`core/turno/transferencia.ts`).
       expect(CODIGO(f), f).not.toMatch(/mensajesVentana|atencionEstado|atencionDesde|necesitaHumano|respuestasDelPeriodo|ventanaVenceEn|noLeidos|sinLeer/);
     }
   });

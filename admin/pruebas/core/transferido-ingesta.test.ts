@@ -183,3 +183,72 @@ describe('transferido contra la ingesta', () => {
     expect(await lineas(A)).toHaveLength(0);
   });
 });
+
+// EL PASE EN UN SALIENTE NORMAL (`pase: { motivo }`; auditoría de producción, punto 7): el mensaje se cuenta como
+// siempre y, en la misma transacción, queda la marca; la Bitácora recibe una sola línea por pase.
+describe('pase en un saliente contado', () => {
+  const saliente = (c: Comercio, extra: Record<string, unknown> = {}) =>
+    llamar(c, { telefono: TEL, direccion: 'saliente', tipo: 'text', texto: 'le paso con recepción', ...extra });
+  const PASE = { pase: { motivo: 'consulta_precio' } };
+  const vencerVentana = () => refConv(A).update({ atencionDesde: Timestamp.fromMillis(Date.now() - 25 * 3_600_000) });
+
+  it('deja la marca, UNA línea de Bitácora con conversacionId y el mensaje contado una vez; repetido, no suma línea', async () => {
+    await entrante(A);
+    const antes = await conv(A);
+    expect((await saliente(A, PASE)).codigo).toBe(200);
+    const d = await conv(A);
+    expect(d['necesitaHumano']).toBe(true);
+    expect(d['necesitaHumanoEn']).toBeDefined();
+    expect(d['mensajesTotal']).toBe((antes['mensajesTotal'] as number) + 1);
+    expect(d['mensajesVentana']).toBe((antes['mensajesVentana'] as number) + 1);
+    expect(d['ultimoMensaje']).toBe('le paso con recepción');
+    expect(await mensajes(A)).toBe(2);
+    const l = await lineas(A);
+    expect(l).toHaveLength(1);
+    expect(l[0]).toMatchObject({ codigo: 'consulta_precio', conversacionId: `wa_${TEL}`, resultado: 'ok' });
+    // El teléfono va enmascarado; el número solo aparece dentro del `conversacionId`, como en las demás líneas.
+    expect(l[0]!['destinoEnmascarado']).toContain('****');
+    expect((await saliente(A, PASE)).codigo).toBe(200);
+    expect(await lineas(A)).toHaveLength(1);
+    expect((await conv(A))['necesitaHumanoEn']).toEqual(d['necesitaHumanoEn']);
+  });
+
+  it('en un entrante se ignora', async () => {
+    await llamar(A, { telefono: TEL, direccion: 'entrante', tipo: 'text', texto: 'hola', ...PASE });
+    expect((await conv(A))['necesitaHumano']).toBeUndefined();
+    expect((await conv(A))['mensajesTotal']).toBe(1);
+    expect(await lineas(A)).toHaveLength(0);
+  });
+
+  it('motivo inválido o forma rara: se ignora el pase y el mensaje se cuenta igual', async () => {
+    await entrante(A);
+    for (const pase of [{ motivo: 'Con Espacios' }, { motivo: 7 }, {}, 'consulta', ['x'], null, true]) {
+      expect((await saliente(A, { pase })).codigo).toBe(200);
+    }
+    expect((await conv(A))['necesitaHumano']).toBeUndefined();
+    expect((await conv(A))['mensajesTotal']).toBe(8);
+    expect(await lineas(A)).toHaveLength(0);
+  });
+
+  it('contacto bloqueado: el saliente se cuenta como siempre y no se marca', async () => {
+    await entrante(A);
+    await refConv(A).update({ bloqueada: true });
+    expect((await saliente(A, PASE)).codigo).toBe(200);
+    expect((await conv(A))['necesitaHumano']).toBeUndefined();
+    expect(await lineas(A)).toHaveLength(0);
+  });
+
+  it('una ventana nueva limpia la marca; dentro de la misma ventana se conserva', async () => {
+    await entrante(A);
+    await saliente(A, PASE);
+    await entrante(A);
+    expect((await conv(A))['necesitaHumano']).toBe(true);
+    await saliente(A);
+    expect((await conv(A))['necesitaHumano']).toBe(true);
+    await vencerVentana();
+    await entrante(A);
+    const d = await conv(A);
+    expect(d['necesitaHumano']).toBeUndefined();
+    expect(d['necesitaHumanoEn']).toBeUndefined();
+  });
+});
