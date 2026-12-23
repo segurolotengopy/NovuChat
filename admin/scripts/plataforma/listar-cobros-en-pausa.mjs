@@ -14,6 +14,8 @@
  *
  *   node scripts/plataforma/listar-cobros-en-pausa.mjs --proyecto <id> [--tenant <id>] [--solo-en-pausa]
  */
+import { COMERCIOS_NO_TOCADOS } from './comercios-no-tocados.mjs';
+
 const args = process.argv.slice(2);
 const opcion = (n) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : null; };
 const PROYECTO = opcion('proyecto');
@@ -40,7 +42,9 @@ const fecha = (v) => {
 
 const ids = TENANT
   ? [TENANT]
-  : (await db.collection('tenants').select().get()).docs.map((d) => d.id).sort();
+  // Los comercios dados de baja o fuera de alcance no entran en el recorrido de «todos».
+  : (await db.collection('tenants').select().get()).docs.map((d) => d.id)
+    .filter((t) => !COMERCIOS_NO_TOCADOS.some((e) => t.startsWith(e))).sort();
 
 let conQr = 0; let cobrando = 0; let enPausa = 0;
 for (const id of ids) {
