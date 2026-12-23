@@ -73,7 +73,7 @@
         "4 dormitorios, 6 baños y garaje para 3 vehículos",
         "Precio: 1.000.000 USD"
       ],
-      "detalle": "Casa de lujo en venta, en exclusivo condominio a 2 cuadras de la Av. Costanera. Calle Ceibo N° 7, Calacoto, Zona Sur, La Paz. Precio 1.000.000 USD. Mantenimiento: 1.500. Terreno 498,9 m², construcción 629,8 m², 3 niveles. Año indicado en la ficha: 2010. Excelente estado, calidad: Lujo. Libre de gravamen: Sí. 4 dormitorios, 6 baños, garaje para 3 vehículos. Planta baja: recibidor, living amplio con chimenea moderna, comedor separado, baño de visitas, cocina moderna con isla central, comedor de diario, despensa y 1 dormitorio amplio con baño privado. Segundo nivel: master suite con 2 vestidores, baño privado con jacuzzi y doble lavamanos; 2 dormitorios en suite con vestidor y baño completo; hall, sala de estar familiar y escritorio, ambiente de lectura y closet de ropa blanca. Sótano: sala de juegos, cava de vinos, baño de visitas, dormitorio de servicio en suite, lavandería, sala de máquinas y depósitos. Jardín con parrillero moderno y cerrado de 30 m² (mesones de granito y muebles empotrados). Diseño moderno minimalista, calefacción central por losa radiante con control de temperatura en cada ambiente, ventanas y puertas termopanel de piso a techo, vista libre y panorámica. Casa Club, área social, vigilancia y servicio de seguridad. Acepta mascotas.",
+      "detalle": "Casa de lujo en venta, en exclusivo condominio a 2 cuadras de la Av. Costanera. Calle Ceibo N° 7, Calacoto, Zona Sur, La Paz. Precio 1.000.000 USD. Mantenimiento: 1.500. Terreno 498,9 m², construcción 629,8 m², 3 niveles. Año indicado en la ficha: 2010. Excelente estado, calidad: Lujo. Libre de gravamen: Sí. 4 dormitorios, 6 baños, garaje para 3 vehículos. Planta baja: recibidor, living amplio con chimenea moderna, comedor independiente, baño de visitas, cocina moderna con isla central, comedor de diario, despensa y 1 dormitorio amplio con baño privado. Segundo nivel: master suite con 2 vestidores, baño privado con jacuzzi y doble lavamanos; 2 dormitorios en suite con vestidor y baño completo; hall, sala de estar familiar y escritorio, ambiente de lectura y closet de ropa blanca. Sótano: sala de juegos, cava de vinos, baño de visitas, dormitorio de servicio en suite, lavandería, sala de máquinas y depósitos. Jardín con parrillero moderno y cerrado de 30 m² (mesones de granito y muebles empotrados). Diseño moderno minimalista, calefacción central por losa radiante con control de temperatura en cada ambiente, ventanas y puertas termopanel de piso a techo, vista libre y panorámica. Casa Club, área social, vigilancia y servicio de seguridad. Acepta mascotas.",
       "mascotas": "si",
       "archivo": "Ficha-133008.pdf",
       "sinConfirmar": ["monedaExpensas"]
@@ -245,6 +245,8 @@
   },
   "frasesProhibidasVoz": [
     "en breve",
+    "\\b(le|lo|la) (confirma|contacta|llama|escribe|responde|atiende|avisa)\\b[^.!?]{0,30}\\b(hoy|enseguida|ahora|pronto|manana|en unos minutos|en un momento)\\b",
+    "\\b(se )?(contactara|confirmara|respondera|llamara)\\b",
     "a la brevedad",
     "se (pondra|pone) en contacto",
     "se comunicara",
@@ -284,21 +286,11 @@
   },
   "botonDerivacion": {
     "texto": "Escribir a Shady",
-    "saludoRespaldo": "Hola Shady, quiero consultar por una propiedad",
+    "nombre": "Shady Curi",
     "escribaAqui": "Escríbale aquí:",
     "sinNumero": "Eso lo atiende directamente Shady Curi."
   },
   "saludoBotonDerivacion": "Hola Shady, quiero consultar por una propiedad",
-  "opcionesComunes": {
-    "filtroDeRedaccion": {
-      "montosDelCatalogo": true,
-      "unaExclamacion": true,
-      "sinCostoDeEnvio": true,
-      "promesasEnUsted": true,
-      "unEmoji": true,
-      "cobroAbierto": false
-    }
-  },
   "ficha": {
     "claveFicha": "fichasconsulta",
     "aceptaUbicacion": false

@@ -20,7 +20,8 @@ const ficha = Object.assign({}, previa);
 const { avisos, ...propuesta } = estado.propuesta || {};
 if (salio) {
   Object.assign(ficha, propuesta, { saludado: true });
-  if (estado.historial) ficha.historial = previa.historial.concat([estado.historial]);
+  // El historial guarda lo que el cliente recibió: si salió el respaldo, su texto.
+  if (estado.historial) ficha.historial = previa.historial.concat([principal ? estado.historial : Object.assign({}, estado.historial, { a: String(item.respaldo || '') })]);
 }
 if (avisos) ficha.avisos = avisos;
 const fichaAceptada = principal && !!estado.ficha;
@@ -45,10 +46,9 @@ if (guardar) {
   let lista = [ficha.propiedad].concat((ficha.consultadas || []).filter((id) => id !== ficha.propiedad)).map((id) => (catalogo.find((p) => p.id === id) || {}).etiqueta).filter(Boolean);
   if (ficha.otraBusqueda) lista = [etiquetas.otraBusqueda].concat(lista);
   prospecto = cqProspecto({
-    telefono: from, nombre: ficha.nombre, nombreDePerfil: t.nombrePerfil, etiquetas: lista.length ? lista : [etiquetas.sinDefinir], etapa: ficha.etapa, dia: ficha.dia, horario: ficha.horario,
+    telefono: from, nombre: ficha.nombre, nombreDePerfil: cqCampoSeguro(t.nombrePerfil, 80, cqDatoOpcional('frasesProhibidasVoz')), etiquetas: lista.length ? lista : [etiquetas.sinDefinir], etapa: ficha.etapa, dia: ficha.dia, horario: ficha.horario,
     motivo: ficha.motivo, motivoTexto: ficha.motivo ? cqDato('motivosAviso')[ficha.motivo] || ficha.motivo : '', anuncio: t.anuncio === true, ahoraMs: ahora,
   });
 }
-// Un envío que no salió ni por su respaldo queda como ejecución con error, salvo que la rama del miniCRM todavía tenga un prospecto que guardar.
-if (item.sinMensajes !== true && !salio && envioReal && !guardar) throw new Error('Entrega fallida: Meta rechazó el envío y también su respaldo en texto; el cliente quedó sin respuesta.');
-return [{ json: { from: from, guardarPlanilla: guardar, prospectoPlanilla: prospecto, entregaFallida: item.sinMensajes !== true && !salio } }];
+// Un envío que no salió ni por su respaldo: «¿Entrega fallida?», más abajo en el lienzo, falla la ejecución DESPUÉS de la rama del miniCRM (la fila no se pierde).
+return [{ json: { from: from, guardarPlanilla: guardar, prospectoPlanilla: prospecto, entregaFallida: item.sinMensajes !== true && !salio && envioReal } }];

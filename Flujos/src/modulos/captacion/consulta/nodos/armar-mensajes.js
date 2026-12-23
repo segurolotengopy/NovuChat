@@ -59,7 +59,7 @@ if (puerta.ruta === 'suspendido') {
   const disponibilidad = [datos.dia, datos.horario].filter(Boolean).join(' ');
   const clave = cqClaveDeDerivacion(motivo, id, disponibilidad);
   const deriva = motivo !== '' && ficha.derivados.indexOf(clave) < 0;
-  const derivacion = !deriva ? '' : (!elegido ? boton.sinNumero : motivo === 'visita'
+  const derivacion = !deriva ? '' : (!elegido ? boton.sinNumero : motivo === 'visita' && disponibilidad !== ''
     ? fijo('derivacionVisita', { PROPIEDAD: elegido.nombre, DISPONIBILIDAD: disponibilidad }) : fijo('derivacion', { PROPIEDAD: elegido.nombre }))
     + (avisoEnviado ? ' ' + fijo('derivacionAvisado') : '');
 
@@ -70,13 +70,17 @@ if (puerta.ruta === 'suspendido') {
     promesasEnUsted: true, maxEmojis: 1, maxExclamaciones: 1, cobroAbierto: false, prohibidosNormalizados: (cqDatoOpcional('frasesProhibidasVoz') || []).map((x) => new RegExp(x)),
     montosPermitidos: cqMontos(permitido).filter((x) => x.indexOf('bs:') === 0).map((x) => Number(x.slice(3))),
   });
-  if (redaccion !== '' && (NIEGA_IA_NORMALIZADO.test(cqNormDeUsted(fvNorm(redaccion))) || cqAfirmaAviso(redaccion) || !cqCifrasValidas(redaccion, permitido)
+  const fuente = item ? String((cqDatoOpcional('fichasPdf') || {})[item.id] || '') : '';
+  const conDocumento = !!item && !!cqDocumento(item, fuente, '');
+  if (redaccion !== '' && (NIEGA_IA_NORMALIZADO.test(cqNormDeUsted(fvNorm(redaccion))) || CM_AFIRMA.test(cqNormDeUsted(cmNorm(redaccion))) || cqSuplanta(cqNormDeUsted(fvNorm(redaccion)), boton.nombre)
+    || cqAfirmaAviso(redaccion) || cqAfirmaCita(redaccion) || (!conDocumento && cqPrometeArchivo(redaccion)) || !cqCifrasValidas(redaccion, permitido) || cqPrecioCruzado(redaccion, delTurno.length ? delTurno : catalogo)
     || ctNiegaIaImplicitaExpresion(String(cqDato('marcaParaNegacion').marca)).test(fvNorm(redaccion)) || ctNiegaConNombre(redaccion, cqDato('palabrasNoNombre')))) redaccion = '';
 
+  // Con un motivo de derivación el mensaje lleva SIEMPRE el contacto, aunque el texto fijo y el aviso ya hayan salido.
   if (item) {
     const resumen = (item.resumen || []).map((r) => '• ' + r).join('\n');
     const url = contacto && contacto !== from ? cmUrlWa(contacto, saludoBoton) : '';
-    const cierre = deriva ? [derivacion, url] : [fijo(item.precioAConsultar === true ? 'precioAConsultar' : 'preguntaFicha')];
+    const cierre = deriva ? [derivacion, url] : [fijo(item.precioAConsultar === true ? 'precioAConsultar' : 'preguntaFicha'), motivo ? url : ''];
     const cola = cierre.concat(fijo('avisoLegal')).filter(Boolean).join('\n');
     // Si además preguntó algo, la respuesta revisada va antes del resumen (sin sus preguntas: el pie cierra con una sola), solo si todo cabe entero.
     const respuesta = salida.pregunta === true ? redaccion.replace(/¿[^?]*\?/g, '').trim() : '';
@@ -85,8 +89,9 @@ if (puerta.ruta === 'suspendido') {
     const pie = ctConIA(cqRecortarPie(cuerpo, cola));
     // Si Meta rechaza el documento, o no hay fuente, el texto no anuncia ningún archivo.
     const porEnlace = url ? fijo('fichaRespaldo') + ' ' + url : boton.sinNumero;
-    const sinFicha = ctConIA([cuerpo, porEnlace, deriva ? derivacion : fijo('invitacionVisita'), fijo('avisoLegal')].join('\n\n'));
-    const documento = cqDocumento(item, String((cqDatoOpcional('fichasPdf') || {})[item.id] || ''), pie);
+    // El respaldo no lleva una respuesta que anuncia el archivo que no salió.
+    const sinFicha = ctConIA([cqPrometeArchivo(respuesta) ? conSaludo(resumen) : cuerpo, porEnlace, deriva ? derivacion : fijo('invitacionVisita'), fijo('avisoLegal')].join('\n\n'));
+    const documento = cqDocumento(item, fuente, pie);
     if (documento) {
       msg = cmMensaje('cliente', documento, pie, sinFicha, { tipoReporte: 'document' });
       estado.ficha = item.id;
@@ -95,6 +100,8 @@ if (puerta.ruta === 'suspendido') {
     }
   } else if (deriva) {
     msg = conBoton(conSaludo(derivacion));
+  } else if (motivo) {
+    msg = conBoton(conSaludo(redaccion || fijo('modeloSinRedaccion')));
   } else {
     msg = redaccion === '' ? conBoton(ficha.saludado ? fijo('modeloSinRedaccion') : fijo('saludo')) : esTexto(conSaludo(redaccion));
   }

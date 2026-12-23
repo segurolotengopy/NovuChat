@@ -15,7 +15,7 @@ import * as crm from '../../src/modulos/crm/construir-crm.mjs';
 
 export const AQUI = dirname(fileURLToPath(import.meta.url));
 export const ARCHIVO_DE_DATOS = join(AQUI, '../../../admin/scripts/datos/shady-curi/shady-curi.json');
-export const TOPE_DE_NODOS = 66;
+export const TOPE_DE_NODOS = 67;
 
 /** La ráfaga de textos (pieza común del core): el segundo mensaje seguido no produce una segunda respuesta. */
 export const OPCIONES_DE_LA_RAFAGA = {
@@ -34,7 +34,7 @@ export const armador = crearArmadorDeConsulta({
   topeDeNodos: TOPE_DE_NODOS,
   comun: '../../src/modulos/venta-digital/nodos/_comun.js',
   reemplazarTextos,
-  datosDelTenant: ['promptVoz', 'catalogo', 'etiquetasEspeciales', 'textos', 'frasesProhibidasVoz', 'motivosAviso', 'palabrasNoNombre', 'marcaParaNegacion', 'botonDerivacion', 'saludoBotonDerivacion', 'opcionesComunes', 'ficha'],
+  datosDelTenant: ['promptVoz', 'catalogo', 'etiquetasEspeciales', 'textos', 'frasesProhibidasVoz', 'motivosAviso', 'palabrasNoNombre', 'marcaParaNegacion', 'botonDerivacion', 'saludoBotonDerivacion', 'ficha'],
   // Orden de Andres (23/12/2026): el asistente conversa con Claude Haiku.
   modelo: { id: 'claude-haiku-5-5', credencial: 'Anthropic NovuChat' },
   rafaga: OPCIONES_DE_LA_RAFAGA,

@@ -7,7 +7,7 @@ const plano = (t: string): string => t.normalize('NFKC').normalize('NFD').replac
 const REGLAS: Array<[Hallazgo['regla'], RegExp]> = [
   ['promesa', /\ben breve\b|\ba la brevedad\b|\bse (pondra|pone) en contacto\b|\bse comunicara\b|\blo consultare\b|\bconsultare (con|a)\b|\b(le|te) (llamaremos|llamare|llamara|escribiremos|escribire|escribira|avisaremos|avisare|avisara)\b/],
   ['visita_confirmada', /\b(quedo|queda|quedara) (agendad|confirmad|reservad)\w*|\bhe agendado\b|\bvisita (esta )?(agendada|confirmada|reservada)\b/],
-  ['niega_ia', /\bno soy (un |una )?(bot|robot|ia|inteligencia artificial|maquina)\b|\bsoy (un |una )?(persona|humano|humana)\b/],
+  ['niega_ia', /\bno soy (un |una )?(bot|robot|ia|inteligencia artificial|maquina)\b|\bsoy (un |una )?(persona|humano|humana)\b|\b(esta|estas)( usted)? hablando con (una persona|un humano|una humana|shady( curi)?)\b/],
   ['trato', /\b(tu|te|ti|tus|contigo|quieres|puedes|tienes|buscas|deseas|queres|podes|tenes|contame|cuentame|dime|avisame)\b/],
   ['aviso_afirmado', /\b(le|les) (avise|informe|notifique)\b|\bhe (avisado|notificado|informado)\b/],
 ];

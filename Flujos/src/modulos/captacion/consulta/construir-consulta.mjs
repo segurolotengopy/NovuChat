@@ -64,7 +64,25 @@ function ponerPuertaDeEntrega(flujo, archivo) {
     ] } },
   });
   reporta.main[0] = [{ node: '¿Meta aceptó?', type: 'main', index: 0 }];
+  // Si salió el respaldo, se reporta como texto y con su texto real, no como el documento que Meta rechazó.
+  const reporte = nodo(flujo, 'Reportar mensaje (saliente)');
+  const antes = "tipo: m.tipoReporte, texto: m.texto || ''";
+  if (!reporte || !String(reporte.parameters.jsonBody).includes(antes)) throw new Error(`${archivo}: el reporte del saliente no tiene la forma esperada`);
+  reporte.parameters.jsonBody = reporte.parameters.jsonBody.replace(antes, "tipo: $('Enviar respaldo').isExecuted ? 'text' : m.tipoReporte, texto: ($('Enviar respaldo').isExecuted ? m.respaldo : m.texto) || ''");
   flujo.connections['¿Meta aceptó?'] = { main: [[{ node: 'Reportar mensaje (saliente)', type: 'main', index: 0 }], []] };
+}
+
+/** Una entrega totalmente fallida deja la ejecución con error, en la rama más baja: corre después de la del miniCRM y la fila no se pierde. */
+function ponerFalloDeEntrega(flujo, archivo) {
+  const registrar = nodo(flujo, 'Registrar turno');
+  if (!registrar) throw new Error(`${archivo}: la plantilla no trae «Registrar turno»`);
+  const [x, y] = registrar.position;
+  flujo.nodes.push({
+    id: 'entrega-fallida', name: '¿Entrega fallida?', type: 'n8n-nodes-base.code', typeVersion: 2, position: [x + 240, y + 700],
+    parameters: { mode: 'runOnceForAllItems', language: 'javaScript', jsCode: "if ($('Registrar turno').first().json.entregaFallida === true) throw new Error('Entrega fallida: Meta rechazó el envío y también su respaldo en texto; el cliente quedó sin respuesta.');\nreturn [];\n" },
+  });
+  const salidas = flujo.connections['Registrar turno']?.main?.[0] || [];
+  flujo.connections['Registrar turno'] = { main: [[...salidas, { node: '¿Entrega fallida?', type: 'main', index: 0 }]] };
 }
 
 export function crearArmadorDeConsulta(manifiesto) {
@@ -129,6 +147,7 @@ export function crearArmadorDeConsulta(manifiesto) {
       const previas = flujo.connections['Registrar turno']?.main?.[0] || [];
       flujo.connections['Registrar turno'] = { main: [[...previas, { node: rama.entrada, type: 'main', index: 0 }]] };
     }
+    ponerFalloDeEntrega(flujo, archivo);
     const enmascarar = () => {
       const f = /\nconst ctEnmascarar = (\(texto, conservarCelular(?:, prefijoDeCodigo)?\) => \{[\s\S]*?\n\});\n/.exec(readFileSync(join(SRC, 'core/texto/enmascarar.js'), 'utf8'));
       if (!f) throw new Error(`${archivo}: no se encontró «ctEnmascarar»`);
@@ -233,7 +252,16 @@ export function crearArmadorDeConsulta(manifiesto) {
     let fichas = {};
     try { catalogo = JSON.parse(base.catalogo); } catch { h.push('sin catálogo en «Config base»'); }
     try { fichas = JSON.parse(base.fichasPdf); } catch { /* se informa abajo, ítem por ítem */ }
-    for (const p of catalogo) if (!/^(https:\/\/[^\s"'<>\\]+|\d{6,25})$/.test(String(fichas[p.id] || ''))) h.push(`fichasPdf no tiene un documento válido para ${p.id}`);
+    // Un enlace solo se publica si su anfitrión está en la lista del comercio (`configBase.anfitrionesDeFichas`, separados por coma).
+    const anfitriones = String(base.anfitrionesDeFichas || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+    for (const p of catalogo) {
+      const fuente = String(fichas[p.id] || '');
+      if (!/^(https:\/\/[^\s"'<>\\]+|\d{6,25})$/.test(fuente)) h.push(`fichasPdf no tiene un documento válido para ${p.id}`);
+      else if (fuente.startsWith('https:') && !(URL.canParse(fuente) && anfitriones.includes(new URL(fuente).hostname))) h.push(`fichasPdf de ${p.id}: su anfitrión no está en «anfitrionesDeFichas»`);
+    }
+    let boton = {};
+    try { boton = JSON.parse(base.botonDerivacion); } catch { /* sin botón: falta el nombre */ }
+    if (!String(boton.nombre || '').trim()) h.push('falta «botonDerivacion.nombre» (quien atiende): sin él no se bloquea la suplantación');
     return h;
   }
 

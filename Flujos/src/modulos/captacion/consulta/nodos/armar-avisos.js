@@ -19,22 +19,33 @@ if (valida) {
   const catalogo = cqDato('catalogo');
   // Un ID fuera de la lista se descarta. Uno solo: ese es el ítem; varios: ambiguo (sin documento); ninguno: el de la marca o el de la conversación (no si busca otra cosa).
   ids = cqValidos(salida.propiedades, catalogo);
-  const id = ids.length === 1 ? ids[0] : ids.length === 0 && salida.otraBusqueda !== true ? cqMarcas(salida.texto, catalogo).id || ficha.propiedad : '';
+  const pide = salida.quiereVisita === true;
+  const diaTurno = fvLinea(salida.dia, 60);
+  const horaTurno = fvLinea(salida.horario, 60);
+  const visitaDelTurno = pide || diaTurno !== '' || horaTurno !== '';
+  // Con varios ítems nombrados en el turno de la visita, la visita es del ítem en conversación.
+  const id = ids.length === 1 ? ids[0] : ids.length === 0 ? (salida.otraBusqueda !== true ? cqMarcas(salida.texto, catalogo).id || ficha.propiedad : '') : visitaDelTurno ? ficha.propiedad : '';
   propiedad = catalogo.find((p) => p.id === id) || null;
-  const busqueda = salida.otraBusqueda === true ? fvLinea(salida.datosBusqueda, 200) : '';
+  const prohibidos = cqDatoOpcional('frasesProhibidasVoz') || [];
+  const seguro = (v, max, conCifras) => cqCampoSeguro(v, max, prohibidos, conCifras);
+  const busqueda = salida.otraBusqueda === true ? seguro(salida.datosBusqueda, 200, true) : '';
   // La disponibilidad es del ítem para el que se dio: al preguntar por otro solo cuenta si en este turno pide visitarlo.
   const mismo = !ficha.visitaDe || !propiedad || ficha.visitaDe === propiedad.id;
-  const pide = salida.quiereVisita === true;
   datos = {
     quiereVisita: pide || (mismo && ficha.quiereVisita),
-    dia: mismo ? fvLinea(salida.dia, 60) || ficha.dia : pide ? fvLinea(salida.dia, 60) : '',
-    horario: mismo ? fvLinea(salida.horario, 60) || ficha.horario : pide ? fvLinea(salida.horario, 60) : '',
-    nombre: fvLinea(salida.nombre, 80) || ficha.nombre, observaciones: busqueda || fvLinea(salida.observaciones, 200) || ficha.observaciones,
+    dia: diaTurno !== '' ? (mismo || pide ? seguro(diaTurno, 60) : '') : mismo ? ficha.dia : '',
+    horario: horaTurno !== '' ? (mismo || pide ? seguro(horaTurno, 60) : '') : mismo ? ficha.horario : '',
+    nombre: seguro(salida.nombre, 80) || ficha.nombre, observaciones: busqueda || seguro(salida.observaciones, 200, true) || ficha.observaciones,
     negociacion: salida.negociacion === true, pideAsesor: salida.pideAsesor === true, aceptaPrecioPersonal: salida.aceptaPrecioPersonal === true, datoNoFigura: salida.datoNoFigura === true,
     otraBusqueda: salida.otraBusqueda === true, datosBusqueda: busqueda,
   };
-  // Quien busca otra cosa no arrastra la visita de la conversación anterior.
-  motivo = cqMotivo(datos.otraBusqueda ? Object.assign({}, datos, { quiereVisita: salida.quiereVisita === true }) : datos, propiedad);
+  // Primero los hechos de ESTE turno: la visita cuenta solo si el turno la trae y aporta algo nuevo; repetida, sigue siendo motivo (lleva botón) cuando no hay otro.
+  const disp = [datos.dia, datos.horario].filter(Boolean).join(' ');
+  const repetida = visitaDelTurno && ficha.derivados.indexOf(cqClaveDeDerivacion('visita', id, disp)) >= 0;
+  const hechos = Object.assign({}, datos, {
+    quiereVisita: visitaDelTurno && !repetida && (salida.otraBusqueda === true ? pide : datos.quiereVisita), dia: datos.dia || diaTurno, horario: datos.horario || horaTurno,
+  });
+  motivo = cqMotivo(hechos, propiedad) || (repetida ? 'visita' : '');
 }
 const operador = puerta.ruta === 'uso_extendido' && puerta.responder === true;
 const resultado = { salida: valida ? salida : null, ids: ids, propiedad: propiedad ? propiedad.id : '', datos: datos, motivo: motivo, phoneNumberId: String(cfg.phoneNumberId || ''), waGraphVersion: cfg.waGraphVersion || 'v26.0' };
@@ -52,7 +63,7 @@ if (!prueba && destino === from) return sin('mismo_numero');
 
 const clave = operador ? 'uso_extendido' : motivo;
 const etiquetas = cqDato('etiquetasEspeciales');
-const nombre = (datos && datos.nombre) || t.nombrePerfil;
+const nombre = (datos && datos.nombre) || cqCampoSeguro(t.nombrePerfil, 80, cqDatoOpcional('frasesProhibidasVoz'));
 const aviso = cqAviso(Object.assign({}, datos, {
   textos: cqDato('textos'), nombre: nombre, telefono: from, propiedad: propiedad,
   sinPropiedad: datos && datos.otraBusqueda ? etiquetas.otraBusqueda : etiquetas.sinDefinir,

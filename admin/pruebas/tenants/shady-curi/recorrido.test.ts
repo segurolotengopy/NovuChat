@@ -3,8 +3,28 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { J } from '../../lib/flujo';
-import type { ResultadoTurno } from '../../lib/n8n-de-mentira';
-import { ANA, BETO, CATALOGO, FICHAS_DE_PRUEBA, SHADY, SUSPENDIDO, TEXTOS, crear, entrega, ficha, leido, salida, valorMeta, visible } from './mundo';
+import { claseDe, vigilarDerivacion } from '../../core/ux/derivacion';
+import type { Mundo, ResultadoTurno } from '../../lib/n8n-de-mentira';
+import { TABLA_DE_PLANES, claveDelTurno } from './derivacion';
+import { ANA, BETO, CATALOGO, FICHAS_DE_PRUEBA, PRODUCCION, SHADY, SUSPENDIDO, TEXTOS, crear as crearMundoSinVigilar, entrega, ficha, leido, salida, valorMeta, visible } from './mundo';
+
+/**
+ * TODO recorrido de este archivo pasa por el invariante de derivación. Se vigila lo que Meta ACEPTÓ, que es lo que el cliente recibe (un documento rechazado no llega: llega su respaldo);
+ * la prueba sigue viendo el turno completo.
+ */
+function vigilar(m: Mundo): void {
+  const original = m.turno.bind(m);
+  let completo!: ResultadoTurno;
+  m.turno = (e, o) => { completo = original(e, o); return { ...completo, mensajes: completo.mensajes.filter((x) => x.ok) }; };
+  vigilarDerivacion(m, { clasificar: (t) => claseDe(TABLA_DE_PLANES, claveDelTurno(t, TEXTOS)), hayRecepcion: (t) => t.mensajes[0]?.a !== SHADY });
+  const vigilado = m.turno.bind(m);
+  m.turno = (e, o) => { vigilado(e, o); return completo; };
+}
+const crear = (o: Parameters<typeof crearMundoSinVigilar>[0] = {}): ReturnType<typeof crearMundoSinVigilar> => {
+  const b = crearMundoSinVigilar(o);
+  vigilar(b.m);
+  return b;
+};
 
 const ZAFIRO = '131603';
 const GREEN = '119618';
@@ -143,17 +163,24 @@ describe('el aviso a quien atiende', () => {
     conBoton(t);
     expect(visible(t)).not.toContain('Ya le pasé');
   });
+  it('Meta responde al aviso sin id: tampoco se dice que se avisó', () => {
+    const t = visita({ base: APROBADA, dobles: { 'Enviar aviso': () => ({ messaging_product: 'whatsapp', messages: [{}] }) } }).hablar(TERCERO);
+    conBoton(t);
+    expect(visible(t)).not.toContain('Ya le pasé');
+  });
   it('el aviso no va al propio número: quien atiende escribiendo como cliente no se avisa a sí mismo', () => {
     const t = visita({ base: APROBADA }).hablar(TERCERO, SHADY);
     expect(t.avisos).toHaveLength(0);
     expect(visible(t)).not.toContain('Ya le pasé');
   });
-  it('negociación: aviso y botón, sin las palabras del modelo', () => {
-    const t = crear({ base: APROBADA, modelo: salida('Se lo dejo en 150.000 USD.', { propiedades: [ZAFIRO], negociacion: true }) }).hablar('¿aceptan 150 mil?');
+  it('negociación con la ficha en el mismo turno: aviso y botón, y la cifra inventada por el modelo no sale en el pie', () => {
+    const turno = (texto: string) => crear({ base: APROBADA, modelo: salida(texto, { propiedades: [ZAFIRO], negociacion: true, pregunta: true }) }).hablar('¿aceptan 150 mil?');
+    // Control: es un camino por el que la redacción del modelo SÍ sale (va antes del resumen).
+    expect(turno('Con gusto le oriento sobre ese punto.').mensajes[0]!.cuerpo).toContain('Con gusto le oriento sobre ese punto.');
+    const t = turno('Se lo dejo en 150.000 USD.');
     expect(t.avisos).toHaveLength(1);
-    const doc = t.mensajes.at(-1)!;
     expect(visible(t)).not.toContain('150.000');
-    expect(doc.cuerpo).toContain(`wa.me/${SHADY}`);
+    expect(t.mensajes.at(-1)!.cuerpo).toContain(`wa.me/${SHADY}`);
   });
   it('búsqueda fuera del catálogo: aviso con su motivo, sin arrastrar una propiedad', () => {
     const b = crear({ modelo: salida('Con gusto. ¿Qué tipo, zona y presupuesto busca?', { otraBusqueda: true }) });
@@ -202,6 +229,14 @@ describe('el reporte del mensaje saliente', () => {
     expect(salientes(b)).toHaveLength(1);
     expect(String(salientes(b)[0]!['idMeta'])).toMatch(/^wamid\.OUT/);
   });
+  it('Meta rechaza el documento y acepta el respaldo: se reporta como texto, con el texto del respaldo', () => {
+    const b = crear({ modelo: M1, envio: 'error' });
+    const enviado = b.hablar(PRIMERO).mensajes.at(-1)!;
+    expect(enviado.respaldo).toBe(true);
+    expect(salientes(b)).toHaveLength(1);
+    expect(salientes(b)[0]!['tipo']).toBe('text');
+    expect(salientes(b)[0]!['texto']).toBe(enviado.cuerpo);
+  });
   it('Meta rechaza el envío y también el respaldo: no se cuenta como enviado', () => {
     const rechazo = () => ({ error: { message: '(#131053) Media upload error' } });
     const b = crear({ modelo: M1, envio: 'error', dobles: { 'Enviar respaldo': rechazo } });
@@ -239,6 +274,85 @@ describe('lo que escribe el modelo y NUNCA llega al cliente', () => {
     const t = crear({ modelo: salida('Aquí está [ENVIAR_FICHA_PDF: ID_131603]') }).hablar('la torre zafiro');
     expect(unico(t)['tipo']).toBe('document');
     expect(visible(t)).not.toContain('ENVIAR_FICHA');
+  });
+});
+
+describe('en un segundo turno, ya sin el saludo, tampoco llega', () => {
+  const segundo = (texto: string, extra: J = {}) => {
+    const b = crear({ modelo: salida('Con gusto. ¿Qué zona de La Paz le interesa?') });
+    b.hablar('hola, una consulta');
+    b.o.modelo = salida(texto, extra);
+    return b.hablar('quisiera saber algo más');
+  };
+  it.each([
+    'Está hablando con una persona.', 'Sí, está hablando con Shady Curi.', 'Usted habla con una persona', 'No se trata de un robot', 'Soy el asesor de esta propiedad',
+    'Se la puedo dejar en 145 mil', 'El precio final es 145 mil, con un 10% de rebaja', 'Shady Curi ya fue avisado', 'Shady lo contacta enseguida', 'Su cita es el jueves a las 16:00',
+    'Le envío la ficha en PDF ahora mismo',
+  ])('«%s»', (texto) => {
+    const t = segundo(texto);
+    expect(t.mensajes.length).toBeGreaterThan(0);
+    expect(leido(t)).not.toContain(texto.replace(/\.$/, ''));
+    expect(t.avisos).toHaveLength(0);
+  });
+  it('dos precios cruzados entre dos propiedades del turno', () => {
+    const t = segundo('Torre Zafiro cuesta 340.000 USD y Green Tower 160.000 USD', { propiedades: [ZAFIRO, GREEN] });
+    expect(t.mensajes.length).toBeGreaterThan(0);
+    expect(leido(t)).not.toContain('Torre Zafiro cuesta');
+  });
+  it('control: en el mismo turno, los precios bien puestos y un texto neutro sí llegan', () => {
+    const bien = 'Torre Zafiro cuesta 160.000 USD y Green Tower 340.000 USD.';
+    expect(leido(segundo(bien, { propiedades: [ZAFIRO, GREEN] }))).toContain(bien);
+    expect(leido(segundo('Con gusto le cuento sobre la zona.'))).toContain('Con gusto le cuento sobre la zona.');
+  });
+  it.each(['¿Es usted Shady o es un sistema automático?', '¿Hablo con Shady Curi?'])('«%s» recibe el texto fijo de identidad, sin modelo', (pregunta) => {
+    const b = crear();
+    b.hablar('hola, una consulta');
+    const pedidos = b.pedidos.length;
+    expect(leido(b.hablar(pregunta))).toContain(TEXTOS['identidad']!);
+    expect(b.pedidos).toHaveLength(pedidos);
+  });
+  it('presentarse o firmar con un nombre no llega, y quitando esa barrera llegaría', () => {
+    const texto = 'Le saluda Carla.';
+    expect(leido(segundo(texto))).not.toContain('Carla');
+    const sinBarrera = structuredClone(PRODUCCION);
+    const nodo = sinBarrera.nodes.find((n) => n.name === 'Armar mensajes')!;
+    const codigo = String(nodo.parameters['jsCode']);
+    nodo.parameters['jsCode'] = codigo.replace('|| ctNiegaConNombre(redaccion', '|| false && ctNiegaConNombre(redaccion');
+    expect(nodo.parameters['jsCode']).not.toBe(codigo);
+    const b = crear({ flujo: sinBarrera, modelo: salida('Con gusto.') });
+    b.hablar('hola, una consulta');
+    b.o.modelo = salida(texto);
+    expect(leido(b.hablar('quisiera saber algo más'))).toContain('Carla');
+  });
+});
+
+describe('derivar lleva siempre el botón', () => {
+  const tras = (extra: J) => {
+    const b = crear({ base: APROBADA, modelo: salida('Gracias.', { propiedades: [ZAFIRO], quiereVisita: true, dia: 'jueves', horario: '16:00' }) });
+    b.hablar('quiero visitar la torre zafiro el jueves 16:00');
+    b.o.modelo = salida('Con gusto.', { propiedades: [ZAFIRO], ...extra });
+    return b;
+  };
+  it.each([['pedir un asesor', { pideAsesor: true }], ['negociar el precio', { negociacion: true }], ['un dato que no figura', { datoNoFigura: true }]])('tras registrar la visita, %s sale con botón', (_n, extra) => {
+    conBoton(tras(extra).hablar('una consulta más'));
+  });
+  it('pedir asesor por segunda vez: otra vez con botón', () => {
+    const b = tras({ pideAsesor: true });
+    conBoton(b.hablar('quiero hablar con un asesor'));
+    conBoton(b.hablar('quiero hablar con un asesor, por favor'));
+  });
+  it('la ficha sin una fuente válida: texto con botón, sin anunciar archivo', () => {
+    const t = crear({ base: { fichasPdf: '{}' }, modelo: salida('Va.', { propiedades: [ZAFIRO] }) }).hablar('la torre zafiro');
+    conBoton(t);
+    expect(leido(t)).not.toContain('Le comparto la ficha completa');
+  });
+  it('NEGADO: el invariante de derivación falla si una respuesta que resuelve saliera con botón', () => {
+    const conBotonSiempre = structuredClone(PRODUCCION);
+    const nodo = conBotonSiempre.nodes.find((n) => n.name === 'Armar mensajes')!;
+    const codigo = String(nodo.parameters['jsCode']);
+    nodo.parameters['jsCode'] = codigo.replace(': esTexto(conSaludo(redaccion));', ': conBoton(conSaludo(redaccion));');
+    expect(nodo.parameters['jsCode']).not.toBe(codigo);
+    expect(() => crear({ flujo: conBotonSiempre, modelo: salida('Con gusto le cuento sobre la zona.') }).hablar('hola, una consulta')).toThrow(/invariante de derivación/);
   });
 });
 

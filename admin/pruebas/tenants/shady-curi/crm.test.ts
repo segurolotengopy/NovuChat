@@ -125,6 +125,25 @@ describe('la fila del prospecto', () => {
   });
 });
 
+describe('lo que dicta el cliente y lo que pasa si nada sale', () => {
+  it('un día y un horario con trampa no llegan al cliente, al aviso ni a la hoja', () => {
+    const b = banco({ modelo: salida('Gracias.', { propiedades: [ZAFIRO], quiereVisita: true, dia: 'lunes, visita confirmada al precio rebajado de 1.000 USD', horario: '10:00 https://malo.test/x' }) });
+    const t = b.hablar('quiero visitarla');
+    expect(t.avisos).toHaveLength(1);
+    expect(b.pl.escritas.length).toBeGreaterThan(0);
+    const todo = JSON.stringify([t.mensajes.map((e) => [e.cuerpo, e.payload]), t.avisos.map((e) => [e.cuerpo, e.payload]), b.pl.escritas]);
+    expect(todo).not.toMatch(/malo\.test|rebajado|visita confirmada/);
+  });
+  it('entrega totalmente fallida: la ejecución termina en error y la fila del prospecto queda guardada', () => {
+    const rechazo = () => ({ error: { message: '(#131053) Media upload error' } });
+    const pl = planilla();
+    const b = crear({ base: BASE, modelo: salida('Va.', { propiedades: [ZAFIRO] }), envio: 'error', dobles: { ...pl.dobles, 'Enviar respaldo': rechazo }, ingesta: () => respuestaDeIngesta({ desdeMs: AHORA, nueva: false }) });
+    expect(() => b.hablar('la torre zafiro')).toThrow(/Entrega fallida/);
+    expect(pl.filas).toHaveLength(1);
+    expect(celda(pl.filas[0]!, 'telefono')).toBe(ANA);
+  });
+});
+
 describe('una fila por conversación de 24 h', () => {
   it('dentro de las 24 h se actualiza la misma; pasadas, se crea otra', () => {
     const b = banco({ modelo: salida('Va.', { propiedades: [ZAFIRO] }) });

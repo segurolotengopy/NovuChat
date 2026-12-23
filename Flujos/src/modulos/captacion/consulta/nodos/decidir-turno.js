@@ -37,7 +37,7 @@ if (esAudio ? texto.length <= 160 && bjPideBaja(texto) : !t.seleccionId && texto
 if (esVisual && cnNodo('Medio no aceptado')) return fijo(/demasiado pesado/.test(delMedio) ? 'archivoPesado' : 'archivoNoAbierto');
 if (esVisual && texto === '') return fijo(t.esDocumento === true ? 'documento' : 'imagen');
 if (texto === '' || (!esAudio && !esVisual && t.categoria !== 'conversacion')) return fijo('cortes');
-if (ctPideIdentidad(texto, fvNorm)) return salir({ tipo: 'identidad' });
+if (ctPideIdentidad(texto, fvNorm) || cqPideIdentidad(texto, cqDato('botonDerivacion').nombre)) return salir({ tipo: 'identidad' });
 
 const ficha = CN_TENANT.fichaVigente(cnFichaDe(cnMapaDeFichas(false).mapa, from), ahora);
 const anuncio = fvLinea([t.anuncioTitular, t.anuncioCuerpo].filter(Boolean).join(' '), 300);
@@ -53,8 +53,10 @@ const sistema = [
   'CATÁLOGO:',
   JSON.stringify(catalogo),
 ].join('\n');
-const estado = JSON.stringify({ fecha: fvFechaLaPaz(ahora), enConversacion: ficha.propiedad, fichasEnviadas: ficha.enviadas, nombre: ficha.nombre, dia: ficha.dia, horario: ficha.horario, anuncio: anuncio });
 const delimitar = (x) => '<<<' + String(x).replace(/<<<|>>>/g, ' ') + '>>>';
+// Lo que dictó el cliente o trae el anuncio va delimitado también en el sistema: es dato.
+const dicho = (x) => (x ? delimitar(x) : '');
+const estado = JSON.stringify({ fecha: fvFechaLaPaz(ahora), enConversacion: ficha.propiedad, fichasEnviadas: ficha.enviadas, nombre: dicho(ficha.nombre), dia: dicho(ficha.dia), horario: dicho(ficha.horario), anuncio: dicho(anuncio) });
 const contents = ficha.historial.flatMap((h) => [{ role: 'user', parts: [{ text: delimitar(h.c) }] }, { role: 'model', parts: [{ text: h.a }] }]);
 contents.push({ role: 'user', parts: [{ text: delimitar(texto) }] });
 return salir({ tipo: 'modelo' }, {

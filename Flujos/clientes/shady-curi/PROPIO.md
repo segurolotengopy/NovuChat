@@ -2,7 +2,7 @@
 
 **0 líneas propias.** No hay `src/` en esta carpeta ni entrada en `docs/arquitectura/codigo-propio.json`. La carpeta tiene un manifiesto (`construir.mjs`), una plantilla de nodos (`flujo.plantilla.json`), los dos JSON armados y los documentos.
 
-Armado: `node Flujos/clientes/shady-curi/construir.mjs` escribe `shady-curi.json` (**66 nodos**) y `shady-curi.prueba.json` (**61**). Con `--verificar` no escribe y sale 1 si difieren o violan una guardia. Tope: 66.
+Armado: `node Flujos/clientes/shady-curi/construir.mjs` escribe `shady-curi.json` (**67 nodos**) y `shady-curi.prueba.json` (**62**). Con `--verificar` no escribe y sale 1 si difieren o violan una guardia. Tope: 67.
 
 **Todavía NO para probar ni publicable**: `--publicable` sale 1.
 

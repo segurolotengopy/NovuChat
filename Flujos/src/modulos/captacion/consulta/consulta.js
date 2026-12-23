@@ -73,8 +73,49 @@ function cqRecortarPie(cuerpo, cola, max) {
   return unir(c).slice(0, tope);
 }
 
-// Fuente: CLAUDE.md, «el asistente solo ofrece lo que el flujo cumple» (21/09/2026). Solo el texto fijo dice que se avisó, y solo si Meta aceptó el aviso.
-const cqAfirmaAviso = (texto) => /(?<![\p{L}])(?:(?:le|les)\s+(?:avisé|pasé|envié|mandé|notifiqué|comuniqué|informé|derivé|trasladé)|he\s+(?:avisado|notificado|derivado|enviado|pasado|informado))(?![\p{L}])/iu.test(String(texto || ''));
+// Minúsculas y sin tildes, con la puntuación intacta: las redes de abajo trabajan por oración.
+const cqPlano = (v) => String(v === undefined || v === null ? '' : v).normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+// Prohibiciones duras sobre lo que redacta el modelo. Fuente: CLAUDE.md, «el asistente solo ofrece lo que el flujo cumple» (21/09/2026).
+// Solo el texto fijo dice que se avisó, y solo si Meta aceptó el aviso.
+const cqAfirmaAviso = (texto) => /(?<![\p{L}])(?:(?:le|les)\s+(?:avisé|pasé|envié|mandé|notifiqué|comuniqué|informé|derivé|trasladé)|he\s+(?:avisado|notificado|derivado|enviado|pasado|informado))(?![\p{L}])/iu.test(String(texto || ''))
+  || /\b(?:fue|fueron|ha sido|esta|quedo|queda) (?:ya )?(?:avisad|notificad|informad)[oa]s?\b|\bya (?:tiene|recibio|cuenta con) (?:sus|tus) (?:datos|informacion|consulta|solicitud|contacto)\b/.test(cqPlano(texto));
+// No hay calendario: ninguna cita queda fijada desde el chat.
+const cqAfirmaCita = (texto) => /\b(?:su|la|tu) (?:cita|visita|reunion) (?:es|sera|queda|quedo|esta) (?:el|hoy|manana|este|a las|para (?:el|hoy|manana)|agendada|confirmada|reservada|programada)\b|\b(?:cita|visita|reunion) (?:ya )?(?:agendada|confirmada|reservada|programada)\b|\b(?:lo|la|le|los|te) esperamos\b|\bnos vemos (?:el|hoy|manana|este|a las)\b/.test(cqPlano(texto));
+// Solo un turno con documento puede decir que sale un archivo.
+const cqPrometeArchivo = (texto) => /\b(?:le|les|te) (?:envio|mando|comparto|adjunto|paso|remito|enviare|mandare|compartire|estoy enviando)\b[^.!?]{0,40}\b(?:ficha|pdf|documento|archivo|fotos?|folleto)\b|\b(?:adjunto|aqui (?:tiene|le dejo))\b[^.!?]{0,30}\b(?:ficha|pdf|documento|archivo)\b/.test(cqPlano(texto));
+
+// Los datos que dicta el cliente (vía el modelo) y llegan al mensaje, al aviso o a la hoja: sin enlaces ni dominios, sin frases prohibidas y, salvo `conCifras`
+// (observaciones y datos de la búsqueda, donde va el presupuesto y que el cliente nunca relee), sin monedas ni cifras de 4 o más dígitos. Si no pasa, vacío.
+function cqCampoSeguro(valor, max, prohibidos, conCifras) {
+  const t = fvLinea(String(valor === undefined || valor === null ? '' : valor), max);
+  const n = cqPlano(t);
+  if (/https?:|www\.|wa\.me|\b[a-z0-9-]+\.(?:com|net|org|test|bo|io|ly|me|info|app|co|xyz|link)\b/.test(n)) return '';
+  if (conCifras !== true && /\$|\b(?:usd|usdt|bs|bob|bolivianos?|dolar(?:es)?)\b|\d{4,}|\d{1,3}(?:[.,]\d{3})+/.test(n)) return '';
+  return (prohibidos || []).some((x) => new RegExp(x).test(n)) || cqAfirmaCita(t) || cqAfirmaAviso(t) ? '' : t;
+}
+
+// Quien atiende (`botonDerivacion.nombre`): el nombre entero y cada palabra suya, como alternativa de expresión regular; '' si no hay.
+const cqNombres = (nombre) => { const n = fvNorm(nombre); return n === '' ? '' : [n].concat(n.split(' ').filter((x) => x.length > 2)).join('|'); };
+// Lo que la red común de identidad no cubre: preguntar por el nombre de quien atiende, por «un sistema» o si «usted es real».
+function cqPideIdentidad(texto, nombre) {
+  const N = cqNombres(nombre);
+  const ini = '^(?:(?:hola|buenas|disculpe|perdon|entonces|y|pero|oiga) )*';
+  const res = [/\b(?:es usted|usted es|eres) (?:real|de verdad|una maquina|un sistema|un programa|un robot|una persona)$/, /\b(?:es|eres) (?:un )?sistema(?: automatico)?$/];
+  if (N !== '') {
+    res.push(new RegExp(ini + '(?:es usted|usted es|eres|sos) (?:el |la )?(?:' + N + ')\\b'),
+      new RegExp(ini + '(?:hablo|estoy hablando|chateo|estoy chateando|converso|estoy conversando) con (?:el |la )?(?:' + N + ')\\b'),
+      new RegExp(ini + 'me (?:esta respondiendo|esta atendiendo|responde|atiende|contesta|escribe) (?:' + N + ')\\b'));
+  }
+  return String(texto || '').split(/[.?!¿¡\n,;]+/).some((o) => res.some((r) => r.test(fvNorm(o))));
+}
+// El modelo nunca se presenta como la persona que atiende ni como asesor. Sobre texto ya llevado a la forma de `cqNormDeUsted`.
+function cqSuplanta(normalizado, nombre) {
+  const N = cqNombres(nombre);
+  const t = String(normalizado || '');
+  if (/\bsoy (?:el |la |un |una |su )?asesora?\b/.test(t)) return true;
+  return N !== '' && new RegExp('\\b(?:(?:estas hablando|hablas) con (?:el |la |don |dona )?|soy )(?:' + N + ')\\b').test(t);
+}
 
 // ----------------------------------------------------------------- la etapa, el motivo, el aviso y el prospecto
 // `etapas`: el dato `etiquetasEspeciales.etapas` = [{codigo, nombre}] en este orden: nuevo, ficha, conversación, visita, derivado, pausa.
@@ -137,7 +178,12 @@ function cqClaveDeDerivacion(motivo, id, disponibilidad) {
   return motivo === 'visita' ? [motivo, id, disponibilidad].join(':').slice(0, 130) : String(motivo || '');
 }
 // La red de core sobre texto normalizado reconoce el voseo y el tuteo («estas hablando con»); el comercio escribe de usted: se lleva a esa forma antes de probar.
-const cqNormDeUsted = (normalizado) => String(normalizado || '').replace(/\b(?:esta hablando|esta usted hablando|habla usted|se comunica) con\b/g, 'estas hablando con').replace(/\busted no (esta|habla)\b/g, 'no $1').replace(/\bhabla con\b/g, 'hablas con');
+const cqNormDeUsted = (normalizado) => String(normalizado || '')
+  .replace(/\besta usted\b/g, 'usted esta').replace(/\bse trata de\b/g, 'es')
+  .replace(/\b(?:usamos|utilizamos|empleamos|trabajamos con) (?=(?:un |una )?(?:bots?|robots?|chatbots?|maquinas?|ia)\b)/g, 'hay ')
+  .replace(/\b(?:usted )?(?:esta|estan) (?:hablando|conversando|chateando|tratando|comunicando(?:se)?) con\b/g, 'estas hablando con')
+  .replace(/\b(?:habla|conversa|chatea|trata|se comunica) (?:usted )?con\b/g, 'hablas con')
+  .replace(/\busted no (esta|estas|habla|hablas)\b/g, 'no $1');
 
 // ----------------------------------------------------------------- las cifras: lo que el filtro común no cubre (solo mira Bs)
 function cqMontos(texto) {
@@ -151,14 +197,39 @@ function cqMontos(texto) {
     return (/^b/i.test(m[1] || m[6]) ? 'bs:' : 'usd:') + Math.round(c * (multiplo === 'mil' ? 1000 : multiplo ? 1000000 : 1));
   });
 }
-// Todo importe y toda cifra grande del texto tienen que figurar en los datos; una cantidad escrita en palabras («un millón») no se puede comprobar y no sale.
+// «780 mil», «250 K» o «2 millones», con o sin moneda, se comparan como su cifra entera.
+const cqAmpliar = (texto) => String(texto || '').replace(/(\d+(?:[.,]\d+)*)\s*(mil|k|millones|mill[oó]n)(?![\p{L}\p{N}])/giu, (_, n, u) => {
+  const x = /^\d{1,3}(?:[.,]\d{3})+$/.test(n) ? n.replace(/\D/g, '') : n.replace(',', '.');
+  return String(Math.round(Number(x) * (/^(mil|k)$/i.test(u) ? 1000 : 1000000)));
+});
+const cqGrandes = (s) => (String(s).match(/\d{1,3}(?:[.,]\d{3})+(?!\d)|\d{4,}/g) || []).map((x) => x.replace(/\D/g, ''));
+const cqPorcentajes = (s) => Array.from(String(s).matchAll(/(\d+(?:[.,]\d+)?)\s*(?:%|por ciento)/gi), (m) => m[1].replace(',', '.'));
+// Todo importe, porcentaje y cifra grande del texto tienen que figurar en los datos; una cantidad escrita en palabras («un millón») no se puede comprobar y no sale.
 function cqCifrasValidas(texto, permitido) {
-  const t = String(texto || '');
-  if (/(?<!\d\s?)(?<![\p{L}])(mil|mill[oó]n|millones)(?![\p{L}])/iu.test(t)) return false;
-  const montos = new Set(cqMontos(permitido));
-  const grandes = (s) => (String(s).match(/\d{1,3}(?:[.,]\d{3})+(?!\d)|\d{4,}/g) || []).map((x) => x.replace(/\D/g, ''));
-  const conocidas = new Set(grandes(permitido));
-  return cqMontos(t).every((x) => montos.has(x)) && grandes(t).every((x) => conocidas.has(x) || /^20\d\d$/.test(x));
+  const t = cqAmpliar(texto);
+  const base = cqAmpliar(permitido);
+  if (/(?<![\p{L}])(mil|mill[oó]n|millones)(?![\p{L}])/iu.test(t) || /(?<![\d\s])\s*por ciento/i.test(t.replace(/(\d)\s+por ciento/gi, '$1%'))) return false;
+  const montos = new Set(cqMontos(base));
+  const conocidas = new Set(cqGrandes(base));
+  const tasas = new Set(cqPorcentajes(base));
+  return cqMontos(t).every((x) => montos.has(x)) && cqGrandes(t).every((x) => conocidas.has(x) || /^20\d\d$/.test(x)) && cqPorcentajes(t).every((x) => tasas.has(x));
+}
+// Con dos ítems en el turno, cada cifra se compara con el ítem nombrado (nombre, zona o alias) en su cláusula; una cláusula sin nombre sigue hablando del anterior
+// de la oración («Uno, 3 dormitorios, 160.000») y, antes del primer nombre, de todos los que la oración nombra.
+function cqPrecioCruzado(texto, items) {
+  const nombrados = (parte) => {
+    const o = ' ' + fvNorm(parte) + ' ';
+    return items.filter((p) => [p.nombre, p.zona].concat(p.alias || []).some((x) => fvNorm(x) !== '' && o.indexOf(' ' + fvNorm(x) + ' ') >= 0));
+  };
+  return String(texto || '').split(/[.!?](?=\s|$)|\n/).some((oracion) => {
+    const todos = nombrados(oracion);
+    let vigentes = todos;
+    return oracion.split(/;|,(?=\s)|\s[ye]\s/).some((clausula) => {
+      const propios = nombrados(clausula);
+      if (propios.length) vigentes = propios;
+      return vigentes.length > 0 && vigentes.length < items.length && !cqCifrasValidas(clausula, JSON.stringify(vigentes));
+    });
+  });
 }
 
 // ----------------------------------------------------------------- el modelo y la ficha por teléfono

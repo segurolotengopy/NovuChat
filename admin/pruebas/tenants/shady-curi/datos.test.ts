@@ -17,7 +17,7 @@ type Propiedad = {
 
 const RAIZ = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..', '..');
 const RAIZ_DATOS = join(RAIZ, 'admin/scripts/datos');
-const CLAVES = ['promptVoz', 'catalogo', 'etiquetasEspeciales', 'textos', 'frasesProhibidasVoz', 'motivosAviso', 'palabrasNoNombre', 'marcaParaNegacion', 'botonDerivacion', 'saludoBotonDerivacion', 'opcionesComunes', 'ficha'];
+const CLAVES = ['promptVoz', 'catalogo', 'etiquetasEspeciales', 'textos', 'frasesProhibidasVoz', 'motivosAviso', 'palabrasNoNombre', 'marcaParaNegacion', 'botonDerivacion', 'saludoBotonDerivacion', 'ficha'];
 const DATOS = leerDatosDelTenant({ tenant: 'shady-curi', claves: CLAVES, raizDatos: RAIZ_DATOS }) as Record<string, unknown>;
 const ARMADO = JSON.parse(readFileSync(join(RAIZ_DATOS, 'shady-curi/shady-curi.json'), 'utf8')) as { configBase: Record<string, string>; crm: { alCrear: { etapaInicial: string } } };
 const CATALOGO = DATOS['catalogo'] as Propiedad[];
@@ -125,14 +125,16 @@ describe('shady-curi · datos del tenant', () => {
     for (const t of [...cadenas(resto), ...cadenas(ARMADO.configBase)]) expect(norm(t), t.slice(0, 60)).not.toMatch(PROHIBIDAS);
   });
   it('control: las frases prohibidas reconocen las de la guía y dejan pasar la de derivación', () => {
-    for (const t of ['En breve Shady Curi se pondrá en contacto', 'lo consultaré con Shady', 'le confirmará a la brevedad', 'su visita quedó agendada', 'le llamaremos']) expect(norm(t), t).toMatch(PROHIBIDAS);
+    for (const t of ['En breve Shady Curi se pondrá en contacto', 'lo consultaré con Shady', 'le confirmará a la brevedad', 'su visita quedó agendada', 'le llamaremos', 'Shady lo contacta enseguida', 'le confirmará el horario']) expect(norm(t), t).toMatch(PROHIBIDAS);
     expect(norm('Shady Curi confirma la visita directamente con usted; puede escribirle aquí.')).not.toMatch(PROHIBIDAS);
   });
   it('marcadores del armado, plantilla sin aprobar y mapa del miniCRM válido', () => {
-    for (const c of ['phoneNumberIdEsperado', 'numeroRecepcion', 'telefonosDePrueba', 'planillaProspectosId', 'fichasPdf']) expect(ARMADO.configBase[c], c).toBe(`REEMPLAZAR_${c.toUpperCase()}_SHADY_CURI`);
+    for (const c of ['phoneNumberIdEsperado', 'numeroRecepcion', 'telefonosDePrueba', 'planillaProspectosId', 'fichasPdf', 'anfitrionesDeFichas']) expect(ARMADO.configBase[c], c).toBe(`REEMPLAZAR_${c.toUpperCase()}_SHADY_CURI`);
     expect(ARMADO.configBase['plantillaAvisoRecepcionEstado']).toBe('PENDING');
     expect((DATOS['marcaParaNegacion'] as { marca: string }).marca).toMatch(/^[a-z0-9]{2,40}$/);
     expect((DATOS['botonDerivacion'] as { texto: string }).texto.length).toBeLessThanOrEqual(20);
+    // Quien atiende: sin su nombre no se bloquea la suplantación.
+    expect((DATOS['botonDerivacion'] as { nombre: string }).nombre).toBe('Shady Curi');
     expect(validarMapaCrm(ARMADO.crm)).toEqual([]);
   });
   it('el aviso a quien atiende trae los marcadores de la guía §5.4 y hay un motivo para cada derivación', () => {

@@ -69,7 +69,8 @@ Estados: **armado** (está en el flujo y lo cubre una prueba con modelo simulado
 
 - Las cifras se comprueban contra las propiedades del turno; si el turno no identifica ninguna, contra todo el catálogo.
 - En un turno con derivación sale el texto que arma el código y **la redacción del modelo se descarta**. En un turno con documento se conserva la respuesta revisada antes del resumen solo si el modelo marcó `pregunta` y todo cabe en 1.024 caracteres.
-- La red de core rechaza toda redacción con «personalmente» o «humano»: los datos se escriben sin esas palabras. También rechaza «comedor separado», que figura en el detalle de 133008: si el modelo lo repite literal, sale el texto fijo.
+- La red de core rechaza toda redacción con «personalmente», «humano» o «comedor separado»: los datos se escriben sin esas formas (133008 dice «comedor independiente»).
+- Dos propiedades con sus precios cruzados en UNA sola oración que nombra a las dos no se detectan.
 - El filtro común normaliza el texto: «m²» sale como «m2».
 - **A confirmar con Shady Curi:** el piso 22B y la zona (Calacoto / Zona Sur) de Green Tower (119618) y la zona Aranjuez de la casa Sequoia de calle Cedros (117635). La ficha PDF no los confirma; desde el 23/12 no están ni en `alias` ni en `zonas` y esas dos propiedades se reconocen por su nombre. «Calacoto» ofrece 133008 y 131603; «Aranjuez», 127784 y 130904. Confirmados, se vuelven a cargar como dato.
 - Sin plantilla aprobada y con la ventana de Shady cerrada, no sale aviso: el cliente recibe el botón y nunca se le dice que se avisó.
@@ -94,4 +95,4 @@ Estados: **armado** (está en el flujo y lo cubre una prueba con modelo simulado
 
 ## Mensajes
 
-Flujo nuevo (66 nodos en producción y 61 en prueba; tope 66). Recorrido de la guía §8: 3 mensajes al cliente (ficha con resumen, respuesta, cierre con botón) y 1 aviso a Shady, **4 mensajes: 0,0452 USD por conversación**. Cada turno del cliente produce como máximo un mensaje; el aviso es como máximo 2 por conversación. Si Meta rechaza el PDF sale además el respaldo en texto. El miniCRM, el guardado de medios y el indicador de escritura no envían mensajes al cliente (salvo el aviso de falla del guardado, si la bandera está encendida).
+Flujo nuevo (67 nodos en producción y 62 en prueba; tope 67). Recorrido de la guía §8: 3 mensajes al cliente (ficha con resumen, respuesta, cierre con botón) y 1 aviso a Shady, **4 mensajes: 0,0452 USD por conversación**. Cada turno del cliente produce como máximo un mensaje; el aviso es como máximo 2 por conversación. Si Meta rechaza el PDF sale además el respaldo en texto. El miniCRM, el guardado de medios y el indicador de escritura no envían mensajes al cliente (salvo el aviso de falla del guardado, si la bandera está encendida).

@@ -25,10 +25,10 @@ describe('armado', () => {
     expect(r.stdout).toContain('al día');
     expect(r.stdout).not.toContain('DIFIERE');
   });
-  it('las guardias pasan y el tope de nodos es 66 (producción 66, prueba 61)', () => {
+  it('las guardias pasan y el tope de nodos es 67 (producción 67, prueba 62)', () => {
     expect(guardias(PRODUCCION)).toBe('');
     expect(guardias(PRUEBA, true)).toBe('');
-    expect([PRODUCCION.nodes.length, PRUEBA.nodes.length, C.TOPE_DE_NODOS]).toEqual([66, 61, 66]);
+    expect([PRODUCCION.nodes.length, PRUEBA.nodes.length, C.TOPE_DE_NODOS]).toEqual([67, 62, 67]);
   });
   it('todavía NO es publicable: solo por marcadores, la plantilla sin aprobar y las fichas sin hospedaje', () => {
     const r = corrida('--publicable');
@@ -53,7 +53,7 @@ describe('armado', () => {
       nodos(f).push({ id: 'extra', name: 'Extra', type, typeVersion: 1, position: [0, 0], parameters: {} });
       return guardias(f);
     };
-    expect(extra('n8n-nodes-base.noOp')).toMatch(/pasa el tope de 66/);
+    expect(extra('n8n-nodes-base.noOp')).toMatch(/pasa el tope de 67/);
     expect(extra('n8n-nodes-base.whatsAppTrigger')).toMatch(/Trigger/);
     expect(extra('n8n-nodes-base.googleCalendar')).toMatch(/calendario/);
   });

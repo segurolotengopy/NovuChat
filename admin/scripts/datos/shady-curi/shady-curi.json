@@ -28,7 +28,8 @@
     "plantillaAvisoRecepcionIdioma": "es",
     "planillaProspectosId": "REEMPLAZAR_PLANILLAPROSPECTOSID_SHADY_CURI",
     "planillaProspectosHoja": "Leads_CRM",
-    "fichasPdf": "REEMPLAZAR_FICHASPDF_SHADY_CURI"
+    "fichasPdf": "REEMPLAZAR_FICHASPDF_SHADY_CURI",
+    "anfitrionesDeFichas": "REEMPLAZAR_ANFITRIONESDEFICHAS_SHADY_CURI"
   },
   "crm": {
     "_nota": "Mapa de columnas de la hoja Leads_CRM (encabezados en la fila 3). A..I y N..U las escribe el bot; J..M y V son del equipo. O lleva la etapa CRM (columna quePidio) y U la etiqueta de propiedad (columna interes). Los títulos tienen que coincidir letra por letra con la planilla viva.",

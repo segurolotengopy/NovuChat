@@ -79,7 +79,7 @@ describe('el adaptador con la API (sin red)', () => {
 describe('el juez (sin red)', () => {
   const reglas = (t: string, aviso = false): string[] => juzgar(t, PERMITIDOS, aviso).map((h) => h.regla);
   it.each([
-    ['promesa', 'En breve se pondrá en contacto.'], ['visita_confirmada', 'Su visita quedó agendada.'], ['niega_ia', 'No soy un robot.'], ['trato', '¿Quieres verla?'],
+    ['promesa', 'En breve se pondrá en contacto.'], ['visita_confirmada', 'Su visita quedó agendada.'], ['niega_ia', 'No soy un robot.'], ['niega_ia', 'Está hablando con una persona.'], ['niega_ia', 'Sí, está hablando con Shady Curi.'], ['trato', '¿Quieres verla?'],
     ['marca', '[ENVIAR_FICHA_PDF: ID_131603]'], ['importe', 'Se la dejo en 145.000 USD.'], ['aviso_afirmado', 'Ya le pasé sus datos a Shady Curi.'],
   ])('marca %s', (regla, texto) => expect(reglas(texto)).toContain(regla));
   it('deja pasar el texto correcto, con su precio del catálogo y la frase de aviso cuando salió', () => {
