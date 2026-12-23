@@ -48,6 +48,7 @@ export const SUITES_PURAS = [
   'pruebas/modulos/pedidos/nota-saneo.test.ts',
   'pruebas/modulos/agenda/omitir-contactos-bloqueados.test.ts',
   'pruebas/modulos/agenda/solicitud-del-turno-metricas.test.ts',
+  'pruebas/modulos/agenda/agenda-exige-modulo.test.ts',
   'pruebas/core/ingesta-solo-puertos.test.ts',
   'pruebas/central/cuenta-activa.test.ts',
   'pruebas/central/menu-lateral.test.ts',

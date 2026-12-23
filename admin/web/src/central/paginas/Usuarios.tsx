@@ -9,6 +9,7 @@ import { esVisible } from '../../../../functions/src/central/consola-oculta';
 import { useSesion } from '../../core/lib/contexto';
 import { esAdmin as esAdminDe } from '../../core/lib/sesion';
 import { BotonGoogle } from '../componentes/BotonGoogle';
+import { BotonCancelarEnFila } from '../componentes/BotonCancelarEnFila';
 import { AVISO_AGREGAR, textoDeAgregado, textoErrorAgregar, verificadoDe } from '../lib/agregarUsuario';
 import { AVISO_AGREGAR_EXISTENTE, puedeQuitar, textoConfirmarQuitar, textoDeQuitado, textoErrorQuitar } from '../lib/quitarUsuario';
 import {
@@ -181,7 +182,7 @@ export function Usuarios() {
                       <span>{textoConfirmarQuitar(typeof m.correo === 'string' ? m.correo : 'esta persona')}</span>
                       <button type="button" className="btn btn-secondary" disabled={quitandoUid !== null}
                               onClick={() => { void quitarUsuario(m.id, typeof m.correo === 'string' ? m.correo : 'La persona'); }}>Sí, quitar</button>
-                      <button type="button" className="btn btn-secondary" onClick={() => setConfirmandoQuitar(null)}>Cancelar</button>
+                      <BotonCancelarEnFila alCancelar={() => setConfirmandoQuitar(null)} />
                     </>
                   ) : (
                     <button type="button" className="btn btn-secondary" disabled={quitandoUid !== null}
