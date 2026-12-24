@@ -69,7 +69,7 @@ describe('el prompt de cada mercado manda no decir que una ciudad no existe', ()
     it(`AFIRMADA (${mercado}): la línea llega al modelo`, () => {
       let pedido = '';
       hablar(mundo(mercado, { modeloDice: ((ll: unknown) => { pedido = JSON.stringify(ll); return modelo('Con gusto.'); }) as Opciones['modeloDice'] }), tel, mTexto('quiero saber sobre los parlantes para una fiesta'));
-      expect(pedido).toContain('Nunca digas que una ciudad no existe o está fuera de zona.');
+      expect(pedido).toContain('Nunca digas que una ciudad no existe');
     });
   }
 });

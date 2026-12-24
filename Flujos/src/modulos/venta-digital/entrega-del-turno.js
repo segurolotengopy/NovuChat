@@ -62,7 +62,9 @@ function etTextoDeConsulta(clave, n, usted, d) {
 const ET_RE_NOMBRE_DICHO = /(?<![\p{L}])(?:mi nombre(?: completo)? es|me llamo|a nombre de|nombre(?: completo)?\s*:)\s*([\p{L}'’]+(?:[ \t]+[\p{L}'’]+){0,4})/iu;
 function etDatosDichos(texto, d) {
   const afirmado = String(texto === undefined || texto === null ? '' : texto).split(/(?<=[.!?])\s+|\n+/).filter((o) => !/[?¿]/.test(o)).join('\n');
-  const modos = new Set(afirmado.split(/[.,;!\n]+/).map((x) => d.modo(x.trim())).filter((x) => x !== ''));
+  const tramos = afirmado.split(/[.,;!\n]+/).map((x) => x.trim()).filter((x) => x !== ''), dichos = tramos.map((x) => d.modo(x)).filter((x) => x !== '');
+  const vale = dichos.length === tramos.length || /(?<![\p{L}])(?:quiero|quisiera|queria|quería|deseo|compro|comprar|llevo|pedido|pedir)(?![\p{L}])/iu.test(afirmado);   // un tramo suelto («Ana Pérez, lo recojo en tienda») no elige el modo sin compra
+  const modos = new Set(vale ? dichos : []);
   const m = ET_RE_NOMBRE_DICHO.exec(afirmado);
   const nombre = m ? m[1].replace(/(?:^|\s+)(?:y|e|mi|con|ci|dni|cel|celular|carnet|para|por|el|la)(?![\p{L}]).*$/iu, '').trim() : '';
   return { modo: modos.size === 1 ? Array.from(modos)[0] : '', nombre: nombre === '' ? '' : d.nombre(nombre), documento: d.documento(afirmado), celular: d.celular(afirmado) };

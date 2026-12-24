@@ -382,7 +382,8 @@ const VX_AFIRMA_CAMBIO = /\b(?:cancel(?:o|e|amos|ado)|anul(?:o|e|amos|ado)|quit(
 const VX_VA_A_CONFIRMAR = /\b(?:confirm\w*|pag\w*|qr|resumen|total|listo|dale)\b|^si\b/;
 function vxRespuestaConPendiente(textoModelo, textoCliente) {
   if (VX_VA_A_CONFIRMAR.test(vcNorm(textoCliente))) return '';
-  return vxSinEnvioInventado(vxSinOraciones(String(textoModelo || ''), (o) => VX_AFIRMA_CAMBIO.test(vcNorm(o)) || vxDaPorHecho(o) || rxAfirmaAccion(o, vcNorm)));
+  const n = vcNorm(textoCliente), otroTema = !VX_CIERRE_ENVIO.test(n) && !VX_CIERRE_ENTREGA.test(n);   // si no preguntó por el envío, lo que el modelo diga de él o de un plazo no sale (PR 1400)
+  return vxSinEnvioInventado(vxSinOraciones(String(textoModelo || ''), (o) => otroTema && vxCierreHablaDelEnvio(vcNorm(o)) || VX_AFIRMA_CAMBIO.test(vcNorm(o)) || vxDaPorHecho(o) || rxAfirmaAccion(o, vcNorm)));
 }
 function vxRespuestaEnElCierre(textoModelo, textoCliente, c, tope) {
   if (typeof textoModelo !== 'string') return '';

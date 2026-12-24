@@ -38,7 +38,7 @@ describe('BO · QR abierto', () => {
     it(`AFIRMADA: «${pregunta}» → el QR ya enviado, sin confirmar de nuevo`, () => {
       const t = hablar(abierto(), ANA, mTexto(pregunta));
       expect(t.mensajes).toHaveLength(1);
-      expect(textos(t)[0]).toContain('El pago es con el QR que ya te envié por este chat.');
+      expect(textos(t)[0]).toContain('Tu pedido ya tiene un QR abierto: es el que te envié por este chat.');
       expect(textos(t)[0]).not.toMatch(/Confirmar pedido|recibimos|acreditad|verificad/i);
       expect(t.avisos).toHaveLength(0);
     });
