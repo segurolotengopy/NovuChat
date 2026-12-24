@@ -29,11 +29,21 @@ const INTACTAS = [
   'No tenemos la billetera en color rojo; ¿a qué ciudad sería el envío?',
   'No tengo el costo exacto del envío a tu ciudad.',
   'Mis instrucciones de uso: límpiala con un paño seco.',
+  // Ronda 3: la oración sigue después del destino, o niega otra cosa.
+  'No hacemos envíos a tu ciudad con pago contra entrega. El pago es total antes del despacho.',
+  'No enviamos a tu ciudad con pago al recibir.',
+  'La instalación en tu ciudad está fuera de la cobertura de la garantía.',
+  'No llegamos a tu ciudad en 24 horas, tarda de 3 a 5 días.',
+  'No hay envíos a tu ciudad los feriados.',
+  'No hay reparto en la ciudad de Bermejo, pero puedes recoger en tienda.',
+  'No enviamos a la ciudad de Miami.',
 ];
 const REEMPLAZADAS = [
   'No tengo una ciudad llamada Orán en nuestra zona de envío.',
   'Orán está fuera de nuestra zona de envío.',
   'No llegamos a tu ciudad.',
+  'La localidad de Orán no aparece en nuestra zona.',
+  'No tenemos cobertura en tu localidad.',
 ];
 // El importe va en la moneda del mercado (uno ajeno al catálogo no saldría por otra barrera).
 const PRECIO = { AR: 'ARS 450.000', BO: 'Bs 450' } as const;
@@ -60,6 +70,10 @@ describe.each(['AR', 'BO'] as const)('mercado %s', (mercado) => {
       expect(dicho).toMatch(/450(?:\.000)?(?:\.\.\.|…) ?[Nn]o (?:incluye el envío|hacemos descuentos)/);
     });
   }
+  it('INTACTA: «en tu caso» sin otro importe detrás', () => {
+    const dicho = sinEnlazar(decir(mercado, `Cuesta ${PRECIO[mercado]}... No, en tu caso no incluye el envío.`));
+    expect(dicho).toMatch(/450(?:\.000)?\.\.\. ?No, en tu caso no incluye el envío\./);
+  });
   it('SE BORRA la autocorrección con otro importe', () => {
     const dicho = decir(mercado, `La billetera de cuero: ${mercado === 'AR' ? 'Bs' : 'ARS'}... no, ${PRECIO[mercado]}.`);
     expect(dicho).not.toMatch(/\.\.\. ?no,/);
