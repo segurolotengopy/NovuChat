@@ -65,7 +65,7 @@ describe.each(['AR', 'BO'] as const)('mercado %s', (mercado) => {
     `La billetera de cuero cuesta ${PRECIO[mercado]}… no incluye el envío.`,
     `La billetera de cuero está en ${PRECIO[mercado]}...\nNo hacemos descuentos.`,
   ]) {
-    it(`INTACTA la negación: «${frase.replace('\n', '\\n')}»`, () => {
+    it(`INTACTA la negación: «${frase.replaceAll('\n', '\\n')}»`, () => {
       const dicho = sinEnlazar(decir(mercado, frase));
       expect(dicho).toMatch(/450(?:\.000)?(?:\.\.\.|…) ?[Nn]o (?:incluye el envío|hacemos descuentos)/);
     });
