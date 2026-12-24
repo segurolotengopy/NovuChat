@@ -229,7 +229,7 @@ function vxResolverModelo(c) {
   // Revisión de la ronda 11: en el turno que VACÍA el pedido respondiendo a un paso de datos (nombre, ciudad…: «Ana Pérez, ya no quiero nada»), el texto es FIJO del código; con el pedido vacío `enEntrega` ya no vale y salía el texto del modelo.
   if (ordenVaciar && antes.length > 0 && lineas.length === 0) {
     // El turno que VACÍA el pedido: texto fijo del código («Quité … de su pedido.») seguido de LA MISMA pregunta fija de siempre (`vxPreguntaFija`), en el trato del comercio, y el contador en cero.
-    texto = qaTextoVaciado(antes.map((l) => { const v = c.vendibles.find((x) => x.id === l.id); return v ? v.nombre : ''; }), !!(c.base && c.base.tratamiento === 'usted')) + '\n\n' + (vxTraeConsulta(p.textoCliente) && vxRespuestaEnElCierre(j.texto, p.textoCliente, c, 800) || vxIcx.preguntaFija(c));
+    texto = qaTextoVaciado(antes.map((l) => { const v = c.vendibles.find((x) => x.id === l.id); return v ? v.nombre : ''; }), !!(c.base && c.base.tratamiento === 'usted')) + '\n\n' + (vxTraeConsulta(p.textoCliente) && (vxRespuestaEnElCierre(j.texto, p.textoCliente, c, 800) || vxCz.textoDeCoincidencias(p.textoCliente, c.vendibles, 1, !!(c.base && c.base.tratamiento === 'usted'))) || vxIcx.preguntaFija(c));
     sinAvance = 0;
   }
   // Negar una pieza que el catálogo sí tiene («solo disponemos de la de 9 kg» cuando hay de 9, 15 y 17 kg): el texto lo arma el código con las piezas que coinciden.

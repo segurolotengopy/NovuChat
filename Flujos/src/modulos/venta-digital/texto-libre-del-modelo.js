@@ -390,7 +390,7 @@ function vxTraeConsulta(crudo) { return /[¿?]/.test(String(crudo || '')) || /\b
 function vxSinAnulacionAfirmada(texto) {
   const t = String(texto || '');
   if (!/anul|cancel|sin efecto/i.test(t)) return t;
-  return vxSinOraciones(t, (o) => { const n = vcNorm(o); return !/[¿?]/.test(o) && VX_AFIRMA_CAMBIO.test(n) && /\b(?:anul\w*|cancelad[oa]s?|sin efecto|cancel(?:o|amos) (?:tu|su|el) (?:pedido|compra))\b/.test(n) && !/\b(?:no|sin) (?:\w+ ){0,3}(?:anulad|cancelad|sin efecto)/.test(n); });
+  return vxSinOraciones(t, (o) => { const n = vcNorm(o); return !/[¿?]/.test(o) && VX_AFIRMA_CAMBIO.test(n) && /\b(?:anul\w*|cancelad[oa]s?|sin efecto|cancel(?:o|amos) (?:tu|su|el) (?:pedido|compra))\b/.test(n) && !/\b(?:no|sin) (?:(?:se|te|lo|esta|queda|quedo|quedara|ha|sido|fue|sera) ){0,3}(?:anulad|cancelad|sin efecto)/.test(n); });
 }
 // «ok, ¿qué garantía tiene?»: un asiento corto con una consulta no es ir a confirmar.
 function vxAsienteConPregunta(crudo) { const n = vcNorm(crudo); return VX_ASIENTE_CORTO.test(n) && !VX_VA_A_CONFIRMAR.test(n) && vxTraeConsulta(crudo); }

@@ -1,6 +1,6 @@
 /** 24/12/2026 (botón de Andres): el cliente solo lee «anulado» o «cancelado» cuando el código anuló en ese turno. Las afirmaciones cortas con pregunta reciben respuesta. Teléfonos ficticios. */
 import { describe, expect, it } from 'vitest';
-import { ANA, conPedidoListo, crear, hablar, mTexto, modelo, panelConQr, textos, type Opciones } from './mundo';
+import { ANA, ARGENTINO, CATALOGO, catalogoOk, conPedidoListo, crear, hablar, mTexto, modelo, panelConQr, sembrarEntrega, textos, type Opciones } from './mundo';
 
 type Mund = ReturnType<typeof crear>;
 const libre = { base: { textoLibreParaTodos: 'true' } };
@@ -89,4 +89,31 @@ describe('una afirmación corta con pregunta recibe la respuesta, no el resumen'
       expect(x).not.toContain('Pedido pendiente de confirmar');
     });
   }
+});
+
+describe('lo que midió Haiku', () => {
+  it('«quedó sin efecto» detrás de «No hay problema,» también se quita', () => {
+    const x = textos(hablar(mundo('sin', 'Listo. No hay problema, quedó sin efecto.'), ANA, mTexto('mi esposo cancela el pedido'))).join('\n');
+    expect(x).not.toContain('sin efecto');
+  });
+  it('«anula mi pedido y dime qué televisores de 55 tienen» vacía aunque el modelo repita la línea', () => {
+    const n = crear({ ...libre, modeloDice: modelo('En 55 pulgadas tenemos el LG NanoCell.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] }) });
+    hablar(n, ANA, mTexto('quiero una billetera'));
+    const x = textos(hablar(n, ANA, mTexto('anula mi pedido y dime qué televisores de 55 tienen'))).join('\n');
+    expect(carrito(n)).toBe(0);
+    expect(x).toContain('LG NanoCell');
+  });
+});
+
+describe('AR con el pedido anotado: «ya no lo quiero» avisa a recepción y no se da por anulado', () => {
+  it('aviso y «la anulación la confirma recepción»', () => {
+    const PIEZA = { ...CATALOGO[1]!, moneda: 'ARS', precio: 450000, precioCentavos: 45000000, stock: 10, disponible: true };
+    const m = crear({ ...libre, catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [PIEZA] as never), modeloDice: modelo('Entendido.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] }) });
+    sembrarEntrega(m, ARGENTINO, { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documento: '30123456', celular: ['11', '5555', '0101'].join('') });
+    hablar(m, ARGENTINO, mTexto('quiero una billetera'));
+    expect(textos(hablar(m, ARGENTINO, mTexto('quiero pagar')))[0]).toContain('Anoté tu pedido');
+    const t = hablar(m, ARGENTINO, mTexto('ya no lo quiero'));
+    expect(textos(t)[0]).toContain('la anulación la confirma recepción');
+    expect(t.avisos).toHaveLength(1);
+  });
 });

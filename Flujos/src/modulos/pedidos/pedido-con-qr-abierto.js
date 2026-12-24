@@ -28,8 +28,9 @@ function qaPideVaciar(n, nombresDelPedido, qrAbierto, crudo) {
   // Forzar es vaciar sin esperar al modelo: ante una negación («no anules mi pedido»), una pregunta de si se puede o un cambio de variante («ya no la quiero en rojo»), NO se fuerza y decide la regla de siempre.
   var duda = /\b(?:no|sin) (?:me |lo |la |se )?(?:anul|cancel)(?:e|es|en|ar)\b|\b(?:puedo|podria|se puede|como|hasta cuando)\b.*\b(?:anul|cancel)/.test(t);
   if (duda) return '';   // «no anules mi pedido» y «¿puedo anular?» no vacían («No, anula mi pedido» sí: la coma ya no está, y la negación se lee en el verbo), tampoco si el modelo devuelve la lista vacía
-  var cambia = /\bquiero (?:en|de|del|con|asi|para|a|al|tan|sino|pero|solo)\b|\bquiero\b.*\bquiero\b|\b(?:mejor|prefiero|cambi\w*|otro|otra|otros|otras|dame|deme|haz\w*|hag\w*|arma\w*|agrega\w*|pon\w*|deja\w*|solo|tienen|tiene|hay|venden)\b|\d/.test(t)
-    || (nombres.length > 1 && qaNombraUna(t, nombres));   // con varias piezas y una nombrada («el llavero ya no lo quiero»), se quita esa y no el pedido entero
+  var orden = t.replace(/\b(?:y )?(?:dime|digame|muestrame)\b.*$/, '');   // «anula mi pedido y dime qué hay de 55»: la consulta de detrás no es un cambio del pedido
+  var cambia = /\bquiero (?:en|de|del|con|asi|para|a|al|tan|sino|pero|solo)\b|\bquiero\b.*\bquiero\b|\b(?:mejor|prefiero|cambi\w*|otro|otra|otros|otras|dame|deme|haz\w*|hag\w*|arma\w*|agrega\w*|pon\w*|deja\w*|solo|tienen|tiene|hay|venden)\b|\d/.test(orden)
+    || (nombres.length > 1 && qaNombraUna(orden, nombres));   // con varias piezas y una nombrada («el llavero ya no lo quiero»), se quita esa y no el pedido entero
   if (!cambia && (/\banul\w* (?:el|mi|este|ese) pedido\b/.test(t) || /\bya no quiero (?:(?:el|mi|este|ese) pedido|(?:la|mi|esta|esa) compra)\b/.test(t))) return 'forzar';
   // «cancelar» (prueba real del 24/12/2026): solo vacía con «ya no quiero» o en imperativo con el pedido o la compra como objeto, y sin ninguna señal de pago. «Cancelar (el) pedido» puede ser pagarlo: se pregunta (`qaDudaCancelar`).
   if (!cambia && !/[?¿]/.test(String(crudo || '')) && !QA_SENAL_DE_PAGO.test(t) && QA_ORDEN_DE_CANCELAR.test(t) && /\b(?:pedido|compra|ya no (?:lo |la )?quiero)\b/.test(t)) return 'forzar';
