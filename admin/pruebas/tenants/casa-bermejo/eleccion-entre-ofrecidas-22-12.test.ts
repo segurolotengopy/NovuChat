@@ -205,19 +205,27 @@ describe('revisión del PR #1417: una pregunta no anota y lo ofrecido caduca', (
     const tq = hastaElQr(m);
     expect(pagos(tq)).toContain('Bs 5.100');
   });
-  it('AFIRMADA (la marca `ofrecidosSinEleccion` del PR #1415 no caducaba; en main 9c3d651e se repetía la lista): comparar dos → «¿cuál es su horario?» (la marca se borra) → «quiero el 130» (lista: parlante y refrigerador, en tú) → «sí, ese» anota el parlante, como H1 del 28/11 → QR de Bs 3.500', () => {
-    const m = mundoR(P130.id);
+  // CAMBIO DE CONDUCTA (decisión 3 de Andres, 23/12/2026: «sí, recordar el tema»). Antes, tras un turno intermedio, «quiero el 130» listaba el parlante y el refrigerador de 130 litros; ahora, viniendo de parlantes, es el parlante.
+  it('AFIRMADA (decisión 3): comparar dos → «¿cuál es su horario?» (la marca se borra, el TEMA queda) → «quiero el 130» anota el parlante, aunque el modelo proponga otra → QR de Bs 3.500', () => {
+    const m = mundoR(P330.id);
     hablar(m, ANA, mTexto('¿Qué diferencia hay entre el JBL PartyBox 130 y el JBL PartyBox 330?'));
     expect(ficha(m)['ofrecidosSinEleccion']).toBe(true);
     hablar(m, ANA, mTexto('¿cuál es su horario?'));
     expect(ficha(m)['ofrecidosSinEleccion']).toBeUndefined();
+    expect(ficha(m)['tema']).toBe('parlantes');
     const t3 = hablar(m, ANA, mTexto('quiero el 130'));
-    expect(carrito(m)).toEqual([]);
-    expect(cuerpo(t3)).toMatch(/Parlante JBL PartyBox 130[\s\S]*Refrigerador TCL 130 litros[\s\S]*¿Cuál te interesa\?/);
-    hablar(m, ANA, mTexto('sí, ese'));
     expect(carrito(m)).toEqual([{ id: P130.id, cantidad: 1, detalle: '' }]);
+    expect(cuerpo(t3)).not.toMatch(/Refrigerador/);
     const tq = hastaElQr(m);
     expect(pagos(tq)).toContain('Bs 3.500');
+  });
+  it('NEGADA (decisión 3): si el cliente CAMBIA de tema nombrando otro rubro, el tema se suelta y «quiero el 130» ya no es el parlante', () => {
+    const m = mundoR(P330.id);
+    hablar(m, ANA, mTexto('¿Qué diferencia hay entre el JBL PartyBox 130 y el JBL PartyBox 330?'));
+    hablar(m, ANA, mTexto('¿tienen refrigeradores?'));
+    expect(ficha(m)['tema']).toBe('refrigeracion');
+    hablar(m, ANA, mTexto('quiero el 130'));
+    expect(J_(carrito(m))).not.toContain(P130.id);
   });
 });
 

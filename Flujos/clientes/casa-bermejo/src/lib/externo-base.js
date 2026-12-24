@@ -118,7 +118,7 @@ function vxFichaVigente(e, ahoraMs) {
     avisoConsultaMs: utNumero(e.avisoConsultaMs),
     avisoSinAvanceMs: utNumero(e.avisoSinAvanceMs),
     // Las piezas que el CÓDIGO ofreció en el turno inmediato anterior (la oración de coincidencias): un «sí» del cliente las nombra.
-    ofrecidos: (Array.isArray(e.ofrecidos) ? e.ofrecidos : []).filter((x) => typeof x === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(x)).slice(0, 6), ...(e.ofrecidosSinEleccion === true ? { ofrecidosSinEleccion: true } : {}), ...(typeof e.ofrecidaNombrada === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(e.ofrecidaNombrada) ? { ofrecidaNombrada: e.ofrecidaNombrada } : {}),
+    ofrecidos: (Array.isArray(e.ofrecidos) ? e.ofrecidos : []).filter((x) => typeof x === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(x)).slice(0, 6), ...(e.ofrecidosSinEleccion === true ? { ofrecidosSinEleccion: true } : {}), ...(typeof e.ofrecidaNombrada === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(e.ofrecidaNombrada) ? { ofrecidaNombrada: e.ofrecidaNombrada } : {}), ...(typeof e.tema === 'string' && e.tema !== '' ? { tema: e.tema.slice(0, 60) } : {}), ...(e.monedaAclarada === true ? { monedaAclarada: true } : {}),
     ultimoMensajeMs: utNumero(e.ultimoMensajeMs),   // la HORA DEL MENSAJE del cliente (WhatsApp), con la que caduca el contador de «sin avance»
     sinAvance: utNumero(e.sinAvance, 1000),
     fallos: utNumero(e.fallos, 1000),

@@ -12,7 +12,7 @@
 //   3. `etTextoDeConsulta(clave, n, usted, d)`: para la consulta de ENVÍOS, el texto del destino que el cliente nombra (`evDestino` + `evTextoDeEnvio`); '' si no hay destino claro (entonces vale el texto general del comercio).
 // Va DESPUÉS de `entrega-deducida.js`, `envio-por-destino.js` y `nombre-completo.js` (los lee como globales al CORRER).
 //
-// `d` de `etEntregaDeTurno`: { norm(t), lugares [textos normalizados], modoDeBoton(id, modos), esRetiro(modo), rechaza(t) (¿el texto es una cortesía, una intención o una pieza del catálogo?), esDelSitio(texto) }.
+// `d` de `etEntregaDeTurno`: { destino?(texto) → { departamento, ciudad, aclaracion } | null, norm(t), lugares [textos normalizados], modoDeBoton(id, modos), esRetiro(modo), rechaza(t) (¿el texto es una cortesía, una intención o una pieza del catálogo?), esDelSitio(texto) }.
 // `d` de `etTextoDeConsulta`: { lugaresPorMercado { <mercado>: [lugares] }, claves { <mercado>: '<Parte de la clave>' }, frase(clave) }.
 // =============================================================================
 function etEntregaDeTurno(r, antes, texto, modos, estado, d) {
@@ -36,6 +36,11 @@ function etEntregaDeTurno(r, antes, texto, modos, estado, d) {
   }
   const modoFinal = out.entrega.modo !== undefined ? out.entrega.modo : modoAntes;
   if (modoAntes !== '' && modoFinal !== modoAntes && d.esRetiro(modoFinal)) out.alRetiro = true;
+  // Opt-in (`d.destino`): el departamento con su aclaración adelantados, con el envío elegido y sin haberlos capturado.
+  if (typeof d.destino === 'function' && out.entrega.departamento === undefined && !a.departamento && !a.ciudad && modoFinal !== '' && !d.esRetiro(modoFinal) && (st.esperaDepartamento === true || st.modoPedido === true)) {
+    const x = d.destino(texto);
+    if (x !== null) { Object.assign(out.entrega, x); out.reconocido = true; }
+  }
   const palabras = typeof a.nombre === 'string' ? a.nombre.split(' ').filter((w) => w !== '').length : 0;
   if (st.esperaNombre === true && modoFinal !== '' && out.entrega.nombre === undefined && palabras < 2) {
     const nombre = ncNombreCompleto(texto, true, { norm: d.norm, rechaza: (t) => d.rechaza(t) === true });

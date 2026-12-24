@@ -19,7 +19,7 @@ import { OPCIONES_DE_LA_RAFAGA } from '../../../../Flujos/clientes/casa-bermejo/
 import { sinViaEnlace } from '../../lib/via-enlace-del-guardado';
 import { PRODUCCION } from './mundo';
 import {
-  DIFERENCIAS_ANTERIORES, DIFERENCIAS_CUERPO_DEL_MODELO, DIFERENCIAS_DECLARADAS, DIFERENCIAS_HAIKU, DIFERENCIAS_SILVANA_CODIGO, DIFERENCIAS_SILVANA_RECIBE, GUIONES, QR_POR_ENLACE, GUIONES_PENDIENTES, canonico, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
+  DIFERENCIAS_ANTERIORES, DIFERENCIAS_AUDITORIA_2312, DIFERENCIAS_CUERPO_DEL_MODELO, DIFERENCIAS_DECLARADAS, DIFERENCIAS_HAIKU, DIFERENCIAS_SILVANA_CODIGO, DIFERENCIAS_SILVANA_RECIBE, GUIONES, QR_POR_ENLACE, GUIONES_PENDIENTES, canonico, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
   type DiferenciaDeclarada, type ResultadoGuion,
 } from './paridad';
 
@@ -46,8 +46,9 @@ const sinRafaga = (f: Flujo): Flujo => sinOtroMercado(quitarRafaga(JSON.parse(JS
 const TEXTOS_DEL_23_12: [nuevo: string, antes: string][] = [
   ['  - Argentina: en Pesos Argentinos (ARS), con el total antes del despacho; el pago lo coordina recepción con el botón.',
     '  - Argentina: únicamente transferencia por alias en Pesos Argentinos (ARS).'],
-  ['  - Si el cliente pide pago contra entrega (pagar al recibir), crédito o cuotas, pago con tarjeta, adelanto parcial o compra mayorista, aclara con calidez que por el chat trabajamos con QR en Bolivia y, en Argentina, con pago en pesos argentinos que coordina recepción, con pago total confirmado y ofrece derivarlo directamente con nuestro equipo de recepción para evaluar su caso.',
-    '  - Si el cliente pide pago contra entrega (pagar al recibir), crédito o cuotas, pago con tarjeta, adelanto parcial o compra mayorista, aclara con calidez que por el chat trabajamos con QR en Bolivia y transferencia por alias en Argentina, con pago total confirmado y ofrece derivarlo directamente con nuestro equipo de recepción para evaluar su caso.'],
+  // 24/12/2026 (batería con Haiku real, CB-21): la línea de Argentina pasó a ser la frase dictada, que la red de pago afirmado deja pasar.
+  ['    «Sobre el pago: por este chat no manejamos tarjeta, cuotas ni pago contra entrega. Trabajamos en pesos argentinos, únicamente con pago total confirmado antes del despacho, y lo coordina nuestro equipo de recepción.»',
+    '  - Si el cliente pide pago contra entrega (pagar al recibir), crédito o cuotas, pago con tarjeta, adelanto parcial o compra mayorista, aclara con calidez que por el chat trabajamos con transferencia por alias, con pago total confirmado y ofrece derivarlo directamente con nuestro equipo de recepción para evaluar su caso.'],
   ['> ¡Sí! En Argentina el pago es en pesos argentinos, el total antes del despacho, y lo coordina recepción: al confirmar tu pedido te sale el botón para escribirle. Sobre el TCL 12.000 BTU Inverter, trae el kit completo con cañerías de cobre, es frío/calor y tiene Wi-Fi, pero la mano de obra de instalación no está incluida.',
     '> ¡Sí! En Argentina el pago es por transferencia con alias en pesos (pago total confirmado antes del despacho). Sobre el TCL 12.000 BTU Inverter, trae el kit completo con cañerías de cobre, es frío/calor y tiene Wi-Fi, pero la mano de obra de instalación no está incluida.'],
   ['El plazo para pagar este pedido ya venció.',
@@ -138,7 +139,9 @@ describe('1. la copia congelada es la que se dice', () => {
     const ahoraF = JSON.parse(disco.toString('utf8')) as Flujo;
     // 17/12/2026: admite SOLO el nuevo orden de lecturas del miniCRM (conexiones de esos cuatro nodos, posición, executeOnce y los dos lookupValue); `alOrdenViejo` lo deshace y nada más.
     // 18/12/2026: sin los 4 nodos de la ráfaga (sección 6) y (Haiku 5.5) admitiendo SOLO la cadena de Claude en lugar de la llamada a Gemini (`alModeloViejo`).
-    expect(sinCodigoNiDatos(alModeloViejo(alOrdenViejo(sinViaEnlace(sinRafaga(ahoraF))), ANTES_F))).toEqual(sinCodigoNiDatos(ANTES_F));
+    // 23/12/2026 (punto 7): el reporte saliente suma SOLO `pase` (contrato del servidor); `sinPase` quita esa sentencia y nada más.
+    const sinPase = (f: Flujo): Flujo => JSON.parse(JSON.stringify(f).split(' if (m.pase) r.pase = m.pase;').join('')) as Flujo;
+    expect(sinCodigoNiDatos(alModeloViejo(alOrdenViejo(sinViaEnlace(sinRafaga(sinPase(ahoraF)))), ANTES_F))).toEqual(sinCodigoNiDatos(ANTES_F));
     // «Config base»: cada asignación de ANTES sigue con el mismo nombre, tipo y valor; las únicas nuevas son los datos del tenant (`datosDelTenant` del manifiesto).
     const asignaciones = (f: Flujo): Record<string, unknown>[] => (((f.nodes.find((n) => n.name === 'Config base')!.parameters as Record<string, unknown>)['assignments'] as Record<string, unknown>)['assignments']) as Record<string, unknown>[];
     const sinId = (x: Record<string, unknown>): unknown => ({ name: x['name'], type: x['type'], value: x['value'] });
@@ -279,7 +282,7 @@ describe('5. la tabla de diferencias declaradas solo puede achicarse', () => {
   });
   it('los ajustes de Silvana n.º 6 y n.º 2 (18/12/2026) declaran SOLO el cuerpo del modelo (`llamadas` y `modelo`), en 130 turnos, y nada de lo que reciben el cliente o el comercio', () => {
     expect(DIFERENCIAS_CUERPO_DEL_MODELO).toHaveLength(130 * 2);
-    expect(DIFERENCIAS_DECLARADAS).toHaveLength(DIFERENCIAS_ANTERIORES.length + DIFERENCIAS_CUERPO_DEL_MODELO.length + DIFERENCIAS_HAIKU.length + DIFERENCIAS_SILVANA_CODIGO.length + DIFERENCIAS_SILVANA_RECIBE.length + QR_POR_ENLACE.length);
+    expect(DIFERENCIAS_DECLARADAS).toHaveLength(DIFERENCIAS_ANTERIORES.length + DIFERENCIAS_CUERPO_DEL_MODELO.length + DIFERENCIAS_HAIKU.length + DIFERENCIAS_SILVANA_CODIGO.length + DIFERENCIAS_SILVANA_RECIBE.length + DIFERENCIAS_AUDITORIA_2312.length + QR_POR_ENLACE.length);
     expect(DIFERENCIAS_SILVANA_RECIBE).toHaveLength(24);   // batería de Silvana CB-34: «Recibe:» en el resumen de Argentina (12 turnos × 2 campos)
     expect(DIFERENCIAS_SILVANA_CODIGO).toHaveLength(0);   // el saludo del Live solo sale con señal del Live: sin diferencias del grupo
     expect([...new Set(DIFERENCIAS_CUERPO_DEL_MODELO.map((d) => d.campo))].sort()).toEqual(['llamadas', 'modelo']);

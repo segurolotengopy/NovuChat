@@ -57,7 +57,7 @@ describe('Argentina (ARS): formato nuevo', () => {
   it('«ARS 450.000 c/u … Total referencial: ARS 900.000»: dos unidades = ARS 900.000, sin aviso', () => {
     const m = crear({ catalogo: cat(), modeloDice: modelo('Con gusto.', { lineas: [] }) });
     const t = hablar(m, ARGENTINO, mTexto(mensaje(2, '450.000', '900.000', '900.000', 'ARS')));
-    expect(textos(t).join(' ')).toContain('Total: ARS 900.000');
+    expect(textos(t).join(' ')).toContain('Total: $ 900.000');   // 23/12/2026 (punto 2a): «$» para el «+54»
     expect(textos(t).join(' ')).not.toMatch(AVISO);
     expect(fichaDe(m, ARGENTINO).carrito[0]?.cantidad).toBe(2);
   });
@@ -65,7 +65,7 @@ describe('Argentina (ARS): formato nuevo', () => {
     const m = crear({ catalogo: cat(), modeloDice: modelo('Con gusto.', { lineas: [] }) });
     const t = hablar(m, ARGENTINO, mTexto(mensaje(2, '400.000', '800.000', '800.000', 'ARS')));
     expect(textos(t).join(' ')).toMatch(AVISO);
-    expect(textos(t).join(' ')).toContain('Total: ARS 900.000');
+    expect(textos(t).join(' ')).toContain('Total: $ 900.000');   // 23/12/2026 (punto 2a): «$» para el «+54»
     expect(textos(t).join(' ')).not.toContain('800.000');
   });
 });

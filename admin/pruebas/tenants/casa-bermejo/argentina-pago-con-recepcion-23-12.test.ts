@@ -75,7 +75,7 @@ describe('Argentina (+54): recepción, sin alias', () => {
     const m = crear({ catalogo: catAr(), modeloDice: modeloAr });
     hablar(m, ARG, mTexto('una billetera'));
     const t = hablar(m, ARG, mTexto('¿cómo pago?'));
-    expect(textos(t).join(' ')).toContain('Para Argentina el pago es en pesos argentinos (ARS), el total antes del despacho, y lo coordina recepción');
+    expect(textos(t).join(' ')).toContain('Para Argentina el pago es en pesos argentinos, el total antes del despacho, y lo coordina recepción');   // sin «(ARS)»: la auditoría del 23/12 (punto 2a) lo quita de lo que ve el «+54»
     expect(visto(t)).not.toMatch(DEL_ALIAS);
   });
   it('un botón «Pagar» viejo termina en recepción aunque el servidor abriera el alias: no se lo llama', () => {
