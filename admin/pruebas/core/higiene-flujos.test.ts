@@ -56,11 +56,12 @@ const declaradosDe = (f: string): string[] => {
 const ARCHIVOS = jsonDeFlujos();
 
 describe('Higiene de los flujos: ningún id de credencial', () => {
-  it('el inventario incluye los 10 flujos de la raíz, los de los Demo A y B en clientes/ y los de experimental/', () => {
+  it('el inventario incluye los 11 flujos de la raíz, los de los Demo A y B en clientes/ y los de experimental/', () => {
     // Mudanza del Demo A (25/11/2026): el agendamiento salió de la raíz (11 → 10) y se sigue revisando desde clientes/demo-a/; los recordatorios siguen en la raíz.
     // Mudanza del Demo B (25/11/2026): la venta con cobro salió de la raíz (10 → 9) y se sigue revisando desde clientes/demo-b/.
     // Sonda del modelo (18/12/2026): flujo nuevo en la raíz (9 → 10).
-    expect(ARCHIVOS.filter((f) => !f.includes('/')).length).toBe(10);
+    // Subida de medios al relé (23/12/2026): flujo nuevo en la raíz (10 → 11).
+    expect(ARCHIVOS.filter((f) => !f.includes('/')).length).toBe(11);
     expect(ARCHIVOS).toEqual(expect.arrayContaining(['clientes/demo-a/demo-a-agendamiento.json', 'clientes/demo-b/demo-b-venta-cobro.json', 'demo-a-recordatorios.json']));
     expect(ARCHIVOS.some((f) => f.startsWith('experimental/'))).toBe(true);
   });

@@ -766,7 +766,7 @@ export function hallazgosDeLaRafaga(flujo, opciones = {}) {
   if (consultar.retryOnFail !== true || consultar.maxTries !== REINTENTOS_MAXIMOS || consultar.waitBetweenTries !== ESPERA_ENTRE_INTENTOS_MS) h.push(`rafaga: «${NODO_RAFAGA_CONSULTAR}» tiene que reintentar UNA vez (maxTries ${REINTENTOS_MAXIMOS}, ${ESPERA_ENTRE_INTENTOS_MS} ms entre intentos)`);
 
   // Conexiones: ancla → ¿esperar? → (sí) esperar → consultar → agrupar → destino; (no) → el mismo destino.
-  const padres = nodosDe(flujo).filter((n) => [0, 1].some((i) => destinos(flujo, n.name, i).includes(NODO_RAFAGA_SI)));
+  const padres = nodosDe(flujo).filter((n) => (((flujo.connections || {})[n.name] || {}).main || []).some((l) => (l || []).some((e) => e.node === NODO_RAFAGA_SI))); // todas las salidas: un Switch puede anclar por la 2 o la 3
   if (padres.length !== 1) h.push(`rafaga: «${NODO_RAFAGA_SI}» tiene que colgar de UN solo nodo (cuelga de ${padres.length})`);
   const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   if (!igual(destinos(flujo, NODO_RAFAGA_SI, 0), [NODO_RAFAGA_ESPERAR])) h.push(`rafaga: «${NODO_RAFAGA_SI}» (sí) tiene que ir solo a «${NODO_RAFAGA_ESPERAR}»`);

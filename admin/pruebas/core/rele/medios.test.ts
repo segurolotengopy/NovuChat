@@ -111,9 +111,10 @@ describe('la rama armada para el relé', () => {
     expect(manejaMedios(flujoBase())).toBe(true);
   });
   it('info: GET /v1/envio/medios/<id>; contenido: …/contenido; las dos con la credencial «AAB1 envío · alias» y con reintento propio', () => {
-    expect(nodo('Pedir el medio a Meta (guardado)').parameters['url']).toBe(urlInfoRele());
-    expect(nodo('Pedir el medio a Meta (guardado)').parameters['url']).toBe(`=${MARCADOR_URL_DEL_RELE}/v1/envio/medios/{{ String($('Preparar guardado').first().json.mediaId || '').replace(/[^A-Za-z0-9_-]/g, '') }}`);
-    expect(nodo('Descargar medio (guardado)').parameters['url']).toBe(urlDescargaRele());
+    const numero = `'${PID}'`;
+    expect(nodo('Pedir el medio a Meta (guardado)').parameters['url']).toBe(urlInfoRele(undefined, numero));
+    expect(nodo('Pedir el medio a Meta (guardado)').parameters['url']).toBe(`=${MARCADOR_URL_DEL_RELE}/v1/envio/medios/{{ String($('Preparar guardado').first().json.mediaId || '').replace(/[^A-Za-z0-9_-]/g, '') }}?telefono={{ String('${PID}').replace(/\\D/g, '') }}`);
+    expect(nodo('Descargar medio (guardado)').parameters['url']).toBe(urlDescargaRele(undefined, numero));
     for (const n of NODOS_DE_META_DEL_GUARDADO) {
       expect(nodo(n).credentials).toEqual({ httpHeaderAuth: { id: '', name: CRED_RELE } });
       if (n !== 'Avisar falla del guardado') expect(nodo(n)['retryOnFail']).toBe(true);
@@ -189,6 +190,16 @@ describe('los cambios que se hagan a la rama los nota `hallazgosDelGuardado`', (
     expect(romper((f) => { n(f, 'Avisar falla del guardado').parameters['headerParameters'] = { parameters: [] }; }).join('\n')).toMatch(/Idempotency-Key/);
     expect(romper((f) => { n(f, 'Avisar falla del guardado').parameters['options'].timeout = 10000; }).join('\n')).toMatch(/30 s/);
   });
+  it('NIEGA: un GET a /v1/envio/medios/ sin `telefono` (el relé responde 400)', () => {
+    const sinTelefono = (nombre: string, corte: string, fin: string): string => romper((f) => {
+      const p = n(f, nombre).parameters;
+      const url = String(p['url']);
+      expect(url).toContain(corte);
+      p['url'] = url.slice(0, url.indexOf(corte)) + fin;
+    }).join('\n');
+    expect(sinTelefono('Pedir el medio a Meta (guardado)', '?telefono=', '')).toMatch(/\?telefono/);
+    expect(sinTelefono('Descargar medio (guardado)', '?telefono=', "' : '' }}")).toMatch(/\?telefono/);
+  });
   it('NIEGA: pedir /contenido sin mirar file_size', () => {
     expect(romper((f) => { n(f, 'Descargar medio (guardado)').parameters['url'] = `=${MARCADOR_URL_DEL_RELE}/v1/envio/medios/{{ $json.id }}/contenido`; }).join('\n')).toMatch(/\/contenido solo con file_size/);
   });
@@ -219,8 +230,8 @@ describe('corriendo: dos GET por medio guardado, nada a ciegas', () => {
   it('una imagen de 2 KiB: info, contenido y guardarMedio; exactamente 2 GET al relé', () => {
     const m = mundo();
     m.r(imagen());
-    expect(m.llamadas.info.map((x) => x.url)).toEqual([`${MARCADOR_URL_DEL_RELE}/v1/envio/medios/M1`]);
-    expect(m.llamadas.contenido.map((x) => x.url)).toEqual([`${MARCADOR_URL_DEL_RELE}/v1/envio/medios/M1/contenido`]);
+    expect(m.llamadas.info.map((x) => x.url)).toEqual([`${MARCADOR_URL_DEL_RELE}/v1/envio/medios/M1?telefono=${PID}`]);
+    expect(m.llamadas.contenido.map((x) => x.url)).toEqual([`${MARCADOR_URL_DEL_RELE}/v1/envio/medios/M1/contenido?telefono=${PID}`]);
     expect(m.llamadas.servidor).toHaveLength(1);
     expect(m.llamadas.info.length + m.llamadas.contenido.length).toBe(2);
     expect(m.llamadas.aviso).toHaveLength(0);
@@ -229,7 +240,7 @@ describe('corriendo: dos GET por medio guardado, nada a ciegas', () => {
     const justo = mundo();
     justo.r(documento(), { tamano: MIB16 });
     expect(justo.llamadas.contenido.map((x) => x.url)).toHaveLength(1);
-    expect(justo.llamadas.contenido[0]!.url).toMatch(/\/contenido$/);
+    expect(justo.llamadas.contenido[0]!.url).toMatch(/\/contenido\?telefono=\d+$/);
     const mas = mundo();
     mas.r(documento(), { tamano: MIB16 + 1 });
     expect(mas.llamadas.contenido.map((x) => x.url)).toEqual(['']);
@@ -380,9 +391,9 @@ describe('cupo de descargas (500 por día y por WABA, 2 GET por medio): solo en 
     m.r({ type: 'sticker', sticker: { id: 'S1', mime_type: 'image/webp' } }, { tamano: grande }, tel(2));
     expect(m.llamadas.contenido.map((x) => x.url)).toEqual(['', '']);
     m.r(imagen(), { tamano: 5 * 1024 * 1024 }, tel(3));
-    expect(m.llamadas.contenido[2]!.url).toMatch(/\/contenido$/);
+    expect(m.llamadas.contenido[2]!.url).toMatch(/\/contenido\?telefono=\d+$/);
     m.r(documento(), { tamano: 6 * 1024 * 1024 }, tel(4));
-    expect(m.llamadas.contenido[3]!.url).toMatch(/\/contenido$/);
+    expect(m.llamadas.contenido[3]!.url).toMatch(/\/contenido\?telefono=\d+$/);
   });
   it('NIEGA: el canal Graph no cambia ni un byte: sin cupo, sin GM_CUPO y con la cabecera de siempre', () => {
     const f = flujoBase();
@@ -551,7 +562,7 @@ describe('falla cerrado si falta el límite de tamaño (GM_LIMITE) y el cupo cue
     expect(m.llamadas.contenido.map((x) => x.url)).toEqual(['']);
     const bien = mundo();
     bien.r(imagen());
-    expect(bien.llamadas.contenido[0]!.url).toMatch(/\/contenido$/);
+    expect(bien.llamadas.contenido[0]!.url).toMatch(/\/contenido\?telefono=\d+$/);
   });
   const voz = (id: string): J => ({ type: 'voice', audio: { id, mime_type: 'audio/ogg' } });
   it('un mensaje `voice` con SOLO la clave audio se guarda y gasta cupo: con 12 del mismo teléfono se guardan 10', () => {

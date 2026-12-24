@@ -185,6 +185,14 @@ Firestore por turno (el documento `config/respuestaLibre`, del PR del servidor).
 - **La bolsa se llama «bolsa»**, nunca «excedente» (decisión del 15/09).
 - **Productos del catálogo por plan: 20 / 100 / 500** (lo promete el sitio). La
   consola tiene que permitir buscar, filtrar y ordenar hasta 500.
+- **Campañas en línea (lectura de la ficha vigente del anuncio): incluida, sin
+  cargo aparte, en los planes que traen Campañas** (los de 3 y 10 campañas;
+  decisión de Andres por botón, 23/12/2026). Agrega **0 mensajes por
+  conversación** y ninguna escritura en la nube: es una lectura interna al relé
+  en el primer mensaje que llega desde un anuncio. Se enciende por comercio como
+  dato y exige el alta de su clave y su permiso de lectura
+  (`docs/arquitectura/modulos/campanas.md`, «Campañas en línea»). Las cifras
+  nunca salen del anuncio: precios y promociones, solo del catálogo.
 - **Agendas por plan: 1 / 5 / hasta 10.** `Analisis/24`. El techo NO es el número
   de personas: es que el candado contra la doble reserva hace **una llamada a
   Google Calendar por cada calendario configurado**, y con 20 se rompe el

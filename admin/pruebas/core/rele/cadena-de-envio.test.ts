@@ -208,7 +208,9 @@ describe('guardia: con el relé, «Armar mensajes» tiene que llamar a cmNumerar
     for (const js of ['return [];', MENSAJES_JS, `${MENSAJES_JS}\n// cmNumerar(lista)\nreturn [];`, "/* cmNumerar(x) */ return [];", 'const f = function cmNumerar(items) { return items; }; return [];',
       "const t = 'cmNumerar(x)'; return [];", 'const t = `cmNumerar(${x})`; return [];', 'return [{ json: { texto: "cmNumerar(x)" } }];',
       'if (false) cmNumerar([]); return [];', 'if (false) { return cmNumerar([]); } return lista;', 'const f = () => { return cmNumerar(x); }; return lista;',
-      "return lista; // return cmNumerar(x)"]) {
+      "return lista; // return cmNumerar(x)",
+      // La «/» después de `++`, `--` o `}` divide: tomarla por regex ocultaría el `return` final y dejaría como último el que sí numera.
+      'if (a) return cmNumerar(x);\ni++ / 2; return y;', 'if (a) return cmNumerar(x);\ni-- / 2; return y;', 'if (a) return cmNumerar(x);\nz = {}/2; return y;']) {
       expect(() => injertar(plantilla(js), OPC_RELE), js.slice(0, 40)).toThrow(/cmNumerar/);
       expect(llamaANumerar(js), js.slice(0, 40)).toBe(false);
     }

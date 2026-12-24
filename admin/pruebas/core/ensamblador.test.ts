@@ -71,6 +71,7 @@ const MARCADORES_DECLARADOS_APARTE: Record<string, Record<string, string>> = {
   'clientes/ceami-demo/ceami-demo.json': { 'Carrito del catálogo': 'REEMPLAZAR_', 'Entrega del receptor': 'REEMPLAZAR_RUTA_RECEPTOR_', 'Verificar firma con el receptor': 'REEMPLAZAR_' },
   'novuchat-onboarding.json': { '¿Es un mensaje?': 'REEMPLAZAR_' },
   'salida-de-persona.json': { 'Timbre': 'REEMPLAZAR_' },
+  'subir-medios-rele.json': { 'Recibir PDF': 'REEMPLAZAR_', 'Subir al relé': 'REEMPLAZAR_' },
 };
 /** El nodo base que conserva los REEMPLAZAR_* cuando no se llama `Config base`. */
 const NODO_BASE_DE: Record<string, string> = { 'demo-a-recordatorios.json': 'Config base del recordatorio', 'error-envio-incierto.json': 'Armar alerta' };
@@ -94,8 +95,8 @@ afterAll(() => { for (const d of temporales) rmSync(d, { recursive: true, force:
 const bytes = (ruta: string) => readFileSync(ruta);
 
 describe('Inventario: qué flujos tienen manifiesto', () => {
-  it('hay 13 JSON de flujo (12 + CEAMI, generado desde el lienzo del Demo B), y el vertical de reservas (el Demo A) tiene manifiesto', () => {
-    expect(FLUJOS).toHaveLength(13);
+  it('hay 14 JSON de flujo (13 + la subida de medios al relé), y el vertical de reservas (el Demo A) tiene manifiesto', () => {
+    expect(FLUJOS).toHaveLength(14);
     expect(CON_MANIFIESTO).toContain(CEAMI);
     expect(CON_MANIFIESTO).toEqual(expect.arrayContaining([DEMO_A]));
     // Desde el 28/09/2026 el Demo B y la captación también tienen manifiesto,
@@ -377,10 +378,12 @@ describe('6. Ningún módulo, prompt ni manifiesto contiene un valor real', () =
     // `modulos/catalogo-web/carrito-del-catalogo.mjs` es el ayudante del `construir.mjs` de cada flujo con catálogo web (nodo Webhook, inclusión de la validación y guardia): no es un módulo inyectable y SÍ se revisa.
     // `modulos/crm/construir-crm.mjs` es el armador del miniCRM que usan los `construir.mjs` de los flujos con CRM (mudado de `experimental/comun-sin-agente/` en la 1b): no es un módulo inyectable y SÍ se revisa.
     // `modulos/venta-digital/construir-venta.mjs` es el armador común de los flujos de venta digital (`crearArmadorDeVenta`, Etapa 1 de la migración de Walisuma): no es un módulo inyectable y SÍ se revisa.
+    // `modulos/captacion/consulta/construir-consulta.mjs` es el armador común del catálogo consultable (`crearArmadorDeConsulta`): no es un módulo inyectable y SÍ se revisa.
     // `core/sin-agente/` trae también el armador de los flujos sin agente (`.mjs`, `.d.mts`): no son módulos inyectables, pero SÍ se revisan en busca de valores reales.
     // `core/datos/` trae el lector común de los datos del tenant (B0: `.mjs`, `.d.mts`): no es un módulo inyectable y SÍ se revisa.
+    // `modulos/campanas/ficha-del-anuncio.mjs` (y su `.d.mts`) es el injerto de la ficha vigente del anuncio que usa el `construir.mjs` de cada flujo con campañas en línea: no es un módulo inyectable y SÍ se revisa.
     // `core/modelo/` trae el proveedor del modelo (Gemini o Claude: `.mjs`, `.d.mts` y el `.js` de sus nodos Code): el `.mjs` no es un módulo inyectable y SÍ se revisa.
-    expect(TODOS.filter((p) => !p.includes('/core/modelo/') && !p.includes('/core/datos/') && !p.includes('/core/sin-agente/') && !p.includes('/core/indicador/') && !p.includes('/core/rafaga/') && !p.includes('/core/receptor/') && !p.includes('/modulos/catalogo-web/carrito-del-catalogo.mjs') && !p.includes('/modulos/crm/construir-crm.mjs') && !p.includes('/modulos/venta-digital/construir-venta.mjs')).every((p) => /\.(js|md|json)$/.test(p))).toBe(true);
+    expect(TODOS.filter((p) => !p.includes('/core/modelo/') && !p.includes('/core/datos/') && !p.includes('/core/sin-agente/') && !p.includes('/core/indicador/') && !p.includes('/core/rafaga/') && !p.includes('/core/receptor/') && !p.includes('/modulos/catalogo-web/carrito-del-catalogo.mjs') && !p.includes('/modulos/crm/construir-crm.mjs') && !p.includes('/modulos/venta-digital/construir-venta.mjs') && !p.includes('/modulos/captacion/consulta/construir-consulta.mjs') && !p.includes('/modulos/campanas/ficha-del-anuncio.')).every((p) => /\.(js|md|json)$/.test(p))).toBe(true);
   });
 
   it.each(REGLAS)('%s', (_nombre, regla) => {

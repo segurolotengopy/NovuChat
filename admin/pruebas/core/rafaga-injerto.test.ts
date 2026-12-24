@@ -306,6 +306,16 @@ describe('rafaga: las guardias detectan lo alterado (NEGATIVAS)', () => {
     expect(hallazgosDeLaRafaga(sintetico())).toEqual([]);
     expect(hallazgosDeLaRafaga(sintetico(), { exigir: true })).toEqual(NODOS_DE_LA_RAFAGA.map((n) => `rafaga: falta el nodo «${n}»`));
   });
+  it('el ancla en la salida 2 de un Switch cuenta como padre; con dos padres, NEGADO', () => {
+    const f = sintetico();
+    nodo(f, '¿Atención normal?').type = 'n8n-nodes-base.switch';
+    f.connections['¿Atención normal?'] = { main: [[], [], enl('Agente').main[0]] };
+    injertar(f, { ancla: { ...ANCLA, salida: 2 } });
+    expect(destinos(f, '¿Atención normal?', 2)).toEqual([NODO_RAFAGA_SI]);
+    expect(hallazgosDeLaRafaga(f)).toEqual([]);
+    f.connections['Config base'].main.push([], enl(NODO_RAFAGA_SI).main[0]); // segundo padre, por una salida que no es la 0 ni la 1
+    expect(hallazgosDeLaRafaga(f).join('|')).toMatch(/tiene que colgar de UN solo nodo \(cuelga de 2\)/);
+  });
   it('falta uno solo de los nodos', () => {
     for (const n of NODOS_DE_LA_RAFAGA) expect(alterar((f) => { f.nodes = f.nodes.filter((x: Nodo) => x.name !== n); })).toContain(`rafaga: falta el nodo «${n}»`);
   });
