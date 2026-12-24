@@ -289,6 +289,7 @@
     "pago_especial": "Por este chat el pago es total. El pago contra entrega, a crédito o en cuotas y con tarjeta lo evalúa directamente una persona del equipo.",
     "domicilio": "Enviamos a toda Argentina. La entrega a domicilio la confirma recepción.",
     "pago_confirmado": "Tu pedido ya está anotado. El pago es en pesos argentinos y lo coordina recepción.",
+    "anular_anotado": "Tu pedido está anotado con recepción y la anulación la confirma recepción.",
     "envio_a_cotizar": "Tu pedido sigue anotado tal como está. El costo exacto del envío lo cotiza recepción."
   },
   "motivosAviso": {
@@ -318,6 +319,7 @@
     "comprobante_en_revision": "el cliente volvió a escribir con su comprobante en revisión: revisa el comprobante y respóndele",
     "domicilio": "pregunta si la entrega es a domicilio: confírmale cómo se entrega en su localidad",
     "pago_confirmado": "pregunta cómo pagar su pedido ya anotado: coordina el pago en pesos argentinos",
+    "anular_anotado": "pide anular su pedido ya anotado: confírmale la anulación",
     "envio_a_cotizar": "con el pedido ya confirmado, el cliente pide el costo exacto del envío: cotízalo y respóndele"
   },
   "alertasCatalogo": {

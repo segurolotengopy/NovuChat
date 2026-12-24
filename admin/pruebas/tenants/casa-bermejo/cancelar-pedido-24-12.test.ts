@@ -71,8 +71,21 @@ for (const [nombre, hacer, tel] of [['BO con carrito', conCarritoBo, ANA], ['AR 
       const m = hacer();
       hablar(m, tel, mTexto('cancelar'));
       const t = hablar(m, tel, mToque('anular:no', 'Pagar pedido'));
-      console.log('PAGAR', nombre, carritoDe(m, tel).length, JSON.stringify(textos(t)), t.mensajes.map((x) => x.tipo));
       expect(textos(t).join('\n')).not.toMatch(/Quité|anular tu pedido/);
     });
   });
 }
+
+describe('AR con el pedido ya anotado: la anulación la confirma recepción, nunca se da por hecha', () => {
+  for (const texto of ['Ya no quiero ese pedido, cancélalo por favor', 'Cancelar pedido', 'anula mi pedido']) {
+    it(`AFIRMADA: «${texto}» → aviso y botón`, () => {
+      const m = conCarritoAr();
+      sembrarEntrega(m, ARGENTINO, { nombre: 'Ana Pérez', documento: '30123456', celular: ['11', '5555', '0101'].join('') });
+      expect(textos(hablar(m, ARGENTINO, mTexto('quiero pagar')))[0]).toContain('Anoté tu pedido');
+      const t = hablar(m, ARGENTINO, mTexto(texto));
+      expect(textos(t)[0]).toContain('la anulación la confirma recepción');
+      expect(textos(t)[0]).not.toMatch(/queda anulado|anulé|Quité/);
+      expect(t.avisos).toHaveLength(1);
+    });
+  }
+});
