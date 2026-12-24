@@ -387,8 +387,8 @@ function vxRespuestaEnElCierre(textoModelo, textoCliente, c, tope) {
 }
 // FUGAS DEL PROMPT Y AUTOCORRECCIONES EN VOZ ALTA (auditoría del 23/12/2026, punto 3): «Bs... no, en tu caso ARS N» queda en «ARS N»; las oraciones que hablan del prefijo del cliente sin un número detrás, de «es un
 // cliente de…», de la moneda «por defecto», del «prompt» o del «catálogo vivo» no salen. Si no queda nada, contesta el código.
-const VX_RE_AUTOCORRECCION = /\b(?:bs|ars)\.?(?:\s*\d[\d.,]*)?\s*(?:(?:\.{2,}|…)\s*(?:no|perd[oó]n)\b\s*,?\s*(?:(?:en|para)\s+(?:tu|su)\s+caso\s*[,:]?\s*)?|,\s*(?:no|perd[oó]n)\s*,?\s*(?:en|para)\s+(?:tu|su)\s+caso\s*[,:]?\s*)/gi;
-const VX_RE_FUGA = /\+\s?(?:54|591)(?![\s-]*\d)|\bes\s+(?:un|una)\s+cliente\s+de\b|\bpor\s+defecto\b[^.!?]{0,60}\b(?:moneda|pesos|bolivianos|bs|ars)\b|\bprompt\b|\bcat[aá]logo\s+vivo\b|\b(?:como|porque|ya que)\s+(?:tu|su)\s+n[uú]mero\s+es\s+de\b|\bseg[uú]n\s+mis\s+(?:instrucciones|reglas|indicaciones)\b|\bmis\s+instrucciones\b/i;
+const VX_RE_AUTOCORRECCION = /\b(?:bs|ars)\.?(?:\s*\d[\d.,]*)?\s*(?:(?:\.{2,}|…)\s*(?:no|perd[oó]n)\b(?:\s*,?\s*(?:en|para)\s+(?:tu|su)\s+caso\s*[,:]?\s*|\s*,\s*(?=(?:ars|bs|\$)\s?\.?\s?\d))|,\s*(?:no|perd[oó]n)\s*,?\s*(?:en|para)\s+(?:tu|su)\s+caso\s*[,:]?\s*)/gi;
+const VX_RE_FUGA = /\+\s?(?:54|591)(?![\s-]*\d)|\bes\s+(?:un|una)\s+cliente\s+de\b|\bpor\s+defecto\b[^.!?]{0,60}\b(?:moneda|pesos|bolivianos|bs|ars)\b|\bprompt\b|\bcat[aá]logo\s+vivo\b|\b(?:como|porque|ya que)\s+(?:tu|su)\s+n[uú]mero\s+es\s+de\b|\bseg[uú]n\s+mis\s+(?:instrucciones(?!\s+de\s+uso)|reglas|indicaciones)\b|\bmis\s+instrucciones\b(?!\s+de\s+uso)/i;
 // PROMESAS DE LLAMADA O DE PLAZO (política «solo se ofrece lo que se cumple», 21/09/2026): «Te llamamos mañana» no sale aunque el turno pase con recepción (el pase se decide sobre el texto original del modelo).
 const VX_RE_CONTACTO = /\b(?:te|le|les) (?:vamos a (?:llamar|escribir|contactar|avisar|responder)|(?:llam|escrib|contact|avis|respond)(?:amos|aremos|emos|eremos|iremos|imos|ara|aran|era|eran|ira|iran|are|ere|ire)\b|llaman\b|llamo\b(?! (?:mas )?la atencion)|aviso (?:luego|despues|mas tarde|manana|cuando|en ))|\b(?:nos comunicaremos|nos pondremos en contacto|se comunicar(?:a|an)|se pondran? en contacto|van a (?:llamar|escribir|contactar)(?:te|le))\b/;
 function vxSinOraciones(t, sale) {
@@ -402,18 +402,20 @@ function vxSinFugas(texto) {
 }
 // EL MODELO NO NIEGA UN DESTINO (auditoría del 23/12/2026: «no tengo una ciudad llamada Orán en nuestra zona de envío»; el comercio envía a todo el país): la oración se cambia, una sola vez, por la política de envíos del
 // mercado del cliente, sin su pregunta final. Un país extranjero sí se puede negar.
-// Solo se dispara cuando lo NEGADO es el destino o el envío (revisión del PR #1431): «no tenemos sucursal en esa ciudad» o «no tengo el costo del envío a tu ciudad» salen intactas.
-const VX_RE_NIEGA_DESTINO = new RegExp('\\b(?:' + [
-  'no (?:(?:todavia|aun|por ahora) )?(?:llegamos|enviamos|despachamos|hacemos envios?|realizamos envios?|(?:tenemos|tengo|hay) (?:envios?|cobertura|reparto)) (?:a|al|hasta|hacia|para|en)\\b.{0,60}\\b(?:ciudad|localidad|zona|destino|cobertura)',
-  'no (?:tengo|tenemos|encuentro|existe|figura|aparece) (?:registrad[ao] )?(?:una |ninguna )?(?:ciudad|localidad|zona|destino) (?:llamad[ao]|con ese nombre|en (?:nuestr[ao] |la )?(?:zona|cobertura|lista))',
-  '(?:esa|tu|su) (?:ciudad|localidad) no (?:existe|figura|aparece)$',
-  '(?:ciudad|localidad|destino|lugar)\\b.{0,50}\\b(?:no (?:existe|figura|aparece|esta) en (?:nuestr[ao] |la )?(?:zona|cobertura|lista)|fuera de (?:nuestra |la )?(?:zona|cobertura))',
-  'fuera de (?:nuestra )?zona de (?:envio|cobertura)',
-].join('|') + ')\\b');
+// Solo se dispara cuando lo NEGADO es el destino o el envío, con el destino pegado a la preposición (revisión del PR #1431, «Recortar los filtros»): lo demás sale intacto. Se juzga oración por oración.
+const VX_RE_NIEGA_DESTINO = [
+  /\bno (?:(?:todavia|aun|por ahora) )?(?:llegamos|enviamos|despachamos|hacemos envios?|realizamos envios?|(?:tenemos|tengo|hay) (?:envios?|cobertura|reparto)) (?:a|hasta|para|en) (?:(?:tu|su|esa|esta|dicha|la) )?(?:ciudad|localidad|zona|destino)\b/,
+  /\bno (?:tengo|tenemos|encuentro|existe|figura|aparece) (?:registrad[ao] )?(?:una |ninguna )?(?:ciudad|localidad|zona|destino) (?:llamad[ao]|con ese nombre|en (?:nuestr[ao] |la )?(?:zona|cobertura|lista))\b/,
+  /\b(?:esa|tu|su) (?:ciudad|localidad) no (?:existe|figura|aparece)$/,
+  /\b(?:ciudad|localidad|destino|lugar)\b.{0,50}\b(?:no (?:existe|figura|aparece|esta) en (?:nuestr[ao] |la )?(?:zona|cobertura|lista de (?:ciudades|destinos|envios?))|fuera de (?:nuestra |la )?(?:zona|cobertura))\b/,
+  /\bfuera de (?:nuestra )?zona de (?:envio|cobertura)\b/,
+];
+// Nunca se reemplaza una oración sobre el reparto a domicilio, el plazo o el día, ni la que AFIRMA que ningún destino queda fuera.
+const VX_RE_DESTINO_EXCLUIDO = /\b(?:domicilio|en el dia|lunes|martes|miercoles|jueves|viernes|sabados?|domingos?)\b|\bningun[ao]? (?:destino|ciudad|localidad|lugar)\b.{0,30}\bfuera\b/;
 const VX_RE_OTRO_PAIS = /\b(?:chile|peru|brasil|paraguay|uruguay|colombia|espana|exterior|internacional)\b/;
 function vxSinNegarDestino(texto, c) {
-  const niega = (o) => { const n = vcNorm(o); return VX_RE_NIEGA_DESTINO.test(n) && !VX_RE_OTRO_PAIS.test(n); };
-  if (!niega(texto)) return texto;
+  const niega = (o) => { const n = vcNorm(o); return VX_RE_NIEGA_DESTINO.some((re) => re.test(n)) && !VX_RE_DESTINO_EXCLUIDO.test(n) && !VX_RE_OTRO_PAIS.test(n); };
+  if (!String(texto).split(/\n|(?<=[.!?…])\s+/).some(niega)) return texto;
   const clave = (c.mercado === 'AR' ? 'd.envioArgentina' : 'd.envioBolivia') + (c.base && c.base.tratamiento === 'usted' ? 'Usted' : 'Tu');
   let politica = qdSinPreguntaFinal(vdFrase(clave, { LUGAR: '' }));
   return texto.split('\n').map((l) => l.split(/(?<=[.!?…])\s+/).map((o) => { if (!niega(o)) return o; const p = politica; politica = ''; return p; }).filter((o) => o !== '').join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
