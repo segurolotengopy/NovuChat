@@ -50,8 +50,11 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 22/12/2026: re-fijadas por la elección entre las piezas ofrecidas (orden de Andres «Sí, corrígelas»: «quiero 1 unidad» anota la pieza que el cliente nombró; «el 130» se resuelve primero entre las ofrecidas; la lista en tú; ronda 2: una pregunta no anota y las dos marcas caducan; ronda 3: la negación no elige; sin cambio de nodos ni de mensajes por conversación).
   // 23/12/2026: re-fijadas por el botón «Ver catálogo» al volver a saludar y al pedir «catálogo» o «categorías» (`dvPideCatalogo`; reclamo de Andres; sin cambio de nodos ni de mensajes por conversación).
   // 23/12/2026: re-fijadas por la auditoría de la comercial (puntos 2 a 7 y decisiones 1 a 5 de Andres; sin cambio de nodos ni de mensajes por conversación al cliente).
-  'casa-bermejo.json': '45605e26-cee4efbb-98e5e36f-49f4b697-9e197c85-6741ec53-bc18bfd1-850d02bd'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': 'be21cfae-01190e2a-b1f87655-33f9ddbc-bf0c4e0b-56d5aaa6-fca8dafe-5b6dbe71'.replace(/-/g, ''),
+  // 23/12/2026: re-fijadas por el QR de cobro real por enlace, autorizado por Andres, botón, 22/12/2026: cambian los nodos de cobro y de guardado saliente de cada JSON (+2 nodos por flujo, 0 mensajes por conversación); incluye además la lista blanca de la imagen del QR real y las marcas del guion en una pasada.
+  // 23/12/2026: re-fijadas al unir main (PR #1426, botón «Ver catálogo», y PR #1428) con el QR por enlace; JSON regenerados con `construir.mjs`.
+  // 23/12/2026: re-fijadas al unir main (PR #1427, QR por enlace) con la auditoría de la comercial; JSON regenerados con `construir.mjs`.
+  'casa-bermejo.json': '64a81dc5-2ea920f6-399ab5c7-00d41d10-9ae6f88c-9bdb4afa-ef9ca398-cf0d624f'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': 'b1380e27-02e2e20a-59d3d07e-27da1e4b-62fd8d4d-b59b18a5-3e479654-ee41c2eb'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

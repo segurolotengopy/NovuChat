@@ -375,7 +375,7 @@ describe('4.6 mezcla de catálogo y pedido', () => {
     expect(ficha(m)['carrito']).toEqual([{ id: 'heladeras-1', cantidad: 1, detalle: '' }]);
   });
   it('con un QR en curso, «catálogo» da el botón igual (siempre que lo pida)', () => {
-    const m = abrir({ panel: panelOk({ cobro: { activo: true, qr: { url: 'https://qr.example.com/q.png' }, pendiente: true, monto: 450, pedido: 'WL1', regla: 2 } }) });
+    const m = abrir({ panel: panelOk({ cobro: { activo: true, qr: { url: 'https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }, pendiente: true, monto: 450, pedido: 'WL1', regla: 2 } }) });
     const t = decir(m, 'catálogo');
     cumple(t, electro());
     expect(botonCatalogo(t)).toBe(true);

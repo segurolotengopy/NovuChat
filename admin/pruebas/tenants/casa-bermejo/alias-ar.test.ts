@@ -310,7 +310,7 @@ describe('el comprobante de Argentina: cotejarAliasArs', () => {
     const m = crear({ entregaPrevia: ENTREGA, modeloDice: modelo('Con gusto.', { lineas: [{ id: BIL, cantidad: 1 }] }), medio: { clasificacion: { ...COMPROBANTE, alias: 'no.debe.viajar', operacion: 'OPNOVIAJA' } } });
     hablar(m, ANA, mTexto('una billetera'));
     hablar(m, ANA, mTexto('quiero pagar'));
-    m.dobles['Traer configuración'] = () => ({ statusCode: 200, body: { tenantId: 'casa-bermejo', estadoComercio: 'activo', datosDelNegocio: { nombreNegocio: 'Tienda de prueba' }, operacion: { numeroRecepcion: '59100000031', prefijosPermitidos: ['591', '54'] }, atencion: { estado: 'normal' }, catalogo: CATALOGO.map((c) => ({ ...c })), venta: { mediaIdQr: 'media-qr-1' }, cobroReal: { nombreCuenta: 'Cuenta', banco: 'Banco' }, cobro: { activo: true, qr: { url: 'https://qr.example.com/q.png' }, pendiente: true, monto: 450, pedido: 'WL1', regla: 2 } } });
+    m.dobles['Traer configuración'] = () => ({ statusCode: 200, body: { tenantId: 'casa-bermejo', estadoComercio: 'activo', datosDelNegocio: { nombreNegocio: 'Tienda de prueba' }, operacion: { numeroRecepcion: '59100000031', prefijosPermitidos: ['591', '54'] }, atencion: { estado: 'normal' }, catalogo: CATALOGO.map((c) => ({ ...c })), venta: { mediaIdQr: 'media-qr-1' }, cobroReal: { nombreCuenta: 'Cuenta', banco: 'Banco' }, cobro: { activo: true, qr: { url: 'https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }, pendiente: true, monto: 450, pedido: 'WL1', regla: 2 } } });
     servidor(m, () => ({ statusCode: 200, body: { estado: 'valido', importe: 450, avisarComercio: true } }));
     hablar(m, ANA, mImagen({ caption: '' }));
     const ll = llamadas.find((x) => /cotejar/.test(x.url));
@@ -384,8 +384,8 @@ describe('piezas puras y guardias', () => {
       expect(t).toMatch(/alias\s+el ALIAS/);
     }
   });
-  it('el flujo sigue en 79 nodos (producción, con el webhook del carrito) y 73 (prueba), con los 4 de la ráfaga y los 2 de Claude Haiku 5.5 (18/12/2026): 57 y 52 más los 2 del indicador de escritura (21/11/2026), los 4 de la rama del guardado de la imagen saliente y los 8 de la rama del miniCRM (14/12/2026)', () => {
-    expect((PRODUCCION.nodes as unknown[]).length).toBe(79);
-    expect((PRUEBA.nodes as unknown[]).length).toBe(73);
+  it('el flujo sigue en 81 nodos (producción, con el webhook del carrito) y 75 (prueba), con los 4 de la ráfaga y los 2 de Claude Haiku 5.5 (18/12/2026): 57 y 52 más los 2 del indicador de escritura (21/11/2026), los 4 de la rama del guardado de la imagen saliente y los 8 de la rama del miniCRM (14/12/2026)', () => {
+    expect((PRODUCCION.nodes as unknown[]).length).toBe(81);
+    expect((PRUEBA.nodes as unknown[]).length).toBe(75);
   });
 });

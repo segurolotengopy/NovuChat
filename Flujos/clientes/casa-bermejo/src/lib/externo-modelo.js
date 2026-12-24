@@ -149,7 +149,7 @@ function vxResolverModelo(c) {
     }
     if (abierto && !cambioConQr) return Object.assign(base, { tipo: 'qr_pendiente', total: total });
     return Object.assign(base, {
-      tipo: 'qr', total: total, monto: monto, pedidoId: vxIdPedido(c.ahora, f.pedidos + 1, c.from), mediaId: c.cobro.mediaId, resumen: vcResumen(lineas), cambioDePedido: cambioConQr,
+      tipo: 'qr', total: total, monto: monto, pedidoId: vxIdPedido(c.ahora, f.pedidos + 1, c.from), qrUrl: c.cobro.qrUrl, resumen: vcResumen(lineas), cambioDePedido: cambioConQr,
       cancelarCobro: cambioConQr, cierre: false,
       // K2: el pedido del checkout web que este pedido de WhatsApp reemplaza (el servidor lo marca `reemplazado`: la consola no muestra dos pedidos por una compra).
       reemplaza: f.pedidoCatalogo,

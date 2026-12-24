@@ -146,6 +146,22 @@ export function guionDeFlujo(json: string): string {
   const v = base?.parameters?.assignments?.assignments?.find((a) => a.name === 'instruccionesExtra')?.value;
   return typeof v === 'string' ? v.trim() : '';
 }
+/** Los datos de la consola que el guion y el menú no pueden traer escritos: campo del manifiesto → clave de «Config base». */
+const DATO_DE_LA_CONSOLA: readonly (readonly [IdCampo, string])[] = [['nombreNegocio', 'nombreNegocio'], ['direccion', 'direccion'], ['horario', 'horarioAtencion']];
+/** Hallazgos de un flujo armado: cada dato de la consola (declarado por la variante y de 6 o más caracteres) que aparece literal en `instruccionesExtra` o en `menu`. */
+export function datosFijosEnElGuion(json: string, declarados: readonly IdCampo[]): string[] {
+  type Nodo = { name?: string; parameters?: { assignments?: { assignments?: { name?: string; value?: unknown }[] } } };
+  const base = ((JSON.parse(json) as { nodes?: Nodo[] }).nodes ?? []).find((n) => n.name === 'Config base');
+  const lista = base?.parameters?.assignments?.assignments ?? [];
+  const valor = (k: string): string => { const v = lista.find((a) => a.name === k)?.value; return typeof v === 'string' ? v : v === undefined || v === null ? '' : JSON.stringify(v); };
+  const hallazgos: string[] = [];
+  for (const [campo, clave] of DATO_DE_LA_CONSOLA) {
+    const dato = valor(clave).trim().toLowerCase();
+    if (!declarados.includes(campo) || dato.length < 6) continue;
+    for (const donde of ['instruccionesExtra', 'menu']) if (valor(donde).toLowerCase().includes(dato)) hallazgos.push(`${clave} escrito fijo en ${donde}`);
+  }
+  return hallazgos;
+}
 const textosDe = (v: IdVariante) => [
   ...FUENTES_POR_VARIANTE[v].flatMap(archivos).map(texto),
   ...codigoDeFlujo(texto(join(FLUJOS, FLUJO_ARMADO_POR_VARIANTE[v]))),
@@ -201,6 +217,64 @@ describe('campos del asistente × código de Flujos (huellas)', () => {
       expect(lecturas, `declarada sin leer: ${k}`).toContain(k);
       expect(propios[k].length, k).toBeGreaterThan(10);
     }
+  });
+
+  // Un dato de la consola no se escribe fijo en el guion ni en el menú (22/12/2026): CEAMI tenía el nombre, la dirección y el horario escritos
+  // en `instruccionesExtra` y en el menú, así que cambiarlos en la consola no cambiaba lo que decía el asistente. El guion usa las marcas
+  // {NEGOCIO}, {DIRECCION} y {HORARIO}. La prueba lee de «Config base» del flujo armado el valor de cada dato y falla si aparece literal
+  // (sin distinguir mayúsculas) en `instruccionesExtra` o en `menu`. Solo cuenta si la variante declara el campo y el valor tiene 6 o más caracteres.
+  // EXCEPCIÓN DECLARADA, lista cerrada de una sola entrada: la dirección de Bellido en su guion (`agenda-minima`) está escrita fija desde antes de este cambio (defecto anterior, no de esta rama).
+  // No es un permiso: vence cuando se corrige (si la entrada ya no falla, la prueba obliga a quitarla).
+  const EXCEPCIONES_DATO_FIJO: readonly { variante: IdVariante; campo: string; porque: string; dueno: string; fecha: string }[] = [
+    { variante: 'agenda-minima', campo: 'direccion escrito fijo en instruccionesExtra', porque: 'La dirección de Bellido está escrita fija en su guion (instruccionesExtra), defecto anterior a este cambio: se corrige en la tanda de Bellido, pasándola a la marca {DIRECCION}', dueno: 'Sesión Principal', fecha: '2026-12-22' },
+  ];
+  /** Problemas de la comparación: hallazgos sin excepción, y excepciones que ya no fallan (la lista solo puede achicarse). */
+  const problemasDeDatoFijo = (hallazgosPorVariante: Partial<Record<IdVariante, string[]>>, excepciones: typeof EXCEPCIONES_DATO_FIJO): string[] => {
+    const problemas: string[] = [];
+    for (const [v, lista] of Object.entries(hallazgosPorVariante) as [IdVariante, string[]][]) {
+      for (const h of lista) if (!excepciones.some((e) => e.variante === v && e.campo === h)) problemas.push(`${v}: ${h}`);
+    }
+    for (const e of excepciones) if (!(hallazgosPorVariante[e.variante] ?? []).includes(e.campo)) problemas.push(`excepción de adorno (ya no falla, quítela): ${e.variante}: ${e.campo}`);
+    return problemas;
+  };
+  it('un dato de la consola no está escrito fijo en el guion ni en el menú (salvo la excepción declarada de Bellido)', () => {
+    const hallazgos: Partial<Record<IdVariante, string[]>> = {};
+    for (const v of IDS_VARIANTES) hallazgos[v] = datosFijosEnElGuion(texto(join(FLUJOS, FLUJO_ARMADO_POR_VARIANTE[v])), CAMPOS_POR_VARIANTE[v]);
+    expect(problemasDeDatoFijo(hallazgos, EXCEPCIONES_DATO_FIJO)).toEqual([]);
+  });
+  it('la lista de excepciones es cerrada: exactamente una entrada, con dueño y fecha', () => {
+    expect(EXCEPCIONES_DATO_FIJO).toHaveLength(1);
+    const [e] = EXCEPCIONES_DATO_FIJO;
+    expect(e).toMatchObject({ variante: 'agenda-minima', campo: 'direccion escrito fijo en instruccionesExtra', dueno: 'Sesión Principal', fecha: '2026-12-22' });
+    expect(e!.porque).toMatch(/tanda de Bellido/);
+  });
+  it('NEGATIVA: una excepción que ya no falla hace fallar la prueba (no puede quedar de adorno)', () => {
+    expect(problemasDeDatoFijo({ 'agenda-minima': [] }, EXCEPCIONES_DATO_FIJO)).toEqual(['excepción de adorno (ya no falla, quítela): agenda-minima: direccion escrito fijo en instruccionesExtra']);
+    expect(problemasDeDatoFijo({ 'agenda-minima': ['direccion escrito fijo en instruccionesExtra'] }, EXCEPCIONES_DATO_FIJO)).toEqual([]);
+  });
+  it('NEGATIVA: cualquier otra variante o campo con un literal fijo falla, aunque la excepción de Bellido exista', () => {
+    const e = 'direccion escrito fijo en instruccionesExtra';
+    const otra = IDS_VARIANTES.find((v) => v !== 'agenda-minima')!;
+    expect(problemasDeDatoFijo({ 'agenda-minima': [e], [otra]: [e] }, EXCEPCIONES_DATO_FIJO)).toEqual([`${otra}: ${e}`]);
+    expect(problemasDeDatoFijo({ 'agenda-minima': [e, 'nombreNegocio escrito fijo en instruccionesExtra'] }, EXCEPCIONES_DATO_FIJO)).toEqual(['agenda-minima: nombreNegocio escrito fijo en instruccionesExtra']);
+    expect(problemasDeDatoFijo({ 'agenda-minima': [e, 'direccion escrito fijo en menu'] }, EXCEPCIONES_DATO_FIJO)).toEqual(['agenda-minima: direccion escrito fijo en menu']);
+  });
+  it('NEGATIVA: el comprobador del dato fijo detecta el nombre, la dirección y el horario escritos en el guion o en el menú', () => {
+    const asignar = (o: Record<string, unknown>) => JSON.stringify({ nodes: [{ name: 'Config base', parameters: { assignments: { assignments: Object.entries(o).map(([name, value]) => ({ name, value })) } } }] });
+    const datos = { nombreNegocio: 'Jardín Ejemplo', direccion: 'Calle Falsa 123, La Paz', horarioAtencion: 'lunes a viernes de 09:00 a 17:00' };
+    const todos: IdCampo[] = ['nombreNegocio', 'direccion', 'horario'];
+    // Con marcas: sin hallazgos.
+    expect(datosFijosEnElGuion(asignar({ ...datos, instruccionesExtra: 'Somos {NEGOCIO} en {DIRECCION}, {HORARIO}.', menu: JSON.stringify({ saludo: 'Hola, {NEGOCIO}' }) }), todos)).toEqual([]);
+    // Escritos fijos (el nombre en otra capitalización, y el menú como texto JSON): fallan.
+    const mal = datosFijosEnElGuion(asignar({ ...datos, instruccionesExtra: 'Eres el asistente de JARDÍN EJEMPLO.', menu: JSON.stringify({ saludo: 'Estamos en Calle Falsa 123, La Paz', filas: [{ texto: 'Atención: lunes a viernes de 09:00 a 17:00' }] }) }), todos);
+    expect(mal).toEqual([
+      'nombreNegocio escrito fijo en instruccionesExtra',
+      'direccion escrito fijo en menu',
+      'horarioAtencion escrito fijo en menu',
+    ]);
+    // Si la variante no declara el campo, no cuenta; un valor de menos de 6 caracteres tampoco.
+    expect(datosFijosEnElGuion(asignar({ ...datos, instruccionesExtra: 'Eres el asistente de JARDÍN EJEMPLO.' }), ['direccion'])).toEqual([]);
+    expect(datosFijosEnElGuion(asignar({ nombreNegocio: 'Casa', instruccionesExtra: 'Casa Casa' }), todos)).toEqual([]);
   });
 
   // --- Negativas del comprobador: lo que debe fallar, falla. ---------------------------------------
