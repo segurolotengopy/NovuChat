@@ -51,8 +51,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 23/12/2026: re-fijadas por el botón «Ver catálogo» al volver a saludar y al pedir «catálogo» o «categorías» (`dvPideCatalogo`; reclamo de Andres; sin cambio de nodos ni de mensajes por conversación).
   // 23/12/2026: re-fijadas por el QR de cobro real por enlace, autorizado por Andres, botón, 22/12/2026: cambian los nodos de cobro y de guardado saliente de cada JSON (+2 nodos por flujo, 0 mensajes por conversación); incluye además la lista blanca de la imagen del QR real y las marcas del guion en una pasada.
   // 23/12/2026: re-fijadas al unir main (PR #1426, botón «Ver catálogo», y PR #1428) con el QR por enlace; JSON regenerados con `construir.mjs`.
-  'casa-bermejo.json': 'f49edb01-f907ed6a-8cac6615-058db3e2-dfa7d9fc-959fa9b3-96f30fa3-bb48bb99'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '7982572d-a4d4e020-35f934b3-bf444aa2-9cf0e803-c4d87a88-c3a8b864-9397c64c'.replace(/-/g, ''),
+  // 23/12/2026: re-fijadas por la orden de Andres de quitar el alias de pagos en Argentina (dato `cobroPorAliasAr: false`, textos del comercio y la compuerta de «pagar»; sin cambio de nodos ni de mensajes por conversación).
+  'casa-bermejo.json': 'b1f3e492-614175df-18317c6a-89d29a94-0c292650-cf7a854e-27f37718-ea7b84d3'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '107d0cd8-64b4f4f0-0f75fafe-feece248-df7b5e67-e6770130-b9d9d76a-da9e9f05'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

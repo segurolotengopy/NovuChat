@@ -267,3 +267,11 @@ Plan: `NOVUCHAT_bermejo-E4-plan-paralelo_2026-12-16.md`. Se incluyen desde su fu
 - **Mensajes por conversación:** 0. Tope de código propio: sin cambio (3.423 tras E3).
 
 - **Modelo: Claude Haiku 5.5 (18/12/2026, orden de Andres).** Opción `modelo` del armador común de venta digital (`modelo: { proveedor: 'anthropic', id: 'claude-haiku-5-5', credencial: 'Anthropic NovuChat' }` en `construir.mjs`): «Conversar con el modelo» pasa a la cadena común del core (`Preparar pedido (Conversar con el modelo)` → `Conversar con el modelo (Anthropic)` → `Conversar con el modelo`), +2 nodos por variante (74 y 68), 0 mensajes por conversación. El prompt estable (`promptVoz` + los datos del comercio) va entero en el bloque de sistema con `cache_control`; lo del turno (fecha, carrito, catálogo vivo) va en el último mensaje del cliente, fuera de la caché. La lectura de imágenes y de audio sigue con Gemini (`configBase.modelo`). Reversión: quitar la opción `modelo`, regenerar y republicar. Prueba contra la API real: `admin/pruebas/tenants/casa-bermejo/haiku-api-real.test.ts` (solo con `HAIKU_API_REAL=1`).
+
+## Argentina: el pago lo coordina recepción (orden de Andres, 23/12/2026)
+«Quita el alias de pagos para Bermejo, coloca el mensaje de comunicación con recepción». Reemplaza lo de B9 y PR-2 sobre el alias mientras el dato siga apagado.
+- **Dato del comercio:** `cobroPorAliasAr: false` en `config-base.json` (apagado también si falta). Al confirmar en Argentina sale directo `pedido_ar` con el botón a recepción, sin «Pagar»; el pedido se reporta igual (`pedido_sin_cobro`) y el aviso sale una vez.
+- **Botón «Pagar» viejo o «pagar» escrito:** «Decidir turno» responde `alias_cerrado` (recepción con botón) sin llamar a `pedirAliasArs`, aunque el servidor tuviera el cobro abierto. La ficha conserva `aliasPedidoId` y `aliasEstado: 'pedido'` (los usa el contador de mensajes sin avance).
+- **Sin cambio:** un alias ya abierto antes del corte sigue cotejando su comprobante (`cotejarAliasArs`). Bolivia no cambia.
+- **Volver a encenderlo:** el dato en `true`, los textos de Argentina de `config-base.json` (`g.pagoAr*`, `procedimientoPagoArgentina*`, `comprobante_sin_alias` y las líneas del prompt) y el interruptor del servidor.
+- **Mensajes por conversación:** 0 agregados (se quita el turno de «Pagar»).

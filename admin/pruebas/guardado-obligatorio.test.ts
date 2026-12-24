@@ -104,6 +104,8 @@ describe('guardado obligatorio: todo flujo versionado con medios lleva la rama c
     'clientes/demo-b/demo-b-venta-cobro.json',
     // CEAMI (B3a, 29/11/2026): generado desde el lienzo del Demo B, con su misma rama y retención.
     'clientes/ceami-demo/ceami-demo.json',
+    // Shady Curi (23/12/2026): flujo nuevo del módulo captación, con la rama común y la misma retención.
+    'clientes/shady-curi/shady-curi.json', 'clientes/shady-curi/shady-curi.prueba.json',
   ].map((a) => [a, NADA]));
   it('la retención de ejecuciones de cada flujo cubierto es la de la tabla cerrada: nada guardado (el binario del medio quedaría en la ejecución)', () => {
     expect(Object.keys(RETENCION).sort()).toEqual([...CUBIERTOS].sort());

@@ -7,7 +7,7 @@ de nuestro n8n sin mostrarla.
 - **Entrega** (acordada con WAM): `$XDG_RUNTIME_DIR/llave-rele-<alias>`, modo 600, una línea con la llave
   sola, de la forma `aab1e_<wabaId>_<64 hexadecimales>`. Si la forma no calza el script dice solo
   «forma inválida».
-- **Alias**: `evy`, `emma`, `ruben`, `antonio`, `cliente07`, `cliente08`, `qtaco`, `cliente03` y `ensayo01` (línea de ensayo). Otro alias se niega.
+- **Alias**: `evy`, `emma`, `ruben`, `antonio`, `cliente07`, `cliente08`, `qtaco`, `cliente03`, `cliente13` (línea del Demo A, la usa `shady-curi`) y `ensayo01` (línea de ensayo). Otro alias se niega.
   Evy = `cliente08` y Emma = `cliente07` (alias del receptor confirmados por WAM el 03/11); los de Rubén y
   Antonio se confirmarán antes de su publicación. `qtaco` = Q'Taco y `cliente03` = Bellido: alias a confirmar
   con WAM antes de usarlos.

@@ -261,8 +261,10 @@ describe('G12 y G13: después del pago el cliente que agradece no deriva', () =>
     for (const t of ts) { expect(t.avisos, t.x).toBe(0); expect(t.txt, t.x).not.toMatch(/persona del equipo|pidió hablar/); }
     expect(ficha(m).derivadoMs ?? 0).toBe(0);
   });
+  // Orden de Andres del 23/12/2026: el alias está apagado en Casa Bermejo (`argentina-pago-con-recepcion-23-12.test.ts`); este caso prueba la pieza común con el dato ENCENDIDO.
+  const ALIAS_ENCENDIDO = { cobroPorAliasAr: true };
   it('G13 (AR): pedido anotado con el botón «Pagar» → «gracias» / «ok» no derivan', () => {
-    const m = crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, REAL_AR as never), ...U, modeloDice: (ll: LlamadaDoble) => (/gracias|ok/i.test(textoAlModelo(ll)) ? modelo('Con gusto.') : modelo('Con gusto, lo anoto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] })) });
+    const m = crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, REAL_AR as never), base: { ...U.base, ...ALIAS_ENCENDIDO }, modeloDice: (ll: LlamadaDoble) => (/gracias|ok/i.test(textoAlModelo(ll)) ? modelo('Con gusto.') : modelo('Con gusto, lo anoto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] })) });
     hablar(m, ARGENTINO, mTexto('una billetera'));
     hablar(m, ARGENTINO, mToque('entrega:envio', 'Envío'));
     completarEnvio(m, ARGENTINO, 'AR');
@@ -275,7 +277,7 @@ describe('G12 y G13: después del pago el cliente que agradece no deriva', () =>
     m.dobles['Avisar al servidor'] = () => ({ statusCode: 200, body: { estado: 'abierto', alias: ALIAS, montoCentavos: 45000000, moneda: 'ARS', venceEn: new Date(m.ahora() + 30 * 60_000).toISOString(), reutilizado: false } }) as never;
     const pago = hablar(m, ARGENTINO, mToque('pedido:alias', 'Pagar'));
     expect(textos(pago).join(' ')).toContain(ALIAS);
-    const apagado = crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, REAL_AR as never), ...U, modeloDice: (ll: LlamadaDoble) => (/gracias|ok/i.test(textoAlModelo(ll)) ? modelo('Con gusto.') : modelo('Con gusto, lo anoto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] })) });
+    const apagado = crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, REAL_AR as never), base: { ...U.base, ...ALIAS_ENCENDIDO }, modeloDice: (ll: LlamadaDoble) => (/gracias|ok/i.test(textoAlModelo(ll)) ? modelo('Con gusto.') : modelo('Con gusto, lo anoto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] })) });
     hablar(apagado, ARGENTINO, mTexto('una billetera'));
     hablar(apagado, ARGENTINO, mToque('entrega:envio', 'Envío'));
     completarEnvio(apagado, ARGENTINO, 'AR');
