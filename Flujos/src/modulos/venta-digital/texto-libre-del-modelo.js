@@ -98,6 +98,8 @@ const VX_PAGO_SUELTAS = /^(?:validad|confirmad|acreditad|verificad|acredit|confi
 const VX_PAGO_PROMESAS = /prepar|avisa|en camino|llama|escribir|consulto|reservad|reserva|reservamos|\(\?:te\|le\|les\|se\|lo\|la\|ya\)/;
 const VX_PAGO_TEMA = /\b(?:pago|pagos|pagado|pagada|pagaste|pagamos|pagar|transferencia|deposito|abono|dinero|plata|monto|comprobante|pedido|compra|cuenta|cobro|saldo)\b/;
 const VX_PAGO_REVISION = /(?:con )?(?:el )?pago total (?:debe (?:estar|ser|quedar) |tiene que (?:estar|ser) |se )?confirma(?:do)? antes del despacho|(?:solo|unicamente) con pago total confirmado|esta siendo (?:verificad|revisad)[oa] por (?:el|nuestro) equipo(?: de recepcion)?|en revision/g;
+// La misma CONDICIÓN con palabras en medio (24/12/2026): «trabajamos con pago total confirmado en pesos antes del despacho» tumbaba el texto. Lista cerrada de entradas (una condición, no «ya…») y de palabras intermedias; el pago recibido, acreditado o verificado no entra.
+const VX_PAGO_CONDICION = /(?:(?:^\s*|\b(?:solo|unicamente|siempre|trabajamos|despachamos|enviamos) )con (?:el )?pago total confirmado|\b(?:el )?pago total (?:debe (?:estar |ser |quedar )|tiene que (?:estar |ser )|se )confirma(?:do|r)?|\b(?:requiere|requerimos|pedimos|necesitamos) (?:el )?pago total confirmado)(?: (?:en|pesos|argentinos|bolivianos|ars|bs|por|transferencia|qr|con|recepcion|nuestro|equipo|de|del|tu|su|pedido|compra|y|coordinado)){0,8}? (?:antes del|previo al) despacho\b(?!,? ya\b)/g;
 // Tampoco es un pago afirmado NEGAR tener un dato verificado (batería de Silvana, reserva del PartyBox 720 por el live, 20/12/2026): «no tengo un dato de reserva o promo verificado…, así que no quiero inventarte un monto»
 // hacía caer el texto entero de Haiku (la palabra suelta «verificado» y «monto» en la misma oración) y el cliente recibía solo el pase fijo. Se quita SOLO el fragmento «no tengo / no cuento con / sin + dato(s),
 // información o detalle(s) + … + verificado / confirmado / validado», dentro de una cláusula y sin una palabra de pago en medio («no tengo datos de tu pago verificado» sigue cayendo); lo que queda se vuelve a mirar.
@@ -124,7 +126,7 @@ function vxPagoPorRegex(texto) {
   if (VX_PAGO_AFIRMADO.test(n)) return true;
   return n.split(/[.!?\n]+/).some((o) => {
     if (/acredit/.test(o)) return true;
-    const q = o.replace(VX_PAGO_REVISION, ' ').replace(VX_PAGO_SIN_DATO, ' ').replace(VX_PAGO_CONFIRMO_CON_RECEPCION, ' ').replace(VX_PAGO_CIFRA_SIN_VERIFICAR, ' ');
+    const q = o.replace(VX_PAGO_REVISION, ' ').replace(VX_PAGO_CONDICION, ' ').replace(VX_PAGO_SIN_DATO, ' ').replace(VX_PAGO_CONFIRMO_CON_RECEPCION, ' ').replace(VX_PAGO_CIFRA_SIN_VERIFICAR, ' ');
     return (VX_PAGO_SUELTO_RE.test(q) || VX_PAGO_CONFIRME.test(q)) && VX_PAGO_TEMA.test(o);
   });
 }

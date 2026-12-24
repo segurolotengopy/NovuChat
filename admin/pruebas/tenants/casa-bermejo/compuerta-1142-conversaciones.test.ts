@@ -478,8 +478,11 @@ describe('REGLA ÚNICA: modelo adversario = modelo neutro con el pedido vacío',
     const [t] = charla(mundo({ modeloDice: () => modelo('') }), ['hola']);
     expect(t!.avisos).toBe(0);
     expect(t!.txt).toContain(P);
-    const [caido] = charla(mundo({ modeloDice: 'cae' }), ['hola']);
+    const [caido] = charla(mundo({ modeloDice: 'cae' }), ['quiero una billetera']);
     expect(caido!.avisos).toBe(1);
+    // Lista aprobada por Andres (24/12/2026): un saludo solo, sin pedido en curso, lo contesta el código aunque el modelo falle.
+    const [saludo] = charla(mundo({ modeloDice: 'cae' }), ['hola']);
+    expect(saludo!.avisos).toBe(0);
   });
   it('(2) un pedido real de persona NUNCA se ignora (formas variadas, con y sin tildes y mayúsculas); los vagos no lo activan', () => {
     for (const x of ['quiero hablar con alguien', 'Pásame con una persona', 'pasame con una persona', 'atención humana', 'ATENCION HUMANA', 'un asesor', '¿Me atiende alguien?', 'me atiende alguien', 'necesito un humano', 'comunícame con un vendedor']) {
