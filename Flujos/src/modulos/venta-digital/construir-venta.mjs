@@ -974,14 +974,17 @@ export function crearArmadorDeVenta(manifiesto) {
   /**
    * Opción `fichaDelAnuncio`, solo para `--publicable`: el flujo ya preparado trae la base real del relé y la credencial con su alias. Devuelve una COPIA con «Ficha del anuncio» vuelta a la forma versionada
    * (marcador y credencial declarada) para que las guardias de lo armado la juzguen; cualquier otra forma queda como está y la guardia la rechaza. Sin la opción devuelve el mismo flujo.
+   * La base solo se canoniza si es EXACTAMENTE una de `basesPermitidas` («esquema://host[:puerto]», la lista de `RELE_BASES_PERMITIDAS`, que no vive en el repositorio): la llave del relé
+   * también permite enviar por la línea del comercio, así que una base que nadie declaró (o ninguna lista) queda como está y la guardia la rechaza.
    */
-  function conFichaCanonica(flujo) {
+  function conFichaCanonica(flujo, basesPermitidas) {
     if (FICHA === null) return flujo;
+    const bases = (Array.isArray(basesPermitidas) ? basesPermitidas : []).map((b) => String(b).trim().toLowerCase()).filter((b) => b !== '');
     const copia = structuredClone(flujo);
     for (const n of (Array.isArray(copia && copia.nodes) ? copia.nodes : [])) {
       if (!n || n.name !== NODO_FICHA) continue;
-      const url = /^=https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?(\/v1\/envio\/anuncios\/\{\{ [\s\S]+ \}\})$/.exec(String((n.parameters || {}).url || ''));
-      if (url) n.parameters.url = `=${MARCADOR_URL}${url[2]}`;
+      const url = /^=(https?:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?)(\/v1\/envio\/anuncios\/\{\{ [\s\S]+ \}\})$/.exec(String((n.parameters || {}).url || ''));
+      if (url && bases.includes(url[1].toLowerCase())) n.parameters.url = `=${MARCADOR_URL}${url[2]}`;
       const cred = (n.credentials || {}).httpHeaderAuth;
       const nombreCred = String((cred || {}).name || '');
       if (nombreCred.startsWith(PREFIJO_CREDENCIAL) && nombreCred.slice(PREFIJO_CREDENCIAL.length).trim() !== '' && FICHA.credencial.includes('REEMPLAZAR_')) cred.name = FICHA.credencial;
@@ -1017,7 +1020,7 @@ export function crearArmadorDeVenta(manifiesto) {
         const hallazgos = guardiaDePublicacion({ flujo: flujoJson, datos });
         if (LOCAL) {
           const variante = Array.isArray(flujoJson && flujoJson.nodes) && flujoJson.nodes.some((n) => n && n.name === NODO_PRUEBA) ? 'prueba' : 'produccion';
-          hallazgos.push(...guardias(variante, conFichaCanonica(flujoJson), { mapaCrm: datos.crm, credencialIngesta: datos.credenciales.ingesta, rutaCarritoSustituida: true }));
+          hallazgos.push(...guardias(variante, conFichaCanonica(flujoJson, String(process.env.RELE_BASES_PERMITIDAS || '').split(',')), { mapaCrm: datos.crm, credencialIngesta: datos.credenciales.ingesta, rutaCarritoSustituida: true }));
           if (variante === 'produccion' && (datosLocales || !opcion('--flujo'))) hallazgos.push(...hallazgosDelReceptor(flujoJson, datos));
         }
         if (hallazgos.length) {

@@ -204,7 +204,8 @@ describe('opción `fichaDelAnuncio` (la ficha vigente del anuncio): apagada por 
       cambio(n);
       return f;
     };
-    const juzgar = (f: unknown) => dice(conFicha(), 'produccion', conFicha().conFichaCanonica(f));
+    const BASES = ['http://rele.interno.test:8081'];
+    const juzgar = (f: unknown, bases: unknown = BASES) => dice(conFicha(), 'produccion', conFicha().conFichaCanonica(f, bases));
     it('con la base y el alias sustituidos se acepta, sin tocar el flujo de entrada; sin canonizar se rechaza', () => {
       const f = preparado();
       expect(juzgar(f)).toBe('');
@@ -220,9 +221,19 @@ describe('opción `fichaDelAnuncio` (la ficha vigente del anuncio): apagada por 
       expect(juzgar(preparado((n) => { n.credentials.httpHeaderAuth.name = 'Otra credencial'; }))).toMatch(/credencial/);
       expect(juzgar(preparado((n) => { n.credentials.httpHeaderAuth.name = 'AAB1 envío · '; }))).toMatch(/credencial/);
     });
+    it('NIEGA: una base que no está (exacta) en la lista permitida, o sin lista, no se canoniza y la guardia la rechaza', () => {
+      const a = (base: string) => preparado((n) => { n.parameters['url'] = String(n.parameters['url']).replace('http://rele.interno.test:8081', base); });
+      expect(juzgar(a('https://malo.example'))).toMatch(/URL canónica/);
+      expect(juzgar(a('http://rele.interno.test:8082'))).toMatch(/URL canónica/);
+      expect(juzgar(a('http://rele.interno.test'))).toMatch(/URL canónica/);
+      expect(juzgar(preparado(), [])).toMatch(/URL canónica/);
+      expect(juzgar(preparado(), null)).toMatch(/URL canónica/);
+      expect(juzgar(preparado(), [''])).toMatch(/URL canónica/);
+      expect(juzgar(a('HTTP://Rele.Interno.Test:8081'.replace('HTTP', 'http')), [' http://rele.interno.test:8081 '])).toBe('');
+    });
     it('NIEGA: con una credencial declarada sin marcador, el alias distinto no se cambia; sin la opción no se toca nada', () => {
       const fija = conFicha({ fichaDelAnuncio: { credencial: 'AAB1 envío · fijo', posicion: [0, 0] } });
-      expect(dice(fija, 'produccion', fija.conFichaCanonica(preparado()))).toMatch(/tiene que usar la credencial declarada/);
+      expect(dice(fija, 'produccion', fija.conFichaCanonica(preparado(), BASES))).toMatch(/tiene que usar la credencial declarada/);
       const f = preparado();
       expect(armador().conFichaCanonica(f)).toBe(f);
     });
