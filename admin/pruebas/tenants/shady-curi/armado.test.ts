@@ -84,7 +84,7 @@ describe('envío por el relé (ni una llamada directa a Meta)', () => {
   it('ningún nodo llama a Graph o a su CDN ni lleva la credencial de Graph; todo POST al relé trae Idempotency-Key', () => {
     for (const f of [PRODUCCION, PRUEBA]) {
       for (const n of nodos(f)) {
-        expect(sinCodigo(n), String(n['name'])).not.toMatch(/graph\.facebook\.com|lookaside\.fbsbx\.com/);
+        for (const anfitrion of ['graph.facebook.com', 'lookaside.fbsbx.com']) expect(sinCodigo(n).includes(anfitrion), String(n['name'])).toBe(false);
         expect(JSON.stringify(n['credentials'] ?? {}), String(n['name'])).not.toMatch(/graph|whatsAppApi/i);
       }
       expect(alRele(f).map((n) => String(n['name'])).sort()).toEqual(['Avisar falla del guardado', 'Descargar medio', 'Descargar medio (guardado)', 'Enviar a WhatsApp', 'Enviar aviso', 'Enviar respaldo', 'Indicador de escritura', 'Obtener URL del medio (general)', 'Pedir el medio a Meta (guardado)']);
@@ -142,7 +142,7 @@ describe('envío por el relé (ni una llamada directa a Meta)', () => {
     expect(mal[0]!['tipo']).toBe('text');
   });
   it('los GET de medios llevan ?telefono=<phone_number_id>: el doble del relé responde 400 si falta', () => {
-    const foto = { type: 'image', image: { id: '1234567890', mime_type: 'image/jpeg' } };
+    const foto = { type: 'image', image: { id: '123456789', mime_type: 'image/jpeg' } };
     const urls: string[] = [];
     const anota = (r: J) => (ll: LlamadaDoble): J => { urls.push(ll.url); return r; };
     crear({ dobles: {
@@ -150,7 +150,7 @@ describe('envío por el relé (ni una llamada directa a Meta)', () => {
       'Pedir el medio a Meta (guardado)': anota({ id: 'M1', mime_type: 'image/jpeg', file_size: 2048 }), 'Descargar medio (guardado)': anota({ descargado: true }),
     } }).mensaje(foto);
     expect(urls).toHaveLength(4);
-    for (const u of urls) expect(u).toMatch(new RegExp(`/v1/envio/medios/1234567890(/contenido)?[?]telefono=${PID}$`));
+    for (const u of urls) expect(u).toMatch(new RegExp(`/v1/envio/medios/123456789(/contenido)?[?]telefono=${PID}$`));
     // Con los dobles por defecto del mundo (que niegan sin teléfono) la foto se lee: llega hasta el modelo.
     expect(crear().mensaje(foto).orden).toEqual(expect.arrayContaining(['Describir imagen', 'Guardar medio']));
     const sin = clonar(PRODUCCION);
@@ -190,7 +190,7 @@ describe('envío por el relé (ni una llamada directa a Meta)', () => {
     rechazar = true;
     b.o.modelo = salida('Va.', { propiedades: ['131603'], pideAsesor: true });
     // Una nota de voz: se guarda (medio) y además conversa con el modelo.
-    b.mensaje({ type: 'audio', audio: { id: '1234567890', mime_type: 'audio/ogg', voice: true } });
+    b.mensaje({ type: 'audio', audio: { id: '123456789', mime_type: 'audio/ogg', voice: true } });
     expect([...new Set(vistas.map((l) => l.nodo))].sort()).toEqual(['Avisar falla del guardado', 'Enviar a WhatsApp', 'Enviar aviso', 'Enviar respaldo', 'Indicador de escritura']);
     const claves = vistas.map((l) => String(l.encabezados['Idempotency-Key']));
     expect(claves.map((c) => c.split('-').at(-2)).sort()).toEqual(['aviso', 'avisoguardado', 'enviar', 'indicador', 'respaldo']);

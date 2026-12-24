@@ -1088,3 +1088,31 @@ ruta del timbre), y no lleva texto ni nombre de cliente.
   desconocido es `incierto`); Graph directo trata un 4xx con `error.code` como
   `rechazado` aunque el código no esté en la lista. Un rechazo desconocido de Meta
   es, pues, `rechazado` por Graph e `incierto` por el relé.
+
+---
+
+## 10. Pieza común: subir medios al relé (`subir-medios-rele.json`)
+
+El relé del receptor no admite enlaces y solo responde dentro de la red de Docker
+de la VM de n8n. Para subir a Meta unos PDF que están en la máquina de quien
+opera (y que no se versionan ni se publican), `scripts/subir-medios-rele.sh` crea
+este flujo como **temporal**, lo usa y lo borra. No envía mensajes: **0 mensajes
+por conversación**.
+
+- **Uso:** `./scripts/subir-medios-rele.sh --env <.env del cliente> --alias <alias>
+  --carpeta <dir> [--aplicar]`. Sin `--aplicar` no toca la red. Las variables que
+  lee están en la cabecera del script.
+- **Camino:** `Recibir PDF` (Header Auth, cuerpo crudo) → `Config base` (el
+  `phoneNumberId`; nunca sale del pedido) → `Validar subida` → `Subir al relé`
+  (`POST /v1/envio/medios/<número>`, con la credencial «AAB1 envío · <alias>»,
+  que tiene que existir) → `Armar respuesta` → `Responder` (`{ id }` o el código
+  del relé).
+- **Marcadores:** la ruta del webhook es una URL de capacidad; en el JSON van
+  `REEMPLAZAR_RUTA_SUBIDA_DE_MEDIOS`, `REEMPLAZAR_PHONE_NUMBER_ID`,
+  `REEMPLAZAR_URL_INTERNA_DEL_RELE` y `REEMPLAZAR_ALIAS` en las credenciales.
+  El flujo no se publica a mano ni queda instalado.
+- **No guarda ejecuciones** (ni las fallidas): el binario quedaría en n8n.
+- **Los id de medio vencen a los 30 días** y no hay renovación automática.
+- **Pendiente de verificar en n8n real:** que el Webhook con «Raw Body» entregue
+  el PDF como binario `data`, y que el HTTP Request salga con `Content-Length`
+  (sin él el relé responde 411, `WM-3049`).

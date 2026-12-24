@@ -356,6 +356,8 @@ export const SUITES_PURAS = [
   'pruebas/central/textos-de-la-consola.test.ts',
   'pruebas/modulos/productos/foto-textos.test.ts',
   'pruebas/modulos/campanas/motivo-campana.test.ts',
+  // Subida de medios al relé (23/12/2026): el script con un curl falso y el JSON del flujo; sin emulador ni red.
+  'pruebas/core/subir-medios-rele.test.ts',
   // Shady Curi y el catálogo consultable del módulo captación (23/12/2026): JSON versionado y n8n de mentira; sin emulador ni red (la de Haiku real solo con HAIKU_API_REAL=1).
   'pruebas/tenants/shady-curi/datos.test.ts',
   'pruebas/tenants/shady-curi/armado.test.ts',

@@ -111,7 +111,7 @@ function hallazgosDelCanalRele(flujo) {
   try { descargaDelGuardado = urlDescargaRele(MARCADOR_URL_DEL_RELE, numeroDelAncla((flujo.nodes || []).find((n) => n.name === 'Reportar mensaje (entrante)'))); } catch (e) { h.push(String(e.message)); }
   for (const n of flujo.nodes) {
     const { jsCode, ...p } = n.parameters || {};
-    if (/graph\.facebook\.com|lookaside\.fbsbx\.com/.test(JSON.stringify(p))) h.push(`«${n.name}»: llama a Meta directo en un flujo que va por el relé`);
+    if (['graph.facebook.com', 'lookaside.fbsbx.com'].some((anfitrion) => JSON.stringify(p).includes(anfitrion))) h.push(`«${n.name}»: llama a Meta directo en un flujo que va por el relé`);
     if (Object.values(n.credentials || {}).some((c) => /graph/i.test(String(c.name)))) h.push(`«${n.name}»: lleva la credencial de Graph en un flujo que va por el relé`);
     const claves = ((p.headerParameters || {}).parameters || []).map((x) => x.name);
     const url = String(p.url || '');

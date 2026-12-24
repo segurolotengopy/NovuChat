@@ -71,6 +71,7 @@ const MARCADORES_DECLARADOS_APARTE: Record<string, Record<string, string>> = {
   'clientes/ceami-demo/ceami-demo.json': { 'Carrito del catálogo': 'REEMPLAZAR_', 'Entrega del receptor': 'REEMPLAZAR_RUTA_RECEPTOR_', 'Verificar firma con el receptor': 'REEMPLAZAR_' },
   'novuchat-onboarding.json': { '¿Es un mensaje?': 'REEMPLAZAR_' },
   'salida-de-persona.json': { 'Timbre': 'REEMPLAZAR_' },
+  'subir-medios-rele.json': { 'Recibir PDF': 'REEMPLAZAR_', 'Subir al relé': 'REEMPLAZAR_' },
 };
 /** El nodo base que conserva los REEMPLAZAR_* cuando no se llama `Config base`. */
 const NODO_BASE_DE: Record<string, string> = { 'demo-a-recordatorios.json': 'Config base del recordatorio', 'error-envio-incierto.json': 'Armar alerta' };
@@ -94,8 +95,8 @@ afterAll(() => { for (const d of temporales) rmSync(d, { recursive: true, force:
 const bytes = (ruta: string) => readFileSync(ruta);
 
 describe('Inventario: qué flujos tienen manifiesto', () => {
-  it('hay 13 JSON de flujo (12 + CEAMI, generado desde el lienzo del Demo B), y el vertical de reservas (el Demo A) tiene manifiesto', () => {
-    expect(FLUJOS).toHaveLength(13);
+  it('hay 14 JSON de flujo (13 + la subida de medios al relé), y el vertical de reservas (el Demo A) tiene manifiesto', () => {
+    expect(FLUJOS).toHaveLength(14);
     expect(CON_MANIFIESTO).toContain(CEAMI);
     expect(CON_MANIFIESTO).toEqual(expect.arrayContaining([DEMO_A]));
     // Desde el 28/09/2026 el Demo B y la captación también tienen manifiesto,
