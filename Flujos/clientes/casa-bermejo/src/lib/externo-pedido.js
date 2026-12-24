@@ -105,7 +105,7 @@ function vxDeAlias(c, r) {
 }
 // «pagar» en Argentina con un pedido anotado: se pide el alias al servidor. El mensaje es de ESTE turno; la llamada la hace «Avisar al servidor» con `servidor` de «Armar avisos».
 function vxResolverAliasPedir(c) {
-  return vxDeAlias(c, vxAa.decidirPedido({ pedidoId: c.ficha.aliasPedidoId, from: c.from, aliasPedir: c.aliasPedir, ahora: c.ahora, usted: !!(c.base && c.base.tratamiento === 'usted') }));
+  return !(c.base && c.base.cobroPorAliasAr === true) ? { tipo: 'alias_cerrado', aviso: null } : vxDeAlias(c, vxAa.decidirPedido({ pedidoId: c.ficha.aliasPedidoId, from: c.from, aliasPedir: c.aliasPedir, ahora: c.ahora, usted: !!(c.base && c.base.tratamiento === 'usted') }));
 }
 // El comprobante de Argentina, ya cotejado por el servidor (`cotejarAliasArs`) en el nodo «Cotejar en el servidor».
 function vxResolverComprobanteAlias(c) {

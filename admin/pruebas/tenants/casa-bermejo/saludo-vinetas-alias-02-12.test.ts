@@ -211,9 +211,10 @@ describe('E / A3.1 a A3.3: el mensaje del alias con titular y enlace (Argentina)
   const TITULAR = 'Titular De Prueba';
   const PAGO = 'https://mpago.la/ejemplo';
   const PROHIBIDO = /pago acreditado|pago verificado|recib[ií]mos? tu pago|acreditad[oa]|verificad[oa]/i;
+  // Orden de Andres del 23/12/2026: Casa Bermejo apagó el alias (`argentina-pago-con-recepcion-23-12.test.ts`); aquí se prueba la pieza común con el dato ENCENDIDO.
   function conPedido(base: Record<string, unknown> = {}): Mund {
     const itemAr = { ...CATALOGO[1], moneda: 'ARS', precio: 450000, precioCentavos: 45000000, stock: 10, disponible: true };
-    const m = crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [itemAr] as never), modeloDice: modeloSano(() => ({})) as Opciones['modeloDice'], base: { ...BASE, ...base } });
+    const m = crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [itemAr] as never), modeloDice: modeloSano(() => ({})) as Opciones['modeloDice'], base: { ...BASE, cobroPorAliasAr: true, ...base } });
     hablar(m, ARGENTINO, mTexto('una billetera'));
     hablar(m, ARGENTINO, mToque('entrega:envio', 'Envío'));
     completarEnvio(m, ARGENTINO, 'AR');

@@ -133,10 +133,11 @@ describe('5. recorrido BO de recojo tras T1', () => {
   });
 });
 
+// Orden de Andres del 23/12/2026: Casa Bermejo apagó el alias (`argentina-pago-con-recepcion-23-12.test.ts`); aquí se prueba la pieza común con el dato ENCENDIDO.
 describe('6. recorrido AR de recojo tras T2', () => {
   it('pide nombre, documento y celular; confirmar → botón Pagar → alias (con y sin titular/enlace)', () => {
     for (const extra of [{ titular: 'Titular De Prueba', enlace: 'https://mpago.la/ejemplo' }, null]) {
-      const m = mundo(catAr([MICRO().ar]), { modeloDice: sano() });
+      const m = mundo(catAr([MICRO().ar]), { modeloDice: sano(), base: { cobroPorAliasAr: true } });
       hablar(m, ARGENTINO, mTexto(T2));
       const e = hablar(m, ARGENTINO, mToque('entrega:retiro', 'Recojo en tienda'));
       expect(cuerpos(e), cuerpos(e)).toMatch(/nombre/i);

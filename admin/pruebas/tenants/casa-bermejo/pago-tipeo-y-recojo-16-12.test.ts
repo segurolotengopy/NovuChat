@@ -24,7 +24,7 @@ function enPaso(tel: string, datos: boolean, dice: string): ReturnType<typeof cr
 }
 
 describe('envíos y pago, como los escribe un cliente real', () => {
-  for (const [tel, pago] of [[ARGENTINO, /transferencia a alias en pesos argentinos/], [ANA, /El pago se hace con un QR/]] as [string, RegExp][]) for (const datos of [false, true]) {
+  for (const [tel, pago] of [[ARGENTINO, /en pesos argentinos \(ARS\), el total antes del despacho, y lo coordina recepción/], [ANA, /El pago se hace con un QR/]] as [string, RegExp][]) for (const datos of [false, true]) {
     const donde = `${tel === ARGENTINO ? 'Argentina' : 'Bolivia'}, ${datos ? 'pidiendo los datos' : 'eligiendo la entrega'}`;
     for (const frase of ['Asén envío a bueno aire', 'hasen embios a Buenos Aires', 'Hacen envíos a Buenos Aires?']) it(`${donde}: «${frase}» → el texto de envíos, sin «solo dentro de Bolivia»`, () => {
       const m = enPaso(tel, datos, 'Por el momento realizamos envíos dentro de Bolivia.');
@@ -47,10 +47,10 @@ describe('envíos y pago, como los escribe un cliente real', () => {
     });
   }
   it('Argentina: «¿aceptan transferencia?» se contesta; Bolivia, que cobra con QR, pasa con recepción', () => {
-    expect(textos(hablar(enPaso(ARGENTINO, true, 'x'), ARGENTINO, mTexto('aceptan transferencia?'))).join(' ')).toMatch(/transferencia a alias en pesos argentinos/);
+    expect(textos(hablar(enPaso(ARGENTINO, true, 'x'), ARGENTINO, mTexto('aceptan transferencia?'))).join(' ')).toMatch(/en pesos argentinos \(ARS\), el total antes del despacho, y lo coordina recepción/);   // Orden de Andres del 23/12/2026 (quitar el alias; el pago en Argentina lo coordina recepción)
     const t = hablar(enPaso(ANA, true, 'x'), ANA, mTexto('aceptan transferencia?'));
     expect(t.avisos).toHaveLength(1);
-    expect(textos(t).join(' ')).not.toMatch(/transferencia a alias en pesos argentinos/);
+    expect(textos(t).join(' ')).not.toMatch(/en pesos argentinos/);
   });
 });
 

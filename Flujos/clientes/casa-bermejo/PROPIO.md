@@ -275,3 +275,11 @@ Plan: `NOVUCHAT_bermejo-E4-plan-paralelo_2026-12-16.md`. Se incluyen desde su fu
 - **Datos:** textos nuevos en `config-base.json`; `promptVoz` y `promptVozB` separan por mercado con `[[AR]]` y `[[BO]]`.
 - **Mensajes por conversación:** 0 agregados y 0 quitados al cliente. Costo nuevo: un aviso al comercio por envío a cotizar y por las promesas que antes salían sin aviso.
 - **Publicación:** pendiente, con botón de Andres. El `pase` necesita desplegado el servidor (PR 1428) para que la consola marque el chat.
+
+## Argentina: el pago lo coordina recepción (orden de Andres, 23/12/2026)
+«Quita el alias de pagos para Bermejo, coloca el mensaje de comunicación con recepción». Reemplaza lo de B9 y PR-2 sobre el alias mientras el dato siga apagado.
+- **Dato del comercio:** `cobroPorAliasAr: false` en `config-base.json` (apagado también si falta). Al confirmar en Argentina sale directo `pedido_ar` con el botón a recepción, sin «Pagar»; el pedido se reporta igual (`pedido_sin_cobro`) y el aviso sale una vez.
+- **Botón «Pagar» viejo o «pagar» escrito:** «Decidir turno» responde `alias_cerrado` (recepción con botón) sin llamar a `pedirAliasArs`, aunque el servidor tuviera el cobro abierto. La ficha conserva `aliasPedidoId` y `aliasEstado: 'pedido'` (los usa el contador de mensajes sin avance).
+- **Alias abierto antes del corte:** con el interruptor del servidor apagado, `cotejarAliasArs` responde 409 y el caso pasa a recepción. Bolivia no cambia.
+- **Volver a encenderlo:** el dato en `true`, los textos de Argentina de `config-base.json` (`g.pagoAr*`, `procedimientoPagoArgentina*`, `comprobante_sin_alias` y las líneas del prompt) y el interruptor del servidor.
+- **Mensajes por conversación:** 0 agregados (se quita el turno de «Pagar»).

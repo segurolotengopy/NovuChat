@@ -41,8 +41,10 @@ describe('el prompt de Haiku es el instructivo de Silvana del 19/12', () => {
     expect(pAr).toContain('Andreani, Buspack, Centerpack, Balut o Flecha Carga');
     expect(p).not.toContain('Andreani');
     expect(p).toContain('Bolivia: únicamente QR en Bolivianos (Bs).');
-    expect(pAr).toContain('Argentina: únicamente transferencia por alias en Pesos Argentinos (ARS).');
-    expect(p).not.toContain('Argentina: únicamente');
+    // Orden de Andres del 23/12/2026 (quitar el alias; el pago en Argentina lo coordina recepción).
+    expect(pAr).toContain('Argentina: en Pesos Argentinos (ARS), con el total antes del despacho; el pago lo coordina recepción con el botón.');
+    expect(pAr).not.toMatch(/transferencia (?:por|con|a) alias/);
+    expect(p).not.toContain('Argentina: en Pesos');
     expect(pAr).not.toContain('Bolivia: únicamente QR');
     expect(p).toContain('si ya envió el comprobante o está en revisión, no se anula');
     expect(pAr).not.toMatch(/Vía Cargo|Mercado Pago|(?<!nunca ")\bvos\b|tenés|preferís|Acá tenés/);

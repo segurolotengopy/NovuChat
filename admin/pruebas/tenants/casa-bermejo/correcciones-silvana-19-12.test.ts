@@ -42,7 +42,9 @@ describe('textos del comercio tras las correcciones de Silvana', () => {
     const de = [DATOS['frases']['d.envioArgentinaTu'], DATOS['frases']['d.envioArgentinaUsted'], DATOS['textos']['textoEnvios'], DATOS['frasesSalida']['g.pagoArTu'], DATOS['frasesSalida']['g.pagoArUsted']] as string[];
     for (const x of de) { expect(x).not.toMatch(/Vía Cargo|Via Cargo|pasero|Aguas Blancas|Mercado Pago/i); }
     expect(DATOS['frases']['d.envioArgentinaTu']).toMatch(/Andreani, Buspack, Centerpack, Balut o Flecha Carga/);
-    expect(DATOS['frasesSalida']['g.pagoArTu']).toMatch(/transferencia a alias/);
+    // Orden de Andres del 23/12/2026 (reemplaza a «transferencia a alias»): en Argentina el pago lo coordina recepción, en pesos y con el total antes del despacho.
+    expect(DATOS['frasesSalida']['g.pagoArTu']).toMatch(/en pesos argentinos \(ARS\), el total antes del despacho, y lo coordina recepción/);
+    expect(DATOS['frasesSalida']['g.pagoArTu']).not.toMatch(/alias|te paso los datos/i);
   });
   it('trato «tú»: ningún texto fijo de los atajos usa voseo', () => {
     for (const k of ['g.grupoTu', 'g.despedidaTu', 'g.retomarTu', 'g.costoPedidoTu', 'g.pagoArTu', 'g.plazoDespacho']) expect(DATOS['frasesSalida'][k], k).not.toMatch(/\b(tenés|querés|podés|decime|escribime|contame|acá|vos)\b/i);
