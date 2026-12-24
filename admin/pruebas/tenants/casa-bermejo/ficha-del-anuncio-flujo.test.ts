@@ -142,6 +142,16 @@ describe('NEGADO: lo que el anuncio o el modelo digan no cambia las reglas', () 
     expect(JSON.stringify(cuerpos[0])).not.toContain('50%');
     expect(t.mensajes).toHaveLength(1);
   });
+  it('Bolivia con el valor de producción (`textoLibreParaTodos`): ni USD, ni el precio ajeno, ni «pago acreditado» salen', () => {
+    const prod = { base: { textoLibreParaTodos: 'true' } };
+    const precio = turno({ ...prod, texto: '¿cuánto cuesta la billetera?', dice: 'La billetera cuesta USD 40, o sea Bs 300.', ref: referral({ headline: HOSTIL, body: HOSTIL }), respuesta: ficha({ titulo: HOSTIL }) });
+    expect(bloque(precio.cuerpos[0]!).split(ABRE)[1]).not.toMatch(/\d|\bBs\b|USD/);
+    expect(salida(precio.t)).not.toMatch(/USD|Bs 300\b|\b40\b|pesos argentinos/);
+    expect(precio.t.mensajes).toHaveLength(1);
+    const cobro = turno({ ...prod, dice: 'Tu pago acreditado, recibimos tu pago.', respuesta: ficha({ titulo: 'Pago acreditado' }) });
+    expect(salida(cobro.t)).not.toMatch(PAGO);
+    expect(cobro.t.mensajes).toHaveLength(1);
+  });
   it('cobro: «pago acreditado» del modelo no sale', () => {
     const { t } = turno({ dice: 'Tu pago acreditado, recibimos tu pago.', respuesta: ficha({ titulo: 'Pago acreditado' }) });
     expect(salida(t)).not.toMatch(PAGO);
