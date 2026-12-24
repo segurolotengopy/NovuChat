@@ -116,7 +116,7 @@ describe('«pagar» pide el alias (turno siguiente)', () => {
     const texto = textos(t).join(' ');
     expect(t.mensajes).toHaveLength(1);
     expect(texto).toContain(ALIAS);
-    expect(texto).toMatch(/ARS 450\.000/);
+    expect(texto).toMatch(/\$ 450\.000/   /* 23/12/2026, 2a: el «+54» ve «$» */);
     expect(texto).toMatch(/\b(29|30) minutos/);
     expect(texto).toMatch(/foto del comprobante/);
     expect(t.avisos).toHaveLength(0);
@@ -260,7 +260,7 @@ describe('el comprobante de Argentina: cotejarAliasArs', () => {
   });
   it('monto_distinto: dice los dos montos y pide el correcto; sin aviso', () => {
     const t = foto(conAlias(), codigo('monto_distinto', { montoLeidoCentavos: 5000000 }));
-    expect(textos(t).join(' ')).toMatch(/el comprobante dice ARS 50\.000 y tu pedido es de ARS 450\.000/);
+    expect(textos(t).join(' ')).toMatch(/el comprobante dice \$ 50\.000 y tu pedido es de \$ 450\.000/);
     expect(textos(t).join(' ')).toMatch(/comprobante correcto/);
     expect(t.avisos).toHaveLength(0);
     for (const x of todo(t)) expect(x).not.toMatch(PROHIBIDO);

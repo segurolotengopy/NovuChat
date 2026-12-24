@@ -524,7 +524,7 @@ function rxSinRangosDeOtraFamilia(texto, piezas, norm) {
 // «N Bs» y «Bs N» pasan a «Bs N.NNN» y el punto que cierra la oración se queda; en un rango («N a M Bs», «Bs N a M.») o una lista con barras («N / M / K ARS»), cada extremo que es un precio lleva la moneda (los ejemplos con cifras viven en las pruebas).
 // El «$» solo es el peso argentino: «$ N» pasa a «ARS N» cuando `esAR` es true (mercado AR, o el texto dice ARS o pesos argentinos); en cualquier otro contexto queda como está (nunca se vuelve boliviano) y lo juzga el llamador (`rxHayDolarSuelto`).
 function rxFormatearImportes(texto, precios, monto, esAR) {
-  const t = String(texto === undefined || texto === null ? '' : texto);
+  const t = String(texto === undefined || texto === null ? '' : texto).replace(/\bars?\s?\$\s*(?=\d)/gi, 'ARS ');   // «ARS$ N» y «AR$ N» son el mismo peso dicho dos veces
   const mon = (w) => (/^ars$/i.test(w) ? 'ARS' : 'BOB');
   const esPrecio = (n, m) => { const c = mtCentavos(n); return c !== null && Array.isArray(precios && precios[m]) && precios[m].indexOf(c) >= 0 ? c : null; };
   const num = String.raw`(?:\d[\d.,]{0,14}\d|\d)`;

@@ -62,7 +62,9 @@ describe('CB-04: el contexto de Haiku lleva la otra moneda cuando el cliente la 
     const base = JSON.parse(readFileSync(join(__dirname, '..', '..', '..', 'scripts', 'datos', 'casa-bermejo', 'config-base.json'), 'utf8')) as { promptVozB: string[] };
     const linea = base.promptVozB.find((l) => /dólares \(USD\)/.test(l)) ?? '';
     expect(linea).toMatch(/NUNCA ofrezcas equivalencias ni cotizaciones en dólares/);
-    expect(linea).toMatch(/la otra moneda del catálogo vivo \(Bs o ARS\) sí, si el cliente la pide/);
+    // Auditoría del 23/12/2026, punto 3: la línea es común a los dos mercados y ya no nombra las dos monedas.
+    expect(linea).toMatch(/la otra moneda del catálogo vivo sí, si el cliente la pide/);
+    expect(linea).not.toMatch(/\b(?:Bs|ARS)\b/);
     expect(linea).not.toMatch(/solo hablas en la moneda/);
     let v = '';
     const m = crear({ catalogo: enAr(), otroCatalogo: enBo(), modeloDice: (ll) => { v = JSON.stringify(ll.cuerpo); return modelo('Con gusto.'); }, telefonosDePrueba: AR, base: { textoLibreParaTodos: 'true' } });

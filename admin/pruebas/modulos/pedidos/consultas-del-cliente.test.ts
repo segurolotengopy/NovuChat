@@ -16,6 +16,7 @@ type Qd = {
   qdMotivoAviso: (clave: string) => string;
   qdTraeCompra: (n: string, nombraPieza: boolean) => boolean;
   qdPreguntaPago: (n: string) => boolean;
+  qdContesta: (clave: string, texto: string) => boolean;
   qdTextoPago: (medio: string, usted: boolean) => string;
   vcNorm: (t: string) => string;
 };
@@ -26,7 +27,7 @@ const qd = cargarFuente<Qd>(
     'Flujos/src/core/conversacion/respuesta-coherente.js',
     'Flujos/src/modulos/pedidos/consultas-del-cliente.js',
   ],
-  ['qdPideDescuento', 'qdEsPregunta', 'qdConsulta', 'qdTexto', 'qdSinPreguntaFinal', 'qdTextoSeguimiento', 'qdMotivoAviso', 'qdTraeCompra', 'qdPreguntaPago', 'qdTextoPago', 'vcNorm'],
+  ['qdPideDescuento', 'qdEsPregunta', 'qdConsulta', 'qdTexto', 'qdSinPreguntaFinal', 'qdTextoSeguimiento', 'qdMotivoAviso', 'qdTraeCompra', 'qdPreguntaPago', 'qdTextoPago', 'vcNorm', 'qdContesta'],
 );
 const c = (t: string, hay = false) => qd.qdConsulta(qd.vcNorm(t), t, hay);
 
@@ -221,4 +222,13 @@ describe('qdSinPreguntaFinal: el dato del comercio antepuesto no cierra con su p
     expect(f(null)).toBe('');
     expect(f(undefined)).toBe('');
   });
+});
+
+describe('qdContesta de confianza (revisión del PR #1431): «seguro» suelto no contesta', () => {
+  for (const f of ['Es una compra segura, con garantía.', 'Es totalmente seguro comprar aquí.', 'Somos importadores.', 'Puedes confiar en nosotros.']) {
+    it(`AFIRMADA: «${f}»`, () => expect(qd.qdContesta('confianza', f)).toBe(true));
+  }
+  for (const f of ['Seguro te va a gustar.', 'Es seguro que te va a encantar.', 'La billetera es de cuero, seguro la quieres.']) {
+    it(`NEGADA: «${f}»`, () => expect(qd.qdContesta('confianza', f)).toBe(false));
+  }
 });

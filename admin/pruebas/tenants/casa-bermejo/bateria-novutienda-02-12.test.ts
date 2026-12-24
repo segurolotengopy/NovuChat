@@ -155,7 +155,7 @@ describe('6. recorrido AR de recojo tras T2', () => {
       expect(c, c).toContain('tienda.ejemplo.ar');
       expect(c, c).toContain('262.000');
       expect(c).not.toMatch(SIN_PAGO);
-      if (extra) { expect(c).toContain('Titular De Prueba'); expect(c).toContain('https://mpago.la/ejemplo'); }
+      if (extra) { expect(c).toContain('Titular De Prueba'); expect(c).not.toMatch(/mpago|https:\/\//); }   // 23/12/2026, punto 2b: el enlace de pago no sale
     }
   });
 });
@@ -203,7 +203,7 @@ describe('9. consulta de «aires» con 2 o más modelos', () => {
     expect(bo, bo).toContain('• AIRE TCL 18 BTU — Bs 4.998');
     expect(bo).not.toMatch(/ARS/);
     const ar = cuerpos(hablar(mundo(catAr(aires(true))), ARGENTINO, mTexto('quiero ver aires')));
-    expect(ar, ar).toContain('• AIRE TCL 12 BTU — ARS 345.100');
+    expect(ar, ar).toContain('• AIRE TCL 12 BTU — $ 345.100');
     expect(ar).not.toMatch(/\bBs\b/);
   });
 });

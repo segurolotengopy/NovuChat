@@ -174,7 +174,9 @@ describe('(m) «Una vez»: el botón aparte «Ver catálogo» sale con la PRIMER
     const t4 = decir(m, '¿tienen bicicletas?');
     const t5 = decir(m, '¿qué venden?');
     expect(conBotonAparte(t1)).toBe(true);
-    for (const t of [t2, t3, t4, t5]) { expect(hayLista(t)).toBe(true); expect(conBotonAparte(t)).toBe(false); expect(t.mensajes).toHaveLength(1); }
+    for (const t of [t2, t3, t4]) { expect(hayLista(t)).toBe(true); expect(conBotonAparte(t)).toBe(false); expect(t.mensajes).toHaveLength(1); }
+    // Decisión 2 de Andres (23/12/2026): «¿qué venden?» con el catálogo ya ofrecido sale en UN mensaje de texto con las categorías y el botón.
+    expect(hayLista(t5)).toBe(false); expect(t5.mensajes).toHaveLength(1); expect(JSON.stringify(t5.mensajes.map((x) => x.payload))).toContain('cta_url');
     expect(todo(t4)).toContain('Sobre "bicicletas", esto es lo que ofrecemos');
     expect([t1, t2, t3, t4, t5].flatMap((t) => t.mensajes).length).toBe(6);   // 5 respuestas + 1 botón
   });

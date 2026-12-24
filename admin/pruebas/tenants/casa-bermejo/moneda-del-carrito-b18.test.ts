@@ -49,7 +49,8 @@ describe('B18: el carrito en otra moneda se atiende en la del teléfono y se dic
   it('desde Argentina con un carrito en Bs: la frase simétrica', () => {
     const m = nuevo({ catalogo: CAT_AR });
     const t = enviar(m, carrito(ARGENTINO));
-    expect(textos(t).join(' ')).toMatch(/Tu carrito venía en bolivianos \(Bs\)\. Como nos escribes desde un número de Argentina, te atiendo en pesos argentinos \(ARS\)/);
+    expect(textos(t).join(' ')).toMatch(/Tu carrito venía en bolivianos \(Bs\)\. Como nos escribes desde un número de Argentina, te atiendo en pesos argentinos/);   // 23/12/2026 (punto 2a): el «+54» ya no ve «(ARS)»
+    expect(textos(t).join(' ')).not.toMatch(/\bARS\b/);
   });
   it('NEGADO: un carrito de Bolivia en Bs no recibe la frase de la moneda', () => {
     const m = nuevo();

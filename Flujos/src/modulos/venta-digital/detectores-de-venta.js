@@ -102,6 +102,14 @@ function dvNiegaExistencia(texto, norm) { return DV_RE_NIEGA_EXISTENCIA.test(dvN
 function dvAfirmaPrecios(texto, norm) { return DV_RE_AFIRMA_PRECIOS.test(dvNormDe(norm)(texto)); }
 function dvPrometeEnlace(texto, norm) { return DV_RE_PROMETE_ENLACE.test(dvNormDe(norm)(texto)); }
 function dvPideCatalogo(textoCliente, norm) { return DV_RE_PIDE_CATALOGO.test(dvNormDe(norm)(dvTexto(textoCliente)).replace(DV_RE_RECHAZA_CATALOGO, ' ')); }
+// ¿Pregunta QUÉ PRODUCTOS hay (o pide el catálogo o las categorías)? Y ¿el mensaje que va a salir es la LISTA de categorías (todas sus filas abren una categoría)? (decisión de Andres del 23/12/2026)
+const DV_RE_PIDE_PRODUCTOS = /\bque (?:otros |mas )?(?:productos|cosas|articulos) (?:mas )?(?:tienen|tienes|hay|venden|manejan|ofrecen)\b|\bque (?:mas )?(?:tienen|venden|ofrecen)(?: en (?:la )?tienda)?$/;
+function dvPideProductos(textoCliente, norm) { return dvPideCatalogo(textoCliente, norm) || DV_RE_PIDE_PRODUCTOS.test(dvNormDe(norm)(dvTexto(textoCliente)).trim()); }
+function dvEsListaDeCategorias(m) {
+  const i = m && m.payload && m.payload.interactive;
+  const filas = i && i.type === 'list' && i.action ? [].concat.apply([], (i.action.sections || []).map((s) => s.rows || [])) : [];
+  return filas.some((f) => String(f.id).indexOf('cat:') === 0) && filas.every((f) => /^(?:cat|pag):/.test(String(f.id)));
+}
 // El porcentaje se mira SIN normalizar (el signo «%» no sobrevive a la normalización).
 function dvPorcentaje(texto) { return DV_RE_PORCENTAJE.test(dvTexto(texto)); }
 // ¿Alguna oración NOMBRA un dato que no se pide Y lo pide (con «?» o con un verbo de pedir)? Describir («nuestra dirección es…») no es pedir. Se llama sobre el texto CRUDO, antes de pulir.
