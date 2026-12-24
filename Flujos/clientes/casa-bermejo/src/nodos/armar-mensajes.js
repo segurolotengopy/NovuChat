@@ -450,7 +450,7 @@ if (puerta.ruta === 'sigue') {
     // Bolivia sin QR configurado no lo emite (el evento es de Argentina). El contador sube para que dos pedidos seguidos no repitan la referencia.
     const ls = d.mercado === 'AR' && /^[A-Za-z0-9]{3,40}$/.test(String(d.pedidoId || '')) ? vxLineasPedido(d.lineas, from) : null;
     // El texto que ofrece «pagar» (el alias llega en el turno siguiente) solo sale si el pedido se reportó Y el aviso a recepción salió; si no, sigue el de siempre (el pago lo coordina recepción) sin prometer nada.
-    const ofreceAlias = ls !== null && (salio === true || salio === 'repetido');
+    const ofreceAlias = base.cobroPorAliasAr === true && ls !== null && (salio === true || salio === 'repetido');   // sin ese dato del comercio: recepción con el botón, sin «Pagar» (Andres, 23/12/2026)
     const cabeza = antepone(fg('anotePedido') + '\n\n' + vcResumen(lineas) + (notaDe(d) !== '' ? '\n\n' + notaDe(d) : '')) + '\n\n';
     if (ofreceAlias) {
       // Argentina: el ofrecimiento de pagar es un BOTÓN de respuesta (`pedido:alias`, «Pagar»): nunca se le pide escribir «pagar». Un mensaje no puede llevar a la vez un botón de respuesta y el enlace a recepción: el aviso a recepción ya salió.

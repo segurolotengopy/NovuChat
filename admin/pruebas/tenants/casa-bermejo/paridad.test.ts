@@ -41,7 +41,46 @@ const sinOtroMercado = (f: Flujo): Flujo => {
   return c;
 };
 const sinRafaga = (f: Flujo): Flujo => sinOtroMercado(quitarRafaga(JSON.parse(JSON.stringify(f)) as Flujo) as Flujo);
-const AHORA_F: Flujo = sinViaEnlace(sinRafaga(PRODUCCION));
+/** Orden de Andres del 23/12/2026 (quitar el alias de pagos en Argentina): deshace SOLO su cambio de DATOS (los textos de Argentina vuelven a los de antes y `cobroPorAliasAr` se enciende) para que la red siga midiendo el CÓDIGO.
+ * La conducta con el dato apagado y los textos nuevos se prueba en `argentina-pago-con-recepcion-23-12.test.ts`. Cada texto nuevo tiene que estar en «Config base»: si cambia, esto falla. */
+const TEXTOS_DEL_23_12: [nuevo: string, antes: string][] = [
+  ['  - Argentina: en Pesos Argentinos (ARS), con el total antes del despacho; el pago lo coordina recepción con el botón.',
+    '  - Argentina: únicamente transferencia por alias en Pesos Argentinos (ARS).'],
+  ['  - Si el cliente pide pago contra entrega (pagar al recibir), crédito o cuotas, pago con tarjeta, adelanto parcial o compra mayorista, aclara con calidez que por el chat trabajamos con QR en Bolivia y, en Argentina, con pago en pesos argentinos que coordina recepción, con pago total confirmado y ofrece derivarlo directamente con nuestro equipo de recepción para evaluar su caso.',
+    '  - Si el cliente pide pago contra entrega (pagar al recibir), crédito o cuotas, pago con tarjeta, adelanto parcial o compra mayorista, aclara con calidez que por el chat trabajamos con QR en Bolivia y transferencia por alias en Argentina, con pago total confirmado y ofrece derivarlo directamente con nuestro equipo de recepción para evaluar su caso.'],
+  ['> ¡Sí! En Argentina el pago es en pesos argentinos, el total antes del despacho, y lo coordina recepción: al confirmar tu pedido te sale el botón para escribirle. Sobre el TCL 12.000 BTU Inverter, trae el kit completo con cañerías de cobre, es frío/calor y tiene Wi-Fi, pero la mano de obra de instalación no está incluida.',
+    '> ¡Sí! En Argentina el pago es por transferencia con alias en pesos (pago total confirmado antes del despacho). Sobre el TCL 12.000 BTU Inverter, trae el kit completo con cañerías de cobre, es frío/calor y tiene Wi-Fi, pero la mano de obra de instalación no está incluida.'],
+  ['El plazo para pagar este pedido ya venció.',
+    'El plazo para pagar por alias de este pedido ya venció.'],
+  ['Tu pago quedó en revisión de recepción.',
+    'Tu pago por alias quedó en revisión de recepción.'],
+  ['No pude abrir el pago de tu pedido.',
+    'No pude abrir el pago por alias de tu pedido.'],
+  ['Recibí una imagen que parece un comprobante; el pago en Argentina lo revisa recepción.',
+    'Recibí una imagen que parece un comprobante, pero no tengo un pago por alias abierto a tu nombre.'],
+  ['el pago lo coordina recepción, con el botón',
+    'al confirmar te indico cómo pagar'],
+  ['el pago lo coordina recepción, con el botón',
+    'al confirmar le indico cómo pagar'],
+  ['¡Sí! Para Argentina el pago es en pesos argentinos (ARS), el total antes del despacho, y lo coordina recepción: al confirmar el pedido te doy el botón para escribirle.',
+    '¡Sí! Para Argentina el pago es por transferencia a alias en pesos argentinos (ARS), con pago total antes del despacho (apenas confirmes el pedido te paso los datos para pagar).'],
+  ['¡Sí! Para Argentina el pago es en pesos argentinos (ARS), el total antes del despacho, y lo coordina recepción: al confirmar el pedido le doy el botón para escribirle.',
+    '¡Sí! Para Argentina el pago es por transferencia a alias en pesos argentinos (ARS), con pago total antes del despacho (apenas confirme el pedido le paso los datos para pagar).'],
+];
+const conAliasEncendido = (f: Flujo): Flujo => {
+  const c = JSON.parse(JSON.stringify(f)) as Flujo;
+  const asignaciones = ((c.nodes.find((n) => n.name === 'Config base')!.parameters as Record<string, Record<string, unknown>>)['assignments']!['assignments']) as { name: string; value: unknown }[];
+  const dato = asignaciones.find((x) => x.name === 'cobroPorAliasAr');
+  if (dato?.value !== false) throw new Error('paridad: «cobroPorAliasAr» tiene que estar apagado en «Config base»');
+  dato.value = true;
+  for (const [nuevo, antes] of TEXTOS_DEL_23_12) {
+    const x = asignaciones.find((a) => typeof a.value === 'string' && a.value.includes(JSON.stringify(nuevo).slice(1, -1)));
+    if (!x) throw new Error('paridad: falta en «Config base» el texto del 23/12: ' + nuevo.slice(0, 60));
+    x.value = (x.value as string).replace(JSON.stringify(nuevo).slice(1, -1), () => JSON.stringify(antes).slice(1, -1));
+  }
+  return c;
+};
+const AHORA_F: Flujo = conAliasEncendido(sinViaEnlace(sinRafaga(PRODUCCION)));
 
 /** Deshace SOLO la cadena de Claude de la opción `modelo` (18/12/2026): quita «Preparar pedido (Conversar con el modelo)» y «Conversar con el modelo (Anthropic)», pone el nodo de Gemini de ANTES y vuelve a conectar su entrada. Lo demás queda como está. */
 function alModeloViejo(f: Flujo, antes: Flujo): Flujo {
@@ -67,7 +106,7 @@ const cadenas = (v: unknown, salida: string[] = []): string[] => {
 /** Lo que el cliente y el comercio LEEN: el cuerpo completo de cada mensaje y de cada aviso enviado a Meta. */
 const salientes = (r: ResultadoGuion): string[] => r.turnos.flatMap((t) => cadenas([t.mensajes, t.avisos]));
 /** Las claves de `datosDelTenant` del manifiesto de Casa Bermejo (E2): las únicas asignaciones nuevas admitidas en «Config base». */
-const DATOS_DEL_TENANT = ['esperaRafagaSeg', 'promptVoz', 'promptVozB', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos', 'marcaParaNegacion', 'palabrasNoNombre', 'textoLibreParaTodos'];   // las dos últimas: la negación implícita de ser una IA en el texto libre (compuerta 2 del #1371, 18/12/2026)
+const DATOS_DEL_TENANT = ['esperaRafagaSeg', 'promptVoz', 'promptVozB', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos', 'marcaParaNegacion', 'palabrasNoNombre', 'textoLibreParaTodos', 'cobroPorAliasAr'];   // las dos últimas: la negación implícita de ser una IA en el texto libre (compuerta 2 del #1371, 18/12/2026)
 const NUNCA_ACREDITADO = /acreditad|verificad[oa] (el|tu|su) pago|recibimos (tu|su) pago/i;
 
 let ANTES: ResultadoGuion[];
