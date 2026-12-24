@@ -90,12 +90,12 @@ function qdEsCompuesta(crudo) {
   return Object.keys(temas).length >= 2 || preguntas.length >= 2;
 }
 
-function qdConsulta(n, crudo, hayPedido) {
+function qdConsulta(n, crudo, hayPedido, redactaElModelo) {
   var t = qdSinTipeo(n);
   var c = String(crudo === undefined || crudo === null ? '' : crudo);
   if (t === '' || t.length > 200) return '';
   if (rcEsSeguimiento(c, hayPedido === true)) return 'seguimiento';
-  if (qdEsCompuesta(c === '' ? t : c)) return '';
+  if (redactaElModelo === true && qdEsCompuesta(c === '' ? t : c)) return '';   // sin texto del modelo, el dato fijo sigue
   var pregunta = qdEsPregunta(c, t);
   // «¿cuándo me llega?» pide un plazo, no confianza: el dato del comercio no lo contesta.
   var plazo = /\b(?:cuando|cuanto|hora|horas|dia|dias|hoy|manana|semana|demora|tarda)\b/.test(t);
