@@ -15,6 +15,8 @@
 //   qdEsPregunta(crudo, n)            -> el mensaje es una pregunta (signo o inicio interrogativo, tras un saludo)
 //   qdConsulta(n, crudo, hayPedido)   -> 'seguimiento' | 'confianza' | 'envios' | ''
 //   qdContesta(clave, texto)          -> el texto (crudo) del modelo YA contesta la consulta 'envios' o 'confianza' en una oración que informa (no en una pregunta)
+//   qdIncluyeEnvio(n)                 -> pregunta si el precio incluye el envío (o «con envío», «envío gratis»): quien arma el texto dice PRIMERO que se suma aparte
+//   qdPideDomicilio(n, crudo)         -> PREGUNTA si la entrega es a domicilio
 //   qdCostoDeEnvio(n)                 -> pregunta CUÁNTO cuesta el envío, en cualquier orden, o «cuánto me sale puesto en <lugar>»
 //   qdPreguntaPago(n)                 -> pregunta cómo se paga o si aceptan un medio (el texto lo arma el flujo según lo que el comercio tiene cargado)
 //   qdTextoPago(medio, usted)         -> cómo se paga: 'transferencia', 'qr' o, sin cobro cargado, lo coordina recepción. Nunca afirma un pago ni da un alias
@@ -87,6 +89,7 @@ function qdConsulta(n, crudo, hayPedido) {
   // «¿cuándo me llega?» pide un plazo, no confianza: el dato del comercio no lo contesta.
   var plazo = /\b(?:cuando|cuanto|hora|horas|dia|dias|hoy|manana|semana|demora|tarda)\b/.test(t);
   if (pregunta && !/\b(?:fotos?|imagen|imagenes|videos?|catalogo|lista|informacion|cotizacion|link|enlace)\b/.test(t) && QD_CONFIANZA.test(t) && !QD_RECLAMO.test(t) && !/\bllego\b/.test(t) && !(plazo && /\bllega/.test(t))) return 'confianza';
+  if (qdIncluyeEnvio(t)) return 'envios';
   if (QD_AJENO_AL_ENVIO.test(t) || QD_LEYENDA.test(t)) return '';
   if (qdCostoDeEnvio(n)) return 'envios';   // «¿cuánto me sale puesto en <lugar>?» es el costo del envío (auditoría del 23/12/2026)
   if (pvPreguntaEnvio(t)) return 'envios';
@@ -106,6 +109,12 @@ function qdCostoDeEnvio(n) {
   if (QD_PUESTO_EN.test(t)) return true;
   return QD_ENVIO_NOMBRADO.test(t) && !QD_MANDAME.test(t) && QD_PALABRA_DE_COSTO.test(t);
 }
+
+// 24/12/2026: «¿El precio incluye el envío?» recibía «¡Sí, enviamos…!», que se lee como incluido. Y «¿me lo entregan a domicilio?» no se contesta con la lista de transportadoras.
+var QD_INCLUYE_ENVIO = /\b(?:incluid[oa]s?|incluyen?) (?:(?:ya )?(?:el|los) )?envios?\b|\benvios? (?:(?:esta|es|va|viene|ya) )?(?:incluid[oa]s?|aparte|gratis)\b|\b(?:precio|valor|costo|cuesta|sale)\b.{0,40}\bcon (?:el )?envio\b|\bcon (?:el )?envio incluido\b/;
+var QD_DOMICILIO = /\b(?:entrega[nr]?(?:melos?|melas?|lo|la)?|llevan|llevar(?:melo|mela|lo|la)?|traen)\b.*\b(?:a domicilio|a (?:mi |la )?(?:casa|puerta)|puerta a puerta)\b|\b(?:entregas?|repartos?) a domicilio\b/;
+function qdIncluyeEnvio(n) { var t = qdSinTipeo(n); return t.length <= 200 && QD_INCLUYE_ENVIO.test(t); }
+function qdPideDomicilio(n, crudo) { var t = qdSinTipeo(n); return t.length <= 200 && qdEsPregunta(crudo, t) && QD_DOMICILIO.test(t); }
 
 // ¿El texto del modelo YA contesta lo que preguntó? (auditoría de la comercial, 23/12/2026, punto 4a: salían pegados el dato fijo del comercio y la respuesta del modelo sobre lo mismo). Solo cuentan las oraciones que
 // INFORMAN: «¿prefieres recojo o envío?» no dice si hacen envíos. Si contesta, el dato fijo sobra; si no, sale el dato fijo con el paso del código.

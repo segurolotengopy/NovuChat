@@ -209,6 +209,7 @@
     "- \"texto\" no lleva totales ni cuenta el pedido en líneas: el sistema agrega el resumen."
   ],
   "textos": {
+    "d.envioAparte": "El precio publicado es solo por el equipo; el envío se suma aparte.",
     "saludoMinimo": "Hola, soy el asistente virtual.",
     "cortes": "Recibí tu mensaje. Puedes escribirme, mandarme una nota de voz, una foto o un PDF, como prefieras.",
     "identidad": "Soy el asistente virtual de {NEGOCIO}, una inteligencia artificial. Puedo mostrarte los modelos del catálogo y armar tu pedido. Si prefieres hablar con una persona del equipo, escríbeme «quiero hablar con una persona» y aviso a recepción.",
@@ -280,6 +281,7 @@
     "no_cancelo": "Cambiaste tu pedido, pero desde aquí no puedo cerrar el cobro anterior: no pagues con ese QR.",
     "no_cancelo_anular": "Desde aquí no pude cerrar el cobro anterior de tu pedido: no pagues con ese QR. Tu pedido sigue como estaba.",
     "pago_especial": "Por este chat el pago es total. El pago contra entrega, a crédito o en cuotas y con tarjeta lo evalúa directamente una persona del equipo.",
+    "domicilio": "Enviamos a toda Argentina. La entrega a domicilio la confirma recepción.",
     "envio_a_cotizar": "Tu pedido sigue anotado tal como está. El costo exacto del envío lo cotiza recepción."
   },
   "motivosAviso": {
@@ -307,6 +309,7 @@
     "alias_ok": "pago por alias: el comprobante llegó y los datos coinciden con el pedido; revisa tu cuenta antes de entregar",
     "pago_especial": "consulta por pago contra entrega, a crédito o en cuotas, o con tarjeta",
     "comprobante_en_revision": "el cliente volvió a escribir con su comprobante en revisión: revisa el comprobante y respóndele",
+    "domicilio": "pregunta si la entrega es a domicilio: confírmale cómo se entrega en su localidad",
     "envio_a_cotizar": "con el pedido ya confirmado, el cliente pide el costo exacto del envío: cotízalo y respóndele"
   },
   "alertasCatalogo": {
