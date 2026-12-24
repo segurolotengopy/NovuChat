@@ -211,6 +211,7 @@
     "- \"texto\" no lleva totales ni cuenta el pedido en líneas: el sistema agrega el resumen."
   ],
   "textos": {
+    "d.pendiente": "Tu pedido sigue pendiente de confirmar: {PIEZAS} — {TOTAL}.",
     "d.dudaCancelar": "¿Anulo tu pedido o sigues con él?",
     "d.anularSi": "Sí, anular pedido",
     "d.anularNo": "No, seguir",

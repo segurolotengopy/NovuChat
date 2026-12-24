@@ -63,7 +63,7 @@ function vxFichaBase() {
     carrito: [], nota: '', entrega: vxEntregaBase(), cierre: false, pedidos: 0, qrHastaMs: 0, qrCarrito: [], comprobanteMs: 0, mostrados: [], hist: [], avisoConsultaMs: 0, avisoSinAvanceMs: 0, sinAvance: 0, fallos: 0, ultimoMensajeMs: 0, ofrecidos: [], avisoNoCuadraMs: 0,
     aliasPedidoId: '', aliasEstado: '', aliasVenceMs: 0, aliasMontoCent: 0, aliasAr: '',
     catalogoOfrecido: false, pedidoCatalogo: '', derivadoMs: 0, aparte: false, pasoPedido: false,
-    pide: [], lista: { cat: '', n: 0 },
+    pide: [], lista: { cat: '', n: 0 }, resumenVisto: '',
   };
 }
 // QUÉ DATO PIDIÓ EL CÓDIGO en su último mensaje: `pide` ⊂ departamento, provincia, ciudad, direccion, nombre, documento, celular. Lo escribe el CÓDIGO al armar la pregunta (`vxPideDeEntrega`), nunca se deduce del texto del modelo.
@@ -108,7 +108,7 @@ function vxFichaVigente(e, ahoraMs) {
     // La nota del cliente del mensaje pegado (UNA por pedido, hasta 500 caracteres; se vacía con el pedido).
     nota: typeof e.nota === 'string' ? utRecortarPuntos(e.nota.normalize('NFC').replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim(), 500) : '',   // sin cbLinea (borra «<>&»): la nota se conserva tal cual la limpió vxLimpiarNota
     entrega: vxEntregaDeFicha(e.entrega),
-    cierre: e.cierre === true,
+    cierre: e.cierre === true, resumenVisto: typeof e.resumenVisto === 'string' ? e.resumenVisto.slice(0, 80) : '',
     pedidos: utNumero(e.pedidos, 100000),
     qrHastaMs: utNumero(e.qrHastaMs),
     qrCarrito: vxCarritoConPrecios(e.qrCarrito),
