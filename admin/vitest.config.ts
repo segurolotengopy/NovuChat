@@ -177,6 +177,7 @@ export const SUITES_PURAS = [
   'pruebas/core/datos-del-tenant.test.ts',
   // Menú interactivo por datos y cobro de demostración (B2, 29/11/2026): el JSON del Demo B con el n8n de mentira; sin emulador ni red.
   'pruebas/modulos/menu-interactivo/menu-por-codigo.test.ts',
+  'pruebas/core/marcas-del-guion.test.ts',
   // CEAMI (demostración, 29/11/2026): el lienzo del Demo B más los datos de `ceami-demo`, con el n8n de mentira; sin emulador ni red.
   'pruebas/tenants/ceami-demo/conversacion.test.ts',
   'pruebas/core/receptor-entrada.test.ts',
@@ -366,6 +367,8 @@ export const SUITES_PURAS = [
   'pruebas/tenants/shady-curi/haiku-api-real.test.ts',
   'pruebas/modulos/captacion/consulta.test.ts',
   'pruebas/modulos/captacion/construir-consulta.test.ts',
+  // Campañas en línea: pieza pura y el injerto de la ficha del anuncio (sin Firestore).
+  'pruebas/modulos/campanas/ficha-del-anuncio.test.ts',
 ];
 
 // Una entrada de SUITES_PURAS que no existe no falla sola: la suite movida sale

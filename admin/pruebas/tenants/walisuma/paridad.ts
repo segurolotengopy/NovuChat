@@ -244,7 +244,41 @@ export const QR_SOLO_PIEZAS_DECLARADAS: DiferenciaDeclarada[] = [
   ...QR_SOLO_PIEZAS('envio-bajo-umbral-ubicacion', 3, 1, [4, 6]),
   ...QR_SOLO_PIEZAS('qr-y-pedido', 6, 1, [4, 6]), ...QR_SOLO_PIEZAS('qr-y-pedido', 7, 2, [7, 9]), ...QR_SOLO_PIEZAS('qr-y-pedido', 9, 1, [4, 6]),
 ];
+/**
+ * QR DE COBRO REAL POR ENLACE (22/12/2026): el QR del comercio sale con `image.link` (el enlace que publica la consola) en lugar de `image.id` (media id de Meta), y el guardado de la imagen saliente suma la vía «enlace» (+2 nodos por flujo).
+ * La declaración es lo más angosta posible: SOLO las dos hojas `image.id` y `image.link` del mensaje del QR (en `mensajes[1]` y en la llamada a Meta que lo envía), turno por turno; nada más del mensaje (caption, tipo, destinatario) se declara.
+ * Los 2 nodos nuevos se deshacen con el adaptador estructural `sinViaEnlace` (`gemini-de-antes.ts`), y las llamadas de la rama del guardado de la imagen saliente no se registran en ninguno de los dos lados (ver `envolver`).
+ * Cada fila es [guion, turno, índice de la llamada a Meta que envía el QR]. Una diferencia distinta (otra hoja, otro turno, otro guion) NO queda cubierta y falla la paridad (prueba negada en `paridad.test.ts`).
+ */
+const QR_POR_ENLACE_AUTORIZADO = 'Andres (botón, 22/12/2026)';
+const QR_POR_ENLACE_PORQUE = 'QR de cobro real por enlace (image.link desde la consola) en lugar de media id; vía enlace del guardado saliente, +2 nodos por flujo';
+export const QR_POR_ENLACE: DiferenciaDeclarada[] = ([
+  ['carrito-catalogo-web', 2, 7],
+  ['carrito-listo-largo', 5, 7],
+  ['cobro-cambiado-cierra', 2, 7],
+  ['cobro-cambiado-cierra', 3, 8],
+  ['cobro-cambiado-servidor-no-cierra', 2, 7],
+  ['comprobante-por-corregir', 2, 7],
+  ['comprobante-sin-cotejo', 2, 7],
+  ['comprobante-valido', 2, 7],
+  ['envio-bajo-umbral-ubicacion', 3, 5],
+  ['miniCRM', 3, 7],
+  ['qr-abierto-pide-envio', 2, 7],
+  ['qr-y-pedido', 2, 4],
+  ['qr-y-pedido', 3, 7],
+  ['qr-y-pedido', 4, 7],
+  ['qr-y-pedido', 6, 5],
+  ['qr-y-pedido', 7, 8],
+  ['qr-y-pedido', 9, 5],
+  ['qr-y-pedido', 10, 7],
+  ['textos-del-pedido', 21, 7],
+  ['textos-del-pedido', 28, 7],
+  ['venta-completa-texto', 4, 7]
+] as const).flatMap(([guion, turno, llamada]) => ['mensajes[1].payload.image', `llamadas[${llamada}].cuerpo.image`].flatMap((base) => ['id', 'link'].map((hoja): DiferenciaDeclarada => ({
+  guion, turno, campo: `${base}.${hoja}`, porque: QR_POR_ENLACE_PORQUE, autorizadoPor: QR_POR_ENLACE_AUTORIZADO,
+}))));
 export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
+  ...QR_POR_ENLACE,
   ...TANDA5,
   ...RECLAMO_SILVANA_HIST,
   ...RESCATE_SIGUE_EL_PEDIDO.flatMap(([guion, turno, campos]) => campos.map((campo) => ({
@@ -332,6 +366,8 @@ const sinSecretos = (v: unknown): unknown => {
   return v;
 };
 
+/** Los nodos HTTP de la rama del guardado de la imagen saliente, por media id y por enlace: sus llamadas no entran en la red de paridad (ver `envolver`). */
+const LLAMADAS_DEL_GUARDADO_SALIENTE = ['Pedir imagen a Meta (guardado saliente)', 'Descargar imagen de Meta (guardado saliente)', 'Descargar enlace (guardado saliente)', 'Guardar imagen enviada'];
 export function correrGuion(flujo: Flujo, guion: Guion): ResultadoGuion {
   const crm = guion.planilla ? planilla() : null;
   /** Las llamadas a dobles del turno en curso (todas, en orden). */
@@ -344,6 +380,9 @@ export function correrGuion(flujo: Flujo, guion: Guion): ResultadoGuion {
         // Foto exacta (07/12/2026): «Comparar con fotos de referencia» es el único nodo nuevo y no existe en la copia congelada; con el doble por omisión (`sin_referencias`) no cambia nada de lo que ve el cliente. Su llamada
         // no entra en la red de paridad (la prueba su propia suite: `foto-exacta-flujo.test.ts`), para no correr los índices de `llamadas[n]` que declaran las diferencias.
         if (ll.nodo === 'Comparar con fotos de referencia') return typeof original === 'function' ? original(ll) : original;
+        // Guardado de la imagen saliente (22/12/2026, QR por enlace, autorizado por Andres, botón del 22/12/2026): ANTES lo hace por media id (3 llamadas) y AHORA por enlace (2 llamadas), así que sus llamadas no se registran en ninguno de los dos lados
+        // (el doble sí corre), para no correr los índices de `llamadas[n]` que siguen (miniCRM). Lo prueba su propia suite: `guardado-saliente.test.ts` (core) y las de armado.
+        if (LLAMADAS_DEL_GUARDADO_SALIENTE.includes(ll.nodo)) return typeof original === 'function' ? original(ll) : original;
         llamadasDelTurno.push({ nodo: ll.nodo, metodo: ll.metodo, url: sinSecretos(ll.url), parametros: sinSecretos(parametros), cuerpo: sinSecretos(ll.cuerpo ?? null) } as J);
         return typeof original === 'function' ? original(ll) : original;
       };
@@ -791,7 +830,7 @@ export const GUIONES: Guion[] = [
         },
         nota: 'el carrito de un envío sin ciudad conocida: se pide «la ciudad del envío»',
       },
-      med(tel(96), IMG(5), { opciones: { panel: panelOk({ cobro: { activo: true, qr: { url: 'https://qr.example.com/q.png' }, pendiente: true, pedido: 'WL9', regla: 2 } }), medio: { clasificacion: COMPROBANTE_W }, cotejo: cotejoValidoConCodigo(450) }, nota: 'comprobante válido sin total conocido: «Pedido confirmado» sin el monto' }),
+      med(tel(96), IMG(5), { opciones: { panel: panelOk({ cobro: { activo: true, qr: { url: 'https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }, pendiente: true, pedido: 'WL9', regla: 2 } }), medio: { clasificacion: COMPROBANTE_W }, cotejo: cotejoValidoConCodigo(450) }, nota: 'comprobante válido sin total conocido: «Pedido confirmado» sin el monto' }),
       med(tel(97), IMG(6), { opciones: { cotejo: { statusCode: 200, body: { estado: 'reintentar', motivo: 'monto_distinto' } } }, nota: 'monto distinto sin los montos del servidor ni total: «no coincide con su pedido»' }),
       msg(tel(98), 'quiero una billetera', { opciones: { panel: panelOk(), base: { modosDeEntrega: 'Envío en La Paz, Envío en Santa Cruz, Envío nacional, Recojo en tienda' } } }),
       msg(tel(98), 'quiero pagar: recojo en tienda', { nota: 'el QR sale' }),

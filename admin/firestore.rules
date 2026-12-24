@@ -2143,7 +2143,8 @@ service cloud.firestore {
                       && !request.resource.data.keys().hasAny(['turno', 'envioPersona',
                                                                'ultimoSalientePersonaEn', 'ultimoEntrantePausadoEn', 'phoneNumberId', 'ultimaRetomadaEn', 'ultimaRetomadaMensajeId',
                                                                'rescate', 'riesgoEn', 'bloqueada', 'bloqueadaPor', 'bloqueadaEn',
-                                                               'ultimoPedido', 'campanaRespuesta', 'campanaEnviada']);
+                                                               'ultimoPedido', 'campanaRespuesta', 'campanaEnviada',
+                                                               'necesitaHumano', 'necesitaHumanoEn']);
         allow delete: if false;
 
         // Dos ramas de actualización disjuntas:
@@ -2161,7 +2162,8 @@ service cloud.firestore {
                           && !request.resource.data.diff(resource.data).affectedKeys()
                                 .hasAny(['turno', 'envioPersona', 'ultimoSalientePersonaEn', 'ultimoEntrantePausadoEn', 'phoneNumberId', 'ultimaRetomadaEn', 'ultimaRetomadaMensajeId',
                                          'rescate', 'riesgoEn', 'bloqueada', 'bloqueadaPor', 'bloqueadaEn',
-                                         'ultimoPedido', 'campanaRespuesta', 'campanaEnviada']))
+                                         'ultimoPedido', 'campanaRespuesta', 'campanaEnviada',
+                                         'necesitaHumano', 'necesitaHumanoEn']))
                       || (esPersonaDelNegocio(tenantId)
                           && tenantOperativo(tenantId)
                           // `noContactar` es la lista de no molestar (bloque 4): una
@@ -2191,6 +2193,9 @@ service cloud.firestore {
         function conversacionValida() {
           let d = request.resource.data;
           return d.keys().hasOnly([
+                   // El pase a recepción lo escribe el servidor (SDK Admin): se tolera su presencia para que la ingesta
+                   // por SDK cliente pueda seguir actualizando el resumen. Ningún cliente lo crea ni lo cambia.
+                   'necesitaHumano', 'necesitaHumanoEn',
                    'telefono', 'nombreContacto', 'ultimoMensaje', 'ultimoEn',
                    'canal', 'mensajesTotal', 'etiquetas', 'atendidaPor',
                    'notaInterna',

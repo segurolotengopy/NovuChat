@@ -185,6 +185,20 @@
       ]
     },
     {
+      "collectionGroup": "conversaciones",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "necesitaHumano",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "ultimoEn",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "eventos",
       "queryScope": "COLLECTION",
       "fields": [

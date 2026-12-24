@@ -15,7 +15,7 @@ function cnNodo(n) { return Object.prototype.hasOwnProperty.call(__NODOS__, n); 
 function cnPrimero(n) { return __NODOS__[n] === undefined ? null : __NODOS__[n]; }
 `;
 const M = runInNewContext(`${PRELUDIO}\n${leerFuentes(['Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/venta-digital/diferencias.js', 'Flujos/src/modulos/venta-digital/carrito.js', 'Flujos/src/modulos/pedidos/comprobante-diferencias.js',
-  'Flujos/src/modulos/pedidos/entrega.js', 'Flujos/src/modulos/cobros/panel-de-cobro-y-comprobante.js'])}\n({ pnlPanelDe, pnlMediaId, pnlCobro, pnlCobroCerrado, pnlCodigoPedido, pnlCrearComprobante, pnlPrefijoValido });`, Object.assign(Object.create(null), { __NODOS__: NODOS })) as Record<string, Fn>;
+  'Flujos/src/modulos/pedidos/entrega.js', 'Flujos/src/modulos/cobros/panel-de-cobro-y-comprobante.js'])}\n({ pnlPanelDe, pnlCobro, pnlCobroCerrado, pnlCodigoPedido, pnlCrearComprobante, pnlPrefijoValido });`, Object.assign(Object.create(null), { __NODOS__: NODOS })) as Record<string, Fn>;
 
 const frases: J = {
   pedidoConfirmado: 'Pedido confirmado{CODIGO}.', comprobanteCoincide: 'Su comprobante llegó y los datos coinciden con su pedido.', comprobanteCoincideConTotal: 'Su comprobante llegó y los datos coinciden con su pedido por {TOTAL}.',
@@ -42,18 +42,39 @@ const correr = (cotejo: J | null, extra: J = {}): J => {
   return crear()['resolverComprobante'](contexto());
 };
 
+const HOST = 'us-east1-demo-novuchat-pruebas.cloudfunctions.net';
+const FICHA = 'a'.repeat(32);
+const RECHAZADAS = [
+  `https://x.test/imagenDeCobro?f=${FICHA}`, `https://${HOST}.x.test/imagenDeCobro?f=${FICHA}`, `https://x.test/?u=https://${HOST}/imagenDeCobro?f=${FICHA}`,
+  `https://a.b.cloudfunctions.net/imagenDeCobro?f=${FICHA}`, `https://${HOST}:443/imagenDeCobro?f=${FICHA}`, `https://${HOST}:8443/imagenDeCobro?f=${FICHA}`,
+  `https://${HOST}/otraRuta?f=${FICHA}`, `https://${HOST}/imagenDeCobro/x?f=${FICHA}`, `https://${HOST}/imagenDeCobro?g=${FICHA}`,
+  `https://${HOST}/imagenDeCobro?f=${'a'.repeat(31)}`, `https://${HOST}/imagenDeCobro?f=${'a'.repeat(33)}`, `https://${HOST}/imagenDeCobro?f=${'g'.repeat(32)}`,
+  `https://${HOST}/imagenDeCobro?f=${FICHA}&x=1`, `https://${HOST}/imagenDeCobro?f=${FICHA}#x`, `https://${HOST}/imagenDeCobro`, 'https://x.test/qr.png',
+];
+
 describe('el cobro del panel', () => {
-  it('el cobro es REAL solo con el servidor diciéndolo y un id de medio válido; el QR nunca viaja como dirección', () => {
-    const panel = (cobro: J, venta: J): J => M['pnlPanelDe']!({ statusCode: 200, body: JSON.stringify({ tenantId: 't', cobroReal: { activo: true }, cobro: { qr: { url: 'https://x.test/qr.png' }, ...cobro }, venta }) });
-    const real = M['pnlCobro']!(panel({ pendiente: true, monto: 200, pedido: 'wa_r1', vencidoHaceMin: 3.7 }, { mediaIdQr: 'MEDIA12345' }));
-    expect(real).toMatchObject({ modo: 'real', mediaId: 'MEDIA12345', pendiente: true, monto: 200, pedidoRef: 'wa_r1', vencidoHaceMin: 3 });
-    expect(M['pnlCobro']!(panel({}, { mediaIdQr: 'MEDIA12345' }))).toMatchObject({ modo: 'real', pendiente: false, monto: null, vencidoHaceMin: null });
-    // NEGADO: sin id de medio válido, sin consola o con otro estado, no hay cobro
-    for (const malo of ['', 'a b', 'x', 'https://x.test/qr.png', 7]) expect(M['pnlCobro']!(panel({}, { mediaIdQr: malo })), String(malo)).toMatchObject({ modo: 'ninguno', mediaId: '' });
+  it('la lista blanca del QR es la misma expresión en los dos sitios que deciden enviarlo', () => {
+    const de = (ruta: string): string => /_DEL_SERVIDOR = (\/\^.*\$\/);/.exec(leerFuentes([ruta]))?.[1] ?? '';
+    expect(de('Flujos/src/modulos/cobros/panel-de-cobro-y-comprobante.js')).not.toBe('');
+    expect(de('Flujos/src/core/venta/config-del-negocio.js')).toBe(de('Flujos/src/modulos/cobros/panel-de-cobro-y-comprobante.js'));
+  });
+  it('el cobro es REAL solo con el servidor diciéndolo y una URL https; el QR sale por enlace y nunca por un id de medio', () => {
+    const URL = `https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=${'a'.repeat(32)}`;
+    const panel = (cobro: J, venta: J, cobroReal: J | null = { activo: true }, url: string = URL): J => M['pnlPanelDe']!({ statusCode: 200, body: JSON.stringify({ tenantId: 't', ...(cobroReal ? { cobroReal } : {}), cobro: { qr: { url }, ...cobro }, venta }) });
+    const real = M['pnlCobro']!(panel({ pendiente: true, monto: 200, pedido: 'wa_r1', vencidoHaceMin: 3.7 }, {}));
+    expect(real).toMatchObject({ modo: 'real', qrUrl: URL, pendiente: true, monto: 200, pedidoRef: 'wa_r1', vencidoHaceMin: 3 });
+    expect(real).not.toHaveProperty('mediaId');
+    // con cobro real activo y URL https, sale esa URL aunque mediaIdQr traiga otro valor
+    expect(M['pnlCobro']!(panel({}, { mediaIdQr: 'MEDIA12345' }))).toMatchObject({ modo: 'real', qrUrl: URL, pendiente: false, monto: null, vencidoHaceMin: null });
+    // NEGADO: mediaIdQr sin cobroReal no es cobro
+    expect(M['pnlCobro']!(panel({}, { mediaIdQr: 'MEDIA12345' }, null))).toMatchObject({ modo: 'ninguno', qrUrl: '' });
+    // NEGADO: URL http, IP, localhost o vacía
+    for (const mala of ['http://x.test/qr.png', 'https://10.0.0.5/qr.png', 'https://127.0.0.1/qr.png', 'https://localhost/qr.png', 'http://localhost/qr.png', '']) expect(M['pnlCobro']!(panel({}, { mediaIdQr: 'MEDIA12345' }, { activo: true }, mala)), mala).toMatchObject({ modo: 'ninguno', qrUrl: '' });
+    // NEGADO (lista blanca): https con otro anfitrión, con puerto, con otra ruta o con una ficha de otro largo no es cobro
+    for (const mala of RECHAZADAS) expect(M['pnlCobro']!(panel({}, {}, { activo: true }, mala)), mala).toMatchObject({ modo: 'ninguno', qrUrl: '' });
     expect(M['pnlPanelDe']!({ statusCode: 500, body: '{}' })).toEqual({ ok: false, cuerpo: {} });
     expect(M['pnlPanelDe']!({ statusCode: 200, body: 'no es json' })['ok']).toBe(false);
     expect(M['pnlCobro']!({ ok: false, cuerpo: {} })).toMatchObject({ modo: 'ninguno' });
-    expect(M['pnlMediaId']!('MEDIA12345')).toBe('MEDIA12345');
   });
   it('el cobro cerrado: 200 y sin la marca de servicio cortado; el código del pedido, solo con la forma exacta del prefijo del comercio', () => {
     expect(M['pnlCobroCerrado']!({ statusCode: 200, body: {} })).toBe(true);

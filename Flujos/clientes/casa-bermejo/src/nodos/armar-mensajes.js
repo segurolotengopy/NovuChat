@@ -411,16 +411,16 @@ if (puerta.ruta === 'sigue') {
     hist(fg('memoriaCatalogo'));
     nuevos.catalogoOfrecido = enlaceCat !== '' ? true : fichaAntes.catalogoOfrecido;
   } else if (tipoDePlan === 'qr') {
-    // Nunca un QR sin monto del carrito, sin id de medio o sin un id de pedido válido: se pasa con recepción (sin decir que se avisó: aquí no hay aviso).
+    // Nunca un QR sin monto del carrito, sin URL válida de la imagen o sin un id de pedido válido: se pasa con recepción (sin decir que se avisó: aquí no hay aviso).
     const lineas = pedConNombres(d.lineas, c.vendibles);
-    if (!Number.isSafeInteger(d.total) || d.total <= 0 || d.monto !== d.total / 100 || !/^[A-Za-z0-9_-]{5,100}$/.test(String(d.mediaId || '')) || !/^[A-Za-z0-9]{3,40}$/.test(String(d.pedidoId || ''))) {
+    if (!Number.isSafeInteger(d.total) || d.total <= 0 || d.monto !== d.total / 100 || !cbUrlSegura(d.qrUrl) || !/^[A-Za-z0-9]{3,40}$/.test(String(d.pedidoId || ''))) {
       tipoDePlan = 'derivar';
       msgs = [conRecepcion(conSaludo(vdIntro('monto_invalido') + ' ' + fg('escribeARecepcion')))];
     } else {
       const resumen = (d.desdeCatalogo === true ? fg('qrDelCatalogo') + '\n\n' : '') + (d.cambioDePedido ? (d.cancelarCobro === true ? fgT('qrActualizadoAnulado') + '\n\n' : fg('qrActualizado') + '\n\n') : '') + fg('qrResumen') + '\n\n' + vcResumen(lineas) + (notaDe(d) !== '' ? '\n\n' + notaDe(d) : '') + '\n\n' + fg('qrEntrega', { ENTREGA: String(vxEntregaTexto(d.entrega)) }) + (vxEsRetiro(vxEntregaDeFicha(d.entrega).modo) && uTienda.direccion !== '' ? ' ' + fg('qrRetiraEn', { DIRECCION: String(/[.!?]$/.test(uTienda.direccion) ? uTienda.direccion : uTienda.direccion + '.') }) : '') + ' ' + fg('qrTotalSinEntrega') + '\n\n' + fg('qrAbajo');
       const pie = vxSeguro(fg('qrPie', { MONTO: String(vcMonto(d.total)), PEDIDO: String(d.pedidoId) }), usted);
       const respaldo = fg('qrRespaldo');
-      const imagen = cmMensaje('cliente', Object.assign(cmBase('image'), { image: { id: d.mediaId, caption: pie } }), pie, respaldo, { tipoReporte: 'image' });
+      const imagen = cmMensaje('cliente', Object.assign(cmBase('image'), { image: { link: d.qrUrl, caption: pie } }), pie, respaldo, { tipoReporte: 'image' });
       // El evento que ABRE el cobro: `qr_enviado`, con `referencia` (el pedido) y `monto` (el del carrito, en bolivianos). Cobro real: regla 2 (15 minutos, 3 intentos).
       imagen.evento = 'qr_enviado'; imagen.reglaCobro = 2; imagen.referencia = String(d.pedidoId); imagen.monto = d.monto;
       // Para que el servidor cree el pedido `wa_<referencia>`: el catálogo es externo (NovuTienda) y el servidor no puede recalcularlo, así que viajan el precio y el nombre del CATÁLOGO, calculados aquí.
@@ -516,13 +516,13 @@ if (puerta.ruta === 'sigue') {
   }
 }
 
-// EL BOTÓN «VER CATÁLOGO» en el MISMO mensaje del turno (0 mensajes más), desde el dato `enlaceCatalogo` del comercio (la «D7» está derogada, 27/11/2026): en el SALUDO (4.2: el saludo trae opciones) y siempre que lo que el modelo escribió mencione el catálogo, un enlace
-// o una página (el código cumple lo que el texto dice), también con un pedido o un QR en curso. Un texto que no cabe en el cuerpo del botón lleva la dirección en una línea al final. Sin enlace del comercio, nada lo promete.
+// EL BOTÓN «VER CATÁLOGO» en el MISMO mensaje del turno (0 mensajes más), desde el dato `enlaceCatalogo` del comercio (la «D7» está derogada, 27/11/2026): en el SALUDO (4.2: el saludo trae opciones; también cuando el cliente vuelve a saludar), cuando el cliente pide «catálogo» o «categorías» sin pedido en curso (ni uno ni otro con datos de entrega pendientes), y siempre que lo que el modelo escribió mencione el catálogo, un enlace
+// o una página (el código cumple lo que el texto dice), también con un pedido o un QR en curso. Un texto de más de 1000 caracteres sale ENTERO, con la dirección en una línea al final (como `textoConEnlace`): nunca se corta. Sin enlace del comercio, nada lo promete.
 if (puerta.ruta === 'sigue' && msgs.length === 1 && enlaceCat !== '' && msgs[0] && msgs[0].payload && msgs[0].payload.type === 'text' && String(msgs[0].texto).indexOf(enlaceCat) < 0) {
-  const esSaludo = fichaAntes.saludado !== true && ['modelo', 'cortes', 'anuncio'].indexOf(tipoDePlan) >= 0;
+  const sinDatos = !(d.pide || []).length && !(fichaAntes.pide || []).length, esSaludo = (fichaAntes.saludado !== true || (clienteSaluda && sinDatos)) && ['modelo', 'cortes', 'anuncio'].indexOf(tipoDePlan) >= 0;
   const mencionaEnlace = tipoDePlan === 'modelo' && dvPrometeEnlace(d.texto, vcNorm);
-  if (esSaludo || mencionaEnlace) {
-    if (cwConBotonCatalogo(msgs[0], enlaceCat)) nuevos.catalogoOfrecido = true;
+  if (esSaludo || mencionaEnlace || (tipoDePlan === 'modelo' && sinDatos && (d.lineas || []).length === 0 && dvPideCatalogo(c.plan.textoCliente, vcNorm))) {
+    if (msgs[0].texto.length <= 1000 && cwConBotonCatalogo(msgs[0], enlaceCat)) nuevos.catalogoOfrecido = true;
     else {
       const y = msgs[0].texto.slice(0, 4000 - lineaEnlace.length - enlaceCat.length - 2).trimEnd() + '\n\n' + lineaEnlace + enlaceCat;
       msgs[0].payload = cmTexto(y); msgs[0].texto = y; msgs[0].respaldo = y;

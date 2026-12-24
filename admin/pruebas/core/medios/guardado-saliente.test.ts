@@ -289,8 +289,8 @@ describe('la rama corrida en el arnés de n8n, sobre un flujo mínimo de envío 
 // ---------------------------------------------------------------- 3. los flujos versionados
 const CON_RAMA: Array<{ archivo: string; vias: ViaDelGuardadoSaliente[]; reportero?: string; envio?: string }> = [
   ...['venta-minima.qtaco.json', 'venta-minima.qtaco-3727.json', 'venta-minima.prueba.json', 'venta-minima.ensayo-demo-a.json'].map((a) => ({ archivo: `clientes/venta-minima/${a}`, vias: ['enlace'] as ViaDelGuardadoSaliente[] })),
-  ...['walisuma.json', 'walisuma.prueba.json'].map((a) => ({ archivo: `clientes/walisuma/${a}`, vias: ['media'] as ViaDelGuardadoSaliente[] })),
-  ...['casa-bermejo.json', 'casa-bermejo.prueba.json'].map((a) => ({ archivo: `clientes/casa-bermejo/${a}`, vias: ['media'] as ViaDelGuardadoSaliente[] })),
+  ...['walisuma.json', 'walisuma.prueba.json'].map((a) => ({ archivo: `clientes/walisuma/${a}`, vias: ['enlace', 'media'] as ViaDelGuardadoSaliente[] })), // 22/12/2026: el QR sale por enlace (la consola) y el id de medio queda para lo que ya existía
+  ...['casa-bermejo.json', 'casa-bermejo.prueba.json'].map((a) => ({ archivo: `clientes/casa-bermejo/${a}`, vias: ['enlace', 'media'] as ViaDelGuardadoSaliente[] })),
   { archivo: 'clientes/demo-a/demo-a-agendamiento.json', vias: ['enlace'], reportero: 'Reportar QR (saliente)', envio: 'Enviar QR de la seña' },
   { archivo: 'clientes/demo-b/demo-b-venta-cobro.json', vias: ['enlace', 'media'], reportero: 'Reportar QR (saliente)', envio: 'Enviar QR de cobro' },
 ];
@@ -331,8 +331,8 @@ describe('cada flujo versionado que envía una imagen del asistente lleva la ram
     const total = (a: string): number => leer(a).nodes.length;
     expect(total('clientes/venta-minima/venta-minima.qtaco.json')).toBe(78);
     expect(total('clientes/venta-minima/venta-minima.qtaco-3727.json')).toBe(86);
-    expect(total('clientes/walisuma/walisuma.json')).toBe(78); // +2 Claude Haiku 5.5 (20/12/2026, orden de Andres); +4 de la ráfaga de textos (autorizado por Andres el 25/11/2026) y +1 «Comparar con fotos de referencia» (foto exacta, 07/12/2026)
-    expect(total('clientes/casa-bermejo/casa-bermejo.json')).toBe(79);   // +1 «Traer catálogo del otro mercado» (19/12/2026, excepción autorizada por Andres)   // 63 + «Carrito del catálogo» (webhook, módulo catalogo-web; excepción de tope aprobada 24/11/2026): un disparador, no envía imágenes ni lleva rama de guardado; +8 la rama del miniCRM (módulo `crm`, 14/12/2026, reclamo de Andres) +4 de la ráfaga de textos (pieza común del core; E5/E6 tramo 3b, 18/12/2026) +2 la llamada a Claude Haiku 5.5 (18/12/2026)
+    expect(total('clientes/walisuma/walisuma.json')).toBe(80); // +2 Claude Haiku 5.5 (20/12/2026, orden de Andres); +4 de la ráfaga de textos (autorizado por Andres el 25/11/2026) y +1 «Comparar con fotos de referencia» (foto exacta, 07/12/2026)
+    expect(total('clientes/casa-bermejo/casa-bermejo.json')).toBe(81);   // +1 «Traer catálogo del otro mercado» (19/12/2026, excepción autorizada por Andres)   // 63 + «Carrito del catálogo» (webhook, módulo catalogo-web; excepción de tope aprobada 24/11/2026): un disparador, no envía imágenes ni lleva rama de guardado; +8 la rama del miniCRM (módulo `crm`, 14/12/2026, reclamo de Andres) +4 de la ráfaga de textos (pieza común del core; E5/E6 tramo 3b, 18/12/2026) +2 la llamada a Claude Haiku 5.5 (18/12/2026)
     expect(total('clientes/demo-a/demo-a-agendamiento.json')).toBe(92);   // 82 + 4 de la ráfaga (autorizados por Andres) + la entrada del receptor (86 → 92; 03/12/2026, sin publicar): −1 Trigger +7 de la entrada (6 nodos y el adaptador)
     expect(total('clientes/demo-b/demo-b-venta-cobro.json')).toBe(106); // 99 − 1 (el WhatsApp Trigger) + 6 (la entrada del receptor) + 1 (el adaptador «Evento del receptor»; 29/11/2026) + 1 «Menú por código» (B2, diseño de la dueña del core del 29/11/2026; sin el dato `menu` no actúa): 99 = 93 + 4 de la ráfaga de textos (+4 autorizado por Andres el 25/11/2026) + 2 del catálogo por código (+2 autorizado por Andres el 28/11/2026: «Catálogo por código» y «¿Responde el código?»)
   });
@@ -353,7 +353,7 @@ describe('cada flujo versionado que envía una imagen del asistente lleva la ram
 
 // ---------------------------------------------------------------- 4. NEGANDO: cada regla de la guardia tiene la mutación que la rompe
 describe('la guardia del guardado saliente, NEGANDO', () => {
-  // Hasta el 29/11/2026 la base era el flujo de Antonio (dado de baja el 23/11); hoy, Casa Bermejo (misma vía `media`).
+  // Hasta el 29/11/2026 la base era el flujo de Antonio (dado de baja el 23/11); hoy, Casa Bermejo (vías `enlace` y `media` desde el 22/12/2026).
   const BASE = 'clientes/casa-bermejo/casa-bermejo.json';
   const BASE_B = 'clientes/demo-b/demo-b-venta-cobro.json';
   const conBase = (cambio: (f: any) => void, archivo = BASE, opciones: any = {}): string => {
@@ -372,7 +372,10 @@ describe('la guardia del guardado saliente, NEGANDO', () => {
   });
   it('un nodo de la rama que falta, o uno que sobra', () => {
     expect(conBase((f) => { f.nodes = f.nodes.filter((n: any) => n.name !== B); })).toMatch(/falta el nodo «Descargar imagen de Meta/);
-    expect(conBase((f) => { f.nodes.push({ ...copia(nodo(f, G)), id: 'x', name: 'Descargar enlace (guardado saliente)' }); })).toMatch(/sobra «Descargar enlace/);
+    expect(conBase((f) => { f.nodes = f.nodes.filter((n: any) => n.name !== 'Descargar enlace (guardado saliente)'); })).toMatch(/falta el nodo «Descargar enlace/);
+    // Un flujo de la vía `media` sola (la rama sintética) con un nodo de la vía `enlace` de más: sobra.
+    const soloMedia = conRama(['media']); soloMedia.nodes.push({ ...copia(nodo(soloMedia, G)), id: 'x', name: 'Descargar enlace (guardado saliente)' });
+    expect(hallazgosDelGuardadoSaliente(soloMedia, { vias: undefined }).join(' | ')).toMatch(/sobra «Descargar enlace/);
   });
   it('la rama no cuelga del reporte saliente, o está arriba de él', () => {
     expect(conBase((f) => { f.connections['Reportar mensaje (saliente)'].main[0] = []; })).toMatch(/no cuelga de «Reportar mensaje \(saliente\)»/);
@@ -431,7 +434,8 @@ describe('la guardia del guardado saliente, NEGANDO', () => {
     expect(conBase((f) => { nodo(f, P).parameters.jsCode += '\nconst x = this.helpers.getBinaryDataBuffer(0, "data");\n'; })).toMatch(/lee el contenido del binario/);
   });
   it('las vías: las que se esperan no son las del flujo', () => {
-    expect(conBase(() => undefined, BASE, { vias: ['enlace'] })).toMatch(/las vías son \["media"\] y se esperaban \["enlace"\]/);
+    expect(conBase(() => undefined, BASE, { vias: ['enlace'] })).toMatch(/las vías son \["enlace","media"\] y se esperaban \["enlace"\]/);
+    expect(conBase(() => undefined, BASE, { vias: ['media'] })).toMatch(/las vías son \["enlace","media"\] y se esperaban \["media"\]/);
   });
   it('sin la rama, con `exigir`, falla', () => {
     // Hasta el 29/11/2026 sobre el flujo viejo de las doctoras; hoy, sobre uno vivo sin la rama (Agenda mínima de Bellido).

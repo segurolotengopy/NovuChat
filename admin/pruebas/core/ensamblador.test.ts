@@ -381,8 +381,9 @@ describe('6. Ningún módulo, prompt ni manifiesto contiene un valor real', () =
     // `modulos/captacion/consulta/construir-consulta.mjs` es el armador común del catálogo consultable (`crearArmadorDeConsulta`): no es un módulo inyectable y SÍ se revisa.
     // `core/sin-agente/` trae también el armador de los flujos sin agente (`.mjs`, `.d.mts`): no son módulos inyectables, pero SÍ se revisan en busca de valores reales.
     // `core/datos/` trae el lector común de los datos del tenant (B0: `.mjs`, `.d.mts`): no es un módulo inyectable y SÍ se revisa.
+    // `modulos/campanas/ficha-del-anuncio.mjs` (y su `.d.mts`) es el injerto de la ficha vigente del anuncio que usa el `construir.mjs` de cada flujo con campañas en línea: no es un módulo inyectable y SÍ se revisa.
     // `core/modelo/` trae el proveedor del modelo (Gemini o Claude: `.mjs`, `.d.mts` y el `.js` de sus nodos Code): el `.mjs` no es un módulo inyectable y SÍ se revisa.
-    expect(TODOS.filter((p) => !p.includes('/core/modelo/') && !p.includes('/core/datos/') && !p.includes('/core/sin-agente/') && !p.includes('/core/indicador/') && !p.includes('/core/rafaga/') && !p.includes('/core/receptor/') && !p.includes('/modulos/catalogo-web/carrito-del-catalogo.mjs') && !p.includes('/modulos/crm/construir-crm.mjs') && !p.includes('/modulos/venta-digital/construir-venta.mjs') && !p.includes('/modulos/captacion/consulta/construir-consulta.mjs')).every((p) => /\.(js|md|json)$/.test(p))).toBe(true);
+    expect(TODOS.filter((p) => !p.includes('/core/modelo/') && !p.includes('/core/datos/') && !p.includes('/core/sin-agente/') && !p.includes('/core/indicador/') && !p.includes('/core/rafaga/') && !p.includes('/core/receptor/') && !p.includes('/modulos/catalogo-web/carrito-del-catalogo.mjs') && !p.includes('/modulos/crm/construir-crm.mjs') && !p.includes('/modulos/venta-digital/construir-venta.mjs') && !p.includes('/modulos/captacion/consulta/construir-consulta.mjs') && !p.includes('/modulos/campanas/ficha-del-anuncio.')).every((p) => /\.(js|md|json)$/.test(p))).toBe(true);
   });
 
   it.each(REGLAS)('%s', (_nombre, regla) => {

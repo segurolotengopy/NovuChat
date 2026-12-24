@@ -38,7 +38,13 @@ const IGUALDAD = ['==', 'in', 'array-contains'];
 
 /** Los campos distintos que toca una forma de consulta. */
 function camposDe(f: Omit<FormaConsulta, 'id'>): string[] {
-  return [...new Set([...f.filtros.map((x) => x.campo), ...f.orden.map((o) => o.campo)])];
+  return [...new Set([...f.filtros.map((x) => x.campo), ...(f.alguna ?? []).map((x) => x.campo), ...f.orden.map((o) => o.campo)])];
+}
+
+/** Un «o» se resuelve como una consulta por rama, y CADA rama pide su índice: aquí se abre en esas consultas. */
+function ramasDe(f: FormaConsulta): FormaConsulta[] {
+  if (!f.alguna) return [f];
+  return f.alguna.map((a) => ({ id: f.id, filtros: [a, ...f.filtros], orden: f.orden }));
 }
 
 /**
@@ -67,7 +73,7 @@ const mismoIndice = (a: CampoIndice[], b: CampoIndice[]) => JSON.stringify(a) ==
 /** Las formas que NO tienen cubierta su consulta en el archivo de índices que se pasa. */
 export function formasSinIndice(formas: readonly FormaConsulta[], archivo: ArchivoIndices): string[] {
   const faltan: string[] = [];
-  for (const forma of formas) {
+  for (const forma of formas.flatMap(ramasDe)) {
     const necesario = indiceNecesario(forma);
     if (necesario === null) {
       // Campo único: lo crea Firestore solo, salvo que un `fieldOverride` de `conversaciones` lo apague.
@@ -93,22 +99,23 @@ describe('cada forma de consulta de la pantalla tiene su índice declarado', () 
     expect(formasSinIndice(FORMAS_CONSULTA, indicesReales())).toEqual([]);
   });
 
-  it('las dos formas compuestas son estas y piden estos índices', () => {
-    const compuestas = FORMAS_CONSULTA.filter((f) => indiceNecesario(f) !== null).map((f) => [f.id, indiceNecesario(f)]);
+  it('las formas compuestas son estas y piden estos índices («humano» es un «o»: un índice por rama)', () => {
+    const compuestas = FORMAS_CONSULTA.flatMap(ramasDe).filter((f) => indiceNecesario(f) !== null).map((f) => [f.id, indiceNecesario(f)]);
     expect(compuestas).toEqual([
       ['humano', [{ fieldPath: 'atencionEstado', order: 'ASCENDING' }, { fieldPath: 'ultimoEn', order: 'DESCENDING' }]],
+      ['humano', [{ fieldPath: 'necesitaHumano', order: 'ASCENDING' }, { fieldPath: 'ultimoEn', order: 'DESCENDING' }]],
       ['noLeidas', [{ fieldPath: 'sinLeer', order: 'ASCENDING' }, { fieldPath: 'ultimoEn', order: 'DESCENDING' }]],
     ]);
   });
 
   it('las formas de campo único: «todas», «por vencer», teléfono (trozos y prefijo), nombre, ids y (H2) «turno.responde»', () => {
-    const unicas = FORMAS_CONSULTA.filter((f) => indiceNecesario(f) === null).map((f) => f.id);
+    const unicas = FORMAS_CONSULTA.flatMap(ramasDe).filter((f) => indiceNecesario(f) === null).map((f) => f.id);
     expect(unicas).toEqual(['todas', 'vencer', 'telefono-trozos', 'telefono-prefijo', 'nombre', 'ids', 'turno-persona', 'bloqueadas']);
   });
 
   it('el archivo declara el compuesto de «no leídas» y el de «necesita humano» sobre `conversaciones`, ámbito COLLECTION', () => {
     const real = indicesReales();
-    for (const campo of ['sinLeer', 'atencionEstado']) {
+    for (const campo of ['sinLeer', 'atencionEstado', 'necesitaHumano']) {
       const i = real.indexes.find((x) => x.collectionGroup === 'conversaciones' && x.fields[0]?.fieldPath === campo);
       expect(i, campo).toBeDefined();
       expect(i?.queryScope).toBe('COLLECTION');
@@ -122,6 +129,8 @@ describe('cada forma de consulta de la pantalla tiene su índice declarado', () 
     expect(formasSinIndice(FORMAS_CONSULTA, sinNoLeidas)).toEqual([expect.stringMatching(/^noLeidas: falta el índice compuesto/)]);
     const sinHumano: ArchivoIndices = { ...real, indexes: real.indexes.filter((i) => !(i.collectionGroup === 'conversaciones' && i.fields[0]?.fieldPath === 'atencionEstado')) };
     expect(formasSinIndice(FORMAS_CONSULTA, sinHumano)).toEqual([expect.stringMatching(/^humano: falta el índice compuesto/)]);
+    const sinPase: ArchivoIndices = { ...real, indexes: real.indexes.filter((i) => !(i.collectionGroup === 'conversaciones' && i.fields[0]?.fieldPath === 'necesitaHumano')) };
+    expect(formasSinIndice(FORMAS_CONSULTA, sinPase)).toEqual([expect.stringMatching(/^humano: falta el índice compuesto conversaciones \(necesitaHumano/)]);
     // Un índice con el sentido del orden cambiado tampoco vale.
     const alReves: ArchivoIndices = { ...real, indexes: real.indexes.map((i) => (i.fields[0]?.fieldPath === 'sinLeer'
       ? { ...i, fields: [{ fieldPath: 'sinLeer', order: 'ASCENDING' as const }, { fieldPath: 'ultimoEn', order: 'ASCENDING' as const }] } : i)) };

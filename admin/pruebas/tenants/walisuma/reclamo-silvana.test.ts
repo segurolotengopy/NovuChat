@@ -197,7 +197,7 @@ describe('(c) un producto que el catálogo no tiene pasa con recepción, en el m
     const m = crear({ panel: panel(), modeloDice: extrae('zapatos', { lineas: [{ id, cantidad: 1 }], entrega: ENTREGA }) });
     const qr = hablar(m, ANA, mTexto('quiero un llavero de lagarto, lo recojo en tienda'));
     expect(plan(qr)).toBe('qr'); // el QR real quedó abierto
-    m.dobles['Traer configuración'] = () => panel({ cobro: { activo: true, qr: { url: 'https://qr.example.com/q.png' }, pendiente: true, monto: 180, pedido: 'WL1', regla: 2 } });
+    m.dobles['Traer configuración'] = () => panel({ cobro: { activo: true, qr: { url: 'https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }, pendiente: true, monto: 180, pedido: 'WL1', regla: 2 } });
     const t = hablar(m, ANA, mTexto('¿tienen zapatos?'));
     expect(plan(t)).toBe('derivar');
     expect(conBoton(t)).toBe(true);
