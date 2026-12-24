@@ -414,3 +414,11 @@ function vxPromptDelMercado(texto, mercado) {
   const mio = mercado === 'AR' ? 'AR' : 'BO';
   return String(texto).split('\n').filter((l) => { const m = /^\s*\[\[(AR|BO)\]\]/.exec(l); return m === null || m[1] === mio; }).map((l) => l.replace(/\[\[(?:AR|BO)\]\] ?/, '')).join('\n');
 }
+// La ficha del turno con lo que el cliente dijo ANTES de tener pedido (`etDatosDichos`): sin piezas en el carrito se anota en la entrega, y al armar el pedido se pide solo lo que falta (el resumen lo muestra para corregir).
+function vxConDatosDichos(c) {
+  const f = c.ficha;
+  if (f.carrito.length > 0 || !c.plan || c.plan.porCodigo === true) return f;
+  const dichos = etDatosDichos(c.plan.textoCliente, { modo: (x) => vxFraseDeModo(x, true), nombre: (x) => { const v = vxNombreValido(x, x, 1, c.vendibles, true); return v === '' ? '' : utCapitalizarNombre(v); },
+    documento: (t) => { const r = vxCiDelTextoDet(t, false, c.mercado); return r.rotulado ? r.valor : ''; }, celular: (t) => { const r = celExtraer(t, c.mercado); return r.rotulado ? r.valor : ''; } });
+  return Object.assign({}, f, { entrega: vxMezclarEntrega(f.entrega, dichos, c.modos) });
+}

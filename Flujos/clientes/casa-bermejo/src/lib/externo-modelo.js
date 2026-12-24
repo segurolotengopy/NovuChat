@@ -1,5 +1,5 @@
 function vxResolverModelo(c) {
-  const f = c.ficha;
+  const f = vxConDatosDichos(c);
   const p = c.plan;
   const j0 = cnJsonDeGemini(c.modeloResp);
   if (!j0) return vxDerivar(c, 'modelo_caido');   // un error REAL de la llamada (sin respuesta, JSON inválido)
