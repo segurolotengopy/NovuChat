@@ -27,9 +27,9 @@ está en `bitacora/2026-12.md`.
   (Functions `v0.33.0`). Queda la Etapa 8 y el PR de mejoras de la comparación de fotos.
 
 - **Shady Curi, demo «Centurion» (24/12/2026):** flujo activo en la línea boliviana de demostración (alias `cliente13`), publicado
-  desde `main` `de6edffb` (70 nodos, Haiku, envío por el relé); comercio `shady-curi` en la consola (plan Pro, demostración) y miniCRM
+  desde `main` `8cb57e70` (70 nodos, Haiku, envío por el relé); comercio `shady-curi` en la consola (plan Pro, demostración) y miniCRM
   propio. Prueba real: saludo, ficha en PDF y fila en el miniCRM. Sin probar: aviso a quien atiende (plantilla en revisión de Meta),
-  medios entrantes y el juego de conversación (Tomar). Pendiente: republicar la corrección del saludo doble. Detalle en la bitácora.
+  medios entrantes y el juego de conversación (Tomar). Detalle en la bitácora.
 
 - **Consola y Functions:** `v0.40.0`, en producción desde el 20/12/2026 (tarde): «Quitar» de
   Contactos pide confirmación, «Guardar» dice por qué está deshabilitado, textos sin «acá» ni
