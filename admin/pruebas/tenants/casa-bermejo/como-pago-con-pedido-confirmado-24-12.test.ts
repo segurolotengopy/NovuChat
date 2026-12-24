@@ -3,7 +3,7 @@
  * 0 mensajes al cliente agregados. Teléfonos ficticios.
  */
 import { describe, expect, it } from 'vitest';
-import { ANA, ARGENTINO, CATALOGO, catalogoOk, conPedidoListo, crear, hablar, mTexto, mToque, modelo, panelConQr, sembrarEntrega, textos, type Opciones } from './mundo';
+import { ANA, ARGENTINO, CATALOGO, catalogoOk, conPedidoListo, crear, hablar, mTexto, modelo, panelConQr, sembrarEntrega, textos, type Opciones } from './mundo';
 
 const PIEZA_AR = { ...CATALOGO[1]!, moneda: 'ARS', precio: 450000, precioCentavos: 45000000, stock: 10, disponible: true };
 const PREGUNTAS = ['¿Cómo pago?', 'como puedo pagar', '¿Cuál es la forma de pago?'];
@@ -30,10 +30,7 @@ describe('BO · QR abierto', () => {
   const abierto = () => {
     const o: Opciones = { base: { textoLibreParaTodos: 'true' } };
     const m = conPedidoListo(o);
-    const id = 'confirmar';
-    const r = hablar(m, ANA, mTexto('quiero pagar'));
-    const boton = JSON.stringify(r.mensajes[0]!.payload).match(/"id":"([^"]*)","title":"Confirmar pedido"/);
-    hablar(m, ANA, mToque(boton ? boton[1]! : id, 'Confirmar pedido'));
+    expect(hablar(m, ANA, mTexto('quiero pagar')).mensajes.map((x) => x.tipo)).toContain('image');
     o.panel = panelConQr(450);
     return m;
   };
