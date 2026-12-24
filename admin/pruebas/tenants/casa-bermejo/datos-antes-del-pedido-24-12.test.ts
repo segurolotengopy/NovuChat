@@ -61,3 +61,15 @@ describe('el recojo dicho en el mismo mensaje del pedido conserva la dirección 
     });
   }
 });
+
+describe('lo dicho antes del pedido se conserva aunque el turno pase con recepción', () => {
+  for (const [mercado, tel] of [['BO', ANA], ['AR', ARGENTINO]] as const) {
+    it(`${mercado}: con un pase, el modo dicho queda guardado`, () => {
+      const m = crear({ conPasoDePedido: true, base: { textoLibreParaTodos: 'true' }, modeloDice: modelo('Lo consulto y te aviso.') as Opciones['modeloDice'],
+        ...(mercado === 'AR' ? { catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [PIEZA_AR] as never) } : {}) });
+      const t = hablar(m, tel, mTexto('Quiero un parlante, lo recojo en la tienda'));
+      expect(t.avisos).toHaveLength(1);
+      expect(fichaDe(m, tel)['entrega']['modo']).toBe('Retiro en tienda');
+    });
+  }
+});
