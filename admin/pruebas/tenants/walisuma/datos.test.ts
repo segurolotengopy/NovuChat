@@ -60,13 +60,14 @@ const comoLiteralSimple = (t: string): string => t.replace(/[\\']/g, (m) => `\\$
 
 describe('Etapa 2 · los datos del comercio de Walisuma', () => {
   it('el manifiesto declara las claves y el archivo trae exactamente esas (el lector común las valida: sin teléfonos, sin marcadores, sin claves reservadas)', () => {
-    expect(CLAVES).toHaveLength(23);
+    expect(CLAVES).toHaveLength(24);
     expect(Object.keys(DATOS)).toEqual(CLAVES);
   });
   it('«Config base» de los dos flujos lleva cada clave, como texto JSON del dato', () => {
     for (const c of CLAVES) {
       const a = (((PRODUCCION.nodes.find((n) => n.name === 'Config base')!.parameters as J)['assignments'] as J)['assignments'] as { id: string; name: string; value: string }[]).find((x) => x.name === c);
-      expect(a?.value, c).toBe(JSON.stringify(DATOS[c]));
+      // Un booleano (el interruptor `fichaDelAnuncio`) viaja como booleano; el resto, como texto JSON del dato.
+      expect(a?.value, c).toBe(typeof DATOS[c] === 'boolean' ? DATOS[c] : JSON.stringify(DATOS[c]));
       expect(a?.id, c).toBe(`dt-${c}`);
     }
   });

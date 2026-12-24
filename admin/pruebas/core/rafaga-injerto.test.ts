@@ -549,6 +549,21 @@ describe('rafaga: referencias a nodos que n8n puede precargar (`problemasDeRefer
   });
 });
 
+/**
+ * Sin los 2 nodos de la ficha del anuncio (23/12/2026), que un flujo puede llevar entre «¿Bajar medio?» y «Decidir turno»: el injerto de la ráfaga se prueba sobre esa arista.
+ * Quien entraba a la pregunta vuelve a ir al destino de su salida «no». Sin la ficha, devuelve el flujo igual.
+ */
+const sinFichaDelAnuncio = (f: Flujo): Flujo => {
+  const [pregunta, ficha] = ['¿Pedir la ficha del anuncio?', 'Ficha del anuncio'];
+  if (!f.nodes.some((n: Nodo) => n.name === pregunta)) return f;
+  const despues = f.connections[pregunta].main[1][0].node as string;
+  f.nodes = f.nodes.filter((n: Nodo) => n.name !== pregunta && n.name !== ficha);
+  delete f.connections[pregunta];
+  delete f.connections[ficha];
+  for (const de of Object.values(f.connections) as { main: { node: string }[][] }[]) for (const salida of de.main) for (const e of salida ?? []) if (e.node === pregunta) e.node = despues;
+  return f;
+};
+
 describe('rafaga: la guardia contra el apagado silencioso sobre los JSON REALES (el productor del mensaje tiene que EMITIR los campos)', () => {
   /** El JSON real SIN la ráfaga (`quitarRafaga` es idempotente): vale lo mismo antes y después de que cada flujo adopte la pieza. */
   const real = (ruta: string): Flujo => quitarRafaga(JSON.parse(readFileSync(join(RAIZ_FLUJOS, ruta), 'utf8')));
@@ -561,7 +576,7 @@ describe('rafaga: la guardia contra el apagado silencioso sobre los JSON REALES 
   const ANCLA_DEMO = { nodo: '¿Atención normal?', salida: 0, destino: '¿Es un comprobante?' };
   const TEXTO = { texto: 'texto' }; // Walisuma y Bellido emiten `texto`
   const USER_INPUT = { texto: 'userInput' }; // los demos emiten `userInput`
-  const walisuma = (): Flujo => cablearWalisuma(real(WALISUMA));
+  const walisuma = (): Flujo => cablearWalisuma(sinFichaDelAnuncio(real(WALISUMA)));
   const bellido = (): Flujo => cablearBellido(real(BELLIDO));
 
   it('sin `fuente` se NIEGA a armar en Walisuma y en Bellido, y el que lo impide es «Puerta del turno» / el primer nodo no transparente (nunca un Code aceptado)', () => {
@@ -684,7 +699,7 @@ describe('rafaga: el CONSUMIDOR de `textoDelTurno` es obligatorio y se verifica'
       ['clientes/agenda-minima/agenda-minima.v0.json', { nodo: '¿Atención normal?', salida: 0, destino: '¿Bajar medio?' }, { texto: 'texto' }, 'Interpretar entrada'],
       ['clientes/demo-b/demo-b-venta-cobro.json', { nodo: '¿Atención normal?', salida: 0, destino: '¿Es un comprobante?' }, { texto: 'userInput' }, undefined],
     ] as const) {
-      const f = quitarRafaga(JSON.parse(readFileSync(join(RAIZ_FLUJOS, ruta), 'utf8')));
+      const f = sinFichaDelAnuncio(quitarRafaga(JSON.parse(readFileSync(join(RAIZ_FLUJOS, ruta), 'utf8'))));
       expect(() => injertarRafaga(f, { ancla, campos, fuente }), ruta).toThrow(/falta `consumidor`/);
       // y con un consumidor declarado pero que NO lee el texto agrupado (el flujo sin cablear) también
       // (Walisuma ya trae su cableado desde su PR: «Decidir turno» SÍ lee el texto agrupado, así que ahí el consumidor declarado es válido.)

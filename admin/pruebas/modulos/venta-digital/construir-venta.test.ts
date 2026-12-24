@@ -20,6 +20,7 @@ import { crearArmadorDeVenta, nombreLocal, SUFIJO_LOCAL, URL_AVISAR_EXPR, URL_CO
 import { WEBHOOK_DEL_CARRITO } from '../../../../Flujos/src/modulos/catalogo-web/carrito-del-catalogo.mjs';
 import { entornoDelEmulador } from '../../core/entorno-del-hijo.ts';
 import { hallazgosDeLaRafaga } from '../../../../Flujos/src/core/rafaga/rafaga.mjs';
+import { injertarFichaDelAnuncio, NODO_FICHA, NODO_PREGUNTA } from '../../../../Flujos/src/modulos/campanas/ficha-del-anuncio.mjs';
 
 import { fileURLToPath } from 'node:url';
 
@@ -129,6 +130,121 @@ describe('cada opción tiene su prueba negada', () => {
     const proyecto = { plantilla: { nodes: [], connections: {} }, paquetes: {}, librerias: [], comun: [] };
     expect(() => armador({ crm: null }).armar(proyecto, {}, { archivo: 'flujo.prueba.json' })).toThrow(/ENOENT|no such file/);
     expect(() => armador({ crm: null, enmascarado: null }).armar(proyecto, {}, { archivo: 'flujo.prueba.json' })).toThrow(/falta el dato «credenciales\.graphPrueba»/);
+  });
+});
+
+describe('opción `fichaDelAnuncio` (la ficha vigente del anuncio): apagada por omisión y con su prueba negada', () => {
+  const CRED = 'AAB1 envío · REEMPLAZAR_ALIAS';
+  const FICHA = { credencial: CRED, posicion: [0, 0] };
+  const conFicha = (cambios: M = {}) => armador({ fichaDelAnuncio: FICHA, datosDelTenant: ['identidad', 'fichaDelAnuncio'], ...cambios });
+  /** El tramo mínimo donde va la ficha: «¿Bajar medio?» (salida 1) → «Decidir turno». */
+  const base = () => ({ nodes: [nodo('¿Bajar medio?'), nodo('Decidir turno', { parameters: { jsCode: 'function faBloque(t) { return t; }' } }), nodo('Armar mensajes')], connections: { '¿Bajar medio?': { main: [[], [{ node: 'Decidir turno', type: 'main', index: 0 }]] } } });
+  const injertado = (credencial = CRED) => injertarFichaDelAnuncio(base(), { antes: '¿Bajar medio?', salida: 1, despues: 'Decidir turno', expresionId: "={{ $('Normalizar entrada').first().json.anuncioId }}", credencial, posicion: [0, 0] });
+  const dice = (a: ReturnType<typeof armador>, variante: string, flujo: unknown) => (a.guardias(variante, flujo) as string[]).filter((x) => /^ficha del anuncio|^«Ficha del anuncio» tiene|^«¿Pedir la ficha del anuncio\?» \(salida|^«¿Bajar medio\?» \(salida|no está conectado a «¿Pedir|la pieza común de la ficha/.test(x)).join(' | ');
+
+  it('ausente o `null` no lanza; una opción mal formada lanza', () => {
+    expect(() => armador()).not.toThrow();
+    expect(() => armador({ fichaDelAnuncio: null })).not.toThrow();
+    for (const mala of [false, true, 'si', [], {}, { credencial: CRED }, { posicion: [0, 0] }, { credencial: 'otra', posicion: [0, 0] }, { credencial: 'AAB1 envío · ', posicion: [0, 0] }, { credencial: CRED, posicion: [0] }, { credencial: CRED, posicion: ['0', 0] }, { ...FICHA, extra: 1 }]) {
+      expect(() => conFicha({ fichaDelAnuncio: mala }), JSON.stringify(mala)).toThrow(/manifiesto incompleto: «fichaDelAnuncio»/);
+    }
+    expect(() => conFicha()).not.toThrow();
+  });
+  it('encendida sin el dato `fichaDelAnuncio` en `datosDelTenant` lanza', () => {
+    expect(() => conFicha({ datosDelTenant: ['identidad'] })).toThrow(/`datosDelTenant` tiene que incluir «fichaDelAnuncio»/);
+    expect(() => conFicha({ datosDelTenant: undefined })).toThrow(/tiene que incluir «fichaDelAnuncio»/);
+  });
+  it('encendida: producción exige los dos nodos y la pieza en «Decidir turno»; con ellos queda limpio', () => {
+    expect(dice(conFicha(), 'produccion', injertado())).toBe('');
+    const sinNodos = dice(conFicha(), 'produccion', base());
+    expect(sinNodos).toContain(`falta el nodo «${NODO_PREGUNTA}»`);
+    expect(sinNodos).toContain(`falta el nodo «${NODO_FICHA}»`);
+    expect(sinNodos).toContain(`tiene que ir a «${NODO_PREGUNTA}»`);
+    const sinPieza = injertado() as { nodes: { name: string; parameters: M }[] };
+    sinPieza.nodes.find((n) => n.name === 'Decidir turno')!.parameters['jsCode'] = 'return [];';
+    expect(dice(conFicha(), 'produccion', sinPieza)).toMatch(/no lleva la pieza común de la ficha del anuncio/);
+  });
+  it('NEGADO: «Decidir turno» que llama a faConBloque sin traer la pieza es un hallazgo, también con la ficha apagada', () => {
+    const llama = (codigo: string) => { const f = base() as { nodes: { name: string; parameters: M }[] }; f.nodes.find((n) => n.name === 'Decidir turno')!.parameters['jsCode'] = codigo; return f; };
+    const todo = (f: unknown) => (armador().guardias('produccion', f) as string[]).join(' | ');
+    expect(todo(llama('return faConBloque(c, false, t, null);'))).toMatch(/llama a `faConBloque` y no trae la pieza común/);
+    expect(todo(llama('function faConBloque(c) { return c; }\nreturn faConBloque(c, false, t, null);'))).not.toMatch(/llama a `faConBloque`/);
+    expect(todo(llama('return [];'))).not.toMatch(/llama a `faConBloque`/);
+  });
+  it('credencial distinta de la declarada: hallazgo', () => {
+    expect(dice(conFicha(), 'produccion', injertado('AAB1 envío · REEMPLAZAR_OTRO'))).toMatch(/tiene que usar la credencial declarada/);
+  });
+  it('NEGADO: la credencial del relé en otro nodo es un hallazgo (y en el suyo no)', () => {
+    const f = injertado() as { nodes: { name: string; credentials?: M }[] };
+    expect(dice(conFicha(), 'produccion', f)).not.toMatch(/usa una credencial del relé/);
+    f.nodes.find((n) => n.name === 'Armar mensajes')!.credentials = { httpHeaderAuth: { id: '', name: CRED } };
+    expect(dice(conFicha(), 'produccion', f)).toMatch(/«Armar mensajes» usa una credencial del relé/);
+  });
+  it('la variante de prueba no lleva ninguno de los dos nodos', () => {
+    expect(dice(conFicha(), 'prueba', injertado())).toMatch(/no va en este flujo \(la variante de prueba no lo lleva\)/);
+    expect(dice(conFicha(), 'prueba', base())).toBe('');
+  });
+  it('sin la opción, los dos nodos se rechazan en las dos variantes', () => {
+    for (const variante of ['produccion', 'prueba']) {
+      const h = dice(armador(), variante, injertado());
+      expect(h, variante).toContain(`«${NODO_PREGUNTA}» no va en este flujo`);
+      expect(h, variante).toContain(`«${NODO_FICHA}» no va en este flujo`);
+    }
+    expect(dice(armador(), 'produccion', base())).toBe('');
+  });
+  describe('`--publicable`: la base y el alias sustituidos vuelven a la forma versionada antes de las guardias', () => {
+    type Nodo = { name: string; parameters: M; credentials: { httpHeaderAuth: { id: string; name: string } } };
+    const ALIAS = 'AAB1 envío · comercio-x';
+    /** El flujo armado, con «Ficha del anuncio» como la deja la importación. */
+    const preparado = (cambio: (n: Nodo) => void = () => {}) => {
+      const f = injertado() as unknown as { nodes: Nodo[] };
+      const n = f.nodes.find((x) => x.name === NODO_FICHA)!;
+      n.parameters['url'] = String(n.parameters['url']).replace('REEMPLAZAR_URL_INTERNA_DEL_RELE', 'http://rele.interno.test:8081');
+      n.credentials.httpHeaderAuth.name = ALIAS;
+      cambio(n);
+      return f;
+    };
+    const BASES = ['http://rele.interno.test:8081'];
+    const juzgar = (f: unknown, bases: unknown = BASES) => dice(conFicha(), 'produccion', conFicha().conFichaCanonica(f, bases));
+    it('con la base y el alias sustituidos se acepta, sin tocar el flujo de entrada; sin canonizar se rechaza', () => {
+      const f = preparado();
+      expect(juzgar(f)).toBe('');
+      expect(f).toEqual(preparado());
+      expect(dice(conFicha(), 'produccion', f)).toMatch(/ficha del anuncio/);
+    });
+    it('NIEGA: otra ruta, URL con consulta, credencial sin el prefijo y marcador pendiente', () => {
+      const url = (cambio: (u: string) => string) => preparado((n) => { n.parameters['url'] = cambio(String(n.parameters['url'])); });
+      expect(juzgar(url((u) => u.replace('/anuncios/', '/mensajes/')))).toMatch(/URL canónica/);
+      expect(juzgar(url((u) => `${u}?x=1`))).toMatch(/URL canónica/);
+      expect(juzgar(url((u) => u.replace('http://rele.interno.test:8081', ['http://usuario:clave', 'rele.interno.test'].join('@'))))).toMatch(/URL canónica/);
+      expect(juzgar(url((u) => u.replace('http://rele.interno.test:8081', 'REEMPLAZAR_OTRA_BASE')))).toMatch(/URL canónica/);
+      expect(juzgar(preparado((n) => { n.credentials.httpHeaderAuth.name = 'Otra credencial'; }))).toMatch(/credencial/);
+      expect(juzgar(preparado((n) => { n.credentials.httpHeaderAuth.name = 'AAB1 envío · '; }))).toMatch(/credencial/);
+    });
+    it('NIEGA: una base que no está (exacta) en la lista permitida, o sin lista, no se canoniza y la guardia la rechaza', () => {
+      const a = (base: string) => preparado((n) => { n.parameters['url'] = String(n.parameters['url']).replace('http://rele.interno.test:8081', base); });
+      expect(juzgar(a('https://malo.example'))).toMatch(/URL canónica/);
+      expect(juzgar(a('http://rele.interno.test:8082'))).toMatch(/URL canónica/);
+      expect(juzgar(a('http://rele.interno.test'))).toMatch(/URL canónica/);
+      expect(juzgar(preparado(), [])).toMatch(/URL canónica/);
+      expect(juzgar(preparado(), null)).toMatch(/URL canónica/);
+      expect(juzgar(preparado(), [''])).toMatch(/URL canónica/);
+      expect(juzgar(a('HTTP://Rele.Interno.Test:8081'.replace('HTTP', 'http')), [' http://rele.interno.test:8081 '])).toBe('');
+    });
+    it('NIEGA: con una credencial declarada sin marcador, el alias distinto no se cambia; sin la opción no se toca nada', () => {
+      const fija = conFicha({ fichaDelAnuncio: { credencial: 'AAB1 envío · fijo', posicion: [0, 0] } });
+      expect(dice(fija, 'produccion', fija.conFichaCanonica(preparado(), BASES))).toMatch(/tiene que usar la credencial declarada/);
+      const f = preparado();
+      expect(armador().conFichaCanonica(f)).toBe(f);
+    });
+  });
+
+  it('el anfitrión: el nodo de la ficha solo admite el marcador del relé con la ruta de anuncios', () => {
+    const url = '=REEMPLAZAR_URL_INTERNA_DEL_RELE/v1/envio/anuncios/{{ 1 }}';
+    expect(conFicha().anfitrionPermitido(url, NODO_FICHA)).toBe(true);
+    for (const mala of ['REEMPLAZAR_URL', 'https://graph.facebook.com/x', '=REEMPLAZAR_URL_INTERNA_DEL_RELE/v1/envio/mensajes']) expect(conFicha().anfitrionPermitido(mala, NODO_FICHA), mala).toBe(false);
+    expect(armador().anfitrionPermitido(url, NODO_FICHA)).toBe(false);
+    expect(conFicha().anfitrionPermitido(url, 'Otro nodo')).toBe(false);
   });
 });
 

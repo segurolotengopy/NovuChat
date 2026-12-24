@@ -168,8 +168,8 @@ describe('Casa Bermejo con la opción encendida (18/12/2026): el JSON versionado
 describe('Walisuma con la opción encendida (20/12/2026, orden de Andres): el JSON versionado lleva Claude Haiku 5.5 con reintento y la credencial por nombre', () => {
   for (const ruta of WALISUMA) {
     const f = leer(ruta);
-    it(`${ruta}: ${variante(ruta) === 'prueba' ? 74 : 80} nodos (+2 sobre los ${variante(ruta) === 'prueba' ? 70 : 76} de antes), Claude Haiku 5.5 y la guardia común no halla nada`, () => {
-      expect((f['nodes'] as J[]).length).toBe(variante(ruta) === 'prueba' ? 74 : 80);
+    it(`${ruta}: ${variante(ruta) === 'prueba' ? 74 : 82} nodos (con los 2 de la cadena de Claude), Claude Haiku 5.5 y la guardia común no halla nada`, () => {
+      expect((f['nodes'] as J[]).length).toBe(variante(ruta) === 'prueba' ? 74 : 82); // producción: +2 la ficha vigente del anuncio (23/12/2026)
       expect(nodo(f, LLAMADA)['type']).toBe('n8n-nodes-base.code');
       expect(nodo(f, HTTP)['parameters'].url).toBe(URL_ANTHROPIC);
       expect(hallazgosDelModelo(f, opcionesDelModeloClaude(MODELO, variante(ruta)))).toEqual([]);

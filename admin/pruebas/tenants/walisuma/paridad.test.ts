@@ -32,7 +32,7 @@ const clonar = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 // ------------------------------------------------------------------------------------------------ lo que la Etapa 2 declara que cambia en los bytes
 /** Los datos del comercio que salieron del código a «Config base» (Etapa 2, 30/11/2026), las claves `opcionesComunes` (Etapa 3a) y `frases` (Etapa 3b), 01/12/2026, y `ficha` (Etapa 6, 02/12/2026: la clave de la ficha y el pin de ubicación, que salen del código) y `redaccion` (Etapa 7a, 03/12/2026: tope, oraciones y piezas que parecen pago de la redacción del modelo), en el orden del manifiesto. */
-const CLAVES_DE_LA_ETAPA = ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'marcaParaNegacion', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases', 'tiendas', 'codigosDelPedido', 'piezasDelPedidoNuevo', 'unidadesCorporativas', 'ficha', 'redaccion', 'escenasDeCampana', 'imagenesDeProducto', 'identidad', 'piezasDestacadas', 'envioExterior'];
+const CLAVES_DE_LA_ETAPA = ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'marcaParaNegacion', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases', 'tiendas', 'codigosDelPedido', 'piezasDelPedidoNuevo', 'unidadesCorporativas', 'ficha', 'redaccion', 'escenasDeCampana', 'imagenesDeProducto', 'identidad', 'piezasDestacadas', 'envioExterior', 'fichaDelAnuncio'];
 /** Los nodos cuyo CÓDIGO cambia: los que llevan pegada la librería `wl.js` (que ya no trae los datos). Ningún otro nodo ni ninguna otra propiedad cambia. */
 const NODOS_CON_CODIGO_DECLARADO = ['Carga de entrada', 'Config del negocio', 'Normalizar entrada', 'Puerta del turno', 'Armar mensajes', 'Resumen del turno', 'Decidir turno', 'Interpretar lectura', 'Armar avisos'];
 const DATOS_DE_LA_ETAPA = JSON.parse(readFileSync(new URL('../../../scripts/datos/walisuma/config-base.json', import.meta.url), 'utf8')) as Record<string, unknown>;
@@ -124,7 +124,8 @@ function diferenciasConLaCopia(ahoraConFoto: Flujo): string[] {
         // 19/12/2026: SOLO `contactoAviso`, `horarioTiendas` y `horarioDias` pueden valer lo que dicen los datos de hoy (horario con el sábado); cualquier otro valor existente, o esos tres con otro valor, se delata.
         if (jsonDe(asignacionesConLosDatosDeHoy(la)) !== jsonDe(lb.slice(0, la.length))) d.push('Config base: cambió una asignación que ya existía');
         const nuevas = lb.slice(la.length);
-        const esperadas = CLAVES_DE_LA_ETAPA.map((c) => ({ id: `dt-${c}`, name: c, type: 'string', value: jsonDe(DATOS_DE_LA_ETAPA[c]) }));
+        // Un booleano (`fichaDelAnuncio`, 23/12/2026) va como booleano; el resto, como texto JSON.
+        const esperadas = CLAVES_DE_LA_ETAPA.map((c) => { const v = DATOS_DE_LA_ETAPA[c]; return { id: `dt-${c}`, name: c, type: typeof v === 'boolean' ? 'boolean' : 'string', value: typeof v === 'boolean' ? v : jsonDe(v) }; });
         if (jsonDe(nuevas) !== jsonDe(esperadas)) d.push(`Config base: las asignaciones nuevas no son exactamente las declaradas (${CLAVES_DE_LA_ETAPA.map((c) => `dt-${c}`).join(', ')}): ${nuevas.map((n) => String(n['id'])).join(', ')}`);
         continue;
       }
