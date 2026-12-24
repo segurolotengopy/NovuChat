@@ -53,8 +53,8 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 23/12/2026: re-fijadas por el QR de cobro real por enlace, autorizado por Andres, botón, 22/12/2026: cambian los nodos de cobro y de guardado saliente de cada JSON (+2 nodos por flujo, 0 mensajes por conversación); incluye además la lista blanca de la imagen del QR real y las marcas del guion en una pasada.
   // 23/12/2026: re-fijadas al unir main (PR #1426, botón «Ver catálogo», y PR #1428) con el QR por enlace; JSON regenerados con `construir.mjs`.
   // 23/12/2026: re-fijadas al unir main (PR #1427, QR por enlace) con la auditoría de la comercial; JSON regenerados con `construir.mjs`.
-  'casa-bermejo.json': 'b55b8e08-5aba5c20-16841eed-97ebfdff-9ac3a289-033bfbc4-56ffa046-e468f222'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '7b02f336-1f5bfa98-6f1f4f2e-1c5dfe37-6f44f541-81cc7343-a7879313-0ecd4490'.replace(/-/g, ''),
+  'casa-bermejo.json': 'a865247c-b8a86f22-36e10f24-a544bf50-d39a5d7c-9413f276-831cebb9-c1f65530'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': 'd3ec5c86-1db54d93-7707c4cc-59a6e85a-fde02045-ec890ed1-17def5af-02158e8a'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

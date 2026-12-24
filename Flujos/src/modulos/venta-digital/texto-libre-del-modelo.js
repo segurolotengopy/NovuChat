@@ -203,7 +203,7 @@ function vxNumeroDeModelo(texto, x, vendibles) {
 const VX_STOCK_DISPONIBLE = /\b\d+\s+(?:unidades|unidad)\s+(?:disponibles?|en stock|en existencia)\b/gi;
 const VX_STOCK_CUENTA = /\b(?:quedan?|hay|tenemos|contamos con|tengo)\s+(?:solo\s+|solamente\s+|apenas\s+)?\d+\s+(?:unidades|unidad)\b|\bquedan?\s+(?:solo\s+|solamente\s+|apenas\s+)?\d+\s*(?:[.,;:!)]|$|disponibles?\b)|\bstock\s*(?:de|:)?\s*\d+|\b\d+\s+en (?:stock|existencia)\b|\(\s*\d+\s+unidad/;
 function vxRedaccionLibre(texto, textoCliente, c) {
-  const crudo = typeof texto === 'string' ? vxSinNegarDestino(vxSinFugas(mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles).replace(VX_STOCK_DISPONIBLE, 'disponible')), c) : '';
+  const crudo = typeof texto === 'string' ? vxSinFugas(mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles).replace(VX_STOCK_DISPONIBLE, 'disponible')) : '';
   if (VX_STOCK_CUENTA.test(crudo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return '';
   if (crudo === '' || crudo.length > 4000) return '';   // 4000: el tope del cuerpo de un mensaje de texto de WhatsApp (límite técnico de Meta)
   if (vxAfirmaPagoRecibido(crudo) || vxDatosDePagoInventados(crudo) || vxNiegaSerIA(crudo) || vxMencionaDolares(crudo)) return '';   // regla 6: orden de Andres del 19/12/2026, NUNCA en USD
@@ -399,26 +399,6 @@ function vxSinFugas(texto) {
   const t = String(texto === undefined || texto === null ? '' : texto).replace(VX_RE_AUTOCORRECCION, '');
   const sale = (o) => VX_RE_FUGA.test(o) || VX_RE_CONTACTO.test(vcNorm(o));
   return VX_RE_FUGA.test(t) || VX_RE_CONTACTO.test(vcNorm(t)) ? vxSinOraciones(t, sale) : t;
-}
-// EL MODELO NO NIEGA UN DESTINO (auditoría del 23/12/2026: «no tengo una ciudad llamada Orán en nuestra zona de envío»; el comercio envía a todo el país): la oración se cambia, una sola vez, por la política de envíos del
-// mercado del cliente, sin su pregunta final. Un país extranjero sí se puede negar.
-// Solo se dispara cuando lo NEGADO es el destino o el envío, con el destino pegado a la preposición (revisión del PR #1431, «Recortar los filtros»): lo demás sale intacto. Se juzga oración por oración.
-const VX_RE_NIEGA_DESTINO = [
-  /\bno (?:(?:todavia|aun|por ahora) )?(?:llegamos|enviamos|despachamos|hacemos envios?|realizamos envios?|(?:tenemos|tengo|hay) (?:envios?|cobertura|reparto)) (?:a|hasta|para|en) (?:(?:tu|su|esa|esta|dicha|la) )?(?:ciudad|localidad|zona|destino)$/,
-  /\bno (?:tengo|tenemos|encuentro|existe|figura|aparece) (?:registrad[ao] )?(?:una |ninguna )?(?:ciudad|localidad|zona|destino) (?:llamad[ao](?: \w+){1,4}?(?: en (?:nuestr[ao] |la )?(?:zona|cobertura|lista)(?: de (?:envios?|cobertura))?)?|(?:con ese nombre )?en (?:nuestr[ao] |la )?(?:zona|cobertura|lista)(?: de (?:envios?|cobertura))?|con ese nombre)$/,
-  /\b(?:esa|tu|su) (?:ciudad|localidad) no (?:existe|figura|aparece)$/,
-  /^(?:(?:la|el|tu|su|esa|ese) )?(?:ciudad|localidad|destino|lugar)(?: \w+){0,3} (?:no (?:existe|figura|aparece|esta) en (?:nuestr[ao] |la )?(?:zona|cobertura|lista de (?:ciudades|destinos|envios?))|(?:esta|queda) fuera de (?:nuestra |la )?(?:zona|cobertura))(?: de (?:envios?|cobertura))?$/,
-  /\bfuera de (?:nuestra )?zona de (?:envio|cobertura)$/,
-];
-// Nunca se reemplaza una oración sobre el reparto a domicilio, el plazo o el día, ni la que AFIRMA que ningún destino queda fuera.
-const VX_RE_DESTINO_EXCLUIDO = /\b(?:domicilio|en el dia|lunes|martes|miercoles|jueves|viernes|sabados?|domingos?)\b|\bningun[ao]? (?:destino|ciudad|localidad|lugar)\b.{0,30}\bfuera\b/;
-const VX_RE_OTRO_PAIS = /\b(?:chile|peru|brasil|paraguay|uruguay|colombia|espana|exterior|internacional)\b/;
-function vxSinNegarDestino(texto, c) {
-  const niega = (o) => { const n = vcNorm(o); return VX_RE_NIEGA_DESTINO.some((re) => re.test(n)) && !VX_RE_DESTINO_EXCLUIDO.test(n) && !VX_RE_OTRO_PAIS.test(n); };
-  if (!String(texto).split(/\n|(?<=[.!?…])\s+/).some(niega)) return texto;
-  const clave = (c.mercado === 'AR' ? 'd.envioArgentina' : 'd.envioBolivia') + (c.base && c.base.tratamiento === 'usted' ? 'Usted' : 'Tu');
-  let politica = qdSinPreguntaFinal(vdFrase(clave, { LUGAR: '' }));
-  return texto.split('\n').map((l) => l.split(/(?<=[.!?…])\s+/).map((o) => { if (!niega(o)) return o; const p = politica; politica = ''; return p; }).filter((o) => o !== '').join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 // Lo que el modelo necesita saber cuando NO hay carrito (auditoría del 23/12/2026: «olvidó el carrito»): el pedido ya anotado y pendiente de pago, y las piezas de las que se venía hablando.
 function vxContextoSinCarrito(f, vendibles) {

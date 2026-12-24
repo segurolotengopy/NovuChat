@@ -32,10 +32,6 @@ describe('«cuánto me sale puesto en oran»', () => {
     expect(dicho(t)).toMatch(/enviamos a .*Argentina/i);
     expect(dicho(t)).not.toMatch(/no tengo una ciudad/i);
   });
-  it('la red: el modelo niega el destino en otra pregunta y la oración se cambia por la política', () => {
-    const t = hablar(mundo('La billetera es de cuero. No llegamos a esa localidad.'), ARGENTINO, mTexto('¿de qué material es la billetera? soy de Orán'));
-    expect(dicho(t)).not.toMatch(/No llegamos a esa localidad/);
-  });
   // Revisión del PR #1431 (B1): lo negado NO es el destino ni el envío, así que el texto del modelo sale intacto.
   for (const frase of [
     'No tenemos sucursal en esa ciudad; nuestra tienda está en Bermejo, Tarija.',

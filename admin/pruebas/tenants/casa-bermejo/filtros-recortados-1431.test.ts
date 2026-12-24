@@ -37,13 +37,10 @@ const INTACTAS = [
   'No hay envíos a tu ciudad los feriados.',
   'No hay reparto en la ciudad de Bermejo, pero puedes recoger en tienda.',
   'No enviamos a la ciudad de Miami.',
-];
-const REEMPLAZADAS = [
-  'No tengo una ciudad llamada Orán en nuestra zona de envío.',
-  'Orán está fuera de nuestra zona de envío.',
-  'No llegamos a tu ciudad.',
-  'La localidad de Orán no aparece en nuestra zona.',
-  'No tenemos cobertura en tu localidad.',
+  // Sin filtro de destino negado (botón de Andres, «Quitar el filtro»): la negación del modelo sale como en main.
+  'Con pago contra entrega no hacemos envíos a tu ciudad.',
+  'Pagando al recibir no enviamos a tu ciudad.',
+  'La instalación está fuera de nuestra zona de cobertura.',
 ];
 // El importe va en la moneda del mercado (uno ajeno al catálogo no saldría por otra barrera).
 const PRECIO = { AR: 'ARS 450.000', BO: 'Bs 450' } as const;
@@ -52,13 +49,6 @@ const sinEnlazar = (s: string): string => s.replace(/\(ARS\)|ARS |\$ |Bs /g, '')
 describe.each(['AR', 'BO'] as const)('mercado %s', (mercado) => {
   for (const frase of INTACTAS) {
     it(`INTACTA: «${frase}»`, () => expect(decir(mercado, frase)).toContain(frase));
-  }
-  for (const frase of REEMPLAZADAS) {
-    it(`SE REEMPLAZA: «${frase}»`, () => {
-      const dicho = decir(mercado, frase);
-      expect(dicho).not.toContain(frase);
-      expect(dicho).toMatch(/enviamos a/i);
-    });
   }
   for (const frase of [
     `La billetera de cuero cuesta ${PRECIO[mercado]}... No incluye el envío.`,

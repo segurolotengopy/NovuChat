@@ -271,6 +271,7 @@ Plan: `NOVUCHAT_bermejo-E4-plan-paralelo_2026-12-16.md`. Se incluyen desde su fu
 ## Auditoría de la comercial (23/12/2026; botones de Andres)
 
 - **Puntos 2 a 7 y decisiones 1 a 5:** costo de envío y envío a cotizar, especificaciones y kilos, elección entre las piezas ofrecidas y tema recordado (con trato de «tú»), prompt y filtro de salida por mercado, sin promesas de llamada, Orán y contexto del pedido, cortes de oración, «$» para el «+54», sin enlace de Mercado Pago, `pase: { motivo }` en el reporte saliente y categorías en texto con botón desde la segunda vez.
+- **Filtro de destino negado: quitado** (revisión del PR #1431; botón de Andres, «Quitar el filtro»). El caso de Orán («¿cuánto me sale puesto en…?») sigue resuelto porque la pregunta por el costo del envío la contesta el código. **Límite:** si el modelo niega una localidad en otra pregunta, la frase sale, igual que en `main`.
 - **Código propio:** 2.092 líneas, el tope, sin subirlo. Lo general quedó en `Flujos/src/modulos/`.
 - **Datos:** textos nuevos en `config-base.json`; `promptVoz` y `promptVozB` separan por mercado con `[[AR]]` y `[[BO]]`.
 - **Mensajes por conversación:** 0 agregados y 0 quitados al cliente. Costo nuevo: un aviso al comercio por envío a cotizar y por las promesas que antes salían sin aviso.
