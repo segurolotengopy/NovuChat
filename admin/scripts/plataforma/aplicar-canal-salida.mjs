@@ -30,6 +30,8 @@
  *     auditoría en `tenants/{id}/auditoria` (`accion: canal_salida_cambiado`), sin número ni alias. Relee.
  *   · `--revertir --aplicar`: restaura desde el respaldo (si no existía, ELIMINA el campo) y audita igual. Exige
  *     que el respaldo sea de la misma ruta (huella del id). No pisa un cambio ajeno.
+ *   · DESPUÉS DE ESCRIBIR (aplicar o revertir) relee la ficha: si una bandera de persona se encendió entre medio,
+ *     devuelve la ruta a lo que tenía antes de esta corrida (con auditoría) y sale con 3.
  *   · IDEMPOTENTE: si el valor ya es el pedido, sale con 0 sin escribir (tampoco audita).
  *
  * EL NÚMERO NUNCA SE IMPRIME NI SE GUARDA: el id de la ruta es el identificador del número; en el respaldo va
@@ -38,7 +40,7 @@
  * SALVAGUARDA DE PROYECTO Y RESPALDO: las de `aplicar-consola-conversaciones.mjs`.
  *
  * SALIDA. 0: seco sin diferencias, o escritura hecha y comprobada. 1: el seco encontró diferencias.
- * 2: uso, salvaguarda o precondición (nada escrito). 3: error de ejecución. 130: Ctrl-C.
+ * 2: uso, salvaguarda o precondición (nada escrito). 3: error de ejecución, o bandera encendida entre medio (se deshace). 130: Ctrl-C.
  *
  * COSTO. Seco: una lectura de la ficha y las rutas del comercio. `--aplicar`: además una relectura y dos
  * escrituras (campo y auditoría) en un lote. 0 mensajes por conversación. NO se corre contra producción sin el
@@ -204,6 +206,13 @@ async function escribirCampoYAuditar(db, ref, valor, ultimaActualizacion, { Fiel
   await lote.commit();
 }
 
+/** Las banderas de persona que la ficha tiene en `true` AHORA (lectura nueva). */
+async function banderasEncendidas(db, tenant) {
+  const banderas = Object.keys(JUEGO_CON_INFRA);
+  const [ficha] = await db.getAll(db.doc(`tenants/${tenant}`), { fieldMask: banderas });
+  return banderas.filter((b) => ficha.data()?.[b] === true);
+}
+
 /** La ficha y la ruta, con las precondiciones comunes a aplicar y revertir. `motivo` = no se puede seguir. */
 async function leerYComprobar(db, cfg, env) {
   const banderas = Object.keys(JUEGO_CON_INFRA);
@@ -245,6 +254,24 @@ export async function ejecutar(cfg, deps) {
   const hoyPresente = tiene(ruta, CAMPO);
   const anterior = hoyPresente ? ruta[CAMPO] : null;
   const releer = async () => (await snap.ref.get()).data() ?? {};
+  // Las banderas pueden encenderse entre la comprobación y la escritura (son dos documentos). Si pasó, se deshace.
+  const deshacerSiSeEncendio = async (escrito) => {
+    const encendidas = await banderasEncendidas(db, cfg.tenant);
+    if (!encendidas.length) return false;
+    log(`\n  ✗ Mientras se escribía se encendieron banderas de persona: ${encendidas.join(', ')}. Se devuelve la ruta a como estaba.`);
+    try {
+      const actual = await snap.ref.get();
+      const d = actual.data() ?? {};
+      if (escrito === null ? tiene(d, CAMPO) : d[CAMPO] !== escrito) throw new Error('cambio ajeno');
+      await escribirCampoYAuditar(db, snap.ref, hoyPresente ? anterior : FieldValue.delete(), actual.updateTime, {
+        FieldValue, tenant: cfg.tenant, entorno: cfg.entorno, operacion: 'revertir', anterior: escrito,
+      });
+      log(`  La ruta quedó como antes («${CAMPO}»: ${hoyPresente ? anterior : 'AUSENTE'}). Apague las banderas y repita.\n`);
+    } catch {
+      log(`  ✗ NO se pudo devolver la ruta: quedó cambiada con las banderas encendidas. Apague las banderas y revierta con el respaldo ${cfg.respaldo}.\n`);
+    }
+    return true;
+  };
 
   // ------------------------------------------------------------------ revertir
   if (cfg.revertir) {
@@ -276,6 +303,7 @@ export async function ejecutar(cfg, deps) {
       if (esPrecondicion(e)) { marcar('antes'); log('\n  ✗ La ruta cambió entre la lectura y la escritura: no se escribió nada. Vuelva a correr el seco.\n'); return 3; }
       throw e;
     }
+    if (await deshacerSiSeEncendio(previo.presente ? previo.valor : null)) return 3;
     const d = await releer();
     const bien = previo.presente ? d[CAMPO] === previo.valor : !tiene(d, CAMPO);
     if (!bien) { log('\n  ✗ La relectura no coincide con lo esperado. Revise la ruta con el seco.\n'); return 3; }
@@ -321,6 +349,7 @@ export async function ejecutar(cfg, deps) {
     if (esPrecondicion(e)) { marcar('respaldo'); log('\n  ✗ La ruta cambió entre la lectura y la escritura: no se escribió nada. Vuelva a correr el seco y repita --aplicar con OTRA ruta de --respaldo (la anterior ya existe y no se pisa).\n'); return 3; }
     throw e;
   }
+  if (await deshacerSiSeEncendio(cfg.valor)) return 3;
   const d = await releer();
   if (d[CAMPO] !== cfg.valor) {
     log('\n  ✗ La relectura no coincide con lo escrito. Revise la ruta con el seco; el respaldo permite revertir.\n');

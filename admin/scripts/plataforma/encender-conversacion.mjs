@@ -67,7 +67,8 @@
  * en el nombre de la ficha; `--todos` los salta). Se niega si `rutasWhatsApp.canalSalida` del comercio es `rele`
  * (`--canal-graph` es una afirmación que aquí se comprueba, no se supone); con `--solo-rele`, si ALGUNA ruta no lo es.
  * Antes de cualquier paso lee los flujos de n8n: si el asistente publicado de un número envía por el otro canal, sale con 2
- * (si no se pudo leer: 2 con `--aplicar`, aviso en seco). Antes de CADA bandera relee el mapa de
+ * (si no se pudo leer, si el asistente tiene cambios sin publicar o, con `--solo-rele`, si no decide el canal: 2 con
+ * `--aplicar`, aviso en seco). Antes de CADA bandera relee el mapa de
  * alias y corta si el alias desapareció. `--respaldo-dir` se valida con `comprobarRespaldo`. Guardado de medios de un
  * comercio excluido de él va por su propio script (`aplicar-guardar-medios.mjs`), no por este.
  *
@@ -100,7 +101,7 @@ import { COMERCIOS_NO_TOCADOS } from './comercios-no-tocados.mjs';
 import * as escribir from './aplicar-persona-puede-escribir.mjs';
 import * as enviarMedios from './aplicar-persona-puede-enviar-medios.mjs';
 import * as retomar from './aplicar-persona-puede-retomar.mjs';
-import { canalDelAsistente, crearLectorN8n, leerEntornoN8n, leerListaDeFlujos } from './verificar-salida-persona.mjs';
+import { canalDelAsistente, crearLectorN8n, leerEntornoN8n, leerListaDeFlujos, motivoSinDecidir } from './verificar-salida-persona.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const RAIZ = join(AQUI, '..', '..', '..');
@@ -494,8 +495,14 @@ export async function comprobarAsistente({ rutas, soloRele = false, aplicar = fa
   if (canales.includes(contrario)) {
     return { ok: false, motivo: `el asistente publicado de un número de este comercio envía por ${contrario === 'rele' ? 'el relé' : 'Graph'}, al contrario de lo que se va a encender${soloRele ? ' con --solo-rele' : ''}. No se escribió nada.` };
   }
-  const sinDecidir = canales.some((c) => c === null || c === 'ambos');
-  return sinDecidir ? { ok: true, aviso: 'no encontré un asistente activo que decida el canal de algún número (la puerta lo vuelve a mirar en 4h).' } : { ok: true };
+  // Igual que 4h: cambios sin publicar, o una línea solo relé sin asistente que decida, no dejan aplicar.
+  const corta = canales.find((c) => c === 'sin-publicar' || (soloRele && motivoSinDecidir(c) !== null));
+  if (corta !== undefined) {
+    const motivo = motivoSinDecidir(corta);
+    return aplicar ? { ok: false, motivo: `${motivo}. No se escribió nada.` } : { ok: true, aviso: `${motivo} (al aplicar, esto corta).` };
+  }
+  const dudoso = canales.map(motivoSinDecidir).find((m) => m !== null);
+  return dudoso === undefined ? { ok: true } : { ok: true, aviso: `${dudoso} (la puerta lo vuelve a mirar en 4h).` };
 }
 
 /** `--todos`: qué claves del juego faltan en cada ficha. Solo lectura. Por el relé no salen adjuntos: allí no «faltan». */

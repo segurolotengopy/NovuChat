@@ -42,7 +42,7 @@ const HOST_EMU = '127.0.0.1:1';
 const PROY_DEMO = 'demo-novuchat-pruebas';
 const ALIAS = 'cliente09';
 const TENANT = 'tienda-prueba';
-const PHONE = 'PHONEID-MARCADOR-777';
+const PHONE = '999999000000777'; // sintético: solo dígitos, como un phoneNumberId
 const ENV = { GCP_PROJECT_ID_PROD: M.proyProd, GCP_PROJECT_ID_STAGING: M.proyStg };
 const RUTA = `https://${M.host}/webhook/${M.capacidad}`;
 const MAPA = JSON.stringify({ [ALIAS]: { ruta: RUTA, clave: M.clave } });
@@ -71,7 +71,7 @@ const nodosOk = () => [
 const URL_RELE = 'http://rele.interno.test:8080';
 const URLS = { rele: `${URL_RELE}/v1/envio/mensajes/123`, graph: 'https://graph.facebook.com/v26.0/123/messages' };
 const asistente = (canal: 'rele' | 'graph', o: { phone?: string; active?: boolean; id?: string; nombre?: string; desactivado?: boolean } = {}) => ({
-  id: o.id ?? 'a1', name: o.nombre ?? 'Asistente sintetico', active: o.active ?? true,
+  id: o.id ?? 'a1', name: o.nombre ?? 'Asistente sintetico', active: o.active ?? true, versionId: 'av1', activeVersionId: 'av1',
   nodes: [
     { name: 'Config base', type: 'n8n-nodes-base.set', parameters: { assignments: { assignments: [{ name: 'phoneNumberIdEsperado', value: o.phone ?? PHONE }] } } },
     { name: 'Enviar', type: 'n8n-nodes-base.httpRequest', ...(o.desactivado ? { disabled: true } : {}), parameters: { url: URLS[canal] } },
@@ -897,18 +897,52 @@ describe('4h · canal de la ruta = canal del flujo (línea que solo envía por e
     expect((await corre({ asistentes: [asistente('rele')] })).estado('4h')).toBe('FALLA');
     expect((await rele({ asistentes: [asistente('graph')] })).estado('4h')).toBe('FALLA');
   });
-  it('un asistente inactivo, de otro número, con el envío desactivado o que es una «Salida de persona» no cuenta: no decide y avisa', async () => {
-    for (const a of [asistente('rele', { active: false }), asistente('rele', { phone: 'OTRO-ID' }), asistente('rele', { desactivado: true }),
-      asistente('rele', { nombre: 'NovuChat — Salida de persona (otro)' }), asistente('rele', { id: 'w1' })]) {
-      const r = await corre({ asistentes: [a] });
+  const queNoDeciden = () => [asistente('rele', { active: false }), asistente('rele', { phone: '111111' }), asistente('rele', { desactivado: true }),
+    asistente('rele', { nombre: 'NovuChat — Salida de persona (otro)' }), asistente('rele', { id: 'w1' })];
+  it('ruta graph: un asistente inactivo, de otro número, con el envío desactivado o que es una «Salida de persona» no decide: OK con aviso', async () => {
+    for (const a of [...queNoDeciden(), []].map((x) => [x].flat())) {
+      const r = await corre({ asistentes: a });
       expect(r.estado('4h')).toBe('OK');
       expect(r.texto).toContain('no decide el canal');
     }
+    const ambos = await corre({ asistentes: [asistente('rele'), asistente('graph', { id: 'a2' })] });
+    expect(ambos.estado('4h')).toBe('OK');
+    expect(ambos.texto).toContain('no decide el canal');
   });
-  it('asistentes por los dos canales: no decide y avisa', async () => {
-    const r = await corre({ asistentes: [asistente('rele'), asistente('graph', { id: 'a2' })] });
-    expect(r.estado('4h')).toBe('OK');
-    expect(r.texto).toContain('no decide el canal');
+  it('NEGATIVAS: en ruta rele, lo que no decide (nada, inactivo, otro número, «ambos») es NO SE PUDO y --encender no invoca nada', async () => {
+    const casos = [[], ...queNoDeciden().map((a) => [a]), [asistente('rele'), asistente('graph', { id: 'a2' })]];
+    for (const asistentes of casos) {
+      const r = await rele({ asistentes }, { encender: true });
+      expect(r.estado('4h')).toBe('NO SE PUDO');
+      expect(r.llamadas.encender).toHaveLength(0);
+      expect(r.codigo).toBe(3);
+    }
+  });
+  it('NEGATIVAS: un asistente con cambios sin publicar (o sin alguna de las dos versiones) es NO SE PUDO en los dos canales', async () => {
+    for (const cambio of [{ versionId: 'av2' }, { activeVersionId: null }, { versionId: undefined }]) {
+      for (const [correr, canal] of [[corre, 'graph'], [rele, 'rele']] as const) {
+        const r = await correr({ asistentes: [{ ...asistente(canal), ...cambio }] }, { encender: true });
+        expect(r.estado('4h'), JSON.stringify(cambio) + canal).toBe('NO SE PUDO');
+        expect(r.texto).toContain('el asistente tiene cambios sin publicar');
+        expect(r.llamadas.encender).toHaveLength(0);
+      }
+    }
+  });
+  it('n8n que no informa activeVersionId en la lista: ruta graph OK con aviso (no corta a un comercio sano); ruta rele NO SE PUDO', async () => {
+    const viejo = (canal: 'rele' | 'graph') => { const { versionId: _v, activeVersionId: _a, ...w } = asistente(canal); return [w]; };
+    const g = await corre({ asistentes: viejo('graph') });
+    expect(g.estado('4h')).toBe('OK');
+    expect(g.codigo).toBe(0);
+    expect(g.texto).toContain('n8n no informa la versión publicada');
+    expect((await rele({ asistentes: viejo('rele') })).estado('4h')).toBe('NO SE PUDO');
+  });
+  it('el número se lee como en el cargador («=», espacios, entero); un texto que no son dígitos no cuenta', async () => {
+    for (const phone of [`=${PHONE}`, `  = ${PHONE} `, Number(PHONE)]) {
+      expect((await corre({ asistentes: [asistente('rele', { phone: phone as string })] })).estado('4h'), String(phone)).toBe('FALLA');
+    }
+    for (const phone of [`${PHONE}x`, `==${PHONE}`, `={{ '${PHONE}' }}`]) {
+      expect((await corre({ asistentes: [asistente('rele', { phone })] })).estado('4h'), phone).toBe('OK');
+    }
   });
   it('sin ruta utilizable (1a falla): 4h NO SE PUDO', async () => {
     expect((await corre({ ruta: null })).estado('4h')).toBe('NO SE PUDO');

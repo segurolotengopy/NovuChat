@@ -518,7 +518,7 @@ describe('línea que solo envía por el relé (--solo-rele)', () => {
   const P = { ...PARAMS, credEnvio: undefined, credRele: 'Rele Z', soloRele: true };
   const plan = (): Paso[] => pasosDelEncendido(P);
   const baseDe = (filas: Array<Record<string, unknown>>) => ({
-    collection: () => ({ where: () => ({ get: async () => ({ docs: filas.map((f, i) => ({ id: `RUTA-${i}`, get: (k: string) => f[k] })) }) }) }),
+    collection: () => ({ where: () => ({ get: async () => ({ docs: filas.map((f, i) => ({ id: `99000${i}`, get: (k: string) => f[k] })) }) }) }),
   });
 
   it('el plan no tiene relé inerte, ni --medios, ni --canal-graph, ni credencial de envío, ni la bandera de medios; la puerta va antes de cada bandera', () => {
@@ -563,17 +563,17 @@ describe('línea que solo envía por el relé (--solo-rele)', () => {
       expect((await comprobarCanal(baseDe(filas), 'comercio-z')).ok).toBe(false);
     }
     expect((await comprobarCanal(baseDe([]), 'comercio-z', { soloRele: true })).ok).toBe(false);
-    expect((await comprobarCanal(baseDe([r, r]), 'comercio-z', { soloRele: true })).rutas).toEqual(['RUTA-0', 'RUTA-1']);
+    expect((await comprobarCanal(baseDe([r, r]), 'comercio-z', { soloRele: true })).rutas).toEqual(['990000', '990001']);
   });
 
   it('el asistente publicado: una contradicción se niega; sin lectura se niega al aplicar y avisa en seco', async () => {
-    const flujo = (url: string) => ({ ok: true, lista: [{ id: 'a', name: 'Asistente', active: true, nodes: [
-      { type: 'n8n-nodes-base.set', parameters: { assignments: { assignments: [{ name: 'phoneNumberIdEsperado', value: 'RUTA-0' }] } } },
+    const flujo = (url: string, extra: Record<string, unknown> = {}) => ({ ok: true, lista: [{ id: 'a', name: 'Asistente', active: true, versionId: 'v1', activeVersionId: 'v1', ...extra, nodes: [
+      { type: 'n8n-nodes-base.set', parameters: { assignments: { assignments: [{ name: 'phoneNumberIdEsperado', value: '990000' }] } } },
       { type: 'n8n-nodes-base.httpRequest', parameters: { url } },
     ] }] });
     const porRele = async () => flujo('http://rele.test/v1/envio/mensajes/1');
     const porGraph = async () => flujo('https://graph.facebook.com/v26.0/1/messages');
-    const con = (leerLista: () => Promise<unknown>, soloRele: boolean, aplicar = false) => comprobarAsistente({ rutas: ['RUTA-0'], soloRele, aplicar, leerLista });
+    const con = (leerLista: () => Promise<unknown>, soloRele: boolean, aplicar = false) => comprobarAsistente({ rutas: ['990000'], soloRele, aplicar, leerLista });
     expect((await con(porRele, false)).ok).toBe(false);
     expect((await con(porGraph, true)).ok).toBe(false);
     expect(await con(porRele, true)).toEqual({ ok: true });
@@ -584,6 +584,19 @@ describe('línea que solo envía por el relé (--solo-rele)', () => {
       expect(seco.ok).toBe(true);
       expect(seco.aviso).toMatch(/no pude leer/);
     }
+    // Cambios sin publicar: corta al aplicar en los dos canales, avisa en seco.
+    for (const [url, soloRele] of [['http://rele.test/v1/envio/mensajes/1', true], ['https://graph.facebook.com/v26.0/1/messages', false]] as const) {
+      const leer = async () => flujo(url, { versionId: 'v2' });
+      const ap = await con(leer, soloRele, true);
+      expect(ap.ok).toBe(false);
+      expect(ap.motivo).toContain('el asistente tiene cambios sin publicar');
+      expect((await con(leer, soloRele)).aviso).toContain('cambios sin publicar');
+    }
+    // Sin un asistente que decida: corta al aplicar solo en la línea por relé.
+    const vacio = async () => ({ ok: true, lista: [] });
+    expect((await con(vacio, true, true)).ok).toBe(false);
+    expect((await con(vacio, false, true)).ok).toBe(true);
+    expect((await con(vacio, false, true)).aviso).toContain('no decide el canal');
   });
 
   it('argumentos: exige --cred-rele y prohíbe --cred-envio; --todos no lo admite', () => {

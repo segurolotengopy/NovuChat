@@ -17,7 +17,8 @@
  *   3  las cinco Functions ACTIVE
  *   4a flujo n8n activo y publicado  4b credenciales por rol y tipo  4c ingesta distinta de envío
  *   4h canal de la ruta (`canalSalida`) = canal del flujo de salida y del asistente publicado de ese número. En una ruta
- *      `rele` no se exige el nodo `Enviar por Graph` (4b, 4c) y `--medios` es FALLA (por el relé no salen adjuntos).
+ *      `rele` no se exige el nodo `Enviar por Graph` (4b, 4c) y `--medios` es FALLA (por el relé no salen adjuntos). Un
+ *      asistente con cambios sin publicar es NO SE PUDO; en una ruta `rele`, también lo es que no haya un asistente que decida.
  *   4d el timbre coincide con la ruta del secreto  4e phoneNumberId del flujo = id de la ruta
  *   5a ejecuciones recientes sin error (un flujo que no guarda ejecuciones da NO SE PUDO con ese motivo, informativo:
  *      no entra en el veredicto)
@@ -353,35 +354,60 @@ export async function leerListaDeFlujos(n8n) {
 
 const PREFIJO_SALIDA = 'NovuChat — Salida de persona';
 
+/** El número como lo lee `_digitos` del cargador: quita espacios y un `=` inicial de n8n, admite enteros; si no son dígitos, null. */
+function digitos(valor) {
+  let v;
+  if (typeof valor === 'number') { if (!Number.isSafeInteger(valor)) return null; v = String(valor); }
+  else if (typeof valor === 'string') { v = valor.trim(); if (v.startsWith('=')) v = v.slice(1).trim(); }
+  else return null;
+  return /^[0-9]+$/.test(v) ? v : null;
+}
+
 /** ¿Algún nodo Set del flujo fija un `phoneNumberId*` / `phone_number_id` IGUAL a `phoneId`? */
 function fijaElNumero(nodos, phoneId) {
+  const buscado = digitos(phoneId);
+  if (buscado === null) return false;
   return nodos.some((n) => {
     if (!String(n?.type ?? '').endsWith('.set')) return false;
     const asig = [n.parameters?.assignments?.assignments, n.parameters?.values?.string].filter(Array.isArray).flat();
-    return asig.some((a) => (/^phonenumberid/i.test(String(a?.name ?? '')) || a?.name === 'phone_number_id') && a?.value === phoneId);
+    return asig.some((a) => (/^phonenumberid/i.test(String(a?.name ?? '')) || a?.name === 'phone_number_id') && digitos(a?.value) === buscado);
   });
 }
 
 /**
  * Por dónde envía el asistente PUBLICADO (activo) de un número: 'rele' | 'graph' | 'ambos' | null. Puro. No mira el flujo de
  * salida (`idSalida`) ni ninguna «Salida de persona».
+ *
+ * La lista de n8n trae el BORRADOR: si un asistente activo del número tiene `versionId` distinto de `activeVersionId` (o le
+ * falta alguno) devuelve 'sin-publicar'. Si la lista no trae `activeVersionId` en ningún flujo (n8n viejo), no se puede saber
+ * si lo leído es lo publicado: 'sin-version'.
  */
 export function canalDelAsistente(lista, phoneId, idSalida) {
+  const flujos = Array.isArray(lista) ? lista : [];
+  const delNumero = flujos.filter((w) => w?.active === true && !(idSalida !== null && idSalida !== undefined && w.id === idSalida)
+    && !String(w.name ?? '').startsWith(PREFIJO_SALIDA) && Array.isArray(w.nodes) && Boolean(phoneId) && fijaElNumero(w.nodes, phoneId));
+  if (!delNumero.length) return null;
+  if (!flujos.some((w) => hay(w, 'activeVersionId'))) return 'sin-version';
+  if (delNumero.some((w) => !w.versionId || !w.activeVersionId || w.versionId !== w.activeVersionId)) return 'sin-publicar';
   let rele = false;
   let graph = false;
-  for (const w of Array.isArray(lista) ? lista : []) {
-    if (w?.active !== true || (idSalida !== null && idSalida !== undefined && w.id === idSalida)) continue;
-    if (String(w.name ?? '').startsWith(PREFIJO_SALIDA) || !Array.isArray(w.nodes)) continue;
-    if (!phoneId || !fijaElNumero(w.nodes, phoneId)) continue;
-    for (const n of w.nodes) {
-      if (n?.disabled === true || !String(n?.type ?? '').endsWith('.httpRequest')) continue;
-      const url = String(n.parameters?.url ?? '');
-      if (url.includes('/v1/envio/mensajes/')) rele = true;
-      else if (url.includes('graph.facebook.com') && url.includes('/messages')) graph = true;
-    }
+  for (const n of delNumero.flatMap((w) => w.nodes)) {
+    if (n?.disabled === true || !String(n?.type ?? '').endsWith('.httpRequest')) continue;
+    const url = String(n.parameters?.url ?? '');
+    if (url.includes('/v1/envio/mensajes/')) rele = true;
+    else if (url.includes('graph.facebook.com') && url.includes('/messages')) graph = true;
   }
   if (rele && graph) return 'ambos';
   return rele ? 'rele' : graph ? 'graph' : null;
+}
+
+/** Por qué `canalDelAsistente` no decide el canal; null si decide ('rele' o 'graph'). */
+export function motivoSinDecidir(asistente) {
+  if (asistente === 'rele' || asistente === 'graph') return null;
+  if (asistente === 'sin-publicar') return 'el asistente tiene cambios sin publicar';
+  if (asistente === 'sin-version') return 'n8n no informa la versión publicada del asistente: no decide el canal';
+  if (asistente === 'ambos') return 'el asistente de este número envía por el relé y por Graph: no decide el canal';
+  return 'no encontré un asistente activo de este número que envíe: no decide el canal';
 }
 
 const RELE_INERTE = 'relay-inerte.invalid';
@@ -415,9 +441,11 @@ export function chequeoCanal({ canal, nodos, lista, phoneId, idSalida }) {
   const asistente = canalDelAsistente(lista, phoneId, idSalida);
   if (asistente === 'rele' && canal === 'graph') f.push('el asistente de este número envía por el relé y la ruta dice «graph»');
   if (asistente === 'graph' && canal === 'rele') f.push('el asistente de este número envía por Graph y la ruta dice «rele»');
-  const aviso = asistente === 'ambos' ? { aviso: 'el asistente de este número envía por el relé y por Graph: no decide el canal' }
-    : asistente === null ? { aviso: 'no encontré un asistente activo de este número que envíe: no decide el canal' } : {};
+  const sinDecidir = motivoSinDecidir(asistente);
+  const aviso = sinDecidir === null ? {} : { aviso: sinDecidir };
   if (f.length) return res('4h', t, FALLA, f.join('; '), aviso);
+  // Cambios sin publicar: no se sabe qué está en vivo. En una ruta «rele», todo lo que no decide tampoco deja pasar.
+  if (sinDecidir !== null && (asistente === 'sin-publicar' || canal === 'rele')) return noSePudo('4h', t, sinDecidir);
   return res('4h', t, OK, `la ruta es «${canal}» y el flujo de salida${asistente === canal ? ' y el asistente publicado coinciden' : ' coincide'}`, aviso);
 }
 

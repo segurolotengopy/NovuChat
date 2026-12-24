@@ -2901,14 +2901,17 @@ describe('cargar-timbre-n8n.sh: --solo-rele (línea que solo envía por el relé
     name: 'Config base', type: 'n8n-nodes-base.set',
     parameters: { assignments: { assignments: [{ id: 'a1', name: 'phoneNumberIdEsperado', value: phone, type: 'string' }] } },
   });
-  const cita = (nombre: string, id: string, nom: string, tipo = 'httpHeaderAuth'): Nodo => ({
-    name: nombre, type: 'n8n-nodes-base.httpRequest', parameters: {}, credentials: { [tipo]: { id, name: nom } },
+  const cita = (nombre: string, id: string, nom: string, tipo = 'httpHeaderAuth', url?: string): Nodo => ({
+    name: nombre, type: 'n8n-nodes-base.httpRequest', parameters: url === undefined ? {} : { url }, credentials: { [tipo]: { id, name: nom } },
   });
+  const AL_RELE = `=${RELE}/v1/envio/mensajes/{{ $('Config base').first().json.phoneNumberIdEsperado }}`;
+  /** Un nodo del asistente que ENVÍA por el relé con esa credencial: el único que la ata. */
+  const envia = (url = AL_RELE, nombre = 'Enviar') => cita(nombre, 'qr', NOM.rele, 'httpHeaderAuth', url);
   /** El flujo ACTIVO del asistente del número: es el que ata las credenciales. */
   const asistente = (nodos: Nodo[], phone = PHONE, active = true, id = 'wv'): Vivo => ({
     id, name: `Asistente ${id}`, active, nodes: [setNumero(phone), ...nodos], connections: {}, settings: {},
   });
-  const DE_SIEMPRE = () => [cita('Ingesta', 'qi', NOM.ingesta), cita('Enviar', 'qr', NOM.rele)];
+  const DE_SIEMPRE = () => [cita('Ingesta', 'qi', NOM.ingesta), envia()];
   const vivos = (f: unknown[]) => writeFileSync(join(dir, 'wfs.json'), JSON.stringify(f));
   const propio = () => flujos().find((f) => f.name === `NovuChat — Salida de persona (${REAL})`)!;
   const nodo = (n: string) => propio().nodes.find((x) => x.name === n)!;
@@ -3038,9 +3041,9 @@ describe('cargar-timbre-n8n.sh: --solo-rele (línea que solo envía por el relé
 
   it.each([
     ['nadie la cita', () => [asistente([cita('Ingesta', 'qi', NOM.ingesta)])]],
-    ['la cita un flujo de otro número', () => [asistente([cita('Ingesta', 'qi', NOM.ingesta)]), asistente([cita('Enviar', 'qr', NOM.rele)], '555000111', true, 'wa')]],
-    ['además la cita un flujo de otro número', () => [asistente(DE_SIEMPRE()), asistente([cita('Enviar', 'qr', NOM.rele)], '555000111', false, 'wa')]],
-    ['solo la cita un flujo inactivo', () => [asistente([cita('Ingesta', 'qi', NOM.ingesta)]), asistente([cita('Enviar', 'qr', NOM.rele)], PHONE, false, 'wi')]],
+    ['la cita un flujo de otro número', () => [asistente([cita('Ingesta', 'qi', NOM.ingesta)]), asistente([envia()], '555000111', true, 'wa')]],
+    ['además la cita un flujo de otro número', () => [asistente(DE_SIEMPRE()), asistente([envia()], '555000111', false, 'wa')]],
+    ['solo la cita un flujo inactivo', () => [asistente([cita('Ingesta', 'qi', NOM.ingesta)]), asistente([envia()], PHONE, false, 'wi')]],
   ])('relé no atado (%s): 2 sin escribir', (_n, flujosVivos) => {
     vivos(flujosVivos());
     expect(niegaSinEscribir([...AR(), ...SOLO])).toContain('credencial de relé vinculada al alias: no');
@@ -3056,13 +3059,54 @@ describe('cargar-timbre-n8n.sh: --solo-rele (línea que solo envía por el relé
     expect(salida).toContain('credencial de relé vinculada al alias: no');
   });
 
+  it.each([
+    ['un nodo sin URL del relé', () => cita('Enviar', 'qr', NOM.rele)],
+    ['un nodo a otra ruta', () => envia(`=${RELE}/otra/cosa`)],
+    ['un nodo del relé deshabilitado', () => ({ ...envia(), disabled: true }) as Nodo],
+    ['un nodo que no es HTTP', () => ({ ...envia(), type: 'n8n-nodes-base.code' })],
+  ])('NIEGA: la credencial del relé citada solo por %s no ata', (_n, n) => {
+    vivos([asistente([cita('Ingesta', 'qi', NOM.ingesta), n()])]);
+    expect(niegaSinEscribir([...AR(), ...SOLO])).toContain('credencial de relé vinculada al alias: no');
+  });
+
+  it.each([
+    ['en el asistente', () => [asistente([...DE_SIEMPRE(), cita('Cualquiera', 'qr', NOM.rele, 'httpHeaderAuth', 'https://graph.facebook.com/v26.0/me')])]],
+    ['en un flujo inactivo, por nombre', () => [asistente(DE_SIEMPRE()), asistente([cita('Otro', '', NOM.rele, 'httpHeaderAuth', '=https://graph.facebook.com/v26.0/{{ 1 }}/messages')], PHONE, false, 'wg')]],
+  ])('NIEGA: la credencial del relé citada por un nodo que va a Graph (%s)', (_n, flujosVivos) => {
+    vivos(flujosVivos());
+    expect(niegaSinEscribir([...AR(), ...SOLO])).toContain('la cita un nodo que va a graph.facebook.com');
+  });
+
+  it.each([
+    ['otro host', 'http://otro-rele.ejemplo.test:8080', /NO es la misma base/],
+    ['otro puerto', 'http://rele-interno.ejemplo.test:8081', /NO es la misma base/],
+    ['otro esquema', 'https://rele-interno.ejemplo.test:8080', /NO es la misma base/],
+    ['una expresión sin base literal', "{{ $('Config base').first().json.releBaseUrl }}", /no se puede determinar/],
+    ['un prefijo de ruta antes de /v1/envio/', `${RELE}/prefijo`, /no se puede determinar/],
+  ])('NIEGA: el asistente envía a %s', (_n, otra, texto) => {
+    vivos([asistente([cita('Ingesta', 'qi', NOM.ingesta), envia(`=${otra}/v1/envio/mensajes/x`)])]);
+    const salida = niegaSinEscribir([...AR(), ...SOLO]);
+    expect(salida).toMatch(texto);
+    expect(salida).not.toContain('ejemplo.test:808');
+  });
+
+  it('NIEGA: el asistente usa dos bases distintas', () => {
+    vivos([asistente([...DE_SIEMPRE(), envia('=http://otro-rele.ejemplo.test:8080/v1/envio/medios/x', 'Subir')])]);
+    expect(niegaSinEscribir([...AR(), ...SOLO])).toMatch(/NO es la misma base/);
+  });
+
+  it('la base escrita dentro de una expresión (como la arma el asistente) se lee y coincide', () => {
+    vivos([asistente([cita('Ingesta', 'qi', NOM.ingesta), envia(`={{ $json.medio ? '${RELE}/v1/envio/medios/x' : '${RELE}/v1/envio/mensajes/y' }}`)])]);
+    expect(correr([...AR(), ...SOLO]).codigo).toBe(1);
+  });
+
   describe('--recargar', () => {
     /** Flujo completo con el relé inerte, y el asistente ya cita el relé real. */
     const completoInerte = () => {
       const todos = () => [cita('Ingesta', 'qi', NOM.ingesta), cita('Enviar', 'qg', NOM.envio, 'whatsAppApi')];
       vivos([asistente(todos())]);
       expect(correr([...AR(), ...COMPLETO, ...APLICAR]).codigo).toBe(0);
-      vivos([...flujos().filter((f) => f.id !== 'wv'), asistente([...todos(), cita('Enviar texto', 'qr', NOM.rele)])]);
+      vivos([...flujos().filter((f) => f.id !== 'wv'), asistente([...todos(), envia(AL_RELE, 'Enviar texto')])]);
       rmSync(join(dir, 'llamadas'), { force: true });
     };
 
@@ -3087,6 +3131,12 @@ describe('cargar-timbre-n8n.sh: --solo-rele (línea que solo envía por el relé
       expect(escrituras()).toEqual([]);
     });
 
+    it('NIEGA: de inerte a un real que NO es la base del asistente: 2 sin escribir', () => {
+      completoInerte();
+      filas('http://otro-rele.ejemplo.test:8080');
+      expect(niegaSinEscribir([...AR(), '--recargar', ...SOLO])).toMatch(/NO es la misma base/);
+    });
+
     it('--credenciales-del-vivo con el relé inerte: 2 y pide --cred-ingesta y --cred-rele', () => {
       completoInerte();
       const salida = niegaSinEscribir([...AR(), '--recargar', '--credenciales-del-vivo', '--solo-rele']);
@@ -3106,6 +3156,8 @@ describe('cargar-timbre-n8n.sh: --solo-rele (línea que solo envía por el relé
     it('de un relé real a OTRO real: 2 sin escribir', () => {
       cargar(); envejecer();
       filas('http://otro-rele.ejemplo.test:8080');
+      // El asistente ya usa la base nueva: lo que niega es el cambio de relé de pasada.
+      vivos([...flujos().filter((f) => f.id !== 'wv'), asistente([cita('Ingesta', 'qi', NOM.ingesta), envia('=http://otro-rele.ejemplo.test:8080/v1/envio/mensajes/x')])]);
       expect(niegaSinEscribir([...AR(), '--recargar', ...SOLO])).toContain('NO es la del flujo vivo');
     });
 

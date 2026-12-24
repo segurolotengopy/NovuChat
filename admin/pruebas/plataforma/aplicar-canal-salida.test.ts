@@ -330,6 +330,40 @@ describe('contra el emulador, como proceso', () => {
     }
   });
 
+  it('NEGATIVA: una bandera encendida ENTRE la comprobación y la escritura: la ruta vuelve a como estaba y sale con 3 (aplicar y revertir)', async () => {
+    for (const enReversa of [false, true]) {
+      for (const bandera of ['personaPuedeEscribir', 'personaPuedeEnviarMedios', 'personaPuedeRetomar']) {
+        const t = nuevoTenant();
+        const n = await montar(t);
+        const ruta = rutaRespaldo();
+        if (enReversa) expect(hijo(args(t, 'rele', ['--aplicar', '--respaldo', ruta])).status).toBe(0);
+        const antes = (await rutaHoy(n)).data();
+        const n0 = (await auditorias(t)).length;
+        const cfg: Cfg = {
+          proyecto: PROYECTO, entorno: 'emulador', tenant: t, alias: ALIAS, valor: enReversa ? null : 'rele', aplicar: true, revertir: enReversa,
+          respaldo: ruta, respaldoResuelto: base.comprobarRespaldo(ruta, { lectura: enReversa }).real ?? null,
+        };
+        let lecturas = 0;
+        const dbCarrera = {
+          doc: db.doc.bind(db), batch: db.batch.bind(db), collection: db.collection.bind(db),
+          getAll: async (...a: Parameters<typeof db.getAll>) => {
+            lecturas += 1;
+            if (lecturas === 2) await db.doc(`tenants/${t}`).update({ [bandera]: true });
+            return db.getAll(...a);
+          },
+        };
+        const salida: string[] = [];
+        const codigo = await mod.ejecutar(cfg, { db: dbCarrera, FieldValue, log: (x: string) => salida.push(x) });
+        expect(codigo, salida.join('\n')).toBe(3);
+        expect(salida.join('\n')).toContain(bandera);
+        expect(salida.join('\n')).not.toContain('Escrito y releído');
+        expect(salida.join('\n')).not.toContain(n);
+        expect((await rutaHoy(n)).data()).toEqual(antes);
+        expect(await auditorias(t)).toHaveLength(n0 + 2); // el cambio y su deshacer
+      }
+    }
+  });
+
   it('el texto del script: un solo lote (update del campo + create de la auditoría) y nunca imprime el id de la ruta', () => {
     const f = readFileSync(SCRIPT, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     const escrituras = f.replaceAll('FieldValue.delete()', '').replace(/createHash\('sha256'\)\.update\(/g, '')

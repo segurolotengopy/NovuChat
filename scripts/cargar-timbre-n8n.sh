@@ -128,8 +128,10 @@
 # pasa por «Canal no disponible» y sale RECHAZADO con NV-CANAL (reintentable, nunca incierto). Pide solo DOS credenciales,
 # `--cred-ingesta` y `--cred-rele` (o --credenciales-del-vivo al recargar); no admite --cred-envio, --rele-inerte,
 # --canal-graph ni --tabla-demo-a, y rechaza un relé «Relé inerte…». La URL del relé de la tabla es http://<host>[:puerto],
-# sin ruta. La credencial del relé la tiene que atar el flujo ACTIVO del asistente de ese número (el propio de salida de
-# persona no cuenta). Al recargar, el relé puede pasar de http://relay-inerte.invalid al real (y ningún otro cambio de
+# sin ruta. La credencial del relé la tiene que atar el flujo ACTIVO del asistente de ese número (ninguno de salida de
+# persona cuenta), y solo por un nodo HTTP activo que envíe a `/v1/envio/`; si un nodo que va a graph.facebook.com la cita,
+# se niega. La base (esquema, host y puerto) del relé de la tabla tiene que ser LA MISMA que escriben esos nodos del
+# asistente; si difiere o no se puede leer, se niega (sin imprimir la URL). Al recargar, el relé puede pasar de http://relay-inerte.invalid al real (y ningún otro cambio de
 # URL). Un flujo cargado así se recarga y se activa SIEMPRE con --solo-rele.
 #
 # OPCIONES. --env <archivo>: de él SOLO se leen N8N_BASE_URL y N8N_API_KEY (no se
@@ -934,6 +936,53 @@ class Indeterminado(Exception):
 MSG_INDETERMINADO = "una credencial la cita un flujo cuyo número no se puede leer"
 
 
+# --solo-rele: solo un nodo HTTP activo que envía al relé ata su credencial, y su base es la que se compara.
+RUTA_RELE = "/v1/envio/"
+RE_BASE_RELE = re.compile(r"(https?://[A-Za-z0-9._-]+(?::[0-9]{1,5})?)" + RUTA_RELE)
+
+
+def _url(nodo):
+    u = (nodo.get("parameters") or {}).get("url")
+    return u if isinstance(u, str) else ""
+
+
+def _usa_el_rele(nodo):
+    return str(nodo.get("type", "")).lower().endswith(".httprequest") and not nodo.get("disabled") and RUTA_RELE in _url(nodo)
+
+
+def _cita_credencial(nodo, ids, tipo, nom, por_nombre):
+    return any(isinstance(ref, dict) and ((ref.get("id") and ref.get("id") in ids)
+                                           or (por_nombre and ctipo == tipo and ref.get("name") == nom))
+               for ctipo, ref in (nodo.get("credentials") or {}).items())
+
+
+def _base_normal(u):
+    u = u.lower()
+    for esquema, puerto in (("http://", ":80"), ("https://", ":443")):
+        if u.startswith(esquema) and u.endswith(puerto):
+            return u[:-len(puerto)]
+    return u
+
+
+def exigir_misma_base(wfs, phone, propia):
+    """--solo-rele: la base del relé de la tabla es LA MISMA que usa el asistente activo de ese número en sus nodos
+    /v1/envio/. Falla cerrado (4) si difiere o no se puede leer alguna; nunca imprime una URL."""
+    bases, ilegible = set(), False
+    for w in wfs:
+        nodos = w.get("nodes") or []
+        if str(w.get("name", "")).startswith(NOMBRE_BASE) or not w.get("active") or numeros_de_telefono(nodos) != {phone}:
+            continue
+        for nodo in nodos:
+            if _usa_el_rele(nodo):
+                halladas = RE_BASE_RELE.findall(_url(nodo))
+                ilegible = ilegible or len(halladas) != _url(nodo).count(RUTA_RELE)
+                bases.update(_base_normal(x) for x in halladas)
+    if ilegible or not bases:
+        salir(4, "    --solo-rele: no se puede determinar la base del relé que usa el asistente activo de este número: no se escribe nada")
+    if bases != {_base_normal(propia)}:
+        salir(4, "    --solo-rele: el relé de la tabla NO es la misma base (esquema, host y puerto) que usa el asistente activo de este número (no se imprime ninguna): no se escribe nada")
+
+
 def vincular_al_alias(wfs, indice, n, phone, propio_vivo=False):
     """Ata las credenciales de ingesta y de envío al número del alias, sin otra llamada a n8n.
     Cada una tiene que estar citada (por id, o por nombre Y tipo) por al menos un flujo ACTIVO, distinto del propio
@@ -967,12 +1016,16 @@ def vincular_al_alias(wfs, indice, n, phone, propio_vivo=False):
                        for nodo in nodos for ctipo, ref in (nodo.get("credentials") or {}).items())
             if not cita:
                 continue
+            # El relé (solo --solo-rele): cualquier cita cuenta para descartar (ajeno, indeterminado), pero ata
+            # únicamente la de un nodo HTTP activo del asistente que envía a /v1/envio/.
+            ata = rol != "rele" or (not str(w.get("name", "")).startswith(NOMBRE_BASE) and any(
+                _usa_el_rele(nodo) and _cita_credencial(nodo, ids, tipo, nom, True) for nodo in nodos))
             numeros = numeros_de_telefono(nodos)
             if not numeros:
                 raise Indeterminado(MSG_INDETERMINADO)
             if numeros - {phone}:
                 ajenos += 1
-            elif phone in numeros and w.get("active"):
+            elif phone in numeros and w.get("active") and ata:
                 propios += 1
         resultado.append((etiqueta, propios >= 1 and ajenos == 0))
     return resultado
@@ -980,6 +1033,11 @@ def vincular_al_alias(wfs, indice, n, phone, propio_vivo=False):
 
 def exigir_atadura(wfs, indice, n, phone, propio_vivo=False):
     """vincular_al_alias que ABORTA (sin escribir) si algún rol da «no» o si un flujo es indeterminado."""
+    if solo_rele():
+        ids = {c.get("id") for c in indice.get(("httpHeaderAuth", n["rele"]), [])}
+        if any("graph.facebook.com" in _url(nodo).lower() and _cita_credencial(nodo, ids, "httpHeaderAuth", n["rele"], True)
+               for w in wfs for nodo in w.get("nodes") or []):
+            salir(4, "    la credencial del rol relé la cita un nodo que va a graph.facebook.com: no se escribe nada")
     try:
         vinculos = vincular_al_alias(wfs, indice, n, phone, propio_vivo)
     except Indeterminado as e:
@@ -1104,6 +1162,8 @@ def cmd_plan(flujo_f, wfs_f, creds_f, tabla_f, path_f, alias, timbre_id, cuerpo_
         if cruce:
             salir(4, "\n".join("    " + e for e in cruce) + "\n    no se escribe nada")
     vinculos = exigir_atadura(wfs, indice, n, t["phone"], propio_vivo=(modo == "recargar")) if credenciales_existentes() else []
+    if solo_rele():
+        exigir_misma_base(wfs, t["phone"], t["rele"])
     w, c = buscar(wfs, creds, alias)
     if len(w) > 1 or len(c) > 1:
         salir(4, "hay duplicados del flujo o de la credencial del timbre: no se elige uno")
