@@ -27,8 +27,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 21/12/2026: re-fijadas por la tanda 5 de Walisuma (Andres, botones del 21/12/2026; incluye la ronda de corrección de la revisión previa): pieza común `promesa-diferida.js` incluida, promesa del modelo a pase real, existencias solo del dato, pieza de «¿cuántas quedan?», regateo por `temasAdicionales` y «Ya pagué» con `pidaComprobante`.
   // 22/12/2026: re-fijadas SOLO por el dato `frases.qrSoloPiezas` de Walisuma, que pasa a «El QR es solo por las piezas.» (orden de Andres del 22/12/2026 de terminar Walisuma (frase del costo de envío repetida); diferencias a confirmar con el botón de fusión del PR): en el resumen con envío a cotizar la frase del costo del envío salía dos veces seguidas. Comprobado que el JSON de HEAD (824d3e49) con la pieza vuelta daba las huellas anteriores; cada JSON cambia en esa sola línea.
   // 23/12/2026: re-fijadas por el QR de cobro real por enlace, autorizado por Andres, botón, 22/12/2026: cambian los nodos de cobro y de guardado saliente de cada JSON (+2 nodos por flujo, 0 mensajes por conversación); incluye además la lista blanca de la imagen del QR real y las marcas del guion en una pasada.
-  'walisuma.json': '0a3a3919-93264f9d-9c7d49e7-81ec86e0-b6a90b87-43c59598-3cbffb68-3ccfc3ba'.replace(/-/g, ''),
-  'walisuma.prueba.json': '35dff8e4-5c1fddfc-f7e36495-dbb1da64-62b2ec4f-ba6e4e26-70917dcb-519eb7c4'.replace(/-/g, ''),
+  // 23/12/2026: re-fijadas SOLO por la ficha vigente del anuncio (módulo campanas): +2 nodos en producción y sus conexiones, el bloque de la ficha en «Decidir turno» y el dato `fichaDelAnuncio`; comprobado que no cambia ningún otro nodo.
+  'walisuma.json': '3ad3a944-8edf09f4-fa2ec016-779ebbbb-d0ced89c-b4179f18-b6637474-90c604ef'.replace(/-/g, ''),
+  'walisuma.prueba.json': 'db057060-9f4020ca-6305410e-b7f89b69-c0621fc1-8f544301-1b1bc6e0-38802a21'.replace(/-/g, ''),
 };
 
 describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

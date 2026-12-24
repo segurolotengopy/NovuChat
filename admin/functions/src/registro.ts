@@ -490,7 +490,7 @@ export const REGISTRO = [
     modulo: 'venta-digital',
     nombre: 'Venta digital',
     version: 1,
-    dependeDe: ['productos', 'cobros', 'pedidos', 'catalogo-web', 'crm'],
+    dependeDe: ['productos', 'cobros', 'pedidos', 'catalogo-web', 'crm', 'campanas'],
     configuracion: [],
     camposEnNegocio: [],
     colecciones: [],

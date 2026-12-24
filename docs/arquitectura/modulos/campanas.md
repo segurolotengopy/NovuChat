@@ -274,5 +274,5 @@ Sin `--aplicar` no se escribe nada; contra producción, `--aplicar` exige `--con
 
 **Mensajes por conversación: 0.** Una lectura HTTP interna por conversación que empieza desde un anuncio. Pruebas: `admin/pruebas/modulos/campanas/ficha-del-anuncio.test.ts`.
 
-**Estado al 23/12/2026.** Piezas y pruebas en el repositorio; **ningún comercio la tiene cableada**. El Chat de NovuChat lleva una implementación propia equivalente. Primer comercio previsto: Walisuma.
+**Estado al 23/12/2026.** Cableada en el JSON versionado de Walisuma (opción `fichaDelAnuncio` del armador de `venta-digital`, solo en la variante de producción), **sin publicar y sin probar con un anuncio real**; el tope de nodos (82) queda pendiente de la autorización de Andres. Límites de ese cableado: el modelo no ve la ficha cuando el turno lo decide el código (`anunciosMeta`, campañas por titular, mensaje genérico que sale por las piezas destacadas); la consulta corre en cada turno con un anuncio, antes de decidir; y en una ráfaga la ficha vale solo para el `referral` del texto que responde. El Chat de NovuChat lleva una implementación propia equivalente.
 
