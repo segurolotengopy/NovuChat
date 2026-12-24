@@ -431,6 +431,7 @@ const CON_INDICADOR = [
   'clientes/ceami-demo/ceami-demo.json',
   'clientes/demo-a/demo-a-agendamiento.json', 'clientes/demo-b/demo-b-venta-cobro.json',
   'clientes/novuchat/chat-novuchat.ensayo-demo-a.json', 'clientes/novuchat/chat-novuchat.novuchat.json', 'clientes/novuchat/chat-novuchat.prueba.json',
+  'clientes/shady-curi/shady-curi.json', 'clientes/shady-curi/shady-curi.prueba.json',
   'clientes/venta-minima/venta-minima.ensayo-demo-a.json', 'clientes/venta-minima/venta-minima.prueba.json',
   'clientes/venta-minima/venta-minima.qtaco-3727.json', 'clientes/venta-minima/venta-minima.qtaco.json',
   'clientes/walisuma/walisuma.json', 'clientes/walisuma/walisuma.prueba.json',
@@ -440,7 +441,7 @@ const leerVersionado = (ruta: string): Flujo => JSON.parse(readFileSync(join(RAI
 describe('núcleo común: el indicador de escritura es obligatorio en todo flujo con agente', () => {
   const conAgente = flujosVersionados().filter((r) => tieneAgente(leerVersionado(r)));
 
-  it('todo JSON con agente (no congelado) lleva los dos nodos comunes sin alterar, y son exactamente los 16 declarados', () => {
+  it('todo JSON con agente (no congelado) lleva los dos nodos comunes sin alterar, y son exactamente los 18 declarados', () => {
     const exigidos = conAgente.filter((r) => !esCongelado(r));
     expect(exigidos).toEqual(CON_INDICADOR);
     for (const r of exigidos) expect(hallazgosDelIndicador(leerVersionado(r), { exigir: true }), r).toEqual([]);

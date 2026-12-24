@@ -1,0 +1,264 @@
+{
+  "name": "NovuChat — Subir medios al relé",
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/La_Paz",
+    "executionTimeout": 120,
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveExecutionProgress": false,
+    "saveManualExecutions": false
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "REEMPLAZAR_RUTA_SUBIDA_DE_MEDIOS",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "sm-recibir",
+      "name": "Recibir PDF",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -600,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Subida de medios (temporal REEMPLAZAR_ALIAS)"
+        }
+      },
+      "notes": "Recibe los bytes crudos de UN PDF (Header Auth). La ruta es una URL de capacidad: va como marcador y la fija scripts/subir-medios-rele.sh en un flujo temporal que borra al terminar."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "sm1",
+              "name": "phoneNumberId",
+              "type": "string",
+              "value": "REEMPLAZAR_PHONE_NUMBER_ID"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "sm-config",
+      "name": "Config base",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -380,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// SUBIDA DE MEDIOS, paso 1: ¿lo recibido se puede mandar al relé?\n//\n// Pieza común: un PDF llega por el webhook y este nodo lo deja listo para la\n// subida de medios del relé. El número sale SIEMPRE de `Config base`,\n// nunca del pedido: quien tenga la ruta y la clave no puede elegir por qué línea sube.\n// El relé vuelve a comprobar tipo, firma y tamaño; aquí solo se corta lo evidente.\n//\n// El tamaño se toma del `Content-Length` del pedido (no se abre el binario).\nconst MAXIMO = 16 * 1024 * 1024;\nconst entrada = $('Recibir PDF').first();\nconst cabeceras = entrada.json.headers || {};\nconst binario = (entrada.binary || {}).data;\nconst numero = String($('Config base').first().json.phoneNumberId || '');\n\nconst rechazar = (estado, codigo) => [{ json: { valido: false, estado, cuerpo: { error: { codigo } } } }];\n\nif (!/^[0-9]{1,20}$/.test(numero)) return rechazar(500, 'CONFIG_SIN_NUMERO');\nif (String(cabeceras['content-type'] || '').split(';')[0].trim().toLowerCase() !== 'application/pdf') return rechazar(415, 'TIPO_NO_ADMITIDO');\nconst largo = String(cabeceras['content-length'] || '');\nif (!/^[0-9]{1,15}$/.test(largo)) return rechazar(411, 'SIN_CONTENT_LENGTH');\nif (Number(largo) === 0 || !binario) return rechazar(400, 'CUERPO_VACIO');\nif (Number(largo) > MAXIMO) return rechazar(413, 'DEMASIADO_GRANDE');\nconst idempotencia = String(cabeceras['idempotency-key'] || '');\nif (!/^[A-Za-z0-9_.:-]{16,128}$/.test(idempotencia)) return rechazar(400, 'IDEMPOTENCY_KEY_INVALIDA');\n\nreturn [{\n  json: { valido: true, idempotencia },\n  binary: { data: { ...binario, mimeType: 'application/pdf', fileName: 'documento.pdf' } },\n}];"
+      },
+      "id": "sm-validar",
+      "name": "Validar subida",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -160,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "sm-valida",
+              "leftValue": "={{ $json.valido }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "sm-es-valida",
+      "name": "¿Subida válida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        60,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=REEMPLAZAR_URL_INTERNA_DEL_RELE/v1/envio/medios/{{ $('Config base').first().json.phoneNumberId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.idempotencia }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {
+          "timeout": 60000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "sm-subir",
+      "name": "Subir al relé",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        280,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "AAB1 envío · REEMPLAZAR_ALIAS"
+        }
+      },
+      "notes": "Un solo intento. Sin «Continue on Fail»: un error de red deja la ejecución en error y quien sube recibe un 500. Los bytes salen con su Content-Length; no sigue redirecciones."
+    },
+    {
+      "parameters": {
+        "jsCode": "// SUBIDA DE MEDIOS, paso 2: lo que vuelve a quien subió.\n//\n// Sale SOLO `{ id }` o el código de error del relé (`WM-xxxx`, si es reintentable y el\n// código numérico de Meta). Nunca el cuerpo crudo de la respuesta ni sus cabeceras.\nconst r = $input.first().json;\nconst cuerpo = r.body || {};\nif (r.statusCode === 200 && /^[0-9]{1,30}$/.test(String(cuerpo.id || ''))) {\n  return [{ json: { estado: 200, cuerpo: { id: String(cuerpo.id) } } }];\n}\nconst e = cuerpo.error || {};\nconst error = { rele: Number(r.statusCode) || 0 };\nif (/^WM-[0-9]{4}$/.test(String(e.codigo || ''))) error.codigo = e.codigo;\nif (typeof e.reintentable === 'boolean') error.reintentable = e.reintentable;\nif (Number.isInteger(e.metaCodigo)) error.metaCodigo = e.metaCodigo;\nreturn [{ json: { estado: 502, cuerpo: { error } } }];"
+      },
+      "id": "sm-armar",
+      "name": "Armar respuesta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.cuerpo) }}",
+        "options": {
+          "responseCode": "={{ $json.estado }}"
+        }
+      },
+      "id": "sm-responder",
+      "name": "Responder",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        720,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Recibir PDF": {
+      "main": [
+        [
+          {
+            "node": "Config base",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config base": {
+      "main": [
+        [
+          {
+            "node": "Validar subida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar subida": {
+      "main": [
+        [
+          {
+            "node": "¿Subida válida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Subida válida?": {
+      "main": [
+        [
+          {
+            "node": "Subir al relé",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Subir al relé": {
+      "main": [
+        [
+          {
+            "node": "Armar respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar respuesta": {
+      "main": [
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
