@@ -36,6 +36,20 @@ describe('«cuánto me sale puesto en oran»', () => {
     const t = hablar(mundo('La billetera es de cuero. No llegamos a esa localidad.'), ARGENTINO, mTexto('¿de qué material es la billetera? soy de Orán'));
     expect(dicho(t)).not.toMatch(/No llegamos a esa localidad/);
   });
+  // Revisión del PR #1431 (B1): lo negado NO es el destino ni el envío, así que el texto del modelo sale intacto.
+  for (const frase of [
+    'No tenemos sucursal en esa ciudad; nuestra tienda está en Bermejo, Tarija.',
+    'No tenemos tienda en tu ciudad, solo en Bermejo, Tarija.',
+    'No tenemos servicio técnico en tu ciudad, pero la garantía la gestionamos desde Bermejo.',
+    'No tenemos la billetera en color rojo; ¿a qué ciudad sería el envío?',
+    'No tengo el costo exacto del envío a tu ciudad.',
+  ]) {
+    it(`NEGADA: «${frase}» sale intacta`, () => {
+      const t = hablar(mundo(frase), ARGENTINO, mTexto('¿de qué material es la billetera?'));
+      expect(dicho(t)).toContain(frase);
+      expect(dicho(t)).not.toMatch(/¡Sí, enviamos/);
+    });
+  }
   it('NEGADA: negar un país extranjero sí sale', () => {
     const t = hablar(mundo('No enviamos a ese destino en Chile.'), ARGENTINO, mTexto('¿y a Chile?'));
     expect(dicho(t)).toContain('Chile');
