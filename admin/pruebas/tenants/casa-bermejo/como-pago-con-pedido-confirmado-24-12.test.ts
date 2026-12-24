@@ -31,7 +31,7 @@ describe('BO · QR abierto', () => {
     const o: Opciones = { base: { textoLibreParaTodos: 'true' } };
     const m = conPedidoListo(o);
     expect(hablar(m, ANA, mTexto('quiero pagar')).mensajes.map((x) => x.tipo)).toContain('image');
-    o.panel = panelConQr(450);
+    m.dobles['Traer configuración'] = () => panelConQr(450);
     return m;
   };
   for (const pregunta of PREGUNTAS) {

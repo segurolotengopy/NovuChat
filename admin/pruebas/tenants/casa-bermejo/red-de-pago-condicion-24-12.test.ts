@@ -12,10 +12,10 @@ describe('la red de pago: la condición se exime; lo recibido, no', () => {
   const CONDICIONES = [
     'Trabajamos con pago total confirmado en pesos argentinos antes del despacho.',
     'El pago total debe estar confirmado con recepción antes del despacho.',
-    'Con el pago total confirmado de tu pedido antes del despacho.',
     'Requerimos el pago total confirmado por transferencia antes del despacho.',
   ];
   const AFIRMACIONES = [
+    'Con el pago total confirmado de tu pedido antes del despacho.',
     'Tu pago total ya está confirmado antes del despacho.',
     'Ya contamos con el pago total confirmado de tu pedido antes del despacho.',
     'Ya tenemos confirmado el pago total de tu pedido antes del despacho.',

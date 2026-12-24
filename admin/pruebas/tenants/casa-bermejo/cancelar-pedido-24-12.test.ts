@@ -21,7 +21,7 @@ const conQrBo = (): Mund => {
   const o: Opciones = { ...libre };
   const m = conPedidoListo(o);
   expect(hablar(m, ANA, mTexto('quiero pagar')).mensajes.map((x) => x.tipo)).toContain('image');
-  o.panel = panelConQr(450);
+  m.dobles['Traer configuración'] = () => panelConQr(450);
   return m;
 };
 
@@ -63,8 +63,8 @@ for (const [nombre, hacer, tel] of [['BO con carrito', conCarritoBo, ANA], ['AR 
     }
     it('el botón «Anular pedido» vacía el pedido', () => {
       const m = hacer();
-      hablar(m, tel, mTexto('cancelar'));
-      hablar(m, tel, mToque('anular:si', 'Anular pedido'));
+      const id = /anular:si:[^"]*/.exec(JSON.stringify(hablar(m, tel, mTexto('cancelar')).mensajes[0]!.payload))![0];
+      hablar(m, tel, mToque(id, 'Anular pedido'));
       expect(carritoDe(m, tel)).toEqual([]);
     });
     it('el botón «Pagar pedido» no anula: sigue el cobro', () => {

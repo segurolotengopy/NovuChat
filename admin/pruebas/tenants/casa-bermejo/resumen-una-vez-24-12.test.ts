@@ -65,7 +65,7 @@ describe('el pedido no cambia: sale la respuesta del modelo, sin afirmar un camb
   it('con el QR vigente, «Gracias» recibe la respuesta del modelo, sin el resumen', () => {
     const { o, m } = conRespuesta('¡Gracias a ti!');
     expect(hablar(m, ANA, mTexto('quiero pagar')).mensajes.map((x) => x.tipo)).toContain('image');
-    o.panel = panelConQr(450);
+    m.dobles['Traer configuración'] = () => panelConQr(450);
     const t = hablar(m, ANA, mTexto('Gracias PREGUNTA_FINAL'));
     expect(textos(t).join('\n')).not.toContain('Este es el resumen');
     expect(textos(t)[0]).toContain('¡Gracias a ti!');

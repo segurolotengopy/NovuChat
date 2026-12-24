@@ -80,7 +80,7 @@ function qdEsPregunta(crudo, n) {
   return QD_INICIO_PREGUNTA.test(t) || QD_GARANTIA_VERBO.test(t);
 }
 
-// DOS CONSULTAS EN UN MENSAJE («¿Envían a Sucre? ¿Qué garantía tienen?», prueba real del 24/12/2026: el texto fijo contestaba una y callaba la otra). Con dos temas, o dos preguntas, no contesta el texto fijo: lo redacta el modelo, que tiene los datos del comercio.
+// DOS CONSULTAS EN UN MENSAJE («¿Envían a Sucre? ¿Qué garantía tienen?», prueba real del 24/12/2026: el texto fijo contestaba una y callaba la otra). Con dos temas, o dos preguntas, atiende el modelo y el dato fijo queda de respaldo si su texto no contesta.
 var QD_TEMAS = [/\b(?:envio|envios|envian|enviar\w*|flota|encomienda|transportadora|domicilio)\b/, /\bgarantias?\b/, /\b(?:horarios?|abren|atienden|abierto)\b/, /\b(?:donde (?:estan|quedan)|ubicacion|direccion)\b/, /\b(?:pago|pagar|tarjeta|cuotas|transferencia)\b/, /\bcolor(?:es)?\b/, /\b(?:precio|cuanto (?:cuesta|sale|esta|vale)|que (?:precio|costo))\b/];
 function qdEsCompuesta(crudo) {
   var t = qdSinTipeo(String(crudo === undefined || crudo === null ? '' : crudo).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
@@ -90,12 +90,11 @@ function qdEsCompuesta(crudo) {
   return Object.keys(temas).length >= 2 || preguntas.length >= 2;
 }
 
-function qdConsulta(n, crudo, hayPedido, redactaElModelo) {
+function qdConsulta(n, crudo, hayPedido) {
   var t = qdSinTipeo(n);
   var c = String(crudo === undefined || crudo === null ? '' : crudo);
   if (t === '' || t.length > 200) return '';
   if (rcEsSeguimiento(c, hayPedido === true)) return 'seguimiento';
-  if (redactaElModelo === true && qdEsCompuesta(c === '' ? t : c)) return '';   // sin texto del modelo, el dato fijo sigue
   var pregunta = qdEsPregunta(c, t);
   // «¿cuándo me llega?» pide un plazo, no confianza: el dato del comercio no lo contesta.
   var plazo = /\b(?:cuando|cuanto|hora|horas|dia|dias|hoy|manana|semana|demora|tarda)\b/.test(t);

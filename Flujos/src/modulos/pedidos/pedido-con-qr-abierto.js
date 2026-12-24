@@ -21,7 +21,7 @@ function qaNombraUna(t, nombres) {
 //   'pedido'  lo pide con la regla de siempre (el código solo vacía si el modelo devuelve la lista vacía);
 //   'forzar'  lo pide sin ambigüedad: el código vacía aunque el modelo repita el pedido.
 // «cancelar» NO cuenta (en Bolivia es pagar); «ya no quiero la entrega…» cambia el modo, no las piezas.
-function qaPideVaciar(n, nombresDelPedido, qrAbierto) {
+function qaPideVaciar(n, nombresDelPedido, qrAbierto, crudo) {
   var t = String(n === undefined || n === null ? '' : n);
   var nombres = Array.isArray(nombresDelPedido) ? nombresDelPedido : [];
   if (qaPagoYAnula(t)) return '';   // con señales de un pago, nada se vacía por código: lo ve una persona
@@ -32,7 +32,7 @@ function qaPideVaciar(n, nombresDelPedido, qrAbierto) {
     || (nombres.length > 1 && qaNombraUna(t, nombres));   // con varias piezas y una nombrada («el llavero ya no lo quiero»), se quita esa y no el pedido entero
   if (!cambia && (/\banul\w* (?:el|mi|este|ese) pedido\b/.test(t) || /\bya no quiero (?:(?:el|mi|este|ese) pedido|(?:la|mi|esta|esa) compra)\b/.test(t))) return 'forzar';
   // «cancelar» (prueba real del 24/12/2026): solo vacía con «ya no quiero» o en imperativo con el pedido o la compra como objeto, y sin ninguna señal de pago. «Cancelar (el) pedido» puede ser pagarlo: se pregunta (`qaDudaCancelar`).
-  if (!cambia && QA_CANCELA.test(t) && !QA_SENAL_DE_PAGO.test(t) && (/\bya no (?:lo |la )?quiero\b/.test(t) || /\b(?:cancela|cancelen) (?:(?:el|mi|este|ese|la|esta|esa) )?(?:pedido|compra)\b/.test(t))) return 'forzar';
+  if (!cambia && !/[?¿]/.test(String(crudo || '')) && !QA_SENAL_DE_PAGO.test(t) && QA_ORDEN_DE_CANCELAR.test(t) && /\b(?:pedido|compra|ya no (?:lo |la )?quiero)\b/.test(t)) return 'forzar';
   // «ya no quiero nada» (sin «más»: «ya no quiero nada más» es terminar, no vaciar) es una orden sin ambigüedad: el modelo repetía las líneas del pedido desde su memoria y el pedido seguía
   // (variante de prueba en vivo, 19/12/2026; orden de Andres del 19/12/2026 «Mientras hay las pruebas sigue mejorando la calidad de las respuestas»).
   if (!cambia && /\bya no quiero (?:nada|ninguno|ninguna)\b(?! mas\b)/.test(t)) return 'forzar';
@@ -45,13 +45,14 @@ function qaPideVaciar(n, nombresDelPedido, qrAbierto) {
     || (piezaDelCarrito && (/\b(quita\w*|saca\w*|elimin\w*|borr\w*)\b/.test(t) || (/\bya no quiero (la|el|los|las|esa|ese|esas|esos)\b/.test(t) && !/\b(envio|entrega|domicilio|recojo|retiro|delivery)\b/.test(t))));
   return pide ? 'pedido' : '';
 }
-var QA_CANCELA = /\b(?:cancela|cancelar|cancelalo|cancelalos|cancelen|cancelenlo|cancelame)\b/;
-var QA_SENAL_DE_PAGO = /\b(?:qr|pag\w*|pagu\w*|transf\w*|deposit\w*|comprobante\w*|captura|efectivo|tarjeta|cuotas?|abon\w*|yape\w*|cancele|cancelamos|cancelado|contra entrega|al recibir)\b/;
+// Solo el imperativo al inicio (con cortesía delante) y sin nada más detrás: «¿se cancela el pedido?», «mi esposo cancela el pedido» y «ya no quiero cancelar» no son una orden.
+var QA_ORDEN_DE_CANCELAR = /^(?:(?:por favor|porfa|hola|ok|entonces|mejor|gracias|ya no (?:lo |la )?quiero) )*(?:cancela|cancelen|cancelalo|cancelenlo)(?: (?:(?:el|mi|este|ese|la|esta|esa) )?(?:pedido|compra))?(?: (?:por favor|porfa|porfavor|nomas|gracias|ya no (?:lo |la )?quiero))*$/;
+var QA_SENAL_DE_PAGO = /\b(?:qr|pag\w*|pagu\w*|transf\w*|deposit\w*|comprobante\w*|captura|efectivo|tarjeta|cuotas?|abon\w*|yape\w*|cancele|cancelamos|cancelado|contra entrega|al recibir|plata|dinero|gir(?:e|o|ado|amos|ar|aron))\b/;
 // «Cancelar», «cancélalo por favor», «cancelar pedido», «quiero cancelar el pedido»: el mensaje entero es eso y no dice si es anular o pagar. Con pedido en curso se pregunta con dos botones; no se adivina.
 function qaDudaCancelar(n) {
   var t = String(n === undefined || n === null ? '' : n);
-  return !QA_SENAL_DE_PAGO.test(t) && /^(?:(?:por favor|porfa|hola|mejor|quiero|quisiera|deseo|entonces|ok|si|gracias) )*(?:cancela|cancelar|cancelalo|cancelalos|cancelen|cancelenlo|cancelame)(?: (?:(?:el|mi|este|ese) )?pedido)?(?: (?:por favor|porfa|porfavor|nomas|gracias))*$/.test(t)
-    && (/\bcancelar\b/.test(t) || !/\bpedido\b/.test(t));
+  return !QA_SENAL_DE_PAGO.test(t) && /^(?:(?:por favor|porfa|hola|mejor|quiero|quisiera|deseo|entonces|ok|si|gracias) )*(?:cancela|cancelar|cancelalo|cancelalos|cancelen|cancelenlo|cancelame)(?: (?:(?:el|mi|este|ese|la|esta|esa) )?(?:pedido|compra))?(?: (?:por favor|porfa|porfavor|nomas|gracias))*$/.test(t)
+    && (/\bcancelar\b/.test(t) || !/\b(?:pedido|compra)\b/.test(t));
 }
 function qaLista(nombres) {
   return (Array.isArray(nombres) ? nombres : []).map(function (x) { return String(x || '').trim(); }).filter(function (x) { return x !== ''; }).join(', ');
@@ -76,18 +77,18 @@ function qaHablaDelPago(n) {
 function qaPagoYAnula(n) {
   var t = String(n === undefined || n === null ? '' : n);
   if (/\b(?:devuelv\w*|devolver\w*|devolucion|reintegr\w*)\b.*\b(?:dinero|plata|pago|deposito|transferencia|monto)\b|\breembols\w*\b/.test(t)) return true;
-  var sinNegados = t.replace(/\b(?:no|sin|tampoco|nunca) (?:he |hemos |lo |la |les |te |le )*(?:pag\w*|transf\w*|deposit\w*|cancel\w*|abon\w*)(?: (?:nada|aun|todavia))?\b/g, ' ');
-  var pago = /\b(?:pague|pagamos|pagado|pagaron|transferi|transferimos|transferido|transfirio|transfirieron|deposite|depositamos|depositado|depositaron|cancele|cancelamos|cancelado|cancelaron|abone|abonamos|abonado|comprobante|captura)\b/.test(sinNegados)
+  var sinNegados = t.replace(/\b(?:no|sin|tampoco|nunca) (?:he |hemos |lo |la |les |te |le )*(?:pag\w*|transf\w*|deposit\w*|cancel\w*|abon\w*|gir\w*|mand\w*)(?: (?:nada|aun|todavia))?\b/g, ' ');
+  var pago = /\b(?:pague|pagamos|pagado|pagaron|transferi|transferimos|transferido|transfirio|transfirieron|deposite|depositamos|depositado|depositaron|cancele|cancelamos|cancelado|cancelaron|abone|abonamos|abonado|gire|giramos|girado|giraron|comprobante|captura)\b/.test(sinNegados)
     || /\bya (?:\w+ )?(?:pago|deposito|cancelo|abono)\b/.test(sinNegados)
-    || /\b(?:hice|hicimos|hizo|realice|realizamos|realizo|mande|mandamos|mando|envie|enviamos|envio|efectue|efectuo) (?:\w+ )?(?:el |la |un |una |mi |su )?(?:pago|deposito|transferencia|qr|abono)\b/.test(sinNegados);
+    || /\b(?:hice|hicimos|hizo|realice|realizamos|realizo|mande|mandamos|mando|envie|enviamos|envio|efectue|efectuo) (?:\w+ )?(?:el |la |un |una |mi |su )?(?:pago|deposito|transferencia|qr|abono|giro|plata|dinero)\b/.test(sinNegados);
   return pago && /\banul\w*\b|\bcancel(?:a|en|ar|alo|ala|enlo|enla|arlo|arla)\b|\bya no (?:lo |la |los |las )?quiero\b|\bya no (?:lo |la |los |las )?queremos\b|\bno (?:lo|la|los|las) quiero\b|\bme arrepenti\b|\b(?:quit|borr|elimin|vaci)\w* (?:todo|el pedido|mi pedido)\b/.test(t);
 }
 // Con el QR ABIERTO, ¿el cliente pide anular el pedido ENTERO? Entonces lo ve SIEMPRE una persona, sin buscar si dijo que pagó (botón de Andres, 15/12/2026): una lista de formas de decir «ya pagué» nunca está completa.
 // Quitar UNA pieza de varias sigue su camino; «no anules mi pedido» y «ya no quiero nada más» no anulan, ni «cancelar el pedido» (en Bolivia es pagarlo).
-function qaAnulaConQr(n, nombresDelPedido) {
+function qaAnulaConQr(n, nombresDelPedido, crudo) {
   var t = String(n === undefined || n === null ? '' : n);
   var nombres = Array.isArray(nombresDelPedido) ? nombresDelPedido : [];
   if (nombres.length > 1 && qaNombraUna(t, nombres)) return false;
   if (/\bno (?:me |lo |la |se )?(?:anul|cancel|quit|borr|elimin|vaci)\w*/.test(t) || /\bya no quiero nada mas\b/.test(t)) return false;
-  return qaPagoYAnula(t) || qaPideVaciar(t, nombres, true) !== '' || /\banul\w*\b/.test(t) || /\bya no (?:lo |la |los |las )queremos\b/.test(t);
+  return qaPagoYAnula(t) || qaPideVaciar(t, nombres, true, crudo) !== '' || /\banul\w*\b/.test(t) || /\bya no (?:lo |la |los |las )queremos\b/.test(t);
 }

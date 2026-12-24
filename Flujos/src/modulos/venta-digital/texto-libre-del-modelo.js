@@ -97,9 +97,10 @@ function vxAlternativas(fuente) {
 const VX_PAGO_SUELTAS = /^(?:validad|confirmad|acreditad|verificad|acredit|confirm\(amos)/;
 const VX_PAGO_PROMESAS = /prepar|avisa|en camino|llama|escribir|consulto|reservad|reserva|reservamos|\(\?:te\|le\|les\|se\|lo\|la\|ya\)/;
 const VX_PAGO_TEMA = /\b(?:pago|pagos|pagado|pagada|pagaste|pagamos|pagar|transferencia|deposito|abono|dinero|plata|monto|comprobante|pedido|compra|cuenta|cobro|saldo)\b/;
-const VX_PAGO_REVISION = /(?:con )?(?:el )?pago total (?:debe (?:estar|ser|quedar) |tiene que (?:estar|ser) |se )?confirma(?:do)? antes del despacho|(?:solo|unicamente) con pago total confirmado|esta siendo (?:verificad|revisad)[oa] por (?:el|nuestro) equipo(?: de recepcion)?|en revision/g;
-// La misma CONDICIÓN con palabras en medio (24/12/2026): «trabajamos con pago total confirmado en pesos antes del despacho» tumbaba el texto. Lista cerrada de entradas (una condición, no «ya…») y de palabras intermedias; el pago recibido, acreditado o verificado no entra.
-const VX_PAGO_CONDICION = /(?:(?:^\s*|\b(?:solo|unicamente|siempre|trabajamos|despachamos|enviamos) )con (?:el )?pago total confirmado|\b(?:el )?pago total (?:debe (?:estar |ser |quedar )|tiene que (?:estar |ser )|se )confirma(?:do|r)?|\b(?:requiere|requerimos|pedimos|necesitamos) (?:el )?pago total confirmado)(?: (?:en|pesos|argentinos|bolivianos|ars|bs|por|transferencia|qr|con|recepcion|nuestro|equipo|de|del|tu|su|pedido|compra|y|coordinado)){0,8}? (?:antes del|previo al) despacho\b(?!,? ya\b)/g;
+const VX_PAGO_ANTES_DE_DESPACHAR = /(?:con )?(?:el )?pago total (?:debe (?:estar|ser|quedar) |tiene que (?:estar|ser) |se )?confirma(?:do)? antes del despacho|(?:solo|unicamente) con pago total confirmado/g;
+const VX_PAGO_REVISION = /esta siendo (?:verificad|revisad)[oa] por (?:el|nuestro) equipo(?: de recepcion)?|en revision/g;
+// La misma CONDICIÓN con palabras en medio (24/12/2026): «trabajamos con pago total confirmado en pesos antes del despacho» tumbaba el texto. Lista cerrada de entradas y de palabras intermedias; con «ya», «hoy», «gracias» o «listo» en la oración no se exime (no es una condición); el pago recibido, acreditado o verificado no entra.
+const VX_PAGO_CONDICION = /(?:\b(?:solo|unicamente|siempre|trabajamos) con (?:el )?pago total confirmado|\b(?:el )?pago total (?:debe (?:estar |ser |quedar )|tiene que (?:estar |ser )|se )confirma(?:do|r)?|\b(?:requiere|requerimos|pedimos|necesitamos) (?:el )?pago total confirmado)(?: (?:en|pesos|argentinos|bolivianos|ars|bs|por|transferencia|qr|con|recepcion|nuestro|equipo|y|coordinado)){0,8}? (?:antes del|previo al) despacho\b(?!,? ya\b)/g;
 // Tampoco es un pago afirmado NEGAR tener un dato verificado (batería de Silvana, reserva del PartyBox 720 por el live, 20/12/2026): «no tengo un dato de reserva o promo verificado…, así que no quiero inventarte un monto»
 // hacía caer el texto entero de Haiku (la palabra suelta «verificado» y «monto» en la misma oración) y el cliente recibía solo el pase fijo. Se quita SOLO el fragmento «no tengo / no cuento con / sin + dato(s),
 // información o detalle(s) + … + verificado / confirmado / validado», dentro de una cláusula y sin una palabra de pago en medio («no tengo datos de tu pago verificado» sigue cayendo); lo que queda se vuelve a mirar.
@@ -110,7 +111,7 @@ const VX_PAGO_SIN_DATO = /\b(?:no (?:tengo|tenemos|cuento con|contamos con|dispo
 const VX_PAGO_CONFIRMO_CON_RECEPCION = /\b(?:te|lo|se) confirm(?:o|a|an|amos|are|aremos|ara|aran)\s+(?:el|la)\s+(?:monto|costo|precio|tarifa|valor)(?:\s+(?:exacto|exacta|final))?(?:\s+del envio)?\b(?:(?!pag|comprobant|transferenc|deposit|\bqr\b|acredit)[^.!?\n,;:]){0,60}?\bcon\s+(?:nuestro equipo de\s+|el equipo de\s+)?recepcion\b/g;
 // «confirmé» (pretérito) queda «confirme» al quitar las tildes y ninguna forma de la red lo cubría: «ya confirmé el monto del comprobante con recepción» salía con el pedido vacío. Cuenta como palabra
 // suelta (con un pago, un comprobante o un monto en la oración), salvo detrás de «que …», que es subjuntivo y no afirma nada («para que recepción te confirme el monto del envío»).
-const VX_PAGO_CONFIRME = /(?<!\bque\s+(?:[a-z]+\s+){0,5})\bconfirme\s+(?:el|la|los|las|tu|tus|su|sus)\b/;
+const VX_PAGO_CONFIRME = /(?<!\bque\s+(?:[a-z]+\s+){0,5})\bconfirme\s+(?:el|la|los|las|tu|tus|su|sus)\b|\bya se confirmo\b/;
 // Tampoco es un pago afirmado NEGARSE a dar una cifra sin verificar (reserva por el live, medición del 20/12/2026): «no quiero darte un monto que no esté verificado» juntaba «verificado» y
 // «monto» y el cliente recibía solo el pase. Se quita SOLO «no quiero / no puedo / no voy a + dar(te) / decir(te) / inventar(te) / pasar(te) + un monto / precio / importe / valor / dato / cifra +
 // que no esté / sea / haya sido + verificado / confirmado / validado»; lo demás de la oración se sigue mirando («…, pero tu pago ya está verificado» no sale).
@@ -126,7 +127,8 @@ function vxPagoPorRegex(texto) {
   if (VX_PAGO_AFIRMADO.test(n)) return true;
   return n.split(/[.!?\n]+/).some((o) => {
     if (/acredit/.test(o)) return true;
-    const q = o.replace(VX_PAGO_REVISION, ' ').replace(VX_PAGO_CONDICION, ' ').replace(VX_PAGO_SIN_DATO, ' ').replace(VX_PAGO_CONFIRMO_CON_RECEPCION, ' ').replace(VX_PAGO_CIFRA_SIN_VERIFICAR, ' ');
+    const condicion = /\b(?:ya|hoy|gracias|listo)\b/.test(o) ? o : o.replace(VX_PAGO_ANTES_DE_DESPACHAR, ' ').replace(VX_PAGO_CONDICION, ' ');
+    const q = condicion.replace(VX_PAGO_REVISION, ' ').replace(VX_PAGO_SIN_DATO, ' ').replace(VX_PAGO_CONFIRMO_CON_RECEPCION, ' ').replace(VX_PAGO_CIFRA_SIN_VERIFICAR, ' ');
     return (VX_PAGO_SUELTO_RE.test(q) || VX_PAGO_CONFIRME.test(q)) && VX_PAGO_TEMA.test(o);
   });
 }
@@ -379,11 +381,12 @@ function vxSinEnvioInventado(t) {
 // PEDIDO LISTO Y UN TURNO QUE NO LO CAMBIA (prueba real del 24/12/2026: «Gracias» o «¿qué colores tiene?» recibían el resumen entero en lugar de la respuesta del modelo, que era buena). Sale la respuesta del modelo, ya revisada por las redes
 // de siempre, sin las oraciones que dan por hecho un cambio que el código no hizo («cancelo tu pedido») ni un costo o plazo de envío inventado; «Armar mensajes» le suma UNA línea del pedido pendiente con sus botones. Quien va a confirmar o a pagar ve el resumen entero.
 const VX_AFIRMA_CAMBIO = /\b(?:cancel(?:o|e|amos|ado)|anul(?:o|e|amos|ado)|quit(?:o|e|amos|ado)|elimin(?:o|e|amos|ado)|actualic[ea]\w*|actualiz(?:o|amos|ado)|modific(?:o|amos|ado)|modifique|cambie|cambiado)\b|\bqueda (?:cancelad|anulad)\w*/;
-const VX_VA_A_CONFIRMAR = /\b(?:confirm\w*|pag\w*|qr|resumen|total|listo|dale)\b|^si\b/;
+const VX_VA_A_CONFIRMAR = /\b(?:confirm\w*|pag\w*|qr|resumen|total|listo|dale|ok|okey|esta bien|correcto|de acuerdo|adelante|datos)\b|^si\b/;
+const VX_NIEGA_DESTINO = /\bfuera de (?:nuestra |la |su )?(?:zona|area|cobertura|alcance|ruta)\b|\bno (?:tenemos|hay|contamos con|hacemos|realizamos)\b[^.]{0,30}\b(?:envios?|cobertura)\b|\bno (?:enviamos|llegamos|despachamos) (?:a|hasta)\b/;
 function vxRespuestaConPendiente(textoModelo, textoCliente) {
   if (VX_VA_A_CONFIRMAR.test(vcNorm(textoCliente))) return '';
   const n = vcNorm(textoCliente), otroTema = !VX_CIERRE_ENVIO.test(n) && !VX_CIERRE_ENTREGA.test(n);   // si no preguntó por el envío, lo que el modelo diga de él o de un plazo no sale (PR 1400)
-  return vxSinEnvioInventado(vxSinOraciones(String(textoModelo || ''), (o) => otroTema && vxCierreHablaDelEnvio(vcNorm(o)) || VX_AFIRMA_CAMBIO.test(vcNorm(o)) || vxDaPorHecho(o) || rxAfirmaAccion(o, vcNorm)));
+  return vxSinEnvioInventado(vxSinOraciones(String(textoModelo || ''), (o) => VX_NIEGA_DESTINO.test(vcNorm(o)) || otroTema && vxCierreHablaDelEnvio(vcNorm(o)) || VX_AFIRMA_CAMBIO.test(vcNorm(o)) || vxDaPorHecho(o) || rxAfirmaAccion(o, vcNorm)));
 }
 function vxRespuestaEnElCierre(textoModelo, textoCliente, c, tope) {
   if (typeof textoModelo !== 'string') return '';
