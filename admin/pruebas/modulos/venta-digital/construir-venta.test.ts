@@ -164,6 +164,13 @@ describe('opción `fichaDelAnuncio` (la ficha vigente del anuncio): apagada por 
     sinPieza.nodes.find((n) => n.name === 'Decidir turno')!.parameters['jsCode'] = 'return [];';
     expect(dice(conFicha(), 'produccion', sinPieza)).toMatch(/no lleva la pieza común de la ficha del anuncio/);
   });
+  it('NEGADO: «Decidir turno» que llama a faConBloque sin traer la pieza es un hallazgo, también con la ficha apagada', () => {
+    const llama = (codigo: string) => { const f = base() as { nodes: { name: string; parameters: M }[] }; f.nodes.find((n) => n.name === 'Decidir turno')!.parameters['jsCode'] = codigo; return f; };
+    const todo = (f: unknown) => (armador().guardias('produccion', f) as string[]).join(' | ');
+    expect(todo(llama('return faConBloque(c, false, t, null);'))).toMatch(/llama a `faConBloque` y no trae la pieza común/);
+    expect(todo(llama('function faConBloque(c) { return c; }\nreturn faConBloque(c, false, t, null);'))).not.toMatch(/llama a `faConBloque`/);
+    expect(todo(llama('return [];'))).not.toMatch(/llama a `faConBloque`/);
+  });
   it('credencial distinta de la declarada: hallazgo', () => {
     expect(dice(conFicha(), 'produccion', injertado('AAB1 envío · REEMPLAZAR_OTRO'))).toMatch(/tiene que usar la credencial declarada/);
   });
@@ -185,6 +192,42 @@ describe('opción `fichaDelAnuncio` (la ficha vigente del anuncio): apagada por 
     }
     expect(dice(armador(), 'produccion', base())).toBe('');
   });
+  describe('`--publicable`: la base y el alias sustituidos vuelven a la forma versionada antes de las guardias', () => {
+    type Nodo = { name: string; parameters: M; credentials: { httpHeaderAuth: { id: string; name: string } } };
+    const ALIAS = 'AAB1 envío · comercio-x';
+    /** El flujo armado, con «Ficha del anuncio» como la deja la importación. */
+    const preparado = (cambio: (n: Nodo) => void = () => {}) => {
+      const f = injertado() as unknown as { nodes: Nodo[] };
+      const n = f.nodes.find((x) => x.name === NODO_FICHA)!;
+      n.parameters['url'] = String(n.parameters['url']).replace('REEMPLAZAR_URL_INTERNA_DEL_RELE', 'http://rele.interno.test:8081');
+      n.credentials.httpHeaderAuth.name = ALIAS;
+      cambio(n);
+      return f;
+    };
+    const juzgar = (f: unknown) => dice(conFicha(), 'produccion', conFicha().conFichaCanonica(f));
+    it('con la base y el alias sustituidos se acepta, sin tocar el flujo de entrada; sin canonizar se rechaza', () => {
+      const f = preparado();
+      expect(juzgar(f)).toBe('');
+      expect(f).toEqual(preparado());
+      expect(dice(conFicha(), 'produccion', f)).toMatch(/ficha del anuncio/);
+    });
+    it('NIEGA: otra ruta, URL con consulta, credencial sin el prefijo y marcador pendiente', () => {
+      const url = (cambio: (u: string) => string) => preparado((n) => { n.parameters['url'] = cambio(String(n.parameters['url'])); });
+      expect(juzgar(url((u) => u.replace('/anuncios/', '/mensajes/')))).toMatch(/URL canónica/);
+      expect(juzgar(url((u) => `${u}?x=1`))).toMatch(/URL canónica/);
+      expect(juzgar(url((u) => u.replace('http://rele.interno.test:8081', ['http://usuario:clave', 'rele.interno.test'].join('@'))))).toMatch(/URL canónica/);
+      expect(juzgar(url((u) => u.replace('http://rele.interno.test:8081', 'REEMPLAZAR_OTRA_BASE')))).toMatch(/URL canónica/);
+      expect(juzgar(preparado((n) => { n.credentials.httpHeaderAuth.name = 'Otra credencial'; }))).toMatch(/credencial/);
+      expect(juzgar(preparado((n) => { n.credentials.httpHeaderAuth.name = 'AAB1 envío · '; }))).toMatch(/credencial/);
+    });
+    it('NIEGA: con una credencial declarada sin marcador, el alias distinto no se cambia; sin la opción no se toca nada', () => {
+      const fija = conFicha({ fichaDelAnuncio: { credencial: 'AAB1 envío · fijo', posicion: [0, 0] } });
+      expect(dice(fija, 'produccion', fija.conFichaCanonica(preparado()))).toMatch(/tiene que usar la credencial declarada/);
+      const f = preparado();
+      expect(armador().conFichaCanonica(f)).toBe(f);
+    });
+  });
+
   it('el anfitrión: el nodo de la ficha solo admite el marcador del relé con la ruta de anuncios', () => {
     const url = '=REEMPLAZAR_URL_INTERNA_DEL_RELE/v1/envio/anuncios/{{ 1 }}';
     expect(conFicha().anfitrionPermitido(url, NODO_FICHA)).toBe(true);

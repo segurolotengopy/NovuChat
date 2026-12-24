@@ -28,8 +28,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 22/12/2026: re-fijadas SOLO por el dato `frases.qrSoloPiezas` de Walisuma, que pasa a «El QR es solo por las piezas.» (orden de Andres del 22/12/2026 de terminar Walisuma (frase del costo de envío repetida); diferencias a confirmar con el botón de fusión del PR): en el resumen con envío a cotizar la frase del costo del envío salía dos veces seguidas. Comprobado que el JSON de HEAD (824d3e49) con la pieza vuelta daba las huellas anteriores; cada JSON cambia en esa sola línea.
   // 23/12/2026: re-fijadas por el QR de cobro real por enlace, autorizado por Andres, botón, 22/12/2026: cambian los nodos de cobro y de guardado saliente de cada JSON (+2 nodos por flujo, 0 mensajes por conversación); incluye además la lista blanca de la imagen del QR real y las marcas del guion en una pasada.
   // 23/12/2026: re-fijadas SOLO por la ficha vigente del anuncio (módulo campanas): +2 nodos en producción y sus conexiones, el bloque de la ficha en «Decidir turno» y el dato `fichaDelAnuncio`; comprobado que no cambia ningún otro nodo.
-  'walisuma.json': '3ad3a944-8edf09f4-fa2ec016-779ebbbb-d0ced89c-b4179f18-b6637474-90c604ef'.replace(/-/g, ''),
-  'walisuma.prueba.json': 'db057060-9f4020ca-6305410e-b7f89b69-c0621fc1-8f544301-1b1bc6e0-38802a21'.replace(/-/g, ''),
+  // 24/12/2026: re-fijadas SOLO por la ficha del anuncio (el bloque va después del mensaje del cliente, con `faConBloque`, y el saneo quita las palabras de promoción): en cada JSON cambia únicamente «Decidir turno»; las conexiones son las mismas.
+  'walisuma.json': 'f01b1034-4a60f213-7913ec10-8853dd88-f851eb40-20cb0868-5f274843-f2b14030'.replace(/-/g, ''),
+  'walisuma.prueba.json': '751aec05-ca2393bf-20415220-f6abcaa6-7662497e-b26d3bf9-3e5ac600-6feb4ed1'.replace(/-/g, ''),
 };
 
 describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

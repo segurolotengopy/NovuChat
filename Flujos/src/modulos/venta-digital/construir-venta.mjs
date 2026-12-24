@@ -676,6 +676,8 @@ export function crearArmadorDeVenta(manifiesto) {
     // La llave del relé solo viaja en «Ficha del anuncio»: en cualquier otro nodo saldría hacia otro anfitrión.
     if (FICHA) for (const n of ((flujo || {}).nodes || [])) if (n && n.name !== NODO_FICHA && Object.values(n.credentials || {}).some((c) => String((c || {}).name || '').startsWith(PREFIJO_CREDENCIAL))) h.push(`ficha del anuncio: «${n.name}» usa una credencial del relé (solo va en «${NODO_FICHA}»)`);
     if (FICHA && nombres.has('Decidir turno') && !String(p(por('Decidir turno')).jsCode || '').includes('function faBloque(')) h.push('«Decidir turno» no lleva la pieza común de la ficha del anuncio (`faBloque`)');
+    // Aunque la ficha esté apagada: un «Decidir turno» que llama a `faConBloque` sin traer la pieza lanzaría en cada turno al modelo.
+    if (nombres.has('Decidir turno')) { const cod = String(p(por('Decidir turno')).jsCode || ''); if (cod.includes('faConBloque(') && !cod.includes('function faConBloque(')) h.push('«Decidir turno» llama a `faConBloque` y no trae la pieza común de la ficha del anuncio (paquete `ficha-anuncio`)'); }
     if (hay('Enviar aviso') && !destinosDe('Enviar aviso', 0).includes('Armar mensajes')) h.push('«Enviar aviso» no cuelga de «Armar mensajes»: el aviso tiene que correr ANTES de armar el mensaje que dice si salió');
     const enviarAviso = por('Enviar aviso');
     if (enviarAviso && !((enviarAviso.credentials || {}).httpHeaderAuth || {}).name) h.push('«Enviar aviso» no lleva credencial (httpHeaderAuth)');
@@ -969,6 +971,24 @@ export function crearArmadorDeVenta(manifiesto) {
     return armados.map((x) => ({ archivo: x.archivo, nodos: x.armado.nodes.length, pendientes }));
   }
 
+  /**
+   * Opción `fichaDelAnuncio`, solo para `--publicable`: el flujo ya preparado trae la base real del relé y la credencial con su alias. Devuelve una COPIA con «Ficha del anuncio» vuelta a la forma versionada
+   * (marcador y credencial declarada) para que las guardias de lo armado la juzguen; cualquier otra forma queda como está y la guardia la rechaza. Sin la opción devuelve el mismo flujo.
+   */
+  function conFichaCanonica(flujo) {
+    if (FICHA === null) return flujo;
+    const copia = structuredClone(flujo);
+    for (const n of (Array.isArray(copia && copia.nodes) ? copia.nodes : [])) {
+      if (!n || n.name !== NODO_FICHA) continue;
+      const url = /^=https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?(\/v1\/envio\/anuncios\/\{\{ [\s\S]+ \}\})$/.exec(String((n.parameters || {}).url || ''));
+      if (url) n.parameters.url = `=${MARCADOR_URL}${url[2]}`;
+      const cred = (n.credentials || {}).httpHeaderAuth;
+      const nombreCred = String((cred || {}).name || '');
+      if (nombreCred.startsWith(PREFIJO_CREDENCIAL) && nombreCred.slice(PREFIJO_CREDENCIAL.length).trim() !== '' && FICHA.credencial.includes('REEMPLAZAR_')) cred.name = FICHA.credencial;
+    }
+    return copia;
+  }
+
   // ----------------------------------------------------------------- línea de comandos
   /** `--verificar` | `--publicable [--flujo <json>] [--datos <json>]` | sin argumentos (escribe). Termina el proceso con su código de salida. */
   function lineaDeComandos(args = process.argv.slice(2)) {
@@ -997,7 +1017,7 @@ export function crearArmadorDeVenta(manifiesto) {
         const hallazgos = guardiaDePublicacion({ flujo: flujoJson, datos });
         if (LOCAL) {
           const variante = Array.isArray(flujoJson && flujoJson.nodes) && flujoJson.nodes.some((n) => n && n.name === NODO_PRUEBA) ? 'prueba' : 'produccion';
-          hallazgos.push(...guardias(variante, flujoJson, { mapaCrm: datos.crm, credencialIngesta: datos.credenciales.ingesta, rutaCarritoSustituida: true }));
+          hallazgos.push(...guardias(variante, conFichaCanonica(flujoJson), { mapaCrm: datos.crm, credencialIngesta: datos.credenciales.ingesta, rutaCarritoSustituida: true }));
           if (variante === 'produccion' && (datosLocales || !opcion('--flujo'))) hallazgos.push(...hallazgosDelReceptor(flujoJson, datos));
         }
         if (hallazgos.length) {
@@ -1048,7 +1068,7 @@ export function crearArmadorDeVenta(manifiesto) {
     }
   }
 
-  return { CONFIG, cargarDatos, cargarDatosLocal, marcadoresDeLoArmado, reemplazarTextos, leerReceptorDeOrigen, hallazgosDelReceptor, anfitrionPermitido, guardias, guardiaDePublicacion, armar, construir, construirLocal, lineaDeComandos };
+  return { CONFIG, cargarDatos, cargarDatosLocal, marcadoresDeLoArmado, reemplazarTextos, leerReceptorDeOrigen, hallazgosDelReceptor, anfitrionPermitido, guardias, conFichaCanonica, guardiaDePublicacion, armar, construir, construirLocal, lineaDeComandos };
 }
 
 /** Quien ejecuta el archivo como programa (no importado): lo usa el construir.mjs de cada negocio. */

@@ -32,7 +32,7 @@ const sistema = (c: J): string => JSON.stringify(c['systemInstruction']);
 const bloque = (c: J): string => ultima(c).parts.map((p) => p.text).find((x) => x.includes(ABRE)) ?? '';
 
 describe('con la ficha del relé (200)', () => {
-  it('el bloque entra en la última entrada de usuario, nunca en el sistema, y sale UN mensaje', () => {
+  it('el bloque entra en la última entrada de usuario, después del mensaje, nunca en el sistema, y sale UN mensaje', () => {
     let url = '';
     const { t, cuerpos } = turno({ respuesta: (ll) => { url = String((ll as { url: string }).url); return ficha({ titulo: 'Carteras de temporada', cuerpo: 'Cuero hecho a mano' })(); } });
     expect(t.ejecutados.has(NODO)).toBe(true);
@@ -40,6 +40,9 @@ describe('con la ficha del relé (200)', () => {
     expect(cuerpos).toHaveLength(1);
     const c = cuerpos[0]!;
     expect(ultima(c).role).toBe('user');
+    expect(ultima(c).parts[0]!.text).toContain(TEXTO);
+    expect(ultima(c).parts[0]!.text).not.toContain(ABRE);
+    expect(ultima(c).parts[1]!.text).toContain(ABRE);
     expect(bloque(c)).toContain('Carteras de temporada');
     expect(bloque(c)).toContain('Cuero hecho a mano');
     expect(bloque(c)).toContain('Titular del mensaje');
@@ -48,11 +51,12 @@ describe('con la ficha del relé (200)', () => {
     expect(sistema(c)).not.toContain('Carteras de temporada');
     expect(t.mensajes).toHaveLength(1);
   });
-  it('un anuncio hostil (cifras de precio y enlace) llega al modelo sin ellas', () => {
-    const hostil = 'Oferta Bs 47 en http://malo.example/pago ya';
+  it('un anuncio hostil (promoción, cifras de precio y enlace) llega al modelo sin ellas', () => {
+    const hostil = 'Carteras en oferta Bs 47 en http://malo.example/pago ya';
     const { t, cuerpos } = turno({ ref: referral({ headline: hostil, body: hostil }), respuesta: ficha({ titulo: hostil, cuerpo: hostil }) });
     const c = cuerpos[0]!;
-    expect(bloque(c)).toContain('Oferta');
+    expect(bloque(c)).toContain('Carteras');
+    expect(bloque(c)).not.toMatch(/oferta/i);
     expect(bloque(c).split(ABRE)[1]).not.toMatch(/\d/);
     expect(JSON.stringify(c)).not.toContain('malo.example');
     expect(JSON.stringify(c)).not.toContain('Bs 47');
