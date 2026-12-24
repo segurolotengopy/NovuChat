@@ -113,14 +113,20 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 const argumentos = (extra: string[]) => [SCRIPT, '--env', envFile, '--alias', 'cliente99', '--carpeta', carpeta, ...extra];
-const entorno = () => entornoDelEmulador(undefined, {
+const entorno = (extra: Record<string, string> = {}) => entornoDelEmulador(undefined, {
   PATH: `${join(dir, 'bin')}:${process.env.PATH ?? ''}`, HOME: join(dir, 'home'), XDG_RUNTIME_DIR: join(dir, 'run'),
   FAKE_DIR: dir, FAKE_KEY: API_KEY, CONFIG_LOCAL_MD: join(dir, 'tabla.md'), BASH_ENV: '', ENV: '',
   HTTPS_PROXY: 'http://127.0.0.1:1', HTTP_PROXY: 'http://127.0.0.1:1', NO_PROXY: '',
+  // Vacías para que no se filtren las de la máquina que corre la suite.
+  RELE_URL_INTERNA: '', RELE_BASES_PERMITIDAS: '', ...extra,
 });
 
 function correr(...extra: string[]) {
-  const r = spawnSync('bash', argumentos(extra), { encoding: 'utf8', env: entorno() });
+  return correrCon({}, ...extra);
+}
+
+function correrCon(variables: Record<string, string>, ...extra: string[]) {
+  const r = spawnSync('bash', argumentos(extra), { encoding: 'utf8', env: entorno(variables) });
   return { codigo: r.status, salida: `${r.stdout}${r.stderr}` };
 }
 
@@ -330,6 +336,92 @@ describe('--aplicar', () => {
       expect(r.salida).toContain('AAB1 envío · cliente99');
       expect(log()).toEqual(['GET /credentials']);
     }
+  });
+});
+
+const numeroDelFlujo = (): string =>
+  estado().creado_workflows!.nodes.find((x) => x.name === 'Config base')!.parameters.assignments.assignments[0].value as string;
+const urlDelFlujo = (): string =>
+  estado().creado_workflows!.nodes.find((x) => x.name === 'Subir al relé')!.parameters.url as string;
+const filaDelNumero = (numero: string): void =>
+  writeFileSync(join(dir, 'tabla.md'), `| Marcador | Valor |\n|---|---|\n| \`REEMPLAZAR_PHONE_NUMBER_ID_CLIENTE99\` | ${numero} |\n`);
+const DE_TABLA = '2'.repeat(9);
+
+describe('--termina-en', () => {
+  it('con los 4 dígitos de la línea sigue adelante, sin mostrar el número', () => {
+    pdf('a.pdf');
+    const r = correr('--termina-en', NUMERO.slice(-4), '--aplicar');
+    expect(r.codigo, r.salida).toBe(0);
+    expect(r.salida).not.toContain(NUMERO);
+    expect(numeroDelFlujo()).toBe(NUMERO);
+  });
+
+  it('NIEGA: otra línea → salida 2 sin tocar n8n', () => {
+    pdf('a.pdf');
+    const r = correr('--termina-en', '9999', '--aplicar');
+    expect(r.codigo, r.salida).toBe(2);
+    expect(r.salida).toContain('no es la línea esperada');
+    expect(r.salida).not.toContain(NUMERO);
+    expect(existsSync(join(dir, 'argv'))).toBe(false);
+  });
+
+  it('NIEGA: mal formado, también vacío (una variable sin valor no apaga el cotejo)', () => {
+    pdf('a.pdf');
+    for (const malo of ['', '111', '11111', '11a1', ' 1111']) {
+      const r = correr('--termina-en', malo, '--aplicar');
+      expect(r.codigo, JSON.stringify(malo) + r.salida).toBe(2);
+      expect(r.salida).toContain('exactamente 4 dígitos');
+    }
+    const sinValor = correr('--aplicar', '--termina-en');
+    expect(sinValor.codigo, sinValor.salida).toBe(2);
+    expect(existsSync(join(dir, 'argv'))).toBe(false);
+  });
+});
+
+describe('--numero-de-tabla', () => {
+  it('toma el número de la fila del alias e ignora WA_PHONE_ID; sin la opción manda --env', () => {
+    pdf('a.pdf'); filaDelNumero(DE_TABLA);
+    const sin = correr('--aplicar');
+    expect(sin.codigo, sin.salida).toBe(0);
+    expect(numeroDelFlujo()).toBe(NUMERO);
+    const con = correr('--numero-de-tabla', '--termina-en', DE_TABLA.slice(-4), '--aplicar');
+    expect(con.codigo, con.salida).toBe(0);
+    expect(numeroDelFlujo()).toBe(DE_TABLA);
+    expect(con.salida).not.toContain(DE_TABLA);
+  });
+
+  it('NIEGA: sin fila del alias en la tabla no cae en WA_PHONE_ID: salida 2 sin tocar n8n', () => {
+    pdf('a.pdf');
+    const r = correr('--numero-de-tabla', '--aplicar');
+    expect(r.codigo, r.salida).toBe(2);
+    expect(r.salida).toContain('falta el phone_number_id');
+    expect(existsSync(join(dir, 'argv'))).toBe(false);
+  });
+});
+
+describe('RELE_URL_INTERNA y RELE_BASES_PERMITIDAS desde el entorno del proceso', () => {
+  const OTRO = 'http://otro-rele:8082';
+
+  it('se usan cuando no están en --env', () => {
+    pdf('a.pdf'); escribirEnv({ RELE_URL_INTERNA: '', RELE_BASES_PERMITIDAS: '' });
+    const r = correrCon({ RELE_URL_INTERNA: OTRO, RELE_BASES_PERMITIDAS: OTRO }, '--aplicar');
+    expect(r.codigo, r.salida).toBe(0);
+    expect(urlDelFlujo().startsWith(`=${OTRO}/v1/envio/medios/`)).toBe(true);
+    expect(r.salida).not.toContain(OTRO);
+  });
+
+  it('si están en --env, manda --env sobre el entorno', () => {
+    pdf('a.pdf');
+    const r = correrCon({ RELE_URL_INTERNA: OTRO, RELE_BASES_PERMITIDAS: OTRO }, '--aplicar');
+    expect(r.codigo, r.salida).toBe(0);
+    expect(urlDelFlujo().startsWith(`=${RELE}/v1/envio/medios/`)).toBe(true);
+  });
+
+  it('NIEGA: el entorno no amplía las bases permitidas de --env', () => {
+    pdf('a.pdf'); escribirEnv({ RELE_URL_INTERNA: '' });
+    const r = correrCon({ RELE_URL_INTERNA: OTRO, RELE_BASES_PERMITIDAS: OTRO }, '--aplicar');
+    expect(r.codigo, r.salida).toBe(2);
+    expect(existsSync(join(dir, 'argv'))).toBe(false);
   });
 });
 

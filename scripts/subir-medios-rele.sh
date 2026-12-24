@@ -7,7 +7,11 @@
 # con su credencial de webhook, le manda los PDF de a uno y SIEMPRE los desactiva y borra al
 # terminar, también si algo falla. No envía mensajes (0 por conversación).
 #
-#   ./scripts/subir-medios-rele.sh --env <archivo .env del cliente> --alias <alias> --carpeta <dir> [--aplicar]
+#   ./scripts/subir-medios-rele.sh --env <archivo .env del cliente> --alias <alias> --carpeta <dir> [--numero-de-tabla] [--termina-en <4 dígitos>] [--aplicar]
+#
+# --numero-de-tabla: ignora WA_PHONE_ID de --env y toma el phone_number_id de la fila del alias en la tabla.
+# --termina-en: se niega si el phone_number_id no termina en esos 4 dígitos (cotejo de la línea sin mostrarla).
+# RELE_URL_INTERNA y RELE_BASES_PERMITIDAS pueden venir también del entorno del proceso; si están en --env, manda --env.
 #
 # Seco: no toca la red. Valida los PDF (firma %PDF-, hasta 16 MiB, nombre simple) y los datos,
 # y dice qué subiría y qué crearía. Con --aplicar:
@@ -39,18 +43,21 @@ ORIGEN="$PWD"
 ayuda() { awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "$ESTE"; }
 morir() { echo "✗ $*" >&2; exit 2; }
 
-APLICAR=0; ALIAS=""; ENV_FILE=""; CARPETA=""
+APLICAR=0; ALIAS=""; ENV_FILE=""; CARPETA=""; TERMINA=""; TERMINA_DADA=0; NUMERO_DE_TABLA=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --alias)   [[ $# -ge 2 ]] || morir "--alias necesita el alias"; ALIAS="$2"; shift 2 ;;
     --env)     [[ $# -ge 2 ]] || morir "--env necesita un archivo"; ENV_FILE="$2"; shift 2 ;;
     --carpeta) [[ $# -ge 2 ]] || morir "--carpeta necesita un directorio"; CARPETA="$2"; shift 2 ;;
+    --termina-en) [[ $# -ge 2 ]] || morir "--termina-en necesita los últimos 4 dígitos"; TERMINA="$2"; TERMINA_DADA=1; shift 2 ;;
+    --numero-de-tabla) NUMERO_DE_TABLA=1; shift ;;
     --aplicar) APLICAR=1; shift ;;
     -h|--help) ayuda; exit 0 ;;
     *) morir "Opción desconocida (ver --help)" ;;
   esac
 done
 [[ "$ALIAS" =~ ^[A-Za-z][A-Za-z0-9]{1,29}$ ]] || morir "--alias inválido o ausente (letras y dígitos, de 2 a 30, empieza con letra)"
+(( ! TERMINA_DADA )) || [[ "$TERMINA" =~ ^[0-9]{4}$ ]] || morir "--termina-en son exactamente 4 dígitos"
 [[ -n "$ENV_FILE" && -f "$ENV_FILE" ]] || morir "--env ausente o no existe el archivo"
 [[ -n "$CARPETA" && -d "$CARPETA" ]] || morir "--carpeta ausente o no es un directorio"
 CARPETA="$(cd "$CARPETA" && pwd)"
@@ -283,6 +290,9 @@ def cmd_datos(local, alias, salida):
         or fila_de_tabla(local, "REEMPLAZAR_URL_INTERNA_DEL_RELE")
     if not re.fullmatch(r"[0-9]{8,20}", numero):
         salir(4, "falta el phone_number_id (WA_PHONE_ID en --env, o la fila del alias en la tabla) o no son 8 a 20 dígitos")
+    termina = os.environ.get("SM_TERMINA", "")
+    if termina and not numero.endswith(termina):
+        salir(4, "el phone_number_id no termina en los 4 dígitos dados con --termina-en: no es la línea esperada")
     if not base:
         salir(4, "falta la URL interna del relé (RELE_URL_INTERNA en --env, o la fila de la tabla)")
     motivo = base_del_rele(base, os.environ.get("SM_PERMITIDAS", ""))
@@ -428,7 +438,9 @@ echo "Subida de medios al relé · alias ${ALIAS} · $( (( APLICAR )) && echo AP
 echo "Archivos"
 if ! SAL="$(py pdfs "$CARPETA" "$SALIDA" "$WORK/pdf")"; then echo "✗ Archivos no admitidos (no se subió nada):" >&2; echo "$SAL" >&2; exit 2; fi
 echo "$SAL"
-if ! SAL="$(SM_NUMERO="$(valor_env WA_PHONE_ID)" SM_RELE="$(valor_env RELE_URL_INTERNA)" SM_PERMITIDAS="$(valor_env RELE_BASES_PERMITIDAS)" \
+RELE_DE_ENV="$(valor_env RELE_URL_INTERNA)"; PERMITIDAS_DE_ENV="$(valor_env RELE_BASES_PERMITIDAS)"
+NUMERO_DE_ENV="$(valor_env WA_PHONE_ID)"; if (( NUMERO_DE_TABLA )); then NUMERO_DE_ENV=""; fi
+if ! SAL="$(SM_NUMERO="$NUMERO_DE_ENV" SM_RELE="${RELE_DE_ENV:-${RELE_URL_INTERNA:-}}" SM_PERMITIDAS="${PERMITIDAS_DE_ENV:-${RELE_BASES_PERMITIDAS:-}}" SM_TERMINA="$TERMINA" \
   py datos "$LOCAL_MD" "$ALIAS" "$WORK/datos.json")"; then morir "${SAL} (no se tocó n8n)"; fi
 echo "  ✓ phone_number_id y URL interna del relé presentes y con forma válida (no se imprimen)"
 LISTA="$WORK/pdf/lista.json"

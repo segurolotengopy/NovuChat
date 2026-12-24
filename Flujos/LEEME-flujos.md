@@ -1100,8 +1100,10 @@ este flujo como **temporal**, lo usa y lo borra. No envía mensajes: **0 mensaje
 por conversación**.
 
 - **Uso:** `./scripts/subir-medios-rele.sh --env <.env del cliente> --alias <alias>
-  --carpeta <dir> [--aplicar]`. Sin `--aplicar` no toca la red. Las variables que
-  lee están en la cabecera del script.
+  --carpeta <dir> [--numero-de-tabla] [--termina-en <4 dígitos>] [--aplicar]`.
+  Sin `--aplicar` no toca la red. `--numero-de-tabla` ignora `WA_PHONE_ID` y toma
+  la fila del alias en la tabla; `--termina-en` se niega si el número no termina
+  en esos 4 dígitos. Las variables que lee están en la cabecera del script.
 - **Camino:** `Recibir PDF` (Header Auth, cuerpo crudo) → `Config base` (el
   `phoneNumberId`; nunca sale del pedido) → `Validar subida` → `Subir al relé`
   (`POST /v1/envio/medios/<número>`, con la credencial «AAB1 envío · <alias>»,
@@ -1113,6 +1115,6 @@ por conversación**.
   El flujo no se publica a mano ni queda instalado.
 - **No guarda ejecuciones** (ni las fallidas): el binario quedaría en n8n.
 - **Los id de medio vencen a los 30 días** y no hay renovación automática.
-- **Pendiente de verificar en n8n real:** que el Webhook con «Raw Body» entregue
-  el PDF como binario `data`, y que el HTTP Request salga con `Content-Length`
-  (sin él el relé responde 411, `WM-3049`).
+- **Verificado en n8n real el 23/12/2026** (9 PDF, de 0,6 a 5,1 MB): el Webhook
+  con «Raw Body» entrega el binario `data`, el HTTP Request sale con
+  `Content-Length` y el relé responde 200 con el id.
