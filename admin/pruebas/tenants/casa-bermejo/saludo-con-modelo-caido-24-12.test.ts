@@ -2,6 +2,7 @@
  * 23/12/2026: con el modelo caído, «Hola» recibía «Tuve un inconveniente…». Un saludo solo y sin pedido en curso recibe la bienvenida por código con «Ver catálogo», sin pase ni aviso; lo demás pasa con recepción y el aviso lleva el código de la falla.
  * Los dos mercados. 0 mensajes agregados. Teléfonos ficticios.
  */
+import { compileFunction } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { ANA, ARGENTINO, CATALOGO, PRODUCCION, catalogoOk, crear, hablar, mTexto, textos, type Opciones } from './mundo';
 
@@ -42,7 +43,7 @@ describe('el código de la falla es de una lista cerrada', () => {
     const nodo = PRODUCCION.nodes.find((n) => n.name === 'Armar avisos')!;
     const js = String((nodo.parameters as Record<string, unknown>)['jsCode']);
     const fuente = /function vxCausaDelModelo\(leida, cruda\) \{[\s\S]*?\n\}/.exec(js)![0];
-    const causa = new Function(`${fuente}; return vxCausaDelModelo;`)() as (a: unknown, b: unknown) => string;
+    const causa = compileFunction(`${fuente}; return vxCausaDelModelo;`)() as (a: unknown, b: unknown) => string;
     expect(causa({ error: { message: 'secreto' } }, null)).toBe('http');
     expect(causa(null, null)).toBe('http');
     expect(causa({ candidates: [] }, { stop_reason: 'max_tokens' })).toBe('max_tokens');

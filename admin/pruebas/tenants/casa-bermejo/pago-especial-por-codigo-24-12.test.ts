@@ -4,6 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { compileFunction } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { ANA, ARGENTINO, CATALOGO, catalogoOk, crear, hablar, mTexto, modelo, textos, type Opciones } from './mundo';
 
@@ -32,7 +33,7 @@ for (const [mercado, tel] of [['BO', ANA], ['AR', ARGENTINO]] as const) {
 
 describe('la red de pago: la condición se exime; lo recibido, no', () => {
   const pieza = (n: string): string => readFileSync(join(__dirname, '../../../../Flujos/src/modulos/venta-digital', n), 'utf8');
-  const red = new Function(`${pieza('cobro.js')}\n${pieza('texto-libre-del-modelo.js')}\nreturn vxAfirmaPagoRecibido;`)() as (t: string) => boolean;
+  const red = compileFunction(`${pieza('cobro.js')}\n${pieza('texto-libre-del-modelo.js')}\nreturn vxAfirmaPagoRecibido;`)() as (t: string) => boolean;
   const CONDICIONES = [
     'Trabajamos con pago total confirmado en pesos argentinos antes del despacho.',
     'El pago total debe estar confirmado con recepción antes del despacho.',
