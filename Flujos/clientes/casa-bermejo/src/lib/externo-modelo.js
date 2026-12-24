@@ -2,7 +2,7 @@ function vxResolverModelo(c) {
   const f = vxConDatosDichos(c);
   const p = c.plan;
   const j0 = cnJsonDeGemini(c.modeloResp);
-  if (!j0) return vxDerivar(c, 'modelo_caido');   // un error REAL de la llamada (sin respuesta, JSON inválido)
+  if (!j0) return vxSinRespuestaDelModelo(c);   // un error REAL de la llamada (sin respuesta, JSON inválido)
   const antes = vcLineas(f.carrito, c.vendibles).lineas;
   // F3-A: una línea del pedido que dejó de estar disponible NO se descarta en silencio: el turno dice qué pieza ya no está disponible (con su nombre del catálogo, si lo trae) y el resumen muestra el total nuevo.
   const perdidas = f.carrito.filter((l) => !c.vendibles.some((v) => v.id === l.id));

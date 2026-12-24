@@ -422,3 +422,18 @@ function vxConDatosDichos(c) {
     documento: (t) => { const r = vxCiDelTextoDet(t, false, c.mercado); return r.rotulado ? r.valor : ''; }, celular: (t) => { const r = celExtraer(t, c.mercado); return r.rotulado ? r.valor : ''; } });
   return Object.assign({}, f, { entrega: vxMezclarEntrega(f.entrega, dichos, c.modos) });
 }
+// EL MODELO NO CONTESTÓ (23/12/2026: «Hola» → «Tuve un inconveniente…»). Un mensaje que es SOLO un saludo, sin pedido en curso, no necesita al modelo: sale la bienvenida por código (el saludo del comercio, la pregunta fija y
+// «Ver catálogo», que pone «Armar mensajes»), sin pase ni aviso. Todo lo demás pasa con recepción como siempre.
+const VX_RE_SOLO_SALUDO = /^(?:(?:hola|ola|holi|holis|hey|buenas|buenos|buen|dia|dias|tardes|noches|que tal|saludos) ?)+$/;
+function vxSinRespuestaDelModelo(c) {
+  const f = c.ficha;
+  if (!VX_RE_SOLO_SALUDO.test(vcNorm(c.plan.textoCliente)) || f.carrito.length > 0 || f.qrCarrito.length > 0 || f.aliasEstado === 'pedido' || f.aliasEstado === 'abierto') return vxDerivar(c, 'modelo_caido');
+  return { aviso: null, tipo: 'modelo', texto: vxIcx.preguntaFija(c), lineas: [], nota: '', entrega: vxEntregaDeFicha(f.entrega), cierre: false, cambio: false, cancelarCobro: false, aparte: false, resumen: '', pide: [], sinModelo: true };
+}
+// El código de la falla del modelo para el aviso interno: lista cerrada. Nunca su mensaje, ni el texto del cliente, ni nada de la petición.
+// `leida`: la respuesta ya leída (con `error` si la llamada falló); `cruda`: la de la API, solo para su `stop_reason`.
+function vxCausaDelModelo(leida, cruda) {
+  if (!leida || typeof leida !== 'object' || leida.error !== undefined) return 'http';
+  const s = cruda && typeof cruda === 'object' ? cruda.stop_reason : '';
+  return s === 'max_tokens' || s === 'refusal' ? s : 'vacio';
+}
