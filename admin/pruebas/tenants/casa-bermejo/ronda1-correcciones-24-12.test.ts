@@ -50,6 +50,13 @@ describe('B1: «cancela el pedido» solo vacía como imperativo al inicio', () =
       expect(carrito(m)).toBe(0);
     });
   }
+  for (const texto of ['ya no quiero cancelar', 'Ya no quiero cancelar el pedido']) {
+    it(`«${texto}» pregunta con los dos botones (no deja que el modelo diga «anulado»)`, () => {
+      const m = conPedidoListo({ ...libre });
+      expect(textos(hablar(m, ANA, mTexto(texto)))[0]).toContain('¿Quieres anular tu pedido o pagarlo?');
+      expect(carrito(m)).toBe(1);
+    });
+  }
   it('«Quiero cancelar mi compra» recibe los dos botones', () => {
     const m = conPedidoListo({ ...libre });
     expect(textos(hablar(m, ANA, mTexto('Quiero cancelar mi compra')))[0]).toContain('¿Quieres anular tu pedido o pagarlo?');
