@@ -31,14 +31,14 @@ Conversa **Claude Haiku** (`claude-haiku-5-5`, credencial de n8n `Anthropic Novu
 
 `envio: { canal: 'rele', cliente: 'shady-curi' }` y `credenciales.rele = 'AAB1 envío · cliente13'` en los datos del armado. Decisión de Andres, 23/12/2026: envío por el relé. Ningún nodo llama a Meta directo ni usa el token de Graph. **0 mensajes agregados o quitados por conversación.** Son 3 nodos más que por Graph (lectura de la respuesta, decisión, espera y corte, en lugar de «¿Falló el envío?»). La URL del relé queda como marcador (`REEMPLAZAR_URL_INTERNA_DEL_RELE`, la repone `preparar-import.sh`).
 
-## Pendiente antes de publicar (marcadores y aprobaciones)
+## Marcadores y aprobaciones (publicado el 24/12/2026; los valores viven en la tabla local, nunca en el repositorio)
 
 - `REEMPLAZAR_RUTA_RECEPTOR_SHADY_CURI`, `REEMPLAZAR_URL_VERIFICADOR_RECEPTOR`, `REEMPLAZAR_WABA_ID_SHADY_CURI`.
 - `REEMPLAZAR_PHONENUMBERIDESPERADO_SHADY_CURI`, `REEMPLAZAR_NUMERORECEPCION_SHADY_CURI` (el número de Shady no se versiona), `REEMPLAZAR_TELEFONOSDEPRUEBA_SHADY_CURI`.
 - `REEMPLAZAR_PLANILLAPROSPECTOSID_SHADY_CURI` y la credencial de Google Sheets del miniCRM.
 - `REEMPLAZAR_IDMEDIO_FICHA_<ID>_SHADY_CURI` (9): el **id de medio de Meta** de cada ficha PDF, subida como medio por el relé. Se suben con `scripts/subir-medios-rele.sh`, una sola vez para la demo y sin renovación automática (decisión de Andres, 23/12/2026). Un enlace no sale (el relé descarta `link`): el cliente recibiría el texto con el botón. **Pendiente operativo: los id de Meta caducan a los 30 días**, hay que volver a subir las fichas y republicar.
 - `REEMPLAZAR_URL_INTERNA_DEL_RELE` y la credencial «AAB1 envío · cliente13» en n8n.
-- Credenciales de ingesta y Gemini (más las de la variante de prueba).
+- `REEMPLAZAR_CREDENCIAL_INGESTA_SHADY_CURI`: marcador PROPIO del comercio (el genérico resolvía a la credencial de otro comercio; se vio en el seco del 24/12/2026). Gemini usa el marcador genérico, que es común.
 - La plantilla `aviso_recepcion_atencion` en estado `APPROVED`. Sin ella, fuera de la ventana de 24 h no sale aviso y el cliente recibe solo el botón.
 
 ## Pruebas

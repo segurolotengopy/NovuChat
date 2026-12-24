@@ -726,7 +726,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "@@vd+baja+titular+leer-imagen:decidir-turno"
+        "jsCode": "@@vd+baja+titular+leer-imagen+ficha-anuncio:decidir-turno"
       },
       "id": "decidir-turno",
       "name": "Decidir turno",

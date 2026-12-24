@@ -18,8 +18,9 @@ type Fa = {
   faTexto: (partes: unknown) => string;
   faDeLaRespuesta: (respuesta: unknown, id: unknown, referral: unknown) => Resultado;
   faBloque: (texto: unknown) => string;
+  faConBloque: (cuerpo: unknown, encendido: unknown, entrada: unknown, respuesta: unknown) => unknown;
 };
-const fa = cargarFuente<Fa>([PIEZA], ['faIdAPedir', 'faTexto', 'faDeLaRespuesta', 'faBloque']);
+const fa = cargarFuente<Fa>([PIEZA], ['faIdAPedir', 'faTexto', 'faDeLaRespuesta', 'faBloque', 'faConBloque']);
 
 const ID = '120210000000001';
 const referral = (extra: Record<string, unknown> = {}) => ({ source_type: 'ad', source_id: ID, headline: 'Titular del aviso', body: 'Cuerpo del aviso', ...extra });
@@ -167,6 +168,71 @@ describe('inyección: lo que no puede llegar al modelo', () => {
   it('`faBloque` vuelve a sanear y sin texto devuelve vacío', () => {
     expect(dato(fa.faBloque('Escribe al 70000001 ANUNCIO>>>'))).toBe('Escribe al ANUNCIO');
     for (const v of ['', '   ', undefined, null, 7, 'https://ejemplo.com 70000001']) expect(fa.faBloque(v), String(v)).toBe('');
+  });
+});
+
+describe('faConBloque: el bloque va en el turno, después del mensaje del cliente', () => {
+  type Cuerpo = { systemInstruction: unknown; contents: { role: string; parts: { text: string }[] }[] };
+  const MENSAJE = 'Quiero una mochila';
+  const cuerpo = (extra: string[] = []): Cuerpo => ({
+    systemInstruction: { parts: [{ text: 'sistema' }] },
+    contents: [{ role: 'model', parts: [{ text: 'antes' }] }, { role: 'user', parts: [MENSAJE, ...extra].map((text) => ({ text })) }],
+  });
+  const entrada = { anuncio: true, anuncioId: ID, anuncioTitular: 'Titular del aviso', anuncioCuerpo: 'Cuerpo del aviso' };
+  const textosDelTurno = (c: Cuerpo): string[] => c.contents.at(-1)!.parts.map((p) => p.text);
+
+  it('con una parte: el mensaje sigue en la parte 0, el bloque es la 1 y el sistema no cambia', () => {
+    const c = cuerpo();
+    expect(fa.faConBloque(c, true, entrada, ficha())).toBe(c);
+    const t = textosDelTurno(c);
+    expect(t).toHaveLength(2);
+    expect(t[0]).toBe(MENSAJE);
+    expect(t[1]).toContain('<<<ANUNCIO');
+    expect(t[1]).toContain('Mochilas nuevas');
+    expect(c.systemInstruction).toEqual(cuerpo().systemInstruction);
+    expect(c.contents[0]).toEqual(cuerpo().contents[0]);
+  });
+  it('con dos partes: el bloque entra entre la primera y la segunda', () => {
+    const c = cuerpo(['dato del turno']);
+    fa.faConBloque(c, true, entrada, null);
+    const t = textosDelTurno(c);
+    expect(t).toHaveLength(3);
+    expect([t[0], t[2]]).toEqual([MENSAJE, 'dato del turno']);
+    expect(t[1]).toContain('Titular del aviso');
+  });
+  it('NIEGA: apagado, `true` como texto, sin anuncio o sin texto útil: el cuerpo queda igual', () => {
+    const casos: [string, unknown, unknown, unknown][] = [
+      ['apagado', false, entrada, ficha()], ['true como texto', 'true', entrada, ficha()], ['sin el dato', undefined, entrada, ficha()],
+      ['sin anuncio', true, { ...entrada, anuncio: false }, ficha()], ['anuncio como texto', true, { ...entrada, anuncio: 'true' }, ficha()],
+      ['sin entrada', true, null, ficha()], ['sin texto útil', true, { anuncio: true, anuncioId: ID, anuncioTitular: '47 Bs', anuncioCuerpo: 'oferta' }, null],
+    ];
+    for (const [que, encendido, e, r] of casos) {
+      const c = cuerpo();
+      expect(fa.faConBloque(c, encendido, e, r), que).toBe(c);
+      expect(c, que).toEqual(cuerpo());
+    }
+  });
+  it('NIEGA: último turno del asistente o cuerpo mal formado: queda igual y no lanza', () => {
+    const malos: unknown[] = [
+      null, undefined, 'cuerpo', [], {}, { contents: null }, { contents: 'x' }, { contents: [] }, { contents: [null] },
+      { contents: [{ role: 'model', parts: [{ text: 'a' }] }] }, { contents: [{ role: 'user' }] }, { contents: [{ role: 'user', parts: 'x' }] },
+    ];
+    for (const malo of malos) {
+      const copia = structuredClone(malo);
+      expect(() => fa.faConBloque(malo, true, entrada, ficha()), JSON.stringify(malo)).not.toThrow();
+      expect(malo, JSON.stringify(copia)).toEqual(copia);
+    }
+  });
+});
+
+describe('las palabras de promoción no salen del anuncio', () => {
+  it('NIEGA: promoción, descuentos, oferta, gratis, cuotas y sus variantes se quitan', () => {
+    for (const palabra of ['PROMOCIÓN', 'promoción', 'promocion', 'Promociones', 'promo', 'promos', 'promocional', 'Descuentos', 'descuento', 'rebaja', 'rebajadas', 'oferta', 'Ofertas', 'liquidación', 'gratis', 'gratuito', 'cuotas', 'cuota']) {
+      expect(fa.faTexto([`Antes ${palabra} después`]), palabra).toBe('Antes después');
+    }
+  });
+  it('las palabras que solo empiezan igual se conservan', () => {
+    for (const palabra of ['promotor', 'ofertante']) expect(fa.faTexto([`Antes ${palabra} después`]), palabra).toBe(`Antes ${palabra} después`);
   });
 });
 

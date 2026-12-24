@@ -229,4 +229,4 @@ if (Array.isArray(destacadasDato) && destacadasDato.length > 0 && !t.seleccionId
 
 // 5. La conversación libre: una sola llamada al modelo.
 const contexto = { cfg: cfg, base: base, plan: { textoCliente: texto }, ficha: ficha, vendibles: vendibles, cobro: cobro, modos: peModos(base), ahora: ahora };
-return salir({ tipo: 'modelo', notaFactura: notaFactura }, { llamarModelo: true, cuerpoModelo: vdCuerpoModelo(contexto) });
+return salir({ tipo: 'modelo', notaFactura: notaFactura }, { llamarModelo: true, cuerpoModelo: faConBloque(vdCuerpoModelo(contexto), base.fichaDelAnuncio, t, cnPrimero('Ficha del anuncio')) });
