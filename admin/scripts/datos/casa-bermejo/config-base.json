@@ -282,6 +282,7 @@
     "no_cancelo_anular": "Desde aquí no pude cerrar el cobro anterior de tu pedido: no pagues con ese QR. Tu pedido sigue como estaba.",
     "pago_especial": "Por este chat el pago es total. El pago contra entrega, a crédito o en cuotas y con tarjeta lo evalúa directamente una persona del equipo.",
     "domicilio": "Enviamos a toda Argentina. La entrega a domicilio la confirma recepción.",
+    "pago_confirmado": "Tu pedido ya está anotado. El pago es en pesos argentinos y lo coordina recepción.",
     "envio_a_cotizar": "Tu pedido sigue anotado tal como está. El costo exacto del envío lo cotiza recepción."
   },
   "motivosAviso": {
@@ -310,6 +311,7 @@
     "pago_especial": "consulta por pago contra entrega, a crédito o en cuotas, o con tarjeta",
     "comprobante_en_revision": "el cliente volvió a escribir con su comprobante en revisión: revisa el comprobante y respóndele",
     "domicilio": "pregunta si la entrega es a domicilio: confírmale cómo se entrega en su localidad",
+    "pago_confirmado": "pregunta cómo pagar su pedido ya anotado: coordina el pago en pesos argentinos",
     "envio_a_cotizar": "con el pedido ya confirmado, el cliente pide el costo exacto del envío: cotízalo y respóndele"
   },
   "alertasCatalogo": {
@@ -601,6 +603,8 @@
     "g.pagoArUsted": "¡Sí! Para Argentina el pago es en pesos argentinos (ARS), el total antes del despacho, y lo coordina recepción: al confirmar el pedido le doy el botón para escribirle.",
     "g.retomarTu": "¡Hola! Claro, cuéntame en qué te puedo ayudar hoy (si quieres consultar otro producto o retomar tu pedido pendiente del {PEDIDO}, dime).",
     "g.retomarUsted": "¡Hola! Claro, cuénteme en qué le puedo ayudar hoy (si quiere consultar otro producto o retomar su pedido pendiente de {PEDIDO}, dígame).",
+    "g.pagoQrEnviadoTu": "El pago es con el QR que ya te envié por este chat. Cuando pagues, envíame la foto del comprobante por este chat.",
+    "g.pagoQrEnviadoUsted": "El pago es con el QR que ya le envié por este chat. Cuando pague, envíeme la foto del comprobante por este chat.",
     "g.costoPedidoTu": "Tu pedido actual es de {MONTO} por el equipo (el envío se suma aparte según ciudad y flota). ¿Quieres que sigamos con tus datos o tienes otra consulta?",
     "g.costoPedidoUsted": "Su pedido actual es de {MONTO} por el equipo (el envío se suma aparte según ciudad y flota). ¿Quiere que sigamos con sus datos o tiene otra consulta?",
     "g.plazoDespacho": "¡Listo, {NOMBRE}! Ya quedaron registrados todos tus datos. El despacho se coordina apenas se confirma el pago y la demora depende de la encomienda hacia {CIUDAD}. Te muestro el resumen para confirmar:",
