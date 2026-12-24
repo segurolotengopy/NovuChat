@@ -167,6 +167,12 @@ describe('opción `fichaDelAnuncio` (la ficha vigente del anuncio): apagada por 
   it('credencial distinta de la declarada: hallazgo', () => {
     expect(dice(conFicha(), 'produccion', injertado('AAB1 envío · REEMPLAZAR_OTRO'))).toMatch(/tiene que usar la credencial declarada/);
   });
+  it('NEGADO: la credencial del relé en otro nodo es un hallazgo (y en el suyo no)', () => {
+    const f = injertado() as { nodes: { name: string; credentials?: M }[] };
+    expect(dice(conFicha(), 'produccion', f)).not.toMatch(/usa una credencial del relé/);
+    f.nodes.find((n) => n.name === 'Armar mensajes')!.credentials = { httpHeaderAuth: { id: '', name: CRED } };
+    expect(dice(conFicha(), 'produccion', f)).toMatch(/«Armar mensajes» usa una credencial del relé/);
+  });
   it('la variante de prueba no lleva ninguno de los dos nodos', () => {
     expect(dice(conFicha(), 'prueba', injertado())).toMatch(/no va en este flujo \(la variante de prueba no lo lleva\)/);
     expect(dice(conFicha(), 'prueba', base())).toBe('');

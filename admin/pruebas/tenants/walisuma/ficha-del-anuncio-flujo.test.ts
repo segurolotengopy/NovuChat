@@ -78,7 +78,10 @@ describe('sin respuesta útil del relé: responde con el `referral`', () => {
 
 describe('NEGADO: sin consulta al relé', () => {
   it('una publicación (`post`): sin consulta', () => {
-    expect(turno({ ref: referral({ source_type: 'post' }) }).t.ejecutados.has(NODO)).toBe(false);
+    const { t, cuerpos } = turno({ ref: referral({ source_type: 'post' }) });
+    expect(t.ejecutados.has(NODO)).toBe(false);
+    // El titular y el texto de la publicación sí llegan, saneados, como dato del mensaje (regla del contrato: sin consulta, con lo que trae el mensaje).
+    expect(bloque(cuerpos[0]!)).toContain('Titular del mensaje');
   });
   it('un mensaje sin `referral`: sin consulta y sin bloque', () => {
     const { t, cuerpos } = turno({ ref: null });

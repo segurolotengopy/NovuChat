@@ -673,6 +673,8 @@ export function crearArmadorDeVenta(manifiesto) {
       // Sin la opción, y siempre en la variante de prueba (que no usa la llave real del relé), ninguno de los dos nodos.
       for (const n of NODOS_DE_LA_FICHA) if (nombres.has(n)) h.push(`ficha del anuncio: «${n}» no va en este flujo (${FICHA ? 'la variante de prueba no lo lleva' : 'el manifiesto no pide «fichaDelAnuncio»'})`);
     }
+    // La llave del relé solo viaja en «Ficha del anuncio»: en cualquier otro nodo saldría hacia otro anfitrión.
+    if (FICHA) for (const n of ((flujo || {}).nodes || [])) if (n && n.name !== NODO_FICHA && Object.values(n.credentials || {}).some((c) => String((c || {}).name || '').startsWith(PREFIJO_CREDENCIAL))) h.push(`ficha del anuncio: «${n.name}» usa una credencial del relé (solo va en «${NODO_FICHA}»)`);
     if (FICHA && nombres.has('Decidir turno') && !String(p(por('Decidir turno')).jsCode || '').includes('function faBloque(')) h.push('«Decidir turno» no lleva la pieza común de la ficha del anuncio (`faBloque`)');
     if (hay('Enviar aviso') && !destinosDe('Enviar aviso', 0).includes('Armar mensajes')) h.push('«Enviar aviso» no cuelga de «Armar mensajes»: el aviso tiene que correr ANTES de armar el mensaje que dice si salió');
     const enviarAviso = por('Enviar aviso');
