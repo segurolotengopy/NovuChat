@@ -79,10 +79,12 @@ if (( APLICAR )); then
 fi
 
 valor_env() { grep -E "^$1=" "$ENV_FILE" | tail -n 1 | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '\r' || true; }
-N8N_BASE_URL="$(valor_env N8N_BASE_URL)"; N8N_API_KEY="$(valor_env N8N_API_KEY)"
+N8N_BASE_URL="$(valor_env N8N_BASE_URL)"
+# La clave se filtra al leerla y se comprueba con «:» (un builtin): nunca es argumento de un comando.
+N8N_API_KEY="$(valor_env N8N_API_KEY | grep -E '^[A-Za-z0-9._-]+$' || true)"
 [[ "$N8N_BASE_URL" =~ ^https://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{2,5})?$ ]] \
   || morir "N8N_BASE_URL (en --env) tiene que ser https://<host> sin ruta, sin barra final ni usuario"
-[[ "$N8N_API_KEY" =~ ^[A-Za-z0-9._-]+$ ]] || morir "Falta N8N_API_KEY en --env, o tiene caracteres no esperados"
+: "${N8N_API_KEY:?falta en --env, o tiene caracteres no esperados}"
 
 # --- Directorio de trabajo de modo 700 (en memoria con --aplicar) --------------------
 BASE_TMP="${TMPDIR:-/tmp}"

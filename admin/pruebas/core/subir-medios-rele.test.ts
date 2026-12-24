@@ -9,6 +9,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { entornoDelEmulador } from './entorno-del-hijo.ts';
 
@@ -113,7 +114,8 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 const argumentos = (extra: string[]) => [SCRIPT, '--env', envFile, '--alias', 'cliente99', '--carpeta', carpeta, ...extra];
-const entorno = (extra: Record<string, string> = {}) => entornoDelEmulador(undefined, {
+/** Variables del hijo; `entornoDelEmulador` se llama en cada lanzamiento (lo exige `hijos-hermeticos`). */
+const variablesDe = (extra: Record<string, string> = {}): Record<string, string> => ({
   PATH: `${join(dir, 'bin')}:${process.env.PATH ?? ''}`, HOME: join(dir, 'home'), XDG_RUNTIME_DIR: join(dir, 'run'),
   FAKE_DIR: dir, FAKE_KEY: API_KEY, CONFIG_LOCAL_MD: join(dir, 'tabla.md'), BASH_ENV: '', ENV: '',
   HTTPS_PROXY: 'http://127.0.0.1:1', HTTP_PROXY: 'http://127.0.0.1:1', NO_PROXY: '',
@@ -126,7 +128,7 @@ function correr(...extra: string[]) {
 }
 
 function correrCon(variables: Record<string, string>, ...extra: string[]) {
-  const r = spawnSync('bash', argumentos(extra), { encoding: 'utf8', env: entorno(variables) });
+  const r = spawnSync('bash', argumentos(extra), { encoding: 'utf8', env: entornoDelEmulador(undefined, variablesDe(variables)) });
   return { codigo: r.status, salida: `${r.stdout}${r.stderr}` };
 }
 
@@ -304,7 +306,7 @@ describe('--aplicar', () => {
 
   it('si el lector de la salida se cierra (SIGPIPE), el flujo y la credencial se borran igual', () => {
     pdf('a.pdf');
-    const r = spawnSync('bash', ['-c', 'bash "$@" | sed -n "/credencial temporal creada/q"; exit "${PIPESTATUS[0]}"', '_', ...argumentos(['--aplicar'])], { encoding: 'utf8', env: entorno() });
+    const r = spawnSync('bash', ['-c', 'bash "$@" | sed -n "/credencial temporal creada/q"; exit "${PIPESTATUS[0]}"', '_', ...argumentos(['--aplicar'])], { encoding: 'utf8', env: entornoDelEmulador(undefined, variablesDe()) });
     expect(r.status, r.stderr).toBe(141);
     expect(log()).toContain('DELETE /credentials/nuevo2credentials');
     expect(estado().wfs).toEqual([]);
@@ -461,8 +463,7 @@ describe('Flujos/subir-medios-rele.json', () => {
       'Recibir PDF': { json: { headers: datos.headers ?? {} }, binary: datos.binario === false ? undefined : { data: { data: 'eA==', mimeType: 'x' } } },
       'Config base': { json: { phoneNumberId: datos.numero ?? NUMERO } },
     };
-    // eslint-disable-next-line @typescript-eslint/no-implied-eval
-    const fn = new Function('$', '$input', de(nodo).parameters.jsCode as string) as (a: unknown, b: unknown) => { json: any; binary?: any }[];
+    const fn = vm.compileFunction(de(nodo).parameters.jsCode as string, ['$', '$input']) as (a: unknown, b: unknown) => { json: any; binary?: any }[];
     return fn((n: string) => ({ first: () => items[n] }), { first: () => ({ json: datos.entrada }) })[0]!;
   }
   const buenas = { 'content-type': 'application/pdf', 'content-length': '10', 'idempotency-key': `k.${'a'.repeat(20)}` };
