@@ -112,7 +112,7 @@ function qdCostoDeEnvio(n) {
 function qdContesta(clave, texto) {
   var n = String(texto === undefined || texto === null ? '' : texto).split(/(?<=[.!?…])\s+|\n+/).filter(function (o) { return !/[?¿]/.test(o); }).join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   if (clave === 'envios') return /\b(?:enviamos|envian|envio a |envios? (?:a|al|hacia|hasta|por) |(?:hacemos|realizamos|si,? hay) envios?|(?:el|los) envios? (?:se|es|son|va|van|sale|salen|cuesta|depende|llega|llegan)|despachamos|despachos?|flotas?|encomiendas?|transportadoras?)/.test(n);
-  return clave === 'confianza' ? /\b(?:garantias?|importadores|segur[oa]s?|confia\w*)\b/.test(n) : false;
+  return clave === 'confianza' ? /\b(?:garantias?|importadores|confia\w*|(?:es|son|somos|compra|pago) (?:(?:una?|muy|totalmente|tienda) )*segur[oa]s?(?! que\b))\b/.test(n) : false;
 }
 
 // El texto del modelo sin las oraciones que ya contestan `clave` (para cuando el dato del comercio sale de todos modos: nunca las dos).

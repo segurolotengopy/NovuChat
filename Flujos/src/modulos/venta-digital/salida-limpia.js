@@ -108,7 +108,7 @@ function slCortarEnOracion(texto, max) {
 // «ARS N» → «$ N», sin «(ARS)», y la PRIMERA vez de la conversación dice «pesos argentinos». Devuelve { msgs, aclaro }. No toca ids de botones ni de filas.
 function slPesosEnMensajes(msgs, yaAclarada) {
   let aclaro = false;
-  const signo = (t) => String(t).replace(/[ \t]*\(ARS\)/g, '').replace(/\bARS\s?(\d[\d.,]*\d|\d)/g, '$ $1').replace(/(^|[^$\d.,])(\d[\d.,]*\d|\d)\s?ARS\b/g, '$1$ $2');
+  const signo = (t) => String(t).replace(/\bARS?\s?\$\s*(?=\d)/g, 'ARS ').replace(/[ \t]*\(ARS\)/g, '').replace(/\bARS\s?(\d[\d.,]*\d|\d)/g, '$ $1').replace(/(^|[^$\d.,])(\d[\d.,]*\d|\d)\s?ARS\b/g, '$1$ $2');
   const lista = (Array.isArray(msgs) ? msgs : []).map((m) => {
     const falta = yaAclarada !== true && !aclaro;
     let puesta = false;

@@ -2,7 +2,7 @@
 // MÓDULO VENTA DIGITAL · ATAJOS DEL TURNO (prefijo `at`) · batería de 60 casos de Silvana, carril CÓDIGO (19/12/2026)
 // =============================================================================
 // Qué es: cinco decisiones que el CÓDIGO toma sin modelo sobre un mensaje corto del cliente, con los textos como DATO del comercio (nunca un texto, un lugar ni un nombre de cliente aquí):
-//   1. despedida       «gracias» solo, con la conversación ya empezada y sin carrito ni QR abierto: se despide; no reabre el menú.
+//   1. despedida       «gracias» solo, con la conversación ya empezada y sin carrito (haya o no un QR abierto): se despide; no reabre el menú.
 //   2. retomar         «hola, tengo una consulta» con un pedido pendiente de HACE HORAS: saluda, pregunta en qué ayudar y ofrece retomar el pedido (no repite el paso de datos).
 //   3. costo           «¿cuánto cuesta el pedido?» con el pedido en curso: el monto vigente, que el envío se suma aparte y si sigue con sus datos.
 //   4. pasero          cualquier mención de «pasero» (solo en el mercado `AR`): NO se cambia el pedido ni se busca como producto; pasa con recepción (aviso + botón). Corrección de Silvana del 19/12/2026.
@@ -29,7 +29,7 @@ function atAtajo(d) {
   if (d === null || typeof d !== 'object' || d.esAudio === true || d.seleccion === true) return null;
   const n = String(d.n === undefined || d.n === null ? '' : d.n);
   const hayPedido = Array.isArray(d.carrito) && d.carrito.length > 0;
-  if (AT_RE_GRACIAS.test(n) && d.ultimoMs !== 0 && !hayPedido && d.qrAbierto !== true) return { tipo: 'despedida' };   // 6c (23/12/2026): con la charla ya empezada, sin carrito ni QR abierto, «gracias» se despide aunque no se haya ofrecido el catálogo
+  if (AT_RE_GRACIAS.test(n) && d.ultimoMs !== 0 && !hayPedido) return { tipo: 'despedida' };   // 6c (23/12/2026): con la charla ya empezada y sin carrito (con o sin QR abierto), «gracias» se despide; con carrito, el paso pendiente o el recordatorio del QR
   if (d.esAr === true && AT_RE_PASERO.test(n) && d.qrAbierto !== true) return { tipo: 'derivar', motivo: 'quiere_hablar', sinVentana: true };
   if (d.pideTienda === true || !hayPedido || d.qrAbierto === true) return null;
   if (AT_RE_CONSULTA_SOLA.test(n) && d.ultimoMs > 0 && d.ahora - d.ultimoMs > AT_HORA_MS) return { tipo: 'texto_codigo', texto_codigo: 'retomar' };
