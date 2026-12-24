@@ -330,6 +330,11 @@ export const QR_POR_ENLACE: DiferenciaDeclarada[] = ([
 ] as const).flatMap(([guion, turno, llamada]) => ['mensajes[1].payload.image', ...(llamada === null ? [] : [`llamadas[${llamada}].cuerpo.image`])].flatMap((base) => ['id', 'link'].map((hoja): DiferenciaDeclarada => ({
   guion, turno, campo: `${base}.${hoja}`, porque: QR_POR_ENLACE_PORQUE, autorizadoPor: QR_POR_ENLACE_AUTORIZADO,
 }))));
+// Revisión del PR #1431: con el QR abierto y el carrito vacío, «gracias» se despide en lugar de reabrir el menú (la ficha no suma ese par al historial).
+const CAMPOS_2312_DESPEDIDA_QR: FilasPorTurno = {
+  'venta-bo-valido': [[7, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.text.body']], ['final', [`estado.sd.casabermejo.${'591' + '00000011'}.hist[8]`, `estado.sd.casabermejo.${'591' + '00000011'}.hist[9]`]]],
+};
+DIFERENCIAS_AUDITORIA_2312.push(...de2312(CAMPOS_2312_DESPEDIDA_QR, 'punto 6c (23/12/2026): «gracias» con el QR abierto y el carrito vacío es una despedida breve'));
 export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [...DIFERENCIAS_ANTERIORES, ...DIFERENCIAS_CUERPO_DEL_MODELO, ...DIFERENCIAS_HAIKU, ...DIFERENCIAS_SILVANA_CODIGO, ...DIFERENCIAS_SILVANA_RECIBE, ...DIFERENCIAS_AUDITORIA_2312, ...QR_POR_ENLACE];
 
 // ------------------------------------------------------------------------------------------------ el miniCRM (dobles de Google Sheets)
