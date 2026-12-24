@@ -1067,3 +1067,17 @@ describe('Salida de persona: plantillas (Retomar, C5/C6)', () => {
     expect(JSON.stringify(c)).not.toMatch(/link|token|http/i);
   });
 });
+
+// Línea que solo envía por el relé (`cargar-timbre-n8n.sh --solo-rele`): lo marcado `graph` o adjunto pasa por
+// «Canal no disponible», que entrega `adjuntoSinEnvio: 'NV-CANAL'` a este mismo nodo Code, sin cambiarlo.
+describe('Salida de persona: canal no disponible (línea solo relé)', () => {
+  it.each([
+    ['un texto marcado graph', { canal: 'graph', ruta: 'graph' }],
+    ['un adjunto', { canal: 'graph', ruta: 'adjunto' }],
+  ])('%s sale rechazado NV-CANAL, reintentable y NUNCA incierto', (_n, extra) => {
+    const p = { mensajeId: 'clave-de-envio-0001', conversacionId: 'wa_59170000001', sinEnvio: '', reintentable: false, ...extra };
+    const r = correr(codigoDe(flujo, 'Resultado del envío'), [{ adjuntoSinEnvio: 'NV-CANAL' }], { 'Planificar lote': p }) as unknown as { json: J };
+    expect(r.json).toEqual({ mensajeId: p.mensajeId, conversacionId: p.conversacionId, resultado: 'rechazado', codigo: 'NV-CANAL', reintentable: true });
+    expect(r.json['resultado']).not.toBe('incierto');
+  });
+});

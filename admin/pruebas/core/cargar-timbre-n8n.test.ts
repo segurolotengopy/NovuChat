@@ -2886,3 +2886,317 @@ describe('cargar-timbre-n8n.sh: --crear-rele-inerte (solo la credencial del rel�
     expect(llamadas()).toEqual([]);
   });
 });
+
+describe('cargar-timbre-n8n.sh: --solo-rele (línea que solo envía por el relé)', { timeout: 120_000 }, () => {
+  const REAL = 'cliente04';
+  const NOM = { ingesta: 'NovuChat ingesta Comercio X', rele: 'Relé Comercio X (envío)', envio: 'WhatsApp Comercio X', inerte: 'Relé inerte Comercio X' };
+  const PAR = ['--cred-ingesta', NOM.ingesta, '--cred-rele', NOM.rele];
+  const SOLO = [...PAR, '--solo-rele'];
+  const COMPLETO = ['--cred-ingesta', NOM.ingesta, '--cred-envio', NOM.envio, '--cred-rele', NOM.inerte, '--rele-inerte', '--canal-graph'];
+  const AR = () => ['--alias', REAL, '--env', envFile];
+  const QUITADOS = ['Enviar por Graph', 'Leer adjunto', 'Preparar subida', '¿Se sube?', 'Subir a Meta', 'Preparar envío del adjunto', '¿Se envía el adjunto?', 'Enviar adjunto por Graph'];
+  type Vivo = { id: string; name: string; active: boolean; nodes: Nodo[]; connections: Record<string, unknown>; settings: unknown };
+
+  const setNumero = (phone: string): Nodo => ({
+    name: 'Config base', type: 'n8n-nodes-base.set',
+    parameters: { assignments: { assignments: [{ id: 'a1', name: 'phoneNumberIdEsperado', value: phone, type: 'string' }] } },
+  });
+  const cita = (nombre: string, id: string, nom: string, tipo = 'httpHeaderAuth'): Nodo => ({
+    name: nombre, type: 'n8n-nodes-base.httpRequest', parameters: {}, credentials: { [tipo]: { id, name: nom } },
+  });
+  /** El flujo ACTIVO del asistente del número: es el que ata las credenciales. */
+  const asistente = (nodos: Nodo[], phone = PHONE, active = true, id = 'wv'): Vivo => ({
+    id, name: `Asistente ${id}`, active, nodes: [setNumero(phone), ...nodos], connections: {}, settings: {},
+  });
+  const DE_SIEMPRE = () => [cita('Ingesta', 'qi', NOM.ingesta), cita('Enviar', 'qr', NOM.rele)];
+  const vivos = (f: unknown[]) => writeFileSync(join(dir, 'wfs.json'), JSON.stringify(f));
+  const propio = () => flujos().find((f) => f.name === `NovuChat — Salida de persona (${REAL})`)!;
+  const nodo = (n: string) => propio().nodes.find((x) => x.name === n)!;
+  const filas = (rele: string) => tabla({
+    [`REEMPLAZAR_PHONE_NUMBER_ID_${REAL.toUpperCase()}`]: PHONE, [`REEMPLAZAR_URL_INTERNA_DEL_RELE_${REAL.toUpperCase()}`]: rele,
+  });
+  const entregaReal = () => {
+    const ruta = join(runtime, `novuchat-salida-persona-${REAL}.json`);
+    writeFileSync(ruta, JSON.stringify({ alias: REAL, ruta: `${BASE}/webhook/${PATH}`, path: PATH, clave: CLAVE }), { mode: 0o600 });
+    chmodSync(ruta, 0o600);
+  };
+  const cargar = () => { expect(correr([...AR(), ...SOLO, ...APLICAR]).codigo).toBe(0); rmSync(join(dir, 'llamadas'), { force: true }); };
+  const envejecer = () => {
+    const f = flujos(); f.find((x) => x.name === propio().name)!.nodes.find((n) => n.name === 'Reclamar')!.parameters.zzViejo = 1;
+    writeFileSync(join(dir, 'wfs.json'), JSON.stringify(f));
+  };
+  const niegaSinEscribir = (args: string[]) => {
+    const antes = leerTxt(join(dir, 'wfs.json')), credsAntes = JSON.stringify(creds());
+    const salidas: string[] = [];
+    for (const extra of [[], APLICAR]) {
+      const r = correr([...args, ...extra]);
+      expect(r.codigo, r.salida.slice(-600)).toBe(2);
+      salidas.push(r.salida);
+    }
+    expect(escrituras()).toEqual([]);
+    expect(leerTxt(join(dir, 'wfs.json'))).toBe(antes);
+    expect(JSON.stringify(creds())).toBe(credsAntes);
+    return salidas.join('\n');
+  };
+
+  beforeEach(() => {
+    writeFileSync(join(dir, 'creds.json'), JSON.stringify([
+      { id: 'qi', name: NOM.ingesta, type: 'httpHeaderAuth' },
+      { id: 'qr', name: NOM.rele, type: 'httpHeaderAuth' },
+      { id: 'qg', name: NOM.envio, type: 'whatsAppApi' },
+      { id: 'qn', name: NOM.inerte, type: 'httpHeaderAuth' },
+    ]));
+    vivos([asistente(DE_SIEMPRE())]);
+    entregaReal();
+    filas(RELE);
+  });
+
+  it('carga la variante: sin los 8 nodos, sin Graph ni whatsAppApi, sin cabecera de adjuntos y con la de plantillas', () => {
+    const r = correr([...AR(), ...SOLO, ...APLICAR]);
+    expect(r.codigo, r.salida.slice(-800)).toBe(0);
+    expect(r.salida).toContain('credencial de relé vinculada al alias: sí');
+    expect(r.salida).not.toContain('credencial de envío');
+    const f = propio() as unknown as Vivo;
+    expect(f.active).toBe(false);
+    const json = JSON.parse(leerTxt(FLUJO_REAL)) as { nodes: Nodo[] };
+    expect(f.nodes.map((n) => n.name)).toEqual([...json.nodes.map((n) => n.name).filter((n) => !QUITADOS.includes(n)), 'Canal no disponible']);
+    const texto = JSON.stringify(f);
+    expect(texto).not.toContain('graph.facebook.com');
+    expect(texto).not.toContain('whatsAppApi');
+    expect(texto).not.toContain('REEMPLAZAR_');
+    const cab = (nodo('Reclamar').parameters.headerParameters as { parameters: { name: string }[] }).parameters.map((c) => c.name);
+    expect(cab).toEqual(['X-NovuChat-Numero', 'x-novuchat-plantillas']);
+    expect(nodo('Juntar salidas').parameters).toEqual({ numberInputs: 3 });
+    const cnd = nodo('Canal no disponible') as unknown as Record<string, unknown>;
+    expect(cnd).toMatchObject({ type: 'n8n-nodes-base.set', typeVersion: 3.4, position: [1140, 400] });
+    expect((nodo('Canal no disponible').parameters.assignments as { assignments: unknown[] }).assignments).toEqual([
+      expect.objectContaining({ name: 'adjuntoSinEnvio', type: 'string', value: 'NV-CANAL' }),
+    ]);
+    const a = (node: string, index = 0) => ({ node, type: 'main', index });
+    const c = f.connections as Record<string, { main: unknown[][] }>;
+    expect(c['Por canal']!.main).toEqual([[a('Enviar por el relé')], [a('Canal no disponible')], [a('Canal no disponible')], [a('Juntar salidas', 2)]]);
+    expect(c['Enviar por el relé']!.main).toEqual([[a('Juntar salidas', 0)]]);
+    expect(c['Canal no disponible']!.main).toEqual([[a('Juntar salidas', 1)]]);
+    for (const q of QUITADOS) expect(texto).not.toContain(`"${q}"`);
+    // Una entrada de «Juntar salidas» por fuente, y la nota de «Reclamar» ya no promete la cabecera que no se envía.
+    const entradas = Object.values(c).flatMap((x) => x.main.flat() as { node: string; index: number }[]).filter((x) => x.node === 'Juntar salidas');
+    expect(entradas.map((x) => x.index).sort()).toEqual([0, 1, 2]);
+    expect(texto).not.toContain('X-NovuChat-Adjuntos');
+    expect(texto).toContain('x-novuchat-plantillas: 1');
+    expect(nodo('Enviar por el relé').credentials?.httpHeaderAuth).toEqual({ id: 'qr', name: NOM.rele });
+    expect(texto).toContain(RELE);
+  });
+
+  it('la única credencial nueva es la del timbre y no se escribe sobre las existentes', () => {
+    expect(correr([...AR(), ...SOLO, ...APLICAR]).codigo).toBe(0);
+    expect(creds().filter((c) => !['qi', 'qr', 'qg', 'qn'].includes(c.id)).map((c) => c.name)).toEqual([`Salida de persona (timbre ${REAL})`]);
+    for (const l of escrituras()) expect(l).not.toMatch(/credentials\/(qi|qr|qg|qn)/);
+  });
+
+  it.each([
+    ['con --rele-inerte --canal-graph', [...SOLO, '--rele-inerte', '--canal-graph']],
+    ['con --rele-inerte', [...SOLO, '--rele-inerte']],
+    ['con --canal-graph', [...SOLO, '--canal-graph']],
+    ['con --cred-envio', [...SOLO, '--cred-envio', NOM.envio]],
+    ['con --cred-envio vacío', [...SOLO, '--cred-envio', '']],
+    ['con --tabla-demo-a', [...SOLO, '--tabla-demo-a']],
+    ['sin ninguna credencial', ['--solo-rele']],
+    ['sin --cred-rele', ['--solo-rele', '--cred-ingesta', NOM.ingesta]],
+    ['con la ingesta dos veces', ['--solo-rele', '--cred-ingesta', NOM.ingesta, '--cred-ingesta', NOM.ingesta]],
+    ['ingesta igual a relé', ['--solo-rele', '--cred-ingesta', NOM.ingesta, '--cred-rele', NOM.ingesta]],
+    ['relé «Relé inerte…»', ['--solo-rele', '--cred-ingesta', NOM.ingesta, '--cred-rele', NOM.inerte]],
+    ['relé = timbre', ['--solo-rele', '--cred-ingesta', NOM.ingesta, '--cred-rele', `Salida de persona (timbre ${REAL})`]],
+    ['relé de otro sistema', ['--solo-rele', '--cred-ingesta', NOM.ingesta, '--cred-rele', 'Receptor clientes']],
+    ['con --quitar', [...SOLO, '--quitar']],
+    ['con --crear-rele-inerte', ['--solo-rele', '--crear-rele-inerte']],
+    ['con --crear-credenciales', ['--solo-rele', '--crear-credenciales']],
+  ])('se niega (2) sin tocar n8n: %s', (_n, args) => {
+    for (const extra of [[], APLICAR]) expect(correr([...AR(), ...args, ...extra]).codigo).toBe(2);
+    expect(llamadas()).toEqual([]);
+  });
+
+  it.each(['demoA', 'demoB'])('se niega (2) con el alias de ensayo %s', (alias) => {
+    const r = correr(['--alias', alias, '--env', envFile, ...SOLO]);
+    expect(r.codigo).toBe(2);
+    expect(r.salida).toContain('de ensayo');
+    expect(llamadas()).toEqual([]);
+  });
+
+  it('sin la fila del relé en la tabla: 2 sin escribir', () => {
+    tabla({ [`REEMPLAZAR_PHONE_NUMBER_ID_${REAL.toUpperCase()}`]: PHONE });
+    expect(niegaSinEscribir([...AR(), ...SOLO])).toContain('REEMPLAZAR_URL_INTERNA_DEL_RELE_CLIENTE04');
+  });
+
+  it.each([
+    ['con ruta', 'http://rele-interno.ejemplo.test:8080/v1', /sin ruta/],
+    ['con https', 'https://rele-interno.ejemplo.test', /sin ruta/],
+    ['inerte', 'http://relay-inerte.invalid', /inerte/],
+  ])('relé de la tabla %s: 2 sin escribir', (_n, url, texto) => {
+    filas(url);
+    expect(niegaSinEscribir([...AR(), ...SOLO])).toMatch(texto);
+  });
+
+  it.each([
+    ['nadie la cita', () => [asistente([cita('Ingesta', 'qi', NOM.ingesta)])]],
+    ['la cita un flujo de otro número', () => [asistente([cita('Ingesta', 'qi', NOM.ingesta)]), asistente([cita('Enviar', 'qr', NOM.rele)], '555000111', true, 'wa')]],
+    ['además la cita un flujo de otro número', () => [asistente(DE_SIEMPRE()), asistente([cita('Enviar', 'qr', NOM.rele)], '555000111', false, 'wa')]],
+    ['solo la cita un flujo inactivo', () => [asistente([cita('Ingesta', 'qi', NOM.ingesta)]), asistente([cita('Enviar', 'qr', NOM.rele)], PHONE, false, 'wi')]],
+  ])('relé no atado (%s): 2 sin escribir', (_n, flujosVivos) => {
+    vivos(flujosVivos());
+    expect(niegaSinEscribir([...AR(), ...SOLO])).toContain('credencial de relé vinculada al alias: no');
+  });
+
+  it('el flujo propio NUNCA ata el relé, ni al recargar (la ingesta sí)', () => {
+    cargar(); envejecer();
+    const f = flujos().find((x) => x.name === propio().name)!;
+    f.active = true; f.activeVersionId = f.versionId;
+    vivos([f]);
+    const salida = niegaSinEscribir([...AR(), '--recargar', ...SOLO]);
+    expect(salida).toContain('credencial de ingesta vinculada al alias: sí');
+    expect(salida).toContain('credencial de relé vinculada al alias: no');
+  });
+
+  describe('--recargar', () => {
+    /** Flujo completo con el relé inerte, y el asistente ya cita el relé real. */
+    const completoInerte = () => {
+      const todos = () => [cita('Ingesta', 'qi', NOM.ingesta), cita('Enviar', 'qg', NOM.envio, 'whatsAppApi')];
+      vivos([asistente(todos())]);
+      expect(correr([...AR(), ...COMPLETO, ...APLICAR]).codigo).toBe(0);
+      vivos([...flujos().filter((f) => f.id !== 'wv'), asistente([...todos(), cita('Enviar texto', 'qr', NOM.rele)])]);
+      rmSync(join(dir, 'llamadas'), { force: true });
+    };
+
+    it('el relé pasa de inerte a real con un solo PUT; la segunda corrida dice «nada que hacer»', () => {
+      completoInerte();
+      const seco = correr([...AR(), '--recargar', ...SOLO]);
+      expect(seco.codigo, seco.salida.slice(-600)).toBe(1);
+      expect(escrituras()).toEqual([]);
+      const r = correr([...AR(), '--recargar', ...SOLO, ...APLICAR]);
+      expect(r.codigo, r.salida.slice(-600)).toBe(0);
+      expect(r.salida).toContain('el relé pasa de inerte a real');
+      expect(escrituras()).toEqual([`PUT /workflows/${propio().id}`]);
+      expect(JSON.stringify(propio())).toContain(RELE);
+      expect(JSON.stringify(propio())).not.toContain('relay-inerte.invalid');
+      expect(propio().nodes.some((n) => n.name === 'Enviar por Graph')).toBe(false);
+      rmSync(join(dir, 'llamadas'), { force: true });
+      for (const extra of [[], APLICAR]) {
+        const s = correr([...AR(), '--recargar', ...SOLO, ...extra]);
+        expect(s.codigo).toBe(0);
+        expect(s.salida).toContain('nada que hacer');
+      }
+      expect(escrituras()).toEqual([]);
+    });
+
+    it('--credenciales-del-vivo con el relé inerte: 2 y pide --cred-ingesta y --cred-rele', () => {
+      completoInerte();
+      const salida = niegaSinEscribir([...AR(), '--recargar', '--credenciales-del-vivo', '--solo-rele']);
+      expect(salida).toContain('--cred-ingesta y --cred-rele');
+    });
+
+    it('--credenciales-del-vivo sobre un flujo solo relé: toma dos nombres y recarga', () => {
+      cargar(); envejecer();
+      const r = correr([...AR(), '--recargar', '--credenciales-del-vivo', '--solo-rele', ...APLICAR]);
+      expect(r.codigo, r.salida.slice(-600)).toBe(0);
+      expect(r.salida).toContain(NOM.ingesta);
+      expect(r.salida).toContain(NOM.rele);
+      expect(r.salida).not.toContain('envío:');
+      expect(escrituras()).toEqual([`PUT /workflows/${propio().id}`]);
+    });
+
+    it('de un relé real a OTRO real: 2 sin escribir', () => {
+      cargar(); envejecer();
+      filas('http://otro-rele.ejemplo.test:8080');
+      expect(niegaSinEscribir([...AR(), '--recargar', ...SOLO])).toContain('NO es la del flujo vivo');
+    });
+
+    it.each([
+      ['con las tres credenciales', ['--cred-ingesta', NOM.ingesta, '--cred-envio', NOM.envio, '--cred-rele', NOM.rele]],
+      ['con --credenciales-del-vivo', ['--credenciales-del-vivo']],
+    ])('sin --solo-rele sobre un flujo solo relé (%s): 2 y dice que se repita con la opción', (_n, args) => {
+      cargar(); envejecer();
+      expect(niegaSinEscribir([...AR(), '--recargar', ...args])).toContain('repita con --solo-rele');
+    });
+  });
+
+  it('cargar con entrega nueva SIN --solo-rele sobre un flujo solo relé: 2, sin escribir y la entrega se conserva', () => {
+    cargar();
+    entregaReal();
+    const salida = niegaSinEscribir([...AR(), '--cred-ingesta', NOM.ingesta, '--cred-envio', NOM.envio, '--cred-rele', NOM.inerte, '--rele-inerte', '--canal-graph']);
+    expect(salida).toContain('repita con --solo-rele');
+    expect(existe(join(runtime, `novuchat-salida-persona-${REAL}.json`))).toBe(true);
+    expect(correr([...AR(), ...SOLO, ...APLICAR]).codigo).toBe(0);
+  });
+
+  describe('--activar', () => {
+    it('--activar --solo-rele activa; sin la opción se niega', () => {
+      cargar();
+      const sin = correr([...AR(), '--activar', '--cred-ingesta', NOM.ingesta, '--cred-envio', NOM.envio, '--cred-rele', NOM.rele, ...APLICAR]);
+      expect(sin.codigo).toBe(2);
+      expect(propio().active).toBe(false);
+      const r = correr([...AR(), '--activar', ...SOLO, ...APLICAR]);
+      expect(r.codigo, r.salida.slice(-600)).toBe(0);
+      expect(propio().active).toBe(true);
+    });
+
+    it.each([
+      ['un nodo de Graph de vuelta', (f: Vivo) => { f.nodes.push(cita('Enviar por Graph', 'qg', NOM.envio, 'whatsAppApi')); }],
+      ['el relé inerte', (f: Vivo) => {
+        const a = (f.nodes.find((n) => n.name === 'Config base')!.parameters.assignments as { assignments: { name: string; value: unknown }[] }).assignments;
+        a.find((x) => x.name === 'releBaseUrl')!.value = 'http://relay-inerte.invalid';
+      }],
+    ])('--activar --solo-rele sobre un flujo vivo con %s: 2, no activa', (_n, cambio) => {
+      cargar();
+      const f = flujos(); cambio(f.find((x) => x.name === propio().name) as unknown as Vivo);
+      writeFileSync(join(dir, 'wfs.json'), JSON.stringify(f));
+      expect(correr([...AR(), '--activar', ...SOLO, ...APLICAR]).codigo).toBe(2);
+      expect(propio().active).toBe(false);
+    });
+  });
+
+  it('TIMBRE_SOLO_RELE heredada del entorno no hace nada: la carga sigue siendo la completa', () => {
+    instancia(); entrega(); tabla();
+    const r = correr([...A(), ...APLICAR], { TIMBRE_SOLO_RELE: '1' });
+    expect(r.codigo).toBe(0);
+    const nombres = flujos()[0].nodes.map((n) => n.name);
+    for (const q of QUITADOS) expect(nombres).toContain(q);
+    expect(nombres).not.toContain('Canal no disponible');
+  });
+
+  it('sin regresión: sin --solo-rele el cuerpo conserva todos los nodos, parámetros y conexiones del JSON', () => {
+    instancia(); entrega(); tabla();
+    expect(correr([...A(), ...APLICAR]).codigo).toBe(0);
+    const json = JSON.parse(leerTxt(FLUJO_REAL)) as { nodes: Nodo[]; connections: unknown };
+    const f = flujos()[0];
+    expect(f.nodes.map((n) => n.name)).toEqual(json.nodes.map((n) => n.name));
+    expect(f.connections).toEqual(json.connections);
+    for (const n of ['Reclamar', 'Por canal', 'Juntar salidas', 'Enviar por el relé', 'Enviar por Graph']) {
+      expect(f.nodes.find((x) => x.name === n)!.parameters, n).toEqual(json.nodes.find((x) => x.name === n)!.parameters);
+    }
+  });
+
+  type Plantilla = { nodes: Nodo[]; connections: Record<string, { main: { node: string; type: string; index: number }[][] }> };
+  it.each([
+    ['falta un nodo a quitar', (f: Plantilla) => { f.nodes = f.nodes.filter((n) => n.name !== 'Preparar subida'); }],
+    ['las salidas de «Por canal» cambiadas', (f: Plantilla) => { const m = f.connections['Por canal']!.main; m.reverse(); }],
+    ['una quinta salida en «Por canal»', (f: Plantilla) => { f.connections['Por canal']!.main.push([{ node: 'Confirmar', type: 'main', index: 0 }]); }],
+    ['las reglas del Switch cambiadas', (f: Plantilla) => { (f.nodes.find((n) => n.name === 'Por canal')!.parameters.rules as { values: unknown[] }).values.reverse(); }],
+    ['una conexión de más a un nodo quitado', (f: Plantilla) => { f.connections['Planificar lote']!.main[0]!.push({ node: 'Subir a Meta', type: 'main', index: 0 }); }],
+    ['ya trae «Canal no disponible»', (f: Plantilla) => { f.nodes.push({ name: 'Canal no disponible', type: 'n8n-nodes-base.set', parameters: {} }); }],
+    ['«Reclamar» sin la cabecera de adjuntos', (f: Plantilla) => { (f.nodes.find((n) => n.name === 'Reclamar')!.parameters.headerParameters as { parameters: unknown[] }).parameters.splice(1, 1); }],
+    ['el relé con otra ruta', (f: Plantilla) => { const p = f.nodes.find((n) => n.name === 'Enviar por el relé')!.parameters; p.url = `${String(p.url)}/otra`; }],
+    ['otro nodo que va a Graph', (f: Plantilla) => { f.nodes.find((n) => n.name === 'Confirmar')!.parameters.url = 'https://graph.facebook.com/v26.0/1/messages'; }],
+  ])('plantilla alterada (%s): aborta con 2 sin escribir', (_n, cambio) => {
+    const f = JSON.parse(leerTxt(FLUJO_REAL)) as Plantilla;
+    cambio(f);
+    const ruta = join(dir, 'alterada.json');
+    writeFileSync(ruta, JSON.stringify(f));
+    const r = correr([...AR(), ...SOLO, '--flujo', ruta]);
+    expect(r.codigo, r.salida.slice(-600)).toBe(2);
+    expect(r.salida).toContain('el plan se aborta');
+    expect(escrituras()).toEqual([]);
+  });
+
+  it('--help documenta --solo-rele', () => {
+    expect(correr(['--help']).salida).toContain('--solo-rele');
+  });
+});

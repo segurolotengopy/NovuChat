@@ -471,7 +471,20 @@ documento no lo duplica. En una línea por tema:
   false), igual que los medios entrantes: una fallida dejaría en n8n el binario y la leyenda. Se pierde
   diagnóstico: la comprobación 5a del verificador ya no ve las fallas (dirá que no hay ejecuciones); una
   falla se busca en el registro del contenedor de n8n y en el estado del mensaje en Firestore; el aviso sale
-  por `settings.errorWorkflow` (flujo de alertas, resuelto por nombre al cargar).
+  por `settings.errorWorkflow` (flujo de alertas, resuelto por nombre al cargar). En el verificador, ese 5a
+  (sin ejecuciones y los dos ajustes en «none») se muestra como NO SE PUDO pero es **informativo**: no entra
+  en el veredicto. Una ejecución reciente en error sigue siendo FALLA, y cualquier otro NO SE PUDO corta.
+- **Canal de salida (4h)**: `rutasWhatsApp/{n}.canalSalida` (`rele` o `graph`; ausente es `graph`) lo escribe
+  `scripts/plataforma/aplicar-canal-salida.mjs` (seco por omisión, respaldo, auditoría `canal_salida_cambiado`,
+  solo con las banderas de persona apagadas). La comprobación **4h** de `verificar-salida-persona.mjs`, obligatoria,
+  exige que la ruta, el flujo «Salida de persona» y el asistente activo de ese número digan el mismo canal; si no
+  hay un asistente que lo decida, avisa. Origen: un 401 de Meta (código 190) al enviar por Graph con la credencial
+  del relé.
+- **Línea que solo envía por el relé: adjuntos y notas de voz apagados**. El flujo se carga con
+  `cargar-timbre-n8n.sh --solo-rele`, sin nodos de Graph. `personaPuedeEnviarMedios` no se enciende (su script
+  se niega y `encender-conversacion.mjs --solo-rele` la omite), así que la consola no ofrece clip ni nota de voz.
+  En una ruta `rele`, 4b y 4c no exigen `Enviar por Graph`, y 4f con `--medios` es FALLA. Orden y reversión:
+  `docs/produccion/timbre-salida-de-persona-clientes-reales.md`, «Línea que solo envía por el relé».
 - **Pausa**: con `turno.responde === 'persona'`, la ingesta y `configuracionFlujo`
   devuelven `atencion: { estado: 'bloqueado' }` y aviso vacío, sin escribir
   `bloqueado` en `atencionEstado`.
