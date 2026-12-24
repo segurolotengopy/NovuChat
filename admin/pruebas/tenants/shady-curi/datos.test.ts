@@ -128,9 +128,9 @@ describe('shady-curi · datos del tenant', () => {
     for (const t of ['En breve Shady Curi se pondrá en contacto', 'lo consultaré con Shady', 'le confirmará a la brevedad', 'su visita quedó agendada', 'le llamaremos', 'Shady lo contacta enseguida', 'le confirmará el horario']) expect(norm(t), t).toMatch(PROHIBIDAS);
     expect(norm('Shady Curi confirma la visita directamente con usted; puede escribirle aquí.')).not.toMatch(PROHIBIDAS);
   });
-  it('marcadores del armado, plantilla sin aprobar y mapa del miniCRM válido', () => {
+  it('marcadores del armado, plantilla aprobada y mapa del miniCRM válido', () => {
     for (const c of ['phoneNumberIdEsperado', 'numeroRecepcion', 'telefonosDePrueba', 'planillaProspectosId', 'anfitrionesDeFichas']) expect(ARMADO.configBase[c], c).toBe(`REEMPLAZAR_${c.toUpperCase()}_SHADY_CURI`);
-    expect(ARMADO.configBase['plantillaAvisoRecepcionEstado']).toBe('PENDING');
+    expect(ARMADO.configBase['plantillaAvisoRecepcionEstado']).toBe('APPROVED');
     // Envío por el relé: la ficha sale por id de medio de Meta; un marcador por ítem mientras no se suban.
     const fichas = JSON.parse(ARMADO.configBase['fichasPdf']!) as Record<string, string>;
     const ids = (DATOS['catalogo'] as { id: string }[]).map((p) => p.id);

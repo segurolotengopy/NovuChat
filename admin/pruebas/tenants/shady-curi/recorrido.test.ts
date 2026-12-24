@@ -29,6 +29,8 @@ const crear = (o: Parameters<typeof crearMundoSinVigilar>[0] = {}): ReturnType<t
 const ZAFIRO = '131603';
 const GREEN = '119618';
 const APROBADA = { plantillaAvisoRecepcionEstado: 'APPROVED' };
+// El dato versionado ya trae la plantilla APPROVED (24/12/2026): el caso «sin plantilla» se pide explícito.
+const SIN_PLANTILLA = { plantillaAvisoRecepcionEstado: 'PENDING' };
 const unico = (t: ResultadoTurno): J => { expect(t.mensajes, leido(t)).toHaveLength(1); return t.mensajes[0] as unknown as J; };
 const esBoton = (e: J): boolean => e['tipo'] === 'interactive' || JSON.stringify(e['payload']).includes('cta_url') || String(e['cuerpo']).includes(`wa.me/${SHADY}`);
 const conBoton = (t: ResultadoTurno): void => expect(esBoton(unico(t)), leido(t)).toBe(true);
@@ -154,7 +156,7 @@ describe('el aviso a quien atiende', () => {
     expect(leido(t)).toContain(YA_AVISE);
   });
   it('ventana cerrada sin plantilla: no sale aviso, el cliente recibe el botón y NUNCA «ya le pasé»', () => {
-    const t = visita().hablar(TERCERO);
+    const t = visita({ base: SIN_PLANTILLA }).hablar(TERCERO);
     expect(t.avisos).toHaveLength(0);
     conBoton(t);
     expect(visible(t)).not.toContain('Ya le pasé');
@@ -198,7 +200,7 @@ describe('el aviso a quien atiende', () => {
 describe('la derivación y la visita no se arrastran a otros turnos', () => {
   const fichasGuardadas = (b: ReturnType<typeof crear>): string => JSON.stringify(b.m.sd);
   it('el aviso no puede salir: «¿qué piso es?» recibe la redacción del modelo y no repite la derivación', () => {
-    const b = crear({ modelo: M3 });
+    const b = crear({ base: SIN_PLANTILLA, modelo: M3 });
     const antes = b.hablar(TERCERO);
     expect(antes.avisos).toHaveLength(0);
     conBoton(antes);
