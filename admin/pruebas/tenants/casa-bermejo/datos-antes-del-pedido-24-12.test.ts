@@ -50,3 +50,14 @@ for (const [mercado, tel, doc] of [['BO', ANA, 'CI 1234567'], ['AR', ARGENTINO, 
     });
   });
 }
+
+describe('el recojo dicho en el mismo mensaje del pedido conserva la dirección de retiro (CB-33)', () => {
+  for (const [mercado, tel] of [['BO', ANA], ['AR', ARGENTINO]] as const) {
+    it(`${mercado}: «lo recojo en la tienda» pide los datos y dice dónde retira`, () => {
+      const m = crear({ conPasoDePedido: true, base: { textoLibreParaTodos: 'true', ubicacionTienda: 'Calle Ficticia 1' },
+        modeloDice: modelo('Buena elección.', { lineas: LINEA }) as Opciones['modeloDice'], ...(mercado === 'AR' ? { catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [PIEZA_AR] as never) } : {}) });
+      const t = hablar(m, tel, mTexto('Quiero una billetera de cuero, lo recojo en la tienda'));
+      expect(textos(t)[0]).toContain('Retira en: Calle Ficticia 1');
+    });
+  }
+});
