@@ -61,8 +61,9 @@ describe('el prompt de Haiku es el instructivo de Silvana del 19/12', () => {
   });
   it('lote 3 (20/12): las Reglas de Oro llevan, literal de las respuestas ideales de Silvana, mayorista, dólares, disponibilidad, uso y anulación; el stock se dice «disponible» y NUNCA la cantidad', () => {
     const oro = p.slice(p.indexOf('#### 0.'), p.indexOf('#### 1.'));
-    for (const f of ['Los precios publicados en la web son por unidad (minoristas). También vendemos al por mayor', 'para el valor exacto en dólares te paso con nuestro equipo de recepción', '¡Sí tenemos el JBL Boombox 4 disponible!', '¿Qué priorizas más?', 'Despreocúpate, el pedido anterior queda anulado.', 'ofrece las alternativas reales del catálogo vivo', 'el Boombox 4 pesa 5,9 kg']) expect(oro, f).toContain(f);
+    for (const f of ['Los precios publicados en la web son por unidad (minoristas). También vendemos al por mayor', 'para el valor exacto en dólares te paso con nuestro equipo de recepción', '¡Sí tenemos el JBL Boombox 4 disponible!', '¿Qué priorizas más?', 'No digas tú que quedó anulado: lo dice el sistema', 'ofrece las alternativas reales del catálogo vivo', 'el Boombox 4 pesa 5,9 kg']) expect(oro, f).toContain(f);
     expect(oro).toContain('nunca cuántas unidades hay');
+    expect(oro).not.toContain('el pedido anterior queda anulado');   // botón de Andres, 24/12/2026: «anulado» solo lo dice el código cuando anuló
     // prueba negada: ni el encabezado del catálogo ni las reglas dejan dar «(2 unidades)» al cliente
     const cab = (JSON.parse(readFileSync(new URL('../../../scripts/datos/casa-bermejo/config-base.json', import.meta.url), 'utf8')) as { frases: Record<string, string> }).frases['b.promptCatalogoVivo'] ?? '';
     expect(cab).toContain('di que está disponible, nunca la cantidad');
