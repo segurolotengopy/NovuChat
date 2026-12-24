@@ -380,7 +380,7 @@ function vxSinEnvioInventado(t) {
 }
 // PEDIDO LISTO Y UN TURNO QUE NO LO CAMBIA (prueba real del 24/12/2026: «Gracias» o «¿qué colores tiene?» recibían el resumen entero en lugar de la respuesta del modelo, que era buena). Sale la respuesta del modelo, ya revisada por las redes
 // de siempre, sin las oraciones que dan por hecho un cambio que el código no hizo («cancelo tu pedido») ni un costo o plazo de envío inventado; «Armar mensajes» le suma UNA línea del pedido pendiente con sus botones. Quien va a confirmar o a pagar ve el resumen entero.
-const VX_AFIRMA_CAMBIO = /\b(?:cancel(?:o|e|amos|ad[oa]s?)|anul(?:o|e|amos|ad[oa]s?)|quit(?:o|e|amos|ado)|elimin(?:o|e|amos|ado)|actualic[ea]\w*|actualiz(?:o|amos|ado)|modific(?:o|amos|ado)|modifique|cambie|cambiado)\b|\bqueda (?:cancelad|anulad)\w*|\bsin efecto\b/;
+const VX_AFIRMA_CAMBIO = /\b(?:cancel(?:o|e|amos|ad[oa]s?)|anul(?:o|e|amos|ad[oa]s?)|quit(?:o|e|amos|ado)|elimin(?:o|e|amos|ado)|actualic[ea]\w*|actualiz(?:o|amos|ado)|modific(?:o|amos|ado)|modifique|cambie|cambiado)\b|\bqueda (?:cancelad|anulad)\w*|\bsin efecto\b|\bregistrad[oa] (?:tu |su )?(?:solicitud de )?(?:cancelacion|anulacion)\b/;
 const VX_VA_A_CONFIRMAR = /\b(?:confirm\w*|pag\w*|qr|resumen|total|listo|dale|datos)\b|^si\b/;
 const VX_ASIENTE_CORTO = /\b(?:ok|okey|esta bien|correcto|de acuerdo|adelante)\b/;
 // ¿El mensaje trae una consulta? («ok, ¿qué garantía tiene?», «anula mi pedido y dime qué televisores tienen»).
@@ -390,7 +390,7 @@ function vxTraeConsulta(crudo) { return /[¿?]/.test(String(crudo || '')) || /\b
 function vxSinAnulacionAfirmada(texto) {
   const t = String(texto || '');
   if (!/anul|cancel|sin efecto/i.test(t)) return t;
-  return vxSinOraciones(t, (o) => { const n = vcNorm(o); return !/[¿?]/.test(o) && VX_AFIRMA_CAMBIO.test(n) && /\b(?:anul\w*|cancelad[oa]s?|sin efecto|cancel(?:o|amos) (?:tu|su|el) (?:pedido|compra))\b/.test(n) && !/\b(?:no|sin) (?:(?:se|te|lo|esta|queda|quedo|quedara|ha|sido|fue|sera) ){0,3}(?:anulad|cancelad|sin efecto)/.test(n); });
+  return vxSinOraciones(t, (o) => { const n = vcNorm(o); return !/[¿?]/.test(o) && VX_AFIRMA_CAMBIO.test(n) && /\b(?:anul\w*|cancelad[oa]s?|sin efecto|cancel(?:o|amos) (?:tu|su|el) (?:pedido|compra)|cancelacion)\b/.test(n) && !/\b(?:no|sin) (?:(?:se|te|lo|esta|queda|quedo|quedara|ha|sido|fue|sera) ){0,3}(?:anulad|cancelad|sin efecto)/.test(n); });
 }
 // «ok, ¿qué garantía tiene?»: un asiento corto con una consulta no es ir a confirmar.
 function vxAsienteConPregunta(crudo) { const n = vcNorm(crudo); return VX_ASIENTE_CORTO.test(n) && !VX_VA_A_CONFIRMAR.test(n) && vxTraeConsulta(crudo); }

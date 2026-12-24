@@ -23,7 +23,7 @@ const mundo = (estado: 'sin' | 'listo' | 'qr', dice: string): Mund => {
 for (const estado of ['sin', 'listo', 'qr'] as const) {
   describe(`sin anular no se dice anulado (${estado})`, () => {
     for (const texto of ['mi esposo cancela el pedido', '¿cuándo se cancela el pedido?', '¿Se cancela el pedido al recoger?', 'mejor lo pienso']) {
-      for (const dice of [ORDENA, `Claro. ${ORDENA} La billetera es de cuero.`, 'Tu pedido queda sin efecto.', 'Listo, cancelamos tu pedido.', 'Entendido, la compra quedó cancelada.']) {
+      for (const dice of [ORDENA, `Claro. ${ORDENA} La billetera es de cuero.`, 'Tu pedido queda sin efecto.', 'Listo, cancelamos tu pedido.', 'Entendido, la compra quedó cancelada.', 'Ya quedó registrada tu solicitud de cancelación.']) {
         it(`«${texto}» con el modelo diciendo «${dice}»`, () => {
           const m = mundo(estado, dice);
           const x = textos(hablar(m, ANA, mTexto(texto))).join('\n');
