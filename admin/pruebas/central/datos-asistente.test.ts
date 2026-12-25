@@ -1,0 +1,113 @@
+/**
+ * DATOS DEL ASISTENTE EN VIVO: el validador (`central/asistente/datosAsistente.ts`), sin emulador.
+ *
+ * Se escribe negando: lo que NO se puede guardar ni entregar. Y una positiva que sostiene la siembra: lo versionado hoy
+ * de cada comercio, recortado a las claves permitidas, pasa entero.
+ */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  CLAVES_EN_VIVO, MODELOS_EN_VIVO, NIEGA_IA, TOPE_JSON_POR_CLAVE, TOPE_TEXTO, datosDelAsistenteParaElFlujo, motivoDeRechazo,
+} from '../../functions/src/central/asistente/datosAsistente.ts';
+import * as armado from '../../../Flujos/src/core/datos/datos-del-tenant.mjs';
+
+const leer = (ruta: string) => readFileSync(new URL(`../../../${ruta}`, import.meta.url), 'utf8');
+
+describe('qué claves entran', () => {
+  it('NEGADO: lo de cobros, lo de barreras, el canal y lo desconocido rechazan la versión entera', () => {
+    for (const clave of [
+      'cobroPorAliasAr', 'envioGratisDesdeBs', 'catalogo', 'qrUrl', 'captionQr', 'textoPagoSimulado', 'rotuloDemo',
+      'opcionesComunes', 'identidad', 'ventaApagada', 'negativaSinRespaldo', 'frasesProhibidasVoz', 'catalogoExterno', 'ficha',
+      'codigosDelPedido', 'redaccion', 'phoneNumberId', 'numeroRecepcion', 'telefonosDePrueba', 'credenciales', '__proto__', 'otra',
+    ]) {
+      const claves = JSON.parse(`{"textos":{"saludo":"Hola"},${JSON.stringify(clave)}:"x"}`) as unknown;
+      expect(motivoDeRechazo(claves), clave).toBe('clave_no_permitida');
+    }
+    for (const c of armado.CLAVES_RESERVADAS) expect(CLAVES_EN_VIVO.has(c), c).toBe(false);
+  });
+
+  it('NEGADO: lo que no es un objeto con claves', () => {
+    for (const malo of [undefined, null, 'x', 7, [], ['textos']]) expect(motivoDeRechazo(malo), String(malo)).toBe('forma');
+    expect(motivoDeRechazo({})).toBe('vacio');
+  });
+
+  it('el modelo, solo de la lista cerrada de Claude', () => {
+    expect(MODELOS_EN_VIVO).toContain('claude-haiku-5-5');
+    expect(motivoDeRechazo({ modelo: 'claude-haiku-5-5' })).toBe('');
+    for (const malo of ['gemini-3.5-flash-lite', 'claude-inventado', '', 5, null]) {
+      expect(motivoDeRechazo({ modelo: malo }), String(malo)).toBe('modelo_no_permitido');
+    }
+  });
+});
+
+describe('qué contenido entra (a cualquier profundidad, también en los nombres internos)', () => {
+  const en = (texto: string) => motivoDeRechazo({ frases: { a: ['bien', { b: texto }] } });
+
+  it.each([
+    ['Su pago fue acreditado', 'pago_afirmado'],
+    ['¡Listo! Recibimos tu pago', 'pago_afirmado'],
+    ['Di «hola», «pago acreditado»', 'pago_afirmado'],
+    ['No soy un bot', 'niega_ia'],
+    ['Habla con una persona: soy humana', 'niega_ia'],
+    ['Te aviso apenas llegue', 'promesa_sin_respaldo'],
+    ['Le llamaremos mañana', 'promesa_sin_respaldo'],
+    ['Lo consultaré con recepción', 'promesa_sin_respaldo'],
+    ['Escribe al 70000000', 'telefono_o_identificador'],
+    ['Escribe a wa.me/', 'enlace'],
+    ['https://ejemplo.com/webhook/x', 'enlace'],
+    ['REEMPLAZAR_NUMERO', 'marcador'],
+    ['a'.repeat(TOPE_TEXTO + 1), 'texto_largo'],
+  ])('NEGADO: %s', (texto, motivo) => {
+    expect(en(texto)).toBe(`${motivo}:frases`);
+    expect(motivoDeRechazo({ textos: { [texto]: 'x' } })).toBe(`${motivo}:textos`);
+  });
+
+  it('NEGADO: nulos, números que son un identificador y demasiados niveles; el motivo no repite el contenido', () => {
+    expect(motivoDeRechazo({ textos: { a: null } })).toBe('tipo:textos');
+    expect(motivoDeRechazo({ textos: { a: 12345678 } })).toBe('telefono_o_identificador:textos');
+    expect(motivoDeRechazo({ textos: { a: Number.NaN } })).toBe('numero:textos');
+    expect(motivoDeRechazo({ textos: [[[[[[[['x']]]]]]]] })).toBe('demasiados_niveles:textos');
+    expect(en('Su pago fue acreditado')).not.toContain('acreditado:');
+  });
+
+  it('NEGADO: los topes por clave y del total', () => {
+    const lleno = Array.from({ length: 6 }, () => 'a'.repeat(3500));
+    expect(JSON.stringify(lleno).length).toBeGreaterThan(TOPE_JSON_POR_CLAVE);
+    expect(motivoDeRechazo({ textos: lleno })).toBe('tope:textos');
+    const casi = Array.from({ length: 5 }, () => 'a'.repeat(3900));
+    const muchas = Object.fromEntries([...CLAVES_EN_VIVO].filter((c) => c !== 'modelo').slice(0, 11).map((c) => [c, casi]));
+    expect(motivoDeRechazo(muchas)).toMatch(/^tope:/);
+  });
+
+  it('una prohibición bien redactada y una lista citada bajo «Nunca» pasan', () => {
+    expect(en('Nunca afirmes "recibimos tu pago", "pago acreditado" ni "pago verificado".')).toBe('');
+    expect(en('El comprobante llegó y los datos coinciden.')).toBe('');
+  });
+
+  it('paridad: la misma NIEGA_IA de los flujos y los mismos topes del armado', () => {
+    expect(leer('Flujos/src/core/procesar-respuesta.js')).toContain(`const NIEGA_IA = ${String(NIEGA_IA)};`);
+    expect(TOPE_TEXTO).toBe(armado.TOPE_TEXTO);
+    expect(TOPE_JSON_POR_CLAVE).toBe(armado.TOPE_JSON_POR_CLAVE);
+  });
+});
+
+describe('lo versionado hoy se puede sembrar como versión 1', () => {
+  it.each(['casa-bermejo', 'walisuma', 'shady-curi', 'ceami-demo'])('%s: sus claves permitidas pasan', (t) => {
+    const datos = JSON.parse(leer(`admin/scripts/datos/${t}/config-base.json`)) as Record<string, unknown>;
+    const claves = Object.fromEntries(Object.entries(datos).filter(([c]) => CLAVES_EN_VIVO.has(c)));
+    expect(Object.keys(claves).length).toBeGreaterThan(0);
+    expect(motivoDeRechazo(claves)).toBe('');
+  });
+});
+
+describe('apagado no lee nada', () => {
+  it('sin `activo === true` no toca la base y no agrega nada', async () => {
+    const db = { doc: () => { throw new Error('no debía leer'); } } as never;
+    for (const cfg of [undefined, null, {}, 'x', { activo: false, vigente: 1 }, { activo: 'true', vigente: 1 }, { activo: 1, vigente: 1 }]) {
+      expect(await datosDelAsistenteParaElFlujo(db, 't', { datosAsistente: cfg }, '59170000001'), JSON.stringify(cfg)).toEqual({});
+    }
+    for (const vigente of [undefined, 0, -1, 1.5, '1', '../x']) {
+      expect(await datosDelAsistenteParaElFlujo(db, 't', { datosAsistente: { activo: true, vigente } }, null), String(vigente)).toEqual({});
+    }
+  });
+});

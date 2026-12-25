@@ -89,7 +89,7 @@ export function titularidadDe(ruta: Record<string, unknown> | null | undefined):
  * escriba sea uno cuyo costo ya se midió, no un nombre suelto. Agregar uno es
  * agregar su fila de costo en `Analisis/39` primero.
  */
-export const MODELOS = ['gemini-3.5-flash-lite', 'claude-haiku-4-5', 'claude-sonnet-5'] as const;
+export const MODELOS = ['gemini-3.5-flash-lite', 'claude-haiku-4-5', 'claude-haiku-5-5', 'claude-sonnet-5'] as const;
 export type Modelo = (typeof MODELOS)[number];
 
 export const esModelo = (v: unknown): v is Modelo =>

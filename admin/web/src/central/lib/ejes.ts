@@ -256,6 +256,7 @@ export const facturaMetaAlComercio = (numeros: readonly { titularidad?: unknown 
 export const ETIQUETA_MODELO: Record<Modelo, string> = {
   'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite',
   'claude-haiku-4-5': 'Claude Haiku 4.5',
+  'claude-haiku-5-5': 'Claude Haiku 5.5',
   'claude-sonnet-5': 'Claude Sonnet 5',
 };
 
