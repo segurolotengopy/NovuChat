@@ -68,8 +68,12 @@ La rearquitectura se cerró el 08/12/2026: lo que sigue es mantener la zona.
   de prompt en `Flujos/prompts/modulos/<m>.md`.
 - **Declara `mensajes` siempre**: cuántos mensajes por conversación agrega o
   quita su módulo (en la rearquitectura, 0), y qué prueba lo demuestra.
-- **Un tenant nunca posee código.** Lo que un cliente pide y no existe nace en
-  este módulo con bandera, encendido en quien lo pidió y apagado en los demás;
+- **Código propio de un cliente (regla del 29/11/2026 por la noche).** Se
+  reutiliza al máximo; un cliente puede tener código propio solo cuando lo
+  requiere, con su tope y su motivo en `docs/arquitectura/codigo-propio.json`
+  y en su `PROPIO.md`, y lo general sube a core o a un módulo común.
+  Lo que un cliente pide y sirve a más de uno nace en este módulo con
+  bandera, encendido en quien lo pidió y apagado en los demás;
   nunca un texto ni un nombre de cliente en el módulo.
 - Todo límite se lee del plan (`cuenta/estado.limites`), no se escribe en el
   código; la prueba se escribe negando.
@@ -98,8 +102,12 @@ La rearquitectura se cerró el 08/12/2026: lo que sigue es mantener la zona.
   ensamblados idénticos (`ensamblar-flujo.mjs verificar`) y suites de los
   flujos sin quitar un caso; todas las suites en verde (un movimiento de
   archivos no toca su contenido); cero mensajes declarados.
-- **Andres autoriza; usted opera:** nada en GitHub, nube, n8n ni Meta sin su
-  «sí» por acción. Nunca le pasa comandos.
+- **Andres autoriza; usted opera:** subir su rama y abrir el PR tienen
+  autorización general de Andres (el gancho de acciones sensibles puede pedir
+  confirmación igual).
+  Fusionar, publicar, desplegar, la nube, n8n y Meta van con su
+  «sí» por acción; la sesión dueña pide cada botón. Nunca le pasa
+  comandos.
 - **Producción:** el tag, el lanzamiento y la marcha atrás de producción los
   ejecuta solo la sesión principal con el botón de Andres; usted nunca, ni
   aunque se le transmita el «sí»: los prepara y los devuelve.

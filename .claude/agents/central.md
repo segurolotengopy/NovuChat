@@ -79,9 +79,12 @@ La rearquitectura se cerró el 08/12/2026: lo que sigue es mantener la zona.
   negativa; secretos solo en Secret Manager.
 - Regla de integración dura (§8.2): `fronteras.test.ts` y `registro.test.ts`
   en verde (desde F2); todas las suites en verde; cero mensajes declarados.
-- **Andres autoriza; usted opera:** nada en GitHub (`git push`, PR), en la
-  nube, en n8n ni en Meta sin su «sí» por acción, que pide el gancho de
-  acciones sensibles. Nunca le pasa comandos para que los corra.
+- **Andres autoriza; usted opera:** subir su rama y abrir el PR tienen
+  autorización general de Andres (el gancho de acciones sensibles puede pedir
+  confirmación igual).
+  Fusionar, publicar, desplegar, la nube, n8n y Meta van con su
+  «sí» por acción; la sesión dueña pide cada botón. Nunca le pasa
+  comandos.
 - **Producción:** el tag, el lanzamiento y la marcha atrás de producción los
   ejecuta solo la sesión principal con el botón de Andres; usted nunca, ni
   aunque se le transmita el «sí»: los prepara y los devuelve.

@@ -272,7 +272,10 @@ código.
 - **Andres autoriza; Claude opera** (pedido una y otra vez; 15/09/2026). Todo
   paso de un procedimiento —despliegues, etiquetas, scripts con `--aplicar`,
   IAM, rotación de secretos, n8n, variables de GitHub— lo ejecuta Claude después
-  del OK de Andres por botón (`AskUserQuestion`). Nunca se le pasan comandos para que los corra, ni
+  del OK de Andres por botón (`AskUserQuestion`). **Subir ramas y abrir PR
+  tienen autorización general (25/09/2026)**; fusionar, etiquetar, publicar,
+  desplegar, borrar, Meta y todo `--aplicar` siguen con botón, y **cada sesión
+  pide los suyos** (27/11/2026). Nunca se le pasan comandos para que los corra, ni
   con marcadores para reemplazar. Si una salvaguarda impide un paso (no leer el
   valor de un secreto), se automatiza en un script revisado del repositorio que
   lo hace sin mostrar el valor (`scripts/rotar-ingesta.sh`), y lo corre Claude
@@ -356,7 +359,7 @@ código.
 
 El modelo de cada agente está fijado en el campo `model` de su archivo en `.claude/agents/` (esa es la fuente de verdad): lo decide quién verifica la salida del agente. **Sonnet** cuando después pasan pruebas o un revisor en Opus (ejecutar lo ya planificado); **Opus** cuando la salida es el veredicto, la cifra o el acta y nadie la vuelve a mirar (planificar, revisar, seguridad, actas).
 
-1. Delegar cuesta: cada subagente vuelve a leer el contexto y su informe hay que releerlo. Use `planificador` cuando el cambio exija decisiones de diseño (regla de negocio, datos persistidos, integración, límite entre módulos), e `implementador` o el agente de dominio de la zona (`central`, `core-flujos`, `core-functions`, `modulo`, `consola`, `plataforma-consola`, `metodo`) para piezas grandes e independientes de un plan ya hecho. Los cambios mecánicos o cortos se hacen directamente. Todo cambio pasa, antes del PR, por `revisor-codigo` (un agente que no escribió el cambio), y por `seguridad` cuando toca workflows, scripts, autenticación, reglas de acceso, IAM, dependencias, infraestructura o políticas de seguridad. `planificador`, `implementador` y `revisor-codigo` son los globales de `~/.claude/agents/`.
+1. Delegar cuesta: cada subagente vuelve a leer el contexto y su informe hay que releerlo. Use `planificador` cuando el cambio exija decisiones de diseño (regla de negocio, datos persistidos, integración, límite entre módulos), e `implementador` o el agente de dominio de la zona (`central`, `core-flujos`, `core-functions`, `modulo`, `consola`, `plataforma-consola`, `metodo`) para piezas grandes e independientes de un plan ya hecho. Los cambios mecánicos o cortos se hacen directamente. Todo cambio pasa, antes del PR, por `revisor-codigo` (un agente que no escribió el cambio), y por `seguridad` cuando toca workflows, scripts, autenticación, reglas de acceso, IAM, dependencias, infraestructura o políticas de seguridad. `planificador`, `implementador` y `revisor-codigo` son los globales de `~/.claude/agents/`; si no están instalados los agentes globales, revisa un agente general que no escribió el cambio.
 2. Búsquedas amplias en el código: delegar en el agente integrado `Explore` (modelo económico) en vez de leer muchos archivos en la sesión principal. Al lanzar subagentes de exploración o de lectura masiva, usar `model: haiku`.
 3. Planificar con Opus en una sesión corta y separada y ejecutar con Sonnet en otra, que es el modelo por defecto. Para abrir la de Opus sin cambiar ese valor por defecto, usar `claude --model opus` o la tecla `s` del selector de `/model`: `/model opus` a secas lo guardaría. No alternar de modelo dentro de una misma sesión larga (cada modelo tiene su propia caché de prompts). No dejar a Opus iterando sobre errores de compilación o de pruebas.
 4. Al delegar, pasar rutas, el plan y el criterio de terminado; no pegar contenido extenso. Cada subagente vuelve a cargar este archivo y lee lo demás por ruta.

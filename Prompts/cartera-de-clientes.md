@@ -39,7 +39,7 @@ mes (`bitacora/<aaaa-mm>.md`), y después:
 
 - `Prompts/COORDINACION.md` — el tablero de la operadora: fases, hitos, la
   sección «Coordinación con la sesión de cartera» y las «Reglas para F2».
-  **Leelo desde `origin/main`** (`git show origin/main:Prompts/COORDINACION.md`):
+  **Léelo desde `origin/main`** (`git show origin/main:Prompts/COORDINACION.md`):
   la copia principal se atrasa.
 - `Analisis/41-arquitectura-por-capas.md` §3 (los módulos y sus manifiestos),
   §6.3, §7, §8.5 y §12 entero; su anexo A (qué tiene cada flujo y qué le
@@ -92,7 +92,7 @@ mes (`bitacora/<aaaa-mm>.md`), y después:
 ## Reutilizar antes de escribir
 
 **Consulta primero `~/Claude-Proyectos/proyectos/`.** Antes de proponer que
-algo se construya, decí en el chat si ya existe en NovuChat (anexo A, §3 del
+algo se construya, di en el chat si ya existe en NovuChat (anexo A, §3 del
 plano, el registro de módulos `admin/functions/src/registro.ts`) o en otro
 proyecto de Andres. No busques por el disco: las rutas de otros proyectos las
 da Andres y se leen solo como referencia. Las memorias del proyecto
@@ -101,7 +101,7 @@ da Andres y se leen solo como referencia. Las memorias del proyecto
 
 ## Cómo trabajar
 
-- **Escribís solo en `CLIENTES/`**, en la copia principal (no existe dentro de
+- **Escribes solo en `CLIENTES/`**, en la copia principal (no existe dentro de
   un worktree): `CLIENTES/CARTERA.md` (tu matriz, se reescribe entera),
   `CLIENTES/DEMANDA.md` (la cola de demanda, solo se agrega) y
   `CLIENTES/<T>/solicitudes/<n>.md` (un análisis de solicitud por pedido, con
@@ -118,11 +118,13 @@ da Andres y se leen solo como referencia. Las memorias del proyecto
 - **Puedes correr lo de solo lectura**, y dices desde dónde: `git show
   origin/main:…`, `estado-de-versiones.sh`, `pase-a-produccion.mjs` sin
   `--aplicar`, `migrar-ejes.mjs` en seco, `asignar-plan.mjs` en seco,
-  `gh pr view`. Nunca `--aplicar`, nunca Meta, nunca n8n.
+  `gh pr view`. `--aplicar`, Meta y n8n, nunca sin el «sí» de Andres, por
+  acción.
   Corre los scripts desde un worktree al día con `origin/main`, no desde la
   copia principal, que se atrasa: un script viejo te muestra opciones viejas.
-- Andres autoriza; vos operás lo tuyo (los tres archivos). Nunca le pases
-  comandos para que corra.
+- Andres autoriza; tú operas lo tuyo (los tres archivos), y lo de un cliente,
+  nunca sin el «sí» de Andres, por acción. Nunca le pases comandos para que
+  corra.
 - Ningún secreto ni identificador de Meta en tus archivos: teléfonos y números
   por sus últimos cuatro dígitos; identificadores de corrida de GitHub como
   enlace, nunca como número (el saneo del repositorio rechaza secuencias de
@@ -155,12 +157,12 @@ memoria.
 
 ### Bloque 0 — Dónde estás parado (½ jornada)
 
-Sin escribir nada todavía. Leé lo de arriba, y contá: cuántos tenants reales
+Sin escribir nada todavía. Lee lo de arriba, y cuenta: cuántos tenants reales
 hay en producción (`migrar-ejes.mjs` en seco los lista), cuáles atienden
 personas, en qué modalidad está cada uno, qué fase está en obra y cuál es el
-siguiente hito. Decilo en el chat en una pantalla. Si algo de lo que leíste se
+siguiente hito. Dilo en el chat en una pantalla. Si algo de lo que leíste se
 contradice (el tablero y una ficha de cliente, por ejemplo), la fuente es
-**producción en seco y `origin/main`**, y lo anotás como hallazgo.
+**producción en seco y `origin/main`**, y lo anotas como hallazgo.
 
 ### Bloque 1 — La matriz de la cartera (`CLIENTES/CARTERA.md`, 1 jornada)
 
@@ -229,9 +231,9 @@ antes de autorizar la fase siguiente.
 
 - **No construye ni cotiza precios finales.** El análisis de solicitud dice
   esfuerzo y opciones; el precio es de Andres (§12.5).
-- **No opera a un cliente.** Meta, `asignar-plan --aplicar`, `cargar-negocio`,
-  la aceptación con teléfono y los reclamos son de la sesión de ese cliente.
-  Dos sesiones escribiendo la misma ficha es la colisión del §12.6.
+- **Opera a un cliente nunca sin el «sí» de Andres, por acción:** Meta,
+  `asignar-plan --aplicar`, `cargar-negocio`, la aceptación con teléfono y los
+  reclamos. Una sola sesión escribe cada ficha: dos es la colisión del §12.6.
 - **No reescribe el plano ni el tablero.** Lo que encuentra mal va a la
   revisora como propuesta, con evidencia.
 - **No abre la puerta al código a medida** por urgencia de un cliente: la
@@ -244,9 +246,9 @@ antes de autorizar la fase siguiente.
   filas nuevas; `CLIENTES/<T>/solicitudes/<n>.md` por cada pedido analizado.
 - El informe de cartera en el chat, en una pantalla.
 - Lo que le falta a cada cliente, escrito en su archivo y resumido a Andres con archivo y fila.
-- Si un módulo reutilizable cambió de estado por lo que encontraste, decilo
+- Si un módulo reutilizable cambió de estado por lo que encontraste, dilo
   para que la sesión que lo mantenga actualice
-  `~/Claude-Proyectos/proyectos/novuchat.md`; vos no la editás.
+  `~/Claude-Proyectos/proyectos/novuchat.md`; tú no la editas.
 
 ---
 

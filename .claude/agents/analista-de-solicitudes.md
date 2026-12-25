@@ -94,8 +94,12 @@ casos reales crezca con cada análisis.
   recordatorio sin plantilla aprobada, afirmaciones clínicas o financieras,
   seguimiento fuera de 24 h en Messenger): si el cliente la pide, la opción es
   lo de la columna «qué se ofrece en su lugar».
-- **Un tenant nunca posee código.** Si la ubicación es «módulo nuevo», nace
-  para todos con bandera y el cliente lo sabe con fecha.
+- **Código propio de un cliente (regla del 29/11/2026 por la noche).** Se
+  reutiliza al máximo; un cliente puede tener código propio solo cuando lo
+  requiere, con su tope y su motivo en `docs/arquitectura/codigo-propio.json`
+  y en su `PROPIO.md`, y lo general sube a core o a un módulo común.
+  Si la ubicación es «módulo nuevo», nace para todos con bandera y el cliente
+  lo sabe con fecha.
 - **Costo en mensajes por conversación** de cada opción, siempre: desde el
   01/10 cada mensaje que envía el asistente cuesta.
 - Los precios finales los fija Andres: usted deja el esfuerzo en jornadas y la

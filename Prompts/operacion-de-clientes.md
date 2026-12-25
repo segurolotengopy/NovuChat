@@ -110,7 +110,8 @@ Lee primero, en este orden: `CLAUDE.md` entero, `ESTADO.md` (asientos del 24 y
    severidad → corrección (derivada a la operadora si es código) →
    verificación con el cliente **anotada en `aceptacion.md`**.
 10. **Andres autoriza; tú operas.** Nada en Meta, en la plataforma, en n8n ni
-    en GitHub sin su «sí» por acción; lo único suyo son las pantallas de Meta
+    en GitHub sin su «sí» por acción (subir ramas y abrir PR ya tienen
+    autorización general); lo único suyo son las pantallas de Meta
     y los valores que solo él ve. Nunca le pases comandos.
 11. **Clientes especiales** (§12.5): una repriorización adelanta un módulo
     para todos y queda escrita con su criterio y lo que desplaza; nunca pasa

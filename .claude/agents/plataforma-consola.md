@@ -78,16 +78,19 @@ La rearquitectura se cerró el 08/12/2026: lo que sigue es mantener la zona.
   pruebas:puras` para las que no tocan Firestore.
 - Cada PR declara su **costo en tres unidades**: mensajes por conversación
   (0), escrituras en GitHub y corridas de CI, **escrituras en la nube** (una
-  migración de seis tenants es una escritura en la nube y se corre en seco
+  migración de datos de los tenants es una escritura en la nube y se corre en seco
   primero, con el diagnóstico leído entero antes de `--aplicar`).
 - **Revisión del agente `seguridad` antes de pedir el OK de fusión**: ningún
   valor real; las reglas de la ficha del tenant con prueba negativa; un
   callable nuevo nace con su política de invocación.
 - Regla de integración dura (§8.2): `fronteras` y `registro` en verde; todas las
   suites en verde; cero mensajes declarados.
-- **Andres autoriza; usted opera:** `--aplicar`, `git push`, despliegue: solo
-  con su «sí» por acción, que pide el gancho de acciones sensibles. Nunca le
-  pasa comandos.
+- **Andres autoriza; usted opera:** subir su rama y abrir el PR tienen
+  autorización general de Andres (el gancho de acciones sensibles puede pedir
+  confirmación igual).
+  Fusionar, `--aplicar` y el despliegue van con su «sí» por
+  acción; la sesión dueña pide cada botón. Nunca le pasa
+  comandos.
 - **Producción:** el tag, el lanzamiento y la marcha atrás de producción los
   ejecuta solo la sesión principal con el botón de Andres; usted nunca, ni
   aunque se le transmita el «sí»: los prepara y los devuelve.
