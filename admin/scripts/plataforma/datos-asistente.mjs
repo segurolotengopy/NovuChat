@@ -17,8 +17,10 @@
  * `--aplicar` contra una base real lleva el botón de Andres. Antes de escribir se muestra la diferencia.
  * Opcionales al escribir: `--aprobado-por <texto>` y `--pruebas <texto>`, que quedan en la versión.
  *
- * USA EL VALIDADOR DEL SERVIDOR (`functions/lib`, hay que haber corrido `pnpm functions:build`) y, para los párrafos
- * NUEVOS de `instruccionesExtra`, la revisión de comportamiento por patrones. Una versión inválida no se guarda.
+ * REVISA EL TEXTO NUEVO de las cinco claves al sembrar, guardar borrador, promover y volver; promover un cambio de
+ * `instruccionesExtra` exige `--pruebas`.
+ *
+ * USA EL VALIDADOR DEL SERVIDOR (`functions/lib`, hay que haber corrido `pnpm functions:build`). Una versión inválida no se guarda.
  *
  * SALIDA. 0: hecho o sin diferencias. 1: seco con diferencias. 2: uso, salvaguarda o rechazo (nada escrito). 3: error.
  * COSTO. Seco: la ficha y las versiones (lecturas). `--aplicar`: hasta 3 escrituras (versión, ficha y auditoría).
@@ -112,12 +114,49 @@ export function diferencia(antes = {}, despues = {}) {
   return lineas;
 }
 
-/** Revisión de comportamiento de los párrafos de `instruccionesExtra` que la versión anterior no tenía. */
-function revisarInstrucciones(antes, despues, revision) {
-  const parrafos = (t) => String(t ?? '').split(/\n+/).map((p) => p.trim()).filter(Boolean);
-  const viejos = new Set(parrafos(antes));
-  return parrafos(despues).filter((p) => !viejos.has(p))
-    .map((p) => ({ p, r: revision(p) })).filter(({ r }) => r.nivel !== 'aprobado');
+/** Las claves de texto libre que llegan al asistente. Las cuatro cortas van en una línea, con el tope de la consola. */
+const CORTAS = ['nombreNegocio', 'horarioAtencion', 'direccion', 'datosQueNoTenemos'];
+const REVISADAS = [...CORTAS, 'instruccionesExtra'];
+const TOPES_DE_CONSOLA = { nombreNegocio: 80, direccion: 200 };
+// Las marcas que llena el código no son corchetes escritos por una persona.
+const MARCAS_DEL_CODIGO = /\{(?:NEGOCIO|DIRECCION|HORARIO|ALIAS|MONTO)\}/g;
+
+const textosDe = (v) => (typeof v === 'string' ? [v] : v !== null && typeof v === 'object' ? Object.values(v).flatMap(textosDe) : []);
+const parrafos = (t) => t.split(/\n+/).map((p) => p.trim()).filter(Boolean);
+
+/**
+ * Lo NUEVO de las cinco claves frente a la vigente: la forma (línea, corchetes, tope) y las reglas de comportamiento de
+ * la consola (`verificarPatrones`). Devuelve `{ clave, nivel, detalle, texto }`; un texto limpio no aparece.
+ */
+export function revisarTextos(antes = {}, despues = {}, revision) {
+  const hallazgos = [];
+  for (const clave of REVISADAS) {
+    const corta = CORTAS.includes(clave);
+    const partes = (v) => textosDe(v).flatMap((t) => (corta ? [t] : parrafos(t)));
+    const viejos = new Set(partes(antes[clave]));
+    const nuevos = partes(despues[clave]).filter((t) => !viejos.has(t));
+    for (const texto of nuevos) {
+      if (corta) {
+        const falla = /[\r\n\u2028\u2029]/.test(texto) ? 'salto de línea'
+          : /[[\]]/.test(texto.replace(MARCAS_DEL_CODIGO, '')) ? 'corchetes'
+            : texto.length > (TOPES_DE_CONSOLA[clave] ?? Infinity) ? `supera los ${TOPES_DE_CONSOLA[clave]} caracteres de la consola` : '';
+        if (falla) hallazgos.push({ clave, nivel: 'rechazado', detalle: falla, texto });
+      }
+    }
+    // Cada párrafo nuevo y, si caben en el tope de la revisión, todos juntos: una orden partida en líneas se ve.
+    const juntos = nuevos.join(' ');
+    for (const texto of nuevos.length > 1 && juntos.length <= 1500 ? [...nuevos, juntos] : nuevos) {
+      const r = revision(texto.replace(MARCAS_DEL_CODIGO, ' '));
+      if (r.nivel !== 'limpio') hallazgos.push({ clave, nivel: r.nivel, detalle: r.coincidencias.join(', '), texto });
+    }
+  }
+  return hallazgos;
+}
+
+/** Las versiones que ya fueron la vigente, según la auditoría de este script. */
+async function yaVigentes(ficha) {
+  const docs = (await ficha.collection('auditoria').where('accion', '==', ACCION_AUDITORIA).get()).docs.map((d) => d.data());
+  return new Set(docs.filter((d) => d.operacion !== 'borrador').flatMap((d) => [d.version, d.versionAnterior]));
 }
 
 export async function ejecutar(cfg, { db, FieldValue, validador, revision, log = console.log }) {
@@ -171,6 +210,7 @@ export async function ejecutar(cfg, { db, FieldValue, validador, revision, log =
       log(cfg.accion === 'promover' ? '✗ No hay borrador que promover.' : '✗ No hay versión a la que volver (use --version).');
       return 2;
     }
+    if (cfg.accion === 'volver' && n === vigente) { log(`✗ La versión ${n} ya es la vigente.`); return 2; }
     claves = clavesDe(n);
     destino = { n, nueva: false };
     cambios = { vigente: n, anterior: vigente ?? null, ...(cfg.accion === 'promover' ? { borrador: null } : {}) };
@@ -181,10 +221,19 @@ export async function ejecutar(cfg, { db, FieldValue, validador, revision, log =
     log(`✗ La versión es inválida (${motivo}): no se guarda. El servidor no la entregaría y ${AVISO_INVALIDO}.`);
     return 2;
   }
-  if (destino.nueva && cfg.accion === 'borrador') {
-    const malos = revisarInstrucciones(clavesDe(vigente).instruccionesExtra, claves.instruccionesExtra, revision);
-    for (const { p, r } of malos) log(`  revisión de comportamiento (${r.nivel}: ${r.coincidencias.join(', ')}): «${visible(p)}»`);
-    if (malos.some(({ r }) => r.nivel === 'rechazado')) { log('✗ `instruccionesExtra` no pasa la revisión de comportamiento: no se guarda.'); return 2; }
+  const antes = clavesDe(vigente) ?? {};
+  // Volver a lo que ya estuvo vigente es la salida de emergencia: avisa y no frena.
+  const emergencia = cfg.accion === 'volver' && (await yaVigentes(ficha)).has(destino.n);
+  const hallazgos = revisarTextos(antes, claves, revision);
+  for (const h of hallazgos) log(`  revisión (${h.clave}, ${h.nivel}: ${h.detalle}): «${visible(h.texto)}»`);
+  if (hallazgos.some((h) => h.nivel === 'rechazado')) {
+    if (!emergencia) { log('✗ El texto no pasa la revisión: no se guarda ni se publica.'); return 2; }
+    log('  ⚠ Esa versión ya estuvo vigente: se avisa y se permite volver.');
+  }
+  // Precios, cobro, pagos o identidad no se distinguen sin listas de frases: CUALQUIER cambio del guion pide la batería.
+  if (cfg.accion === 'promover' && antes.instruccionesExtra !== claves.instruccionesExtra && !String(cfg.pruebas ?? '').trim()) {
+    log('✗ Cambia `instruccionesExtra`: promover exige --pruebas con la referencia de la batería.');
+    return 2;
   }
 
   const lineas = diferencia(clavesDe(vigente), claves);
@@ -207,7 +256,7 @@ export async function ejecutar(cfg, { db, FieldValue, validador, revision, log =
       .map(([k, v]) => [`datosAsistente.${k}`, v === null ? FieldValue.delete() : v])));
     tx.create(ficha.collection('auditoria').doc(), {
       accion: ACCION_AUDITORIA, operacion: cfg.accion, version: destino.n, versionAnterior: vigente ?? null,
-      origen: 'script', script: 'datos-asistente.mjs', entorno: cfg.entorno, fecha: FieldValue.serverTimestamp(),
+      origen: 'script', script: 'datos-asistente.mjs', entorno: cfg.entorno, pruebas: cfg.pruebas ?? null, fecha: FieldValue.serverTimestamp(),
     });
   });
   log(`\n✓ Escrito: ${Object.entries(cambios).map(([k, v]) => `${k} = ${v ?? '(quitado)'}`).join(', ')}. No se cambió el encendido.`);
