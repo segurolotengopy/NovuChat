@@ -59,7 +59,7 @@ const TERCERA = '59100000033';
 const REC = '59100000001'; // recepción: el destino del botón y del aviso (en esta prueba es también quien escribe en el caso «recepción»)
 // La forma canónica de la URL la arma la pieza común del módulo `campanas` (el id solo si son de 8 a 20 dígitos).
 const ID_PEDIDO = "$('Puerta del turno').first().json.ruta === 'sigue' ? $('Interpretar entrada').first().json.pedirFicha : ''";
-const URL_FICHA = `=REEMPLAZAR_URL_INTERNA_DEL_RELE/v1/envio/anuncios/{{ (/^\\d{8,20}$/.test(String((${ID_PEDIDO}) || '')) ? String((${ID_PEDIDO}) || '') : '') }}`;
+const URL_FICHA = `=REEMPLAZAR_URL_INTERNA_DEL_RELE/v1/envio/anuncios/{{ (/^\\d{8,20}$/.test(String((${ID_PEDIDO}) || '')) ? String((${ID_PEDIDO})) : '') }}`;
 const ID_PLANILLA = 'PLANILLA_DE_PRUEBA_' + 'x'.repeat(26);
 const SUSPENDIDO = 'En este momento no podemos atenderte por este medio. Gracias por escribirnos.';
 const AHORA = Date.UTC(2026, 9, 5, 14, 0, 0);
