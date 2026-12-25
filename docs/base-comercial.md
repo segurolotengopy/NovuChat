@@ -41,10 +41,17 @@ utilidad de «Retomar» cuesta lo mismo (0,0113 por envío).
   de mensajes, no de largo.
 - **Con Meta incluido, optimizar tokens ya casi no rinde** (cachear el prefijo
   ahorra 0,07 Bs sobre 1,5 por conversación) **y el modelo puede elegirse por
-  calidad** (Haiku con caché sube el costo total un 7 %). **En BYOC no:** la IA
-  es casi todo nuestro costo; con Haiku el margen de los planes baja de 72-77 % a
-  67-70 % (`Analisis/49`, `50`). Cada flujo declara su costo de IA por
-  conversación, y el modelo lo elige NovuChat por contrato.
+  calidad** (Haiku 4.5 con caché subía el costo total un 7 %). **En BYOC no:** la
+  IA es casi todo nuestro costo. Con **Claude Haiku 5.5** (`claude-haiku-5-5`) la
+  conversación de 14 mensajes cuesta **0,0028 USD**, contra 0,0108 de Gemini 3.5
+  Flash-Lite y 0,0272 de Haiku 4.5 (`Analisis/39` §2): con esa cifra, elegirlo ya
+  no baja el margen. El 67-70 % de `Analisis/49` y `50` es el margen con Haiku 4.5.
+  **La cifra de Haiku 5.5 es estimada, no medida:** usa los mismos tokens que las
+  otras filas, y la documentación de Anthropic (leída el 25/12/2026) dice que su
+  tokenizador cuenta cerca de un 30 % más que el de Haiku 4.5 y que el
+  razonamiento viene encendido y se cobra como salida; falta medirla con
+  conversaciones reales. Cada flujo declara su costo de IA por conversación, y el
+  modelo lo elige NovuChat por contrato.
 
 **Respuesta coherente del asistente (Q'Taco, 12/11/2026; decidida por Andres el
 08/11 y rediseñada por intención el 12/11).** Pieza común
@@ -133,7 +140,10 @@ Firestore por turno (el documento `config/respuestaLibre`, del PR del servidor).
 - **Modalidad preferida: BYOC, el comercio paga a Meta** (decisión de Andres,
   07/10/2026; `Analisis/50`). **Planes: USD 25 / 50 / 90 por 200 / 500 / 1.000
   conversaciones.** Instalación USD 65 estándar, a medida desde 125 (Andres, 09/10). Margen a uso
-  pleno 72 % a 77 % con Gemini Flash-Lite (67 % a 70 % con Haiku 4.5).
+  pleno 72 % a 77 % con Gemini Flash-Lite (67 % a 70 % con Haiku 4.5, como
+  referencia). Con Haiku 5.5, que cuesta menos por conversación que Flash-Lite
+  (`Analisis/39` §2), no baja de ahí; su margen por plan está sin calcular en
+  `Analisis/50`.
 - **Opción excepcional, con la mensajería de Meta incluida:** los mismos precios
   por **100 / 220 / 500** conversaciones, y la bolsa de **30 conversaciones por
   USD 10** (`Analisis/21`, `23`). Para el comercio que no tiene ni quiere una
@@ -212,8 +222,8 @@ Firestore por turno (el documento `config/respuestaLibre`, del PR del servidor).
   con la cola de clientes esos cupos se agotan; el portafolio del comercio no
   consume ninguno. Tres reglas que van con la modalidad:
   - **El tope se fija contra el modelo que corre.** Los 2.000 salen de Gemini
-    (equilibrio 3.873). Con Haiku 4.5 el equilibrio cae a 1.542 y con Sonnet 5
-    a 771: **cambiar de modelo en un comercio BYOC sin rehacer la cuenta lo pone
+    (equilibrio 3.873). Con Haiku 5.5 el equilibrio sube a 15.222; con Haiku 4.5
+    cae a 1.542 y con Sonnet 5 a 771: **cambiar de modelo en un comercio BYOC sin rehacer la cuenta lo pone
     a perder plata.** El contrato dice que el modelo lo elige NovuChat.
   - **La factura de Meta del comercio no son «centavos»:** va de 21 a 112 USD al
     mes con 800 conversaciones, según cuánto de su tráfico nazca de un anuncio.
