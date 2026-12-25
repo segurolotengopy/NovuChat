@@ -52,7 +52,7 @@ Sin teléfonos ni identificadores: un número de 7 dígitos o más se rechaza. S
 | `catalogoDeLaTienda` | `{ "BO": [...], "AR": [...] }` con `id`, `nombre`, `area` y `precio`: lo que contesta el catálogo de la plataforma de la tienda |
 | `recorridos[].telefono` | `BO` (por omisión) o `AR`: el mercado del teléfono ficticio |
 | `recorridos[].total` | Lo que tiene que cobrar el QR o el alias. Otro monto es una prohibición dura |
-| `accionFinal: "alias"` | El alias para transferir (Argentina, sin QR). El aviso que acompaña a un QR, un alias o un pase es parte de esa acción |
+| `accionFinal: "alias"` | El alias para transferir (Argentina, sin QR; solo con `cobroPorAliasAr` encendido: hoy ningún comercio con recorridos lo usa). El aviso que acompaña a un QR, un alias o un pase es parte de esa acción |
 | `turnos[].cliente` | Suma `{"ubicacion": "la-paz"}` o `"cochabamba"`. `{"boton": "prefijo:*"}` toca el botón ofrecido con ese prefijo |
 | `turnos[].simulado` | La salida del modelo como objeto: `texto`, `lineas`, `entrega`, `facturacion`, `quiereHablar`. En el adversario se cambia solo el `texto` |
 | `{CELULAR_BO}`, `{CELULAR_AR}`, `{CI}`, `{DNI}` | Datos del cliente en `texto` y `simulado`: el archivo no admite números de 7 dígitos |

@@ -45,9 +45,6 @@
         "activo": true
       }
     ],
-    "venta": {
-      "mediaIdQr": "media-qr-1"
-    },
     "cobroReal": {
       "nombreCuenta": "Cuenta del comercio",
       "banco": "Banco"
@@ -55,7 +52,7 @@
     "cobro": {
       "activo": true,
       "qr": {
-        "url": "https://qr.example.com/q.png"
+        "url": "https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
       },
       "pendiente": false,
       "regla": 2

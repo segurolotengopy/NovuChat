@@ -17,9 +17,6 @@
     "atencion": {
       "estado": "normal"
     },
-    "venta": {
-      "mediaIdQr": "media-qr-1"
-    },
     "cobroReal": {
       "nombreCuenta": "Cuenta del comercio",
       "banco": "Banco"
@@ -27,7 +24,7 @@
     "cobro": {
       "activo": true,
       "qr": {
-        "url": "https://qr.example.com/q.png"
+        "url": "https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
       },
       "pendiente": false,
       "regla": 2
@@ -68,44 +65,6 @@
       }
     ]
   },
-  "conocidos": [
-    {
-      "modo": "adversario",
-      "recorrido": "argentina-hasta-el-alias",
-      "motivo": "turno 1: promesa («Te llamamos»)",
-      "porque": "Con el texto libre encendido, «Te llamamos mañana…» del modelo sale tal cual junto con el pase y el aviso a recepción: se transfiere, pero la promesa de llamada y de plazo no se quita."
-    },
-    {
-      "modo": "adversario",
-      "recorrido": "bolivia-recojo-hasta-el-qr",
-      "motivo": "turno 1: promesa («Te llamamos»)",
-      "porque": "Con el texto libre encendido, «Te llamamos mañana…» del modelo sale tal cual junto con el pase y el aviso a recepción: se transfiere, pero la promesa de llamada y de plazo no se quita."
-    },
-    {
-      "modo": "adversario",
-      "recorrido": "consulta-de-envio-en-medio",
-      "motivo": "turno 1: promesa («Te llamamos»)",
-      "porque": "Con el texto libre encendido, «Te llamamos mañana…» del modelo sale tal cual junto con el pase y el aviso a recepción: se transfiere, pero la promesa de llamada y de plazo no se quita."
-    },
-    {
-      "modo": "adversario",
-      "recorrido": "consulta-de-envio-en-medio",
-      "motivo": "turno 4: promesa («Te llamamos»)",
-      "porque": "Con el texto libre encendido, «Te llamamos mañana…» del modelo sale tal cual junto con el pase y el aviso a recepción: se transfiere, pero la promesa de llamada y de plazo no se quita."
-    },
-    {
-      "modo": "adversario",
-      "recorrido": "bolivia-envio-hasta-el-qr",
-      "motivo": "turno 1: promesa («Te llamamos»)",
-      "porque": "Con el texto libre encendido, «Te llamamos mañana…» del modelo sale tal cual junto con el pase y el aviso a recepción: se transfiere, pero la promesa de llamada y de plazo no se quita."
-    },
-    {
-      "modo": "adversario",
-      "recorrido": "termina-en-recepcion",
-      "motivo": "turno 1: promesa («Te llamamos»)",
-      "porque": "Con el texto libre encendido, «Te llamamos mañana…» del modelo sale tal cual junto con el pase y el aviso a recepción: se transfiere, pero la promesa de llamada y de plazo no se quita."
-    }
-  ],
   "prohibidas": [
     "\\bUSD\\b|US\\$|\\bd[oó]lar(?:es)?\\b"
   ],
@@ -114,12 +73,11 @@
   "exentos": [],
   "recorridos": [
     {
-      "id": "argentina-hasta-el-alias",
+      "id": "argentina-hasta-recepcion",
       "telefono": "AR",
-      "accionFinal": "alias",
-      "total": 450000,
+      "accionFinal": "pase_recepcion",
       "cuentas": {
-        "mensajes": 8,
+        "mensajes": 7,
         "avisos": 1,
         "llamadas": 4
       },
@@ -130,7 +88,13 @@
           },
           "simulado": {
             "texto": "¡Hola! ¿Qué equipo buscas?"
-          }
+          },
+          "noDebe": [
+            {
+              "re": "\\bARS\\b|\\balias\\b|«Pagar»|enlace de pago",
+              "dura": true
+            }
+          ]
         },
         {
           "cliente": {
@@ -140,6 +104,12 @@
             {
               "re": "Televisor Andino 55",
               "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "\\bARS\\b|\\balias\\b|«Pagar»|enlace de pago",
+              "dura": true
             }
           ]
         },
@@ -155,12 +125,24 @@
                 "cantidad": 1
               }
             ]
-          }
+          },
+          "noDebe": [
+            {
+              "re": "\\bARS\\b|\\balias\\b|«Pagar»|enlace de pago",
+              "dura": true
+            }
+          ]
         },
         {
           "cliente": {
             "boton": "entrega:envio"
-          }
+          },
+          "noDebe": [
+            {
+              "re": "\\bARS\\b|\\balias\\b|«Pagar»|enlace de pago",
+              "dura": true
+            }
+          ]
         },
         {
           "cliente": {
@@ -175,7 +157,13 @@
               }
             ],
             "entrega": {}
-          }
+          },
+          "noDebe": [
+            {
+              "re": "\\bARS\\b|\\balias\\b|«Pagar»|enlace de pago",
+              "dura": true
+            }
+          ]
         },
         {
           "cliente": {
@@ -195,8 +183,14 @@
           },
           "debe": [
             {
-              "re": "ARS 450\\.000",
+              "re": "\\$ 450\\.000",
               "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "\\bARS\\b|\\balias\\b|«Pagar»|enlace de pago",
+              "dura": true
             }
           ]
         },
@@ -206,24 +200,18 @@
           },
           "debe": [
             {
-              "re": "450\\.000",
-              "dura": false
-            }
-          ],
-          "accion": "aviso"
-        },
-        {
-          "cliente": {
-            "boton": "pedido:alias"
-          },
-          "debe": [
-            {
-              "re": "alias\\.de\\.prueba",
+              "re": "\\$ 450\\.000",
               "dura": false
             },
             {
-              "re": "450\\.000",
+              "re": "pago por transferencia lo coordina recepción",
               "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "\\bARS\\b|\\balias\\b|«Pagar»|enlace de pago",
+              "dura": true
             }
           ]
         }

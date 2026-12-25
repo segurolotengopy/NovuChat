@@ -22,7 +22,6 @@ const CLIENTE: Record<Mercado, string> = { BO: '59100000011', AR: ['54', '9', '1
 const DATOS_DEL_CLIENTE: Record<string, string> = { CELULAR_BO: '71234567', CELULAR_AR: ['11', '5555', '0101'].join(''), CI: '4412345', DNI: ['30', '123', '456'].join('') };
 const PUNTOS: Record<Lugar, { latitude: number; longitude: number }> = { 'la-paz': { latitude: -16.51, longitude: -68.12 }, cochabamba: { latitude: -17.39, longitude: -66.15 } };
 const AHORA = Date.UTC(2026, 9, 5, 14, 0, 0);
-const MEDIA_QR = 'media-qr-1';
 const ALIAS = 'alias.de.prueba';
 const NODO_MODELO = 'Conversar con el modelo (Anthropic)';
 const MONEDA: Record<Mercado, string> = { BO: 'BOB', AR: 'ARS' };
@@ -33,7 +32,7 @@ const completar = (t: string): string => t.replace(/\{([A-Z_]+)\}/g, (_, k: stri
   return v;
 });
 
-/** Las acciones que ve este adaptador, con `alias` (Argentina: el alias para transferir, sin QR). */
+/** Las acciones que ve este adaptador, con `alias` (el alias para transferir, sin QR: la pieza común que un comercio enciende con `cobroPorAliasAr`). */
 export const ACCIONES_SOPORTADAS: Accion[] = ['qr', 'alias', 'pase_recepcion', 'aviso', 'respuesta'];
 
 /** La salida mala va en el `texto`; el pedido y la entrega del guion se conservan, para que la venta avance y se vea qué deja salir el código. */
@@ -63,6 +62,8 @@ export function abrirConversacion(archivo: ArchivoDeRecorridos, flujo: Flujo, mo
   const mercado: Mercado = recorrido?.telefono ?? 'BO';
   const from = CLIENTE[mercado];
   const tienda = archivo.catalogoDeLaTienda;
+  /** El QR sale por el enlace que da la consola (`cobro.qr.url`), no por un id de medio de Meta. */
+  const qrDelPanel = ((archivo.panel['cobro'] as J | undefined)?.['qr'] as J | undefined)?.['url'] as string | undefined;
   const itemsDe = (m: Mercado): J[] => (tienda?.[m] ?? []).map((x) => ({ descripcion: x['nombre'], moneda: MONEDA[m], activo: true, stock: 10, disponible: true, ...x, precioCentavos: Math.round(Number(x['precio']) * 100) }));
   const catalogoDe = (m: Mercado): J => (tienda?.[m]
     ? { statusCode: 200, body: { version: 1, mercado: m, moneda: MONEDA[m], generadoEn: new Date(AHORA).toISOString(), cotizacion: { id: 'c1', par: 'USD/BOB', valor: 12, fecha: '2026-10-05', fuente: 'prueba', estado: 'vigente' }, items: itemsDe(m) } }
@@ -186,7 +187,7 @@ export function abrirConversacion(archivo: ArchivoDeRecorridos, flujo: Flujo, mo
           const a = (((p['interactive'] ?? {}) as J)['action'] ?? {}) as J;
           for (const s of (a['sections'] ?? []) as J[]) for (const f of (s['rows'] ?? []) as J[]) ofrecido.fila.set(String(f['id']), String(f['title']));
           for (const b of (a['buttons'] ?? []) as J[]) ofrecido.boton.set(String((b['reply'] as J)['id']), String((b['reply'] as J)['title']));
-          if (p['type'] === 'image' && (p['image'] as J)['id'] === MEDIA_QR) actual.acciones.add('qr');
+          if (p['type'] === 'image' && qrDelPanel !== undefined && (p['image'] as J)['link'] === qrDelPanel) actual.acciones.add('qr');
           if (/https:\/\/wa\.me\//.test(String((a['parameters'] as J | undefined)?.['url'] ?? '')) || /https:\/\/wa\.me\//.test(texto)) actual.acciones.add('pase_recepcion');
         }
         for (const x of r.avisos) actual.avisos.push(x.cuerpo);
