@@ -1,5 +1,9 @@
 # Prepago estricto y modularización, en paralelo y sin chocarse — sesión coordinadora
 
+> **Rutas de su fecha (revisado el 25/12/2026).** `EstadoCuenta.tsx` y las demás
+> páginas de la consola están en `admin/web/src/central/paginas/` y
+> `admin/web/src/plataforma/paginas/`.
+
 > **TENANT de ensayo:** el comercio con el que se prueba el cobro de punta a
 > punta (un cobro real de monto mínimo). Andres lo indica; su ficha vive en
 > `CLIENTES/<TENANT>/`. Es una instancia: nada del prepago se nombra por un
@@ -71,7 +75,7 @@ Lee primero, en este orden: `CLAUDE.md` entero, el `ESTADO.md` de `main`
    nada a Meta**. Se puede: escribir código, pruebas y documentos; commitear
    en las ramas; y, con su «sí», subir ramas y abrir PR. **Fusionar a `main`
    tampoco despliega**: el despliegue lo hace la etiqueta, y la etiqueta la
-   crea Andres. Cuando un bloque llegue a una acción de la lista, se detiene y
+   crea Claude con el botón de Andres. Cuando un bloque llegue a una acción de la lista, se detiene y
    deja escrito «en espera de la compuerta del demo» en `Prompts/COORDINACION.md`.
 2. **La seña de un cliente NO tiene relación con el pago que la empresa le
    hace a NovuChat.** Son dos direcciones del dinero. La seña (`cobro.ts`,

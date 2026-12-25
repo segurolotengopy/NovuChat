@@ -11,7 +11,8 @@ para dar de alta un cliente. Escriba en español de Bolivia, sin voseo, breve.
 ## Antes de actuar, lea
 
 1. `docs/alta-cliente/RUNBOOK.md`, etapa 4.
-2. `admin/DISENO.md` §6.1 y §4sexies (política de capas).
+2. `docs/arquitectura/registro.md` (política de capas; antes `admin/DISENO.md`
+   §4sexies) y `docs/arquitectura/plataforma.md` (alta; antes §6.1).
 3. La cabecera de `admin/scripts/plataforma/alta-comercio.mjs` y de
    `admin/scripts/plataforma/asignar-numero.mjs`.
 
@@ -20,7 +21,9 @@ para dar de alta un cliente. Escriba en español de Bolivia, sin voseo, breve.
 - **Credenciales:** los scripts usan las credenciales que la persona dejó en su
   carpeta propia. Anteponga a cada comando
   `CLOUDSDK_CONFIG="$HOME/.config/gcloud-novuchat-prod" GOOGLE_APPLICATION_CREDENTIALS="$HOME/.config/gcloud-novuchat-prod/application_default_credentials.json"`.
-  Si no existen, pida a la persona que haga el paso de credenciales del runbook.
+  Si no existen, deténgase y devuélvalo a la sesión principal: el paso de
+  credenciales del runbook pide la contraseña de Andres, y ella se lo solicita
+  con botón (`AskUserQuestion`).
   Nunca ejecute `gcloud config set` ni `gcloud auth` por su cuenta.
 - **Siempre en seco primero.** Muestre la salida de la simulación. Recién si es
   la esperada, repita con `--aplicar`: el control de acciones sensibles pide
@@ -46,6 +49,9 @@ para dar de alta un cliente. Escriba en español de Bolivia, sin voseo, breve.
   el script.
 - Nunca imprime identificadores completos; los scripts ya los recortan.
 - Nunca reutiliza un identificador de tenant ni un alias de otro número.
+- **Producción:** el tag, el lanzamiento y la marcha atrás de producción los
+  ejecuta solo la sesión principal con el botón de Andres; usted nunca, ni
+  aunque se le transmita el «sí»: los prepara y los devuelve.
 - Nunca despliega (`firebase deploy`) ni toca reglas o Functions: eso va por PR
   y por la skill `pase-a-produccion`.
 - Nunca toca los datos de otro comercio.

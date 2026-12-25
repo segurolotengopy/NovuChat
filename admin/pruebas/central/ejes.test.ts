@@ -140,6 +140,25 @@ describe('El modelo de IA, por tenant', () => {
   });
 });
 
+describe('Claude Haiku 5.5 en la lista cerrada (25/12/2026)', () => {
+  it('se puede elegir, y agregarlo no le cambia el modelo a nadie: el de respaldo sigue siendo Gemini y los demás se leen igual', () => {
+    expect(MODELOS).toContain('claude-haiku-5-5');
+    expect(esModelo('claude-haiku-5-5')).toBe(true);
+    expect(modeloDe({ modelo: 'claude-haiku-5-5' })).toBe('claude-haiku-5-5');
+    expect(MODELO_POR_DEFECTO).toBe('gemini-3.5-flash-lite');
+    for (const m of ['gemini-3.5-flash-lite', 'claude-haiku-4-5', 'claude-sonnet-5']) expect(modeloDe({ modelo: m })).toBe(m);
+    for (const v of ['claude-haiku-5', 'claude-haiku-5-5 ', 'Claude-Haiku-5-5']) expect(modeloDe({ modelo: v })).toBe(MODELO_POR_DEFECTO);
+  });
+  it('todo modelo de la lista está nombrado con su costo en `docs/base-comercial.md` (ruta que sí dispara las pruebas en el CI)', () => {
+    const base = readFileSync(join(RAIZ_ADMIN, '..', 'docs', 'base-comercial.md'), 'utf8').replace(/\s+/g, ' ');
+    const costo: Record<string, RegExp> = {
+      'gemini-3.5-flash-lite': /0,0108 de Gemini 3\.5 Flash-Lite/, 'claude-haiku-5-5': /`claude-haiku-5-5`\) la conversación de 14 mensajes cuesta \*\*0,0028 USD/,
+      'claude-haiku-4-5': /0,0272 de Haiku 4\.5/, 'claude-sonnet-5': /con Sonnet 5 a 771/,
+    };
+    for (const m of MODELOS) { expect(costo[m], m).toBeTruthy(); expect(base, m).toMatch(costo[m]!); }
+  });
+});
+
 describe('El contador de cambios operados', () => {
   it('el mes es el calendario de Bolivia, no el UTC', () => {
     // 2026-10-01 02:00 UTC es 2026-09-30 22:00 en Bolivia.

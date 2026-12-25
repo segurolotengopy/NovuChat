@@ -17,7 +17,7 @@
  *   3  las cinco Functions ACTIVE
  *   4a flujo n8n activo y publicado  4b credenciales por rol y tipo  4c ingesta distinta de envío
  *   4h canal de la ruta (`canalSalida`) = canal del flujo de salida y del asistente publicado de ese número. En una ruta
- *      `rele` no se exige el nodo `Enviar por Graph` (4b, 4c) y `--medios` es FALLA (por el relé no salen adjuntos). En una ruta
+ *      `rele` no se exige el nodo `Enviar por Graph` (4b, 4c). En una ruta
  *      `rele` es NO SE PUDO que no haya un asistente que decida (ninguno, ambos canales, cambios sin publicar o sin versión
  *      publicada informada); en una ruta `graph`, eso es OK con aviso.
  *   4d el timbre coincide con la ruta del secreto  4e phoneNumberId del flujo = id de la ruta
@@ -29,6 +29,9 @@
  *      su fallo hace fallar el veredicto (un comercio puede tener texto sin adjuntos). Con `--medios`, 1b
  *      informa además `personaPuedeEnviarMedios` de hoy. Antes de encender esa bandera
  *      (`aplicar-persona-puede-enviar-medios.mjs`), correr con `--medios`.
+ *      En una ruta `rele` la cadena es otra: `Reclamar` manda además `X-NovuChat-Adjuntos-Rele: 1`; `Por canal`, `Leer
+ *      adjunto`, `Subir al relé` y `Enviar adjunto por el relé` activos y encadenados (sin pasar por `Reclamar`) hasta el
+ *      nodo final; y los dos nodos nuevos con la MISMA credencial (id y tipo) que `Enviar por el relé`.
  *   6  (solo con --probar-timbre) clave equivocada => 403
  *   4g la salida publicada admite plantillas (Retomar: cabecera `x-novuchat-plantillas: 1` en `Reclamar`). SIEMPRE se
  *      evalúa y se informa; solo con `--plantillas` su fallo hace fallar el veredicto. Antes de encender
@@ -564,6 +567,8 @@ export async function chequeoN8n(cfg, n8n, rutaDelSecreto, phoneId, ahora = Date
 }
 
 const CABECERA_ADJUNTOS = 'X-NovuChat-Adjuntos';
+const CABECERA_ADJUNTOS_RELE = 'X-NovuChat-Adjuntos-Rele';
+const NODOS_ADJUNTO_RELE = ['Subir al relé', 'Enviar adjunto por el relé'];
 const NODO_REPARTO = 'Por canal';
 const NODOS_FINALES = ['Resultado del envío', 'Confirmar'];
 const nota4f = ' (informativo: sin --medios no cuenta para el veredicto)';
@@ -591,37 +596,56 @@ function alcanzables(nodos, conexiones, origen) {
  * Exige: `Reclamar` activo con `sendHeaders === true` y `X-NovuChat-Adjuntos: 1`; `Leer adjunto` y `Subir a Meta` activos;
  * y la cadena real: `Leer adjunto` alcanzable desde `Por canal`, `Subir a Meta` alcanzable desde `Leer adjunto` y,
  * desde `Subir a Meta`, el envío y la confirmación (`Resultado del envío` o `Confirmar`), todo por nodos existentes y activos.
+ * Con `canal === 'rele'` exige además `X-NovuChat-Adjuntos-Rele: 1`, la cadena por el relé (`Por canal` → `Leer adjunto` →
+ * `Subir al relé` → `Enviar adjunto por el relé` → nodo final) y la credencial de `Enviar por el relé` en los dos nodos nuevos.
  */
 export function chequeoAdjuntos(nodos, conexiones, medios, canal = null) {
+  const porRele = canal === 'rele';
+  const [subida, envio] = porRele ? NODOS_ADJUNTO_RELE : ['Subir a Meta', null];
   const f = [];
-  if (medios && canal === 'rele') return res('4f', TITULOS_N8N['4f'], FALLA, 'por el relé no salen adjuntos', { obligatorio: false, informativo: false });
   const reclamar = nodoPor(nodos, 'Reclamar');
   if (!reclamar) f.push('falta el nodo Reclamar');
   else {
     if (reclamar.disabled === true) f.push('el nodo Reclamar está desactivado');
     if (reclamar.parameters?.sendHeaders !== true) f.push('Reclamar no envía cabeceras (sendHeaders no es true)');
     const cab = reclamar.parameters?.headerParameters?.parameters;
-    const h = Array.isArray(cab) ? cab.find((x) => String(x?.name ?? '').toLowerCase() === CABECERA_ADJUNTOS.toLowerCase()) : undefined;
-    if (!h) f.push(`Reclamar no manda la cabecera ${CABECERA_ADJUNTOS}`);
-    else if (String(h.value) !== '1') f.push(`la cabecera ${CABECERA_ADJUNTOS} de Reclamar no vale 1`);
+    for (const nombre of porRele ? [CABECERA_ADJUNTOS, CABECERA_ADJUNTOS_RELE] : [CABECERA_ADJUNTOS]) {
+      const h = Array.isArray(cab) ? cab.find((x) => String(x?.name ?? '').toLowerCase() === nombre.toLowerCase()) : undefined;
+      if (!h) f.push(`Reclamar no manda la cabecera ${nombre}`);
+      else if (String(h.value) !== '1') f.push(`la cabecera ${nombre} de Reclamar no vale 1`);
+    }
   }
-  for (const nom of [NODO_REPARTO, 'Leer adjunto', 'Subir a Meta']) {
+  for (const nom of [NODO_REPARTO, 'Leer adjunto', subida, ...(envio ? [envio] : [])]) {
     const n = nodoPor(nodos, nom);
     if (!n) f.push(`falta el nodo ${nom}`);
     else if (n.disabled === true) f.push(`el nodo ${nom} está desactivado`);
   }
-  if (!f.length) {
-    if (!alcanzables(nodos, conexiones, NODO_REPARTO).includes('Leer adjunto')) f.push(`Leer adjunto no es alcanzable desde ${NODO_REPARTO}`);
+  if (porRele) {
+    const base = credDe(nodoPor(nodos, 'Enviar por el relé'));
+    if (!base || base.id === '') f.push('Enviar por el relé no tiene una credencial con la que comparar');
     else {
-      const desdeLeer = alcanzables(nodos, conexiones, 'Leer adjunto');
-      if (!desdeLeer.includes('Subir a Meta')) f.push('Subir a Meta no es alcanzable desde Leer adjunto');
-      else if (!NODOS_FINALES.some((x) => alcanzables(nodos, conexiones, 'Subir a Meta').includes(x))) f.push('la salida de Subir a Meta no llega al envío ni a la confirmación');
+      for (const nom of NODOS_ADJUNTO_RELE) {
+        const n = nodoPor(nodos, nom);
+        const c = credDe(n);
+        if (n && (!c || c.id !== base.id || c.tipo !== base.tipo)) f.push(`${nom} no usa la misma credencial que Enviar por el relé`);
+      }
     }
+  }
+  if (!f.length) {
+    // Por el relé la cadena se recorre sin `Reclamar`: el bucle del barrido volvería a `Por canal` y un corte no se notaría.
+    const red = porRele ? nodos.filter((n) => n?.name !== 'Reclamar') : nodos;
+    const llega = (de, a) => alcanzables(red, conexiones, de).includes(a);
+    if (!llega(NODO_REPARTO, 'Leer adjunto')) f.push(`Leer adjunto no es alcanzable desde ${NODO_REPARTO}`);
+    else if (!llega('Leer adjunto', subida)) f.push(`${subida} no es alcanzable desde Leer adjunto`);
+    else if (envio && !llega(subida, envio)) f.push(`${envio} no es alcanzable desde ${subida}`);
+    else if (!NODOS_FINALES.some((x) => llega(envio ?? subida, x))) f.push(`la salida de ${envio ?? subida} no llega al ${envio ? 'nodo final' : 'envío ni a la confirmación'}`);
   }
   const t = TITULOS_N8N['4f'];
   const extra = { obligatorio: false, informativo: !medios };
+  const cadena = [NODO_REPARTO, 'Leer adjunto', subida, ...(envio ? [envio] : [])].join(' → ');
+  const cabeceras = porRele ? `${CABECERA_ADJUNTOS}: 1 y ${CABECERA_ADJUNTOS_RELE}: 1` : `${CABECERA_ADJUNTOS}: 1`;
   return f.length ? res('4f', t, FALLA, f.join('; '), extra)
-    : res('4f', t, OK, `Reclamar manda ${CABECERA_ADJUNTOS}: 1 y la cadena ${NODO_REPARTO} → Leer adjunto → Subir a Meta → confirmación está conectada y activa`, extra);
+    : res('4f', t, OK, `Reclamar manda ${cabeceras} y la cadena ${cadena} → confirmación está conectada y activa`, extra);
 }
 
 const CABECERA_PLANTILLAS = 'x-novuchat-plantillas';

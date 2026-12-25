@@ -386,8 +386,8 @@ describe('piezas puras y guardias', () => {
       expect(t).toMatch(/alias\s+el ALIAS/);
     }
   });
-  it('el flujo sigue en 81 nodos (producción, con el webhook del carrito) y 75 (prueba), con los 4 de la ráfaga y los 2 de Claude Haiku 5.5 (18/12/2026): 57 y 52 más los 2 del indicador de escritura (21/11/2026), los 4 de la rama del guardado de la imagen saliente y los 8 de la rama del miniCRM (14/12/2026)', () => {
-    expect((PRODUCCION.nodes as unknown[]).length).toBe(81);
+  it('el flujo sigue en 83 nodos (producción, con el webhook del carrito) y 75 (prueba), con los 4 de la ráfaga y los 2 de Claude Haiku 5.5 (18/12/2026): 57 y 52 más los 2 del indicador de escritura (21/11/2026), los 4 de la rama del guardado de la imagen saliente y los 8 de la rama del miniCRM (14/12/2026)', () => {
+    expect((PRODUCCION.nodes as unknown[]).length).toBe(83);
     expect((PRUEBA.nodes as unknown[]).length).toBe(75);
   });
 });

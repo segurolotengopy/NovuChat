@@ -480,10 +480,16 @@ documento no lo duplica. En una línea por tema:
   exige que la ruta, el flujo «Salida de persona» y el asistente activo de ese número digan el mismo canal; si no
   hay un asistente que lo decida, avisa. Origen: un 401 de Meta (código 190) al enviar por Graph con la credencial
   del relé.
-- **Línea que solo envía por el relé: adjuntos y notas de voz apagados**. El flujo se carga con
-  `cargar-timbre-n8n.sh --solo-rele`, sin nodos de Graph. `personaPuedeEnviarMedios` no se enciende (su script
-  se niega y `encender-conversacion.mjs --solo-rele` la omite), así que la consola no ofrece clip ni nota de voz.
-  En una ruta `rele`, 4b y 4c no exigen `Enviar por Graph`, y 4f con `--medios` es FALLA. Orden y reversión:
+- **Línea que solo envía por el relé: adjuntos y notas de voz por el relé** (sin probar en producción). El flujo
+  se carga con `cargar-timbre-n8n.sh --solo-rele`, sin los tres nodos de Graph y con la cadena `Leer adjunto` →
+  `Subir al relé` → `Enviar adjunto por el relé` (envío por `id`; la subida y el envío usan claves de idempotencia
+  distintas). El servidor ya no rechaza el adjunto de una ruta `rele`: la barrera es la bandera
+  `personaPuedeEnviarMedios` más la cabecera `X-NovuChat-Adjuntos-Rele: 1`, que solo manda el flujo nuevo (además de
+  `X-NovuChat-Adjuntos: 1`). Sin ella el reclamo retiene el adjunto, que caduca a los 2 minutos (rechazado,
+  reintentable) y ya gastó cupo de envío. Para encender la bandera en una ruta `rele`, su script corre
+  `verificar-salida-persona.mjs --medios` en cada alias por relé y no escribe si falla; apagar nunca lo exige. En
+  una ruta `rele`, 4b y 4c no exigen `Enviar por Graph`, y 4f con `--medios` exige las dos cabeceras, la cadena por
+  el relé y la credencial de `Enviar por el relé` en los dos nodos nuevos. Orden y reversión:
   `docs/produccion/timbre-salida-de-persona-clientes-reales.md`, «Línea que solo envía por el relé».
 - **Pausa**: con `turno.responde === 'persona'`, la ingesta y `configuracionFlujo`
   devuelven `atencion: { estado: 'bloqueado' }` y aviso vacío, sin escribir

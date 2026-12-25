@@ -29,6 +29,8 @@ const mod = await import('../../scripts/plataforma/aplicar-persona-puede-retomar
   ejecutar: (cfg: Cfg, deps: Record<string, unknown>) => Promise<number>;
   rutasSinPlantilla: (r: Array<{ id: string; plantilla: unknown }>) => unknown[];
   CODIGO_PENDIENTE_DE_META: number;
+  rutasActivasDelComercio: (db: unknown, t: string) => Promise<Array<{ canal: unknown }>>;
+  argumentosDelVerificador: (cfg: Cfg, opcion?: string) => string[];
 };
 
 const dirs: string[] = [];
@@ -104,6 +106,27 @@ describe('C1 en las rutas (puro)', () => {
       { id: '4', plantilla: { ...BUENA, estado: 'PAUSED' } }, { id: '5', plantilla: { ...BUENA, variables: 2 } },
     ]) as Array<{ id: string }>;
     expect(malas.map((r) => r.id)).toEqual(['2', '3', '4', '5']);
+  });
+});
+
+describe('lo que comparten las otras banderas: canal de la ruta y opción del verificador', () => {
+  it('rutasActivasDelComercio devuelve el canal de cada ruta activa (y no las inactivas)', async () => {
+    const t = nuevoTenant();
+    await ruta(t, { canalSalida: 'rele' });
+    await ruta(t);
+    await ruta(t, { canalSalida: 'rele', estado: 'suspendido' });
+    expect((await mod.rutasActivasDelComercio(db, t)).map((r) => r.canal ?? null).sort()).toEqual(['rele', null].sort());
+  });
+
+  it('el verificador corre con --plantillas por omisión y con la opción pedida; nunca con las dos', () => {
+    const cfg = { proyecto: 'p', alias: 'clienteZz', tenant: 't-a', envArchivo: '.env' };
+    const porOmision = mod.argumentosDelVerificador(cfg);
+    expect(porOmision).toContain('--plantillas');
+    expect(porOmision).not.toContain('--medios');
+    const medios = mod.argumentosDelVerificador({ ...cfg, sinRedespliegue: true }, '--medios');
+    expect(medios).toContain('--medios');
+    expect(medios).toContain('--sin-redespliegue');
+    expect(medios).not.toContain('--plantillas');
   });
 });
 

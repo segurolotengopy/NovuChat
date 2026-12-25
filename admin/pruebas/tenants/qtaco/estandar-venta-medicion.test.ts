@@ -1,11 +1,11 @@
 /**
- * MEDICIÓN de Q'Taco contra el estándar del asistente de venta (encargo de la Principal, 28/11/2026). NO registra el flujo en `ADAPTADORES` (eso lo hace el agente del core
- * tras fusionar #1142): corre `medir` y `PUNTOS` con el adaptador propio y deja cada incumplimiento a la vista, sin taparlo. Un punto que incumple se imprime con su mensaje exacto
+ * MEDICIÓN de Q'Taco contra el estándar del asistente de venta (encargo de la Principal, 28/11/2026). Sus dos flujos están registrados en `ADAPTADORES` desde el 25/12/2026
+ * y `ux-catalogo.test.ts` los mide con excepciones por punto; esta suite es más estricta: corre `medir` y `PUNTOS` y deja cada incumplimiento a la vista, sin taparlo. Un punto que incumple se imprime con su mensaje exacto
  * y la prueba lo EXIGE tal cual (`INCUMPLE`): si el flujo se arregla, la prueba lo dice (SOBRA) y se borra la línea, como con `EXCEPCIONES`.
  */
 import { describe, expect, it } from 'vitest';
-import { PUNTOS, medir, type Medicion } from '../../core/ux/estandar-venta';
-import { adaptadorQtaco } from './adaptador-estandar';
+import { ADAPTADORES, PUNTOS, medir, type Medicion } from '../../core/ux/estandar-venta';
+import { adaptadorQtaco, adaptadorQtaco3727 } from './adaptador-estandar';
 
 /**
  * Punto → los problemas exactos que el flujo TODAVÍA tiene (28/11/2026, tras las funcionalidades F1 a F4 y F6 de `claude/qtaco-estandar-aux4`). Antes del arreglo también fallaban 1.1 («productos», «todo», «lista»), 1.2 (el saludo y la pieza
@@ -25,18 +25,13 @@ export const INCUMPLE: Record<string, string[]> = {
   ],
 };
 
-/**
- * La interfaz con la que se escribió esta medición (`Adaptador.conPedido` y `piezaEnPedido`, `Medicion.catalogo`…) llega con el PR #1142 (`principal/1142-invariante-3-2`). Con el `estandar-venta.ts` de `main` anterior a ese PR la medición
- * no corre (le faltan campos): la suite se OMITE en vez de fallar, y vuelve a correr sola cuando `medir` trae la interfaz nueva. Verificada contra una copia de la versión de #1142 (28/11/2026): 12 de 12 en verde.
- */
-const INTERFAZ_NUEVA = String(medir).includes('piezaEnPedido');
-
-describe.skipIf(!INTERFAZ_NUEVA)("Q'Taco frente al estándar del asistente de venta (sin registrar)", () => {
+describe.each([['venta-minima.qtaco.json', adaptadorQtaco], ['venta-minima.qtaco-3727.json', adaptadorQtaco3727]] as const)("Q'Taco frente al estándar del asistente de venta: %s", (nombre, adaptador) => {
   let m: Medicion;
-  it('la medición corre sobre el JSON de producción sin romperse', () => { m = medir(adaptadorQtaco); expect(m.catalogo.length).toBeGreaterThan(0); });
+  it('está registrado en ADAPTADORES con este mismo adaptador', () => { expect(ADAPTADORES[nombre]).toBe(adaptador); });
+  it('la medición corre sobre el JSON de producción sin romperse', () => { m = medir(adaptador); expect(m.catalogo.length).toBeGreaterThan(0); });
   for (const p of PUNTOS) {
     it(`${p.id} ${p.titulo}`, () => {
-      const problemas = p.evaluar(m ?? medir(adaptadorQtaco));
+      const problemas = p.evaluar(m ?? medir(adaptador));
       if (process.env['VER_MEDICION'] === '1') console.log(`[${p.id}] ${problemas.length ? problemas.join('\n   ') : 'cumple'}`);
       expect(problemas).toEqual(INCUMPLE[p.id] ?? []);
     });

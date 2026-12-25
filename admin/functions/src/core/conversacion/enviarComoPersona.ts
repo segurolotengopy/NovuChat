@@ -87,7 +87,7 @@ import { cuentaVigenteDe } from '../seguridad/vigencia.js';
 import { exigirComercioHabilitado, exigirRolDePersona, type RolDePersona } from './accesoPersona.js';
 import { camposDeMensajeIndexado } from './derivados.js';
 import {
-  BLOQUEO_DE_CARRERA_MS, CLAVE_DE_ENVIO, SECRETO_DE_SALIDA_PERSONA, TEXTO_MAXIMO, canalDeSalidaDe,
+  BLOQUEO_DE_CARRERA_MS, CLAVE_DE_ENVIO, SECRETO_DE_SALIDA_PERSONA, TEXTO_MAXIMO,
   huellaDeEnvio, tocarTimbre as tocarTimbreReal, type TocarTimbre,
 } from './salidaPersona.js';
 import {
@@ -136,8 +136,6 @@ export const ErroresDeEnvio = {
   // Solo los adjuntos (11/11/2026). El texto nunca los lanza.
   /** Falta la bandera `personaPuedeEnviarMedios` (decisión D-A10): se exigen las DOS. */
   sinMedios: { code: 'permission-denied', message: 'El envío de archivos no está activo para su negocio.' },
-  /** El número sale por el relé, que todavía no lleva archivos (decisión D-A13). */
-  adjuntoPorRele: { code: 'failed-precondition', message: 'Este número todavía no admite el envío de archivos.' },
   topeAdjuntosDia: { code: 'resource-exhausted', message: 'El comercio llegó al tope diario de archivos enviados.' },
   topeBytesDia: { code: 'resource-exhausted', message: 'El comercio llegó al tope diario de volumen de archivos enviados.' },
 } as const;
@@ -430,9 +428,6 @@ export async function canalDe(
   const r = activas[0]!;
   return { canal: { phoneNumberId: r.id, alias: String(r.get('aliasSecreto')) }, ruta: r.data() };
 }
-
-/** El camino de salida de una ruta (para que el adjunto rechace el relé sin importar `salidaPersona` por otro lado). */
-export const canalDeEnvio = canalDeSalidaDe;
 
 /** Quién llama, para el registro del fallo inesperado (lo llena `prepararEnvio` a medida que lo sabe). */
 export interface QuienEnvia { uid?: string; rol?: RolDePersona }

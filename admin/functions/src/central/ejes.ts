@@ -83,13 +83,13 @@ export function titularidadDe(ruta: Record<string, unknown> | null | undefined):
 
 /**
  * LISTA CERRADA. `gemini-3.5-flash-lite` es lo que corre hoy en los ocho JSON
- * de `Flujos/` (`Analisis/39` §2, verificado el 25/09/2026). Los dos de
- * Claude son los que `Analisis/39` evaluó y contra los que hay que rehacer la
+ * de `Flujos/` (`Analisis/39` §2, verificado el 25/09/2026). Los de
+ * Claude (Haiku 5.5 desde el 25/12/2026) son los que `Analisis/39` evaluó y contra los que hay que rehacer la
  * cuenta de BYOC antes de asignarlos; están acá para que un `modelo` que se
  * escriba sea uno cuyo costo ya se midió, no un nombre suelto. Agregar uno es
  * agregar su fila de costo en `Analisis/39` primero.
  */
-export const MODELOS = ['gemini-3.5-flash-lite', 'claude-haiku-4-5', 'claude-haiku-5-5', 'claude-sonnet-5'] as const;
+export const MODELOS = ['gemini-3.5-flash-lite', 'claude-haiku-5-5', 'claude-haiku-4-5', 'claude-sonnet-5'] as const;
 export type Modelo = (typeof MODELOS)[number];
 
 export const esModelo = (v: unknown): v is Modelo =>
