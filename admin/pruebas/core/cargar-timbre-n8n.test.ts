@@ -3100,6 +3100,46 @@ describe('cargar-timbre-n8n.sh: --solo-rele (línea que solo envía por el relé
     expect(correr([...AR(), ...SOLO]).codigo).toBe(1);
   });
 
+  describe('--recargar sobre el flujo propio completo cuyos nodos de Graph citan la credencial del relé', () => {
+    const A_GRAPH = () => cita('Consulta', 'qr', NOM.rele, 'httpHeaderAuth', 'https://graph.facebook.com/v26.0/me');
+    /** El caso de origen: cargado completo (canal graph, relé inerte) con la credencial del relé como envío. */
+    const propioConGraph = () => {
+      const r = correr([...AR(), '--cred-ingesta', NOM.ingesta, '--cred-envio', NOM.rele, '--cred-rele', NOM.inerte, '--rele-inerte', '--canal-graph', ...APLICAR]);
+      expect(r.codigo, r.salida.slice(-600)).toBe(0);
+      expect(nodo('Enviar por Graph').credentials?.httpHeaderAuth?.id).toBe('qr');
+      rmSync(join(dir, 'llamadas'), { force: true });
+    };
+
+    it('AFIRMADA: el seco pasa el plan y con --aplicar deja la variante sin nodos de Graph', () => {
+      propioConGraph();
+      const seco = correr([...AR(), '--recargar', ...SOLO]);
+      expect(seco.codigo, seco.salida.slice(-600)).toBe(1);
+      expect(escrituras()).toEqual([]);
+      const r = correr([...AR(), '--recargar', ...SOLO, ...APLICAR]);
+      expect(r.codigo, r.salida.slice(-600)).toBe(0);
+      expect(escrituras()).toEqual([`PUT /workflows/${propio().id}`]);
+      for (const q of QUITADOS) expect(propio().nodes.map((n) => n.name)).not.toContain(q);
+      expect(JSON.stringify(propio())).not.toContain('graph.facebook.com');
+      expect(nodo('Enviar por el relé').credentials?.httpHeaderAuth?.id).toBe('qr');
+    });
+
+    it.each([
+      ['el asistente', () => [asistente([...DE_SIEMPRE(), A_GRAPH()])]],
+      ['otro flujo inactivo del mismo número', () => [asistente(DE_SIEMPRE()), asistente([A_GRAPH()], PHONE, false, 'wg')]],
+      ['un flujo de salida de OTRO alias', () => [asistente(DE_SIEMPRE()), { ...asistente([A_GRAPH()], PHONE, false, 'ws'), name: 'NovuChat — Salida de persona (cliente05)' }]],
+    ])('NEGADA: la cita de Graph está además en %s', (_n, otros) => {
+      propioConGraph();
+      vivos([...flujos().filter((f) => f.name === propio().name), ...otros()]);
+      expect(niegaSinEscribir([...AR(), '--recargar', ...SOLO])).toContain('la cita un nodo que va a graph.facebook.com');
+    });
+
+    it('NEGADA: al cargar (sin --recargar) no hay excepción para el flujo propio', () => {
+      propioConGraph();
+      entregaReal();
+      expect(niegaSinEscribir([...AR(), ...SOLO])).toContain('la cita un nodo que va a graph.facebook.com');
+    });
+  });
+
   describe('--recargar', () => {
     /** Flujo completo con el relé inerte, y el asistente ya cita el relé real. */
     const completoInerte = () => {
