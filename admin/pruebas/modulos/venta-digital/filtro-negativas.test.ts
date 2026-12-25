@@ -13,7 +13,7 @@ describe('envío y promoción: la negativa correcta sale', () => {
     'No tengo una promoción de envío sin costo.', 'El envío no es sin costo.']) {
     it(`SALE: «${t}»`, () => expect(red.vxSinEnvioInventado(t)).toBe(t));
   }
-  for (const t of ['El envío es gratis.', 'No tengo promociones, pero el envío es gratis.', 'No tenemos ninguna promo y el envío va por nuestra cuenta.', 'No puedo confirmar el día, aunque el envío es sin costo.', 'No hay ninguna demora: el envío llega mañana.']) {
+  for (const t of ['El envío es gratis.', 'No tengo promociones, pero el envío es gratis.', 'No tenemos ninguna promo y el envío va por nuestra cuenta.', 'No puedo confirmar el día, aunque el envío es sin costo.', 'No hay ninguna demora: el envío llega mañana.', 'No puedo confirmar el día porque el envío es gratis.', 'No tengo información de la hora así que el envío llega mañana.']) {
     it(`CAE: «${t}»`, () => expect(red.vxSinEnvioInventado(t)).toBe(''));
   }
 });
