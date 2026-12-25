@@ -69,11 +69,14 @@ function traeTelefonoOIdentificador(s: string): boolean {
   return false;
 }
 
+/** Lista de BLOQUEO (no decide en qué URL confiar): un texto que la trae en cualquier posición se rechaza, igual que en el armado. */
+const FRAGMENTOS_DE_ENLACE = ['wa.me/', 'api.whatsapp.com', '/webhook'];
+
 function motivoDeTexto(s: string): string {
   if (s.length > TOPE_TEXTO) return 'texto_largo';
   const plano = s.toLowerCase();
   if (s.includes('REEMPLAZAR_')) return 'marcador';
-  if (plano.includes('wa.me/') || plano.includes('api.whatsapp.com') || plano.includes('/webhook')) return 'enlace';
+  if (FRAGMENTOS_DE_ENLACE.some((f) => plano.includes(f))) return 'enlace';
   if (traeTelefonoOIdentificador(s)) return 'telefono_o_identificador';
   if (afirmaSinRespaldo(normalizar(unirCitas(s)))) return 'pago_afirmado';
   if (NIEGA_IA.test(s)) return 'niega_ia';

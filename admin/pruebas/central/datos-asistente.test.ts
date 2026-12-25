@@ -54,6 +54,7 @@ describe('qué contenido entra (a cualquier profundidad, también en los nombres
     ['Lo consultaré con recepción', 'promesa_sin_respaldo'],
     ['Escribe al 70000000', 'telefono_o_identificador'],
     ['Escribe a wa.me/', 'enlace'],
+    ['Entra a API.WhatsApp.com/send', 'enlace'],
     ['https://ejemplo.com/webhook/x', 'enlace'],
     ['REEMPLAZAR_NUMERO', 'marcador'],
     ['a'.repeat(TOPE_TEXTO + 1), 'texto_largo'],
