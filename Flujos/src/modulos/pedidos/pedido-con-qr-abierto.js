@@ -26,7 +26,7 @@ function qaPideVaciar(n, nombresDelPedido, qrAbierto, crudo) {
   var nombres = Array.isArray(nombresDelPedido) ? nombresDelPedido : [];
   if (qaPagoYAnula(t)) return '';   // con señales de un pago, nada se vacía por código: lo ve una persona
   t = qaResto(t, crudo);
-  if (t === '') return '';
+  if (t === '' || qaVacila(t)) return '';
   // Forzar es vaciar sin esperar al modelo: ante una negación («no anules mi pedido»), una pregunta de si se puede o un cambio de variante («ya no la quiero en rojo»), NO se fuerza y decide la regla de siempre.
   var duda = /\b(?:no|sin) (?:me |lo |la |se )?anul(?:e|es|en|ar)\b|\b(?:puedo|podria|se puede|como|hasta cuando)\b.*\banul/.test(t);
   if (duda) return '';   // «no anules mi pedido» y «¿puedo anular?» no vacían («No, anula mi pedido» sí: la coma ya no está, y la negación se lee en el verbo), tampoco si el modelo devuelve la lista vacía
@@ -70,6 +70,12 @@ function qaResto(t, crudo) {
   if (!crudo) return '';
   return qaPlano(oraciones.filter(function (o) { return !qaPreguntaExenta(o); }).join(', ').split(',').filter(function (x) { return !QA_NEGADA.test(qaPlano(x)); }).join(' '));
 }
+// VACILACIÓN (25/12/2026): una marca de duda PEGADA delante de dejar el pedido («creo que ya no lo quiero») pregunta con los dos botones y no anula. Listas cerradas. Con una orden o un cambio detrás, sigue como siempre.
+var QA_VACILA = /\b(?:creo que|tal vez|quizas?|a lo mejor|no se si|me parece que|puede que) (?:(?:ya|mejor|yo) )?(?:ya no (?:lo|la|los|las) (?:quiero|queremos)\b(?! (?:en|de|del|con|para)\b)|ya no (?:quiero|queremos) (?:(?:el|mi|este|ese) pedido|(?:la|mi|esta|esa) compra|nada\b(?! mas\b))|no (?:lo|la|los|las) quiero (?:ya|mas)\b|(?:(?:quiero|quisiera|voy a) )?(?:anular|anulo|anula)(?:lo|la)?(?: (?:(?:el|mi|este|ese|la) )?(?:pedido|compra))?\b)/;
+function qaVacila(t) {
+  if (!QA_VACILA.test(t)) return false;
+  return !/\banul\w*|\bya no (?:lo |la )?quiero\b|\b(?:mejor|prefiero|cambi\w*|otro|otra|otros|otras|dame|deme)\b|\d/.test(t.replace(QA_VACILA, ' '));
+}
 // DUDA: el mensaje ENTERO es la intención de dejar el pedido, en una forma que el código NO anula («ya no quiero ese pedido, cancélalo», «cancela mi pedido», «ya no quiero la compra»). «Cancelar» también es pagar: se pregunta
 // con dos botones. Con algo más detrás («en cuotas», «por flota, lo recojo») no es duda: sigue el camino de siempre.
 var QA_DEJAR = /(?:ya no (?:lo |la )?quiero(?: (?:(?:el|mi|este|ese) pedido|(?:la|mi|esta|esa) compra))?(?: cancelar(?: (?:(?:el|mi) pedido|mi compra))?)?|(?:(?:quiero|quisiera|deseo) )?(?:cancela|cancelar|cancelalo|cancelalos|cancelen|cancelenlo|cancelame|anular|anula|anulen|anulalo)(?: (?:(?:el|mi|este|ese|la|esta|esa) )?(?:pedido|compra))?)/.source;
@@ -77,7 +83,7 @@ var QA_SOLO_DEJAR = new RegExp('^(?:(?:por favor|porfa|hola|ok|entonces|mejor|gr
 function qaDudaCancelar(n, crudo) {
   if (qaPedidoCortes(crudo)) return true;
   const t = String(n === undefined || n === null ? '' : n);   // «anular» suelto no: sigue su camino de siempre (puede ser el texto de un dato pedido)
-  return /\b(?:cancel\w*|pedido|compra|quiero)\b/.test(t) && QA_SOLO_DEJAR.test(t);
+  return qaVacila(t) && !qaPagoYAnula(t) || /\b(?:cancel\w*|pedido|compra|quiero)\b/.test(t) && QA_SOLO_DEJAR.test(t);
 }
 function qaLista(nombres) {
   return (Array.isArray(nombres) ? nombres : []).map(function (x) { return String(x || '').trim(); }).filter(function (x) { return x !== ''; }).join(', ');
@@ -118,7 +124,7 @@ function qaAnulaConQr(n, nombresDelPedido, crudo) {
   var t = String(n === undefined || n === null ? '' : n);
   var nombres = Array.isArray(nombresDelPedido) ? nombresDelPedido : [];
   if (!qaPagoYAnula(t)) t = qaResto(t, crudo);
-  if (t === '') return false;
+  if (t === '' || !qaPagoYAnula(t) && qaVacila(t)) return false;
   if (nombres.length > 1 && qaNombraUna(t, nombres)) return false;
   if (/\bno (?:me |lo |la |se )?(?:anul|cancel|quit|borr|elimin|vaci)\w*/.test(t) || /\bya no quiero nada mas\b/.test(t)) return false;
   return qaPagoYAnula(t) || qaPideVaciar(t, nombres, true, crudo) !== '' || /\banul\w*\b/.test(t) || /\bya no (?:lo |la |los |las )queremos\b/.test(t);

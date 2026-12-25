@@ -267,7 +267,10 @@ function vxSinClausulaDeEnvio(o) {
     let cola = cuerpo.slice(cortes[k][1]);
     let resto = '';
     if (cabeza.lastIndexOf('(') > cabeza.lastIndexOf(')')) { const i = cola.indexOf(')'); if (i >= 0) { resto = cola.slice(i); cola = cola.slice(0, i); } }
-    const queda = (cabeza + resto).trim();
+    let queda = (cabeza + resto).trim();
+    // Una condicional que esperaba la cláusula quitada («…antes de pagar; si quieres el monto exacto») se va con ella (prueba real del 25/12/2026). «sí» con tilde no es condicional.
+    const colgada = /(?:[;,—–]|\sy(?=\s))\s*(?:(?:y|pero) )?(?:si|cuando|apenas|en cuanto|una vez que|para que)\s[^;,—–]*$/i.exec(queda);
+    if (colgada) queda = queda.slice(0, colgada.index).trim();
     if (/^\s*¿/.test(cola) || queda.split(/\s+/).length < (/^\s*¿/.test(queda) ? 2 : 4)) continue;   // «¿Cuál prefieres y te consulto el envío?» → «¿Cuál prefieres?»
     if (pasada === 1 && queda.split(/[;,]/).some((sg) => /env[ií]o/i.test(sg) && /\d/.test(sg))) continue;
     if (!vxPrometeGestion(cola) || vxPrometeGestion(queda)) continue;

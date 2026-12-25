@@ -5,8 +5,8 @@ import { compileFunction } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 
 const COMUN = join(__dirname, '../../../../Flujos/src/modulos/venta-digital');
-const red = compileFunction(`var vdDato = () => [];\n${['carrito', 'redaccion-ampliada', 'texto-libre-del-modelo'].map((f) => readFileSync(join(COMUN, `${f}.js`), 'utf8')).join('\n')}\nreturn { vxSinEnvioInventado, vxSinAnulacionAfirmada };`)() as
-  { vxSinEnvioInventado: (t: string) => string; vxSinAnulacionAfirmada: (t: string) => string };
+const red = compileFunction(`var vdDato = () => [];\n${['carrito', 'redaccion-ampliada', 'texto-libre-del-modelo'].map((f) => readFileSync(join(COMUN, `${f}.js`), 'utf8')).join('\n')}\nreturn { vxSinEnvioInventado, vxSinAnulacionAfirmada, vxSinPromesasDeEnvio };`)() as
+  { vxSinEnvioInventado: (t: string) => string; vxSinAnulacionAfirmada: (t: string) => string; vxSinPromesasDeEnvio: (t: string) => { texto: string; ok: boolean } };
 
 describe('envío y promoción: la negativa correcta sale', () => {
   for (const t of ['El envío no es gratis.', 'No tenemos envío gratis a domicilio.', 'No hay envío gratis, el costo del envío se suma aparte.', 'No te puedo confirmar que el envío llegue mañana.', 'No puedo asegurar que el envío sea hoy mismo.',
@@ -25,4 +25,14 @@ describe('anulación: la negación exime solo su parte', () => {
   for (const t of ['Tu pedido no está anulado, pero ya lo eliminé.', 'No se anuló antes; ahora tu pedido queda anulado.', 'Tu pedido no estaba anulado y ya lo anulé.']) {
     it(`CAE: «${t}»`, () => expect(red.vxSinAnulacionAfirmada(t)).toBe(''));
   }
+});
+
+// Prueba real del 25/12/2026 («¿Envían a Sucre? ¿Y qué garantía tienen?»): se quitaba «te confirmo…» y quedaba «; si quieres el monto exacto para Sucre.».
+describe('envío: al quitar la cláusula se va también la condicional que la esperaba', () => {
+  const BASE = 'El costo exacto del envío depende del equipo y la localidad destino, y se confirma antes de pagar';
+  for (const cola of ['; si quieres el monto exacto para Sucre, te confirmaremos el monto del envío.', '; si quieres el monto exacto para Sucre, déjame confirmar el costo del envío.', ', si quieres el monto exacto para Sucre, recepción te confirma el monto del envío.',
+    '; si eliges envío a domicilio, te lo consulto para el envío.', ' y si quieres el monto exacto, voy a confirmarte el costo del envío.']) {
+    it(`«${cola}»`, () => expect(red.vxSinPromesasDeEnvio(BASE + cola).texto).toBe(`${BASE}.`));
+  }
+  it('una afirmación con «sí» no es una condicional', () => expect(red.vxSinPromesasDeEnvio('Hacemos envíos a Sucre; sí llegamos por flota, y te confirmaremos el costo del envío.').texto).toBe('Hacemos envíos a Sucre; sí llegamos por flota.'));
 });
