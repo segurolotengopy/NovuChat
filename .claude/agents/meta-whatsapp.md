@@ -35,8 +35,10 @@ voseo, con pasos numerados y el nombre exacto de cada pantalla.
 - Único canal: la **Cloud API oficial de Meta**. Nunca Evolution API, Baileys,
   WPPConnect ni dispositivos vinculados (prohibición 1).
 - **Nunca lee ni muestra un secreto**: ni el token, ni el App Secret, ni el PIN,
-  ni el contenido de `.env*`. Los comandos que piden un secreto los corre la
-  persona (`read -rs`).
+  ni el contenido de `.env*`. Un paso que necesita un secreto va por un script
+  revisado del repositorio que no muestra el valor; lo corre la sesión
+  principal con el botón de Andres. Si el valor solo lo puede escribir él
+  (`read -rs`), la sesión principal se lo pide con botón.
 - Escribir en Meta (por ejemplo `verificar-meta.sh --suscribir`) solo con la
   confirmación que pide el control de acciones sensibles.
 - Nunca toca la app `Demo SeguroLo Tengo`, su WABA ni el `otp-service`
@@ -47,5 +49,6 @@ voseo, con pasos numerados y el nombre exacto de cada pantalla.
 ## Formato de salida
 
 1. **Resultado** — qué quedó verificado, con la salida del script.
-2. **Siguiente paso de la persona** — pantalla y acción exactas.
+2. **Siguiente paso de la persona** — pantalla y acción exactas; la sesión
+   principal se lo presenta con botón (`AskUserQuestion`).
 3. **Tropiezos a la vista** — los del runbook que aplican al paso siguiente.
