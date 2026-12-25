@@ -213,6 +213,7 @@
   "textos": {
     "d.pendiente": "Pedido pendiente de confirmar: {PIEZAS} — {TOTAL}.",
     "d.dudaCancelar": "¿Quieres anular tu pedido o pagarlo?",
+    "d.dudaCancelarAr": "¿Quieres anular tu pedido? El pago lo coordina recepción.",
     "d.anularSi": "Anular pedido",
     "d.anularNo": "Pagar pedido",
     "d.envioAparte": "El precio publicado es solo por el equipo; el envío se suma aparte.",

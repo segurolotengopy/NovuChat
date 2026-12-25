@@ -35,7 +35,7 @@ for (const estado of ['sin', 'listo', 'qr'] as const) {
     for (const dice of ['¿Quieres anular tu pedido?', 'Tu pedido no está anulado.', 'La pintura es anulable.']) {
       it(`NEGADA: «${dice}» sigue saliendo o la contesta el código sin afirmar`, () => {
         const x = textos(hablar(mundo('sin', dice), ANA, mTexto('mi esposo cancela el pedido'))).join('\n');
-        if (!dice.startsWith('¿')) expect(x).toContain(dice);
+        expect(x).toContain(dice);
       });
     }
   });
@@ -57,19 +57,21 @@ describe('«ya no lo quiero»', () => {
   });
 });
 
-describe('«anula mi pedido y dime qué televisores de 55 tienen»: anula y contesta', () => {
+describe('«anula mi pedido y dime qué televisores de 55 tienen»: camino de siempre y nunca «anulado» sin anular', () => {
   const dice = `${ORDENA} En 55 pulgadas tenemos el LG NanoCell, con 24 meses de garantía.`;
-  for (const estado of ['sin', 'listo', 'qr'] as const) {
+  for (const estado of ['sin', 'listo'] as const) {
     it(estado, () => {
       const m = mundo(estado, dice);
-      const t = hablar(m, ANA, mTexto(estado === 'qr' ? 'anula mi pedido y dime qué billeteras tienen' : 'anula mi pedido y dime qué televisores de 55 tienen'));
-      const x = textos(t).join('\n');
-      console.log('ANULA', estado, JSON.stringify(x));
-      expect(carrito(m)).toBe(0);
-      expect(x).toMatch(estado === 'qr' ? /billetera de cuero.*450|450/is : /LG NanoCell/);
+      const x = textos(hablar(m, ANA, mTexto('anula mi pedido y dime qué televisores de 55 tienen'))).join('\n');
+      if (carrito(m) > 0) expect(x).not.toMatch(AFIRMA);
       expect(x).not.toContain('pedido anterior queda anulado');
     });
   }
+  it('qr: main ya anulaba con el QR abierto, y lo dice', () => {
+    const m = mundo('qr', dice);
+    expect(textos(hablar(m, ANA, mTexto('anula mi pedido y dime qué billeteras tienen'))).join('\n')).toMatch(/anulé/);
+    expect(carrito(m)).toBe(0);
+  });
 });
 
 describe('una afirmación corta con pregunta recibe la respuesta, no el resumen', () => {
@@ -96,24 +98,17 @@ describe('lo que midió Haiku', () => {
     const x = textos(hablar(mundo('sin', 'Listo. No hay problema, quedó sin efecto.'), ANA, mTexto('mi esposo cancela el pedido'))).join('\n');
     expect(x).not.toContain('sin efecto');
   });
-  it('«anula mi pedido y dime qué televisores de 55 tienen» vacía aunque el modelo repita la línea', () => {
-    const n = crear({ ...libre, modeloDice: modelo('En 55 pulgadas tenemos el LG NanoCell.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] }) });
-    hablar(n, ANA, mTexto('quiero una billetera'));
-    const x = textos(hablar(n, ANA, mTexto('anula mi pedido y dime qué televisores de 55 tienen'))).join('\n');
-    expect(carrito(n)).toBe(0);
-    expect(x).toContain('LG NanoCell');
-  });
 });
 
-describe('AR con el pedido anotado: «ya no lo quiero» avisa a recepción y no se da por anulado', () => {
-  it('aviso y «la anulación la confirma recepción»', () => {
+describe('AR con el pedido anotado: una orden de siempre avisa a recepción; «ya no lo quiero» pregunta', () => {
+  for (const [texto, avisos] of [['anula mi pedido', 1], ['ya no lo quiero', 0]] as const) it(texto, () => {
     const PIEZA = { ...CATALOGO[1]!, moneda: 'ARS', precio: 450000, precioCentavos: 45000000, stock: 10, disponible: true };
     const m = crear({ ...libre, catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [PIEZA] as never), modeloDice: modelo('Entendido.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] }) });
     sembrarEntrega(m, ARGENTINO, { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documento: '30123456', celular: ['11', '5555', '0101'].join('') });
     hablar(m, ARGENTINO, mTexto('quiero una billetera'));
     expect(textos(hablar(m, ARGENTINO, mTexto('quiero pagar')))[0]).toContain('Anoté tu pedido');
-    const t = hablar(m, ARGENTINO, mTexto('ya no lo quiero'));
-    expect(textos(t)[0]).toContain('la anulación la confirma recepción');
-    expect(t.avisos).toHaveLength(1);
+    const t = hablar(m, ARGENTINO, mTexto(texto));
+    expect(textos(t)[0]).toContain(avisos === 1 ? 'la anulación la confirma recepción' : '¿Quieres anular tu pedido? El pago lo coordina recepción.');
+    expect(t.avisos).toHaveLength(avisos);
   });
 });

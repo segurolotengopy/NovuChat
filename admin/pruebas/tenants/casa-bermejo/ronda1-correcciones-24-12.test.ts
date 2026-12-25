@@ -26,7 +26,7 @@ const anotadoAr = (): Mund => {
 };
 const anuloAlgo = (x: string): boolean => /Quité|anulé|queda anulad|la anulación/i.test(x);
 
-describe('B1: «cancela el pedido» solo vacía como imperativo al inicio', () => {
+describe('B1: «cancela el pedido» no vacía por código', () => {
   const CONSERVAN = ['¿Cuándo se cancela el pedido?', '¿Se cancela el pedido al recoger?', 'mi esposo cancela el pedido', '¿quién cancela el pedido?', 'Ya no quiero cancelar el pedido', 'ya no quiero cancelar', '¿Cancela el pedido?', 'cancela el pedido mi hermano'];
   for (const texto of CONSERVAN) {
     it(`NEGADA sin QR: «${texto}»`, () => {
@@ -44,10 +44,10 @@ describe('B1: «cancela el pedido» solo vacía como imperativo al inicio', () =
     });
   }
   for (const texto of ['cancela mi pedido', 'Por favor cancela el pedido', 'Hola, cancelen mi compra']) {
-    it(`AFIRMADA: «${texto}» vacía`, () => {
+    it(`DUDA: «${texto}» pregunta con los dos botones y no vacía (ronda 3)`, () => {
       const m = conPedidoListo({ ...libre });
-      hablar(m, ANA, mTexto(texto));
-      expect(carrito(m)).toBe(0);
+      expect(textos(hablar(m, ANA, mTexto(texto))).join('\n')).toContain('¿Quieres anular tu pedido o pagarlo?');
+      expect(carrito(m)).toBe(1);
     });
   }
   for (const texto of ['ya no quiero cancelar', 'Ya no quiero cancelar el pedido']) {
@@ -142,7 +142,6 @@ describe('I1: la respuesta con el pendiente no niega un destino', () => {
   for (const no of ['Sucre está fuera de nuestra zona de envío.', 'No tenemos cobertura de envío a Sucre.', 'Por ahora no enviamos a Sucre.']) {
     it(`quita «${no}» y conserva lo demás`, () => {
       const x = resumen(`La garantía es de 6 meses. ${no}`);
-      console.log('I1', JSON.stringify(x));
       expect(x).not.toContain(no);
     });
     it(`solo «${no}»: sale el resumen`, () => expect(resumen(no)).not.toContain(no));

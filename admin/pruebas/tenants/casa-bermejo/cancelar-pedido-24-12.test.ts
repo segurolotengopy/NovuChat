@@ -25,8 +25,9 @@ const conQrBo = (): Mund => {
   return m;
 };
 
-const ANULAN = ['Ya no quiero ese pedido, cancélalo por favor', 'ya no quiero este pedido', 'cancela mi pedido', 'Ya no lo quiero, cancélalo'];
-const DUDAS = ['cancelar', 'Cancélalo por favor', 'quiero cancelar', 'Quiero cancelar el pedido', 'Cancelar pedido'];
+// Ronda 3 (botón de Andres, 24/12/2026): por código anula solo lo que `main` ya anulaba; las formas que esta tanda había sumado preguntan.
+const ANULAN = ['anula mi pedido', 'ya no quiero mi pedido'];
+const DUDAS = ['Ya no quiero ese pedido, cancélalo por favor', 'ya no quiero este pedido', 'cancela mi pedido', 'ya no quiero la compra', 'cancelar', 'Cancélalo por favor', 'quiero cancelar', 'Quiero cancelar el pedido', 'Cancelar pedido'];
 const PAGOS = ['quiero cancelar el pedido con QR', 'ya cancelé', '¿cómo cancelo?', '¿puedo cancelar con tarjeta?', 'ya cancelé el pedido, mando el comprobante'];
 
 for (const [nombre, hacer, tel] of [['BO con carrito', conCarritoBo, ANA], ['AR con carrito', conCarritoAr, ARGENTINO], ['BO con QR abierto', conQrBo, ANA]] as const) {
@@ -45,7 +46,7 @@ for (const [nombre, hacer, tel] of [['BO con carrito', conCarritoBo, ANA], ['AR 
         const antes = carritoDe(m, tel).length;
         const t = hablar(m, tel, mTexto(texto));
         expect(t.mensajes).toHaveLength(1);
-        expect(textos(t)[0]).toContain('¿Quieres anular tu pedido o pagarlo?');
+        expect(textos(t)[0]).toContain(tel === ARGENTINO ? '¿Quieres anular tu pedido? El pago lo coordina recepción.' : '¿Quieres anular tu pedido o pagarlo?');
         const carga = JSON.stringify(t.mensajes[0]!.payload);
         expect(carga).toContain('anular:si');
         expect(carga).toContain('anular:no');
@@ -61,6 +62,11 @@ for (const [nombre, hacer, tel] of [['BO con carrito', conCarritoBo, ANA], ['AR 
         expect(carritoDe(m, tel)).toHaveLength(antes);
       });
     }
+    it(`«Ya no lo quiero, cancélalo»: ${nombre.includes('QR') ? 'con el QR abierto main ya anulaba' : 'sin QR, pregunta'}`, () => {
+      const m = hacer();
+      hablar(m, tel, mTexto('Ya no lo quiero, cancélalo'));
+      expect(carritoDe(m, tel)).toHaveLength(nombre.includes('QR') ? 0 : 1);
+    });
     it('el botón «Anular pedido» vacía el pedido', () => {
       const m = hacer();
       const id = /anular:si:[^"]*/.exec(JSON.stringify(hablar(m, tel, mTexto('cancelar')).mensajes[0]!.payload))![0];
@@ -77,7 +83,7 @@ for (const [nombre, hacer, tel] of [['BO con carrito', conCarritoBo, ANA], ['AR 
 }
 
 describe('AR con el pedido ya anotado: la anulación la confirma recepción, nunca se da por hecha', () => {
-  for (const texto of ['Ya no quiero ese pedido, cancélalo por favor', 'Cancelar pedido', 'anula mi pedido']) {
+  for (const texto of ['anula mi pedido', 'ya no quiero mi pedido']) {
     it(`AFIRMADA: «${texto}» → aviso y botón`, () => {
       const m = conCarritoAr();
       sembrarEntrega(m, ARGENTINO, { nombre: 'Ana Pérez', documento: '30123456', celular: ['11', '5555', '0101'].join('') });
@@ -86,6 +92,16 @@ describe('AR con el pedido ya anotado: la anulación la confirma recepción, nun
       expect(textos(t)[0]).toContain('la anulación la confirma recepción');
       expect(textos(t)[0]).not.toMatch(/queda anulado|anulé|Quité/);
       expect(t.avisos).toHaveLength(1);
+    });
+  }
+  for (const texto of ['Ya no quiero ese pedido, cancélalo por favor', 'Cancelar pedido']) {
+    it(`DUDA: «${texto}» pregunta sin ofrecer el QR y sin avisar`, () => {
+      const m = conCarritoAr();
+      sembrarEntrega(m, ARGENTINO, { nombre: 'Ana Pérez', documento: '30123456', celular: ['11', '5555', '0101'].join('') });
+      hablar(m, ARGENTINO, mTexto('quiero pagar'));
+      const t = hablar(m, ARGENTINO, mTexto(texto));
+      expect(textos(t)[0]).toContain('¿Quieres anular tu pedido? El pago lo coordina recepción.');
+      expect(t.avisos).toHaveLength(0);
     });
   }
 });
