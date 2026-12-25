@@ -16,7 +16,7 @@ estado `mudado`. Una mudanza **nunca publica**: mueve la carpeta con `git mv` y 
 | demo-b-venta-cobro.json | clientes/demo-b | demo | ensamblador | ninguno | Rearquitectura | mudado | 9c761b36-a61f0a76-70d6c7c9-586048e4-ef5e7544-228cae61-b72b3963-2f67300a |
 | error-envio-incierto.json | . | barrido | ensamblador | M1 | por asignar (Principal) | pendiente | 2ff4b291-ed46e596-13a95489-8cccdf57-adc9df5b-079cd030-7eb163fa-0c73fe27 |
 | novuchat-onboarding.json | . | congelado | ensamblador | M1 M6 M7 | por asignar (Principal) | pendiente | 1b446d46-a1fa5ed6-0d9f2cb6-75320c3f-12429fe5-718ac9c8-e7004ff1-8e6563f4 |
-| salida-de-persona.json | . | barrido | ensamblador | M1 M7 | por asignar (Principal) | pendiente | b4b45eef-f326ed2f-189066a8-bce521b9-4915b95c-6e460b9a-62418d24-0f7ecafc |
+| salida-de-persona.json | . | barrido | ensamblador | M1 M7 | por asignar (Principal) | pendiente | 9ea5248b-efae0df2-8537d34e-dc426f7f-d340d827-27a065b1-67aa4ff7-d3a215a7 |
 | shady-curi.json | clientes/shady-curi | demo | construir.mjs | ninguno (publicado el 24/12/2026) | por asignar (Principal) | mudado | a581bbed-90a1e658-e02e1a35-92008e1d-f795c030-d6585b5f-b9f23f1c-6a919760 |
 | latido-n8n.json | . | barrido | ninguno | M1 | por asignar (Principal) | pendiente | 2f4160a4-4f1447ee-bf929d0f-1006e97d-8cc2e711-cb09925a-7ba38cb0-4e84282f |
 | sonda-modelo-gemini.json | . | barrido | ninguno | M1 | por asignar (Principal) | pendiente | 3fcf45bb-6bef9da6-8cb4fbdf-2d72ff40-853fce6b-22c2ead3-726d05ac-546d9453 |

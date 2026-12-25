@@ -2,7 +2,7 @@
  * EL FLUJO COMUN «SALIDA DE PERSONA» (H2-F): lo que consume del contrato de H2-3.
  *
  * Camino: timbre/barrido -> `Validar toque` -> `Reclamar` -> `Planificar lote` -> `Por canal` ->
- * (relé | Graph) -> `Resultado del envío` -> `Confirmar` -> `Verificar y seguir` -> vuelta a `Reclamar`.
+ * (relé | Graph | adjunto por Graph o por el relé) -> `Resultado del envío` -> `Confirmar` -> `Verificar y seguir` -> vuelta a `Reclamar`.
  *
  * Los nodos Code del JSON versionado corren con `new Function` (el evaluador compartido de
  * `lib/flujo.ts`, que deja `URL`, `Buffer` y `crypto` vacios como en n8n). Los nodos HTTP no corren:
@@ -77,7 +77,7 @@ const doc = (n: number, texto = `Hola ${n}`): Doc => ({
 });
 
 interface Llamada { nodo: string; url: string; idempotencia?: string; cuerpo: J }
-type NodoDeEnvio = 'Enviar por el relé' | 'Enviar por Graph' | 'Enviar adjunto por Graph';
+type NodoDeEnvio = 'Enviar por el relé' | 'Enviar por Graph' | 'Enviar adjunto por Graph' | 'Enviar adjunto por el relé';
 type Enviar = (nodoDeEnvio: NodoDeEnvio, l: Llamada, i: number) => J;
 /** Respuesta de `Leer adjunto` (response `file` + fullResponse): estado y cabeceras en el json, bytes en `binary.adjunto`. */
 interface Lectura { json: J; binary?: J }
@@ -97,7 +97,28 @@ function ejecutarFlujo(opciones: {
   servidor: ReturnType<typeof servidor>; enviar: Enviar; config?: J; timbre?: J;
   confirmarFalla?: (c: J, intento: number) => { statusCode: number; body: J } | null;
   leer?: (l: Llamada) => Lectura; subir?: (l: Llamada & { binario?: J }) => J;
+  /** Para mutar un nodo Code (prueba negativa): nombre del nodo -> codigo que corre en su lugar. */
+  codigo?: Record<string, string>;
 }) {
+  const js = (n: string) => opciones.codigo?.[n] ?? codigoDe(flujo, n);
+  // EL DOBLE DEL RELÉ: un SOLO almacen de `Idempotency-Key` para la subida y el envio, como el real. La misma clave con
+  // otro pedido da 422 WM-3036 y ni siquiera llega a la respuesta que ponga la prueba.
+  const claves = new Map<string, string>();
+  const porRele = (l: Llamada, responder: () => J): J => {
+    const clave = String(l.idempotencia);
+    const pedido = JSON.stringify([l.url, l.cuerpo]);
+    const previo = claves.get(clave);
+    if (previo !== undefined && previo !== pedido) return { statusCode: 422, body: { error: { codigo: 'WM-3036' } } };
+    claves.set(clave, pedido);
+    return responder();
+  };
+  /** La salida de un Switch para un item: la regla que coincide con `ruta`, o la de «sin envío»; y el nodo conectado. */
+  const siguiente = (sw: string, item: J) => {
+    const v = (nodo(flujo, sw).parameters['rules'] as { values: { conditions: { conditions: { rightValue: string }[] } }[] }).values
+      .map((x) => x.conditions.conditions[0]!.rightValue);
+    const i = v.indexOf(String(item['ruta']));
+    return destinos(flujo, sw, i === -1 ? v.length : i)[0]!;
+  };
   const traza: Traza = { lecturas: [], subidas: [], preparados: [] };
   const cfg = opciones.config ?? CONFIG;
   const refs: Record<string, J | J[]> = { 'Config base': cfg };
@@ -133,28 +154,39 @@ function ejecutarFlujo(opciones: {
           const lec: Llamada = { nodo: 'Leer adjunto', url: String(L['url']), cuerpo: JSON.parse(String(expresion(L['jsonBody'], p, refs))) as J };
           traza.lecturas.push(lec);
           const lectura = opciones.leer ? opciones.leer(lec) : { json: { statusCode: 0 } };
-          const ref1 = { ...refs, 'Planificar lote': p };
-          const prep = correrConBinario(codigoDe(flujo, 'Preparar subida'), lectura, { ...(ref1 as Record<string, J>) });
+          const prep = correrConBinario(js('Preparar subida'), lectura, { ...(refs as Record<string, J>), 'Planificar lote': p });
           traza.preparados.push(prep.json);
-          const sube = nodo(flujo, '¿Se sube?').parameters as { rules: { values: { conditions: { conditions: { rightValue: string }[] } }[] } };
-          if (String(prep.json['ruta']) !== sube.rules.values[0]!.conditions.conditions[0]!.rightValue) {
+          const subida = siguiente('¿Se sube?', prep.json);
+          if (subida === 'Juntar salidas') {
             r = prep.json;
           } else {
-            const S = nodo(flujo, 'Subir a Meta').parameters as { bodyParameters: { parameters: { name: string; value?: string; inputDataFieldName?: string }[] } };
-            const campos: J = {};
-            for (const c of S.bodyParameters.parameters) campos[c.name] = c.value !== undefined ? (c.value.startsWith('=') ? expresion(c.value, prep.json, refs) : c.value) : { desdeBinario: c.inputDataFieldName };
-            const sub = { nodo: 'Subir a Meta', url: plantilla((S as J)['url'], prep.json, refs), cuerpo: campos, binario: prep.binary?.['adjunto'] as J | undefined };
+            const S = nodo(flujo, subida).parameters as J;
+            let campos: J = {};
+            if (subida === 'Subir a Meta') {
+              for (const c of (S['bodyParameters'] as { parameters: { name: string; value?: string; inputDataFieldName?: string }[] }).parameters) {
+                campos[c.name] = c.value !== undefined ? (c.value.startsWith('=') ? expresion(c.value, prep.json, refs) : c.value) : { desdeBinario: c.inputDataFieldName };
+              }
+            } else campos = { desdeBinario: S['inputDataFieldName'] };
+            const cab = (S['headerParameters'] as { parameters: { name: string; value: string }[] } | undefined)?.parameters ?? [];
+            const idem = cab.find((c) => c.name === 'Idempotency-Key');
+            const sub = { nodo: subida, url: plantilla(S['url'], prep.json, refs), cuerpo: campos, binario: prep.binary?.['adjunto'] as J | undefined,
+              ...(idem ? { idempotencia: plantilla(idem.value, prep.json, refs) } : {}) };
             traza.subidas.push(sub);
-            const resp = opciones.subir ? opciones.subir(sub) : { statusCode: 0 };
-            const prep2 = correrConBinario(codigoDe(flujo, 'Preparar envío del adjunto'), { json: resp }, { 'Planificar lote': p });
+            const subir = () => (opciones.subir ? opciones.subir(sub) : { statusCode: 0 });
+            const resp = subida === 'Subir al relé' ? porRele(sub, subir) : subir();
+            const prep2 = correrConBinario(js('Preparar envío del adjunto'), { json: resp }, { 'Planificar lote': p });
             traza.preparados.push(prep2.json);
-            const envia = nodo(flujo, '¿Se envía el adjunto?').parameters as { rules: { values: { conditions: { conditions: { rightValue: string }[] } }[] } };
-            if (String(prep2.json['ruta']) !== envia.rules.values[0]!.conditions.conditions[0]!.rightValue) r = prep2.json;
+            const envio = siguiente('¿Se envía el adjunto?', prep2.json);
+            if (envio === 'Juntar salidas') r = prep2.json;
             else {
-              const E = nodo(flujo, 'Enviar adjunto por Graph').parameters as J;
-              const llamada: Llamada = { nodo: 'Enviar adjunto por Graph', url: plantilla(E['url'], prep2.json, refs), cuerpo: JSON.parse(String(expresion(E['jsonBody'], prep2.json, refs))) as J };
+              const E = nodo(flujo, envio).parameters as J;
+              const cabE = (E['headerParameters'] as { parameters: { name: string; value: string }[] } | undefined)?.parameters ?? [];
+              const idemE = cabE.find((c) => c.name === 'Idempotency-Key');
+              const llamada: Llamada = { nodo: envio, url: plantilla(E['url'], prep2.json, refs), cuerpo: JSON.parse(String(expresion(E['jsonBody'], prep2.json, refs))) as J,
+                ...(idemE ? { idempotencia: plantilla(idemE.value, prep2.json, refs) } : {}) };
               llamadas.push(llamada);
-              r = opciones.enviar('Enviar adjunto por Graph', llamada, llamadas.length - 1);
+              const enviar = () => opciones.enviar(envio as NodoDeEnvio, llamada, llamadas.length - 1);
+              r = envio === 'Enviar adjunto por el relé' ? porRele(llamada, enviar) : enviar();
             }
           }
         } else {
@@ -166,9 +198,10 @@ function ejecutarFlujo(opciones: {
           const cuerpo = JSON.parse(String(expresion(params['jsonBody'], p, refs))) as J;
           const llamada: Llamada = { nodo: n, url, cuerpo, ...(idem ? { idempotencia: plantilla(idem.value, p, refs) } : {}) };
           llamadas.push(llamada);
-          r = opciones.enviar(n as NodoDeEnvio, llamada, llamadas.length - 1);
+          const enviar = () => opciones.enviar(n as NodoDeEnvio, llamada, llamadas.length - 1);
+          r = n === 'Enviar por el relé' ? porRele(llamada, enviar) : enviar();
         }
-        const res = (correr(codigoDe(flujo, 'Resultado del envío'), [r], { ...refs, 'Planificar lote': p }) as unknown as { json: J }).json;
+        const res = (correr(js('Resultado del envío'), [r], { ...refs, 'Planificar lote': p }) as unknown as { json: J }).json;
         resultados.push(res);
         void i;
       });
@@ -442,7 +475,7 @@ describe('Salida de persona: la estructura del flujo', () => {
   });
 
   it('el envio es en serie y el relé lleva Idempotency-Key; las credenciales son nombres, no valores', () => {
-    for (const n of ['Enviar por el relé', 'Enviar por Graph']) {
+    for (const n of ['Enviar por el relé', 'Enviar por Graph', 'Enviar adjunto por el relé']) {
       expect(JSON.stringify(nodo(flujo, n).parameters)).toContain('"batchSize":1');
     }
     expect(JSON.stringify(nodo(flujo, 'Enviar por el relé').parameters)).toContain('Idempotency-Key');
@@ -455,11 +488,12 @@ describe('Salida de persona: la estructura del flujo', () => {
       expect(hasta).toEqual(['Juntar salidas']);
     }
     expect(destinos(flujo, 'Enviar adjunto por Graph')).toEqual(['Juntar salidas']);
+    expect(destinos(flujo, 'Enviar adjunto por el relé')).toEqual(['Juntar salidas']);
     expect(entradas(flujo, 'Resultado del envío')).toEqual(['Juntar salidas']);
     expect(entradas(flujo, 'Confirmar')).toEqual(['Resultado del envío']);
     const m = nodo(flujo, 'Juntar salidas');
     expect(m.type).toBe('n8n-nodes-base.merge');
-    expect(m.parameters).toEqual({ numberInputs: 6 });
+    expect(m.parameters).toEqual({ numberInputs: 7 });
   });
 
   it('ninguna ejecucion se guarda (exitosa, fallida, manual ni su progreso); la credencial del timbre es POR ALIAS; los envios esperan 10 s', () => {
@@ -472,7 +506,7 @@ describe('Salida de persona: la estructura del flujo', () => {
       errorWorkflow: 'REEMPLAZAR_ID_ERROR_WORKFLOW',   // #958: el flujo de errores, resuelto por nombre al cargar
     });
     expect(nodo(flujo, 'Timbre').credentials?.['httpHeaderAuth']?.name).toMatch(/REEMPLAZAR_ALIAS/);
-    for (const n of ['Enviar por el relé', 'Enviar por Graph']) {
+    for (const n of ['Enviar por el relé', 'Enviar por Graph', 'Enviar adjunto por el relé']) {
       expect((nodo(flujo, n).parameters['options'] as J)['timeout'], n).toBe(10000);
     }
     // El peor caso sale de LOS NODOS, no de constantes: tope por reclamo x (timeout + intervalo) < 2 min del `enviando`.
@@ -703,13 +737,11 @@ describe('Salida de persona: adjuntos (B3)', () => {
     expect(b).toMatchObject({ estado: 'rechazado', codigo: 'NV-ADJUNTO-LOTE', reintentable: true });
   });
 
-  it('11. adjunto con canal rele o desconocido: NV-ADJUNTO-CANAL, sin relé ni lectura', () => {
-    for (const canal of ['rele', 'satelite']) {
-      const { s, r } = correrAdj(adj(60, 'image', 'image/png', {}, canal), { leer: () => { throw new Error('no debia leer'); }, enviar: sinEnviar });
-      expect(r.llamadas, canal).toHaveLength(0);
-      expect(r.traza.lecturas, canal).toHaveLength(0);
-      expect(s.docs[0], canal).toMatchObject({ estado: 'rechazado', codigo: 'NV-ADJUNTO-CANAL', reintentable: false });
-    }
+  it('11. adjunto con canal desconocido: NV-ADJUNTO-CANAL, sin relé ni lectura', () => {
+    const { s, r } = correrAdj(adj(60, 'image', 'image/png', {}, 'satelite'), { leer: () => { throw new Error('no debia leer'); }, enviar: sinEnviar });
+    expect(r.llamadas).toHaveLength(0);
+    expect(r.traza.lecturas).toHaveLength(0);
+    expect(s.docs[0]).toMatchObject({ estado: 'rechazado', codigo: 'NV-ADJUNTO-CANAL', reintentable: false });
   });
 
   it('12. forma invalida: NV-ADJUNTO-FORMA sin leer; `video` es NV-TIPO', () => {
@@ -756,10 +788,10 @@ describe('Salida de persona: adjuntos (B3)', () => {
     }
   });
 
-  it('13. estructura y orden del lienzo: 6 entradas, cabecera, x creciente y ramas por y', () => {
+  it('13. estructura y orden del lienzo: 7 entradas, cabeceras, x creciente y ramas por y', () => {
     const pos = (n: string) => nodo(flujo, n).position as unknown as [number, number];
-    expect(nodo(flujo, 'Juntar salidas').parameters).toEqual({ numberInputs: 6 });
-    const padres = ['Enviar por el relé', 'Enviar por Graph', '¿Se sube?', '¿Se envía el adjunto?', 'Enviar adjunto por Graph'];
+    expect(nodo(flujo, 'Juntar salidas').parameters).toEqual({ numberInputs: 7 });
+    const padres = ['Enviar por el relé', 'Enviar por Graph', '¿Se sube?', '¿Se envía el adjunto?', 'Enviar adjunto por Graph', 'Enviar adjunto por el relé'];
     for (const n of padres) expect(pos('Juntar salidas')[0], n).toBeGreaterThan(pos(n)[0]);
     expect(pos('Resultado del envío')[0]).toBeGreaterThan(pos('Juntar salidas')[0]);
     expect(pos('Confirmar')[0]).toBeGreaterThan(pos('Resultado del envío')[0]);
@@ -768,14 +800,22 @@ describe('Salida de persona: adjuntos (B3)', () => {
     expect(hijos).toEqual(['Enviar por el relé', 'Enviar por Graph', 'Leer adjunto']);
     const ys = hijos.map((n) => pos(n)[1]);
     expect(ys).toEqual([...ys].sort((a, b) => a - b));
-    const cadena = ['Leer adjunto', 'Preparar subida', '¿Se sube?', 'Subir a Meta', 'Preparar envío del adjunto', '¿Se envía el adjunto?', 'Enviar adjunto por Graph'];
-    cadena.forEach((n, i) => { if (i > 0) { expect(pos(n)[0], n).toBeGreaterThan(pos(cadena[i - 1]!)[0]); expect(destinos(flujo, cadena[i - 1]!)[0], n).toBe(n); } });
-    expect(destinos(flujo, '¿Se sube?', 1)).toEqual(['Juntar salidas']);
-    expect(destinos(flujo, '¿Se envía el adjunto?', 1)).toEqual(['Juntar salidas']);
+    const cadenas: [string, number, string, number, string][] = [
+      ['Subir a Meta', 0, 'Enviar adjunto por Graph', 0, 'graph'], ['Subir al relé', 1, 'Enviar adjunto por el relé', 1, 'rele']];
+    for (const [subir, salidaDeSubida, envio, salidaDeEnvio] of cadenas) {
+      const cadena = ['Leer adjunto', 'Preparar subida', '¿Se sube?', subir, 'Preparar envío del adjunto', '¿Se envía el adjunto?', envio];
+      const salidas = [0, 0, salidaDeSubida, 0, 0, salidaDeEnvio];
+      cadena.forEach((n, i) => { if (i > 0) { expect(pos(n)[0], n).toBeGreaterThan(pos(cadena[i - 1]!)[0]); expect(destinos(flujo, cadena[i - 1]!, salidas[i - 1]!), n).toEqual([n]); } });
+    }
+    expect(pos('Subir al relé')[1]).toBeGreaterThan(pos('Subir a Meta')[1]);
+    expect(destinos(flujo, '¿Se sube?', 2)).toEqual(['Juntar salidas']);
+    expect(destinos(flujo, '¿Se envía el adjunto?', 2)).toEqual(['Juntar salidas']);
     const idx = (desde: string, salida = 0) => ((flujo.connections[desde]!['main'] as J[][])[salida] ?? []).map((c) => Number(c['index']));
-    expect([idx('Por canal', 3), idx('Enviar adjunto por Graph'), idx('¿Se sube?', 1), idx('¿Se envía el adjunto?', 1), idx('Enviar por el relé'), idx('Enviar por Graph')]).toEqual([[2], [3], [4], [5], [0], [1]]);
+    expect([idx('Enviar por el relé'), idx('Enviar por Graph'), idx('Por canal', 3), idx('Enviar adjunto por Graph'), idx('¿Se sube?', 2), idx('¿Se envía el adjunto?', 2), idx('Enviar adjunto por el relé')])
+      .toEqual([[0], [1], [2], [3], [4], [5], [6]]);
     const cab = (nodo(flujo, 'Reclamar').parameters['headerParameters'] as { parameters: { name: string; value: string }[] }).parameters;
     expect(cab.find((c) => c.name === 'X-NovuChat-Adjuntos')?.value).toBe('1');
+    expect(cab.find((c) => c.name === 'X-NovuChat-Adjuntos-Rele')?.value).toBe('1');
   });
 
   /** El host de una URL de nodo (con o sin el `=` de las expresiones de n8n); '' si no es una URL absoluta. */
@@ -809,20 +849,22 @@ describe('Salida de persona: adjuntos (B3)', () => {
     }
   });
 
-  it('15. continueRegularOutput exactamente en los 5 HTTP de envio, lectura y subida; ninguno reintenta', () => {
-    const con = ['Enviar por el relé', 'Enviar por Graph', 'Leer adjunto', 'Subir a Meta', 'Enviar adjunto por Graph'];
+  it('15. continueRegularOutput exactamente en los 7 HTTP de envio, lectura y subida; ninguno reintenta', () => {
+    const con = ['Enviar por el relé', 'Enviar por Graph', 'Leer adjunto', 'Subir a Meta', 'Enviar adjunto por Graph', 'Subir al relé', 'Enviar adjunto por el relé'];
     for (const n of flujo.nodes) {
       if (con.includes(n.name)) expect(n.onError, n.name).toBe('continueRegularOutput');
       else expect(n.onError, n.name).toBeUndefined();
     }
-    for (const n of ['Leer adjunto', 'Subir a Meta', 'Enviar adjunto por Graph']) expect(nodo(flujo, n).retryOnFail, n).toBeUndefined();
+    for (const n of ['Leer adjunto', 'Subir a Meta', 'Enviar adjunto por Graph', 'Subir al relé', 'Enviar adjunto por el relé']) expect(nodo(flujo, n).retryOnFail, n).toBeUndefined();
   });
 
-  it('16. la rama del adjunto cabe en 80 s con lotes en serie de 1', () => {
-    const ramas = ['Leer adjunto', 'Subir a Meta', 'Enviar adjunto por Graph'].map((n) => nodo(flujo, n).parameters['options'] as { timeout: number; batching: { batch: { batchSize: number } } });
-    for (const o of ramas) expect(o.batching.batch.batchSize).toBe(1);
-    expect(ramas.reduce((t, o) => t + o.timeout, 0)).toBeLessThanOrEqual(80_000);
-    expect(ramas.map((o) => o.timeout)).toEqual([30000, 40000, 10000]);
+  it('16. cada rama del adjunto (Graph y relé) cabe en 80 s con lotes en serie de 1', () => {
+    for (const cadena of [['Leer adjunto', 'Subir a Meta', 'Enviar adjunto por Graph'], ['Leer adjunto', 'Subir al relé', 'Enviar adjunto por el relé']]) {
+      const ramas = cadena.map((n) => nodo(flujo, n).parameters['options'] as { timeout: number; batching: { batch: { batchSize: number } } });
+      for (const o of ramas) expect(o.batching.batch.batchSize).toBe(1);
+      expect(ramas.reduce((t, o) => t + o.timeout, 0)).toBeLessThanOrEqual(80_000);
+      expect(ramas.map((o) => o.timeout)).toEqual([30000, 40000, 10000]);
+    }
   });
 
   it('17. privacidad: ni la leyenda ni el nombre llegan al resultado, a Confirmar ni a los items fallidos', () => {
@@ -1068,8 +1110,8 @@ describe('Salida de persona: plantillas (Retomar, C5/C6)', () => {
   });
 });
 
-// Línea que solo envía por el relé (`cargar-timbre-n8n.sh --solo-rele`): lo marcado `graph` o adjunto pasa por
-// «Canal no disponible», que entrega `adjuntoSinEnvio: 'NV-CANAL'` a este mismo nodo Code, sin cambiarlo.
+// Línea que solo envía por el relé (`cargar-timbre-n8n.sh --solo-rele`): lo marcado `graph` pasa por
+// «Canal no disponible» (o «Subida no disponible» si es un adjunto), que entrega `adjuntoSinEnvio: 'NV-CANAL'` a este mismo nodo Code, sin cambiarlo.
 describe('Salida de persona: canal no disponible (línea solo relé)', () => {
   it.each([
     ['un texto marcado graph', { canal: 'graph', ruta: 'graph' }],
@@ -1079,5 +1121,194 @@ describe('Salida de persona: canal no disponible (línea solo relé)', () => {
     const r = correr(codigoDe(flujo, 'Resultado del envío'), [{ adjuntoSinEnvio: 'NV-CANAL' }], { 'Planificar lote': p }) as unknown as { json: J };
     expect(r.json).toEqual({ mensajeId: p.mensajeId, conversacionId: p.conversacionId, resultado: 'rechazado', codigo: 'NV-CANAL', reintentable: true });
     expect(r.json['resultado']).not.toBe('incierto');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Adjuntos por el relé: una subida y un envio, con claves distintas, por `id`.
+// ---------------------------------------------------------------------------
+describe('Salida de persona: adjuntos por el relé', () => {
+  const SHA = 'cd'.repeat(32);
+  const TAMANO = 4321;
+  const MIME_DOC = 'application/pdf';
+  const adjR = (n: number, tipo: string, mime: string, extra: J = {}): Doc => ({ ...doc(n, ''), tipo, adjunto: { mime, tamano: TAMANO, sha256: SHA, voz: false, ...extra } });
+  const lectura = (mime: string, cabeceras: J = {}): Lectura => ({
+    json: { statusCode: 200, headers: { 'x-novuchat-mime': mime, 'x-novuchat-sha256': SHA, 'content-length': String(TAMANO), ...cabeceras } },
+    binary: { adjunto: { mimeType: 'application/octet-stream', fileName: 'bytes', data: 'filesystem-v2', id: 'ref-1' } },
+  });
+  const ID_SUBIDO = '12345'.repeat(3);
+  const subidaRele = () => ({ statusCode: 200, body: { id: ID_SUBIDO } });
+  function correrRele(docs: Doc[], opciones: { mime?: string; leer?: (l: Llamada) => Lectura; subir?: () => J; enviar?: Enviar; config?: J; codigo?: Record<string, string> } = {}) {
+    const s = servidor('rele', docs);
+    const primero = docs.find((d) => d.adjunto !== undefined)!;
+    const r = ejecutarFlujo({
+      servidor: s,
+      enviar: opciones.enviar ?? (() => ok('wamid.RELE1')),
+      leer: opciones.leer ?? (() => lectura(opciones.mime ?? String((primero.adjunto as J)['mime']))),
+      subir: opciones.subir ?? subidaRele,
+      ...(opciones.config ? { config: opciones.config } : {}),
+      ...(opciones.codigo ? { codigo: opciones.codigo } : {}),
+    });
+    return { s, r };
+  }
+
+  it('imagen con leyenda: una subida de bytes a /medios/ y un envio a /mensajes/ por `id`, con claves distintas', () => {
+    const d = adjR(1, 'image', 'image/jpeg', { leyenda: 'Mira esto' });
+    const { s, r } = correrRele([d]);
+    expect(r.traza.subidas).toHaveLength(1);
+    const sub = r.traza.subidas[0]!;
+    expect(sub.nodo).toBe('Subir al relé');
+    expect(sub.url).toBe(`${RELE}/v1/envio/medios/${NUMERO}`);
+    expect(sub.cuerpo).toEqual({ desdeBinario: 'adjunto' });
+    expect(sub.binario).toMatchObject({ mimeType: 'image/jpeg', fileName: 'adjunto.jpg' });
+    expect(r.llamadas).toHaveLength(1);
+    const l = r.llamadas[0]!;
+    expect(l.nodo).toBe('Enviar adjunto por el relé');
+    expect(l.url).toBe(`${RELE}/v1/envio/mensajes/${NUMERO}`);
+    expect(l.cuerpo).toEqual({ messaging_product: 'whatsapp', to: '59170000001', type: 'image', image: { id: ID_SUBIDO, caption: 'Mira esto' } });
+    expect(sub.idempotencia).toBe(`${l.idempotencia}.medio`);
+    expect(sub.idempotencia).not.toBe(l.idempotencia);
+    for (const c of [sub.idempotencia, l.idempotencia]) expect(c).toMatch(/^[A-Za-z0-9_.:-]{16,128}$/);
+    expect(s.docs[0]).toMatchObject({ estado: 'aceptado', idMeta: 'wamid.RELE1' });
+    expect(r.confirmadas).toHaveLength(1);
+  });
+
+  it('el nodo de subida: binario, sin seguir redirecciones, sin reintento; el de envio es el de texto mas `followRedirects: false`', () => {
+    const sub = nodo(flujo, 'Subir al relé');
+    expect(sub.parameters).toMatchObject({ method: 'POST', contentType: 'binaryData', inputDataFieldName: 'adjunto', sendBody: true, genericAuthType: 'httpHeaderAuth' });
+    const sinRedirigir = { redirect: { followRedirects: false } };
+    expect((sub.parameters['options'] as J)['redirect']).toEqual(sinRedirigir);
+    const envio = nodo(flujo, 'Enviar adjunto por el relé');
+    const texto = nodo(flujo, 'Enviar por el relé');
+    const { redirect, ...resto } = envio.parameters['options'] as J;
+    expect(redirect).toEqual(sinRedirigir);
+    expect({ ...envio.parameters, options: resto }).toEqual(texto.parameters);
+    for (const n of [sub, envio]) expect(n.credentials, n.name).toEqual(texto.credentials);
+  });
+
+  it('el doble del relé responde 422 si la subida y el envio comparten clave: por eso la de subida es `.medio`', () => {
+    const mutado = codigoDe(flujo, 'Preparar subida').replace("p.claveRele + '.medio'", 'p.claveRele');
+    expect(mutado).not.toBe(codigoDe(flujo, 'Preparar subida'));
+    const { s, r } = correrRele([adjR(2, 'image', 'image/png')], { enviar: sinEnviar, codigo: { 'Preparar subida': mutado } });
+    expect(r.llamadas).toHaveLength(1); // salio el pedido, pero el relé lo rechazo sin entregarlo
+    expect(s.docs[0]!.estado).toBe('incierto');
+  });
+
+  it.each([
+    ['429', { statusCode: 429, body: { error: { codigo: 'WM-3037', reintentable: true } } }, 'NV-ADJUNTO-SUBIDA-WM-3037'],
+    ['413', { statusCode: 413, body: { error: { codigo: 'WM-3039' } } }, 'NV-ADJUNTO-SUBIDA-WM-3039'],
+    ['503', { statusCode: 503, body: { error: { codigo: 'WM-3038' } } }, 'NV-ADJUNTO-SUBIDA-WM-3038'],
+    ['504', { statusCode: 504, body: { error: { codigo: 'WM-3041' } } }, 'NV-ADJUNTO-SUBIDA-WM-3041'],
+    ['Meta 131053', { statusCode: 502, body: { error: { codigo: 'WM-3040', metaCodigo: 131053 } } }, 'NV-ADJUNTO-SUBIDA-131053'],
+    ['WM-3040 sin metaCodigo', { statusCode: 502, body: { error: { codigo: 'WM-3040' } } }, 'NV-ADJUNTO-SUBIDA-WM-3040'],
+    ['codigo raro', { statusCode: 400, body: { error: { codigo: 'x y', code: 190 } } }, 'NV-ADJUNTO-SUBIDA'],
+    ['error de red', { error: { message: 'ECONNRESET' } }, 'NV-ADJUNTO-SUBIDA'],
+    ['id no numerico', { statusCode: 200, body: { id: 'MEDIA.1_a-b' } }, 'NV-ADJUNTO-SUBIDA'],
+    ['id de 31 digitos', { statusCode: 200, body: { id: '1'.repeat(31) } }, 'NV-ADJUNTO-SUBIDA'],
+    ['id numero (no texto)', { statusCode: 200, body: { id: 12345 } }, 'NV-ADJUNTO-SUBIDA'],
+    ['respuesta vacia', {}, 'NV-ADJUNTO-SUBIDA'],
+    ['200 sin cuerpo', { statusCode: 200, body: '' }, 'NV-ADJUNTO-SUBIDA'],
+  ] as [string, J, string][])('NIEGA: subida por el relé con %s: 0 envios y rechazado reintentable', (_n, resp, codigo) => {
+    const { s, r } = correrRele([adjR(3, 'document', MIME_DOC)], { subir: () => resp, enviar: sinEnviar });
+    expect(r.traza.subidas).toHaveLength(1);
+    expect(r.llamadas).toHaveLength(0);
+    expect(s.docs[0]).toMatchObject({ estado: 'rechazado', codigo, reintentable: true });
+  });
+
+  it.each([
+    ['504', { statusCode: 504, body: { error: { codigo: 'WM-3041' } } }],
+    ['WM-3041', { statusCode: 502, body: { error: { codigo: 'WM-3041' } } }],
+    ['red', { error: { message: 'timeout' } }],
+    ['sin respuesta', {}],
+  ] as [string, J][])('NIEGA: envio del adjunto con %s: incierto, UNA sola llamada, sin reenvio', (_n, resp) => {
+    const { s, r } = correrRele([adjR(4, 'document', MIME_DOC)], { enviar: () => resp });
+    expect(r.llamadas).toHaveLength(1);
+    expect(r.traza.subidas).toHaveLength(1);
+    expect(s.docs[0]!.estado).toBe('incierto');
+    expect(s.reclamos).toEqual([1, 0]);
+  });
+
+  it('el aviso de «sin respuesta» nombra el nodo del relé que envio', () => {
+    const origen = (ruta: string) => (correr(codigoDe(flujo, 'Resultado del envío'), [{}], { 'Planificar lote': { mensajeId: 'm', conversacionId: 'c', canal: 'rele', ruta, sinEnvio: '' } }) as unknown as { json: J }).json['origen'];
+    expect(origen('adjunto')).toBe('Enviar adjunto por el relé');
+    expect(origen('rele')).toBe('Enviar por el relé');
+  });
+
+  it('NIEGA: por el relé nunca se va a Graph ni hay `link`; el numero sale siempre de Config base', () => {
+    const casos: [string, string, J][] = [['image', 'image/png', { leyenda: 'a', phoneNumberId: '999' }], ['document', MIME_DOC, { nombre: 'a.pdf' }], ['audio', 'audio/ogg', { voz: true }]];
+    casos.forEach(([tipo, mime, extra], i) => {
+      const { r } = correrRele([adjR(10 + i, tipo, mime, extra)]);
+      for (const c of [...r.traza.subidas, ...r.llamadas]) {
+        expect(c.url.startsWith(`${RELE}/v1/envio/`), c.url).toBe(true);
+        expect(c.url.endsWith(`/${NUMERO}`), c.url).toBe(true);
+        expect(JSON.stringify([c.url, c.cuerpo]), tipo).not.toMatch(/facebook|"link"/);
+      }
+    });
+    const audio = correrRele([adjR(13, 'audio', 'audio/ogg', { voz: true })]).r.llamadas[0]!.cuerpo;
+    expect(audio['audio']).toEqual({ id: ID_SUBIDO, voice: true });
+  });
+
+  it('lote de texto, adjunto y texto: una confirmacion por mensaje y un solo reclamo siguiente', () => {
+    const docs = [doc(20), adjR(21, 'image', 'image/png'), doc(22)];
+    const { s, r } = correrRele(docs, { enviar: (_n, _l, i) => ok(`wamid.M${i}`) });
+    expect(docs.map((d) => d.estado)).toEqual(['aceptado', 'aceptado', 'aceptado']);
+    expect(s.confirmaciones).toHaveLength(3);
+    expect(new Set(s.confirmaciones.map((c) => c['mensajeId'])).size).toBe(3);
+    expect(s.reclamos).toEqual([3, 0]);
+    expect(new Set([...r.llamadas, ...r.traza.subidas].map((l) => l.idempotencia)).size).toBe(4);
+  });
+
+  it.each([
+    ['sha distinto', { 'x-novuchat-sha256': 'ab'.repeat(32) }],
+    ['mime distinto', { 'x-novuchat-mime': 'image/jpeg' }],
+    ['tamano distinto', { 'content-length': '999' }],
+  ] as [string, J][])('NIEGA: integridad (%s): no sube ni envia', (_n, cabeceras) => {
+    const { s, r } = correrRele([adjR(30, 'image', 'image/png')], { leer: () => lectura('image/png', cabeceras), subir: () => { throw new Error('no debia subir'); }, enviar: sinEnviar });
+    expect(r.traza.subidas).toHaveLength(0);
+    expect(r.llamadas).toHaveLength(0);
+    expect(s.docs[0]).toMatchObject({ estado: 'rechazado', codigo: 'NV-ADJUNTO-INTEGRIDAD', reintentable: true });
+  });
+
+  it('relé sin configurar o clave invalida: ni se lee ni se sube', () => {
+    const sin = correrRele([adjR(31, 'image', 'image/png')], { config: { ...CONFIG, releBaseUrl: 'REEMPLAZAR_URL_INTERNA_DEL_RELE' }, leer: () => { throw new Error('no debia leer'); }, enviar: sinEnviar });
+    expect(sin.s.docs[0]).toMatchObject({ estado: 'rechazado', codigo: 'NV-RELE-CONFIG', reintentable: true });
+    const planear = (claveRele: string) => (correr(codigoDe(flujo, 'Planificar lote'), [{ mensajes: [{ mensajeId: 'm', conversacionId: 'c', to: '59170000001', texto: '', canal: 'rele', claveRele, tipo: 'image', adjunto: { mime: 'image/png', tamano: 1, sha256: SHA, voz: false } }] }], { 'Config base': CONFIG })[0]!.json);
+    for (const mala of ['', 'corta', 'con espacio y larga de sobra']) expect(planear(mala), mala).toMatchObject({ sinEnvio: 'NV-CLAVE', ruta: 'ninguna' });
+    expect(planear('c'.repeat(48))).toMatchObject({ sinEnvio: '', ruta: 'adjunto' });
+  });
+
+  const nombreEnviado = (nombre: string, canal: 'rele' | 'graph' = 'rele'): string => {
+    const s = servidor(canal, [adjR(40, 'document', MIME_DOC, { nombre })]);
+    const r = ejecutarFlujo({ servidor: s, enviar: () => ok('wamid.N'), leer: () => lectura(MIME_DOC), subir: subidaRele });
+    expect(s.docs[0]!.estado).toBe('aceptado');
+    return (r.llamadas[0]!.cuerpo['document'] as { filename: string }).filename;
+  };
+  it('nombre por el relé: U+202F y otros espacios raros pasan a espacio comun; las barras anchas y lo invisible se quitan', () => {
+    expect(nombreEnviado('Captura\u202fde\u00a0pantalla\u3000final.pdf')).toBe('Captura de pantalla final.pdf');
+    expect(nombreEnviado('a\uff0fb\uff3cc\u00add\u2028e.pdf')).toBe('abcde.pdf');
+  });
+  it('nombre por el relé: 240 unidades UTF-16 como mucho, sin partir pares y conservando la extension', () => {
+    const largo = nombreEnviado('\u{1F600}'.repeat(236) + '.pdf');
+    expect(largo).toBe('\u{1F600}'.repeat(118) + '.pdf');
+    expect(largo.length).toBe(240);
+    const sinExt = nombreEnviado('\u{1F600}'.repeat(240));
+    expect(sinExt).toBe('\u{1F600}'.repeat(120));
+    expect(nombreEnviado('a' + '\u{1F600}'.repeat(200))).toBe('a' + '\u{1F600}'.repeat(119)); // 239: no cabe medio par
+  });
+  it('nombre por el relé que queda vacio: documento.<ext>', () => {
+    for (const nombre of ['\uff0f\uff3c', '\u3000.pdf', '.pdf']) expect(nombreEnviado(nombre), JSON.stringify(nombre)).toBe('documento.pdf');
+  });
+  it('por Graph el mismo nombre NO cambia', () => {
+    const nombre = 'Captura\u202fde pantalla\uff0f1.pdf';
+    expect(nombreEnviado(nombre, 'graph')).toBe(nombre);
+  });
+
+  it('Graph sin cambios: la subida preparada y el cuerpo del envio son los de siempre', () => {
+    const planificado = { mensajeId: 'm', conversacionId: 'c', canal: 'graph', claveRele: 'c'.repeat(48), adjunto: { mime: 'image/png', ext: 'png', tamano: TAMANO, sha256: SHA },
+      cuerpoAdjunto: { messaging_product: 'whatsapp', to: '59170000001', type: 'image', image: {} } };
+    const a = correrConBinario(codigoDe(flujo, 'Preparar subida'), lectura('image/png'), { 'Planificar lote': planificado });
+    expect(JSON.stringify(a.json)).toBe('{"mensajeId":"m","conversacionId":"c","ruta":"subir","mime":"image/png"}');
+    const b = correrConBinario(codigoDe(flujo, 'Preparar envío del adjunto'), { json: { statusCode: 200, body: { id: 'MEDIA.1' } } }, { 'Planificar lote': planificado });
+    expect(JSON.stringify(b.json)).toBe('{"mensajeId":"m","conversacionId":"c","ruta":"enviar","cuerpoEnvio":{"messaging_product":"whatsapp","to":"59170000001","type":"image","image":{"id":"MEDIA.1"}}}');
   });
 });
