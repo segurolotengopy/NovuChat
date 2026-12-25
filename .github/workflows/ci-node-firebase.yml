@@ -73,7 +73,7 @@ on:
         default: dev
         options: [dev, produccion]
       tag:
-        # Solo para destino=produccion. El job de producción NO confía en este
+        # Solo para destino=produccion (con destino=dev, preparar falla). El job de producción NO confía en este
         # campo: verifica que el tag exista, no sea prerelease, sea ancestro de
         # origin/main y que quien ejecuta esté en vars.APROBADORES_PROD.
         description: 'Solo produccion — Tag vX.Y.Z ya creado (ancestro de main)'
@@ -163,6 +163,17 @@ jobs:
       # true si package.json define el script test:rules (pruebas de Firestore)
       hay_test_rules: ${{ steps.pm.outputs.hay_test_rules }}
     steps:
+      # destino=dev construye y despliega github.ref, pero calidad y seguridad
+      # analizan `tag`: con los dos, se verificaría una cosa y se desplegaría otra.
+      # Se rechaza en vez de construir el tag: los Environments staging y dev
+      # filtran por la rama del dispatch, y construir el tag eludiría ese filtro.
+      # Produccion no cambia.
+      - name: Rechazar un tag con destino=dev
+        if: github.event_name == 'workflow_dispatch' && inputs.destino == 'dev' && inputs.tag != ''
+        run: |
+          echo "::error::'tag' es solo para destino=produccion. Para dev, lance el workflow sobre la rama y sin tag."
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1246,7 +1257,7 @@ jobs:
     # empuja un commit a la rama de Dependabot (el job recibiría los secretos y
     # el OIDC sobre código que Dependabot abrió); `pull_request.user.login` es el
     # autor del PR y sigue siendo Dependabot aunque cambie el actor. La compuerta
-    # no se debilita: `compuerta-pr` solo exige `calidad` y `seguridad-estatica`.
+    # no se debilita: `compuerta-pr` no exige este job.
     if: >-
       github.event_name == 'pull_request'
       && github.event.pull_request.head.repo.full_name == github.repository
@@ -2478,12 +2489,14 @@ jobs:
 
   # ---------------------------------------------------------------------------
   # compuerta-pr (D1): ÚNICO status check que exigen los rulesets de main.
-  # Agrega calidad y seguridad-estatica (con o sin matriz) en un solo contexto
-  # estable; falla si cualquiera de sus needs no terminó en success.
+  # Agrega calidad, seguridad-estatica (con o sin matriz) y construir en un solo
+  # contexto estable; falla si cualquiera de sus needs no terminó en success, salvo
+  # las omisiones legítimas que se comprueban abajo. `construir` se exige desde el
+  # 25/12/2026: un PR que no compilaba (#891, #893) pasaba la compuerta.
   # ---------------------------------------------------------------------------
   compuerta-pr:
     name: compuerta-pr
-    needs: [preparar, calidad, calidad-documentacion, seguridad-estatica]
+    needs: [preparar, calidad, calidad-documentacion, seguridad-estatica, construir]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -2497,11 +2510,15 @@ jobs:
           R_CALIDAD: ${{ needs.calidad.result }}
           R_DOCS: ${{ needs.calidad-documentacion.result }}
           R_SEGURIDAD: ${{ needs.seguridad-estatica.result }}
+          # El mismo criterio que decide si `construir` corre.
+          ADMIN_CAMBIO: ${{ needs.preparar.outputs.admin_cambio }}
+          R_CONSTRUIR: ${{ needs.construir.result }}
         run: |
           set -euo pipefail
           echo "preparar=$R_PREPARAR"
           echo "calidad=$R_CALIDAD (componente=$HAY_COMPONENTE, cambio=$HUBO_CAMBIO)"
           echo "calidad-documentacion=$R_DOCS | seguridad-estatica=$R_SEGURIDAD"
+          echo "construir=$R_CONSTRUIR (componente=$HAY_COMPONENTE, cambio=$ADMIN_CAMBIO)"
 
           # Obligatorios SIEMPRE, toque o no el componente. Son los que
           # impiden que la compuerta quede vacia cuando 'calidad' se omite.
@@ -2511,6 +2528,14 @@ jobs:
               exit 1
             fi
           done
+
+          # 'construir' se omite solo si no hay componente o si este evento no lo
+          # toca (p. ej. un PR de solo documentacion). Lo demas bloquea.
+          if [[ "$R_CONSTRUIR" != "success" ]] \
+             && ! [[ "$R_CONSTRUIR" == "skipped" && ( "$HAY_COMPONENTE" != "true" || "$ADMIN_CAMBIO" == "false" ) ]]; then
+            echo "::error::compuerta-pr bloqueada: 'construir' termino en $R_CONSTRUIR (componente=$HAY_COMPONENTE, cambio=$ADMIN_CAMBIO)"
+            exit 1
+          fi
 
           # 'calidad' solo puede omitirse por dos motivos legitimos y
           # verificables: que el componente no exista todavia, o que este
