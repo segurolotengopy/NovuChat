@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compileFunction } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { ANA, conPedidoListo, crear, hablar, mTexto, modelo, textos } from './mundo';
+import { ANA, ENTREGA, conPedidoListo, crear, hablar, mTexto, modelo, sembrarEntrega, textos } from './mundo';
 
 const responde = (dice: string): string => {
   const m = crear({ base: { textoLibreParaTodos: 'true' }, modeloDice: modelo(dice) });
@@ -27,6 +27,22 @@ describe('con el pedido pendiente, la respuesta negada sale entera', () => {
     expect(x).not.toContain('Sabattini');   // habla del envío y no se preguntó por él: cae la oración ENTERA
   });
   it('AFIRMADA: «Tu pedido fue anulado.» no sale', () => expect(pendiente('Tu pedido fue anulado.')).not.toContain('fue anulado'));
+});
+
+describe('con el resumen ya pedido, «no está anulado» tampoco lo borra la red de acciones (visto con Haiku, 25/12/2026)', () => {
+  const preguntar = (dice: string): string => {
+    let ya = false;
+    const m = crear({ base: { textoLibreParaTodos: 'true' }, modeloDice: (() => (ya ? modelo(dice) : modelo('Anotado.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] }))) as never });
+    hablar(m, ANA, mTexto('quiero una billetera'));
+    sembrarEntrega(m, ANA, ENTREGA);
+    hablar(m, ANA, mTexto('quiero el resumen'));
+    ya = true;
+    return textos(hablar(m, ANA, mTexto('¿está anulado mi pedido?'))).join('\n');
+  };
+  for (const dice of ['No, tu pedido no está anulado. Si quieres, puedo pasarte con recepción. ¿Lo hago?', 'Hola, no, tu pedido no está anulado 🙂 Si quieres, dime.']) {
+    it(dice, () => expect(preguntar(dice)).toContain('no está anulado'));
+  }
+  it('NEGADA: una acción afirmada en la misma oración sigue cayendo', () => expect(preguntar('Tu pedido no está anulado y ya agregué otra billetera. ¿Seguimos?')).not.toContain('agregué'));
 });
 
 describe('la exención de pago', () => {
