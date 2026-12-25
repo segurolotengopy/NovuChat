@@ -36,7 +36,8 @@ export const ARCHIVO_DE_DATOS = join(AQUI, '../../../admin/scripts/datos/casa-be
 // +4 la RÁFAGA (pieza común `Flujos/src/core/rafaga/`; E5/E6 tramo 3b, 18/12/2026; ajuste n.º 1 de Silvana, «Sí, en E6» de Andres el 17/12/2026 y su orden del 18/12/2026 de terminar Bermejo con los ajustes, ráfaga incluida): 72 → 76; docs/versiones-por-cliente.md.
 // +2 la llamada a Claude Haiku 5.5 (opción `modelo`, 18/12/2026, orden de Andres): «Preparar pedido» y «Conversar con el modelo (Anthropic)» por variante: 76 → 78 en producción y 70 → 72 en prueba.
 // +1 «Traer catálogo del otro mercado» (19/12/2026): EXCEPCIÓN AUTORIZADA por Andres el 19/12/2026 («Agregar el nodo»): su regla de precios es +54 → ARS, otro → Bs y, si el cliente pide cambiar de moneda, la otra; sin este nodo el modelo no tiene el precio de la otra moneda (el contrato v1 da un solo mercado por llamada). 78 → 79 en producción y 72 → 73 en prueba. docs/versiones-por-cliente.md.
-export const TOPE_DE_NODOS = 81; // +2 la vía «enlace» del guardado de la imagen saliente (QR por enlace, 22/12/2026, plan PR-2). // +2 el indicador de escritura (21/11/2026, Andres)
+// +2 la ficha vigente del anuncio (módulo `campanas`, 24/12/2026; solo producción): 81 → 83, autorizado por Andres por botón el 24/12/2026. 0 mensajes por conversación.
+export const TOPE_DE_NODOS = 83; // +2 la vía «enlace» del guardado de la imagen saliente (QR por enlace, 22/12/2026, plan PR-2). // +2 el indicador de escritura (21/11/2026, Andres)
 // El tenant de este flujo para el marcador de la ruta del webhook del carrito (`REEMPLAZAR_RUTA_CARRITO_CASA_BERMEJO`).
 export const TENANT = 'casa-bermejo';
 /** La ráfaga: el ancla es «Puerta del turno» (antes de «Traer catálogo»: la ejecución que calla no lee el catálogo); el item sale de «Normalizar entrada», que emite `texto`, y corre una vez por mensaje. «Decidir turno» lee `textoDelTurno` de «Agrupar ráfaga». */
@@ -89,6 +90,8 @@ const CONFIG_BASE = {
     'vd-resumen-del-turno': ['../../src/modulos/venta-digital/nodos/resumen-del-turno.js'],
     // El miniCRM (módulo `crm`, comunes): lo que usa «Armar mensajes» para decidir y armar el prospecto (`crmPlanillaDeVenta`, `crmProspectoDeVenta`) y el código de los nodos de la rama (`crm.js`, el adaptador de señales y los nodos de prospecto y de decidir fila).
     'crm-venta': ['../../src/modulos/crm/prospecto-de-venta.js', '../../src/modulos/crm/planilla-de-venta.js'],
+    // La ficha vigente del anuncio (pieza pura del módulo `campanas`, `fa*`): lo usa «Decidir turno» para entregarla al modelo como dato.
+    'ficha-anuncio': ['../../src/modulos/campanas/ficha-del-anuncio.js'],
   },
   variantes: [
     { archivo: FLUJO_PRODUCCION, quitar: 'Entrada de prueba', nombre: 'se toma de los datos' },
@@ -196,7 +199,9 @@ const armador = crearArmadorDeVenta({
   reporteSaliente: "={{ (() => { const m = $('Armar mensajes').item.json; let principal = true; try { principal = !($('Enviar a WhatsApp').item.json || {}).error; } catch (e) { principal = true; } const r = { telefono: m.para, direccion: 'saliente', tipo: m.tipoReporte, texto: m.texto || '', idMeta: ((($json || {}).messages || [])[0] || {}).id || '' }; if (m.pase) r.pase = m.pase; if (m.evento === 'no_contactar') { r.evento = 'no_contactar'; } else if (typeof m.evento === 'string' && m.evento && principal) { r.evento = m.evento; if (m.reglaCobro === 2) r.reglaCobro = 2; if (m.referencia) r.referencia = m.referencia; if (m.monto !== undefined && m.monto !== null) r.monto = m.monto; if ((m.evento === 'qr_enviado' || m.evento === 'pedido_sin_cobro') && Array.isArray(m.lineas) && m.lineas.length) { r.lineas = m.lineas; if (m.entrega) r.entrega = m.entrega; if (typeof m.nota === 'string' && m.nota !== '') r.nota = Array.from(m.nota).slice(0, 500).join(''); if (m.evento === 'qr_enviado' && typeof m.reemplaza === 'string' && /^cat_[A-Za-z0-9_-]{1,56}$/.test(m.reemplaza)) r.reemplaza = m.reemplaza; if (m.evento === 'qr_enviado' && m.aparte === true) r.aparte = true; } } return JSON.stringify(r); })() }}",
   decisionDeAvisos: 'vxResolver',
   // Los DATOS del comercio (E2, 15/12/2026): `admin/scripts/datos/casa-bermejo/config-base.json`, leídos por el lector común (B0) y escritos en «Config base»; el código propio los lee de ahí al correr, con los accesores comunes de `datos-del-comercio.js`.
-  datosDelTenant: ['promptVoz', 'promptVozB', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos', 'marcaParaNegacion', 'palabrasNoNombre', 'cobroPorAliasAr'],
+  datosDelTenant: ['promptVoz', 'promptVozB', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos', 'marcaParaNegacion', 'palabrasNoNombre', 'cobroPorAliasAr', 'fichaDelAnuncio'],
+  // La ficha vigente del anuncio (opción `fichaDelAnuncio`): dos nodos solo en producción; la credencial del relé va por NOMBRE (el alias lo da la sesión de WhatsApp-Modular).
+  fichaDelAnuncio: { credencial: 'AAB1 envío · REEMPLAZAR_ALIAS_RELE_CASA_BERMEJO', posicion: [4220, 380] },
   anfitrionesExtra: [],
   conMarcadorExtra: ['Traer catálogo', 'Traer catálogo del otro mercado'],
   libresEnPruebaExtra: [],

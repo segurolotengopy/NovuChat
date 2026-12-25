@@ -45,7 +45,7 @@ const enElCodigo = (codigo: string, t: string): boolean => codigo.includes(comoL
 
 describe('E2 · los datos del comercio de Casa Bermejo', () => {
   it('el manifiesto declara las claves y el archivo trae exactamente esas (el lector común las valida: sin teléfonos, sin marcadores, sin claves reservadas)', () => {
-    expect(CLAVES).toEqual(['promptVoz', 'promptVozB', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos', 'marcaParaNegacion', 'palabrasNoNombre', 'cobroPorAliasAr']);   // la última: Orden de Andres del 23/12/2026 («quita el alias de pagos para Bermejo, coloca el mensaje de comunicación con recepción»)
+    expect(CLAVES).toEqual(['promptVoz', 'promptVozB', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos', 'marcaParaNegacion', 'palabrasNoNombre', 'cobroPorAliasAr', 'fichaDelAnuncio']);   // `fichaDelAnuncio` (24/12/2026): el interruptor de la ficha del anuncio; `cobroPorAliasAr`: Orden de Andres del 23/12/2026 («quita el alias de pagos para Bermejo, coloca el mensaje de comunicación con recepción»)
     expect([...Object.keys(DATOS)].sort()).toEqual([...CLAVES].sort());
     expect(DATOS['cobroPorAliasAr']).toBe(false);
   });

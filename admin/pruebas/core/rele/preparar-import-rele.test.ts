@@ -211,6 +211,29 @@ describe('preparar-import.sh y RELE_URL_INTERNA', () => {
     expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
     expect(existsSync(join(raiz, 'Flujos', 'salida-de-persona.local.json'))).toBe(true);
   });
+  it('la expresión exacta de la subida (`/v1/envio/medios/`), junto a la de envío, tampoco pide la lista', () => {
+    const base = "={{ $('Config base').first().json.releBaseUrl }}/v1/envio/";
+    const fin = "/{{ $('Config base').first().json.phoneNumberId }}";
+    const r = corrienteSalida({ url: `${base}medios${fin}`, otra: `${base}mensajes${fin}` });
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+    expect(existsSync(join(raiz, 'Flujos', 'salida-de-persona.local.json'))).toBe(true);
+  });
+  it('NIEGA: las variantes de la ruta de medios (doble barra, mayúsculas, concatenada, sin barra final) exigen la lista', () => {
+    const variantes: Record<string, string> = {
+      'doble barra': "={{ $('Config base').first().json.releBaseUrl }}//v1/envio/medios/1",
+      'barra doble dentro': "={{ $('Config base').first().json.releBaseUrl }}/v1/envio//medios/1",
+      'mayúsculas': "={{ $('Config base').first().json.releBaseUrl }}/v1/envio/MEDIOS/1",
+      'concatenada': "={{ $('Config base').first().json.releBaseUrl + '/v1/envio/' + 'medios/1' }}",
+      'sin barra final': "={{ $('Config base').first().json.releBaseUrl }}/v1/envio/medios",
+      'la legítima más otra': "={{ $('Config base').first().json.releBaseUrl }}/v1/envio/medios/1 y {{ x }}/V1/envio/",
+    };
+    for (const [nombre, url] of Object.entries(variantes)) {
+      const r = corrienteSalida({ url });
+      expect(r.status, `${nombre}\n${r.stdout}${r.stderr}`).toBe(1);
+      expect(`${r.stdout}${r.stderr}`, nombre).toContain('RELE_BASES_PERMITIDAS');
+      expect(existsSync(join(raiz, 'Flujos', 'salida-de-persona.local.json')), nombre).toBe(false);
+    }
+  });
   it('el Flujos/salida-de-persona.json REAL se prepara sin RELE_BASES_PERMITIDAS (la regla nueva no rompe su uso legítimo)', () => {
     copyFileSync(join(REPO, 'Flujos', 'salida-de-persona.json'), join(raiz, 'Flujos', 'salida-de-persona.json'));
     rmSync(join(raiz, 'Flujos', 'salida-de-persona.local.json'), { force: true });

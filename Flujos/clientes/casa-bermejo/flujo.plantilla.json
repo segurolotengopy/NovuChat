@@ -798,7 +798,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "@@todo+baja+lista-catalogo:nodos/decidir-turno.js"
+        "jsCode": "@@todo+baja+lista-catalogo+ficha-anuncio:nodos/decidir-turno.js"
       },
       "id": "decidir-turno",
       "name": "Decidir turno",

@@ -508,37 +508,147 @@ describe('contra el emulador, como proceso', () => {
     expect(hijo(revertir(t3, r3, ['--aplicar'])).stdout).not.toContain('ANTES DE ENCENDER');
   });
 
-  const ruta_ = async (t: string, canalSalida?: string) => { await db.collection('rutasWhatsApp').doc(`ruta-${t}-${canalSalida ?? 'sin'}`).set({ tenantId: t, estado: 'activo', ...(canalSalida ? { canalSalida } : {}) }); };
+  const ruta_ = async (t: string, canalSalida?: string, extra: Record<string, unknown> = {}, sufijo = '') => {
+    await db.collection('rutasWhatsApp').doc(`ruta-${t}-${canalSalida ?? 'sin'}${sufijo}`).set({ tenantId: t, estado: 'activo', ...(canalSalida ? { canalSalida } : {}), ...extra });
+  };
+  const CON_RELE = { aliasSecreto: 'clienteRr' };
+  type Visto = { alias: unknown; opcion: unknown };
+  /** `ejecutar` en proceso, con un verificador de prueba que anota lo que le piden. */
+  const correr = async (t: string, extra: Cfg = {}, ok: boolean | ((alias: unknown) => boolean) = true, sinVerificador = false) => {
+    const vistos: Visto[] = [];
+    const salida: string[] = [];
+    const respaldo = rutaRespaldo();
+    const cfg: Cfg = {
+      proyecto: PROYECTO, entorno: 'emulador', tenant: t, valor: true, aplicar: true, revertir: false,
+      respaldo, respaldoResuelto: base.comprobarRespaldo(respaldo).real ?? null, alias: 'clienteRr', envArchivo: '.env', ...extra,
+    };
+    const verificarSalida = async (c: Cfg, o: { opcion?: string } = {}) => {
+      vistos.push({ alias: c['alias'], opcion: o.opcion });
+      return { ok: typeof ok === 'function' ? ok(c['alias']) : ok };
+    };
+    const codigo = await mod.ejecutar(cfg, { db, FieldValue, log: (x: string) => salida.push(x), ...(sinVerificador ? {} : { verificarSalida }) });
+    return { codigo, vistos, texto: salida.join('\n') };
+  };
+  const intacta = async (t: string) => {
+    expect((await hoy(t)).data()).not.toHaveProperty('personaPuedeEnviarMedios');
+    expect(await auditorias(t)).toHaveLength(0);
+  };
 
-  it('NEGATIVA: con una ruta «rele» no se enciende (aunque haya otra graph, y aunque ya esté encendida) y nada queda escrito', async () => {
+  it('argumentos: --alias y --env van juntos y con la forma de Retomar; --sin-redespliegue pasa al cfg', () => {
+    const E = { FIRESTORE_EMULATOR_HOST: '127.0.0.1:1' };
+    const b = args('tienda-prueba', 'true');
+    expect(mod.analizarArgumentos(b, E).cfg).toMatchObject({ alias: null, envArchivo: null, sinRedespliegue: false });
+    expect(mod.analizarArgumentos([...b, '--alias', 'clienteRr', '--env', '.env', '--sin-redespliegue'], E).cfg)
+      .toMatchObject({ alias: 'clienteRr', envArchivo: '.env', sinRedespliegue: true });
+    for (const malo of [['--alias', 'clienteRr'], ['--env', '.env'], ['--alias', '../x', '--env', '.env'], ['--alias', 'clienteRr', '--env', '../.env'], ['--alias', 'clienteRr', '--env', '/etc/passwd']]) {
+      expect(mod.analizarArgumentos([...b, ...malo], E).ok, malo.join(' ')).toBe(false);
+    }
+  });
+
+  it('ruta «rele»: con el verificador en OK se enciende, y se le pide --medios', async () => {
+    const t = nuevoTenant();
+    await ficha(t);
+    await ruta_(t, 'rele', CON_RELE);
+    const r = await correr(t);
+    expect(r.codigo, r.texto).toBe(0);
+    expect(r.vistos).toEqual([{ alias: 'clienteRr', opcion: '--medios' }]);
+    expect((await hoy(t)).get('personaPuedeEnviarMedios')).toBe(true);
+  });
+
+  it('NEGATIVA: ruta «rele» con el verificador en falla: 2 y nada escrito (aunque haya otra graph, y aunque ya esté encendida)', async () => {
     for (const previa of [undefined, true]) {
       const t = nuevoTenant();
       await ficha(t, previa === undefined ? {} : { personaPuedeEnviarMedios: previa });
-      await ruta_(t, 'graph');
-      await ruta_(t, 'rele');
+      await ruta_(t, 'graph', { aliasSecreto: 'clienteGg' });
+      await ruta_(t, 'rele', CON_RELE);
       const h0 = await hora(t);
-      for (const extra of [[], ['--aplicar', '--respaldo', rutaRespaldo()]]) {
-        const r = hijo(args(t, 'true', extra));
-        expect(r.status, r.stdout + r.stderr).toBe(2);
-        expect(r.stdout).toContain('por el relé no salen adjuntos');
+      for (const aplicar of [false, true]) {
+        const r = await correr(t, { aplicar }, false);
+        expect(r.codigo, r.texto).toBe(2);
+        expect(r.vistos).toEqual([{ alias: 'clienteRr', opcion: '--medios' }]);
+        expect(r.texto).toContain('no pasó la verificación con --medios');
       }
       expect(await hora(t)).toBe(h0);
       expect(await auditorias(t)).toHaveLength(0);
     }
   });
 
-  it('NEGATIVA: revertir hacia «true» con una ruta «rele» sale 2; apagar SÍ funciona', async () => {
+  it('dos alias por relé: se verifica cada uno y basta que falle uno para no escribir', async () => {
+    const t = nuevoTenant();
+    await ficha(t);
+    await ruta_(t, 'rele', CON_RELE);
+    await ruta_(t, 'rele', { aliasSecreto: 'clienteSs' }, '-2');
+    const r = await correr(t, {}, (alias) => alias !== 'clienteSs');
+    expect(r.codigo, r.texto).toBe(2);
+    expect(r.vistos.map((v) => v.alias).sort()).toEqual(['clienteRr', 'clienteSs']);
+    expect(r.vistos.every((v) => v.opcion === '--medios')).toBe(true);
+    await intacta(t);
+  });
+
+  it('NEGATIVAS: ruta «rele» sin --alias/--env, con un alias ajeno (aunque sea el de la ruta graph), con una ruta sin alias o sin verificador: 2 sin verificar ni escribir', async () => {
+    const t = nuevoTenant();
+    await ficha(t);
+    await ruta_(t, 'graph', { aliasSecreto: 'clienteGg' });
+    await ruta_(t, 'rele', CON_RELE);
+    for (const extra of [{ alias: null, envArchivo: null }, { alias: 'clienteGg' }, { alias: 'clienteXx' }]) {
+      const r = await correr(t, extra);
+      expect(r.codigo, JSON.stringify(extra) + r.texto).toBe(2);
+      expect(r.vistos).toEqual([]);
+    }
+    expect((await correr(t, {}, true, true)).codigo).toBe(2);
+    await intacta(t);
+    await ruta_(t, 'rele', {}, '-sin-alias');
+    const r = await correr(t);
+    expect(r.codigo, r.texto).toBe(2);
+    expect(r.texto).toContain('no tiene alias');
+    expect(r.vistos).toEqual([]);
+    await intacta(t);
+  });
+
+  it('NEGATIVA como proceso: ruta «rele» sin --alias y --env no enciende', async () => {
+    const t = nuevoTenant();
+    await ficha(t);
+    await ruta_(t, 'rele', CON_RELE);
+    const r = hijo(args(t, 'true', ['--aplicar', '--respaldo', rutaRespaldo()]));
+    expect(r.status, r.stdout + r.stderr).toBe(2);
+    expect(r.stdout).toContain('faltan --alias y --env');
+    await intacta(t);
+  });
+
+  it('revertir hacia «true» con ruta «rele» exige el verificador; apagar y revertir hacia apagado NUNCA lo llaman', async () => {
     const t = nuevoTenant();
     await ficha(t, { personaPuedeEnviarMedios: true });
-    await ruta_(t, 'rele');
-    const ruta = rutaRespaldo();
-    expect(hijo(args(t, 'false', ['--aplicar', '--respaldo', ruta])).status).toBe(0);
+    await ruta_(t, 'rele', CON_RELE);
+    // Apagar: sin alias, sin env y sin verificador.
+    const apagado = rutaRespaldo();
+    expect(hijo(args(t, 'false', ['--aplicar', '--respaldo', apagado])).status).toBe(0);
+    await db.doc(`tenants/${t}`).update({ personaPuedeEnviarMedios: true });
+    const off = await correr(t, { valor: false, alias: null, envArchivo: null }, false);
+    expect(off.codigo, off.texto).toBe(0);
+    expect(off.vistos).toEqual([]);
+    // Volver a encender por --revertir: con el verificador en falla (o sin él), nada.
     for (const extra of [[], ['--aplicar']]) {
-      const r = hijo(revertir(t, ruta, extra));
+      const r = hijo(revertir(t, apagado, extra));
       expect(r.status, r.stdout + r.stderr).toBe(2);
-      expect(r.stdout).toContain('por el relé no salen adjuntos');
+      expect(r.stdout).toContain('faltan --alias y --env');
     }
+    const cfg = { revertir: true, valor: null, respaldo: apagado, respaldoResuelto: base.comprobarRespaldo(apagado, { lectura: true }).real ?? null };
+    const falla = await correr(t, cfg, false);
+    expect(falla.codigo, falla.texto).toBe(2);
+    expect(falla.vistos).toEqual([{ alias: 'clienteRr', opcion: '--medios' }]);
     expect((await hoy(t)).get('personaPuedeEnviarMedios')).toBe(false);
+    const bien = await correr(t, cfg, true);
+    expect(bien.codigo, bien.texto).toBe(0);
+    expect((await hoy(t)).get('personaPuedeEnviarMedios')).toBe(true);
+  });
+
+  it('una ruta «rele» que no está activa no cuenta: se enciende sin pedir verificación', async () => {
+    const t = nuevoTenant();
+    await ficha(t);
+    await ruta_(t, 'rele', { ...CON_RELE, estado: 'suspendido' });
+    const r = await correr(t, { alias: null, envArchivo: null }, false);
+    expect(r.codigo, r.texto).toBe(0);
+    expect(r.vistos).toEqual([]);
   });
 
   it('con ruta graph o sin canal, encender funciona como siempre', async () => {
