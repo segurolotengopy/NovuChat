@@ -120,6 +120,15 @@ describe('datos-asistente.mjs', () => {
     expect(salida.join('\n')).toContain('ya estuvo vigente');
   });
 
+  it('NEGADO: volver a un borrador que nunca estuvo vigente, sin --pruebas, no publica el guion', async () => {
+    expect(await correr('borrador', { datos: datos({ instruccionesExtra: 'Guion sin batería.' }), aplicar: true })).toBe(0);
+    const borrador = String((await ficha())?.['borrador']);
+    const antes = await ficha();
+    expect(await correr('volver', { aplicar: true, version: borrador })).toBe(2);
+    expect(salida.join('\n')).toContain('volver exige --pruebas');
+    expect((await ficha())?.['vigente']).toBe(antes?.['vigente']);
+  });
+
   it('ver avisa que un borrador inválido llegaría como lo incrustado', async () => {
     await db.doc(`tenants/${T}/versionesAsistente/9`).set({ claves: { rotuloDemo: 'x' } });
     await db.doc(`tenants/${T}`).update({ 'datosAsistente.borrador': 9 });

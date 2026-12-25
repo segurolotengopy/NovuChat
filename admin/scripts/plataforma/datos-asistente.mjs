@@ -17,8 +17,8 @@
  * `--aplicar` contra una base real lleva el botón de Andres. Antes de escribir se muestra la diferencia.
  * Opcionales al escribir: `--aprobado-por <texto>` y `--pruebas <texto>`, que quedan en la versión.
  *
- * REVISA EL TEXTO NUEVO de las cinco claves al sembrar, guardar borrador, promover y volver; promover un cambio de
- * `instruccionesExtra` exige `--pruebas`.
+ * REVISA EL TEXTO NUEVO de las cinco claves al sembrar, guardar borrador, promover y volver. Publicar un cambio de
+ * `instruccionesExtra` (promover, o volver a una versión que nunca estuvo vigente) exige `--pruebas`.
  *
  * USA EL VALIDADOR DEL SERVIDOR (`functions/lib`, hay que haber corrido `pnpm functions:build`). Una versión inválida no se guarda.
  *
@@ -231,8 +231,9 @@ export async function ejecutar(cfg, { db, FieldValue, validador, revision, log =
     log('  ⚠ Esa versión ya estuvo vigente: se avisa y se permite volver.');
   }
   // Precios, cobro, pagos o identidad no se distinguen sin listas de frases: CUALQUIER cambio del guion pide la batería.
-  if (cfg.accion === 'promover' && antes.instruccionesExtra !== claves.instruccionesExtra && !String(cfg.pruebas ?? '').trim()) {
-    log('✗ Cambia `instruccionesExtra`: promover exige --pruebas con la referencia de la batería.');
+  const publica = cfg.accion === 'promover' || (cfg.accion === 'volver' && !emergencia);
+  if (publica && antes.instruccionesExtra !== claves.instruccionesExtra && !String(cfg.pruebas ?? '').trim()) {
+    log(`✗ Cambia \`instruccionesExtra\`: ${cfg.accion} exige --pruebas con la referencia de la batería.`);
     return 2;
   }
 
