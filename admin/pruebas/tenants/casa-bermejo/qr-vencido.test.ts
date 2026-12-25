@@ -79,5 +79,6 @@ describe('un QR vencido no sale por enlace', () => {
     for (const x of todo(t)) expect(x).not.toContain('imagenDeCobro');
     expect(JSON.stringify(t.mensajes[0]?.payload)).toContain('wa.me');
     expect(t.avisos).toHaveLength(1);
+    expect((m.sd['casabermejo'] as Record<string, Record<string, number>>)[ANA]!['qrHastaMs']).toBeGreaterThan(0);
   });
 });
