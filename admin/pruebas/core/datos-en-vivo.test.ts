@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { ejecutar, type J } from '../lib/flujo.ts';
 
@@ -22,7 +23,8 @@ const panel = (extra: J = {}): J => ({ statusCode: 200, body: { tenantId: 't', f
 const vivo = (claves: unknown): J => panel({ datosDelAsistente: { version: 2, estado: 'vigente', claves } });
 const correr = (codigo: string, resp: J, base: J = BASE): J => ejecutar(codigo, [resp], { 'Config base': base })[0] ?? {};
 
-const pieza = new Function(`${leer('Flujos/src/core/datos/datos-en-vivo.js')}\nreturn datosEnVivo;`)() as
+const compilar = (codigo: string, ...nombres: string[]) => vm.compileFunction(codigo, nombres);
+const pieza = compilar(`${leer('Flujos/src/core/datos/datos-en-vivo.js')}\nreturn datosEnVivo;`)() as
   (base: J, cuerpo: J | null, claves: string[], o?: { filtrarFrase?: (t: string) => boolean }) => J;
 const mezclar = (base: J, claves: J, admitidas = Object.keys(claves), o?: { filtrarFrase?: (t: string) => boolean }) =>
   pieza(base, { datosDelAsistente: { claves } }, admitidas, o);
@@ -94,7 +96,7 @@ describe('la pieza común', () => {
   it('derivacionIntros con UNA sola subclave viva: las demás siguen incrustadas y el flujo no queda mudo', () => {
     const conIntros: J = { derivacionIntros: JSON.stringify({ una: 'Intro uno', dos: 'Intro dos' }) };
     const s = mezclar(conIntros, { derivacionIntros: { una: 'Intro nueva' } }, ['derivacionIntros'], { filtrarFrase: () => true });
-    const vdIntro = new Function('cnPrimero', `${leer('Flujos/src/modulos/venta-digital/datos-del-comercio.js')}\nreturn vdIntro;`)(() => s) as (m: string) => string;
+    const vdIntro = compilar(`${leer('Flujos/src/modulos/venta-digital/datos-del-comercio.js')}\nreturn vdIntro;`, 'cnPrimero')(() => s) as (m: string) => string;
     expect([vdIntro('una'), vdIntro('dos')]).toEqual(['Intro nueva', 'Intro dos']);
   });
   it('NEGADO: un nombre interno nuevo no entra, ni en un objeto ni dentro de una lista', () => {
