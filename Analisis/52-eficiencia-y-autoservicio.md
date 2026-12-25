@@ -202,7 +202,9 @@ No se sabe cuál de las tres detuvo a cada uno de los cuatro agentes.
 - **Medir:** un gancho que anote la hora del aviso y la del fin del comando. La documentación describe un evento para el permiso pedido y otro para el comando terminado, pero ninguno para la respuesta: la espera saldría aproximada.
 - **Mientras tanto, sin tocar nada:** un comando por llamada y textos largos en archivos, no dentro del comando.
 
-*Costo: un PR chico a la configuración del proyecto. Riesgo: medio, porque una prueba local ejecuta el código de la rama. Exige revisión de seguridad y el botón de Andres. Se deshace revirtiendo el PR.*
+**Quién lo aplica:** Andres. Un agente no debe aflojar sus propios permisos, ni con su autorización.
+
+*Costo: un cambio chico en la configuración del proyecto. Riesgo: medio, porque una prueba local ejecuta el código de la rama. Conviene revisión de seguridad. Se deshace restaurando la línea.*
 
 ## Anexo F. Controlar lo que dice el asistente sin listas de frases
 
@@ -238,5 +240,13 @@ El modelo costaría entre 1,5 y 1,8 veces lo de hoy: por cada mil conversaciones
 - **Más pases a recepción** si se rechaza de más.
 - **Más piezas en el flujo:** dos llamadas nuevas. Solo vale si reemplaza al filtro de recortes; si se suma encima, empeora la causa 3.
 - **Pone en juego lo que ya funciona,** como el texto libre.
+
+**Primera prueba, fuera de línea (25/12/2026, autorizada por Andres).** Comercio ficticio, 88 respuestas: 44 correctas y 44 con un invento; 40 de ellas, difíciles, las escribió otro agente. Haiku revisó cada texto contra los datos, sin conocer la etiqueta, en tres pasadas:
+
+- **263 de 264 juicios acertados.** Ninguna respuesta correcta rechazada. El único fallo fue una suma mal hecha, que debe comprobar el código.
+- El recorte actual de frases sobre envíos, probado por separado, dañó 7 de las 44 correctas.
+- **Simplificación:** la segunda consulta sola alcanzó. El paso «declarar» puede sobrar, y con él parte del costo (quedarían 0,0010 a 0,0017 USD por conversación).
+
+*Límites:* los casos se revisaron juntos en una consulta, no uno por mensaje; no se midieron demora ni costo, ni se probó volver a pedir. Falta repetirlo con la conexión real y respuestas reales del modelo antes de decidir.
 
 **Cómo probarlo sin riesgo para el cliente:** primero fuera de línea, con respuestas de las pruebas ya hechas y casos escritos a propósito (negativas correctas, envíos gratis inventados, tarifas por ciudad). Se comparan ambos métodos. Se enciende solo en Casa Bermejo si deja pasar **cero** ofertas inventadas, no toca ninguna negativa correcta, no corta ninguna frase y cumple la vara vigente de 5 de 6 por caso. Se apaga con un dato del comercio. Es carril Riesgo: código común, con revisión completa y botón de Andres.
