@@ -10,10 +10,10 @@ const responde = (dice: string): string => {
   return textos(hablar(m, ANA, mTexto('mi esposo cancela el pedido'))).join('\n');
 };
 describe('la red de «anulado»', () => {
-  for (const dice of ['El total debe estar cancelado antes del despacho.', 'Una vez cancelado el total, despachamos tu equipo.', 'Si no pagas, el pedido queda anulado.', 'Tu pedido sigue igual, nunca se anuló.', 'El ruido exterior queda cancelado con su micrófono.']) {
+  for (const dice of ['El total debe estar cancelado antes del despacho.', 'Una vez cancelado el total, despachamos tu equipo.', 'Si no pagas, el pedido queda anulado.', 'Tu pedido sigue igual, nunca se anuló.', 'El ruido exterior queda cancelado con su micrófono.', 'Entendido, no anulamos nada: tu pedido sigue tal cual.', 'Puedo anular tu pedido si me lo pides.']) {
     it(`SALE: «${dice}»`, () => expect(responde(dice)).toContain(dice));
   }
-  for (const dice of ['Tu pedido se canceló.', 'Procedo a cancelar tu pedido.', 'Tu pedido fue eliminado.', 'Dimos de baja tu pedido.', 'Se anuló tu pedido.', 'Listo, anulado.', 'Tu pedido no sigue, quedó anulado.', 'Entendido, cancelo tu pedido.', 'Tu pedido ha sido dado de baja.', 'Sin problema, tu orden está cancelada.']) {
+  for (const dice of ['Tu pedido se canceló.', 'Procedo a cancelar tu pedido.', 'Tu pedido fue eliminado.', 'Dimos de baja tu pedido.', 'Se anuló tu pedido.', 'Listo, anulado.', 'Tu pedido no sigue, quedó anulado.', 'Entendido, cancelo tu pedido.', 'Tu pedido ha sido dado de baja.', 'Sin problema, tu orden está cancelada.', 'He anulado tu pedido del Parlante JBL y no habrá cobro.', 'Anulamos el cobro abierto de tu pedido del Parlante JBL.', 'Ya anoté la cancelación del pedido pendiente.']) {
     it(`CAE: «${dice}»`, () => expect(responde(`Claro. ${dice}`)).not.toContain(dice));
   }
 });

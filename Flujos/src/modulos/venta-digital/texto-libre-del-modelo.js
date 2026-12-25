@@ -390,7 +390,7 @@ function vxTraeConsulta(crudo) { return /[¿?]/.test(String(crudo || '')) || /\b
 const VX_ANULACION_AFIRMADA = [
   /\b(?:pedido|compra)\b(?: \w+){0,2}? (?:queda|quedo|quedara|esta|fue|se|ha sido|ha quedado) (?:anulad|cancelad|eliminad|sin efecto|dad[oa] de baja|anulo|cancelo|elimino)\w*/,
   /\b(?:queda|quedo) (?:anulad[oa]|sin efecto)\b|\b(?:queda|quedo) (?:anulad|cancelad|eliminad)[oa] (?:tu|su|el|la) (?:pedido|compra)\b/,
-  /\b(?:anule|anulo|anulamos|cancelo|cancelamos|elimine|eliminamos|dimos de baja|doy de baja|procedo a (?:anular|cancelar|eliminar)) (?:\w+ ){0,2}?(?:pedido|compra)\b|\blo (?:anulo|anulamos|anule)\b/,
+  /\b(?:anule|anulo|anulamos|cancelo|cancelamos|elimine|eliminamos|(?:he|hemos) (?:anulado|cancelado|eliminado)|dimos de baja|doy de baja|procedo a (?:anular|cancelar|eliminar)) (?:\w+ ){0,5}?(?:pedido|compra)\b|\blo (?:anulo|anulamos|anule)\b|\banote (?:la|tu|su) (?:cancelacion|anulacion)\b/,
   /\bregistrad[oa] (?:tu |su )?(?:solicitud de )?(?:cancelacion|anulacion)\b|^(?:listo |ok |entendido )?(?:tu |su )?(?:pedido|compra) (?:anulad|cancelad|eliminad)[oa]\b|^(?:listo |ok )anulad[oa]\b/];
 function vxSinAnulacionAfirmada(texto) {
   const t = String(texto || '');
