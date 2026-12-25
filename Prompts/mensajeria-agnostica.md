@@ -45,7 +45,7 @@ trabajando ahí.
 5. **Ningún token en n8n ni en el repositorio.** Las credenciales de envío de
    cada canal viven en Secret Manager y las usa solo la Function `enviar`.
 6. **Nada de Meta ni de producción se escribe sin el «sí» de Andres en el
-   chat.** Tú operas; él autoriza. Nunca le pasás comandos para que corra.
+   chat.** Tú operas; él autoriza. Nunca le pasas comandos para que corra.
 
 ## Reutilizar antes de escribir
 

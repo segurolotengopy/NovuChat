@@ -66,12 +66,13 @@ describe('una pregunta en medio del cierre: el asistente responde y el MISMO men
     expect(ficha(m).pide).toEqual(['nombre', 'documento', 'celular']);
     expect(hayQr(t)).toBe(false);
   });
-  it('4. resumen: la respuesta y el MISMO resumen con «Confirmar pedido» y «Corregir datos»; sin QR', () => {
+  it('4. resumen ya visto (24/12/2026): la respuesta y UNA línea del pedido pendiente con «Confirmar pedido» y «Corregir datos»; sin QR', () => {
     const m = enResumen(DICE);
     const t = hablar(m, ANA, mTexto(PREG));
     expect(t.mensajes).toHaveLength(1);
     expect(cuerpo(t)).toContain(RESPUESTA);
-    expect(cuerpo(t)).toMatch(/Cochabamba/);
+    expect(cuerpo(t)).toContain('Pedido pendiente de confirmar:');
+    expect(cuerpo(t)).not.toContain('Datos de entrega');
     expect(botones(t)).toHaveLength(2);
     expect(botones(t).join(' ')).toMatch(/Confirmar pedido/);
     expect(botones(t).join(' ')).toMatch(/Corregir datos/);
@@ -122,14 +123,14 @@ describe('una pregunta en medio del cierre: el asistente responde y el MISMO men
     expect(cuerpo(t)).toMatch(/ciudad/i);
     expect(ficha(m).pide).toEqual(['ciudad']);
   });
-  it('10. una respuesta larga en el resumen: el cuerpo cabe en 1024, se conservan solo oraciones enteras y el resumen con sus dos botones sigue completo', () => {
+  it('10. una respuesta larga en el resumen: el cuerpo cabe en 1024, se conservan solo oraciones enteras y la línea del pendiente con sus dos botones sigue completa', () => {
     const larga = Array.from({ length: 30 }, (_, i) => `La billetera es de cuero genuino con costuras reforzadas número ${i + 1}.`).join(' ');
     const m = enResumen(larga);
     const t = hablar(m, ANA, mTexto(PREG));
     expect(t.mensajes).toHaveLength(1);
     expect(cuerpo(t).length).toBeLessThanOrEqual(1024);
     expect(botones(t).join(' ')).toMatch(/Corregir datos/);
-    expect(cuerpo(t)).toMatch(/Cochabamba/);
+    expect(cuerpo(t)).toContain('Pedido pendiente de confirmar:');
     expect(cuerpo(t)).toMatch(/La billetera es de cuero genuino con costuras reforzadas número 1\./);
     expect(cuerpo(t)).not.toMatch(/…/);
     expect(hayQr(t)).toBe(false);

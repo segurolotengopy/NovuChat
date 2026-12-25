@@ -19,7 +19,7 @@ import { fichaInicial } from '../../scripts/plataforma/alta-comercio.mjs';
 // @ts-expect-error módulo .mjs sin tipos
 import { chequeoSecreto } from '../../scripts/plataforma/verificar-salida-persona.mjs';
 // @ts-expect-error módulo .mjs sin tipos
-import { analizarArgumentos, argumentosDelPaso, aliasDeRutas, comprobarAsistente, comprobarCanal, esComercioNoTocado, repasarTodos, censurar, correrPasos, lineasDeTodos, pasosDelEncendido, validarOrden } from '../../scripts/plataforma/encender-conversacion.mjs';
+import { analizarArgumentos, argumentosDelPaso, aliasDeRutas, comprobarAsistente, comprobarCanal, esComercioNoTocado, repasarTodos, censurar, correrPasos, lineasDeTodos, pasosDelEncendido, validarOrden, opcionDeVerificacion } from '../../scripts/plataforma/encender-conversacion.mjs';
 
 type Paso = { id: string; tipo: string; bandera?: string; escribe: boolean; enSeco: boolean; args?: string[]; revertir?: string | null; titulo: string; sondeo?: { args: string[] } };
 
@@ -521,33 +521,41 @@ describe('línea que solo envía por el relé (--solo-rele)', () => {
     collection: () => ({ where: () => ({ get: async () => ({ docs: filas.map((f, i) => ({ id: `99000${i}`, get: (k: string) => f[k] })) }) }) }),
   });
 
-  it('el plan no tiene relé inerte, ni --medios, ni --canal-graph, ni credencial de envío, ni la bandera de medios; la puerta va antes de cada bandera', () => {
+  it('el plan no tiene relé inerte, ni --canal-graph, ni credencial de envío; la puerta lleva --medios y la bandera de medios va después de ella', () => {
     const ps = plan();
-    expect(ps.map((p) => p.id)).toEqual(['alias', 'timbre-carga', 'timbre-activar', 'puerta', ...CAMPOS.filter((c) => c !== 'personaPuedeEnviarMedios')]);
-    const todo = JSON.stringify(ps.map((p) => p.args ?? []));
+    expect(ps.map((p) => p.id)).toEqual(['alias', 'timbre-carga', 'timbre-activar', 'puerta', ...CAMPOS]);
+    const todo = JSON.stringify(ps.filter((p) => p.tipo !== 'puerta').map((p) => p.args ?? []));
     for (const x of ['--medios', '--rele-inerte', '--canal-graph', '--cred-envio', '--crear-rele-inerte']) expect(todo, x).not.toContain(x);
+    expect(ps[indice(ps, 'puerta')]?.args).toContain('--medios');
     for (const id of ['timbre-carga', 'timbre-activar']) {
       const p = ps[indice(ps, id)] as Paso;
       expect(p.args).toEqual(expect.arrayContaining(['--cred-ingesta', '--cred-rele', 'Rele Z', '--solo-rele']));
     }
     expect(ps[indice(ps, 'timbre-carga')]?.sondeo?.args).toContain('--solo-rele');
     for (const p of ps.filter((x) => x.tipo === 'bandera')) expect(indice(ps, p.id)).toBeGreaterThan(indice(ps, 'puerta'));
-    expect(validarOrden(ps, { soloRele: true })).toEqual([]);
+    expect(validarOrden(ps)).toEqual([]);
   });
 
-  it('NEGATIVAS de validarOrden: la bandera de medios con soloRele, y su ausencia sin él', async () => {
-    expect(validarOrden(pasos(), { soloRele: true }).join('|')).toMatch(/personaPuedeEnviarMedios.*debe ser 0/);
-    expect(validarOrden(plan()).join('|')).toMatch(/personaPuedeEnviarMedios.*debe ser 1/);
+  it('la bandera de medios verifica con alias y env, y con --medios; Retomar sigue con --plantillas', () => {
+    const p = plan().find((x) => x.bandera === 'personaPuedeEnviarMedios') as Paso & { verificacion?: unknown };
+    expect(p.verificacion).toEqual({ alias: 'clienteZz', env: '.env' });
+    expect(opcionDeVerificacion('personaPuedeEnviarMedios')).toBe('--medios');
+    expect(opcionDeVerificacion('personaPuedeRetomar')).toBe('--plantillas');
+  });
+
+  it('NEGATIVAS: sin la bandera de medios el plan no es válido, y si la puerta falla no se escribe ninguna', async () => {
+    expect(validarOrden(plan().filter((p) => p.bandera !== 'personaPuedeEnviarMedios')).join('|')).toMatch(/personaPuedeEnviarMedios.*debe ser 1/);
     const corridos: string[] = [];
     // El alias aparece en el mapa una vez que su paso corrió (se relee antes de cada bandera).
-    const deps = {
-      log: () => {}, ejecutar: async (p: Paso) => { corridos.push(p.id); return 0; },
+    const deps = (falla: boolean) => ({
+      log: () => {}, ejecutar: async (p: Paso) => { corridos.push(p.id); return falla && p.id === 'puerta' ? 1 : 0; },
       sondear: async (p: Paso) => (p.id === 'alias' && corridos.includes('alias') ? { codigo: 3, salida: 'el alias pedido está presente' } : { codigo: 2, salida: '' }),
-    };
-    expect((await correrPasos(pasos(), { aplicar: true, deps, soloRele: true })).codigo).toBe(2);
-    expect(corridos).toEqual([]);
-    expect((await correrPasos(plan(), { aplicar: true, deps, soloRele: true })).codigo).toBe(0);
-    expect(corridos).not.toContain('personaPuedeEnviarMedios');
+    });
+    expect((await correrPasos(plan(), { aplicar: true, deps: deps(true) })).codigo).toBe(3);
+    for (const c of CAMPOS) expect(corridos).not.toContain(c);
+    corridos.length = 0;
+    expect((await correrPasos(plan(), { aplicar: true, deps: deps(false) })).codigo).toBe(0);
+    expect(corridos).toContain('personaPuedeEnviarMedios');
     expect(corridos).not.toContain('rele-inerte');
   });
 
@@ -615,16 +623,10 @@ describe('línea que solo envía por el relé (--solo-rele)', () => {
     expect(analizarArgumentos(['--tenant', 'comercio-z', '--env', '.env', '--cred-ingesta', 'a', '--cred-rele', 'r'], ENV).ok).toBe(false);
   });
 
-  it('--todos: en un comercio por el relé la bandera de medios no cuenta como faltante y se dice; en los demás sí', async () => {
+  it('--todos: en un comercio por el relé la bandera de medios TAMBIÉN cuenta como faltante, y ya no se la da por imposible', async () => {
     const docs = ['a-rele', 'b-graph'].map((id) => ({ id, get: (k: string) => (k === 'estado' ? 'activo' : undefined), data: () => ({}) }));
-    const db = { collection: (c: string) => (c === 'tenants' ? { get: async () => ({ docs }) }
-      : { where: () => ({ get: async () => ({ docs: [{ get: () => 'a-rele' }] }) }) }) };
-    const filas = await repasarTodos(db);
-    expect(filas[0].faltan).not.toContain('personaPuedeEnviarMedios');
-    expect(filas[0].faltan).toContain('personaPuedeEscribir');
-    expect(filas[1].faltan).toContain('personaPuedeEnviarMedios');
-    const lineas = lineasDeTodos(filas);
-    expect(lineas[0]).toContain('adjuntos: no disponibles por el relé');
-    expect(lineas[1]).not.toContain('adjuntos:');
+    const filas = await repasarTodos({ collection: () => ({ get: async () => ({ docs }) }) });
+    for (const f of filas) expect(f.faltan).toContain('personaPuedeEnviarMedios');
+    expect(lineasDeTodos(filas).join('\n')).not.toContain('adjuntos:');
   });
 });

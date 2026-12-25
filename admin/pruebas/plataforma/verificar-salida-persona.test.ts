@@ -21,6 +21,7 @@ const ENVOLTORIO = join(RAIZ, 'scripts', 'verificar-salida-persona.sh');
 
 type R = { id: string; estado: string; motivo: string; aviso?: string; tipoEnvio?: string };
 const mod = await import('../../scripts/plataforma/verificar-salida-persona.mjs') as unknown as {
+  chequeoAdjuntos: (nodos: unknown[], conexiones: unknown, medios: boolean, canal?: string) => Record<string, unknown>;
   analizarArgumentos: (a: string[], env?: Record<string, string>) => { ok: boolean; problemas?: string[]; cfg?: Record<string, unknown> };
   verificar: (cfg: Record<string, unknown>, deps: Record<string, unknown>) => Promise<number>;
   chequeoTimbre: (ruta: string | null, post: (u: string, c: string) => Promise<number>, real?: string) => Promise<R>;
@@ -958,11 +959,99 @@ describe('4h · canal de la ruta = canal del flujo (línea que solo envía por e
   it('sin ruta utilizable (1a falla): 4h NO SE PUDO', async () => {
     expect((await corre({ ruta: null })).estado('4h')).toBe('NO SE PUDO');
   });
-  it('ruta rele con --medios: 4f FALLA «por el relé no salen adjuntos»', async () => {
+  it('NEGATIVA: ruta rele con --medios y un flujo SIN la cadena de adjuntos: 4f FALLA y la salida es 1', async () => {
     const r = await rele({}, { medios: true });
     expect(r.estado('4f')).toBe('FALLA');
-    expect(r.texto).toContain('por el relé no salen adjuntos');
+    expect(r.texto).toContain('falta el nodo Subir al relé');
     expect(r.codigo).toBe(1);
+  });
+});
+
+// ===========================================================================
+describe('4f · adjuntos por el relé (ruta «rele»)', () => {
+  type Nodo = Record<string, unknown> & { name: string };
+  const RELE = { canalSalida: 'rele' };
+  const CRED = { httpHeaderAuth: { id: 'c3', name: 'Rele cred' } };
+  type Opc = { cabeceras?: Record<string, string | null>; sin?: string[]; desactivar?: string[]; cred?: Record<string, unknown> };
+  const nodos = (o: Opc = {}): Nodo[] => {
+    const cab = { 'X-NovuChat-Adjuntos': '1', 'X-NovuChat-Adjuntos-Rele': '1', ...(o.cabeceras ?? {}) };
+    const lista: Nodo[] = [
+      ...(nodosRele().filter((n) => n.name !== 'Reclamar') as Nodo[]),
+      { name: 'Reclamar', credentials: { httpHeaderAuth: { id: 'c2', name: 'Ingesta cred' } }, parameters: { sendHeaders: true, headerParameters: { parameters:
+        Object.entries(cab).filter(([, v]) => v !== null).map(([name, value]) => ({ name, value })) } } },
+      { name: 'Subir al relé', credentials: CRED }, { name: 'Enviar adjunto por el relé', credentials: CRED },
+      ...['Planificar lote', 'Por canal', 'Leer adjunto', 'Preparar subida', '¿Se sube?', 'Preparar envío del adjunto', '¿Se envía el adjunto?', 'Juntar salidas', 'Resultado del envío'].map((name) => ({ name })),
+    ];
+    return lista.filter((n) => !(o.sin ?? []).includes(n.name)).map((n) => ({
+      ...n,
+      ...((o.desactivar ?? []).includes(n.name) ? { disabled: true } : {}),
+      ...(o.cred && n.name in o.cred ? { credentials: o.cred[n.name] } : {}),
+    }));
+  };
+  const a = (b: string) => ({ main: [[{ node: b, type: 'main', index: 0 }]] });
+  // Con el bucle del barrido entero (Confirmar → Reclamar → Planificar lote → Por canal), como el flujo real.
+  const cadena = (cambios: Record<string, string | null> = {}) => {
+    const c: Record<string, string | null> = {
+      Reclamar: 'Planificar lote', 'Planificar lote': 'Por canal', 'Por canal': 'Leer adjunto', 'Leer adjunto': 'Preparar subida',
+      'Preparar subida': '¿Se sube?', '¿Se sube?': 'Subir al relé', 'Subir al relé': 'Preparar envío del adjunto',
+      'Preparar envío del adjunto': '¿Se envía el adjunto?', '¿Se envía el adjunto?': 'Enviar adjunto por el relé',
+      'Enviar adjunto por el relé': 'Juntar salidas', 'Juntar salidas': 'Resultado del envío', 'Resultado del envío': 'Confirmar', Confirmar: 'Reclamar', ...cambios,
+    };
+    return Object.fromEntries(Object.entries(c).filter(([, v]) => v !== null).map(([k, v]) => [k, a(v as string)]));
+  };
+  const rele = (n: Nodo[], c: unknown, cfg: Record<string, unknown> = { medios: true }) => corre({ ruta: RELE, workflow: { nodes: n, connections: c } }, cfg);
+
+  it('cadena completa: 4f OK con y sin --medios, y con --medios la salida es 0', async () => {
+    for (const cfg of [{}, { medios: true }]) {
+      const r = await rele(nodos(), cadena(), cfg);
+      expect(r.estado('4f'), r.texto).toBe('OK');
+      expect(r.codigo, r.texto).toBe(0);
+      sinSecretos(r.texto);
+    }
+  });
+
+  const rotos: Array<[string, Nodo[], unknown]> = [
+    ['sin la cabecera X-NovuChat-Adjuntos', nodos({ cabeceras: { 'X-NovuChat-Adjuntos': null } }), cadena()],
+    ['sin la cabecera X-NovuChat-Adjuntos-Rele', nodos({ cabeceras: { 'X-NovuChat-Adjuntos-Rele': null } }), cadena()],
+    ['cabecera del relé en 0', nodos({ cabeceras: { 'X-NovuChat-Adjuntos-Rele': '0' } }), cadena()],
+    ['cabecera del relé en true', nodos({ cabeceras: { 'X-NovuChat-Adjuntos-Rele': 'true' } }), cadena()],
+    ...['Por canal', 'Leer adjunto', 'Subir al relé', 'Enviar adjunto por el relé'].flatMap((n): Array<[string, Nodo[], unknown]> => [
+      [`falta ${n}`, nodos({ sin: [n] }), cadena()], [`${n} desactivado`, nodos({ desactivar: [n] }), cadena()]]),
+    ...['Por canal', 'Leer adjunto', 'Preparar subida', '¿Se sube?', 'Subir al relé', 'Preparar envío del adjunto', '¿Se envía el adjunto?', 'Enviar adjunto por el relé']
+      .map((n): [string, Nodo[], unknown] => [`cortada la salida de ${n}`, nodos(), cadena({ [n]: null })]),
+    ['la subida salta directo a Juntar salidas (el bucle no la salva)', nodos(), cadena({ 'Subir al relé': 'Juntar salidas' })],
+    ['Por canal salta directo al envío (el bucle no la salva)', nodos(), cadena({ 'Por canal': 'Juntar salidas' })],
+    ['la cadena sube a Meta y no al relé', [...nodos(), { name: 'Subir a Meta' }], cadena({ '¿Se sube?': 'Subir a Meta', 'Subir a Meta': 'Preparar envío del adjunto' })],
+    ...['Subir al relé', 'Enviar adjunto por el relé'].flatMap((n): Array<[string, Nodo[], unknown]> => [
+      [`${n} con otra credencial`, nodos({ cred: { [n]: { httpHeaderAuth: { id: 'c2', name: 'Ingesta cred' } } } }), cadena()],
+      [`${n} con el mismo id y otro tipo`, nodos({ cred: { [n]: { whatsAppApi: { id: 'c3', name: 'Rele cred' } } } }), cadena()],
+      [`${n} sin credencial`, nodos({ cred: { [n]: undefined } }), cadena()],
+    ]),
+  ];
+  it.each(rotos)('NEGATIVA: 4f FALLA y con --medios la salida es 1: %s', async (_n, n, c) => {
+    const r = await rele(n, c);
+    expect(r.estado('4f'), r.texto).toBe('FALLA');
+    expect(r.codigo).toBe(1);
+    sinSecretos(r.texto);
+  });
+
+  it('SIN --medios un 4f roto por el relé es informativo y no cambia el veredicto', async () => {
+    const r = await rele(nodos({ cabeceras: { 'X-NovuChat-Adjuntos-Rele': null } }), cadena(), {});
+    expect(r.estado('4f')).toBe('FALLA');
+    expect(r.texto).toContain('informativo: sin --medios no cuenta');
+    expect(r.codigo).toBe(0);
+  });
+
+  it('el flujo real versionado, entero y sin los nodos de Graph, pasa 4f por el relé con la credencial puesta', () => {
+    const j = JSON.parse(readFileSync(join(RAIZ, 'Flujos', 'salida-de-persona.json'), 'utf8')) as { nodes: Nodo[]; connections: Record<string, unknown> };
+    const conId = j.nodes.map((n) => {
+      const c = n['credentials'] as Record<string, { name: string }> | undefined;
+      return c ? { ...n, credentials: Object.fromEntries(Object.entries(c).map(([t, v]) => [t, { ...v, id: v.name }])) } : n;
+    });
+    const sinGraph = conId.filter((n) => !['Enviar por Graph', 'Subir a Meta', 'Enviar adjunto por Graph'].includes(n.name));
+    for (const lista of [conId, sinGraph]) expect(mod.chequeoAdjuntos(lista, j.connections, true, 'rele')).toMatchObject({ estado: 'OK' });
+    const sinCabecera = conId.map((n) => (n.name === 'Reclamar' ? { ...n, parameters: { sendHeaders: true, headerParameters: { parameters: [{ name: 'X-NovuChat-Adjuntos', value: '1' }] } } } : n));
+    expect(mod.chequeoAdjuntos(sinCabecera, j.connections, true, 'rele')).toMatchObject({ estado: 'FALLA' });
   });
 });
 
