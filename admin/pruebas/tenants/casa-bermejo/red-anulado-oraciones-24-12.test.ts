@@ -18,7 +18,19 @@ describe('la red de «anulado»', () => {
   }
 });
 
+describe('con el pedido pendiente, la respuesta negada sale entera', () => {
+  const dice = 'No, tu pedido no está anulado.\n\nTus datos de entrega ya los tengo: envío a Río Cuarto, Córdoba, Av. Sabattini 120, a nombre de Ana Pérez.';
+  const pendiente = (texto: string): string => textos(hablar(conPedidoListo({ base: { textoLibreParaTodos: 'true' }, modeloDice: modelo(texto) }), ANA, mTexto('¿está anulado mi pedido?'))).join('\n');
+  it('«no está anulado» sale y «Av.» no deja media oración suelta', () => {
+    const x = pendiente(dice);
+    expect(x).toContain('No, tu pedido no está anulado.');
+    expect(x).not.toContain('Sabattini');   // habla del envío y no se preguntó por él: cae la oración ENTERA
+  });
+  it('AFIRMADA: «Tu pedido fue anulado.» no sale', () => expect(pendiente('Tu pedido fue anulado.')).not.toContain('fue anulado'));
+});
+
 describe('la exención de pago', () => {
+  it('«Hoy no, porque …» sale como en main', () => expect(red('Hoy no, porque trabajamos únicamente con pago total confirmado.')).toBe(false));
   const red = compileFunction(`${['cobro', 'texto-libre-del-modelo'].map((f) => readFileSync(join(__dirname, `../../../../Flujos/src/modulos/venta-digital/${f}.js`), 'utf8')).join('\n')}\nreturn vxAfirmaPagoRecibido;`)() as (t: string) => boolean;
   it('«Gracias por preguntar: …» sale como en main', () => expect(red('Gracias por preguntar: trabajamos con pago total confirmado antes del despacho.')).toBe(false));
   for (const cola of ['como hiciste', 'el tuyo', 'el suyo', 'así que']) {

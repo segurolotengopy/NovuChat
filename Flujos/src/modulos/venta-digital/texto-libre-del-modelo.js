@@ -127,7 +127,7 @@ function vxPagoPorRegex(texto) {
   if (VX_PAGO_AFIRMADO.test(n)) return true;
   return n.split(/[.!?\n]+/).some((o) => {
     if (/acredit/.test(o)) return true;
-    const condicion = /\b(?:ya|hoy|listo|como hiciste|el tuyo|el suyo|asi que|así que)\b/.test(o) ? o : o.replace(VX_PAGO_ANTES_DE_DESPACHAR, ' ').replace(VX_PAGO_CONDICION, ' ');
+    const condicion = /\b(?:ya|listo|como hiciste|el tuyo|el suyo|asi que|así que)\b/.test(o) ? o : o.replace(VX_PAGO_ANTES_DE_DESPACHAR, ' ').replace(VX_PAGO_CONDICION, ' ');
     const q = condicion.replace(VX_PAGO_REVISION, ' ').replace(VX_PAGO_SIN_DATO, ' ').replace(VX_PAGO_CONFIRMO_CON_RECEPCION, ' ').replace(VX_PAGO_CIFRA_SIN_VERIFICAR, ' ');
     return (VX_PAGO_SUELTO_RE.test(q) || VX_PAGO_CONFIRME.test(q)) && VX_PAGO_TEMA.test(o);
   });
@@ -376,7 +376,7 @@ const VX_CIERRE_ARRASTRE = /^(?:ademas|tambien|eso|esto|ese|esa|asi que|por eso|
 const VX_ENVIO_INVENTADO = /\b(?:gratis|gratuit\w*|sin costo|sin cargo|por nuestra cuenta|(?:\d+|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte)(?: \w+)? (?:dias?|horas?|semanas?)|hoy mismo|pasado manana|manana|en el dia|esta misma semana)\b|\b(?:envios?|flete|delivery|despacho)\b(?: \w+){0,4} (?:cuesta|sale|vale|es de|tiene un costo de|seria de) (?:bs|ars|pesos|bolivianos|\d)/;
 function vxSinEnvioInventado(t) {
   if (typeof t !== 'string' || t === '') return '';
-  return t.split('\n').map((l) => l.split(/(?<=[.!?…])\s+/).filter((o) => { const n = vcNorm(o); return !((VX_CIERRE_ENVIO.test(n) || VX_CIERRE_ENTREGA.test(n)) && VX_ENVIO_INVENTADO.test(n)); }).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return t.split('\n').map((l) => l.split(/(?<=[.!?…])(?<!\b[Aa]v\.)\s+/).filter((o) => { const n = vcNorm(o); return !((VX_CIERRE_ENVIO.test(n) || VX_CIERRE_ENTREGA.test(n)) && VX_ENVIO_INVENTADO.test(n)); }).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 // PEDIDO LISTO Y UN TURNO QUE NO LO CAMBIA (prueba real del 24/12/2026: «Gracias» o «¿qué colores tiene?» recibían el resumen entero en lugar de la respuesta del modelo, que era buena). Sale la respuesta del modelo, ya revisada por las redes
 // de siempre, sin las oraciones que dan por hecho un cambio que el código no hizo («cancelo tu pedido») ni un costo o plazo de envío inventado; «Armar mensajes» le suma UNA línea del pedido pendiente con sus botones. Quien va a confirmar o a pagar ve el resumen entero.
@@ -392,10 +392,15 @@ const VX_ANULACION_AFIRMADA = [
   /\b(?:queda|quedo) (?:anulad[oa]|sin efecto)\b|\b(?:queda|quedo) (?:anulad|cancelad|eliminad)[oa] (?:tu|su|el|la) (?:pedido|compra)\b/,
   /\b(?:anule|anulo|anulamos|cancelo|cancelamos|elimine|eliminamos|(?:he|hemos) (?:anulado|cancelado|eliminado)|dimos de baja|doy de baja|procedo a (?:anular|cancelar|eliminar)) (?:\w+ ){0,5}?(?:pedido|compra)\b|\blo (?:anulo|anulamos|anule)\b|\banote (?:la|tu|su) (?:cancelacion|anulacion)\b/,
   /\bregistrad[oa] (?:tu |su )?(?:solicitud de )?(?:cancelacion|anulacion)\b|^(?:listo |ok |entendido )?(?:tu |su )?(?:pedido|compra) (?:anulad|cancelad|eliminad)[oa]\b|^(?:listo |ok )anulad[oa]\b/];
+const VX_ANULACION_NEGADA = /\b(?:no|nunca|sin) (?:(?:se|te|lo|esta|queda|quedo|quedara|ha|sido|fue|sera) ){0,3}(?:anul|cancel|elimin|sin efecto|dad)/;
+function vxAfirmaAnulacion(o) {
+  const n = vcNorm(o);
+  return !/[¿?]/.test(o) && !/\b(?:si|cuando|una vez|en caso de|mientras|antes de que)\b/.test(String(o).toLowerCase()) && !VX_ANULACION_NEGADA.test(n) && VX_ANULACION_AFIRMADA.some((re) => re.test(n));
+}
 function vxSinAnulacionAfirmada(texto) {
   const t = String(texto || '');
   if (!/anul|cancel|elimin|sin efecto|de baja/i.test(t)) return t;
-  return vxSinOraciones(t, (o) => { const n = vcNorm(o); return !/[¿?]/.test(o) && !/\b(?:si|cuando|una vez|en caso de|mientras|antes de que)\b/.test(o.toLowerCase()) && !/\b(?:no|nunca|sin) (?:(?:se|te|lo|esta|queda|quedo|quedara|ha|sido|fue|sera) ){0,3}(?:anul|cancel|elimin|sin efecto|dad)/.test(n) && VX_ANULACION_AFIRMADA.some((re) => re.test(n)); });
+  return vxSinOraciones(t, vxAfirmaAnulacion);
 }
 // «ok, ¿qué garantía tiene?»: un asiento corto con una consulta no es ir a confirmar.
 function vxAsienteConPregunta(crudo) { const n = vcNorm(crudo); return VX_ASIENTE_CORTO.test(n) && !VX_VA_A_CONFIRMAR.test(n) && vxTraeConsulta(crudo); }
@@ -403,13 +408,13 @@ const VX_NIEGA_DESTINO = /\bfuera de (?:nuestra |la |su )?(?:zona|area|cobertura
 function vxRespuestaConPendiente(textoModelo, textoCliente) {
   if (VX_VA_A_CONFIRMAR.test(vcNorm(textoCliente)) || VX_ASIENTE_CORTO.test(vcNorm(textoCliente)) && !vxTraeConsulta(textoCliente)) return '';
   const n = vcNorm(textoCliente), otroTema = !VX_CIERRE_ENVIO.test(n) && !VX_CIERRE_ENTREGA.test(n);   // si no preguntó por el envío, lo que el modelo diga de él o de un plazo no sale (PR 1400)
-  return vxSinEnvioInventado(vxSinOraciones(String(textoModelo || ''), (o) => VX_NIEGA_DESTINO.test(vcNorm(o)) || otroTema && vxCierreHablaDelEnvio(vcNorm(o)) || VX_AFIRMA_CAMBIO.test(vcNorm(o)) || vxDaPorHecho(o) || rxAfirmaAccion(o, vcNorm)));
+  return vxSinEnvioInventado(vxSinOraciones(String(textoModelo || ''), (o) => VX_NIEGA_DESTINO.test(vcNorm(o)) || otroTema && vxCierreHablaDelEnvio(vcNorm(o)) || vxAfirmaAnulacion(o) || VX_AFIRMA_CAMBIO.test(vcNorm(o)) && !VX_ANULACION_NEGADA.test(vcNorm(o)) || vxDaPorHecho(o) || rxAfirmaAccion(o, vcNorm)));
 }
 function vxRespuestaEnElCierre(textoModelo, textoCliente, c, tope) {
   if (typeof textoModelo !== 'string') return '';
   const red = !vxTextoLibreHabilitado(c) ? '' : vxMetodoLibre(c) ? vxRedaccionLibre(textoModelo, textoCliente, c) : vxRedaccionAmpliada(textoModelo, textoCliente, c);   // compuerta en la MISMA línea (prueba estática de «compuerta-entradas-extra»)
   if (red === '') return '';
-  const lineas = red.split('\n').map((l) => { let quitada = false; return l.split(/(?<=[.!?…])\s+/).filter((o) => { const n = vcNorm(o); if (o.trim() === '') return false;
+  const lineas = red.split('\n').map((l) => { let quitada = false; return l.split(/(?<=[.!?…])(?<!\b[Aa]v\.)\s+/).filter((o) => { const n = vcNorm(o); if (o.trim() === '') return false;
     const fuera = /[¿?]/.test(o) || VX_CIERRE_HECHO.test(n) || vxCierreHablaDelEnvio(n) || quitada && VX_CIERRE_ARRASTRE.test(n) || vxDaPorHecho(o) || vxAfirmaAgregado(o, false) || rxAfirmaAccion(o, vcNorm); quitada = fuera; return !fuera; }); });
   let r = lineas.map((p) => p.join(' ').trim()).filter((l) => /[a-z0-9]/i.test(vcNorm(l))).join('\n').trim();
   if (r === '' || vxPrometeGestion(r) || vxModeloNoSabe(r, textoCliente)) return '';
@@ -423,7 +428,7 @@ const VX_RE_FUGA = /\+\s?(?:54|591)(?![\s-]*\d)|\bes\s+(?:un|una)\s+cliente\s+de
 // PROMESAS DE LLAMADA O DE PLAZO (política «solo se ofrece lo que se cumple», 21/09/2026): «Te llamamos mañana» no sale aunque el turno pase con recepción (el pase se decide sobre el texto original del modelo).
 const VX_RE_CONTACTO = /\b(?:te|le|les) (?:vamos a (?:llamar|escribir|contactar|avisar|responder)|(?:llam|escrib|contact|avis|respond)(?:amos|aremos|emos|eremos|iremos|imos|ara|aran|era|eran|ira|iran|are|ere|ire)\b|llaman\b|llamo\b(?! (?:mas )?la atencion)|aviso (?:luego|despues|mas tarde|manana|cuando|en ))|\b(?:nos comunicaremos|nos pondremos en contacto|se comunicar(?:a|an)|se pondran? en contacto|van a (?:llamar|escribir|contactar)(?:te|le))\b/;
 function vxSinOraciones(t, sale) {
-  const r = t.split('\n').map((l) => l.split(/(?<=[.!?…])\s+/).filter((o) => !sale(o)).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  const r = t.split('\n').map((l) => l.split(/(?<=[.!?…])(?<!\b[Aa]v\.)\s+/).filter((o) => !sale(o)).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   return /[\p{L}\p{N}]/u.test(r) ? r : '';
 }
 function vxSinFugas(texto) {

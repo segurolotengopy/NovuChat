@@ -44,17 +44,24 @@ function qaPideVaciar(n, nombresDelPedido, qrAbierto, crudo) {
     || (piezaDelCarrito && (/\b(quita\w*|saca\w*|elimin\w*|borr\w*)\b/.test(t) || (/\bya no quiero (la|el|los|las|esa|ese|esas|esos)\b/.test(t) && !/\b(envio|entrega|domicilio|recojo|retiro|delivery)\b/.test(t))));
   return pide ? 'pedido' : '';
 }
-// Una negación («no quiero anular mi pedido») o una pregunta («¿está anulado mi pedido?», «¿se anula si no pago hoy?») no es una orden: nada se anula, ni con las formas de siempre.
+// LISTA CERRADA (botón de Andres, 24/12/2026): lo que no esté aquí hace lo de siempre. Deja de ser orden solo (a) la negación pegada al verbo; (b) una oración con signo de pregunta que contiene el verbo y pregunta por el
+// estado o la consecuencia; y el pedido cortés en pregunta («¿me anulas el pedido?»), que muestra los dos botones.
+function qaPreguntas(crudo) {
+  return String(crudo || '').split(/[.;!\n]|(?<=\?)|(?=¿)/).filter(function (x) { return /[?¿]/.test(x); }).map(function (x) { return x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); });
+}
+function qaPedidoCortes(crudo) {
+  return qaPreguntas(crudo).some(function (x) { return /\bme (?:lo )?(?:anulas|anula|anulan|puedes anular|puede anular|pueden anular|podrias anular|podrian anular)\b|\b(?:puedes|puede|pueden|podrias|podrian) anular(?:me|lo|melo)?\b/.test(x); });
+}
 function qaNoEsOrden(t, crudo) {
-  if (/\b(?:no|sin|nunca|tampoco) (?:(?:quiero|quisiera|deseo|que|voy a|vayan a|me|se|lo|la) )*(?:anul|cancel)(?:e|es|en|ar|arlo|arla)\b/.test(t)) return true;
-  if (/^(?:y )?(?:se|esta|estan|cuando|como|quien|que pasa|hasta cuando|donde)\b.*\b(?:anul|cancel)/.test(t)) return true;
-  return String(crudo || '').split(/[.,;!\n]|(?<=\?)|(?=¿)|\by (?=dime|d[ií]game|mu[eé]strame)/i).some(function (x) { return /[?¿]/.test(x) && /an[uú]l|canc[eé]l|quier|quit|borr|elimin|vac[ií]/i.test(x); });
+  if (/\b(?:no quiero (?:anular|cancelar)(?:lo|la)?|no (?:anules|canceles)|no me anules)\b/.test(t)) return true;
+  return qaPedidoCortes(crudo) || qaPreguntas(crudo).some(function (x) { return /\b(?:esta|estan|fue|quedo|quedara) (?:anulad|cancelad)|\bya (?:anularon|cancelaron|anulaste|cancelaste)\b|\bse (?:anula|cancela)\b|\bque pasa si\b.*(?:anul|cancel|ya no (?:lo |la )?quiero)/.test(x); });
 }
 // DUDA: el mensaje ENTERO es la intención de dejar el pedido, en una forma que el código NO anula («ya no quiero ese pedido, cancélalo», «cancela mi pedido», «ya no quiero la compra»). «Cancelar» también es pagar: se pregunta
 // con dos botones. Con algo más detrás («en cuotas», «por flota, lo recojo») no es duda: sigue el camino de siempre.
 var QA_DEJAR = /(?:ya no (?:lo |la )?quiero(?: (?:(?:el|mi|este|ese) pedido|(?:la|mi|esta|esa) compra))?(?: cancelar(?: (?:(?:el|mi) pedido|mi compra))?)?|(?:(?:quiero|quisiera|deseo) )?(?:cancela|cancelar|cancelalo|cancelalos|cancelen|cancelenlo|cancelame|anular|anula|anulen|anulalo)(?: (?:(?:el|mi|este|ese|la|esta|esa) )?(?:pedido|compra))?)/.source;
 var QA_SOLO_DEJAR = new RegExp('^(?:(?:por favor|porfa|hola|ok|entonces|mejor|gracias|si) )*' + QA_DEJAR + '(?: (?:por favor )?' + QA_DEJAR + ')*(?: (?:por favor|porfa|porfavor|nomas|gracias))*$');
-function qaDudaCancelar(n) {
+function qaDudaCancelar(n, crudo) {
+  if (qaPedidoCortes(crudo)) return true;
   const t = String(n === undefined || n === null ? '' : n);   // «anular» suelto no: sigue su camino de siempre (puede ser el texto de un dato pedido)
   return /\b(?:cancel\w*|pedido|compra|quiero)\b/.test(t) && QA_SOLO_DEJAR.test(t);
 }
@@ -85,8 +92,10 @@ function qaPagoYAnula(n) {
     .replace(/\b(?:no|sin|nunca|tampoco) (?:(?:he|hemos|puse|hice|mande|envie|realice) )?(?:(?:el|la|ningun|un|una|nada de) )?(?:pago|plata|dinero|deposito|transferencia)\b/g, ' ');
   var pago = /\b(?:pague|pagamos|pagado|pagaron|transferi|transferimos|transferido|transfirio|transfirieron|deposite|depositamos|depositado|depositaron|cancele|cancelamos|cancelado|cancelaron|abone|abonamos|abonado|gire|giramos|girado|giraron|comprobante|captura)\b/.test(sinNegados)
     || /\bya (?:\w+ )?(?:pago|deposito|cancelo|abono)\b/.test(sinNegados)
-    || /\b(?:hice|hicimos|hizo|realice|realizamos|realizo|mande|mandamos|mando|envie|enviamos|envio|efectue|efectuo) (?:\w+ )?(?:el |la |un |una |mi |su )?(?:pago|deposito|transferencia|qr|abono|giro|plata|dinero)\b/.test(sinNegados)
-    || /\b(?:plata|dinero|yape\w*|devolucion|salio de mi cuenta|(?:mi|su) (?:pago|deposito|transferencia|giro)|el (?:pago|deposito|transferencia|giro) (?:que|ya))\b/.test(sinNegados);
+    || /\b(?:hice|hicimos|hizo|realice|realizamos|realizo|mande|mandamos|mando|envie|enviamos|envio|efectue|efectuo) (?:\w+ )?(?:el |la |un |una |mi |su )?(?:pago|deposito|transferencia|qr|abono|giro)\b/.test(sinNegados)
+    // Dinero que el cliente dice que YA envió (verbo en pasado) o que reclama; «plata», «dinero» o «yape» sueltos no cuentan (color, cómo pagar).
+    || /\b(?:mande|mandamos|envie|enviamos|puse|pusimos) (?:\w+ ){0,2}?(?:plata|dinero|yape)\b|\b(?:plata|dinero) (?:que )?(?:ya )?(?:les |te |le )?(?:mande|mandamos|envie|enviamos|puse|pusimos)\b|\b(?:yapee|yapeamos)\b|\b(?:recuper|regres)\w*\b.*\b(?:plata|dinero|pago)\b|\b(?:pago|deposito|transferencia|giro) (?:que )?(?:ya )?(?:hice|hicimos)\b/.test(sinNegados)
+    || /\b(?:donde esta (?:mi|la) (?:plata|dinero)|(?:tienen|llego) (?:mi|la|el) (?:transferencia|deposito|giro|pago)|que pasa con mi (?:deposito|transferencia|giro|pago)|el pago ya esta hecho|salio de mi cuenta|hacen la devolucion|devuelven lo pagado)\b/.test(sinNegados);
   return pago && /\banul\w*\b|\bcancel(?:a|en|ar|alo|ala|enlo|enla|arlo|arla)\b|\bya no (?:lo |la |los |las )?quiero\b|\bya no (?:lo |la |los |las )?queremos\b|\bno (?:lo|la|los|las) quiero\b|\bme arrepenti\b|\b(?:quit|borr|elimin|vaci)\w* (?:todo|el pedido|mi pedido)\b/.test(t);
 }
 // Con el QR ABIERTO, ¿el cliente pide anular el pedido ENTERO? Entonces lo ve SIEMPRE una persona, sin buscar si dijo que pagó (botón de Andres, 15/12/2026): una lista de formas de decir «ya pagué» nunca está completa.
