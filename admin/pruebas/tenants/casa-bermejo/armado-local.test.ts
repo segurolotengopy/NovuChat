@@ -26,6 +26,12 @@ function leerConModo(ruta: string): { modo: number; texto: string } {
   try { return { modo: fstatSync(fd).mode & 0o777, texto: readFileSync(fd, 'utf8') }; } finally { closeSync(fd); }
 }
 const corrida = (...args: string[]) => spawnSync(process.execPath, [join(CARPETA, 'construir.mjs'), ...args], { encoding: 'utf8', env: entornoDelEmulador({}) });
+/** La base de ENSAYO del relé y la corrida de `--publicable` con ella declarada en `RELE_BASES_PERMITIDAS` (que se lee solo del entorno). */
+const BASE_DEL_RELE = 'http://rele.interno.test:8081';
+const conLista = (lista: string, args: string[]) => spawnSync(process.execPath, [join(CARPETA, 'construir.mjs'), ...args], { encoding: 'utf8', env: entornoDelEmulador(undefined, { RELE_BASES_PERMITIDAS: lista }) });
+const corridaConRele = (...args: string[]) => conLista(BASE_DEL_RELE, args);
+/** Lo que hace `preparar-import.sh` con el flujo armado: la ruta del carrito y, para la ficha del anuncio, la base del relé y el alias de su credencial. */
+const comoLoPrepara = (texto: string): string => texto.replace('REEMPLAZAR_RUTA_CARRITO_CASA_BERMEJO', 'ruta_carrito_de_ensayo_0001').replace('REEMPLAZAR_URL_INTERNA_DEL_RELE', BASE_DEL_RELE).replace('REEMPLAZAR_ALIAS_RELE_CASA_BERMEJO', 'cliente_de_ensayo');
 
 // Valores de ensayo FICTICIOS (no son ids de Meta ni rutas reales).
 const WABA = '98765' + '43210' + '123';
@@ -74,7 +80,7 @@ describe('armar con datos locales', () => {
     const s = salidaTemporal();
     const r = armar(base(), s.dir);
     expect(r.map((x) => x.archivo)).toEqual(['casa-bermejo.local.json', 'casa-bermejo.prueba.local.json']);
-    expect(r.map((x) => x.nodos)).toEqual([81, 75]); // el MISMO tamaño que los versionados: ningún nodo ni mensaje agregado
+    expect(r.map((x) => x.nodos)).toEqual([83, 75]); // el MISMO tamaño que los versionados: ningún nodo ni mensaje agregado
     expect(hash(VERSIONADOS)).toEqual(antes);
     const prod = readFileSync(s.prod, 'utf8');
     expect(prod).toContain(WABA);
@@ -98,7 +104,7 @@ describe('armar con datos locales', () => {
     expect(corrida('--local', '--datos', archivoLocal(base()), '--salida', s.dir).status).toBe(0);
     const v = corrida('--verificar');
     expect(v.status).toBe(0);
-    expect(v.stdout).toMatch(/al día \(81 nodos\)/);
+    expect(v.stdout).toMatch(/al día \(83 nodos\)/);
   });
   it('lo local queda ignorado por git, el archivo de datos local también (se comprueba por ruta, sin escribir en la carpeta del cliente)', () => {
     for (const f of ['casa-bermejo.local.json', 'casa-bermejo.prueba.local.json', 'datos.local.json']) {
@@ -113,7 +119,7 @@ describe('armar con datos locales', () => {
     const salida = r.stdout + r.stderr;
     for (const valor of [WABA, PHONE, 'storage.googleapis.com', 'novutienda-sitio-stg']) expect(salida).not.toContain(valor);
     expect(salida).toMatch(/marcadores sin sustituir en lo armado \(REEMPLAZAR_CONTACTO_DESIGNADO_AVISO,/);
-    expect(salida).toMatch(/81 nodos/);
+    expect(salida).toMatch(/83 nodos/);
   });
   it('los marcadores pendientes se calculan sobre lo armado: un marcador sustituido ya no figura', () => {
     const s = salidaTemporal();
@@ -135,7 +141,7 @@ describe('armar con datos locales', () => {
   it('miniCRM: el id real de la planilla llega por el dato local SOLO a producción (la prueba lo lleva vacío) y un id mal formado se rechaza', () => {
     const s = salidaTemporal();
     const r = armar(completo(), s.dir);
-    expect(r.map((x) => x.nodos)).toEqual([81, 75]);
+    expect(r.map((x) => x.nodos)).toEqual([83, 75]);
     expect(r[0]!.pendientes).not.toContain('REEMPLAZAR_PLANILLA_PROSPECTOS_ID_CASA_BERMEJO');
     const id = (ruta: string): unknown => {
       const base = ((JSON.parse(readFileSync(ruta, 'utf8')) as J)['nodes'] as J[]).find((n) => n['name'] === 'Config base')!;
@@ -289,11 +295,22 @@ describe('NEGADO: lo que un dato local no puede traer', () => {
     expect(pp.status).toBe(1);
     expect(pp.stderr).toMatch(/REEMPLAZAR_RUTA_CARRITO_CASA_BERMEJO/);
     expect(pp.stderr).not.toMatch(/REEMPLAZAR_URL_VERIFICADOR_RECEPTOR/);
-    // Con la ruta sustituida (lo que hace `preparar-import.sh`) la producción se puede publicar.
+    // Con la ruta del carrito y los marcadores del relé sustituidos (lo que hace `preparar-import.sh`) la producción se puede publicar.
     const sustituido = join(dirname(s.prod), 'sustituido.json');
-    writeFileSync(sustituido, readFileSync(s.prod, 'utf8').replace('REEMPLAZAR_RUTA_CARRITO_CASA_BERMEJO', 'ruta_carrito_de_ensayo_0001'));
-    const ps = corrida('--publicable', '--flujo', sustituido);
+    writeFileSync(sustituido, comoLoPrepara(readFileSync(s.prod, 'utf8')));
+    const ps = corridaConRele('--publicable', '--flujo', sustituido);
     expect(ps.status, ps.stderr).toBe(0);
+    // NEGADO: sin `RELE_BASES_PERMITIDAS` en el entorno, la base del relé no se da por buena.
+    const sinLista = conLista('', ['--publicable', '--flujo', sustituido]);
+    expect(sinLista.status).toBe(1);
+    expect(sinLista.stderr).toMatch(/URL canónica/);
+    // NEGADO: con los marcadores del relé sin reponer, `--publicable` los nombra.
+    const sinRele = join(dirname(s.prod), 'sin-rele.json');
+    writeFileSync(sinRele, readFileSync(s.prod, 'utf8').replace('REEMPLAZAR_RUTA_CARRITO_CASA_BERMEJO', 'ruta_carrito_de_ensayo_0001'));
+    const sr = corridaConRele('--publicable', '--flujo', sinRele);
+    expect(sr.status).toBe(1);
+    expect(sr.stderr).toMatch(/REEMPLAZAR_URL_INTERNA_DEL_RELE/);
+    expect(sr.stderr).toMatch(/REEMPLAZAR_ALIAS_RELE_CASA_BERMEJO/);
     expect(corrida('--publicable', '--flujo', s.prueba).status).toBe(0);
     expect(readFileSync(s.prueba, 'utf8')).not.toContain('receptor-clientes');
     expect(C.hallazgosDelReceptor(JSON.parse(readFileSync(s.prod, 'utf8')), C.cargarDatosLocal(archivoLocal(d)))).toEqual([]);
@@ -307,9 +324,9 @@ describe('NEGADO: lo que un dato local no puede traer', () => {
     (d['receptor'] as J)['urlVerificador'] = C.URL_VERIFICADOR_INTERNO;
     const datos = archivoLocal(d);
     expect(corrida('--local', '--datos', datos, '--salida', s.dir).status).toBe(0);
-    // La ruta del carrito la sustituye `preparar-import.sh`: el flujo «preparado» es el local con esa ruta puesta.
-    writeFileSync(s.prod, readFileSync(s.prod, 'utf8').replace('REEMPLAZAR_RUTA_CARRITO_CASA_BERMEJO', 'ruta_carrito_de_ensayo_0001'));
-    const bien = corrida('--publicable', '--flujo', s.prod, '--datos', datos);
+    // La ruta del carrito y los marcadores del relé los sustituye `preparar-import.sh`: el flujo «preparado» es el local con ellos puestos.
+    writeFileSync(s.prod, comoLoPrepara(readFileSync(s.prod, 'utf8')));
+    const bien = corridaConRele('--publicable', '--flujo', s.prod, '--datos', datos);
     expect(bien.status, bien.stderr).toBe(0);
     const original = JSON.parse(readFileSync(s.prod, 'utf8')) as J;
     const editar = (cambio: (v: J) => void, nombre: string): string => {
@@ -328,14 +345,14 @@ describe('NEGADO: lo que un dato local no puede traer', () => {
     for (const [que, cambio, patron] of casos) {
       const f = editar(cambio, 'editado.local.json');
       for (const extra of [[], ['--datos', datos]]) {
-        const r = corrida('--publicable', '--flujo', f, ...extra);
+        const r = corridaConRele('--publicable', '--flujo', f, ...extra);
         expect(r.status, `${que} ${extra.length ? 'con datos' : 'sin datos'}`).toBe(1);
         expect(r.stderr, que).toMatch(patron);
       }
     }
     // Con los datos locales, la entrada del receptor además se compara con su origen: un nodo cambiado de más también sale 1.
     const distinto = editar((v) => { v['notes'] = 'cambiado a mano'; }, 'distinto.local.json');
-    const r = corrida('--publicable', '--flujo', distinto, '--datos', datos);
+    const r = corridaConRele('--publicable', '--flujo', distinto, '--datos', datos);
     expect(r.status).toBe(1);
     expect(r.stderr).toMatch(/difiere de su origen/);
   });

@@ -976,6 +976,7 @@ export function crearArmadorDeVenta(manifiesto) {
    * (marcador y credencial declarada) para que las guardias de lo armado la juzguen; cualquier otra forma queda como está y la guardia la rechaza. Sin la opción devuelve el mismo flujo.
    * La base solo se canoniza si es EXACTAMENTE una de `basesPermitidas` («esquema://host[:puerto]», la lista de `RELE_BASES_PERMITIDAS`, que no vive en el repositorio): la llave del relé
    * también permite enviar por la línea del comercio, así que una base que nadie declaró (o ninguna lista) queda como está y la guardia la rechaza.
+   * PARA `--publicable` LA VARIABLE SE EXPORTA EN EL ENTORNO: aquí se lee solo del entorno del proceso y no del `.env` del cliente, al que `scripts/preparar-import.sh` sí da prioridad al preparar el JSON.
    */
   function conFichaCanonica(flujo, basesPermitidas) {
     if (FICHA === null) return flujo;

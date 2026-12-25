@@ -39,10 +39,10 @@ export const EXCEPCIONES: Record<string, string> = {
   'clientes/demo-a/demo-a-agendamiento.json': 'Demo A: número de ensayo sin pacientes, armado por el ensamblador; lo cierra pasarlo a la base común',
   'novuchat-onboarding.json': 'histórico: el chat de NovuChat corre chat-novuchat (que sí lo trae); queda sin fila en versiones-por-cliente',
   'bellido-agendamiento.json': 'flujo A de Bellido, descartado desde el 01/10 (corre agenda-minima); Andres ordenó no tocarlo',
-  // B3 de «envío de medios por consola»: «Subir a Meta» es un POST a `/{número}/media` (SUBE el adjunto que la persona mandó desde la consola), y
+  // B3 de «envío de medios por consola»: «Subir a Meta» es un POST a `/{número}/media` y «Subir al relé» otro a la ruta de medios del relé (SUBEN el adjunto que la persona mandó desde la consola), y
   // `manejaMedios` lo toma por un pedido de medio. No baja nada de un cliente: el archivo ya lo guardó el servidor (`mediosEnviados`, 30 días) y el
   // flujo no reporta entrantes. La cierra que `manejaMedios` distinga la subida de la bajada. Su retención de ejecuciones se decide aparte (PR #927).
-  'salida-de-persona.json': 'salida de persona: sube a Meta el adjunto de la consola (POST /media), no baja medios de clientes; el servidor ya lo guardó',
+  'salida-de-persona.json': 'salida de persona: sube a Meta o al relé el adjunto de la consola, no baja medios de clientes; el servidor ya lo guardó',
 };
 
 /**

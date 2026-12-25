@@ -535,7 +535,8 @@ export const REGISTRO = [
 export const COLECCIONES_CERRADAS_DEL_CORE = {
   raiz: ['topesDeBusqueda', 'topesDeTurno', 'topesDeMedios'],
   // `campanasSalientes` (+ `destinatarios`): la cola propia de la campaña saliente del chat (PR-C, 27/11/2026). Solo el servidor.
-  tenant: ['salida', 'cuposDeMedios', 'mediosEnviados', 'bajas', 'campanasSalientes', 'campanasSalientes/destinatarios'],
+  // `versionesAsistente`: las versiones de los datos del asistente en vivo (`central/asistente/datosAsistente.ts`).
+  tenant: ['salida', 'cuposDeMedios', 'mediosEnviados', 'bajas', 'campanasSalientes', 'campanasSalientes/destinatarios', 'versionesAsistente'],
 } as const;
 
 /**

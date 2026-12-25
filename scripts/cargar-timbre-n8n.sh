@@ -51,7 +51,7 @@
 #       «nada que hacer» comparan contra los ajustes esperados de cada caso (con o sin la opción).
 #       --credenciales-del-vivo (solo con --recargar; no se combina con --cred-*): en lugar de los tres nombres, toma de ESE flujo vivo
 #       (ya validado como propio) el nombre y el tipo de la credencial de cada rol (ingesta: Reclamar, Leer adjunto, Confirmar; envío:
-#       Enviar por Graph, Subir a Meta, Enviar adjunto por Graph; relé: Enviar por el relé), por id contra la lista viva, e imprime los
+#       Enviar por Graph, Subir a Meta, Enviar adjunto por Graph; relé: Enviar por el relé, Subir al relé, Enviar adjunto por el relé), por id contra la lista viva, e imprime los
 #       NOMBRES tomados (no son secretos). Después aplica la misma validación y atadura al alias que --cred-*, sin relajar nada. Aborta
 #       con 2 sin escribir si un rol no tiene credencial o si dos nodos del mismo rol citan credenciales distintas. Con el relé del vivo
 #       en `http://relay-inerte.invalid` exige repetir --rele-inerte --canal-graph y acepta la credencial que el vivo ya cita en el relé.
@@ -102,7 +102,7 @@
 # `Salida de persona (timbre <alias>)`, que crea este script):
 #     --cred-ingesta <nombre>  rol ingesta, httpHeaderAuth (Reclamar, Leer adjunto y Confirmar)
 #     --cred-envio   <nombre>  rol envío por Graph, whatsAppApi o httpHeaderAuth (Enviar por Graph, Subir a Meta y Enviar adjunto por Graph; el script ajusta el nodo al tipo hallado)
-#     --cred-rele    <nombre>  rol relé, httpHeaderAuth (Enviar por el relé)
+#     --cred-rele    <nombre>  rol relé, httpHeaderAuth (Enviar por el relé, Subir al relé y Enviar adjunto por el relé)
 # Van LAS TRES o ninguna. El nombre se busca por nombre Y tipo exactos y tiene que haber exactamente una;
 # si falta o está repetida se aborta sin escribir. No se crea ni se modifica ninguna de las tres (no hay
 # valores de por medio) y no se combinan con --crear-credenciales ni --quitar-credenciales. Los tres nombres
@@ -123,9 +123,10 @@
 # WhatsApp-Modular). El canal es `graph` mientras `rutasWhatsApp/{numero}.canalSalida` no sea `rele`.
 #
 # LÍNEA QUE SOLO ENVÍA POR EL RELÉ: `--solo-rele` (con cargar, --recargar y --activar; NO con un alias de ensayo).
-# Arma EN MEMORIA, a partir del mismo Flujos/salida-de-persona.json, una variante SIN los nodos de Graph: fuera
-# «Enviar por Graph», la cadena del adjunto y la cabecera que pide adjuntos; lo que llegue marcado `graph` o como adjunto
-# pasa por «Canal no disponible» y sale RECHAZADO con NV-CANAL (reintentable, nunca incierto). Pide solo DOS credenciales,
+# Arma EN MEMORIA, a partir del mismo Flujos/salida-de-persona.json, una variante SIN los tres nodos de Graph
+# («Enviar por Graph», «Subir a Meta» y «Enviar adjunto por Graph»). La cadena del adjunto se conserva y sale por el
+# relé, así que la línea admite ADJUNTOS; lo que llegue marcado `graph` pasa por «Canal no disponible» (o «Subida no
+# disponible») y sale RECHAZADO con NV-CANAL (reintentable, nunca incierto). Pide solo DOS credenciales,
 # `--cred-ingesta` y `--cred-rele` (o --credenciales-del-vivo al recargar); no admite --cred-envio, --rele-inerte,
 # --canal-graph ni --tabla-demo-a, y rechaza un relé «Relé inerte…». La URL del relé de la tabla es http://<host>[:puerto],
 # sin ruta. La credencial del relé la tiene que atar el flujo ACTIVO del asistente de ese número (ninguno de salida de
@@ -601,11 +602,17 @@ URL_EXACTA_GRAPH = {"Enviar por Graph": _BASE_GRAPH + "/messages", "Subir a Meta
 
 
 # --- --solo-rele: la línea que solo envía por el relé -------------------------------------------
-# Los 8 nodos que hablan con Graph o preparan un adjunto (por el relé no salen adjuntos).
-NODOS_SIN_GRAPH = ("Enviar por Graph", "Leer adjunto", "Preparar subida", "¿Se sube?", "Subir a Meta",
-                   "Preparar envío del adjunto", "¿Se envía el adjunto?", "Enviar adjunto por Graph")
+# La variante quita SOLO los nodos de Graph: la cadena del adjunto se queda y sale por el relé.
+NODOS_SIN_GRAPH = NODOS_GRAPH
+# Nodos que hablan con el relé (texto, subida del adjunto y envío del adjunto): mismo rol, misma credencial.
+NODOS_RELE = ("Enviar por el relé", "Subir al relé", "Enviar adjunto por el relé")
 CANAL_NO_DISPONIBLE = "Canal no disponible"
-URL_EXACTA_RELE = URL_RELE + "/v1/envio/mensajes/{{ $('Config base').first().json.phoneNumberId }}"
+SUBIDA_NO_DISPONIBLE = "Subida no disponible"
+# La URL EXACTA de cada nodo del relé, en todos los modos: solo `/mensajes/` y `/medios/` del número de `Config base`.
+_DEL_NUMERO = "{{ $('Config base').first().json.phoneNumberId }}"
+URL_EXACTA_RELE = {"Enviar por el relé": URL_RELE + "/v1/envio/mensajes/" + _DEL_NUMERO,
+                   "Subir al relé": URL_RELE + "/v1/envio/medios/" + _DEL_NUMERO,
+                   "Enviar adjunto por el relé": URL_RELE + "/v1/envio/mensajes/" + _DEL_NUMERO}
 RE_RELE_INTERNO = re.compile(r"http://[A-Za-z0-9._-]+(:[0-9]{2,5})?")  # la regla de planificar-lote.js; con fullmatch
 
 
@@ -613,43 +620,61 @@ def a_juntar(indice):
     return {"node": "Juntar salidas", "type": "main", "index": indice}
 
 
+def nodo_no_disponible(ident, nombre, asignacion, posicion):
+    """Un Set que deja el ítem como «sin envío» con NV-CANAL (rechazado reintentable en «Resultado del envío»)."""
+    return {"parameters": {"assignments": {"assignments": [{"id": asignacion, "name": "adjuntoSinEnvio", "type": "string", "value": "NV-CANAL"}]}, "options": {}},
+            "id": ident, "name": nombre, "type": "n8n-nodes-base.set", "typeVersion": 3.4, "position": posicion}
+
+
 def variante_solo_rele(flujo):
-    """Arma EN MEMORIA la variante sin Graph a partir del mismo JSON. FALLA CERRADO (4) si la plantilla no es la
-    que se conoce: falta un nodo, las salidas de «Por canal» no son las cuatro actuales o queda una conexión a un
-    nodo quitado."""
+    """Arma EN MEMORIA la variante sin Graph a partir del mismo JSON; la cadena del adjunto se queda y sale por el relé.
+    FALLA CERRADO (4) si la plantilla no es la que se conoce: falta un nodo, las salidas o reglas de los tres Switch no
+    son las actuales, «Reclamar» no pide los adjuntos como se espera o queda una conexión a un nodo quitado."""
     def abortar(que):
         salir(4, "    --solo-rele: la plantilla no es la esperada (%s): no se arma la variante" % que)
     nodos = flujo.get("nodes") or []
     presentes = [x.get("name") for x in nodos]
-    faltan = [e for e in NODOS_SIN_GRAPH + ("Config base", "Reclamar", "Por canal", "Enviar por el relé", "Juntar salidas")
-              if presentes.count(e) != 1]
+    exigidos = NODOS_SIN_GRAPH + NODOS_RELE + ("Config base", "Reclamar", "Por canal", "Leer adjunto", "Preparar subida",
+                                               "¿Se sube?", "Preparar envío del adjunto", "¿Se envía el adjunto?", "Juntar salidas")
+    faltan = [e for e in exigidos if presentes.count(e) != 1]
     if faltan:
         abortar("falta o está repetido: " + ", ".join(faltan))
-    if CANAL_NO_DISPONIBLE in presentes:
-        abortar("ya trae un nodo «%s»" % CANAL_NO_DISPONIBLE)
+    for nombre in (CANAL_NO_DISPONIBLE, SUBIDA_NO_DISPONIBLE):
+        if nombre in presentes:
+            abortar("ya trae un nodo «%s»" % nombre)
     por_nombre = {x.get("name"): x for x in nodos}
     conexiones = flujo.get("connections") or {}
-    salidas = (conexiones.get("Por canal") or {}).get("main") or []
-    if [[c.get("node") for c in (s or [])] for s in salidas] != [["Enviar por el relé"], ["Enviar por Graph"], ["Leer adjunto"], ["Juntar salidas"]]:
-        abortar("las salidas de «Por canal» no son las cuatro actuales")
-    reglas = ((por_nombre["Por canal"].get("parameters") or {}).get("rules") or {}).get("values") or []
-    if [((r.get("conditions") or {}).get("conditions") or [{}])[0].get("rightValue") for r in reglas] != ["rele", "graph", "adjunto"]:
-        abortar("las reglas de «Por canal» no son rele, graph y adjunto")
+    esperados = (  # Switch, destinos (nodo, entrada) por salida, y el valor de `ruta` de cada regla
+        ("Por canal", [[("Enviar por el relé", 0)], [("Enviar por Graph", 0)], [("Leer adjunto", 0)], [("Juntar salidas", 2)]], ["rele", "graph", "adjunto"]),
+        ("¿Se sube?", [[("Subir a Meta", 0)], [("Subir al relé", 0)], [("Juntar salidas", 4)]], ["subir", "subir-rele"]),
+        ("¿Se envía el adjunto?", [[("Enviar adjunto por Graph", 0)], [("Enviar adjunto por el relé", 0)], [("Juntar salidas", 5)]], ["enviar", "enviar-rele"]))
+    for nombre, destinos, rutas in esperados:
+        salidas = (conexiones.get(nombre) or {}).get("main") or []
+        if [[(c.get("node"), c.get("index")) for c in (s or [])] for s in salidas] != destinos:
+            abortar("las salidas de «%s» no son las actuales" % nombre)
+        reglas = ((por_nombre[nombre].get("parameters") or {}).get("rules") or {}).get("values") or []
+        if [((r.get("conditions") or {}).get("conditions") or [{}])[0].get("rightValue") for r in reglas] != rutas:
+            abortar("las reglas de «%s» no son %s" % (nombre, " y ".join(rutas)))
     cabeceras = ((por_nombre["Reclamar"].get("parameters") or {}).get("headerParameters") or {}).get("parameters") or []
-    if len([c for c in cabeceras if c.get("name") == "X-NovuChat-Adjuntos"]) != 1:
-        abortar("«Reclamar» no trae una sola cabecera de adjuntos")
-    por_nombre["Reclamar"]["parameters"]["headerParameters"]["parameters"] = [c for c in cabeceras if c.get("name") != "X-NovuChat-Adjuntos"]
-    por_nombre["Juntar salidas"].setdefault("parameters", {})["numberInputs"] = 3  # una entrada por fuente, como en el flujo completo
-    por_nombre["Reclamar"]["notes"] = str(por_nombre["Reclamar"].get("notes", "")).replace(" Lleva `X-NovuChat-Adjuntos: 1`: sin esa cabecera el servidor no entrega adjuntos.", "")
-    flujo["nodes"] = [x for x in nodos if x.get("name") not in NODOS_SIN_GRAPH] + [{
-        "parameters": {"assignments": {"assignments": [{"id": "cnd1", "name": "adjuntoSinEnvio", "type": "string", "value": "NV-CANAL"}]}, "options": {}},
-        "id": "sp-canal-no-disponible", "name": CANAL_NO_DISPONIBLE, "type": "n8n-nodes-base.set", "typeVersion": 3.4, "position": [1140, 400]}]
+    for cabecera in ("X-NovuChat-Adjuntos", "X-NovuChat-Adjuntos-Rele"):
+        if [c.get("value") for c in cabeceras if str(c.get("name", "")).lower() == cabecera.lower()] != ["1"]:
+            abortar("«Reclamar» no trae una sola cabecera %s en 1" % cabecera)
+    if (por_nombre["Juntar salidas"].get("parameters") or {}).get("numberInputs") != 7:
+        abortar("«Juntar salidas» no tiene 7 entradas")
+    flujo["nodes"] = [x for x in nodos if x.get("name") not in NODOS_SIN_GRAPH] + [
+        nodo_no_disponible("sp-canal-no-disponible", CANAL_NO_DISPONIBLE, "cnd1", [1140, 400]),
+        nodo_no_disponible("sp-subida-no-disponible", SUBIDA_NO_DISPONIBLE, "snd1", [1800, 640])]
     for nombre in NODOS_SIN_GRAPH:
         conexiones.pop(nombre, None)
-    no_disponible = {"node": CANAL_NO_DISPONIBLE, "type": "main", "index": 0}
-    conexiones["Por canal"] = {"main": [[{"node": "Enviar por el relé", "type": "main", "index": 0}], [dict(no_disponible)], [dict(no_disponible)], [a_juntar(2)]]}
-    conexiones["Enviar por el relé"] = {"main": [[a_juntar(0)]]}
+
+    def a(nombre):
+        return [{"node": nombre, "type": "main", "index": 0}]
+    # Una entrada de «Juntar salidas» por fuente, como en el flujo completo: los Set ocupan las de los nodos de Graph.
+    conexiones["Por canal"] = {"main": [a("Enviar por el relé"), a(CANAL_NO_DISPONIBLE), a("Leer adjunto"), [a_juntar(2)]]}
     conexiones[CANAL_NO_DISPONIBLE] = {"main": [[a_juntar(1)]]}
+    conexiones["¿Se sube?"] = {"main": [a(SUBIDA_NO_DISPONIBLE), a("Subir al relé"), [a_juntar(4)]]}
+    conexiones[SUBIDA_NO_DISPONIBLE] = {"main": [[a_juntar(3)]]}
+    conexiones["¿Se envía el adjunto?"] = {"main": [[], a("Enviar adjunto por el relé"), [a_juntar(5)]]}  # «enviar» no lo produce nada aquí
     for origen, tipos in conexiones.items():
         for grupos in (tipos or {}).values():
             for grupo in grupos or []:
@@ -688,14 +713,14 @@ def sin_tildes(s):
 def revisar_cruce_rele_envio(wfs, indice, n, propio):
     """Con httpHeaderAuth el relé y el envío no se distinguen por tipo: un Bearer de Graph no puede viajar al relé
     ni al revés. El relé no puede llamarse «Graph»/«Bearer» ni estar citado por un nodo «Enviar por Graph»;
-    el envío no puede estar citado por un nodo «Enviar por el relé» (en ningún flujo, salvo el propio del alias)."""
+    el envío no puede estar citado por ningún nodo del relé (en ningún flujo, salvo el propio del alias)."""
     errores = []
     nom = sin_tildes(n["rele"])
     if "graph" in nom or "bearer" in nom:
         errores.append("la credencial del rol relé tiene nombre de Graph o de Bearer: no se usa como relé")
     cruces = (
         ("rele", ("httpHeaderAuth",), NODOS_GRAPH, "la credencial del rol relé la cita un nodo de Graph («Enviar por Graph», «Subir a Meta» o «Enviar adjunto por Graph»)"),
-        ("graph", TIPOS_ENVIO, ("Enviar por el relé",), "la credencial del rol envío la cita un nodo «Enviar por el relé»"))
+        ("graph", TIPOS_ENVIO, NODOS_RELE, "la credencial del rol envío la cita un nodo del relé («Enviar por el relé», «Subir al relé» o «Enviar adjunto por el relé»)"))
     for rol, tipos, nodo_ajeno, msg in (cruces[:1] if solo_rele() else cruces):  # con --solo-rele no hay rol de envío
         ids = {c.get("id") for t in tipos for c in indice.get((t, n[rol]), [])}
         for w in wfs:
@@ -710,8 +735,13 @@ def revisar_cruce_rele_envio(wfs, indice, n, propio):
     return sorted(set(errores))
 
 
-def revisar_roles(nodos, alias):
-    """El nodo que manda a Meta o al relé nunca lleva la credencial de ingesta."""
+NODOS_DEL_ADJUNTO_POR_RELE = ("Subir al relé", "Enviar adjunto por el relé")
+
+
+def revisar_roles(nodos, alias, activando=False):
+    """El nodo que manda a Meta o al relé nunca lleva la credencial de ingesta.
+    `activando` (solo --activar): un flujo COMPLETO de la versión anterior, sin ninguno de los dos nodos del adjunto por
+    relé y cuyo «Reclamar» no pide esos adjuntos, sigue siendo activable. Nunca con --solo-rele."""
     n = nombres(alias)
     errores = []
     esperado = {  # nodo -> (tipo de credencial, nombre exacto)
@@ -719,6 +749,8 @@ def revisar_roles(nodos, alias):
         "Reclamar": ("httpHeaderAuth", n["ingesta"]),
         "Confirmar": ("httpHeaderAuth", n["ingesta"]),
         "Enviar por el relé": ("httpHeaderAuth", n["rele"]),
+        "Subir al relé": ("httpHeaderAuth", n["rele"]),
+        "Enviar adjunto por el relé": ("httpHeaderAuth", n["rele"]),
         "Leer adjunto": ("httpHeaderAuth", n["ingesta"]),
         "Enviar por Graph": (None, n["graph"]),  # whatsAppApi o httpHeaderAuth (TIPOS_ENVIO)
         "Subir a Meta": (None, n["graph"]),
@@ -726,7 +758,7 @@ def revisar_roles(nodos, alias):
     }
     por_nombre = {x.get("name"): x for x in nodos}
     if solo_rele():
-        esperado = {k: esperado[k] for k in ("Timbre", "Reclamar", "Confirmar", "Enviar por el relé")}
+        esperado = {k: esperado[k] for k in ("Timbre", "Reclamar", "Confirmar", "Leer adjunto") + NODOS_RELE}
         if n["ingesta"] == n["rele"]:
             errores.append("ingesta y relé tienen que ser credenciales distintas")
         for nodo in nodos:
@@ -736,14 +768,16 @@ def revisar_roles(nodos, alias):
                 errores.append("%s va a graph.facebook.com: una línea solo relé no llama a Graph" % nodo.get("name"))
             if "whatsAppApi" in (nodo.get("credentials") or {}):
                 errores.append("%s lleva una credencial whatsAppApi: una línea solo relé no la usa" % nodo.get("name"))
-        x = por_nombre.get("Enviar por el relé")
-        if x is not None and str((x.get("parameters") or {}).get("url", "")) != URL_EXACTA_RELE:
-            errores.append("Enviar por el relé tiene una URL que no es EXACTAMENTE la de la plantilla: el Bearer podría ir a otro host o a otra ruta")
         rele = _rele_de({"nodes": nodos})
         if rele is None or "relay-inerte.invalid" in rele.lower():
             errores.append("releBaseUrl falta o es el inerte: una línea solo relé necesita el relé real")
     elif len({n["ingesta"], n["rele"], n["graph"]}) != 3:
         errores.append("ingesta, relé y envío tienen que ser tres credenciales distintas")
+    pide_adjuntos_por_rele = any("x-novuchat-adjuntos-rele" in json.dumps(x.get("parameters") or {}).lower()
+                                 for x in nodos if x.get("name") == "Reclamar")
+    if activando and not solo_rele() and not pide_adjuntos_por_rele and not any(k in por_nombre for k in NODOS_DEL_ADJUNTO_POR_RELE):
+        for k in NODOS_DEL_ADJUNTO_POR_RELE:
+            del esperado[k]
     for nom, (tipo, cred) in esperado.items():
         x = por_nombre.get(nom)
         if x is None:
@@ -764,10 +798,10 @@ def revisar_roles(nodos, alias):
         x = por_nombre.get(nom)
         if x is not None and str((x.get("parameters") or {}).get("url", "")) != URL_EXACTA_GRAPH[nom]:
             errores.append("%s tiene una URL que no es la de la plantilla: el Bearer podría ir a otro host o a otro extremo de Graph" % nom)
-    for nom, previo in (("Enviar por el relé", URL_RELE),):
+    for nom in NODOS_RELE:
         x = por_nombre.get(nom)
-        if x is not None and not str((x.get("parameters") or {}).get("url", "")).startswith(previo):
-            errores.append("%s tiene una URL que no es la de la plantilla: el Bearer podría ir a otro host" % nom)
+        if x is not None and str((x.get("parameters") or {}).get("url", "")) != URL_EXACTA_RELE[nom]:
+            errores.append("%s tiene una URL que no es EXACTAMENTE la de la plantilla: el Bearer podría ir a otro host o a otra ruta" % nom)
     t = por_nombre.get("Timbre")
     if t is not None and (t.get("parameters") or {}).get("authentication") != "headerAuth":
         errores.append("el nodo Timbre no exige authentication=headerAuth: quedaría abierto")
@@ -783,7 +817,7 @@ def revisar_roles(nodos, alias):
         p = json.dumps(nodo.get("parameters") or {})
         if "httprequest" in tipo and re.search(r"subscriptions|subscribed_apps|/register|message_templates", p, re.I):
             errores.append("%s llama a subscriptions/subscribed_apps/register/message_templates: eso es de otra sesión" % nodo.get("name"))
-        manda = nodo.get("name") in ("Enviar por el relé",) + NODOS_GRAPH or "graph.facebook.com" in p or "releBaseUrl" in p
+        manda = nodo.get("name") in NODOS_RELE + NODOS_GRAPH or "graph.facebook.com" in p or "releBaseUrl" in p
         for tp, ref in (nodo.get("credentials") or {}).items():
             nom = (ref or {}).get("name", "")
             if RE_AJENO.search(normalizar(nom)):
@@ -1211,8 +1245,9 @@ def cmd_publicada(wf_f):
     print("si" if r else "no")
 
 
-def cmd_verificar(wf_f, path_f, alias, activo_esperado, creds_f="-"):
-    """Relectura (o previa a activar): sin marcadores, ids vivos, roles, path y webhookId correctos."""
+def cmd_verificar(wf_f, path_f, alias, activo_esperado, creds_f="-", modo=""):
+    """Relectura (o previa a activar): sin marcadores, ids vivos, roles, path y webhookId correctos.
+    `modo` = «activar» solo desde --activar (la previa y su relectura): ver `revisar_roles`."""
     wf = cargar(wf_f)
     n = nombres(alias)
     path = open(path_f, encoding="utf-8").read() if path_f != "-" else None
@@ -1236,7 +1271,7 @@ def cmd_verificar(wf_f, path_f, alias, activo_esperado, creds_f="-"):
                 errores.append("el path del Timbre vivo no es el de la entrega")
             if nodo.get("webhookId") != webhook_id(alias):
                 errores.append("el webhookId del Timbre no es el estable del alias")
-    errores += revisar_roles(wf.get("nodes", []), alias)
+    errores += revisar_roles(wf.get("nodes", []), alias, activando=(modo == "activar"))
     if activo_esperado in ("true", "false", "true-borrador") and bool(wf.get("active")) != (activo_esperado != "false"):
         errores.append("el estado activo vivo no es el esperado (%s)" % activo_esperado)
     if activo_esperado == "true":
@@ -1297,7 +1332,7 @@ def cmd_vivo_timbre(vivo_f, creds_f, wfs_f, alias, timbre_id, path_out):
 def cmd_del_vivo(vivo_f, creds_f, rele_inerte, mapa_out):
     """--recargar --credenciales-del-vivo: el NOMBRE y el TIPO de la credencial que usa cada rol en el flujo VIVO (ya validado como
     propio por vivo_timbre): ingesta (Reclamar, Leer adjunto, Confirmar), envío (Enviar por Graph, Subir a Meta, Enviar adjunto
-    por Graph) y relé (Enviar por el relé). El nombre sale de la lista viva de credenciales POR ID (el `name` guardado en el nodo
+    por Graph) y relé (Enviar por el relé, Subir al relé, Enviar adjunto por el relé). El nombre sale de la lista viva de credenciales POR ID (el `name` guardado en el nodo
     puede estar viejo). Aborta sin escribir si un rol no tiene credencial, si dos nodos del rol citan credenciales distintas o si
     la credencial no existe una sola vez con ese tipo. Con el relé del vivo inerte exige --rele-inerte --canal-graph. Imprime
     los nombres (no son secretos); nunca ids, rutas ni claves. Los nombres van a `mapa_out` (JSON, modo 600) para el shell."""
@@ -1307,7 +1342,7 @@ def cmd_del_vivo(vivo_f, creds_f, rele_inerte, mapa_out):
         por_nodo.setdefault(x.get("name"), []).append(x)
     roles = (("ingesta", "ingesta", ("Reclamar", "Leer adjunto", "Confirmar"), ("httpHeaderAuth",)),
              ("graph", "envío", NODOS_GRAPH, TIPOS_ENVIO),
-             ("rele", "relé", ("Enviar por el relé",), ("httpHeaderAuth",)))
+             ("rele", "relé", NODOS_RELE, ("httpHeaderAuth",)))
     if solo_rele():
         roles = tuple(r for r in roles if r[0] != "graph")
     mapa, errores = {}, []
@@ -1824,7 +1859,7 @@ if [[ "$MODO" == activar ]]; then
   [[ -n "$TIMBRE_ID" ]] || { falla "la credencial del timbre no existe: cargue primero"; exit 2; }
   api GET "/workflows/${WF_ID}"; exigir 200 "no pude leer el flujo" || exit 3
   cp "$WORK/rta.json" "$WORK/vivo.json"
-  if ! SAL="$(py verificar "$WORK/vivo.json" - "$ALIAS" any "$WORK/credenciales.json")"; then falla "el flujo vivo no está completo; no se activa:"; echo "$SAL" >&2; exit 2; fi
+  if ! SAL="$(py verificar "$WORK/vivo.json" - "$ALIAS" any "$WORK/credenciales.json" activar)"; then falla "el flujo vivo no está completo; no se activa:"; echo "$SAL" >&2; exit 2; fi
   if (( CRED_DADAS > 0 )); then
     # La atadura al número del alias se vuelve a comprobar con el estado vivo de AHORA (entre cargar y activar pudo aparecer
     # un flujo ajeno que cite la credencial). Solo hace falta el phoneNumberId de la tabla (la URL del relé no se usa).
@@ -1844,7 +1879,7 @@ if [[ "$MODO" == activar ]]; then
   api POST "/workflows/${WF_ID}/activate"; exigir '200|201' "no pude activar" || exit 3
   api GET "/workflows/${WF_ID}"; exigir 200 "no pude releer" || exit 3
   cp "$WORK/rta.json" "$WORK/vivo.json"
-  py verificar "$WORK/vivo.json" - "$ALIAS" true "$WORK/credenciales.json" >/dev/null || { falla "al releer, el flujo NO quedó activo con su última versión publicada"; exit 3; }
+  py verificar "$WORK/vivo.json" - "$ALIAS" true "$WORK/credenciales.json" activar >/dev/null || { falla "al releer, el flujo NO quedó activo con su última versión publicada"; exit 3; }
   ok "activo y publicado (versionId = activeVersionId), comprobado por relectura"
   nota "respaldo previo (sin la ruta ni la clave del timbre; modo 600): ${WORK}/respaldo-vivo.json"
   exit 0

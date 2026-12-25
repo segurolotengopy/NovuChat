@@ -56,6 +56,7 @@ export { sigueVigente };
 // Términos de producto registrados (Andres, 24/10/2026): se leen una vez por turno, y solo si lo que
 // va al prompt contiene «prompt»; el sistema los cita entre « » y revalida lo ya aprobado.
 import { citarTerminos } from './central/asistente/terminos.js';
+import { datosDelAsistenteParaElFlujo } from './central/asistente/datosAsistente.js';
 import {
   aplicarRespuestaDeCampana, campanaIdValido, contextoIdValido, hechosDeCampana, normalizarRespuestaDeCampana, respuestaPorValida,
 } from './core/conversacion/bajas.js';
@@ -928,18 +929,15 @@ export const ingesta = onRequest(
     }
     // EL PASE A RECEPCIÓN: tampoco es un mensaje. Mismo camino corto que la factura: sin conteo, sin ventana, sin
     // mensaje guardado. Respuesta 200 `{ transferido: 'marcada' | 'ya_marcada' | 'no_aplicado' | 'rechazada' }`.
-    // La línea de Bitácora lleva solo el teléfono enmascarado y el motivo (la Bitácora recorta `codigo` a 24).
+    // La línea de Bitácora de una marca la escribe la misma transacción. Solo vale en un saliente.
     if (mensaje.evento === 'transferido') {
-      const r = await aplicarTransferencia(db, refConversacion, mensaje.motivo, Date.now());
-      if (r.resultado === 'marcada') {
-        await registrar(tenantId, {
-          tipo: 'transferencia_humano', resultado: 'ok', canal: 'whatsapp',
-          telefono: mensaje.telefono, codigo: r.motivo,
-        });
-      } else if (r.resultado === 'rechazada') {
+      const r = mensaje.direccion === 'saliente'
+        ? await aplicarTransferencia(db, refConversacion, mensaje.motivo, Date.now(), inactividadMsDeFicha(ficha))
+        : { resultado: 'rechazada', motivo: 'no_saliente' } as const;
+      if (r.resultado === 'rechazada') {
         await registrar(tenantId, {
           tipo: 'entrada_descartada', resultado: 'rechazado', canal: 'sistema',
-          telefono: mensaje.telefono, codigo: 'transf_sin_conversacion',
+          telefono: mensaje.telefono, codigo: `transf_${r.motivo}`,
         });
       }
       respuesta.status(200).json({ transferido: r.resultado });
@@ -2036,7 +2034,7 @@ export const configuracionFlujo = onRequest(
     const docVertical = documentoDeVertical(comercio.flujo);
     const ahoraMs = Date.now();
 
-    const [catalogo, funcionarios, especifica, rotulos, docConversacion, cuenta, metricas, plataformaPrepago, campanas, configCrm, configRespuestaLibre] =
+    const [catalogo, funcionarios, especifica, rotulos, docConversacion, cuenta, metricas, plataformaPrepago, campanas, configCrm, configRespuestaLibre, datosEnVivo] =
       await Promise.all([
         db.collection(`tenants/${comercio.tenantId}/catalogo`)
           .where('activo', '==', true).limit(200).get(),
@@ -2068,6 +2066,8 @@ export const configuracionFlujo = onRequest(
         db.doc(`tenants/${comercio.tenantId}/config/crm`).get(),
         // LA RESPUESTA LIBRE (PR B / P2): `config/respuestaLibre`, solo del servidor. +1 lectura por turno.
         db.doc(`tenants/${comercio.tenantId}/config/respuestaLibre`).get(),
+        // DATOS DEL ASISTENTE EN VIVO (vía sin PR): +1 lectura solo con `datosAsistente.activo` en la ficha; apagado, ninguna.
+        datosDelAsistenteParaElFlujo(db, comercio.tenantId, comercio.ficha, telefono),
       ]);
 
     // LOS ANUNCIOS COMO DATO DEL TENANT (PR-1 de Campañas): las campañas vigentes
@@ -2534,6 +2534,8 @@ export const configuracionFlujo = onRequest(
       ...crmParaElFlujo(configCrm.exists ? configCrm.data() : undefined),
       // `respuestaLibre` solo con `activo === true`; sin documento o apagado, la respuesta es la de siempre.
       ...respuestaLibreParaElFlujo(configRespuestaLibre.exists ? configRespuestaLibre.data() : undefined),
+      // `datosDelAsistente: { version, estado, claves }` solo encendido (`central/asistente/datosAsistente.ts`).
+      ...datosEnVivo,
     });
   },
 );
