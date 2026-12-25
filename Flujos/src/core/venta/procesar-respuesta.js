@@ -345,18 +345,36 @@ for (let i = 0; i < $input.all().length; i++) {
     // correccion lo dice; sin nombre, el texto de siempre. Funcion y no cadena
     // de reemplazo: un `$&` dentro del nombre no se expande.
     const quien = String(ent.nombreAsistente ?? '').trim();
-    // «No soy una persona» (o «no hablas con una persona») es VERDAD: no se corrige. Solo cuando la negación es inmediata, fuera de una pregunta y
-    // nada convierte la frase en lo contrario («no soy una persona cualquiera» sí se corrige).
+    // Solo se conserva la oración COMPLETA de una lista cerrada («No soy una persona», sola o con «, soy / sino un asistente virtual / una IA / un bot»),
+    // sin saltos de línea dentro. Todo lo demás se corrige. Si la frase viene negada («No\nsoy una persona», «No creas que no…») o la niega lo que sigue
+    // («…, ni una IA», «…sino la encargada»), se reemplaza la línea entera de la oración: cambiar solo una parte dejaría «No sí, soy…» o la negación viva.
+    const VERDAD = /^no soy (?:una persona|un humano|una humana|humano|humana|un ser humano)(?: real| de verdad)?(?:(?:[,;] ?| )(?:soy|sino) (?:un asistente virtual|una ia|un bot)(?: con inteligencia artificial)?)?[^\p{L}\p{N}?\n]*$/iu;
+    const soy = 'soy ' + (quien ? quien + ', ' : '') + 'un asistente virtual con inteligencia artificial';
     const antes = texto;
-    texto = texto.replace(new RegExp(NIEGA_IA.source, 'gi'), (...m) => {
-      const hallado = m[0];
-      const pos = m[m.length - 2];
-      const previo = antes.slice(0, pos);
-      const verdad = /^(soy|habl)/i.test(hallado) && /(?<![\p{L}])no\s+$/iu.test(previo)
-        && !/¿[^.!?…\n]*$/.test(previo)
-        && /^(?:\s+(?:real|de\s+verdad|de\s+carne\s+y\s+hueso))?(?:\s+sino(?![\p{L}])|\s*(?![\p{L}\p{N}\s]))/iu.test(antes.slice(pos + hallado.length));
-      return verdad ? hallado : 'sí, soy ' + (quien ? quien + ', ' : '') + 'un asistente virtual con inteligencia artificial';
-    });
+    let salida = '';
+    let hasta = 0;
+    for (const m of antes.matchAll(new RegExp(NIEGA_IA.source, 'gi'))) {
+      if (m.index < hasta) continue;
+      const fin = m.index + m[0].length;
+      const previo = antes.slice(0, m.index);
+      const oracion = (previo.match(/[^.!?…]*$/)[0] + antes.slice(m.index).match(/^[^.!?…]*[.!?…]*[^\p{L}\p{N}.!?…¿¡\n]*/u)[0]).trim();
+      if (VERDAD.test(oracion.replace(/[*_~«»"]/g, ''))) continue;
+      // Si lo hallado ya empieza con «no» («no soy un bot»), un «No,» anterior es la respuesta a una pregunta y queda: solo cuenta un negador pegado.
+      const negada = (/^no/i.test(m[0])
+        ? /(?<![\p{L}])(?:no|tampoco|nunca|ni)[\s«»"'*_~(]*$/iu
+        : /(?<![\p{L}])(?:no|tampoco|nunca|ni)[\s,;:—–\-«»"'*_~(\p{Extended_Pictographic}\uFE0F]*$/iu).exec(previo);
+      const cola = antes.slice(fin).match(/^[^.!?…\n]*(?:\n[\s,;:(—–-]*(?:ni|sino)(?![\p{L}])[^.!?…\n]*)*[.!?…]*/iu)[0];
+      if (negada || (/^no/i.test(m[0]) && /(?<![\p{L}])(?:ni|sino)(?![\p{L}])/iu.test(cola))) {
+        const desde = negada ? negada.index : m.index;
+        const ini = Math.max(hasta, desde - antes.slice(0, desde).match(/[^.!?…\n]*$/)[0].length);
+        salida += antes.slice(hasta, ini) + antes.slice(ini).match(/^\s*/)[0] + soy.charAt(0).toUpperCase() + soy.slice(1) + '.';
+        hasta = fin + cola.length;
+      } else {
+        salida += antes.slice(hasta, m.index) + 'sí, ' + soy;
+        hasta = fin;
+      }
+    }
+    texto = salida + antes.slice(hasta);
     if (texto !== antes) avisos.push('correccion_ia');
   }
 
@@ -461,14 +479,17 @@ for (let i = 0; i < $input.all().length; i++) {
   // boton, ver `Mensaje a enviar`): una promesa de consultar o de avisar despues
   // no la cumple nadie, asi que se quita la oracion. Las preguntas no prometen
   // nada y quedan.
-  const PROMESA = /(consult|averigu|pregunt|verific|revis|coordin)[a-záéíóúñ]*\s+(lo\s+|eso\s+)?(con|a)\s+(recepci|la\s+cl[ií]nica|el\s+equipo|el\s+personal|(el|la)\s+(doctor|doctora|dr|dra)(?![a-záéíóúñ])|administraci|caja|alguien|una\s+persona|la\s+empresa|el\s+negocio|mis\s+compa)|(te|le)\s+(avis|escrib|llam|contact|confirm|mand|env[ií]|respond)[a-záéíóúñ]*\s+(?:por\s+(?:aqu[ií]|ac[aá]|este\s+chat|whatsapp)\s+)?(luego|despu[eé]s|m[aá]s\s+tarde|ma[ñn]ana|en\s+cuanto|apenas|pronto|en\s+un\s+rato|en\s+breve|a\s+la\s+brevedad|cuando(?![a-záéíóúñ])(?!\s+(?:me|nos)\s+(?:digas|confirmes|env[ií]es|mandes|escribas|pases)))|(te|le)\s+(avisar|escribir|llamar|contactar|confirmar|responder)([eé]|[aá]n?|emos)(?![a-záéíóúñ])|nos\s+(?:comunicar|contactar)(?:emos|[eé]|[aá]n?)\s+con(?:tigo|\s+usted)(?![a-záéíóúñ])|nos\s+pondremos\s+en\s+contacto(?![a-záéíóúñ])|ya\s+estamos\s+al\s+tanto\s+de\s+(?:tu|su)\s+(?:env[ií]o|pago|comprobante)(?![a-záéíóúñ])|(?:agendamos|reservamos|inscribimos)\s+(?:tu|su)\s+(?:visita|cita|lugar)(?![a-záéíóúñ])|voy\s+a\s+(consultar|averiguar|preguntar|avisar|escribir|llamar|contactar|confirmar)|(te|le)\s+atender(?:[eé]|[aá]n?|emos)(?![a-záéíóúñ])\s+(?:por\s+(?:aqu[ií]|ac[aá]|este\s+chat|whatsapp)\s+)?(luego|despu[eé]s|m[aá]s\s+tarde|ma[ñn]ana|en\s+cuanto|apenas|pronto|en\s+un\s+rato|en\s+breve|a\s+la\s+brevedad|cuando(?![a-záéíóúñ])(?!\s+(?:me|nos)\s+(?:digas|confirmes|env[ií]es|mandes|escribas|pases)))/i;
+  const PROMESA = /(consult|averigu|pregunt|verific|revis|coordin)[a-záéíóúñ]*\s+(lo\s+|eso\s+)?(con|a)\s+(recepci|la\s+cl[ií]nica|el\s+equipo|el\s+personal|(el|la)\s+(doctor|doctora|dr|dra)(?![a-záéíóúñ])|administraci|caja|alguien|una\s+persona|la\s+empresa|el\s+negocio|mis\s+compa)|(te|le)\s+(avis|escrib|llam|contact|confirm|mand|env[ií]|respond)[a-záéíóúñ]*\s+(?:por\s+(?:aqu[ií]|ac[aá]|este\s+chat|whatsapp)\s+)?(luego|despu[eé]s|m[aá]s\s+tarde|ma[ñn]ana|en\s+cuanto|apenas|pronto|en\s+un\s+rato|en\s+breve|a\s+la\s+brevedad|cuando(?![a-záéíóúñ])(?!\s+(?:me|nos)\s+(?:digas|confirmes|env[ií]es|mandes|escribas|pases)))|(te|le)\s+(avisar|escribir|llamar|contactar|confirmar|responder)([eé]|[aá]n?|emos)(?![a-záéíóúñ])|nos\s+(?:comunicar|contactar)(?:emos|[eé]|[aá]n?)\s+con(?:tigo|\s+usted)(?![a-záéíóúñ])|nos\s+pondremos\s+en\s+contacto(?![a-záéíóúñ])|ya\s+estamos\s+al\s+tanto\s+de\s+(?:tu|su)\s+(?:env[ií]o|pago|comprobante)(?![a-záéíóúñ])|(?:agendamos|reservamos|inscribimos)\s+(?:tu|su)\s+(?:visita|cita|lugar)(?![a-záéíóúñ])|voy\s+a\s+(consultar|averiguar|preguntar|avisar|escribir|llamar|contactar|confirmar)/i;
+  // «Te atenderán en cuanto…» promete a una persona que nadie mandó. Con una hora en la oración es el horario del negocio y se queda.
+  const PROMESA_ATENDER = /(te|le)\s+atender(?:[eé]|[aá]n?|emos)(?![a-záéíóúñ])\s+(?:por\s+(?:aqu[ií]|ac[aá]|este\s+chat|whatsapp)\s+)?(luego|despu[eé]s|m[aá]s\s+tarde|en\s+cuanto|apenas|pronto|en\s+un\s+rato|en\s+breve|a\s+la\s+brevedad)(?!\s+(?:(?:me|nos)\s+)?(?:digas|confirmes|env[ií]es|mandes|escribas|pases|puedas|quieras|vengas|visites))/i;
+  const CON_HORA = /(?<![\p{L}\p{N}])(?:(?:a|de|desde|hasta|despu[eé]s\s+de)\s+las?\s+(?:\d{1,2}|(?:una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)(?=\s*(?:[.,;!?)]|$|y\s|de\s+la\s)))(?![\p{L}])|de\s+\d{1,2}\s+a\s+\d{1,2}|\d{1,2}[:.]\d{2}|\d{1,2}\s*(?:h|hs|hrs|horas|am|pm)(?![\p{L}]))/iu;
   // El mismo troceo que el del filtro de avisos (por coma, «y», raya o punto y coma
   // ante «ya le avisé», «le informo»…): una promesa pegada a un monto no se lleva el monto.
   const oraciones = texto.replace(/\s{2,}/g, ' ').split(/(?<=[.!?…])\s+|;\s+|,\s*(?=(?:ya\s+)?(?:(?:le|les)\s+)?(?:avis|notifiqu|inform|comuniqu))|\s+y\s+(?=(?:ya\s+)?(?:(?:le|les)\s+)?(?:avis|notifiqu|inform|comuniqu))|\s+[—–-]\s+(?=(?:ya\s+)?(?:(?:le|les)\s+)?(?:avis|notifiqu|inform|comuniqu))/iu);
   // Con la VENTA APAGADA (B3a), prometer u ofrecer el QR, un cobro o un pedido es también una promesa sin respaldo: el flujo no la cumple
   // (las marcas se ignoran). Se quita la oración, también si es pregunta («¿Te envío el QR?» ofrece algo que no existe).
   const PROMETE_VENTA = /(?<![\p{L}])(?:qr|c[oó]digo\s+de\s+pago|(?:enlace|link)\s+de\s+pago|total\s+a\s+pagar|(?:te|le)\s+(?:cobro|cobramos|cobrar[eé])|pedido\s+(?:confirmado|registrado|anotado|listo)|(?:confirmo|confirmamos|tomo|anoto|registro)\s+(?:tu|su|el)\s+pedido)(?![\p{L}])/iu;
-  const sinPromesas = oraciones.filter((o) => (ventaApagada && PROMETE_VENTA.test(o) ? false : (/\?\s*$/.test(o.trim()) || !PROMESA.test(o))));
+  const sinPromesas = oraciones.filter((o) => (ventaApagada && PROMETE_VENTA.test(o) ? false : (/\?\s*$/.test(o.trim()) || !(PROMESA.test(o) || (PROMESA_ATENDER.test(o) && !CON_HORA.test(o))))));
   let promesaQuitada = false;
   if (sinPromesas.length < oraciones.length) {
     promesaQuitada = true;
@@ -538,8 +559,8 @@ for (let i = 0; i < $input.all().length; i++) {
     }
   }
   // Si al quitar la promesa (de este filtro o del de arriba) no quedó texto, lo único que se cumple es pasar con una persona: aviso al negocio además
-  // del botón (política del 21/09/2026). Con `enviarQr` la imagen del QR es la respuesta y no se cambia. Va ANTES de decidir el aviso al dueño.
-  if (promesaQuitada && !texto && !transferir && !fallo && !enviarQr && !pedirCatalogo && numeroDuenoLimpio !== '') {
+  // del botón (política del 21/09/2026). Con `enviarQr` o `reenviarQr` la imagen del QR es la respuesta y no se cambia. Va ANTES de decidir el aviso al dueño.
+  if (promesaQuitada && !texto && !transferir && !fallo && !enviarQr && !reenviarQr && !pedirCatalogo && numeroDuenoLimpio !== '') {
     pideTransferir = true;
     transferir = true;
     avisos.push('promesa_quitada_transferida');

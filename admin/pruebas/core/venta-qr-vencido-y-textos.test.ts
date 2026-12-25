@@ -69,29 +69,47 @@ for (const archivo of FLUJOS) {
   });
 
   describe(`${archivo}: la negación de ser persona`, () => {
-    it('«No soy una persona» es verdad y queda como está', () => {
-      for (const o of ['No soy una persona.', 'No soy una persona, soy un asistente virtual.', 'No soy humano 🙂',
-        'No soy una persona real; soy un asistente virtual.', 'Claro que no soy una persona.', 'Por aquí no hablas con una persona.']) {
+    it('la oración completa de la lista cerrada es verdad y queda como está', () => {
+      for (const o of ['No soy una persona.', 'No soy una persona, soy un asistente virtual.', 'No soy humano 🙂', 'No soy una persona real; soy un asistente virtual.',
+        'No soy una persona sino un bot.', 'No soy un ser humano, soy una IA.', 'Claro. No soy una persona. ¿En qué te ayudo?', '**No soy una persona.**']) {
         const p = turno(o);
-        expect(p['respuesta'], o).toBe(o);
+        expect(p['respuesta'], JSON.stringify(o)).toContain(o.replace('Claro. ', '').replace(' ¿En qué te ayudo?', ''));
         expect(p['avisos'], o).not.toContain('correccion_ia');
       }
     });
 
-    it('NIEGA: afirmar ser persona o negar ser asistente se sigue corrigiendo', () => {
-      for (const o of ['No, soy una persona.', 'Soy una persona.', 'No soy un bot.', 'No soy un bot, soy una persona.',
-        'No soy una persona cualquiera.', 'No soy un humano más.', '¿Acaso no soy una persona?', 'Hablas con una persona.']) {
+    it('NIEGA: todo lo demás se corrige y nunca sale «No sí, soy»', () => {
+      for (const o of [
+        'No\nSoy una persona real.', 'No\n\nSoy una persona, me llamo Ana.', 'No\n\nHablas con una persona real.', 'No soy una persona, ni una IA.',
+        'No soy una persona sino la encargada del negocio.', 'Es mentira que no soy una persona.', 'No creas que no soy una persona.',
+        'No, soy una persona.', 'Soy una persona.', 'No soy un bot.', 'No soy un bot, soy una persona.', 'No soy una persona cualquiera.', 'No soy un humano más.',
+        '¿Acaso no soy una persona?', '¿No soy humano?', 'Hablas con una persona.', 'Claro que no soy una persona.', 'Por aquí no hablas con una persona.',
+        'Es mentira que\nno soy una persona.', 'No\n\n\nsoy una persona.', 'Tampoco soy una persona.', 'Ni soy una persona.', 'No - soy una persona.',
+        'No soy una persona, soy la encargada.', 'No soy una persona, soy un asistente virtual y también una persona.', 'No soy una persona; miento.',
+        'No soy una persona\nsino Ana, la encargada.', 'No soy un bot, ni una IA.', 'No soy un robot sino alguien de carne y hueso.',
+        'No soy un asistente virtual, soy Ana.', 'Cómo crees, no soy un programa.', 'Nunca dije que no soy una persona.', 'NO SOY UNA PERSONA NI UN BOT.',
+        'Hola, soy un humano, no un bot.', 'No te preocupes: soy una persona.',
+        'No «soy una persona, ni una IA».', 'No *soy humana* ni robot.', 'No soy una persona\n, ni una IA.', 'No soy una persona\n\nni una IA.', 'Jamás dije que no soy humano.',
+      ]) {
         const p = turno(o);
-        expect(p['avisos'], o).toContain('correccion_ia');
-        expect(String(p['respuesta']), o).toContain('asistente virtual con inteligencia artificial');
-        expect(String(p['respuesta']), o).not.toMatch(/(?<!no )soy una persona|no soy un bot/i);
+        const r = String(p['respuesta']);
+        expect(p['avisos'], JSON.stringify(o)).toContain('correccion_ia');
+        expect(r, JSON.stringify(o)).toContain('asistente virtual con inteligencia artificial');
+        expect(r, JSON.stringify(o)).not.toMatch(/\bno\s*[,;:—–-]?\s*sí,? soy/i);
+        expect(r, JSON.stringify(o)).not.toMatch(/soy (una persona|un humano)|no soy un (bot|programa|asistente)|ni una ia|sino (la|alguien|ana)|habl(as|a) con una persona/i);
       }
+    });
+
+    it('lo que no es la negación queda: el resto de la respuesta no se pierde', () => {
+      const p = turno('Tenemos billeteras.\n2 x Billetera — Bs 10\nNo soy una persona, ni una IA.\nTotal: Bs 20.');
+      expect(String(p['respuesta'])).toContain('2 x Billetera — Bs 10');
+      expect(String(p['respuesta'])).toContain('Total: Bs 20');
     });
   });
 
   describe(`${archivo}: promesas sin respaldo`, () => {
     it('«te atenderán en cuanto…» se quita', () => {
-      for (const o of ['Te atenderán en cuanto estén disponibles.', 'Le atenderemos a la brevedad.', 'Te atenderá pronto.']) {
+      for (const o of ['Te atenderán en cuanto estén disponibles.', 'Le atenderemos a la brevedad.', 'Te atenderá pronto.', 'Te atenderemos pronto en las dos sucursales.']) {
         const p = turno('Claro. ' + o);
         expect(p['avisos'], o).toContain('promesa_quitada');
         expect(p['respuesta'], o).toBe('Claro.');
@@ -99,7 +117,9 @@ for (const archivo of FLUJOS) {
     });
 
     it('lo que no promete nada queda', () => {
-      for (const o of ['Con gusto te atenderé.', 'Te atenderé cuando me digas tu talla.', 'Te atendemos de 9 a 18.', '¿Te atendemos mañana?']) {
+      for (const o of ['Con gusto te atenderé.', 'Te atenderé cuando me digas tu talla.', 'Te atendemos de 9 a 18.', '¿Te atendemos mañana?',
+        'Te atenderemos mañana de 9 a 18.', 'Te atenderemos cuando vengas a la tienda.', 'Te atenderemos pronto desde las 9.',
+        'Te atenderemos en cuanto abramos a las 8:30.', 'Te atenderé apenas confirmes tu pedido.', 'Te atenderemos en cuanto puedas pasar.', 'Le atenderán después de las 15 horas.']) {
         const p = turno(o);
         expect(p['respuesta'], o).toBe(o);
         expect(p['avisos'], o).not.toContain('promesa_quitada');
@@ -116,6 +136,15 @@ for (const archivo of FLUJOS) {
         expect(p['avisos'], o).toContain('transferencia_sin_texto');
         const m = enviar(p);
         expect(m['conBoton'], o).toBe(true);
+      }
+    });
+
+    it('con el reenvío del QR no se agrega la transferencia: la imagen es la respuesta', () => {
+      const p = turno('[REENVIAR_QR] Te escribiremos mañana.', { cobroPendiente: 'si' });
+      if (archivo.includes('demo-b')) {
+        expect(p['reenviarQr']).toBe(true);
+        expect(p['transferir']).toBe(false);
+        expect(p['avisarDueno']).toBe(false);
       }
     });
 

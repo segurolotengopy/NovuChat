@@ -1,6 +1,7 @@
 // ¿El QR del cobro REAL ya venció? MISMO criterio que la Function `imagenDeCobro` (modulos/cobros/cobro.ts, `finDelDiaBoliviano`): `venceEl` (`aaaa-mm-dd`)
 // vale hasta las 23:59:59 de ESE día en Bolivia (UTC-4 fijo) y está vencido si ese instante ya pasó (`<=`). Sin fecha, o con una que no tiene el formato exacto,
 // NO está vencido: el servidor tampoco bloquea la imagen en ese caso. `ahoraMs` es el del turno (nunca el reloj suelto). Solo aplica al modo real.
+// COPIA PENDIENTE: el módulo venta-digital (`modulos/venta-digital/cobro.js`, PR #1453) y venta mínima declaran la misma función; para quitarla, sus armados tienen que incluir este archivo.
 function cbQrVencido(cobro, ahoraMs) {
   const c = cobro && typeof cobro === 'object' ? cobro : {};
   if (c.modo !== 'real') return false;
