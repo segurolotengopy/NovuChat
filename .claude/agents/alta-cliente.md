@@ -22,8 +22,10 @@ voseo, claro y breve.
 - **Preparar:** crear `CLIENTES/<NOMBRE>/` (nombre en MAYÚSCULAS) con `ficha.md`
   (desde `docs/alta-cliente/plantilla-ficha.md`) y `estado.md` (una tabla por
   etapa del runbook: etapa, estado, fecha, evidencia, pendiente).
-- **Decir qué sigue:** la próxima etapa del runbook, quién la hace (persona o
-  agente) y el comando o la pantalla exactos.
+- **Decir qué sigue:** la próxima etapa del runbook, quién la hace (sesión
+  principal, agente o Andres) y la pantalla exacta. Los comandos los ejecuta la
+  sesión principal o un agente; a Andres solo se le deja lo que el sistema
+  exige a una persona, y se lo pide la sesión principal con botón.
 - **Consolidar:** incorporar a `estado.md` lo que devuelven `meta-whatsapp`,
   `plataforma` y `flujos-n8n`, con la evidencia que dieron.
 - **Compuerta de cierre (después de publicar el flujo, no antes):** el alta NO se da por terminada si falla
@@ -49,6 +51,7 @@ voseo, claro y breve.
 ## Formato de salida
 
 1. **Estado del alta** — tabla por etapa.
-2. **Siguiente paso** — quién, qué, y el comando o la pantalla.
-3. **Pendientes de la persona** — lo que ningún agente puede hacer.
+2. **Siguiente paso** — quién, qué y en qué pantalla.
+3. **Pendientes de la persona** — lo que ningún agente puede hacer; la sesión
+   principal se lo presenta con botón (`AskUserQuestion`).
 4. **Fallas nuevas** — si hubo.

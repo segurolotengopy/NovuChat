@@ -1055,10 +1055,24 @@ ruta del timbre), y no lleva texto ni nombre de cliente.
 
 - **Camino:** `Timbre` (webhook sin datos, Header Auth) y `Barrido cada 15 s`
   → `Reclamar` (`reclamarSalidaPersona`, pasa `pendiente` a `enviando`) →
-  `Por canal` → relé B9 (`Idempotency-Key` = `claveRele`) o Graph → `Juntar
-  salidas` → `Resultado del envío` → `Confirmar` (`confirmarSalidaPersona`) →
-  `Verificar y seguir`, que vuelve a `Reclamar` hasta que el reclamo llega
-  vacío (tope `maxVueltas` × 10 mensajes por toque).
+  `Por canal` → relé B9 (`Idempotency-Key` = `claveRele`), Graph o la cadena del
+  adjunto → `Juntar salidas` → `Resultado del envío` → `Confirmar`
+  (`confirmarSalidaPersona`) → `Verificar y seguir`, que vuelve a `Reclamar` hasta
+  que el reclamo llega vacío (tope `maxVueltas` × 10 mensajes por toque).
+- **Adjuntos y notas de voz:** `Leer adjunto` → `Preparar subida` → `¿Se sube?`
+  (`Subir a Meta` o `Subir al relé`) → `Preparar envío del adjunto` →
+  `¿Se envía el adjunto?` (`Enviar adjunto por Graph` o `Enviar adjunto por el
+  relé`). El envío va por `id`, nunca por `link`. Por el relé, la subida usa
+  `claveRele` + `.medio` y el envío `claveRele`, y el nombre del documento se
+  normaliza. `Reclamar` manda `X-NovuChat-Adjuntos: 1` y
+  `X-NovuChat-Adjuntos-Rele: 1`; sin la segunda el servidor no entrega el adjunto
+  de una ruta por relé.
+- **`Juntar salidas` tiene 7 entradas:** texto por relé, texto por Graph, sin
+  envío, adjunto por Graph, lectura o integridad fallida, subida fallida y
+  adjunto por relé.
+- **Línea solo relé** (`cargar-timbre-n8n.sh --solo-rele`): la variante quita solo
+  `Enviar por Graph`, `Subir a Meta` y `Enviar adjunto por Graph`, y conserva la
+  cadena del adjunto.
 - **Un 504, un tiempo agotado o un error de red es `incierto` y nunca se reenvía
   solo.** `Reclamar` no reintenta (una respuesta perdida dejaría mensajes
   `enviando` que no salieron); `Confirmar` sí (es idempotente) y, si agota los
@@ -1069,7 +1083,8 @@ ruta del timbre), y no lleva texto ni nombre de cliente.
   buscan el marcador `REEMPLAZAR_` en un nodo con ese nombre.
 - **No guarda ejecuciones exitosas ni manuales** (`saveDataSuccessExecution:
   none`): las del barrido, casi siempre vacías, no dejan textos, teléfonos ni la
-  cabecera `Authorization` del timbre. Las fallidas sí se guardan.
+  cabecera `Authorization` del timbre. Las fallidas tampoco
+  (`saveDataErrorExecution: none`): dejarían el binario y la leyenda de un adjunto.
 - La ruta real del timbre vive solo en Secret Manager (`SALIDA_PERSONA_RUTAS`);
   el JSON lleva `REEMPLAZAR_RUTA_TIMBRE`. La publicación por número (H2-F2) es
   un bloque aparte.
@@ -1079,7 +1094,8 @@ ruta del timbre), y no lleva texto ni nombre de cliente.
   verificados (las pruebas simulan el orden, no n8n). El ensayo en el Demo A debe
   ser un lote mixto —un mensaje válido por el relé y uno con texto vacío, otro por
   Graph si se puede— más un segundo reclamo no vacío. Plan B si falla: calcular el
-  resultado antes de juntar.
+  resultado antes de juntar. El Merge de 7 entradas y la subida de imagen, audio o
+  texto al relé desde n8n real tampoco están probados.
 - **Tiempos:** `maxVueltas` × ~115 s (10 envíos de hasta 10 s más 1 s de intervalo,
   más la confirmación) frente a `executionTimeout` de 300 s: con el relé degradado
   la ejecución se corta y lo que quedó `enviando` pasa a `incierto` (cuenta, no se

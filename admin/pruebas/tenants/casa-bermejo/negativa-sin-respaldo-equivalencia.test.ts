@@ -54,9 +54,12 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 23/12/2026: re-fijadas al unir main (PR #1426, botón «Ver catálogo», y PR #1428) con el QR por enlace; JSON regenerados con `construir.mjs`.
   // 23/12/2026: re-fijadas al unir main (PR #1427, QR por enlace) con la auditoría de la comercial; JSON regenerados con `construir.mjs`.
   // 24/12/2026: re-fijadas por la batería con Haiku real (CB-03, CB-20 y CB-21): solo textos del prompt en `config-base.json`; sin cambio de nodos ni de mensajes por conversación.
+  // 24/12/2026: re-fijadas por el PR siguiente al 1431 (datos dichos antes del pedido, saludo con el modelo caído, envío aparte, pago con el pedido confirmado, anular y línea del pendiente); JSON regenerados con `construir.mjs`, sin cambio de nodos ni de mensajes por conversación.
+  // 25/12/2026: re-fijadas al unir main (PR #1440) con la ficha vigente del anuncio (módulo campanas): en producción, +2 nodos y sus conexiones; en los dos JSON, el bloque de la ficha en «Decidir turno» y el dato `fichaDelAnuncio` en «Config base»; comprobado que no cambia ningún otro nodo.
   // 25/12/2026: re-fijadas SOLO por el QR vencido con envío por enlace (defecto H2 de la revisión de seguridad del PR 1427): cambian el cobro común y el cobro del panel; JSON regenerados con `construir.mjs`.
-  'casa-bermejo.json': '9fe00348-df8403c2-fae9923b-db68ca5d-cdd4da5b-71469fae-d07cf42e-92c913ab'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': 'e3fe3974-48a166e9-1b704047-63f3b607-fb9c9f73-6b628ea9-86f5a3f6-e7171e34'.replace(/-/g, ''),
+  // 25/12/2026: re-fijadas al unir main en la rama del QR vencido, con el pedido nuevo con cobro en la ficha (externo-modelo.js): respecto de main solo cambian las líneas de ese PR.
+  'casa-bermejo.json': 'afc02c1f-3c6467c9-392a4f0d-bddd4a4a-869210d7-c62b38d5-530c7441-a3b8440a'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '17314a20-47d43065-e1ed9418-c9707ebd-305288e2-c66ff440-36200814-159dd8b2'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

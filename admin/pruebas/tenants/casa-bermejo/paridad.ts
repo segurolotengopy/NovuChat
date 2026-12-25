@@ -335,6 +335,16 @@ const CAMPOS_2312_DESPEDIDA_QR: FilasPorTurno = {
   'venta-bo-valido': [[7, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.text.body']], ['final', [`estado.sd.casabermejo.${'591' + '00000011'}.hist[8]`, `estado.sd.casabermejo.${'591' + '00000011'}.hist[9]`]]],
 };
 DIFERENCIAS_AUDITORIA_2312.push(...de2312(CAMPOS_2312_DESPEDIDA_QR, 'punto 6c (23/12/2026): «gracias» con el QR abierto y el carrito vacío es una despedida breve'));
+// 24/12/2026 (PR siguiente al 1431, lista cerrada aprobada por Andres): con el modelo caído un saludo solo recibe la bienvenida sin pase ni aviso; el aviso interno del pase lleva el código de la falla; y «¿cómo pago?» con el QR abierto remite al QR ya enviado.
+const DIFERENCIAS_2412: [string, number, string[]][] = [
+  ['derivacion-por-motivo', 3, ['avisos[0]', 'ingesta[1].cuerpo.texto', 'ingesta[1].cuerpo.tipo', 'mensajes[0].payload.interactive', 'mensajes[0].payload.text', 'mensajes[0].payload.type']],
+  ['derivacion-por-motivo', 4, ['avisos[0]', 'ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']],
+  ...[1, 2, 3].map((t): [string, number, string[]] => ['fallas-del-modelo', t, ['avisos[0].payload.template.components[0].parameters[0].text']]),
+  ['qr-abierto-consulta-b3b', 6, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.text.body']],
+];
+// El turno 3 ya no pasa con recepción: su fila del `pase` dejó de ocurrir y se quita.
+DIFERENCIAS_AUDITORIA_2312.splice(DIFERENCIAS_AUDITORIA_2312.findIndex((d) => d.guion === 'derivacion-por-motivo' && d.turno === 3 && d.campo === 'ingesta[1].cuerpo.pase'), 1);
+DIFERENCIAS_AUDITORIA_2312.push(...DIFERENCIAS_2412.flatMap(([guion, turno, campos]) => campos.map((campo): DiferenciaDeclarada => ({ guion, turno, campo, porque: 'saludo con el modelo caído, código de la falla en el aviso y pago con el QR ya enviado (24/12/2026)', autorizadoPor: 'Andres (PR siguiente al 1431, 24/12/2026)' }))));
 export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [...DIFERENCIAS_ANTERIORES, ...DIFERENCIAS_CUERPO_DEL_MODELO, ...DIFERENCIAS_HAIKU, ...DIFERENCIAS_SILVANA_CODIGO, ...DIFERENCIAS_SILVANA_RECIBE, ...DIFERENCIAS_AUDITORIA_2312, ...QR_POR_ENLACE];
 
 // ------------------------------------------------------------------------------------------------ el miniCRM (dobles de Google Sheets)

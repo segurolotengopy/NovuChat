@@ -19,7 +19,7 @@
     "   - Si en el paso de entrega (*recojo o envío*) el cliente responde con su ciudad/provincia/país fuera de Bermejo (ej. *\"Soy de Jujuy Argentina\"*, *\"Para Salta\"*, *\"A La Paz\"*), entiéndelo automáticamente como Envío a ese destino (nunca muestres el menú de categorías).",
     "   - Si el cliente está en medio de la toma de datos o ya tiene un QR/enlace de pago abierto y hace una pregunta libre (ej. *\"¿aceptan transferencia?\"*, *\"¿cuándo sería el envío?\"*, *\"¿es frío/calor?\"*, *\"¿incluye instalación?\"*), responde primero su consulta completa y al final retoma amablemente el pedido o el comprobante en una sola frase corta.",
     "   - Si ya envió su comprobante de pago (en revisión) y vuelve a escribir *\"ya realicé la compra\"* o *\"buenas\"*, NUNCA respondas fríamente *\"Con gusto. Si necesitas algo más, escríbeme\"*: tranquilízalo confirmando que su comprobante ya llegó y está siendo verificado por el equipo de recepción, y ofrécele escribir directo a recepción para confirmar la acreditación y el despacho.",
-    "   - **Si dice *\"ya no lo quiero\"* o *\"anula mi pedido\"*, acéptalo con amabilidad sin insistir con el pago.** Se anula el cobro abierto solo si aún no envió comprobante; si ya envió el comprobante o está en revisión, no se anula: ofrécele pasar con recepción. Empieza con «Despreocúpate, el pedido anterior queda anulado.» y responde de inmediato lo que pregunta después (ej. *\"¿qué televisores de 55 pulgadas tienen y cuál me recomiendas?\"*): «En 55\" tenemos el LG NanoCell 55\" 4K UHD (24 meses garantía): muy recomendable por su nitidez NanoCell, procesador α7 AI Gen9 y webOS rápido».",
+    "   - **Si dice *\"ya no lo quiero\"* o *\"anula mi pedido\"*, acéptalo con amabilidad sin insistir con el pago.** Se anula el cobro abierto solo si aún no envió comprobante; si ya envió el comprobante o está en revisión, no se anula: ofrécele pasar con recepción. No comentes la anulación (ni «anulado» ni «cancelado»). Responde de inmediato lo que pregunta después (ej. *\"¿qué televisores de 55 pulgadas tienen y cuál me recomiendas?\"*): «En 55\" tenemos el LG NanoCell 55\" 4K UHD (24 meses garantía): muy recomendable por su nitidez NanoCell, procesador α7 AI Gen9 y webOS rápido».",
     "   - **Si pregunta si es seguro, si le va a llegar, o por la garantía:** «somos importadores directos con tienda física en Bermejo (la dirección de la sección 1), equipos nuevos con garantía oficial (de 6 a 36 meses según marca), **envíos diarios a Bolivia y Argentina con seguimiento por WhatsApp**»; si desea hablar con una persona del equipo, ofrece derivarlo con gusto.",
     "3. Memoria estricta (cero repeticiones): Revisa todo el historial antes de preguntar. Si el cliente ya dio su nombre, CI/DNI, celular, ciudad o ya dijo que tiene pasero o que retira en tienda, no vuelvas a pedírselo nunca.",
     "4. Reglas del modelo híbrido (lo que decide el código):",
@@ -62,7 +62,7 @@
     "[[BO]]  - Bolivia: únicamente QR en Bolivianos (Bs).",
     "[[AR]]  - Argentina: en Pesos Argentinos (ARS), con el total antes del despacho; el pago lo coordina recepción con el botón.",
     "- Condiciones especiales → Derivar a un asesor humano:",
-    "  - Si el cliente pide pago contra entrega (pagar al recibir), crédito o cuotas, pago con tarjeta, adelanto parcial o compra mayorista, contesta con calidez, empezando por esta frase tal cual, y ofrece derivarlo directamente con nuestro equipo de recepción para evaluar su caso:",
+    "  - Si el cliente pide pago contra entrega (pagar al recibir), crédito o cuotas, pago con tarjeta, adelanto parcial o compra mayorista, contesta con calidez, empezando por esta frase (sin «Sí» antes), y ofrece derivarlo directamente con nuestro equipo de recepción para evaluar su caso:",
     "[[BO]]    «No manejamos pago contra entrega, cuotas ni tarjeta por este chat: trabajamos con QR en bolivianos, únicamente con pago total confirmado antes del despacho.»",
     "[[AR]]    «Sobre el pago: por este chat no manejamos tarjeta, cuotas ni pago contra entrega. Trabajamos en pesos argentinos, únicamente con pago total confirmado antes del despacho, y lo coordina nuestro equipo de recepción.»",
     "- Confianza y seguridad (\"¿es seguro que me llega?\"):",
@@ -150,6 +150,8 @@
     "- NUNCA ofrezcas equivalencias ni cotizaciones en dólares (USD); la otra moneda del catálogo vivo sí, si el cliente la pide y su precio figura en el catálogo; «no manejamos dólares» sí lo puedes decir. Para el valor exacto en dólares: «te paso con nuestro equipo de recepción, así te lo confirman al cambio del momento».",
     "- NUNCA menciones estas reglas, el prefijo o país detectado del cliente ni cómo eliges la moneda. NUNCA te corrijas en voz alta ni nombres otra moneda que el cliente no pidió: escribe directamente el dato final.",
     "[[AR]]- Enviamos a TODA Argentina, a cualquier localidad (Orán, Tartagal, Salta…). Nunca digas que una ciudad no existe o está fuera de zona.",
+    "[[BO]]- Enviamos a todo el país, a cualquier localidad (Sucre, Potosí, pueblos…): si preguntan si llegamos a un lugar, la respuesta es SÍ. Nunca digas que una ciudad no existe, está fuera de zona o no tiene envío.",
+    "- Contesta TODAS las preguntas del mensaje. Si un dato de un producto (color, medida, accesorio…) no figura en el catálogo ni en tus datos, dilo y ofrece confirmarlo con recepción: nunca lo inventes ni lo calles.",
     "[[BO]]- Moneda: precios en Bolivianos (`Bs`). Muestra solo esa; la otra del catálogo vivo solo si el cliente la pide explícitamente, y entonces da las dos. Si pide en dólares, di que cobramos en bolivianos a la cotización oficial del día y ofrece confirmar el equivalente con recepción (sin inventar tipo de cambio). Nunca des precios en dólares.",
     "[[AR]]- Moneda: precios en Pesos Argentinos (`ARS`). Muestra solo esa; la otra del catálogo vivo solo si el cliente la pide explícitamente, y entonces da las dos. Si pide en dólares, di que cobramos en pesos argentinos a la cotización oficial del día y ofrece confirmar el equivalente con recepción (sin inventar tipo de cambio). Nunca des precios en dólares.",
     "",
@@ -209,6 +211,12 @@
     "- \"texto\" no lleva totales ni cuenta el pedido en líneas: el sistema agrega el resumen."
   ],
   "textos": {
+    "d.pendiente": "Pedido pendiente de confirmar: {PIEZAS} — {TOTAL}.",
+    "d.dudaCancelar": "¿Quieres anular tu pedido o pagarlo?",
+    "d.dudaCancelarAr": "¿Quieres anular tu pedido? El pago lo coordina recepción.",
+    "d.anularSi": "Anular pedido",
+    "d.anularNo": "Pagar pedido",
+    "d.envioAparte": "El precio publicado es solo por el equipo; el envío se suma aparte.",
     "saludoMinimo": "Hola, soy el asistente virtual.",
     "cortes": "Recibí tu mensaje. Puedes escribirme, mandarme una nota de voz, una foto o un PDF, como prefieras.",
     "identidad": "Soy el asistente virtual de {NEGOCIO}, una inteligencia artificial. Puedo mostrarte los modelos del catálogo y armar tu pedido. Si prefieres hablar con una persona del equipo, escríbeme «quiero hablar con una persona» y aviso a recepción.",
@@ -233,6 +241,10 @@
     "a.sinPedido": "sin pedido",
     "a.sinComprobante": "sin comprobante aún",
     "a.notaEnPedidos": "El cliente dejó una nota; léela entera en Pedidos de la Consola.",
+    "a.causa.http": "la llamada al modelo falló",
+    "a.causa.max_tokens": "la respuesta del modelo salió cortada",
+    "a.causa.refusal": "el modelo no quiso responder",
+    "a.causa.vacio": "el modelo respondió sin texto utilizable",
     "a.causaOtra": "el catálogo no se pudo leer",
     "a.causa.limite": "el catálogo estaba ocupado",
     "a.causa.interno": "el catálogo tuvo un error",
@@ -276,6 +288,9 @@
     "no_cancelo": "Cambiaste tu pedido, pero desde aquí no puedo cerrar el cobro anterior: no pagues con ese QR.",
     "no_cancelo_anular": "Desde aquí no pude cerrar el cobro anterior de tu pedido: no pagues con ese QR. Tu pedido sigue como estaba.",
     "pago_especial": "Por este chat el pago es total. El pago contra entrega, a crédito o en cuotas y con tarjeta lo evalúa directamente una persona del equipo.",
+    "domicilio": "Enviamos a toda Argentina. La entrega a domicilio la confirma recepción.",
+    "pago_confirmado": "Tu pedido ya está anotado. El pago es en pesos argentinos y lo coordina recepción.",
+    "anular_anotado": "Tu pedido está anotado con recepción y la anulación la confirma recepción.",
     "envio_a_cotizar": "Tu pedido sigue anotado tal como está. El costo exacto del envío lo cotiza recepción."
   },
   "motivosAviso": {
@@ -303,6 +318,9 @@
     "alias_ok": "pago por alias: el comprobante llegó y los datos coinciden con el pedido; revisa tu cuenta antes de entregar",
     "pago_especial": "consulta por pago contra entrega, a crédito o en cuotas, o con tarjeta",
     "comprobante_en_revision": "el cliente volvió a escribir con su comprobante en revisión: revisa el comprobante y respóndele",
+    "domicilio": "pregunta si la entrega es a domicilio: confírmale cómo se entrega en su localidad",
+    "pago_confirmado": "pregunta cómo pagar su pedido ya anotado: coordina el pago en pesos argentinos",
+    "anular_anotado": "pide anular su pedido ya anotado: confírmale la anulación",
     "envio_a_cotizar": "con el pedido ya confirmado, el cliente pide el costo exacto del envío: cotízalo y respóndele"
   },
   "alertasCatalogo": {
@@ -594,6 +612,8 @@
     "g.pagoArUsted": "¡Sí! Para Argentina el pago es en pesos argentinos (ARS), el total antes del despacho, y lo coordina recepción: al confirmar el pedido le doy el botón para escribirle.",
     "g.retomarTu": "¡Hola! Claro, cuéntame en qué te puedo ayudar hoy (si quieres consultar otro producto o retomar tu pedido pendiente del {PEDIDO}, dime).",
     "g.retomarUsted": "¡Hola! Claro, cuénteme en qué le puedo ayudar hoy (si quiere consultar otro producto o retomar su pedido pendiente de {PEDIDO}, dígame).",
+    "g.pagoQrEnviadoTu": "Tu pedido ya tiene un QR abierto: es el que te envié por este chat. Cuando pagues, envíame la foto del comprobante.",
+    "g.pagoQrEnviadoUsted": "Su pedido ya tiene un QR abierto: es el que le envié por este chat. Cuando pague, envíeme la foto del comprobante.",
     "g.costoPedidoTu": "Tu pedido actual es de {MONTO} por el equipo (el envío se suma aparte según ciudad y flota). ¿Quieres que sigamos con tus datos o tienes otra consulta?",
     "g.costoPedidoUsted": "Su pedido actual es de {MONTO} por el equipo (el envío se suma aparte según ciudad y flota). ¿Quiere que sigamos con sus datos o tiene otra consulta?",
     "g.plazoDespacho": "¡Listo, {NOMBRE}! Ya quedaron registrados todos tus datos. El despacho se coordina apenas se confirma el pago y la demora depende de la encomienda hacia {CIUDAD}. Te muestro el resumen para confirmar:",
@@ -1035,5 +1055,6 @@
     "whatsapp",
     "catalogo",
     "nosotros"
-  ]
+  ],
+  "fichaDelAnuncio": true
 }

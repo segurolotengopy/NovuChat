@@ -25,14 +25,21 @@ const nombreDe = (ruta: string): string => idDeFlujo(ruta).split('/').pop()!;
 const SIN_PIEZA = 'No usa las piezas comunes del catálogo (`lista-de-catalogo.js`, `intencion-de-catalogo.js`, `boton-del-catalogo.js`); la adopción es de su dueño.';
 const SIN_PARTIDOR = 'No parte los párrafos del modelo con la pieza común (`ctParrafos`); su texto largo llega tal cual.';
 const ex = (motivo: string): ExcepcionConVencimiento => ({ motivo, vence: VENCE_MAXIMO });
+const QTACO_22 = 'El punto 2.2 busca productos de otro comercio (accesorios) y la palabra «catálogo»; Q\'Taco no vende accesorios y dice «carta»: contesta con la lista de sus categorías y el botón de la carta, y el punto no lo reconoce. Los problemas exactos están en `INCUMPLE` (`tenants/qtaco/estandar-venta-medicion.test.ts`).';
+const QTACO_32 = 'El código (no el modelo) escribe las viñetas: el punto 3.2 corta el nombre en el paréntesis («Tacos de Birria (orden de 3)»), no entiende la línea del resumen («• 2 × …: Bs subtotal») y exige texto libre del modelo, que este flujo no tiene. Los problemas exactos están en `INCUMPLE` (`tenants/qtaco/estandar-venta-medicion.test.ts`).';
 /** Excepciones declaradas: `<punto>|<flujo>` → porqué y vencimiento (31/01/2027). SOLO BAJA. */
 export const EXCEPCIONES: Record<string, ExcepcionConVencimiento> = {
   'walisuma.json|1.1': ex('El listado lo contesta el modelo tras el saludo y puede negar el catálogo. ' + SIN_PIEZA + ' (Walisuma NO se migra en este PR.)'),
   'walisuma.json|2.3': ex('No manda lista interactiva de catálogo; un toque de fila viejo llega al modelo. ' + SIN_PIEZA + ' (Walisuma NO se migra en este PR.)'),
   'walisuma.json|3.1': ex(SIN_PARTIDOR + ' (Walisuma NO se migra en este PR.)'),
+  'venta-minima.qtaco.json|2.2': ex(QTACO_22),
+  'venta-minima.qtaco.json|3.2': ex(QTACO_32),
+  'venta-minima.qtaco-3727.json|2.2': ex(QTACO_22),
+  'venta-minima.qtaco-3727.json|3.2': ex(QTACO_32),
 };
-export const TOPE_EXCEPCIONES = 3;
-export const TOPE_SIN_ADAPTADOR = 4; // 3 + CEAMI, emparejada con el Demo B (B3a, decisión de la dueña del core, 29/11/2026)
+// 3 de Walisuma + 4 de Q'Taco (25/12/2026). El tope subió UNA vez porque los dos Q'Taco dejaron `SIN_ADAPTADOR`, donde no se medía NINGÚN punto: hoy se miden los 12 y quedan declarados 2 por flujo.
+export const TOPE_EXCEPCIONES = 7;
+export const TOPE_SIN_ADAPTADOR = 2; // el Demo B y CEAMI, emparejada con él (B3a, decisión de la dueña del core, 29/11/2026)
 
 const TEXTO = (t: string) => ({ texto: t, payload: { type: 'text' } });
 const LISTA = (t: string) => ({ texto: t, payload: { type: 'interactive', interactive: { type: 'list' } } });
@@ -175,8 +182,9 @@ describe('el registro de flujos de venta (descubierto de `flujosDeProduccion`, n
       .map(nombreDe).filter((n) => !venta.includes(n) && !(n in NO_SON_DE_VENTA) && !(n in DADOS_DE_BAJA));
     expect(huecos, 'declare el flujo en NO_SON_DE_VENTA o en DADOS_DE_BAJA (con su porqué)').toEqual([]);
   });
-  it('I1: Q\'Taco y Demo B ENTRAN a la lista de venta (declarados sin adaptador, con su porqué), no quedan fuera por omisión', () => {
-    for (const n of ['venta-minima.qtaco.json', 'venta-minima.qtaco-3727.json', 'demo-b-venta-cobro.json']) { expect(venta, n).toContain(n); expect(n in SIN_ADAPTADOR, n).toBe(true); }
+  it('I1: Q\'Taco (con adaptador desde el 25/12/2026) y Demo B (declarado sin adaptador, con su porqué) ENTRAN a la lista de venta, no quedan fuera por omisión', () => {
+    for (const n of ['venta-minima.qtaco.json', 'venta-minima.qtaco-3727.json']) { expect(venta, n).toContain(n); expect(n in ADAPTADORES, n).toBe(true); }
+    expect(venta).toContain('demo-b-venta-cobro.json'); expect('demo-b-venta-cobro.json' in SIN_ADAPTADOR).toBe(true);
   });
   it('todo flujo de venta tiene su adaptador o su declaración en SIN_ADAPTADOR (con porqué), y ninguno está en los dos; la lista solo baja', () => {
     for (const n of venta) expect(n in ADAPTADORES !== n in SIN_ADAPTADOR, n).toBe(true);

@@ -164,7 +164,7 @@ function rxNumerosSinRespaldo(texto, vendibles, norm, topes, niega) {
 const RX_RE_INVITA = /^(?:[^a-z0-9]*)(?:si (?:quieres|quiere|quieren|gustas|gusta|te interesa|le interesa|deseas|desea|prefieres|prefiere|necesitas|necesita|tienes|tiene)\b|asi (?:te|le|les) (?:recomiendo|ayudo|oriento|digo|cuento|paso|muestro|envio|mando)\b|(?:cuentame|cuenteme|dime|digame|avisame|aviseme|escribeme|escribame)\b)/;
 function rxSinPreguntas(texto, norm) {
   const lineas = String(texto === undefined || texto === null ? '' : texto).split('\n').map((l) => {
-    const partes = l.split(/(?<=[.!?…])\s+/);
+    const partes = l.split(/(?<=[.!?…])(?<!\b[Aa]v\.)\s+/);
     const quedan = partes.filter((o) => !/[¿?]/.test(o) && !RX_RE_INVITA.test(norm(o)));
     if (quedan.length === partes.length) return l;
     const r = quedan.join(' ').trimEnd();
@@ -340,7 +340,7 @@ function rxClaseDeOracion(o, palabras) {
 function rxPartes(linea) {
   const out = [];
   // Un punto de abreviatura («Atte.», «Sr.», «Dra.») no cierra la oración; un artículo con mayúscula a mitad de línea tras una palabra sin puntuación («Marta Los dos aires…») sí la abre.
-  for (const a of String(linea).split(/(?<!\b(?:[Aa]tte|[Ss]r|[Ss]ra|[Ss]rta|[Dd]r|[Dd]ra|[Ll]ic|[Ii]ng)[.])(?<=[.!?…])\s+|(?<=\p{Extended_Pictographic}\uFE0F?)\s+(?=[A-ZÁÉÍÓÚÑ¡¿])|(?<=[\p{Ll}\p{N}])\s+(?=(?:El|La|Los|Las|Un|Una|Unos|Unas|Ambos|Ambas)\s+\p{Ll})/u)) {
+  for (const a of String(linea).split(/(?<!\b(?:[Aa]v|[Aa]tte|[Ss]r|[Ss]ra|[Ss]rta|[Dd]r|[Dd]ra|[Ll]ic|[Ii]ng)[.])(?<=[.!?…])\s+|(?<=\p{Extended_Pictographic}\uFE0F?)\s+(?=[A-ZÁÉÍÓÚÑ¡¿])|(?<=[\p{Ll}\p{N}])\s+(?=(?:El|La|Los|Las|Un|Una|Unos|Unas|Ambos|Ambas)\s+\p{Ll})/u)) {
     const k = a.indexOf(':');
     if (k > 0 && k < a.length - 1 && a.slice(0, k).trim().split(/\s+/).length <= 4 && !/\d$/.test(a.slice(0, k))) out.push(a.slice(0, k + 1), a.slice(k + 1).trimStart()); else out.push(a);
   }

@@ -1,6 +1,6 @@
 /**
  * ADAPTADOR de Q'Taco para el estándar del asistente de venta (`core/ux/estandar-venta.ts`, interfaz `Adaptador`). Módulo de datos de prueba: NO es una suite.
- * Corre el JSON de PRODUCCIÓN (`venta-minima.qtaco.json`) con el n8n de mentira, como `venta-minima-flujo.test.ts`, pero sin importar de ahí (importar un test lo ejecutaría).
+ * Corre los dos JSON de PRODUCCIÓN (`venta-minima.qtaco.json` y `venta-minima.qtaco-3727.json`) con el n8n de mentira, como `venta-minima-flujo.test.ts`, pero sin importar de ahí (importar un test lo ejecutaría).
  *
  * Diferencia de fondo con Bermejo y Walisuma: Q'Taco NO tiene un nodo «Conversar con el modelo» de texto libre. Su modelo (`Extraer`) solo devuelve datos
  * (líneas de pedido, entrega); todo lo que el cliente lee lo arma el código. Por eso `op.texto` (lo que «diría el modelo») no tiene por dónde entrar y se ignora:
@@ -18,6 +18,7 @@ import type { Adaptador, ProductoVigente } from '../../core/ux/estandar-venta';
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const RUTA = (a: string): string => join(AQUI, '../../../../Flujos/clientes/venta-minima', a);
 export const QTACO = JSON.parse(readFileSync(RUTA('venta-minima.qtaco.json'), 'utf8')) as Flujo;
+export const QTACO_3727 = JSON.parse(readFileSync(RUTA('venta-minima.qtaco-3727.json'), 'utf8')) as Flujo;
 
 const AHORA = Date.UTC(2026, 9, 5, 14); // lunes 05/10/2026, 10:00 en La Paz
 // Teléfonos sintéticos, armados en ejecución (nunca una secuencia de 10 o más dígitos escrita en el archivo).
@@ -121,3 +122,4 @@ export const adaptadorDe = (flujo: Flujo): Adaptador => ({
   piezaEnPedido: () => String(PIEZA['nombre']),
 });
 export const adaptadorQtaco: Adaptador = adaptadorDe(QTACO);
+export const adaptadorQtaco3727: Adaptador = adaptadorDe(QTACO_3727);
