@@ -396,7 +396,8 @@ export function canalDelAsistente(lista, phoneId, idSalida) {
     if (n?.disabled === true || !String(n?.type ?? '').endsWith('.httpRequest')) continue;
     const url = String(n.parameters?.url ?? '');
     if (url.includes('/v1/envio/mensajes/')) rele = true;
-    else if (url.includes('graph.facebook.com') && url.includes('/messages')) graph = true;
+    // El host se compara anclado al inicio de la URL (o de la expresión `=https://…`), no por subcadena: este script solo LEE flujos, nunca llama a Graph.
+    else if (/^=?https:\/\/graph\.facebook\.com\//i.test(url.trim()) && url.includes('/messages')) graph = true;
   }
   if (rele && graph) return 'ambos';
   return rele ? 'rele' : graph ? 'graph' : null;
