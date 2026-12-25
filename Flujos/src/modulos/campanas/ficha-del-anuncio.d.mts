@@ -13,7 +13,8 @@ export interface OpcionesDeLaFicha {
   expresionId: string;
   credencial: string;
   posicion: [number, number];
+  timeoutMs?: number;
 }
 
 export function injertarFichaDelAnuncio<T>(flujo: T, opciones: OpcionesDeLaFicha): T;
-export function hallazgosDeLaFicha(flujo: unknown): string[];
+export function hallazgosDeLaFicha(flujo: unknown, opciones?: { timeoutMs?: number }): string[];

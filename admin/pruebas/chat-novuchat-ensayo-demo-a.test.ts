@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { entornoDelEmulador } from './core/entorno-del-hijo.ts';
+import { ejecutar as ejecutarNodo } from './lib/flujo';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 const CARPETA = join(aqui, '../../Flujos/clientes/novuchat');
@@ -351,9 +352,9 @@ describe('la herramienta con --conservar-crm (n8n de mentira)', () => {
     expect(JSON.stringify(b)).not.toMatch(/AAB1|REEMPLAZAR_URL_INTERNA_DEL_RELE|envio\/anuncios/);
     for (const k of ['¿Pedir la ficha del anuncio?', 'Ficha del anuncio']) expect(b.connections[k], k).toEqual(leerJson(ENSAYO).connections[k]);
     const id = '12345678000000';
-    const $ = (): J => ({ first: () => ({ json: { ruta: 'sigue', pedirFicha: id } }) });
-    const salida = (new Function('$', String(n.parameters.jsCode)) as (x: unknown) => J[])($);
-    expect(salida[0]!.json).toMatchObject({ statusCode: 200, body: { version: 1, anuncio: { id }, creativo: { titulo: 'Anuncio de ensayo' } } });
+    const turno = { ruta: 'sigue', pedirFicha: id };
+    const salida = ejecutarNodo(String(n.parameters.jsCode), [], { 'Puerta del turno': turno, 'Interpretar entrada': turno });
+    expect(salida[0]).toMatchObject({ statusCode: 200, body: { version: 1, anuncio: { id }, creativo: { titulo: 'Anuncio de ensayo' } } });
   });
 
   it('se NIEGA, sin ningún PUT: sin --autorizo-hoja-de-prueba en --aplicar', async () => {

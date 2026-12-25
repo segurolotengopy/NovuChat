@@ -181,6 +181,8 @@ const FORMAS_CONFIG = {
 };
 const CAMPOS_CONFIG = ['waGraphVersion', 'phoneNumberIdEsperado', 'numeroRecepcion', 'nombreNegocio', 'plantillaAviso', 'idiomaPlantillaAviso', 'planillaProspectosId',
   'planillaProspectosHoja', 'prefijosPermitidos', 'nivelEmojis', 'mensajeComercioSuspendido'];
+// LA FICHA SE LEE ANTES de registrar el evento: su tope tiene que ser MENOR que la espera de la ráfaga (`CH_ESPERA_SEG`, 2,5 s); con más, un segundo mensaje se responde aparte.
+export const TIMEOUT_FICHA_DEL_CHAT_MS = 2000;
 const CREDENCIALES = ['trigger', 'ingesta', 'graph', 'planilla', 'rele'];
 const ID_RUBRO = /^[a-z0-9_-]{1,40}$/;
 const CIERRE_RUBRO_EXACTO = '¿Te gustaría ver nuestros planes? 🤝'; // (el equipo ya no se ofrece junto a «Ver planes»: solo cuando hace falta o se acabaron las preguntas; decisión de Andres del 11/10)
@@ -743,7 +745,7 @@ export function guardias(entrada, flujo, datos = {}, destino = '') {
   if (nodos.length) {
     const esDelRele = (n) => Object.values(n.credentials || {}).some((c) => String((c && c.name) || '').startsWith(PREFIJO_CREDENCIAL));
     if (!nodos.some((n) => n.name === NODO_FICHA)) h.push(`falta el nodo «${NODO_FICHA}»`);
-    h.push(...hallazgosDeLaFicha(flujo));
+    h.push(...hallazgosDeLaFicha(flujo, { timeoutMs: TIMEOUT_FICHA_DEL_CHAT_MS }));
     for (const n of nodos) if (n.name !== NODO_FICHA && esDelRele(n)) h.push(`el nodo «${n.name}» usa la credencial del relé: solo «${NODO_FICHA}» puede`);
   }
   // Sin agente y sin memoria de n8n: ocultan los errores de las herramientas y pierden el contexto. El historial lo guarda y lo pasa este flujo, explícito, en cada llamada.
@@ -964,7 +966,7 @@ export function armarTenant(proyecto, datos, archivo) {
   plantilla = injertarFichaDelAnuncio(plantilla, {
     antes: 'Puerta del turno', despues: '¿Bajar medio?',
     expresionId: "={{ $('Puerta del turno').first().json.ruta === 'sigue' ? $('Interpretar entrada').first().json.pedirFicha : '' }}",
-    credencial: dato(datos, 'credenciales.rele', archivo), posicion: [1640, 620],
+    credencial: dato(datos, 'credenciales.rele', archivo), posicion: [1640, 620], timeoutMs: TIMEOUT_FICHA_DEL_CHAT_MS,
   });
   const texto = armarVariante({ ...proyecto, plantilla }, { archivo: salidaDe(archivo), nombre: dato(datos, 'nombreFlujo', archivo), quitar: [] });
   const flujo = JSON.parse(texto);
