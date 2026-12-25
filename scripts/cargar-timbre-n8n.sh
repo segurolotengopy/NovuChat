@@ -1036,7 +1036,8 @@ def exigir_atadura(wfs, indice, n, phone, propio_vivo=False):
     if solo_rele():
         ids = {c.get("id") for c in indice.get(("httpHeaderAuth", n["rele"]), [])}
         if any("graph.facebook.com" in _url(nodo).lower() and _cita_credencial(nodo, ids, "httpHeaderAuth", n["rele"], True)
-               for w in wfs for nodo in w.get("nodes") or []):
+               for w in wfs if not (propio_vivo and w.get("name") == n["flujo"])  # al recargar, el propio se reemplaza entero
+               for nodo in w.get("nodes") or []):
             salir(4, "    la credencial del rol relé la cita un nodo que va a graph.facebook.com: no se escribe nada")
     try:
         vinculos = vincular_al_alias(wfs, indice, n, phone, propio_vivo)
