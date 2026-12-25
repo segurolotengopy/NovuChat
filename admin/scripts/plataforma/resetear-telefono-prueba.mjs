@@ -97,13 +97,13 @@ export const FLUJO_DE_TENANT = Object.freeze({
   bellido: 'NovuChat Bellido — Agendamiento (Pediatría)',
   walisuma: 'NovuChat — Walisuma (walisuma)',
   // El chat de captación de NovuChat (Andres, 15/12/2026, botón «Construir el reinicio»): la cuenta `novuchat` es reservada para todo lo demás
-  // (la Function de la consola la sigue rechazando), pero SU CHAT se prueba con los teléfonos de la lista cerrada y se reinicia por este script.
+  // pero SU CHAT se prueba con los teléfonos de la lista cerrada y se reinicia por este script.
   novuchat: 'NovuChat — Captación de clientes (onboarding)',
   // CEAMI Calacoto (demostración): su flujo no empieza por «NovuChat» ni lleva «(ceami-demo)» en el nombre, así que va por nombre fijo (campo `name` de su JSON).
   'ceami-demo': 'CEAMI Calacoto (demostración de NovuChat)',
 });
 /** La única cuenta reservada que este script SÍ reinicia: el chat de captación de NovuChat (`FLUJO_DE_TENANT.novuchat`), solo por la lista cerrada. */
-export const RESERVADO_CON_REINICIO = 'novuchat';
+export const RESERVADO_CON_REINICIO = nucleo.RESERVADO_CON_REINICIO;
 export const TENANTS_PERMITIDOS = Object.freeze(Object.keys(FLUJO_DE_TENANT));
 // Un reseteo vale para CUALQUIER tenant con flujo en su ficha (20/11/2026, Andres: «un solo reinicio, unificado»), salvo los demos y la cuenta de
 // NovuChat (`TENANTS_RESERVADOS`, del núcleo); de la cuenta de NovuChat, solo su chat de captación (`RESERVADO_CON_REINICIO`, 15/12/2026).
