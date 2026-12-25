@@ -43,6 +43,7 @@
     "Config del negocio": {
       "archivo": [
         "core/sin-agente/avisos.js",
+        "core/qr-vencido.js",
         "core/venta/config-del-negocio.js"
       ],
       "saltoFinal": true
