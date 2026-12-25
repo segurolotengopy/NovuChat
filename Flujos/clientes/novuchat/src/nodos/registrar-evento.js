@@ -33,13 +33,13 @@ if (!ev) {
 }
 // LA PROMO de temporada (vigente): el mensaje trae la campaña por su anuncio, por la frase o una variante, o por el flyer (dos señales en lo leído de la imagen). Se marca el EVENTO;
 // la ficha queda «de la campaña» al aplicar el turno. Lo leído en la imagen se mira aunque la imagen parezca un comprobante: el flyer no lo es.
-// La ficha del relé (pieza común `faDeLaRespuesta`; `deFicha` = llegó la de ESTE anuncio). El título y el cuerpo del `referral` solo cuentan para la promo cuando hubo ficha.
-const ad = t.pedirFicha ? faDeLaRespuesta(cnPrimero('Ficha del anuncio'), t.pedirFicha, { headline: t.anuncio.titular, body: t.anuncio.texto }) : null;
+const ref = t.pedirFicha ? cnPrimero('Carga de entrada').messages[0].referral : null; // (hay `pedirFicha` solo con `referral`). La ficha del relé (pieza común `faDeLaRespuesta`; `deFicha` = llegó la de ESTE anuncio). El título y el cuerpo del `referral` solo cuentan para la promo cuando hubo ficha.
+const ad = ref ? faDeLaRespuesta(cnPrimero('Ficha del anuncio'), t.pedirFicha, ref) : null;
 if (cfg.promo && ev) {
   const crudoPromo = (t.tipo === 'image' || t.tipo === 'document') && t.esVisual ? (cnPrimero('Describir documento') || cnPrimero('Describir imagen')) : null;
   const lecturaPromo = crudoPromo ? cnJsonDeGemini(crudoPromo) : null;
   const textoPromo = t.tipo === 'text' ? ev.c : (t.tipo === 'audio' ? ev.c : t.pie);
-  const porAnuncio = !!(ad && ad.deFicha) && chEsDeLaPromo(cfg, { texto: t.anuncio.titular + ' ' + t.anuncio.texto });
+  const porAnuncio = !!(ad && ad.deFicha) && chEsDeLaPromo(cfg, { texto: ref.headline + ' ' + ref.body });
   if (porAnuncio || chEsDeLaPromo(cfg, { texto: textoPromo, lectura: lecturaPromo && typeof lecturaPromo.texto === 'string' ? lecturaPromo.texto : '', campanaId: t.campana && t.campana.id })) {
     ev = Object.assign({}, ev, { promo: true, promoImagen: (t.tipo === 'image' || t.tipo === 'document') && !porAnuncio && !chEsDeLaPromo(cfg, { texto: t.pie, campanaId: t.campana && t.campana.id }) });
   }
