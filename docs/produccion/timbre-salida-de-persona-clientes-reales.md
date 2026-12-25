@@ -194,9 +194,49 @@ Se corre primero cada uno **sin** `--aplicar` y se lee entero.
 El relé deja de ser inerte cuando la sesión de WhatsApp-Modular emite la clave real
 (con «sí» de Andres) y `rutasWhatsApp/{numero}.canalSalida` pasa a `rele`. Ese día
 se actualiza **el valor** de la credencial del relé (no su nombre) y se recarga el
-flujo con `--recargar` **sin** `--rele-inerte`, con la fila del relé en la tabla. Ningún script
-escribe hoy `canalSalida`: lo prepara Cartera aparte, y antes del corte se devuelven
-las conversaciones tomadas.
+flujo con `--recargar` **sin** `--rele-inerte`, con la fila del relé en la tabla. `canalSalida` lo
+escribe `admin/scripts/plataforma/aplicar-canal-salida.mjs` (seco por omisión), solo con las
+banderas de persona apagadas; antes del corte se devuelven las conversaciones tomadas. Si la
+línea **solo** envía por el relé, se sigue la sección siguiente.
+
+## Línea que solo envía por el relé
+
+Es la línea cuyo asistente publicado envía por el relé y no usa Graph. **Caso de origen:** con el
+flujo cargado con relé inerte y la ruta sin `canalSalida`, lo que escribía una persona salió por
+Graph con la credencial del relé y Meta respondió 401 (código 190).
+
+**Qué cambia.** `cargar-timbre-n8n.sh --solo-rele` (al cargar, `--recargar` y `--activar`) arma del
+mismo JSON una variante **sin los nodos de Graph**. Pide dos credenciales, `--cred-ingesta` y
+`--cred-rele` (la real, nunca una «Relé inerte…»), y no admite `--cred-envio`, `--rele-inerte`,
+`--canal-graph`, `--tabla-demo-a` ni un alias de ensayo. Lo que llegue marcado `graph` o como
+adjunto sale **rechazado** con `NV-CANAL` (reintentable, nunca incierto): **no hay adjuntos ni
+notas de voz**, y `personaPuedeEnviarMedios` no se enciende. Un flujo cargado así se recarga y se
+activa siempre con `--solo-rele`; sin la opción, el script sale con 2.
+
+**Antes:** la credencial del relé ya tiene su clave real (la emite la sesión dueña del relé) y la
+cita el flujo **activo** del asistente de ese número, que lleva el número en un nodo Set; el flujo
+propio de salida de persona no sirve de atadura.
+
+**Orden de las escrituras en producción.** Cada paso se corre primero en seco y después con el
+«sí» de Andres. Si alguna bandera de persona (`personaPuedeEscribir`, `personaPuedeEnviarMedios`,
+`personaPuedeRetomar`) está encendida, se apaga **antes** (`aplicar-persona-puede-*.mjs --valor
+false`): con una en `true`, la ruta no se cambia.
+
+| # | Paso | Cómo | Cómo se revierte |
+|---|---|---|---|
+| 1 | Fila del relé en la tabla local: `REEMPLAZAR_URL_INTERNA_DEL_RELE_<ALIAS>` (en mayúsculas), `http` interno con puerto opcional, **sin ruta** | `marcador-local.sh`, valor por `MARCADOR_VALOR` (`--reemplazar` si ya existe) | Reponer el valor anterior con `--reemplazar`; la fila sola no cambia nada en producción |
+| 2 | Ruta: `canalSalida` = `rele` | Desde `admin/`: `node scripts/plataforma/aplicar-canal-salida.mjs --proyecto <id> --tenant <tenant> --alias <alias> --valor rele`; para escribir, `--aplicar --respaldo <ruta> --confirmo-produccion <tenant>` | El mismo script con `--revertir --respaldo <ruta>` (tenant, alias, proyecto, `--aplicar` y confirmación), con las banderas apagadas; si el campo no existía, lo elimina |
+| 3 | Recarga del flujo | `cargar-timbre-n8n.sh --alias <alias> --env .env --cred-ingesta "<NOMBRE_INGESTA>" --cred-rele "<NOMBRE_RELE>" --solo-rele --recargar`, y después `--aplicar --confirmo produccion`. El relé puede pasar de inerte a real; ningún otro cambio de URL | **No hay recarga hacia atrás.** `--quitar --aplicar` borra el flujo y la credencial del timbre; cargar otra vez pide una entrega nueva (`--quitar-alias` y `--agregar-alias`) |
+| 4 | Puerta (solo lectura) | `verificar-salida-persona.mjs --proyecto <id> --alias <alias> --tenant <tenant> --env .env`, **sin `--medios`**; 1a a 4e y 4h en OK | No escribe |
+| 5 | Banderas | `aplicar-persona-puede-escribir.mjs --valor true` y, solo si la línea tiene plantilla registrada, `aplicar-persona-puede-retomar.mjs`; nunca la de medios | `--revertir` con el respaldo de cada una, o `--valor false` |
+| 6 | Prueba real | Desde la consola: Tomar, escribir un texto a un teléfono de prueba autorizado, verlo llegar, ver el mensaje como enviado y Devolver (cuesta un mensaje de WhatsApp) | El mensaje no se retira; si falla, apagar las banderas |
+
+- En el paso 3, `--credenciales-del-vivo` no sirve si el flujo vivo tiene el relé inerte: esa
+  credencial no es la real. Se dan los dos nombres.
+- **Línea todavía sin flujo de salida:** pasos 1 y 2 y después `encender-conversacion.mjs
+  --solo-rele --cred-ingesta "<NOMBRE_INGESTA>" --cred-rele "<NOMBRE_RELE>"` (alias, carga,
+  activación, puerta y banderas; sin relé inerte, sin `--medios` y sin la bandera de medios). No
+  se usa para una línea ya cargada con Graph: esa se recarga (paso 3).
 
 ## Decisión pendiente
 
