@@ -70,7 +70,7 @@ La **vía sin PR** (1447) está fusionada, apagada y sin publicar; su parte B es
 
 El costo y el riesgo de cada punto están en el anexo D. No hay que contratar nada, y las prohibiciones duras siguen en código.
 
-**Primera decisión: ¿los cambios del carril Dato pueden salir sin un botón de Andres por cada uno, una vez encendida la vía?** Recomendación: sí. Si cada texto espera un botón, los 15 minutos no se cumplen y el autoservicio tampoco.
+**Primera decisión: ¿los cambios del carril Dato pueden salir sin un botón de Andres por cada uno, una vez encendida la vía?** **Decidido por Andres el 25/12/2026, por botón: sí, sin botón,** con revisión automática, prueba en borrador, aviso y vuelta atrás. Rige cuando la vía esté encendida. Dinero, QR, alias, accesos y prohibiciones siguen con su botón.
 
 ---
 
