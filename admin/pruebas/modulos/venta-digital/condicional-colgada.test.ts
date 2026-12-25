@@ -9,13 +9,20 @@ const red = compileFunction(`var vdDato = () => [];\n${['carrito', 'redaccion-am
 
 describe('envío: al quitar la cláusula se va también la condicional que la esperaba', () => {
   const BASE = 'El costo exacto del envío depende del equipo y la localidad destino, y se confirma antes de pagar';
-  for (const cola of ['; si quieres el monto exacto para Sucre, te confirmaremos el monto del envío.', '; si quieres el monto exacto para Sucre, déjame confirmar el costo del envío.', ', si quieres el monto exacto para Sucre, recepción te confirma el monto del envío.',
-    '; si eliges envío a domicilio, te lo consulto para el envío.']) {
-    it(`«${cola}»`, () => expect(red(BASE + cola).texto).toBe(`${BASE}.`));
+  // Lista cerrada: solo la cortesía al cliente, de tú y de usted.
+  for (const forma of ['si quieres', 'si deseas', 'si gustas', 'si prefieres', 'si te interesa', 'si necesitas', 'si quiere', 'si desea', 'si gusta', 'si prefiere', 'si le interesa', 'si necesita']) {
+    for (const cola of [`; ${forma} el monto exacto para Sucre, te confirmaremos el monto del envío.`, `, ${forma} el monto exacto, y te confirmaremos el monto del envío.`]) {
+      it(`«${cola}»`, () => expect(red(BASE + cola).texto).toBe(`${BASE}.`));
+    }
   }
   it('una afirmación con «sí» no es una condicional', () => expect(red('Hacemos envíos a Sucre; sí llegamos por flota, y te confirmaremos el costo del envío.').texto).toBe('Hacemos envíos a Sucre; sí llegamos por flota.'));
-  // La condición es real cuando la promesa venía unida con «y»: no se toca.
-  for (const t of ['Hay cambios del envío dentro de 7 días, si el equipo está sellado, y te confirmaremos el costo del envío.', 'El envío va por flota, si tu ciudad tiene terminal y te confirmaremos el costo del envío.']) {
-    it(`conserva la condición: «${t}»`, () => expect(red(t).texto).toMatch(/, si (?:el equipo está sellado|tu ciudad tiene terminal)\.$/));
+  // Cualquier otra condición es del comercio y se conserva, como en main.
+  for (const [t, queda] of [
+    ['Hay cambios del envío dentro de 7 días, si el equipo está sellado, te confirmaremos el costo del envío.', ', si el equipo está sellado.'],
+    ['Hay cambios del envío dentro de 7 días, si el equipo está sellado, y te confirmaremos el costo del envío.', ', si el equipo está sellado.'],
+    ['El envío incluye factura, si envías tu NIT antes de pagar, te confirmaremos el costo del envío.', ', si envías tu NIT antes de pagar.'],
+    ['El envío va por flota; si eliges envío a domicilio, te lo consulto para el envío.', '; si eliges envío a domicilio.'],
+  ] as const) {
+    it(`conserva la condición: «${t}»`, () => expect(red(t).texto.endsWith(queda), red(t).texto).toBe(true));
   }
 });
