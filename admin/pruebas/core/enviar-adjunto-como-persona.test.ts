@@ -353,11 +353,19 @@ describe('las dos banderas y el canal (nada se escribe)', () => {
     expect(await enviarTexto({ tenantId: A, conversacionId: CONV1, texto: 'hola', claveIdempotencia: 'clave-de-envio-0001' })).toMatchObject({ estado: 'pendiente' });
   });
 
-  it('D-A13: un número que sale por el relé rechaza el adjunto (failed-precondition) y no crea nada; el texto sí sale', async () => {
+  it('D-A13: un número que sale por el relé acepta el adjunto, que queda `pendiente` con su objeto y su timbre', async () => {
     await ruta({ canalSalida: 'rele' });
-    expect((await rechazo(enviar(base()))).code).toBe('failed-precondition');
+    expect(await enviar(base())).toEqual({ estado: 'pendiente', mensajeId: CLAVE });
+    expect((await mensajes()).map((m) => m.get('estadoEnvio'))).toEqual(['pendiente']);
+    expect(objetos.size).toBe(1);
+    expect(timbres).toHaveLength(1);
+  });
+
+  it('NEGATIVA: por el relé la bandera de medios se exige igual: permission-denied y nada escrito', async () => {
+    await ruta({ canalSalida: 'rele' });
+    await ficha(A, { personaPuedeEnviarMedios: false });
+    expect((await rechazo(enviar(base()))).code).toBe('permission-denied');
     await nadaEscrito();
-    expect(await enviarTexto({ tenantId: A, conversacionId: CONV1, texto: 'hola', claveIdempotencia: 'clave-de-envio-0001' })).toMatchObject({ estado: 'pendiente' });
   });
 
   it('sin ruta activa: failed-precondition y nada escrito', async () => {
