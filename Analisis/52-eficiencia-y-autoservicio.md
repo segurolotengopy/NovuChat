@@ -223,7 +223,7 @@ No se sabe cuál de las tres detuvo a cada uno de los cuatro agentes.
 
 Las prohibiciones duras (pago acreditado, negar ser una IA, promesas sin respaldo) **siguen en código**, sobre el texto final. Ahí las listas se quedan, pero solo para rechazar, no para recortar.
 
-**Costo por conversación, estimado, no medido** (Haiku 5.5: 0,10 USD por millón de tokens de entrada y 0,50 de salida; base actual 0,0028 USD por conversación de 14 mensajes; se calculó con 7 a 14 respuestas del modelo):
+**Costo por conversación, estimado antes de la prueba real (lo medido está más abajo)** (Haiku 5.5: 0,10 USD por millón de tokens de entrada y 0,50 de salida; base actual 0,0028 USD por conversación de 14 mensajes; se calculó con 7 a 14 respuestas del modelo):
 
 | Pieza | Supuesto | USD más por conversación |
 |---|---|---|
@@ -247,6 +247,22 @@ El modelo costaría entre 1,5 y 1,8 veces lo de hoy: por cada mil conversaciones
 - El recorte actual de frases sobre envíos, probado por separado, dañó 7 de las 44 correctas.
 - **Simplificación:** la segunda consulta sola alcanzó. El paso «declarar» puede sobrar, y con él parte del costo (quedarían 0,0010 a 0,0017 USD por conversación).
 
-*Límites:* los casos se revisaron juntos en una consulta, no uno por mensaje; no se midieron demora ni costo, ni se probó volver a pedir. Falta repetirlo con la conexión real y respuestas reales del modelo antes de decidir.
+*Límites de esa prueba:* los casos se revisaron juntos en una consulta y no se midieron demora ni costo.
 
-**Cómo probarlo sin riesgo para el cliente:** primero fuera de línea, con respuestas de las pruebas ya hechas y casos escritos a propósito (negativas correctas, envíos gratis inventados, tarifas por ciudad). Se comparan ambos métodos. Se enciende solo en Casa Bermejo si deja pasar **cero** ofertas inventadas, no toca ninguna negativa correcta, no corta ninguna frase y cumple la vara vigente de 5 de 6 por caso. Se apaga con un dato del comercio. Es carril Riesgo: código común, con revisión completa y botón de Andres.
+**Segunda prueba, con la conexión real de Haiku 5.5 (25/12/2026, autorizada por Andres), un mensaje por consulta:**
+
+| Qué se midió | Resultado |
+|---|---|
+| Primera corrida, las 88 respuestas dos veces | 168 de 176 aciertos. En 7 de los 8 errores el modelo metió el veredicto dentro de otro campo |
+| Con la forma de la salida corregida, los mismos casos tres veces | **261 de 264**; ninguna correcta rechazada. Los 3 errores son la misma suma mal hecha |
+| Volver a pedir una vez, 43 respuestas rechazadas | 39 válidas con la primera forma; las mismas 43, válidas con la corregida |
+| 24 respuestas reales del modelo, con el guion de Casa Bermejo y catálogo ficticio, tres veces | 22 aceptadas siempre; 2 rechazadas siempre |
+| Demora agregada | 0,8 segundos (máximo 1,4). Si hay que volver a pedir, unos 2 segundos más |
+| Costo por conversación de 7 a 14 respuestas | 0,0006 a 0,0011 USD con una ficha corta de datos; 0,0015 a 0,0045 con el guion completo |
+
+- **Las dos rechazadas:** una recomendaba parlantes que no están en el catálogo, y el rechazo parece correcto. La otra daba bien la garantía y parece un rechazo equivocado, quizá porque la marca ficticia no figura en el guion.
+- **Lo que el control no hace:** sumar, y frenar promesas como «lo puedo consultar con recepción». Las dos cosas siguen en código.
+- **Queda la ficha corta:** cuesta menos y acertó más que revisar contra el guion completo.
+- *Límites:* la forma se corrigió después de ver los errores y se midió con los mismos casos. Falta probar con casos nuevos, conversaciones de varios turnos y dentro del flujo. Una consulta de 72 volvió sin veredicto: eso debe tratarse como rechazo.
+
+**Cómo probarlo sin riesgo para el cliente:** primero fuera de línea, con respuestas de las pruebas ya hechas y casos escritos a propósito (negativas correctas, envíos gratis inventados, tarifas por ciudad). Se comparan ambos métodos. La primera parte ya se hizo. Se enciende solo en Casa Bermejo si deja pasar **cero** ofertas inventadas, no toca ninguna negativa correcta, no corta ninguna frase y cumple la vara vigente de 5 de 6 por caso. Se apaga con un dato del comercio. Es carril Riesgo: código común, con revisión completa y botón de Andres.
