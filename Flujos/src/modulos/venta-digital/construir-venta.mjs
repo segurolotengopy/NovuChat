@@ -47,7 +47,8 @@ import { closeSync, constants, openSync, readFileSync, renameSync, unlinkSync, w
 import { randomBytes } from 'node:crypto';
 import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { armarVariante, leerProyecto } from '../../core/sin-agente/construir.mjs';
+import { soloLoAlcanzable } from '../../core/sin-agente/codigo-alcanzable.mjs';
+import { armarVariante, leerProyecto, pegar } from '../../core/sin-agente/construir.mjs';
 import { injertar } from '../../core/sin-agente/envio.mjs';
 import { hallazgosCrm, injertarCrm, ramaCrm, rutasPaqueteCrmSenales, urlEncabezados, validarMapaCrm } from '../crm/construir-crm.mjs';
 import { hallazgosDelGuardado, injertarGuardado, NODOS_DE_INGESTA_DEL_GUARDADO, URL_DESCARGA_GUARDADO } from '../../core/sin-agente/guardado.mjs';
@@ -817,6 +818,9 @@ export function crearArmadorDeVenta(manifiesto) {
       flecha = new RegExp(`\\nconst ${escaparRegex(ENMASCARADO.constante)} = (\\(texto, conservarCelular(?:, prefijoDeCodigo)?\\) => \\{[\\s\\S]*?\\n\\});\\n`).exec(fuenteLib);
       if (!flecha) throw new Error(`${donde}: no se encontró \`${ENMASCARADO.constante}\` en ${ENMASCARADO.archivo}`);
     }
+    // Opción `soloLoQueUsa`: cada nodo lleva solo las declaraciones de las librerías y paquetes que su propio código alcanza (`pegar`, del core). Sin ella, las lleva todas.
+    // La baja por texto va ENTERA donde se use: es del núcleo obligatorio y su barrera la busca byte a byte.
+    const conPoda = { ...proyecto, podar: manifiesto.soloLoQueUsa === true ? soloLoAlcanzable : null, enteras: proyecto.paquetes.baja ?? [] };
     for (const n of plantilla.nodes) {
       if (ENMASCARADO && n.name === ENMASCARADO.nodo && typeof n.parameters.jsonBody === 'string') {
         if (!n.parameters.jsonBody.includes(ENMASCARADO.marca)) throw new Error(`${donde}: «${ENMASCARADO.nodo}» perdió la marca del enmascarado`);
@@ -853,7 +857,7 @@ export function crearArmadorDeVenta(manifiesto) {
         if (!fuente || fuente.length !== 1) throw new Error(`${donde} · ${n.name}: el config no declara el nodo común «${vd[1]}»`);
         // «Carga de entrada» lleva antepuesta la rama del carrito del catálogo web (módulo catalogo-web; el código común del core no se toca).
         const codigoNodo = vd[1] === 'carga-de-entrada' ? cargaConCarrito(fuente[0]) : fuente[0];
-        n.parameters.jsCode = [...proyecto.librerias, ...proyecto.comun, codigoNodo].join('\n\n') + '\n';
+        n.parameters.jsCode = pegar(conPoda, [...proyecto.librerias, ...proyecto.comun], [codigoNodo], `${donde} · ${n.name}`);
       }
       // Los nodos del MÓDULO que traen sus paquetes: `@@vd+<paquete>(+<paquete>…):<nodo>` = librerías + comunes + los paquetes pedidos + `venta-digital/nodos/<nodo>.js` (Etapa 7b; antes `@@todo+…:nodos/<nodo>.js` desde el tenant).
       const vdp = typeof js === 'string' ? /^@@vd((?:\+[a-z][a-z0-9-]*)+):([a-z0-9-]+)$/.exec(js) : null;
@@ -862,7 +866,7 @@ export function crearArmadorDeVenta(manifiesto) {
         for (const pk of pedidos) if (!proyecto.paquetes[pk]) throw new Error(`${donde} · ${n.name}: el config no declara el paquete «${pk}»`);
         const codigo = leerSiExiste(join(AQUI_ARMADOR, 'nodos', `${vdp[2]}.js`), `nodos/${vdp[2]}.js`);
         if (codigo === null) throw new Error(`${donde} · ${n.name}: el módulo no trae el nodo «${vdp[2]}»`);
-        n.parameters.jsCode = [...proyecto.librerias, ...proyecto.comun, ...pedidos.flatMap((pk) => proyecto.paquetes[pk]), codigo.trimEnd()].join('\n\n') + '\n';
+        n.parameters.jsCode = pegar(conPoda, [...proyecto.librerias, ...proyecto.comun, ...pedidos.flatMap((pk) => proyecto.paquetes[pk])], [codigo.trimEnd()], `${donde} · ${n.name}`);
       }
     }
     // La cadena de envío común (no se copia), con las credenciales por NOMBRE. Cuelga de «Armar mensajes»; el resumen cuelga aparte y corre al final.
@@ -887,7 +891,7 @@ export function crearArmadorDeVenta(manifiesto) {
     injertarGuardadoSaliente(plantilla, { guardarUrl: `https://${ANFITRION_CONSOLA}/guardarMedio`, vias: ['media', 'enlace'], fuentes: fuentesDeLaCadenaComun() });
     // El INDICADOR de escritura (los tres puntos; módulo común, nunca copiado): rama lateral ANTES del modelo, con la credencial del envío por Graph, sin Continue on Fail fuera de ese nodo. Excepción a la prohibición 5 autorizada por Andres el 21/11/2026.
     injertarIndicador(plantilla, { ancla: { nodo: '¿Conversar con el modelo?' } });
-    const texto = armarVariante({ ...proyecto, plantilla }, { archivo: v.archivo, nombre: dato(datos, prueba ? 'nombreFlujoPrueba' : 'nombreFlujo', donde), quitar: [] });
+    const texto = armarVariante({ ...conPoda, plantilla }, { archivo: v.archivo, nombre: dato(datos, prueba ? 'nombreFlujoPrueba' : 'nombreFlujo', donde), quitar: [] });
     let flujo = JSON.parse(texto);
     // Los DATOS del comercio (B0, `admin/scripts/datos/<tenant>/config-base.json`): opción del manifiesto (`datosDelTenant`: lista de claves). Sin ella, «Config base» queda como estaba.
     // Los lee y escribe la pieza común `core/datos/datos-del-tenant.mjs`, igual para todo tenant; este armador no tiene lector propio.
