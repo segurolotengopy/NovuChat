@@ -148,7 +148,7 @@ describe('NEGADO: comercio y teléfono', () => {
     expect(await codigoDe(verificar())).toEqual({ code: 'failed-precondition', detalle: 'comercio-sin-flujo' });
     await db.doc(`tenants/${T}`).set({ nombre: 'Sin flujo', estado: 'activo' });
     expect((await codigoDe(verificar()))?.detalle).toBe('comercio-sin-flujo');
-    for (const t of ['novuchat', 'ensayo', 'demo-venta', 'demo-agendamiento', 'demo-a', 'novuchat-prueba', 'reinicio-excluido']) {
+    for (const t of ['ensayo', 'demo-venta', 'demo-agendamiento', 'demo-a', 'novuchat-prueba', 'reinicio-excluido']) {
       expect(await codigoDe(correr({ modo: 'verificar', tenantId: t, tel: TEL })), t).toEqual({ code: 'permission-denied', detalle: 'comercio-no-reiniciable' });
     }
     for (const t of ['a', '../x', 'REINICIO-A', '', 42]) expect((await codigoDe(correr({ modo: 'verificar', tenantId: t, tel: TEL })))?.detalle, String(t)).toBe('comercio-invalido');
@@ -387,5 +387,25 @@ describe('el reinicio completo', () => {
     const v = await correr({ modo: 'verificar', tenantId: T, tel: VACIO });
     const r = await correr({ modo: 'confirmar', tenantId: T, tel: VACIO, confirmacionUltimos4: VACIO.slice(-4), confirmacionTenant: T, token: v['token'] });
     expect(r['veredicto']).toBe('limpio'); expect(puts).toBe(0); expect(guardados.size).toBe(0);
+  });
+});
+
+describe('el chat de NovuChat: la misma excepción única del script (15/12/2026)', () => {
+  const CHAT = 'novuchat';
+  const pedir = () => correr({ modo: 'verificar', tenantId: CHAT, tel: TEL });
+  const ficha = () => db.doc(`tenants/${CHAT}`);
+
+  it('se admite en la consola; excluido o dado de baja sigue negado, y lo parecido también', async () => {
+    await ficha().set({ nombre: 'Chat de prueba', estado: 'activo', flujos: ['venta'] });
+    try {
+      await db.doc(`${CONV.replace(T, CHAT)}`).set({ atencionEstado: 'operador' });
+      expect(await pedir()).toHaveProperty('token');
+      expect((await codigoDe(correr({ modo: 'verificar', tenantId: 'novuchat-prueba', tel: TEL })))?.detalle).toBe('comercio-no-reiniciable');
+      await db.doc(CONFIG).update({ excluidos: [CHAT] });
+      expect((await codigoDe(pedir()))?.detalle).toBe('comercio-no-reiniciable');
+      expect(puts).toBe(0);
+    } finally {
+      await db.recursiveDelete(ficha());
+    }
   });
 });

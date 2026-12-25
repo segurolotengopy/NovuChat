@@ -4288,6 +4288,7 @@ describe('H2-R: intervención de una persona, cerrada al navegador', () => {
       await setDoc(doc(db, `topesDeEnvio/a_${A}`), { dia: '2026-11-11', n: 1, bytes: 10, actualizadoEn: Timestamp.now() });
       // La campaña saliente del chat (PR-C): la campaña, su destinatario, el contador diario y las cifras (solo las escribe el servidor).
       await setDoc(doc(db, `topesDeEnvio/c_${A}`), { dia: '2026-11-27', nDia: 1, actualizadoEn: Timestamp.now() });
+      await setDoc(doc(db, `tenants/${A}/versionesAsistente/1`), { claves: { textos: { saludo: 'Hola' } } });
       await setDoc(doc(db, `tenants/${A}/campanasSalientes/camp-prueba`), { estado: 'enCurso', phoneNumberId: '1000', materializados: 0 });
       await setDoc(doc(db, `tenants/${A}/campanasSalientes/camp-prueba/destinatarios/wa_59170000001`), { estado: 'pendiente' });
       await setDoc(doc(db, `tenants/${A}/config/campanaSaliente`), { porTanda: 45, porDia: 200, porReclamo: 3, ventanaDias: 60, pausaErroresPct: 10, pausaMinimoEnviados: 10, pausaNoPct: 25, telefonosDePrueba: ['59170000001'] });
@@ -4299,6 +4300,27 @@ describe('H2-R: intervención de una persona, cerrada al navegador', () => {
       });
     });
   }
+
+  describe('datosAsistente (el interruptor de los datos en vivo) en la ficha: nadie del navegador', () => {
+    const ENCENDIDO = { activo: true, vigente: 1, borrador: 2, telefonosDePrueba: ['59170000001'] };
+
+    it('nadie cambia `activo`, `vigente` ni `telefonosDePrueba`, ni crea el interruptor', async () => {
+      await entorno.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), `tenants/${A}`), { datosAsistente: ENCENDIDO }));
+      for (const [nombre, cliente] of [['administrador', adminA], ['operador', operA], ['administrador de otro comercio', adminB],
+        ['propietario', propietario], ['propietario con ventana de soporte', propietarioConSoporte],
+        ['principal de ingesta', ingestaA], ['sin claims', sinClaims], ['anónimo', anonimo]] as const) {
+        const ficha = doc(cliente(), `tenants/${A}`);
+        await assertFails(updateDoc(ficha, { 'datosAsistente.activo': false }), `${nombre}: activo`);
+        await assertFails(updateDoc(ficha, { 'datosAsistente.vigente': 2 }), `${nombre}: vigente`);
+        await assertFails(updateDoc(ficha, { 'datosAsistente.telefonosDePrueba': ['59170000002'] }), `${nombre}: telefonosDePrueba`);
+        await assertFails(setDoc(ficha, { datosAsistente: ENCENDIDO }, { merge: true }), `${nombre}: el interruptor entero`);
+      }
+      // Control: la escritura de arriba quedó como la dejó el servidor.
+      await entorno.withSecurityRulesDisabled(async (ctx) => {
+        expect((await getDoc(doc(ctx.firestore(), `tenants/${A}`))).get('datosAsistente')).toEqual(ENCENDIDO);
+      });
+    });
+  });
 
   describe('topesDeTurno, topesDeBusqueda y salida: nadie del navegador', () => {
     const rutas = () => [
@@ -4314,6 +4336,8 @@ describe('H2-R: intervención de una persona, cerrada al navegador', () => {
       `tenants/${A}/campanasSalientes/camp-prueba`, `tenants/${A}/campanasSalientes/camp-nueva`,
       `tenants/${A}/campanasSalientes/camp-prueba/destinatarios/wa_59170000001`, `tenants/${A}/campanasSalientes/camp-prueba/destinatarios/wa_59170000002`,
       `topesDeEnvio/c_${A}`, 'topesDeEnvio/c_nuevo-comercio',
+      // Datos del asistente en vivo: `versionesAsistente/`.
+      `tenants/${A}/versionesAsistente/1`, `tenants/${A}/versionesAsistente/2`,
     ];
     const quienes: Array<[string, () => ReturnType<typeof adminA>]> = [
       ['administrador', adminA], ['operador', operA], ['administrador de otro comercio', adminB],
