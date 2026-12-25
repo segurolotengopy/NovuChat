@@ -144,7 +144,7 @@ function vdContexto() {
   const panel = pnlPanelDe(cnPrimero('Traer configuración'));
   return {
     cfg: cfg, base: base, t: t, puerta: puerta, plan: plan, from: from, ahora: ahora, panel: panel,
-    vendibles: pedVendibles(panel), cobro: pnlCobro(panel), modos: peModos(base),
+    vendibles: pedVendibles(panel), cobro: pnlCobro(panel, ahora), modos: peModos(base),
     ficha: CN_TENANT.fichaVigente(cnFichaDe(cnMapaDeFichas(false).mapa, from), ahora),
     // Se completa en «Armar mensajes»: ¿el servidor cerró el cobro abierto? (undefined mientras no se llamó)
     cancelo: undefined,
@@ -208,7 +208,8 @@ function vdResolverModelo(c) {
   const completoAntes = antes.length > 0 && VD_ENTREGA.entregaCompleta(f.entrega);
   const completoAhora = lineas.length > 0 && VD_ENTREGA.entregaCompleta(entrega);
   // Un pedido del catálogo web que queda completo con este mensaje (después de preguntar lo que faltaba) también sale solo: enviar el carrito ya es confirmar el pedido (Andres, 23/11/2026).
-  const qrSolo = c.cobro.modo === 'real' && completoAhora && (cambio || !completoAntes) && !ipNoQuierePagarAun(fvNorm(p.textoCliente));
+  // Con el QR VENCIDO el pedido completo también se cierra solo: en lugar del QR sale el camino de «sin QR» (aviso + botón).
+  const qrSolo = (c.cobro.modo === 'real' || c.cobro.qrVencido === true) && completoAhora && (cambio || !completoAntes) && !ipNoQuierePagarAun(fvNorm(p.textoCliente));
   // «¿Dónde pago?» es pedir el QR (solo con la opción `pinReemplazaDireccion`): con la entrega completa sale; incompleta, no (lo decide `VD_PEDIDO.cerrar`); con un QR abierto, `qr_pendiente`.
   const cierre = f.cierre || ipQuierePagar(fvNorm(p.textoCliente)) || qrSolo || (vdPinReemplazaDireccion() && ipPreguntaDondePagar(fvNorm(p.textoCliente)));
   const base = { lineas: lineas, entrega: entrega, cierre: cierre, cambio: cambio, aviso: null, cancelarCobro: false };
