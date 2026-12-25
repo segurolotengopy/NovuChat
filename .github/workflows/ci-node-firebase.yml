@@ -2400,12 +2400,20 @@ jobs:
   # en GCP solo aceptará tokens de un tag v* estable y, en Modos A/B, de un job con
   # environment: production. Declarar aquí el Environment pediría otra aprobación.
   # Este job no recibe credenciales de nube.
+  # La condición repite la de desplegar-produccion: al cancelar una corrida (un PR
+  # con un commit nuevo), GitHub da por `cancelled`, no `skipped`, también al job que
+  # nunca iba a correr, y con solo mirar el resultado se registraba un Deployment
+  # `production` fallido que no existió (25/12/2026). Si cambia una, cambia la otra.
   # ---------------------------------------------------------------------------
   post-despliegue:
     name: post-despliegue
     needs: desplegar-produccion
     if: >-
       always() && contains(fromJSON('["success","failure","cancelled"]'), needs.desplegar-produccion.result)
+      && ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+            && !contains(github.ref_name, '-') && vars.MODO != 'B0')
+          || (github.event_name == 'workflow_dispatch' && inputs.destino == 'produccion'
+                && inputs.confirmar == 'DESPLEGAR'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
