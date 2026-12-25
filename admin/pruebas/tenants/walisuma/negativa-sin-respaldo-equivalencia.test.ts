@@ -29,8 +29,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 23/12/2026: re-fijadas por el QR de cobro real por enlace, autorizado por Andres, botón, 22/12/2026: cambian los nodos de cobro y de guardado saliente de cada JSON (+2 nodos por flujo, 0 mensajes por conversación); incluye además la lista blanca de la imagen del QR real y las marcas del guion en una pasada.
   // 23/12/2026: re-fijadas SOLO por la ficha vigente del anuncio (módulo campanas): +2 nodos en producción y sus conexiones, el bloque de la ficha en «Decidir turno» y el dato `fichaDelAnuncio`; comprobado que no cambia ningún otro nodo.
   // 24/12/2026: re-fijadas SOLO por la ficha del anuncio (el bloque va después del mensaje del cliente, con `faConBloque`, y el saneo quita las palabras de promoción): en cada JSON cambia únicamente «Decidir turno»; las conexiones son las mismas.
-  'walisuma.json': 'f01b1034-4a60f213-7913ec10-8853dd88-f851eb40-20cb0868-5f274843-f2b14030'.replace(/-/g, ''),
-  'walisuma.prueba.json': '751aec05-ca2393bf-20415220-f6abcaa6-7662497e-b26d3bf9-3e5ac600-6feb4ed1'.replace(/-/g, ''),
+  // 25/12/2026: re-fijadas SOLO por el QR vencido con envío por enlace (defecto H2 de la revisión de seguridad del PR 1427): cambian el cobro común, el cobro del panel, el motor, el pedido y «Decidir turno»; 0 mensajes en el camino normal.
+  'walisuma.json': 'd356c9f4-10cb361a-8c993e1c-adf3c789-6c2ac1bc-939e7b04-55f1e39d-1d5bde34'.replace(/-/g, ''),
+  'walisuma.prueba.json': '465fec5a-dba8e357-1c73b71c-f6bbdb24-8652ae78-930d4a43-8dd008f8-e08f6bca'.replace(/-/g, ''),
 };
 
 describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

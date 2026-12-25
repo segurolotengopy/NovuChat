@@ -32,7 +32,7 @@ const rafagaDelTurno = cnPrimero('Agrupar ráfaga') || {};
 const agrupado = typeof rafagaDelTurno.textoDelTurno === 'string' && rafagaDelTurno.textoDelTurno.trim() !== '' ? rafagaDelTurno.textoDelTurno : '';
 const panel = pnlPanelDe(cnPrimero('Traer configuración'));
 const vendibles = pedVendibles(panel);
-const cobro = pnlCobro(panel);
+const cobro = pnlCobro(panel, ahora);
 const ficha = CN_TENANT.fichaVigente(cnFichaDe(cnMapaDeFichas(false).mapa, from), ahora);
 const salir = (plan, extra) => [{ json: Object.assign({ plan: plan, from: from, textoCliente: textoDelTurno, llamarModelo: false, cuerpoModelo: null, modelo: base.modelo }, extra || {}) }];
 
