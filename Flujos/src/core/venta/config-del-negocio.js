@@ -250,7 +250,8 @@ const qrUrlDelPanel = typeof (cb.qr || {}).url === 'string' ? cb.qr.url.trim() :
 // LISTA BLANCA DE LA IMAGEN DEL QR REAL (revision de seguridad, 22/12/2026): solo la Function `imagenDeCobro` de la consola (`ingesta.ts`, `urlDelQr`), sin puerto y con la ficha de 32 hexadecimales.
 // Cualquier otra direccion no es un cobro real usable: el QR no se envia ni se descarga. La misma expresion esta en `cobros/panel-de-cobro-y-comprobante.js` (una prueba exige que sean identicas).
 const QR_DEL_SERVIDOR = /^https:\/\/[a-z0-9-]+\.cloudfunctions\.net\/imagenDeCobro\?f=[0-9a-f]{32}$/;
-const cobroRealUsable = cr !== null && QR_DEL_SERVIDOR.test(qrUrlDelPanel);
+// Un QR VENCIDO tampoco es usable (`core/qr-vencido.js`): la imagen queda vacía, el turno sigue en modo REAL y `Procesar respuesta` lo pasa a una persona.
+const cobroRealUsable = cr !== null && !cbQrVencido({ modo: 'real', venceEl: cr.venceEl }, Date.now()) && QR_DEL_SERVIDOR.test(qrUrlDelPanel);
 const cs = (r.cobroSimulado && typeof r.cobroSimulado === 'object') ? r.cobroSimulado : {};
 
 const cobroQrUsable = cobroRealUsable ? qrUrlDelPanel : '';

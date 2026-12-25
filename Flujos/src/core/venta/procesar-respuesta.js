@@ -345,9 +345,19 @@ for (let i = 0; i < $input.all().length; i++) {
     // correccion lo dice; sin nombre, el texto de siempre. Funcion y no cadena
     // de reemplazo: un `$&` dentro del nombre no se expande.
     const quien = String(ent.nombreAsistente ?? '').trim();
-    texto = texto.replace(new RegExp(NIEGA_IA.source, 'gi'), () => 'sí, soy ' + (quien ? quien + ', ' : '')
-      + 'un asistente virtual con inteligencia artificial');
-    avisos.push('correccion_ia');
+    // «No soy una persona» (o «no hablas con una persona») es VERDAD: no se corrige. Solo cuando la negación es inmediata, fuera de una pregunta y
+    // nada convierte la frase en lo contrario («no soy una persona cualquiera» sí se corrige).
+    const antes = texto;
+    texto = texto.replace(new RegExp(NIEGA_IA.source, 'gi'), (...m) => {
+      const hallado = m[0];
+      const pos = m[m.length - 2];
+      const previo = antes.slice(0, pos);
+      const verdad = /^(soy|habl)/i.test(hallado) && /(?<![\p{L}])no\s+$/iu.test(previo)
+        && !/¿[^.!?…\n]*$/.test(previo)
+        && /^(?:\s+(?:real|de\s+verdad|de\s+carne\s+y\s+hueso))?(?:\s+sino(?![\p{L}])|\s*(?![\p{L}\p{N}\s]))/iu.test(antes.slice(pos + hallado.length));
+      return verdad ? hallado : 'sí, soy ' + (quien ? quien + ', ' : '') + 'un asistente virtual con inteligencia artificial';
+    });
+    if (texto !== antes) avisos.push('correccion_ia');
   }
 
   // --- VENTA APAGADA: NI CONFIRMACIÓN SIMULADA NI AFIRMACIÓN DE PAGO POR EL AGENTE (B3a) ---
@@ -451,7 +461,7 @@ for (let i = 0; i < $input.all().length; i++) {
   // boton, ver `Mensaje a enviar`): una promesa de consultar o de avisar despues
   // no la cumple nadie, asi que se quita la oracion. Las preguntas no prometen
   // nada y quedan.
-  const PROMESA = /(consult|averigu|pregunt|verific|revis|coordin)[a-záéíóúñ]*\s+(lo\s+|eso\s+)?(con|a)\s+(recepci|la\s+cl[ií]nica|el\s+equipo|el\s+personal|(el|la)\s+(doctor|doctora|dr|dra)(?![a-záéíóúñ])|administraci|caja|alguien|una\s+persona|la\s+empresa|el\s+negocio|mis\s+compa)|(te|le)\s+(avis|escrib|llam|contact|confirm|mand|env[ií]|respond)[a-záéíóúñ]*\s+(?:por\s+(?:aqu[ií]|ac[aá]|este\s+chat|whatsapp)\s+)?(luego|despu[eé]s|m[aá]s\s+tarde|ma[ñn]ana|en\s+cuanto|apenas|pronto|en\s+un\s+rato|en\s+breve|a\s+la\s+brevedad|cuando(?![a-záéíóúñ])(?!\s+(?:me|nos)\s+(?:digas|confirmes|env[ií]es|mandes|escribas|pases)))|(te|le)\s+(avisar|escribir|llamar|contactar|confirmar|responder)([eé]|[aá]n?|emos)(?![a-záéíóúñ])|nos\s+(?:comunicar|contactar)(?:emos|[eé]|[aá]n?)\s+con(?:tigo|\s+usted)(?![a-záéíóúñ])|nos\s+pondremos\s+en\s+contacto(?![a-záéíóúñ])|ya\s+estamos\s+al\s+tanto\s+de\s+(?:tu|su)\s+(?:env[ií]o|pago|comprobante)(?![a-záéíóúñ])|(?:agendamos|reservamos|inscribimos)\s+(?:tu|su)\s+(?:visita|cita|lugar)(?![a-záéíóúñ])|voy\s+a\s+(consultar|averiguar|preguntar|avisar|escribir|llamar|contactar|confirmar)/i;
+  const PROMESA = /(consult|averigu|pregunt|verific|revis|coordin)[a-záéíóúñ]*\s+(lo\s+|eso\s+)?(con|a)\s+(recepci|la\s+cl[ií]nica|el\s+equipo|el\s+personal|(el|la)\s+(doctor|doctora|dr|dra)(?![a-záéíóúñ])|administraci|caja|alguien|una\s+persona|la\s+empresa|el\s+negocio|mis\s+compa)|(te|le)\s+(avis|escrib|llam|contact|confirm|mand|env[ií]|respond)[a-záéíóúñ]*\s+(?:por\s+(?:aqu[ií]|ac[aá]|este\s+chat|whatsapp)\s+)?(luego|despu[eé]s|m[aá]s\s+tarde|ma[ñn]ana|en\s+cuanto|apenas|pronto|en\s+un\s+rato|en\s+breve|a\s+la\s+brevedad|cuando(?![a-záéíóúñ])(?!\s+(?:me|nos)\s+(?:digas|confirmes|env[ií]es|mandes|escribas|pases)))|(te|le)\s+(avisar|escribir|llamar|contactar|confirmar|responder)([eé]|[aá]n?|emos)(?![a-záéíóúñ])|nos\s+(?:comunicar|contactar)(?:emos|[eé]|[aá]n?)\s+con(?:tigo|\s+usted)(?![a-záéíóúñ])|nos\s+pondremos\s+en\s+contacto(?![a-záéíóúñ])|ya\s+estamos\s+al\s+tanto\s+de\s+(?:tu|su)\s+(?:env[ií]o|pago|comprobante)(?![a-záéíóúñ])|(?:agendamos|reservamos|inscribimos)\s+(?:tu|su)\s+(?:visita|cita|lugar)(?![a-záéíóúñ])|voy\s+a\s+(consultar|averiguar|preguntar|avisar|escribir|llamar|contactar|confirmar)|(te|le)\s+atender(?:[eé]|[aá]n?|emos)(?![a-záéíóúñ])\s+(?:por\s+(?:aqu[ií]|ac[aá]|este\s+chat|whatsapp)\s+)?(luego|despu[eé]s|m[aá]s\s+tarde|ma[ñn]ana|en\s+cuanto|apenas|pronto|en\s+un\s+rato|en\s+breve|a\s+la\s+brevedad|cuando(?![a-záéíóúñ])(?!\s+(?:me|nos)\s+(?:digas|confirmes|env[ií]es|mandes|escribas|pases)))/i;
   // El mismo troceo que el del filtro de avisos (por coma, «y», raya o punto y coma
   // ante «ya le avisé», «le informo»…): una promesa pegada a un monto no se lleva el monto.
   const oraciones = texto.replace(/\s{2,}/g, ' ').split(/(?<=[.!?…])\s+|;\s+|,\s*(?=(?:ya\s+)?(?:(?:le|les)\s+)?(?:avis|notifiqu|inform|comuniqu))|\s+y\s+(?=(?:ya\s+)?(?:(?:le|les)\s+)?(?:avis|notifiqu|inform|comuniqu))|\s+[—–-]\s+(?=(?:ya\s+)?(?:(?:le|les)\s+)?(?:avis|notifiqu|inform|comuniqu))/iu);
@@ -459,7 +469,9 @@ for (let i = 0; i < $input.all().length; i++) {
   // (las marcas se ignoran). Se quita la oración, también si es pregunta («¿Te envío el QR?» ofrece algo que no existe).
   const PROMETE_VENTA = /(?<![\p{L}])(?:qr|c[oó]digo\s+de\s+pago|(?:enlace|link)\s+de\s+pago|total\s+a\s+pagar|(?:te|le)\s+(?:cobro|cobramos|cobrar[eé])|pedido\s+(?:confirmado|registrado|anotado|listo)|(?:confirmo|confirmamos|tomo|anoto|registro)\s+(?:tu|su|el)\s+pedido)(?![\p{L}])/iu;
   const sinPromesas = oraciones.filter((o) => (ventaApagada && PROMETE_VENTA.test(o) ? false : (/\?\s*$/.test(o.trim()) || !PROMESA.test(o))));
+  let promesaQuitada = false;
   if (sinPromesas.length < oraciones.length) {
+    promesaQuitada = true;
     texto = sinPromesas[0] === oraciones[0] ? sinPromesas.join(' ').trim() : mayus(sinPromesas.join(' ').trim());
     avisos.push('promesa_quitada');
     if (ventaApagada && oraciones.some((o) => PROMETE_VENTA.test(o))) ventaQuitada = true;
@@ -480,28 +492,6 @@ for (let i = 0; i < $input.all().length; i++) {
     avisos.push('catalogo_sin_texto');
   }
 
-  const negocio = String(ent.nombreNegocio ?? '').trim() || 'el negocio';
-  // AVISO AL DUENO: UNA VEZ POR TELEFONO Y VENTANA DE 24 H (Andres, 02/10/2026).
-  // Cada aviso es un mensaje que Meta cobra: un cliente que insiste en hablar
-  // con una persona no manda diez avisos. El boton, en cambio, sale siempre:
-  // no cuesta mas. El estado va por telefono en `$getWorkflowStaticData`. Aca
-  // solo se LEE: la marca la pone `Marcar aviso de transferencia` DESPUES del
-  // envio y solo si Meta devolvio un id; un aviso que fallo no cierra la ventana.
-  // Dos ejecuciones simultaneas del mismo telefono pueden leer antes de que
-  // ninguna marque: eso solo provoca un aviso de mas, nunca uno de menos.
-  let avisarDueno = false;
-  if (transferir && String(ent.from ?? '') !== numeroDuenoLimpio) {
-    const VENTANA_MS = 24 * 60 * 60 * 1000;
-    const sd = $getWorkflowStaticData('global');
-    sd.avisosTransferencia = sd.avisosTransferencia ?? {};
-    const ahora = Date.now();
-    for (const k of Object.keys(sd.avisosTransferencia)) {
-      if (ahora - Number(sd.avisosTransferencia[k]) >= VENTANA_MS) delete sd.avisosTransferencia[k];
-    }
-    const previo = Number(sd.avisosTransferencia[ent.from]);
-    avisarDueno = !(Number.isFinite(previo) && ahora - previo < VENTANA_MS);
-    if (!avisarDueno) avisos.push('aviso_dueno_repetido');
-  }
   // «LE AVISO» / «YA LE AVISE» SOLO SI ES CIERTO (regla R4 del plan de entrega,
   // 03/10/2026). El texto al cliente sale ANTES de que el aviso al dueño se
   // intente, asi que ninguna oracion puede anunciarlo: si el aviso falla, el
@@ -543,8 +533,39 @@ for (let i = 0; i < $input.all().length; i++) {
     });
     if (quitado) {
       texto = lineas.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+      promesaQuitada = true;
       avisos.push('aviso_anunciado_quitado');
     }
+  }
+  // Si al quitar la promesa (de este filtro o del de arriba) no quedó texto, lo único que se cumple es pasar con una persona: aviso al negocio además
+  // del botón (política del 21/09/2026). Con `enviarQr` la imagen del QR es la respuesta y no se cambia. Va ANTES de decidir el aviso al dueño.
+  if (promesaQuitada && !texto && !transferir && !fallo && !enviarQr && !pedirCatalogo && numeroDuenoLimpio !== '') {
+    pideTransferir = true;
+    transferir = true;
+    avisos.push('promesa_quitada_transferida');
+  }
+
+  const negocio = String(ent.nombreNegocio ?? '').trim() || 'el negocio';
+  // AVISO AL DUENO: UNA VEZ POR TELEFONO Y VENTANA DE 24 H (Andres, 02/10/2026).
+  // Cada aviso es un mensaje que Meta cobra: un cliente que insiste en hablar
+  // con una persona no manda diez avisos. El boton, en cambio, sale siempre:
+  // no cuesta mas. El estado va por telefono en `$getWorkflowStaticData`. Aca
+  // solo se LEE: la marca la pone `Marcar aviso de transferencia` DESPUES del
+  // envio y solo si Meta devolvio un id; un aviso que fallo no cierra la ventana.
+  // Dos ejecuciones simultaneas del mismo telefono pueden leer antes de que
+  // ninguna marque: eso solo provoca un aviso de mas, nunca uno de menos.
+  let avisarDueno = false;
+  if (transferir && String(ent.from ?? '') !== numeroDuenoLimpio) {
+    const VENTANA_MS = 24 * 60 * 60 * 1000;
+    const sd = $getWorkflowStaticData('global');
+    sd.avisosTransferencia = sd.avisosTransferencia ?? {};
+    const ahora = Date.now();
+    for (const k of Object.keys(sd.avisosTransferencia)) {
+      if (ahora - Number(sd.avisosTransferencia[k]) >= VENTANA_MS) delete sd.avisosTransferencia[k];
+    }
+    const previo = Number(sd.avisosTransferencia[ent.from]);
+    avisarDueno = !(Number.isFinite(previo) && ahora - previo < VENTANA_MS);
+    if (!avisarDueno) avisos.push('aviso_dueno_repetido');
   }
   let respuestaVacia = false;
   let falloModelo = false;
