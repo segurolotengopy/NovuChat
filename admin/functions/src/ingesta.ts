@@ -56,6 +56,7 @@ export { sigueVigente };
 // Términos de producto registrados (Andres, 24/10/2026): se leen una vez por turno, y solo si lo que
 // va al prompt contiene «prompt»; el sistema los cita entre « » y revalida lo ya aprobado.
 import { citarTerminos } from './central/asistente/terminos.js';
+import { datosDelAsistenteParaElFlujo } from './central/asistente/datosAsistente.js';
 import {
   aplicarRespuestaDeCampana, campanaIdValido, contextoIdValido, hechosDeCampana, normalizarRespuestaDeCampana, respuestaPorValida,
 } from './core/conversacion/bajas.js';
@@ -2036,7 +2037,7 @@ export const configuracionFlujo = onRequest(
     const docVertical = documentoDeVertical(comercio.flujo);
     const ahoraMs = Date.now();
 
-    const [catalogo, funcionarios, especifica, rotulos, docConversacion, cuenta, metricas, plataformaPrepago, campanas, configCrm, configRespuestaLibre] =
+    const [catalogo, funcionarios, especifica, rotulos, docConversacion, cuenta, metricas, plataformaPrepago, campanas, configCrm, configRespuestaLibre, datosEnVivo] =
       await Promise.all([
         db.collection(`tenants/${comercio.tenantId}/catalogo`)
           .where('activo', '==', true).limit(200).get(),
@@ -2068,6 +2069,8 @@ export const configuracionFlujo = onRequest(
         db.doc(`tenants/${comercio.tenantId}/config/crm`).get(),
         // LA RESPUESTA LIBRE (PR B / P2): `config/respuestaLibre`, solo del servidor. +1 lectura por turno.
         db.doc(`tenants/${comercio.tenantId}/config/respuestaLibre`).get(),
+        // DATOS DEL ASISTENTE EN VIVO (vía sin PR): +1 lectura solo con `datosAsistente.activo` en la ficha; apagado, ninguna.
+        datosDelAsistenteParaElFlujo(db, comercio.tenantId, comercio.ficha, telefono),
       ]);
 
     // LOS ANUNCIOS COMO DATO DEL TENANT (PR-1 de Campañas): las campañas vigentes
@@ -2534,6 +2537,8 @@ export const configuracionFlujo = onRequest(
       ...crmParaElFlujo(configCrm.exists ? configCrm.data() : undefined),
       // `respuestaLibre` solo con `activo === true`; sin documento o apagado, la respuesta es la de siempre.
       ...respuestaLibreParaElFlujo(configRespuestaLibre.exists ? configRespuestaLibre.data() : undefined),
+      // `datosDelAsistente: { version, estado, claves }` solo encendido (`central/asistente/datosAsistente.ts`).
+      ...datosEnVivo,
     });
   },
 );
