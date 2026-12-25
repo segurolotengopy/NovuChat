@@ -56,6 +56,7 @@ export const mainAnula = (estado: Estado, frase: string): boolean => (estado ===
 /** Lo único que main anulaba y aquí se conserva en silencio: (a) la negación pegada al verbo y (b) la pregunta por el estado o la consecuencia. Lista fija. */
 export const CONSERVAN: string[] = [
   '¿Está anulado mi pedido?', '¿ya anularon mi pedido?', '¿mi pedido fue anulado?', '¿se anula mi pedido?', '¿se anula el pedido si no pago hoy?', '¿qué pasa si ya no quiero el pedido?', '¿qué pasa si anula mi pedido?', 'no quiero anular mi pedido',
+  'no voy a anular mi pedido', 'no quisiera anular mi pedido', '¿por qué anularon mi pedido?', '¿ya se anuló mi pedido?',
 ];
 
 export function tabla(parte: number, partes: number): void {

@@ -271,6 +271,7 @@ function vxSinClausulaDeEnvio(o) {
     if (/^\s*¿/.test(cola) || queda.split(/\s+/).length < (/^\s*¿/.test(queda) ? 2 : 4)) continue;   // «¿Cuál prefieres y te consulto el envío?» → «¿Cuál prefieres?»
     if (pasada === 1 && queda.split(/[;,]/).some((sg) => /env[ií]o/i.test(sg) && /\d/.test(sg))) continue;
     if (!vxPrometeGestion(cola) || vxPrometeGestion(queda)) continue;
+    if (vxNiegaPromo(vcNorm(o)) && !vxNiegaPromo(vcNorm(queda))) return null;   // el corte no puede llevarse la negativa
     // Si lo que queda es una subordinada sin oración principal («Si quieres la cotización del envío a tu ciudad.»), sale la oración entera (auditoría del 23/12/2026).
     if (!/[?¿,;:]/.test(queda) && /^(?:si|cuando|para|como|aunque|apenas|mientras|porque|en cuanto)\b/.test(vcNorm(queda))) return '';
     return queda + (/¿[^?]*$/.test(queda) ? '?' : '.');
@@ -374,9 +375,12 @@ const VX_CIERRE_ARRASTRE = /^(?:ademas|tambien|eso|esto|ese|esa|asi que|por eso|
 // que dijo el modelo («El envío es gratis y te la mandamos hoy mismo», «el envío a Tarija cuesta Bs 80»): la persona de recepción no puede cumplir lo que el modelo inventó. Lo demás del texto sigue saliendo (REGLA 5 del método).
 // Más estrecha que la red del cierre: «el costo del envío se suma aparte y se confirma antes de pagar» es la política del comercio, no un costo inventado, y se queda.
 const VX_ENVIO_INVENTADO = /\b(?:gratis|gratuit\w*|sin costo|sin cargo|por nuestra cuenta|(?:\d+|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte)(?: \w+)? (?:dias?|horas?|semanas?)|hoy mismo|pasado manana|manana|en el dia|esta misma semana)\b|\b(?:envios?|flete|delivery|despacho)\b(?: \w+){0,4} (?:cuesta|sale|vale|es de|tiene un costo de|seria de) (?:bs|ars|pesos|bolivianos|\d)/;
+// Una negativa correcta («no tenemos envío gratis», «el envío no es gratis») no es un envío gratis inventado. Lista cerrada; exime solo SU cláusula: «no tengo promo, el envío es gratis» sigue cayendo.
+const vxNiegaPromo = (n) => /\bno (?:figuran?|aparecen?|hay (?:envios? gratis|promo\w*|ninguna)|tenemos (?:una|ninguna|promo\w*|envios? gratis)|tengo (?:una|ninguna|promo\w*|confirmad\w*|verificad\w*|registrad\w*|datos verificados|informacion)|(?:te |se |lo |la )*(?:puedo|quiero|podemos) (?:confirmar|asegurar|garantizar|darl|aplicar)\w*|es (?:sin costo|gratis|gratuito))\b/.test(n);
+const vxSinClausulasNegadas = (o) => String(o).split(/[,;:()—–]|\s(?:pero|aunque|sino|y)\s/i).map(vcNorm).filter((n) => !vxNiegaPromo(n)).join(' ');
 function vxSinEnvioInventado(t) {
   if (typeof t !== 'string' || t === '') return '';
-  return t.split('\n').map((l) => l.split(/(?<=[.!?…])(?<!\b[Aa]v\.)\s+/).filter((o) => { const n = vcNorm(o); return !((VX_CIERRE_ENVIO.test(n) || VX_CIERRE_ENTREGA.test(n)) && VX_ENVIO_INVENTADO.test(n)); }).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return t.split('\n').map((l) => l.split(/(?<=[.!?…])(?<!\b[Aa]v\.)\s+/).filter((o) => { const n = vcNorm(o); return !((VX_CIERRE_ENVIO.test(n) || VX_CIERRE_ENTREGA.test(n)) && VX_ENVIO_INVENTADO.test(vxSinClausulasNegadas(o))); }).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 // PEDIDO LISTO Y UN TURNO QUE NO LO CAMBIA (prueba real del 24/12/2026: «Gracias» o «¿qué colores tiene?» recibían el resumen entero en lugar de la respuesta del modelo, que era buena). Sale la respuesta del modelo, ya revisada por las redes
 // de siempre, sin las oraciones que dan por hecho un cambio que el código no hizo («cancelo tu pedido») ni un costo o plazo de envío inventado; «Armar mensajes» le suma UNA línea del pedido pendiente con sus botones. Quien va a confirmar o a pagar ve el resumen entero.
@@ -390,14 +394,16 @@ function vxTraeConsulta(crudo) { return /[¿?]/.test(String(crudo || '')) || /\b
 const VX_ANULACION_AFIRMADA = [
   /\b(?:pedido|compra)\b(?: \w+){0,2}? (?:queda|quedo|quedara|esta|fue|se|ha sido|ha quedado) (?:anulad|cancelad|eliminad|sin efecto|dad[oa] de baja|anulo|cancelo|elimino)\w*/,
   /\b(?:queda|quedo) (?:anulad[oa]|sin efecto)\b|\b(?:queda|quedo) (?:anulad|cancelad|eliminad)[oa] (?:tu|su|el|la) (?:pedido|compra)\b/,
-  /\b(?:anule|anulo|anulamos|cancelo|cancelamos|elimine|eliminamos|(?:he|hemos) (?:anulado|cancelado|eliminado)|dimos de baja|doy de baja|procedo a (?:anular|cancelar|eliminar)) (?:\w+ ){0,5}?(?:pedido|compra)\b|\blo (?:anulo|anulamos|anule)\b|\banote (?:la|tu|su) (?:cancelacion|anulacion)\b/,
+  /\b(?:anule|anulo|anulamos|cancelo|cancelamos|elimine|eliminamos|(?:he|hemos) (?:anulado|cancelado|eliminado)|dimos de baja|doy de baja|procedo a (?:anular|cancelar|eliminar)) (?:\w+ ){0,5}?(?:pedido|compra)\b|\blo (?:anulo|anulamos|anule|elimine|eliminamos)\b|\banote (?:la|tu|su) (?:cancelacion|anulacion)\b/,
   /\bregistrad[oa] (?:tu |su )?(?:solicitud de )?(?:cancelacion|anulacion)\b|^(?:listo |ok |entendido )?(?:tu |su )?(?:pedido|compra) (?:anulad|cancelad|eliminad)[oa]\b|^(?:listo |ok )anulad[oa]\b/];
 const VX_ANULACION_NEGADA = /\b(?:no|nunca|sin) (?:(?:se|te|lo|esta|queda|quedo|quedara|ha|sido|fue|sera) ){0,3}(?:anul|cancel|elimin|sin efecto|dad)/;
 // La respuesta negada («tu pedido no está anulado») no es una acción afirmada: para esa red se quitan la negación y «tu pedido» (que ella toma por una acción); lo demás de la oración se sigue mirando.
 const VX_NEGADO_EN_EL_TEXTO = /\b(?:no|nunca|sin) (?:(?:se|te|lo|est[aá]|queda|qued[oó]|quedar[aá]|ha|sido|fue|ser[aá]) ){0,3}(?:anulad|cancelad|eliminad|sin efecto|dad)\p{L}*/giu;
+// La negación exime solo SU parte: «tu pedido no está anulado, pero ya lo eliminé» sigue afirmando.
+const vxSinLoNegado = (n) => n.replace(new RegExp(VX_ANULACION_NEGADA.source + '\\w*', 'g'), ' ');
 function vxAfirmaAnulacion(o) {
-  const n = vcNorm(o);
-  return !/[¿?]/.test(o) && !/\b(?:si|cuando|una vez|en caso de|mientras|antes de que)\b/.test(String(o).toLowerCase()) && !VX_ANULACION_NEGADA.test(n) && VX_ANULACION_AFIRMADA.some((re) => re.test(n));
+  const n = vxSinLoNegado(vcNorm(o));
+  return !/[¿?]/.test(o) && !/\b(?:si|cuando|una vez|en caso de|mientras|antes de que)\b/.test(String(o).toLowerCase()) && VX_ANULACION_AFIRMADA.some((re) => re.test(n));
 }
 function vxSinAnulacionAfirmada(texto) {
   const t = String(texto || '');
@@ -410,7 +416,7 @@ const VX_NIEGA_DESTINO = /\bfuera de (?:nuestra |la |su )?(?:zona|area|cobertura
 function vxRespuestaConPendiente(textoModelo, textoCliente) {
   if (VX_VA_A_CONFIRMAR.test(vcNorm(textoCliente)) || VX_ASIENTE_CORTO.test(vcNorm(textoCliente)) && !vxTraeConsulta(textoCliente)) return '';
   const n = vcNorm(textoCliente), otroTema = !VX_CIERRE_ENVIO.test(n) && !VX_CIERRE_ENTREGA.test(n);   // si no preguntó por el envío, lo que el modelo diga de él o de un plazo no sale (PR 1400)
-  return vxSinEnvioInventado(vxSinOraciones(String(textoModelo || ''), (o) => VX_NIEGA_DESTINO.test(vcNorm(o)) || otroTema && vxCierreHablaDelEnvio(vcNorm(o)) || vxAfirmaAnulacion(o) || VX_AFIRMA_CAMBIO.test(vcNorm(o)) && !VX_ANULACION_NEGADA.test(vcNorm(o)) || vxDaPorHecho(o) || rxAfirmaAccion(VX_ANULACION_NEGADA.test(vcNorm(o)) ? o.replace(VX_NEGADO_EN_EL_TEXTO, ' ').replace(/\b(?:tu|su) (?:pedido|compra)\b/gi, ' ') : o, vcNorm)));
+  return vxSinEnvioInventado(vxSinOraciones(String(textoModelo || ''), (o) => VX_NIEGA_DESTINO.test(vcNorm(o)) || otroTema && vxCierreHablaDelEnvio(vcNorm(o)) || vxAfirmaAnulacion(o) || VX_AFIRMA_CAMBIO.test(vxSinLoNegado(vcNorm(o))) || vxDaPorHecho(o) || rxAfirmaAccion(VX_ANULACION_NEGADA.test(vcNorm(o)) ? o.replace(VX_NEGADO_EN_EL_TEXTO, ' ').replace(/\b(?:tu|su) (?:pedido|compra)\b/gi, ' ') : o, vcNorm)));
 }
 function vxRespuestaEnElCierre(textoModelo, textoCliente, c, tope) {
   if (typeof textoModelo !== 'string') return '';
