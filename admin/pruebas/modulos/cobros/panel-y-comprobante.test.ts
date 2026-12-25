@@ -53,6 +53,20 @@ const RECHAZADAS = [
 ];
 
 describe('el cobro del panel', () => {
+  const conVence = (venceEl: unknown, cobro: J = {}): J => ({ ok: true, cuerpo: { cobroReal: { nombreCuenta: 'Cuenta', banco: 'Banco', venceEl }, cobro: { activo: true, qr: { url: `https://${HOST}/imagenDeCobro?f=${FICHA}` }, ...cobro } } });
+  const FIN = Date.UTC(2026, 9, 6, 3, 59, 59); // las 23:59:59 del 05/10/2026 en Bolivia
+  it('NEGADO: desde el fin del último día en Bolivia el QR no tiene dirección; un instante antes, sí', () => {
+    expect(M['pnlCobro']!(conVence('2026-10-05'), FIN - 1)).toMatchObject({ modo: 'real', qrUrl: `https://${HOST}/imagenDeCobro?f=${FICHA}` });
+    expect(M['pnlCobro']!(conVence('2026-10-05'), FIN)).toMatchObject({ modo: 'ninguno', qrUrl: '', qrVencido: true });
+  });
+  it('NEGADO: vencido con un cobro abierto sigue en modo real (su comprobante se coteja) pero sin dirección', () => {
+    for (const abierto of [{ pendiente: true }, { vencidoHaceMin: 30 }, { regla: 2, enRevision: true }]) {
+      expect(M['pnlCobro']!(conVence('2026-10-04', abierto), FIN)).toMatchObject({ modo: 'real', qrUrl: '', qrVencido: true });
+    }
+  });
+  it('sin fecha, o con una ilegible, no está vencido (igual que el servidor)', () => {
+    for (const v of [undefined, '', 'mañana', '2026-10-4']) expect(M['pnlCobro']!(conVence(v), FIN)).toMatchObject({ modo: 'real' });
+  });
   it('la lista blanca del QR es la misma expresión en los dos sitios que deciden enviarlo', () => {
     const de = (ruta: string): string => /_DEL_SERVIDOR = (\/\^.*\$\/);/.exec(leerFuentes([ruta]))?.[1] ?? '';
     expect(de('Flujos/src/modulos/cobros/panel-de-cobro-y-comprobante.js')).not.toBe('');

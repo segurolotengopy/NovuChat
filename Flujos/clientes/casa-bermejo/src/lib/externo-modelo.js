@@ -143,9 +143,9 @@ function vxResolverModelo(c) {
     const monto = total === null || total <= 0 ? null : cbTotalValido(total / 100);
     if (monto === null) return Object.assign(vxDerivar(c, 'monto_invalido'), { lineas: lineas, entrega: entrega, cierre: cierre });
     // Argentina: el cobro por alias lo hace un servidor que aún no existe (B4b). Hasta entonces el pedido queda anotado y el pago lo coordina recepción (aviso + botón); nunca se emite un QR de Bolivia a un cliente de Argentina.
-    if (c.mercado !== 'BO' || c.cobro.modo !== 'real') {
+    if (c.mercado !== 'BO' || c.cobro.modo !== 'real' || (c.cobro.qrVencido === true && !(abierto && !cambioConQr))) {   // QR bancario vencido: igual que sin QR; con un cobro abierto del MISMO pedido sigue su camino
       // Sin QR de cobro real: el pedido queda anotado y lo coordina recepción (aviso + botón). El aviso lo manda «Armar avisos» con «sin comprobante aún».
-      return Object.assign(base, { tipo: 'pedido_sin_cobro', mercado: c.mercado === 'BO' ? 'BO' : 'AR', pedidoId: vxIdPedido(c.ahora, f.pedidos + 1, c.from), total: total, resumen: vcResumen(lineas), cierre: false, aviso: { tipo: 'pedido', clave: 'pedido', lineas: lineas, total: total, entrega: entrega, cotejo: vdFrase('e.cotejoSinComprobante'), repetido: false, nota: vxNs.limpiarNota(nota, 500) }, patch: { carrito: [], nota: '', entrega: vxEntregaBase(), cierre: false, qrCarrito: [], mostrados: [], pedidoCatalogo: '' } });
+      return Object.assign(base, { tipo: 'pedido_sin_cobro', mercado: c.mercado === 'BO' ? 'BO' : 'AR', pedidoId: vxIdPedido(c.ahora, f.pedidos + 1, c.from), total: total, resumen: vcResumen(lineas), cierre: false, cancelarCobro: cambioConQr, aviso: { tipo: 'pedido', clave: 'pedido', lineas: lineas, total: total, entrega: entrega, cotejo: vdFrase('e.cotejoSinComprobante'), repetido: false, nota: vxNs.limpiarNota(nota, 500) }, patch: Object.assign({ carrito: [], nota: '', entrega: vxEntregaBase(), cierre: false, qrCarrito: [], mostrados: [], pedidoCatalogo: '' }, cambioConQr ? { qrHastaMs: 0 } : {}) });
     }
     if (abierto && !cambioConQr) return Object.assign(base, { tipo: 'qr_pendiente', total: total });
     return Object.assign(base, {
