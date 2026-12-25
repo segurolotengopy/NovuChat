@@ -259,16 +259,19 @@ export async function ejecutar(cfg, deps) {
     const encendidas = await banderasEncendidas(db, cfg.tenant);
     if (!encendidas.length) return false;
     log(`\n  ✗ Mientras se escribía se encendieron banderas de persona: ${encendidas.join(', ')}. Se devuelve la ruta a como estaba.`);
+    let cambioAjeno = false;
     try {
       const actual = await snap.ref.get();
       const d = actual.data() ?? {};
-      if (escrito === null ? tiene(d, CAMPO) : d[CAMPO] !== escrito) throw new Error('cambio ajeno');
+      cambioAjeno = escrito === null ? tiene(d, CAMPO) : d[CAMPO] !== escrito;
+      if (cambioAjeno) throw new Error('cambio ajeno');
       await escribirCampoYAuditar(db, snap.ref, hoyPresente ? anterior : FieldValue.delete(), actual.updateTime, {
         FieldValue, tenant: cfg.tenant, entorno: cfg.entorno, operacion: 'revertir', anterior: escrito,
       });
       log(`  La ruta quedó como antes («${CAMPO}»: ${hoyPresente ? anterior : 'AUSENTE'}). Apague las banderas y repita.\n`);
     } catch {
-      log(`  ✗ NO se pudo devolver la ruta: quedó cambiada con las banderas encendidas. Apague las banderas y revierta con el respaldo ${cfg.respaldo}.\n`);
+      log(cambioAjeno ? '  ✗ NO se devolvió la ruta: otro cambió su valor después de esta escritura y no se pisa. Revise la ruta con el seco.\n'
+        : `  ✗ NO se pudo devolver la ruta: quedó cambiada con las banderas encendidas. Apague las banderas y revierta con el respaldo ${cfg.respaldo}.\n`);
     }
     return true;
   };

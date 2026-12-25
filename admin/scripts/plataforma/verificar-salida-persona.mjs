@@ -17,8 +17,9 @@
  *   3  las cinco Functions ACTIVE
  *   4a flujo n8n activo y publicado  4b credenciales por rol y tipo  4c ingesta distinta de envío
  *   4h canal de la ruta (`canalSalida`) = canal del flujo de salida y del asistente publicado de ese número. En una ruta
- *      `rele` no se exige el nodo `Enviar por Graph` (4b, 4c) y `--medios` es FALLA (por el relé no salen adjuntos). Un
- *      asistente con cambios sin publicar es NO SE PUDO; en una ruta `rele`, también lo es que no haya un asistente que decida.
+ *      `rele` no se exige el nodo `Enviar por Graph` (4b, 4c) y `--medios` es FALLA (por el relé no salen adjuntos). En una ruta
+ *      `rele` es NO SE PUDO que no haya un asistente que decida (ninguno, ambos canales, cambios sin publicar o sin versión
+ *      publicada informada); en una ruta `graph`, eso es OK con aviso.
  *   4d el timbre coincide con la ruta del secreto  4e phoneNumberId del flujo = id de la ruta
  *   5a ejecuciones recientes sin error (un flujo que no guarda ejecuciones da NO SE PUDO con ese motivo, informativo:
  *      no entra en el veredicto)
@@ -442,10 +443,10 @@ export function chequeoCanal({ canal, nodos, lista, phoneId, idSalida }) {
   if (asistente === 'rele' && canal === 'graph') f.push('el asistente de este número envía por el relé y la ruta dice «graph»');
   if (asistente === 'graph' && canal === 'rele') f.push('el asistente de este número envía por Graph y la ruta dice «rele»');
   const sinDecidir = motivoSinDecidir(asistente);
-  const aviso = sinDecidir === null ? {} : { aviso: sinDecidir };
+  const aviso = sinDecidir === null ? {} : { aviso: asistente === 'sin-publicar' && canal === 'graph' ? `${sinDecidir}; no se pudo cotejar el canal` : sinDecidir };
   if (f.length) return res('4h', t, FALLA, f.join('; '), aviso);
-  // Cambios sin publicar: no se sabe qué está en vivo. En una ruta «rele», todo lo que no decide tampoco deja pasar.
-  if (sinDecidir !== null && (asistente === 'sin-publicar' || canal === 'rele')) return noSePudo('4h', t, sinDecidir);
+  // Solo una ruta «rele» exige un asistente que decida: por Graph, un borrador sin publicar no corta a un comercio sano.
+  if (sinDecidir !== null && canal === 'rele') return noSePudo('4h', t, sinDecidir);
   return res('4h', t, OK, `la ruta es «${canal}» y el flujo de salida${asistente === canal ? ' y el asistente publicado coinciden' : ' coincide'}`, aviso);
 }
 

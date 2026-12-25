@@ -67,8 +67,8 @@
  * en el nombre de la ficha; `--todos` los salta). Se niega si `rutasWhatsApp.canalSalida` del comercio es `rele`
  * (`--canal-graph` es una afirmación que aquí se comprueba, no se supone); con `--solo-rele`, si ALGUNA ruta no lo es.
  * Antes de cualquier paso lee los flujos de n8n: si el asistente publicado de un número envía por el otro canal, sale con 2
- * (si no se pudo leer, si el asistente tiene cambios sin publicar o, con `--solo-rele`, si no decide el canal: 2 con
- * `--aplicar`, aviso en seco). Antes de CADA bandera relee el mapa de
+ * (si no se pudo leer o, con `--solo-rele`, si el asistente no decide el canal, incluidos los cambios sin publicar: 2 con
+ * `--aplicar`, aviso en seco; sin `--solo-rele`, un asistente que no decide solo avisa). Antes de CADA bandera relee el mapa de
  * alias y corta si el alias desapareció. `--respaldo-dir` se valida con `comprobarRespaldo`. Guardado de medios de un
  * comercio excluido de él va por su propio script (`aplicar-guardar-medios.mjs`), no por este.
  *
@@ -495,8 +495,8 @@ export async function comprobarAsistente({ rutas, soloRele = false, aplicar = fa
   if (canales.includes(contrario)) {
     return { ok: false, motivo: `el asistente publicado de un número de este comercio envía por ${contrario === 'rele' ? 'el relé' : 'Graph'}, al contrario de lo que se va a encender${soloRele ? ' con --solo-rele' : ''}. No se escribió nada.` };
   }
-  // Igual que 4h: cambios sin publicar, o una línea solo relé sin asistente que decida, no dejan aplicar.
-  const corta = canales.find((c) => c === 'sin-publicar' || (soloRele && motivoSinDecidir(c) !== null));
+  // Igual que 4h: solo una línea solo relé sin asistente que decida deja de aplicar; por Graph se avisa y se sigue.
+  const corta = canales.find((c) => soloRele && motivoSinDecidir(c) !== null);
   if (corta !== undefined) {
     const motivo = motivoSinDecidir(corta);
     return aplicar ? { ok: false, motivo: `${motivo}. No se escribió nada.` } : { ok: true, aviso: `${motivo} (al aplicar, esto corta).` };

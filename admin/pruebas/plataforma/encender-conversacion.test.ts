@@ -584,14 +584,18 @@ describe('línea que solo envía por el relé (--solo-rele)', () => {
       expect(seco.ok).toBe(true);
       expect(seco.aviso).toMatch(/no pude leer/);
     }
-    // Cambios sin publicar: corta al aplicar en los dos canales, avisa en seco.
-    for (const [url, soloRele] of [['http://rele.test/v1/envio/mensajes/1', true], ['https://graph.facebook.com/v26.0/1/messages', false]] as const) {
-      const leer = async () => flujo(url, { versionId: 'v2' });
-      const ap = await con(leer, soloRele, true);
-      expect(ap.ok).toBe(false);
-      expect(ap.motivo).toContain('el asistente tiene cambios sin publicar');
-      expect((await con(leer, soloRele)).aviso).toContain('cambios sin publicar');
+    // Cambios sin publicar: por Graph NO corta (avisa); por relé corta al aplicar y avisa en seco.
+    const borradorGraph = async () => flujo('https://graph.facebook.com/v26.0/1/messages', { versionId: 'v2' });
+    for (const aplicar of [true, false]) {
+      const g = await con(borradorGraph, false, aplicar);
+      expect(g.ok).toBe(true);
+      expect(g.aviso).toContain('cambios sin publicar');
     }
+    const borradorRele = async () => flujo('http://rele.test/v1/envio/mensajes/1', { versionId: 'v2' });
+    const ap = await con(borradorRele, true, true);
+    expect(ap.ok).toBe(false);
+    expect(ap.motivo).toContain('el asistente tiene cambios sin publicar');
+    expect((await con(borradorRele, true)).aviso).toContain('cambios sin publicar');
     // Sin un asistente que decida: corta al aplicar solo en la línea por relé.
     const vacio = async () => ({ ok: true, lista: [] });
     expect((await con(vacio, true, true)).ok).toBe(false);

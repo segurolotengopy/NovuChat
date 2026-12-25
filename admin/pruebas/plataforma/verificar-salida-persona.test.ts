@@ -918,14 +918,25 @@ describe('4h · canal de la ruta = canal del flujo (línea que solo envía por e
       expect(r.codigo).toBe(3);
     }
   });
-  it('NEGATIVAS: un asistente con cambios sin publicar (o sin alguna de las dos versiones) es NO SE PUDO en los dos canales', async () => {
-    for (const cambio of [{ versionId: 'av2' }, { activeVersionId: null }, { versionId: undefined }]) {
-      for (const [correr, canal] of [[corre, 'graph'], [rele, 'rele']] as const) {
-        const r = await correr({ asistentes: [{ ...asistente(canal), ...cambio }] }, { encender: true });
-        expect(r.estado('4h'), JSON.stringify(cambio) + canal).toBe('NO SE PUDO');
-        expect(r.texto).toContain('el asistente tiene cambios sin publicar');
-        expect(r.llamadas.encender).toHaveLength(0);
+  const BORRADORES = [{ versionId: 'av2' }, { activeVersionId: null }, { versionId: undefined }];
+  it('ruta graph: cambios sin publicar (del asistente o de otro flujo activo del número) NO cortan: OK con aviso', async () => {
+    for (const cambio of BORRADORES) {
+      for (const asistentes of [[{ ...asistente('graph'), ...cambio }], [asistente('graph'), { ...asistente('graph', { id: 'a2' }), ...cambio }]]) {
+        const r = await corre({ asistentes }, { encender: true });
+        expect(r.estado('4h'), JSON.stringify(cambio)).toBe('OK');
+        expect(r.texto).toContain('el asistente tiene cambios sin publicar; no se pudo cotejar el canal');
+        expect(r.llamadas.encender).toHaveLength(1);
+        expect(r.codigo).toBe(0);
       }
+    }
+  });
+  it('NEGATIVAS: en ruta rele, cambios sin publicar es NO SE PUDO y --encender no invoca nada', async () => {
+    for (const cambio of BORRADORES) {
+      const r = await rele({ asistentes: [{ ...asistente('rele'), ...cambio }] }, { encender: true });
+      expect(r.estado('4h'), JSON.stringify(cambio)).toBe('NO SE PUDO');
+      expect(r.texto).toContain('el asistente tiene cambios sin publicar');
+      expect(r.llamadas.encender).toHaveLength(0);
+      expect(r.codigo).toBe(3);
     }
   });
   it('n8n que no informa activeVersionId en la lista: ruta graph OK con aviso (no corta a un comercio sano); ruta rele NO SE PUDO', async () => {
