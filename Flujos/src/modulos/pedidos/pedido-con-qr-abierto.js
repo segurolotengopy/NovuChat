@@ -95,13 +95,13 @@ function qaPagoYAnula(n) {
   var t = String(n === undefined || n === null ? '' : n);
   if (/\b(?:devuelv\w*|devolver\w*|devolucion|reintegr\w*)\b.*\b(?:dinero|plata|pago|deposito|transferencia|monto)\b|\breembols\w*\b/.test(t)) return true;
   var sinNegados = t.replace(/\b(?:no|sin|tampoco|nunca) (?:he |hemos |lo |la |les |te |le )*(?:pag\w*|transf\w*|deposit\w*|cancel\w*|abon\w*|gir\w*|mand\w*|yape\w*)(?: (?:nada|aun|todavia))?\b/g, ' ')
-    .replace(/\b(?:no|sin|nunca|tampoco) (?:(?:he|hemos|puse|hice|mande|envie|realice) )?(?:(?:el|la|ningun|un|una|nada de) )?(?:pago|plata|dinero|deposito|transferencia|yape)\b/g, ' ');
+    .replace(/\b(?:no|sin|nunca|tampoco) (?:(?:he|hemos|puse|hice|mande|envie|realice) )?(?:(?:el|la|ningun|un|una|nada de) )?(?:pago|plata|dinero|deposito|transferencia)\b/g, ' ');
   var pago = /\b(?:pague|pagamos|pagado|pagaron|transferi|transferimos|transferido|transfirio|transfirieron|deposite|depositamos|depositado|depositaron|cancele|cancelamos|cancelado|cancelaron|abone|abonamos|abonado|gire|giramos|girado|giraron|comprobante|captura)\b/.test(sinNegados)
     || /\bya (?:\w+ )?(?:pago|deposito|cancelo|abono)\b/.test(sinNegados)
     || /\b(?:hice|hicimos|hizo|realice|realizamos|realizo|mande|mandamos|mando|envie|enviamos|envio|efectue|efectuo) (?:\w+ )?(?:el |la |un |una |mi |su )?(?:pago|deposito|transferencia|qr|abono|giro)\b/.test(sinNegados)
     // Dinero que el cliente dice que YA envió (verbo en pasado) o que reclama; «plata», «dinero» o «yape» sueltos no cuentan (color, cómo pagar).
     || /\b(?:mande|mandamos|envie|enviamos|puse|pusimos) (?:\w+ ){0,2}?(?:plata|dinero|yape)\b|\b(?:plata|dinero) (?:que )?(?:ya )?(?:les |te |le )?(?:mande|mandamos|envie|enviamos|puse|pusimos)\b|\b(?:yapee|yapeamos)\b|\b(?:recuper|regres)\w*\b.*\b(?:plata|dinero|pago)\b|\b(?:pago|deposito|transferencia|giro) (?:que )?(?:ya )?(?:hice|hicimos)\b/.test(sinNegados)
-    || /\b(?:donde esta (?:mi|la) (?:plata|dinero)|(?:tienen|llego) (?:mi|la|el) (?:transferencia|deposito|giro|pago)|que pasa con mi (?:deposito|transferencia|giro|pago)|el pago ya esta hecho|salio de mi cuenta|hacen la devolucion|devuelven lo pagado|mi (?:plata|dinero) de vuelta|hice un yape|mi (?:transferencia|pago) ya salio|ya dio la plata)\b/.test(sinNegados);
+    || /\b(?:donde esta (?:mi|la) (?:plata|dinero)|(?:tienen|llego) (?:mi|la|el) (?:transferencia|deposito|giro|pago)|que pasa con mi (?:deposito|transferencia|giro|pago)|el pago ya esta hecho|salio de mi cuenta|hacen la devolucion|devuelven lo pagado)\b/.test(sinNegados);
   return pago && /\banul\w*\b|\bcancel(?:a|en|ar|alo|ala|enlo|enla|arlo|arla)\b|\bya no (?:lo |la |los |las )?quiero\b|\bya no (?:lo |la |los |las )?queremos\b|\bno (?:lo|la|los|las) quiero\b|\bme arrepenti\b|\b(?:quit|borr|elimin|vaci)\w* (?:todo|el pedido|mi pedido)\b/.test(t);
 }
 // Con el QR ABIERTO, ¿el cliente pide anular el pedido ENTERO? Entonces lo ve SIEMPRE una persona, sin buscar si dijo que pagó (botón de Andres, 15/12/2026): una lista de formas de decir «ya pagué» nunca está completa.

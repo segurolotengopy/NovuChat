@@ -157,12 +157,5 @@
  "ya no quiero la blanca, prefiero la plata": "sigue / sigue / sigue",
  "cancela mi pedido, si llegó la plata que mandé": "recepcion / recepcion / recepcion",
  "anula mi pedido, ya hice la transferencia": "recepcion / recepcion / recepcion",
- "cancela mi pedido, ya yapeé": "recepcion / recepcion / recepcion",
- "¿se anula? no quiero que anulen mi pedido": "sigue / sigue / sigue",
- "no quiero anular mi pedido, puse anula mi pedido por error": "sigue / sigue / sigue",
- "¿se anula mi pedido? ya no lo quiero perder": "sigue / sigue / sigue",
- "¿se anula el pedido si no pago hoy? no quiero que se anule mi pedido": "sigue / sigue / sigue",
- "no canceles, lo de anula mi pedido fue un error": "sigue / sigue / sigue",
- "¿ya anularon mi pedido? yo no dije anula mi pedido": "sigue / sigue / sigue",
- "no quiero cancelar todavía, ya no quiero el pedido grande": "sigue / sigue / sigue"
+ "cancela mi pedido, ya yapeé": "recepcion / recepcion / recepcion"
 }

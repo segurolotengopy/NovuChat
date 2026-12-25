@@ -267,10 +267,7 @@ function vxSinClausulaDeEnvio(o) {
     let cola = cuerpo.slice(cortes[k][1]);
     let resto = '';
     if (cabeza.lastIndexOf('(') > cabeza.lastIndexOf(')')) { const i = cola.indexOf(')'); if (i >= 0) { resto = cola.slice(i); cola = cola.slice(0, i); } }
-    let queda = (cabeza + resto).trim();
-    // La cortesía al cliente que esperaba la cláusula quitada («…antes de pagar; si quieres el monto exacto») se va con ella (prueba real del 25/12/2026). Lista cerrada: cualquier otra condición es del comercio y se queda.
-    const colgada = /(?:[;,—–]|\sy(?=\s))\s*(?:(?:y|pero) )?si (?:quieres?|deseas?|gustas?|prefieres?|(?:te|le) interesa|necesitas?)(?!\p{L})[^;,—–]*$/iu.exec(queda);
-    if (colgada) queda = queda.slice(0, colgada.index).trim();
+    const queda = (cabeza + resto).trim();
     if (/^\s*¿/.test(cola) || queda.split(/\s+/).length < (/^\s*¿/.test(queda) ? 2 : 4)) continue;   // «¿Cuál prefieres y te consulto el envío?» → «¿Cuál prefieres?»
     if (pasada === 1 && queda.split(/[;,]/).some((sg) => /env[ií]o/i.test(sg) && /\d/.test(sg))) continue;
     if (!vxPrometeGestion(cola) || vxPrometeGestion(queda)) continue;
