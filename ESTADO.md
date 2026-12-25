@@ -29,8 +29,9 @@ está en `bitacora/2026-12.md`.
 - **Shady Curi, demo «Centurion» (24/12/2026):** flujo activo en la línea boliviana de demostración (alias `cliente13`), publicado
   desde `main` `10c06345` (70 nodos, Haiku, envío por el relé); comercio `shady-curi` en la consola (plan Pro, demostración) y miniCRM
   propio. Probado en real: saludo, ficha en PDF, fila en el miniCRM, aviso a quien atiende (aceptado por Meta; falta que recepción
-  confirme que lo recibió) y «Tomar» con texto por el relé (tomar, escribir, llegó, devolver). Sin encender: adjuntos y notas de voz de
-  la persona (no van por el relé todavía) y «Retomar» (falta la plantilla). Sin probar: medios entrantes. Detalle en la bitácora.
+  confirme que lo recibió) y «Tomar» por el relé con texto, imagen, PDF, nota de voz y archivo de texto (25/12, servidor `v0.45.0`,
+  flujo de salida del alias recargado, 21 nodos). Sin encender: «Retomar» (falta la plantilla). Sin probar: medios entrantes y la nota
+  de voz grabada desde el micrófono de la consola. Detalle en la bitácora.
 
 - **Consola y Functions:** `v0.40.0`, en producción desde el 20/12/2026 (tarde): «Quitar» de
   Contactos pide confirmación, «Guardar» dice por qué está deshabilitado, textos sin «acá» ni

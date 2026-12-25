@@ -10,6 +10,8 @@
  * POR QUÉ ASÍ:
  *  - El comercio sale de la ruta autenticada (HMAC), nunca del cuerpo: la conversación se resuelve en
  *    `tenants/{tenantId}/conversaciones/wa_<tel>` y otro comercio no puede marcarla.
+ *  - Solo lo dice el asistente: la ingesta lo acepta únicamente con `direccion: 'saliente'`.
+ *  - Con una persona en la conversación (turno vigente) no se marca (`no_aplicado`).
  *  - NUNCA crea la conversación: un pase sin mensaje previo es un dato falso, se rechaza (`sin_conversacion`).
  *  - IDEMPOTENTE POR CONVERSACIÓN Y VENTANA DE 24 H: con la marca ya puesta y vigente, repetir no escribe nada
  *    ni suma otra línea (n8n reintenta y el modelo puede repetir el pase). Pasada la ventana, un pase nuevo
@@ -30,6 +32,8 @@
  */
 import { FieldValue, Timestamp, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
 import { estaBloqueada } from '../conversacion/pausa.js';
+import { turnoEfectivo } from '../conversacion/turno.js';
+import { datosDeEvento } from './bitacora.js';
 
 export const VENTANA_TRANSFERENCIA_MS = 24 * 3_600_000;
 
@@ -71,19 +75,28 @@ export function marcaVigente(necesitaHumano: unknown, en: unknown, ahoraMs: numb
   return ms !== null && ms <= ahoraMs + 60_000 && ahoraMs - ms < VENTANA_TRANSFERENCIA_MS;
 }
 
-/** Una transacción: 1 lectura y, solo si marca, 1 escritura de dos campos. */
+/**
+ * Una transacción sobre `tenants/{t}/conversaciones/wa_<tel>`: 1 lectura y, solo si marca, 2 escrituras (la marca y
+ * su línea de Bitácora, juntas). Con una persona en la conversación (turno vigente) no marca, igual que el `pase`.
+ */
 export async function aplicarTransferencia(
-  db: Firestore, ref: DocumentReference, motivoCrudo: unknown, ahoraMs: number,
+  db: Firestore, ref: DocumentReference, motivoCrudo: unknown, ahoraMs: number, inactividadMs: number,
 ): Promise<ResultadoDeTransferencia> {
   const motivo = motivoDeTransferencia(motivoCrudo);
   return db.runTransaction(async (tx) => {
     const conv = await tx.get(ref);
     if (!conv.exists) return { resultado: 'rechazada', motivo: 'sin_conversacion' } as const;
     if (estaBloqueada(conv.get('bloqueada'))) return { resultado: 'no_aplicado' } as const;
+    const { veredicto } = turnoEfectivo(conv.get('turno'), { ultimoEntranteEn: conv.get('ultimoEntranteEn') }, ahoraMs, inactividadMs);
+    if (veredicto.motivo === 'tomado') return { resultado: 'no_aplicado' } as const;
     if (marcaVigente(conv.get('necesitaHumano'), conv.get('necesitaHumanoEn'), ahoraMs)) {
       return { resultado: 'ya_marcada' } as const;
     }
     tx.update(ref, marcaDePase(ahoraMs));
+    tx.create(ref.parent.parent!.collection('bitacora').doc(), datosDeEvento({
+      tipo: 'transferencia_humano', resultado: 'ok', canal: 'whatsapp',
+      telefono: ref.id.replace('wa_', ''), conversacionId: ref.id, codigo: motivo,
+    }));
     return { resultado: 'marcada', motivo } as const;
   });
 }
