@@ -27,11 +27,12 @@ Los PR 1431 y 1440, de Casa Bermejo, pesan el 81 % y corrieron en parte a la vez
 
 1. **Lo terminado espera (34 %).** El 1431 se fusionó el 24/12 a las 08:28 y llegó al cliente 23 horas después, junto con el 1440. Este quedó listo a la 01:49 y se fusionó a las 07:47.
 2. **La conversación se corrige con listas de frases (29 %, rehacer).** El módulo de venta tenía 553 patrones de palabras el 22/12. El 1440 necesitó tres rondas y una corrección final para saber cuándo «ya no quiero» anula un pedido; se destrabó al decidir que, ante la duda, **se pregunte con botones**. En el 1457, el arreglo rompía frases que ya se trataban bien. *Confirmada.*
-3. **Todo pasa por un archivo gigante.** El flujo de Casa Bermejo pesa **8,9 MB**, no 1: nueve nodos repiten casi el mismo código. Desde el 20/12, 28 PR regeneraron flujos en 131 commits. Dos PR del mismo cliente chocan: hoy el 1453, el 1457 y el 1460 hacen fila. *Confirmada, y peor.*
+3. **Todo pasa por un archivo gigante.** El flujo de Casa Bermejo pesa **8,9 MB**, no 1: nueve nodos repiten casi el mismo código. Desde el 20/12, 28 PR regeneraron flujos en 131 commits. Dos PR del mismo cliente chocan: el 25/12 hicieron fila el 1453, el 1457 y el 1460; el último se cerró y el 1457 absorbió al 1453. *Confirmada, y peor.*
 4. **Los datos viajan dentro del flujo,** y por eso una frase pide PR y publicación. *Confirmada, pero explica pocos PR: solo 3 de 50 no tocaron código.*
 5. **El mismo control para todo riesgo.** Un registro de 13 líneas corrió 25 minutos de pruebas; 18 de 71 PR fusionados desde el 20/12 eran solo documentos. *Confirmada en parte: cuesta vueltas más que horas.*
 6. **Pruebas largas:** 25 minutos, y falla el 22 % de las corridas de PR. *No es causa principal; multiplica cada ronda.*
 7. **Muchas sesiones y agentes.** *Sin cifra: no se registra.*
+8. **Agentes detenidos esperando un permiso.** El 25/12 a las 14:26 había cuatro a la vez. *Las horas no se registran; la causa sí se encontró (anexo E).*
 
 **Lo que es responsabilidad de Claude:**
 
@@ -67,6 +68,8 @@ La **vía sin PR** (1447) está fusionada, apagada y sin publicar; su parte B es
 3. **Asistentes estándar por tipo:** la cuenta nueva recibe una copia idéntica que lee sus datos.
 4. **Registro, plan, pago y número,** unidos por el sistema.
 5. **Salida en vivo** con una prueba automática de conversación completa.
+
+**Dos propuestas más, sin aplicar:** menos avisos de permiso (anexo E) y un control de las respuestas sin listas de frases (anexo F).
 
 El costo y el riesgo de cada punto están en el anexo D. No hay que contratar nada, y las prohibiciones duras siguen en código.
 
@@ -171,3 +174,69 @@ La lectura extra de la etapa 1 consume cuota de la base: hay que medirla en el p
 | Catálogo, fotos, QR, usuarios | Sí | Nada, salvo quien usa un catálogo externo |
 | Cambiar cómo atiende | Poco | En venta digital, 4 de 24 campos; en reservas, 17 |
 | Probar y salir en vivo | No | La aceptación la hace NovuChat a mano |
+
+## Anexo E. Los avisos de permiso que detienen a los agentes
+
+**Cuánto tiempo se pierde: no se puede decir con cifra.** Ningún registro guarda cuándo aparece un aviso ni cuándo se responde. El único dato es el aviso de la Sesión Principal: cuatro agentes detenidos a la vez el 25/12 a las 14:26 y avisos durante la mañana. Mientras tanto el agente no avanza.
+
+**Qué lo provoca:**
+
+1. **La configuración del proyecto pide permiso para todo comando de GitHub, también para mirar.** La configuración personal de Andres ya permite varias lecturas, pero según la documentación oficial, leída el 25/12, «preguntar» gana a «permitir», también en modo automático. No detalla el caso de dos archivos distintos; se deduce de que todos se suman.
+2. **Toda subida de rama pide permiso dos veces en las reglas:** en la configuración y en el gancho de acciones sensibles. Andres la autorizó en general el 25/09/2026.
+3. **«Permitir siempre» casi no enseña nada.** De 464 permisos de comandos guardados, unos 390 valen para una sola frase exacta. De esos, unos 170 son de leer o filtrar texto y 85 de pruebas y scripts. Cambia una letra y vuelve a preguntar.
+
+No se sabe cuál de las tres detuvo a cada uno de los cuatro agentes.
+
+**Propuesta, para que Andres decida:**
+
+| Grupo | Hoy | Propuesto |
+|---|---|---|
+| Mirar GitHub: `gh pr view/list/diff/checks`, `gh run view/list` | Pregunta | Permitir |
+| Mirar el repositorio: `git fetch`, `ls-remote`, `merge-base`, `merge-tree`, `ls-tree`, `cat-file` | Según la sesión | Permitir |
+| Pruebas locales: `vitest run`, `pnpm pruebas:*`, `construir.mjs --verificar`, solas o con `turno.sh` | Según la frase | Permitir esos nombres exactos |
+| Subir una rama propia y abrir PR | Pregunta | Permitir; `main`, forzar y etiquetas siguen frenados |
+| Fusionar, cerrar o revisar PR; comentar; lanzar o cancelar procesos; variables; `gh api` | Pregunta | **Sigue preguntando** |
+| Publicar, borrar, secretos, `--aplicar`, Meta | Pregunta o prohíbe | **Sin cambio** |
+
+- **No permitir** comodines amplios de `node`, `python3`, `bash` o `cat >`: dejarían correr o escribir cualquier cosa. La lista guardada ya tiene algunos (`python3 - *`, `node -e *`, `cat > *`); conviene retirarlos en la misma limpieza.
+- **Medir:** un gancho que anote la hora del aviso y la del fin del comando. La documentación describe un evento para el permiso pedido y otro para el comando terminado, pero ninguno para la respuesta: la espera saldría aproximada.
+- **Mientras tanto, sin tocar nada:** un comando por llamada y textos largos en archivos, no dentro del comando.
+
+*Costo: un PR chico a la configuración del proyecto. Riesgo: medio, porque una prueba local ejecuta el código de la rama. Exige revisión de seguridad y el botón de Andres. Se deshace revirtiendo el PR.*
+
+## Anexo F. Controlar lo que dice el asistente sin listas de frases
+
+**El problema.** El filtro de Casa Bermejo reconoce frases y recorta el texto. Por eso borra negativas correctas («el envío no es gratis») y deja oraciones a medias. El PR 1460 se cerró porque corregir una lista abría otro hueco.
+
+**Lo que ya existe.** El modelo ya entrega campos aparte del texto (piezas, entrega y si quiere hablar con una persona), y el código ya compara los precios con el catálogo. **Falta** que declare lo que afirma. También falta el segundo intento: hoy el flujo solo repite la llamada si falla la conexión, no si la respuesta es inválida.
+
+**El método, en cuatro pasos:**
+
+1. **Declarar.** Junto al texto, el modelo entrega una lista corta de lo que afirma: tema (envío, precio, plazo, promoción, pago, existencia), si lo afirma o lo niega, el valor y qué dato del comercio lo respalda.
+2. **Validar.** El código compara cada afirmación con los datos. «El envío no es gratis» coincide y sale entera. «El envío es gratis» sin un dato que lo diga se rechaza. Toda cifra del texto debe estar declarada.
+3. **Volver a pedir, una vez,** diciendo qué afirmación no tiene respaldo.
+4. **Si falla de nuevo,** sale una respuesta fija del comercio o el pase a recepción con su botón. **Nunca se recorta un texto:** sale entero, se vuelve a pedir o se reemplaza.
+
+**El hueco del método:** que el modelo escriba «envío gratis» y no lo declare. No hay cifra que lo delate. Para eso, una segunda consulta corta al modelo, que no vio la conversación, recibe el texto y los datos y responde si hay algo sin respaldo. Reduce el riesgo; no lo lleva a cero.
+
+Las prohibiciones duras (pago acreditado, negar ser una IA, promesas sin respaldo) **siguen en código**, sobre el texto final. Ahí las listas se quedan, pero solo para rechazar, no para recortar.
+
+**Costo por conversación, estimado, no medido** (Haiku 5.5: 0,10 USD por millón de tokens de entrada y 0,50 de salida; base actual 0,0028 USD por conversación de 14 mensajes; se calculó con 7 a 14 respuestas del modelo):
+
+| Pieza | Supuesto | USD más por conversación |
+|---|---|---|
+| Declarar afirmaciones | 80 tokens más de salida por respuesta | 0,0003 a 0,0006 |
+| Volver a pedir | 1 de cada 10 respuestas | 0,0003 |
+| Segunda consulta en cada respuesta | 800 tokens de entrada y 40 de salida | 0,0007 a 0,0014 |
+| **Total** | | **0,0013 a 0,0023** |
+
+El modelo costaría entre 1,5 y 1,8 veces lo de hoy: por cada mil conversaciones, de 1,3 a 2,3 USD más. **Cero mensajes de WhatsApp agregados.** El guion de Casa Bermejo puede ser más largo que el de la base; se mide en la prueba.
+
+**Riesgos:**
+
+- **Demora.** El modelo tardó hasta 1,8 segundos por respuesta en una prueba del 23/12; cada consulta extra suma algo de ese orden.
+- **Más pases a recepción** si se rechaza de más.
+- **Más piezas en el flujo:** dos llamadas nuevas. Solo vale si reemplaza al filtro de recortes; si se suma encima, empeora la causa 3.
+- **Pone en juego lo que ya funciona,** como el texto libre.
+
+**Cómo probarlo sin riesgo para el cliente:** primero fuera de línea, con respuestas de las pruebas ya hechas y casos escritos a propósito (negativas correctas, envíos gratis inventados, tarifas por ciudad). Se comparan ambos métodos. Se enciende solo en Casa Bermejo si deja pasar **cero** ofertas inventadas, no toca ninguna negativa correcta, no corta ninguna frase y cumple la vara vigente de 5 de 6 por caso. Se apaga con un dato del comercio. Es carril Riesgo: código común, con revisión completa y botón de Andres.
