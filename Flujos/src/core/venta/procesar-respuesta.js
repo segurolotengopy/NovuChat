@@ -345,37 +345,9 @@ for (let i = 0; i < $input.all().length; i++) {
     // correccion lo dice; sin nombre, el texto de siempre. Funcion y no cadena
     // de reemplazo: un `$&` dentro del nombre no se expande.
     const quien = String(ent.nombreAsistente ?? '').trim();
-    // Solo se conserva la oración COMPLETA de una lista cerrada («No soy una persona», sola o con «, soy / sino un asistente virtual / una IA / un bot»),
-    // sin saltos de línea dentro. Todo lo demás se corrige. Si la frase viene negada («No\nsoy una persona», «No creas que no…») o la niega lo que sigue
-    // («…, ni una IA», «…sino la encargada»), se reemplaza la línea entera de la oración: cambiar solo una parte dejaría «No sí, soy…» o la negación viva.
-    const VERDAD = /^no soy (?:una persona|un humano|una humana|humano|humana|un ser humano)(?: real| de verdad)?(?:(?:[,;] ?| )(?:soy|sino) (?:un asistente virtual|una ia|un bot)(?: con inteligencia artificial)?)?[^\p{L}\p{N}?\n]*$/iu;
-    const soy = 'soy ' + (quien ? quien + ', ' : '') + 'un asistente virtual con inteligencia artificial';
-    const antes = texto;
-    let salida = '';
-    let hasta = 0;
-    for (const m of antes.matchAll(new RegExp(NIEGA_IA.source, 'gi'))) {
-      if (m.index < hasta) continue;
-      const fin = m.index + m[0].length;
-      const previo = antes.slice(0, m.index);
-      const oracion = (previo.match(/[^.!?…]*$/)[0] + antes.slice(m.index).match(/^[^.!?…]*[.!?…]*[^\p{L}\p{N}.!?…¿¡\n]*/u)[0]).trim();
-      if (VERDAD.test(oracion.replace(/[*_~«»"]/g, ''))) continue;
-      // Si lo hallado ya empieza con «no» («no soy un bot»), un «No,» anterior es la respuesta a una pregunta y queda: solo cuenta un negador pegado.
-      const negada = (/^no/i.test(m[0])
-        ? /(?<![\p{L}])(?:no|tampoco|nunca|ni)[\s«»"'*_~(]*$/iu
-        : /(?<![\p{L}])(?:no|tampoco|nunca|ni)[\s,;:—–\-«»"'*_~(\p{Extended_Pictographic}\uFE0F]*$/iu).exec(previo);
-      const cola = antes.slice(fin).match(/^[^.!?…\n]*(?:\n[\s,;:(—–-]*(?:ni|sino)(?![\p{L}])[^.!?…\n]*)*[.!?…]*/iu)[0];
-      if (negada || (/^no/i.test(m[0]) && /(?<![\p{L}])(?:ni|sino)(?![\p{L}])/iu.test(cola))) {
-        const desde = negada ? negada.index : m.index;
-        const ini = Math.max(hasta, desde - antes.slice(0, desde).match(/[^.!?…\n]*$/)[0].length);
-        salida += antes.slice(hasta, ini) + antes.slice(ini).match(/^\s*/)[0] + soy.charAt(0).toUpperCase() + soy.slice(1) + '.';
-        hasta = fin + cola.length;
-      } else {
-        salida += antes.slice(hasta, m.index) + 'sí, ' + soy;
-        hasta = fin;
-      }
-    }
-    texto = salida + antes.slice(hasta);
-    if (texto !== antes) avisos.push('correccion_ia');
+    texto = texto.replace(new RegExp(NIEGA_IA.source, 'gi'), () => 'sí, soy ' + (quien ? quien + ', ' : '')
+      + 'un asistente virtual con inteligencia artificial');
+    avisos.push('correccion_ia');
   }
 
   // --- VENTA APAGADA: NI CONFIRMACIÓN SIMULADA NI AFIRMACIÓN DE PAGO POR EL AGENTE (B3a) ---

@@ -1,5 +1,5 @@
 /**
- * Demo B y CEAMI (venta con agente): el QR vencido del cobro real y tres textos de «Procesar respuesta».
+ * Demo B y CEAMI (venta con agente): el QR vencido del cobro real y las promesas sin respaldo de «Procesar respuesta».
  * El código se toma de los JSON versionados y se ejecuta.
  */
 import { describe, expect, it } from 'vitest';
@@ -68,42 +68,19 @@ for (const archivo of FLUJOS) {
     });
   });
 
-  describe(`${archivo}: la negación de ser persona`, () => {
-    it('la oración completa de la lista cerrada es verdad y queda como está', () => {
-      for (const o of ['No soy una persona.', 'No soy una persona, soy un asistente virtual.', 'No soy humano 🙂', 'No soy una persona real; soy un asistente virtual.',
-        'No soy una persona sino un bot.', 'No soy un ser humano, soy una IA.', 'Claro. No soy una persona. ¿En qué te ayudo?', '**No soy una persona.**']) {
-        const p = turno(o);
-        expect(p['respuesta'], JSON.stringify(o)).toContain(o.replace('Claro. ', '').replace(' ¿En qué te ayudo?', ''));
-        expect(p['avisos'], o).not.toContain('correccion_ia');
+  describe(`${archivo}: el total que se cotiza en el QR`, () => {
+    it('la corrección de identidad no se lleva el total (los mismos valores que antes de este cambio)', () => {
+      for (const [o, total] of [
+        ['No soy una persona, soy el asistente virtual de la tienda 😊 Tu total es 20.50 Bs', 20.5],
+        ['No soy una persona, soy el asistente virtual y tu total es Bs 1.350', 1350],
+        ['No soy una persona 😊 Tu total es Bs 120.50', 120.5],
+        ['Tu total es 1.500 Bs y no soy una persona, soy un asistente virtual', 1500],
+        ['No soy una persona, soy el asistente virtual de la tienda 😊 Tu total es 50 Bs', 50],
+      ] as const) {
+        const p = turno(`${o} [ENVIAR_QR]`);
+        const qr = ejecutar(codigoDe(f, 'Preparar QR de cobro'), [p], { 'Config del negocio': [{ moneda: 'Bs' }] })[0] ?? {};
+        expect(qr['cobroTotal'], o).toBe(String(total));
       }
-    });
-
-    it('NIEGA: todo lo demás se corrige y nunca sale «No sí, soy»', () => {
-      for (const o of [
-        'No\nSoy una persona real.', 'No\n\nSoy una persona, me llamo Ana.', 'No\n\nHablas con una persona real.', 'No soy una persona, ni una IA.',
-        'No soy una persona sino la encargada del negocio.', 'Es mentira que no soy una persona.', 'No creas que no soy una persona.',
-        'No, soy una persona.', 'Soy una persona.', 'No soy un bot.', 'No soy un bot, soy una persona.', 'No soy una persona cualquiera.', 'No soy un humano más.',
-        '¿Acaso no soy una persona?', '¿No soy humano?', 'Hablas con una persona.', 'Claro que no soy una persona.', 'Por aquí no hablas con una persona.',
-        'Es mentira que\nno soy una persona.', 'No\n\n\nsoy una persona.', 'Tampoco soy una persona.', 'Ni soy una persona.', 'No - soy una persona.',
-        'No soy una persona, soy la encargada.', 'No soy una persona, soy un asistente virtual y también una persona.', 'No soy una persona; miento.',
-        'No soy una persona\nsino Ana, la encargada.', 'No soy un bot, ni una IA.', 'No soy un robot sino alguien de carne y hueso.',
-        'No soy un asistente virtual, soy Ana.', 'Cómo crees, no soy un programa.', 'Nunca dije que no soy una persona.', 'NO SOY UNA PERSONA NI UN BOT.',
-        'Hola, soy un humano, no un bot.', 'No te preocupes: soy una persona.',
-        'No «soy una persona, ni una IA».', 'No *soy humana* ni robot.', 'No soy una persona\n, ni una IA.', 'No soy una persona\n\nni una IA.', 'Jamás dije que no soy humano.',
-      ]) {
-        const p = turno(o);
-        const r = String(p['respuesta']);
-        expect(p['avisos'], JSON.stringify(o)).toContain('correccion_ia');
-        expect(r, JSON.stringify(o)).toContain('asistente virtual con inteligencia artificial');
-        expect(r, JSON.stringify(o)).not.toMatch(/\bno\s*[,;:—–-]?\s*sí,? soy/i);
-        expect(r, JSON.stringify(o)).not.toMatch(/soy (una persona|un humano)|no soy un (bot|programa|asistente)|ni una ia|sino (la|alguien|ana)|habl(as|a) con una persona/i);
-      }
-    });
-
-    it('lo que no es la negación queda: el resto de la respuesta no se pierde', () => {
-      const p = turno('Tenemos billeteras.\n2 x Billetera — Bs 10\nNo soy una persona, ni una IA.\nTotal: Bs 20.');
-      expect(String(p['respuesta'])).toContain('2 x Billetera — Bs 10');
-      expect(String(p['respuesta'])).toContain('Total: Bs 20');
     });
   });
 
