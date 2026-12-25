@@ -30,6 +30,10 @@
  *   - El canal (`rele` o `graph`) es de `rutasWhatsApp/{n}.canalSalida`, sin valor = `graph`.
  *   - `claveRele` = 48 hex de sha256(comercio, conversación, clave): es la Idempotency-Key del relé.
  *
+ * LOS ADJUNTOS. Solo se entregan si la petición trae `x-novuchat-adjuntos: 1`, uno por lote. Si además la ruta sale por
+ * el relé, se exige la SEGUNDA cabecera `x-novuchat-adjuntos-rele: 1` (D-A13): los flujos completos ya publicados mandan la
+ * primera y no saben subir un archivo al relé. Sin ella el adjunto sigue `pendiente` y a los 2 min caduca.
+ *
  * LA CADUCIDAD DEL `pendiente`. Un `pendiente` con más de 2 minutos (`PENDIENTE_MAXIMO_MS`), o cuya ventana
  * de Meta ya se cerró según `ultimoEntranteEn`, NO se entrega: pasa a `rechazado` con `codigoEnvio:
  * 'caducado'` y `reintentable: true` (`false` en una plantilla, y ahí además se libera la conversación y el cupo de Retomar: `liberarRetomada`), sin contar en `mensajesPersona`. Se decide aunque el mensaje sea de
@@ -103,6 +107,8 @@ export const CABECERA_DE_PLANTILLAS = 'x-novuchat-plantillas';
 
 /** La cabecera con la que el flujo nuevo declara que sabe enviar adjuntos. Sin ella no se entrega ninguno. */
 export const CABECERA_DE_ADJUNTOS = 'x-novuchat-adjuntos';
+/** La cabecera con la que el flujo declara que sabe enviar adjuntos POR EL RELÉ. No reemplaza a la anterior: se exigen las dos. */
+export const CABECERA_DE_ADJUNTOS_POR_RELE = 'x-novuchat-adjuntos-rele';
 /** Cuántos adjuntos entrega un reclamo, como máximo (decisión D-A3: uno por lote; los textos siguen hasta 10). */
 export const MAXIMO_DE_ADJUNTOS_POR_RECLAMO = 1;
 const TIPOS_DE_ADJUNTO: readonly string[] = ['image', 'audio', 'document'];
@@ -112,7 +118,7 @@ const CAMINO = /^tenants\/([^/]+)\/conversaciones\/(wa_[0-9]{8,15})\/mensajes\/(
 
 /** El reclamo (exportado para las pruebas). */
 export async function reclamarSalida(
-  ruta: Ruta, db: Firestore = getFirestore(), ahoraMs: number = Date.now(), conAdjuntos = false, conPlantillas = false,
+  ruta: Ruta, db: Firestore = getFirestore(), ahoraMs: number = Date.now(), conAdjuntos = false, conPlantillas = false, conAdjuntosPorRele = false,
 ): Promise<{ mensajes: MensajeReclamado[]; inciertos: number; caducados: number }> {
   const vacio = { mensajes: [] as MensajeReclamado[], inciertos: 0, caducados: 0 };
   const { tenantId, phoneNumberId } = ruta;
@@ -229,8 +235,8 @@ export async function reclamarSalida(
         } else if (esAdjunto) {
           // Sin la cabecera del flujo nuevo, o con un adjunto ya en este lote, NO se entrega: queda `pendiente` y caduca
           // como cualquier pendiente (rechazado, `caducado`, reintentable) si nadie lo reclama a tiempo.
-          // Un número que sale por el relé tampoco lo lleva (D-A13): la ruta pudo cambiar tras crear el mensaje.
-          if (!conAdjuntos || adjuntosEnLote >= MAXIMO_DE_ADJUNTOS_POR_RECLAMO || canal === 'rele') return 'retenido';
+          // Por el relé hace falta además la cabecera propia (D-A13). Se mira el canal de la ruta AHORA, no el de cuando se creó.
+          if (!conAdjuntos || adjuntosEnLote >= MAXIMO_DE_ADJUNTOS_POR_RECLAMO || (canal === 'rele' && !conAdjuntosPorRele)) return 'retenido';
           // El metadato tiene que ser de ESTE mensaje, estar guardado y vigente: si no, no sale (caduca).
           const vence = meta?.exists ? milisegundosDeMomento(meta.get('vence')) : null;
           const sha256: unknown = meta?.get('sha256');
@@ -313,7 +319,8 @@ export const reclamarSalidaPersona = onRequest(
     if (!ruta) { respuesta.status(401).send('no autorizado'); return; }
     if (!ID_COMERCIO.test(ruta.tenantId)) { respuesta.status(404).send('numero no asignado'); return; }
     try {
-      const { mensajes, inciertos, caducados } = await reclamarSalida(ruta, undefined, undefined, peticion.get(CABECERA_DE_ADJUNTOS) === '1', peticion.get(CABECERA_DE_PLANTILLAS) === '1');
+      const { mensajes, inciertos, caducados } = await reclamarSalida(ruta, undefined, undefined,
+        peticion.get(CABECERA_DE_ADJUNTOS) === '1', peticion.get(CABECERA_DE_PLANTILLAS) === '1', peticion.get(CABECERA_DE_ADJUNTOS_POR_RELE) === '1');
       // Solo el comercio, cuántos y por qué; nunca el texto, el teléfono ni la clave.
       logger.info('reclamarSalidaPersona', { tenantId: ruta.tenantId, entregados: mensajes.length, adjuntos: mensajes.filter((m) => m.tipo === 'image' || m.tipo === 'audio' || m.tipo === 'document').length, plantillas: mensajes.filter((m) => m.tipo === 'plantilla').length, inciertos, caducados });
       respuesta.status(200).json({ mensajes });

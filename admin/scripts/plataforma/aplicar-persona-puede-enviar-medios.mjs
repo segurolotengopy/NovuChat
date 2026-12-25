@@ -17,8 +17,7 @@
  *   · las Functions `enviarAdjuntoComoPersona` y `leerAdjuntoPersona` abiertas a invocación
  *     (`scripts/nube-visor.sh`);
  *   · el flujo «Salida de persona» de ese número publicado CON la rama de adjuntos: la verificación 4f de
- *     `verificar-salida-persona.mjs --medios`;
- *   · que el número envía por Graph, no por el relé (el relé no sube adjuntos).
+ *     `verificar-salida-persona.mjs --medios`.
  *
  * PRECONDICIONES (todas antes de escribir; si falla una, salida 2 y nada escrito):
  *   · la ficha EXISTE (un tenant desconocido no se crea nunca);
@@ -31,7 +30,9 @@
  *     la misma lectura. Si la bandera YA está en `true` y hoy falta alguna precondición, `--valor true` sale
  *     con 2 igualmente (las precondiciones se evalúan antes que la idempotencia; no se «perdona» una ficha
  *     que ya no las cumple). Apagar (`--valor false`) no exige nada más: es la dirección segura;
- *   · si la ficha ya tiene el campo con algo que no es un booleano, no se pisa.
+ *   · si la ficha ya tiene el campo con algo que no es un booleano, no se pisa;
+ *   · para encender (y al revertir hacia `true`): ninguna ruta del comercio en `rutasWhatsApp` tiene
+ *     `canalSalida === 'rele'` (el relé no sube adjuntos). Se evalúa antes que la idempotencia. Apagar no lo exige.
  *
  * QUÉ HACE.
  *   · SECO: una lectura; imprime valor actual → nuevo; no escribe.
@@ -54,7 +55,8 @@
  * SALIDA. 0: seco sin diferencias, o escritura hecha y comprobada. 1: el seco encontró diferencias.
  * 2: uso, salvaguarda o precondición (nada escrito). 3: error de ejecución. 130: Ctrl-C.
  *
- * COSTO. Seco: una lectura. `--aplicar`: dos lecturas y dos escrituras (campo y auditoría) en un lote.
+ * COSTO. Seco: una lectura (más una consulta de rutas al encender). `--aplicar`: dos lecturas y dos escrituras
+ * (campo y auditoría) en un lote.
  * 0 mensajes por conversación. NO se corre contra producción sin el «sí» de Andres.
  */
 import { realpathSync } from 'node:fs';
@@ -197,9 +199,15 @@ function faltantesParaEncender(ficha) {
 const AVISO_ENCENDER = [
   '  ANTES DE ENCENDER (este script no lo verifica):',
   '    · verificar-salida-persona con --medios, con 4a y 4f en OK;',
-  '    · las Functions enviarAdjuntoComoPersona y leerAdjuntoPersona abiertas a invocación;',
-  '    · el número envía por Graph, no por el relé.',
+  '    · las Functions enviarAdjuntoComoPersona y leerAdjuntoPersona abiertas a invocación.',
 ].join('\n');
+
+const MOTIVO_RELE = 'una ruta del comercio envía por el relé (canalSalida «rele»): por el relé no salen adjuntos';
+/** ¿Alguna ruta del comercio envía por el relé? Una consulta, solo al encender. */
+async function enviaPorRele(db, tenant) {
+  const snap = await db.collection('rutasWhatsApp').where('tenantId', '==', tenant).get();
+  return snap.docs.some((d) => d.get('canalSalida') === 'rele');
+}
 
 const mostrar = (ficha, hay) => (hay ? (esBooleano(ficha[CAMPO]) ? String(ficha[CAMPO]) : '(no es un booleano)') : 'AUSENTE (equivale a false)');
 
@@ -257,6 +265,10 @@ export async function ejecutar(cfg, deps) {
     log(`\n  ${cfg.aplicar ? 'REVERTIR' : 'SECO (solo una lectura)'} · ${rotulo}\n`);
     log(`  «${CAMPO}» antes del respaldo : ${previo.presente ? previo.valor : 'AUSENTE (se eliminaría el campo)'}`);
     log(`  «${CAMPO}» hoy                : ${mostrar(ficha, hoyPresente)}`);
+    if (previo.presente && previo.valor === true && await enviaPorRele(db, cfg.tenant)) {
+      log(`\n  ✗ Revertir volvería a ENCENDER la bandera y ${MOTIVO_RELE}. No se escribió nada.\n`);
+      return 2;
+    }
     const yaIgual = previo.presente ? hoyPresente && ficha[CAMPO] === previo.valor : !hoyPresente;
     if (yaIgual) { log('\n  ✓ La ficha ya está como el respaldo: nada que revertir.\n'); return 0; }
     if (!hoyPresente || ficha[CAMPO] !== escrito) {
@@ -306,6 +318,10 @@ export async function ejecutar(cfg, deps) {
     const faltan = faltantesParaEncender(ficha);
     if (faltan.length) {
       log(`\n  ✗ Para encenderla falta en la ficha: ${faltan.join('; ')}. No se escribió nada.\n`);
+      return 2;
+    }
+    if (await enviaPorRele(db, cfg.tenant)) {
+      log(`\n  ✗ No se enciende: ${MOTIVO_RELE}. No se escribió nada.\n`);
       return 2;
     }
   }

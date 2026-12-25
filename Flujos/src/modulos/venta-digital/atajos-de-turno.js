@@ -47,6 +47,7 @@ function atAtajo(d) {
 function atPlazo(n) { return AT_RE_PLAZO.test(String(n || '')) && AT_RE_DATO_ROTULADO.test(String(n || '')); }
 function atTexto(plan, d) {
   if (plan.tipo === 'despedida') return d.frase('despedida', {});
+  if (plan.texto_codigo === 'pagoQr') return d.frase('pagoQrEnviado', {});   // «¿cómo pago?» con el QR abierto: el que ya se envió, sin pedir confirmar otra vez
   if (plan.texto_codigo === 'costo') return d.frase('costoPedido', { MONTO: d.monto(d.total) });
   return d.frase('retomar', { PEDIDO: d.nombres.join(', ') });
 }

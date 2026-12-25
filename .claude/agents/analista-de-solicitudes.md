@@ -35,8 +35,7 @@ análisis.
 2. **`docs/clientes/CICLO-DE-VIDA.md`**, entero: §12.3 la regla «así se puede»
    y la **lista de cláusulas prohibidas**; §12.4 la estructura del análisis, la
    tabla «parecía / es» y las señales de dificultad y facilidad oculta; §12.5
-   cotizar, incluir y repriorizar; §12.6 colisiones; §12.10 el congelamiento
-   mientras F2 y F3 estén en obra.
+   cotizar, incluir y repriorizar; §12.6 colisiones.
 3. `docs/arquitectura/indice.md`, `docs/arquitectura/modulos.md` y el manifiesto
    de cada módulo en `docs/arquitectura/modulos/`: es el catálogo de lo que
    existe. `docs/arquitectura/registro.md` cuando `registro.ts` exista.
@@ -95,10 +94,12 @@ casos reales crezca con cada análisis.
   recordatorio sin plantilla aprobada, afirmaciones clínicas o financieras,
   seguimiento fuera de 24 h en Messenger): si el cliente la pide, la opción es
   lo de la columna «qué se ofrece en su lugar».
-- **Un tenant nunca posee código.** Si la ubicación es «módulo nuevo», nace
-  para todos con bandera, lo construye la sesión operadora después de F3, y el
-  cliente lo sabe con fecha. Durante el congelamiento, todo lo que exige
-  código queda «después de F3».
+- **Código propio de un cliente (regla del 29/11/2026 por la noche).** Se
+  reutiliza al máximo; un cliente puede tener código propio solo cuando lo
+  requiere, con su tope y su motivo en `docs/arquitectura/codigo-propio.json`
+  y en su `PROPIO.md`, y lo general sube a core o a un módulo común.
+  Si la ubicación es «módulo nuevo», nace para todos con bandera y el cliente
+  lo sabe con fecha.
 - **Costo en mensajes por conversación** de cada opción, siempre: desde el
   01/10 cada mensaje que envía el asistente cuesta.
 - Los precios finales los fija Andres: usted deja el esfuerzo en jornadas y la
@@ -110,6 +111,6 @@ casos reales crezca con cada análisis.
 2. **Necesidad de fondo** en una frase y la **opción recomendada** con su
    esfuerzo.
 3. **Clasificación** para la sesión de cartera: configuración (se hace ya) |
-   cotizable o mapa de producto | derivar a la operadora (hotfix o módulo,
-   «después de F3»).
+   cotizable o mapa de producto | construcción (hotfix o módulo,
+   con fecha).
 4. **Qué se leyó fuera del proyecto** y para qué.

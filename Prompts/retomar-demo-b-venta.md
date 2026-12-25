@@ -1,5 +1,8 @@
 # Retomar el Demo B: catálogo web, carrito y cobro por QR
 
+> **Rutas de su fecha (revisado el 25/12/2026).** `platinum-agendamiento.json`
+> ya no existe.
+
 > Traspaso escrito al cerrar la sesión del 23 al 25/09/2026, a pedido de Andres.
 > Todo lo que dice acá está **verificado contra producción y contra `origin/main`
 > el 25/09**, no recordado. Sin secretos ni identificadores.
@@ -7,7 +10,7 @@
 ## 0. LO PRIMERO, Y NO ES NEGOCIABLE
 
 **Andres anunció que encontró errores de ARQUITECTURA y por eso cerró la sesión.**
-No se sabe cuáles. **Antes de construir nada de lo que figura abajo, preguntale qué
+No se sabe cuáles. **Antes de construir nada de lo que figura abajo, pregúntale qué
 encontró**: puede invalidar parte de este documento, empezando por las decisiones de
 diseño del cobro. Lo que sigue describe el estado, no un permiso para seguir.
 
@@ -42,7 +45,7 @@ dos últimos mensajes.
 Se dispara en el reintento tras un cruce de agenda, que es justo cuando la conversación
 importa. Lo encontró un agente verificando parámetros contra el paquete de npm.
 
-**Cómo arreglarlo:** confirmá primero el valor correcto contra el paquete
+**Cómo arreglarlo:** confirma primero el valor correcto contra el paquete
 (`npm pack @n8n/n8n-nodes-langchain@2.36.5` y leer `dist/node-definitions`), que es lo
 que manda la memoria `parametros-de-nodos-n8n-desde-npm`. Con prueba que lo fije, y
 **respetando la ventana de mantenimiento de 23:30 a 01:30** para publicar.
@@ -70,7 +73,7 @@ fluya.
 acotado y toca un solo nodo.
 
 **Verificar antes de tocar:** el PR #181 dice «una venta cobrada en simulado cierra su
-QR», así que alguien ya trabajó cerca. Leé ese cambio antes de escribir.
+QR», así que alguien ya trabajó cerca. Lee ese cambio antes de escribir.
 
 ## 3. Decisiones tomadas, para no volver a discutirlas
 

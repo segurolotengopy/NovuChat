@@ -56,3 +56,16 @@ function etTextoDeConsulta(clave, n, usted, d) {
   if (d === null || typeof d !== 'object' || typeof d.frase !== 'function') throw new Error('etTextoDeConsulta: falta d.frase');
   return evTextoDeEnvio(evDestino(n, d.lugaresPorMercado), d.claves, usted === true, d.frase);
 }
+// LO QUE EL CLIENTE YA DIJO antes de tener pedido (prueba real del 24/12/2026: «lo recojo en la tienda», «mi nombre es…, CI …» se volvían a preguntar después de «Sí, hacer pedido»). Solo lo EXPLÍCITO y fuera de una pregunta:
+// el modo por su frase inequívoca (una cláusula entera; con las dos elecciones, ninguna), el nombre con su fórmula («mi nombre es», «me llamo», «a nombre de», «nombre:»), el documento y el celular CON su rótulo. Lo dudoso no entra.
+// `d`: { modo(clausula) -> 'retiro' | 'envio' | '', nombre(valor) -> '' o el nombre válido, documento(texto) -> '' o el rotulado, celular(texto) -> '' o el rotulado }. Devuelve la entrega parcial (lo demás, vacío o ausente).
+const ET_RE_NOMBRE_DICHO = /(?<![\p{L}])(?:mi nombre(?: completo)? es|me llamo|a nombre de|nombre(?: completo)?\s*:)\s*([\p{L}'’]+(?:[ \t]+[\p{L}'’]+){0,4})/iu;
+function etDatosDichos(texto, d) {
+  const afirmado = String(texto === undefined || texto === null ? '' : texto).split(/(?<=[.!?])\s+|\n+/).filter((o) => !/[?¿]/.test(o)).join('\n');
+  const tramos = afirmado.split(/[.,;!\n]+/).map((x) => x.trim()).filter((x) => x !== ''), dichos = tramos.map((x) => d.modo(x)).filter((x) => x !== '');
+  const vale = dichos.length === tramos.length || /(?<![\p{L}])(?:quiero|quisiera|queria|quería|deseo|compro|comprar|llevo|pedido|pedir)(?![\p{L}])/iu.test(afirmado);   // un tramo suelto («Ana Pérez, lo recojo en tienda») no elige el modo sin compra
+  const modos = new Set(vale ? dichos : []);
+  const m = ET_RE_NOMBRE_DICHO.exec(afirmado);
+  const nombre = m ? m[1].replace(/(?:^|\s+)(?:y|e|mi|con|ci|dni|cel|celular|carnet|para|por|el|la)(?![\p{L}]).*$/iu, '').trim() : '';
+  return { modo: modos.size === 1 ? Array.from(modos)[0] : '', nombre: nombre === '' ? '' : d.nombre(nombre), documento: d.documento(afirmado), celular: d.celular(afirmado) };
+}

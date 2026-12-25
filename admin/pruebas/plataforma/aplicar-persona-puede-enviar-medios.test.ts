@@ -357,7 +357,7 @@ describe('contra el emulador, como proceso', () => {
     const getAll = db.getAll.bind(db);
     let cambiada = false;
     const dbCarrera = {
-      doc: db.doc.bind(db), batch: db.batch.bind(db),
+      doc: db.doc.bind(db), batch: db.batch.bind(db), collection: db.collection.bind(db),
       getAll: async (...a: Parameters<typeof db.getAll>) => {
         const r = await getAll(...a);
         if (!cambiada) { cambiada = true; await db.doc(`tenants/${t}`).update({ otro: 'cambio-ajeno' }); }
@@ -422,7 +422,7 @@ describe('contra el emulador, como proceso', () => {
     const getAll = db.getAll.bind(db);
     let cambiada = false;
     const dbCarrera = {
-      doc: db.doc.bind(db), batch: db.batch.bind(db),
+      doc: db.doc.bind(db), batch: db.batch.bind(db), collection: db.collection.bind(db),
       getAll: async (...a: Parameters<typeof db.getAll>) => {
         const r = await getAll(...a);
         if (!cambiada) { cambiada = true; await db.doc(`tenants/${t}`).update({ otro: 'cambio-ajeno' }); }
@@ -448,7 +448,7 @@ describe('contra el emulador, como proceso', () => {
     const getAll = db.getAll.bind(db);
     let cambiada = false;
     const dbCarrera = {
-      doc: db.doc.bind(db), batch: db.batch.bind(db),
+      doc: db.doc.bind(db), batch: db.batch.bind(db), collection: db.collection.bind(db),
       getAll: async (...a: Parameters<typeof db.getAll>) => {
         const r = await getAll(...a);
         if (!cambiada) { cambiada = true; await db.doc(`tenants/${t}`).update({ otro: 'cambio-ajeno' }); }
@@ -483,7 +483,8 @@ describe('contra el emulador, como proceso', () => {
     await ficha(t);
     const seco = hijo(args(t, 'true'));
     expect(seco.stdout).toContain('ANTES DE ENCENDER (este script no lo verifica)');
-    for (const x of ['--medios', '4a y 4f', 'enviarAdjuntoComoPersona', 'leerAdjuntoPersona', 'Graph, no por el relé']) expect(seco.stdout).toContain(x);
+    for (const x of ['--medios', '4a y 4f', 'enviarAdjuntoComoPersona', 'leerAdjuntoPersona']) expect(seco.stdout).toContain(x);
+    expect(seco.stdout).not.toContain('Graph, no por el relé');
     const ruta = rutaRespaldo();
     const ap = hijo(args(t, 'true', ['--aplicar', '--respaldo', ruta]));
     expect(ap.status).toBe(0);
@@ -505,6 +506,49 @@ describe('contra el emulador, como proceso', () => {
     const r3 = rutaRespaldo();
     expect(hijo(args(t3, 'true', ['--aplicar', '--respaldo', r3])).status).toBe(0);
     expect(hijo(revertir(t3, r3, ['--aplicar'])).stdout).not.toContain('ANTES DE ENCENDER');
+  });
+
+  const ruta_ = async (t: string, canalSalida?: string) => { await db.collection('rutasWhatsApp').doc(`ruta-${t}-${canalSalida ?? 'sin'}`).set({ tenantId: t, estado: 'activo', ...(canalSalida ? { canalSalida } : {}) }); };
+
+  it('NEGATIVA: con una ruta «rele» no se enciende (aunque haya otra graph, y aunque ya esté encendida) y nada queda escrito', async () => {
+    for (const previa of [undefined, true]) {
+      const t = nuevoTenant();
+      await ficha(t, previa === undefined ? {} : { personaPuedeEnviarMedios: previa });
+      await ruta_(t, 'graph');
+      await ruta_(t, 'rele');
+      const h0 = await hora(t);
+      for (const extra of [[], ['--aplicar', '--respaldo', rutaRespaldo()]]) {
+        const r = hijo(args(t, 'true', extra));
+        expect(r.status, r.stdout + r.stderr).toBe(2);
+        expect(r.stdout).toContain('por el relé no salen adjuntos');
+      }
+      expect(await hora(t)).toBe(h0);
+      expect(await auditorias(t)).toHaveLength(0);
+    }
+  });
+
+  it('NEGATIVA: revertir hacia «true» con una ruta «rele» sale 2; apagar SÍ funciona', async () => {
+    const t = nuevoTenant();
+    await ficha(t, { personaPuedeEnviarMedios: true });
+    await ruta_(t, 'rele');
+    const ruta = rutaRespaldo();
+    expect(hijo(args(t, 'false', ['--aplicar', '--respaldo', ruta])).status).toBe(0);
+    for (const extra of [[], ['--aplicar']]) {
+      const r = hijo(revertir(t, ruta, extra));
+      expect(r.status, r.stdout + r.stderr).toBe(2);
+      expect(r.stdout).toContain('por el relé no salen adjuntos');
+    }
+    expect((await hoy(t)).get('personaPuedeEnviarMedios')).toBe(false);
+  });
+
+  it('con ruta graph o sin canal, encender funciona como siempre', async () => {
+    for (const canal of ['graph', undefined]) {
+      const t = nuevoTenant();
+      await ficha(t);
+      await ruta_(t, canal);
+      expect(hijo(args(t, 'true', ['--aplicar', '--respaldo', rutaRespaldo()])).status).toBe(0);
+      expect((await hoy(t)).get('personaPuedeEnviarMedios')).toBe(true);
+    }
   });
 
   it('el texto del script: un solo lote (update del campo + create de la auditoría); nunca escribe personaPuedeEscribir', () => {

@@ -198,7 +198,7 @@
               "id": "cb_plantillaAvisoRecepcionEstado",
               "name": "plantillaAvisoRecepcionEstado",
               "type": "string",
-              "value": "PENDING"
+              "value": "APPROVED"
             },
             {
               "id": "cb_plantillaAvisoRecepcionIdioma",

@@ -28,16 +28,16 @@ if (!aviso && c.puerta.ruta === 'uso_extendido' && c.puerta.responder === true &
 if (!aviso || !cnClaveValida(c.from) || (aviso.tipo !== 'pedido' && aviso.tipo !== 'consulta')) return sin();
 if (aviso.repetido === true) return sin({ repetido: true, pase: prPase(aviso) });   // AJUSTE N.º 11 DE SILVANA (17/12/2026): cada pase a recepción lleva `pase` (marca «Necesita humano», línea de Bitácora y etiqueta; pieza común `pase-a-recepcion.js`); 0 mensajes. Lo lleva el reporte al servidor.
 // Un DEFECTO del catálogo (clave, versión, moneda…): el MISMO aviso de derivación lleva la causa y qué hacer, a lo más una vez por causa cada 6 h (tope global en datos estáticos). 0 nodos y 0 mensajes agregados.
-const dt = cnPrimero('Decidir turno') || {};
+const dt = cnPrimero('Decidir turno') || {}, codigoFalla = aviso.clave === 'sin_configuracion' ? dt.catalogoMotivo : aviso.clave === 'modelo_caido' ? vxCausaDelModelo(c.modeloResp, cnNodo('Conversar con el modelo (Anthropic)') ? cnPrimero('Conversar con el modelo (Anthropic)') : null) : '';
 const alertaCatalogo = aviso.tipo === 'consulta' && aviso.clave === 'sin_configuracion' && dt.catalogoAlerta === true && typeof dt.catalogoMotivo === 'string'
   && vxAlertaCatalogoLibre(vxAlertasDe(cnMapaDeFichas(false).sd), dt.catalogoMotivo, c.ahora) ? dt.catalogoMotivo : '';
 if (alertaCatalogo) aviso = Object.assign({}, aviso, { motivo: vxAlertasCatalogo()[alertaCatalogo] });
-// Un catálogo que no se pudo leer SIEMPRE deja su causa técnica en el aviso a recepción (aunque no merezca alerta ni haya pasado la ventana de 6 h): sin ejecuciones guardadas (retención «none»), es la única huella de por qué falló.
-else if (aviso.tipo === 'consulta' && aviso.clave === 'sin_configuracion' && typeof dt.catalogoMotivo === 'string' && /^[a-z_]{1,40}$/.test(dt.catalogoMotivo)) {
+// Un catálogo que no se pudo leer (o un modelo que no contestó) SIEMPRE deja su causa técnica en el aviso a recepción (aunque no merezca alerta ni haya pasado la ventana de 6 h): sin ejecuciones guardadas (retención «none»), es la única huella de por qué falló.
+else if (aviso.tipo === 'consulta' && typeof codigoFalla === 'string' && /^[a-z_]{1,40}$/.test(codigoFalla)) {
   // La lee recepción, no un técnico: la causa va en palabras simples y el código, breve, al final entre corchetes. Nunca la URL, la clave ni el cuerpo de la respuesta.
   // Las causas en palabras simples son el dato `textos` (claves `a.causa.<código>`); un código sin texto propio usa `a.causaOtra`.
   const causaDe = (codigo) => { const t = vdDato('textos')['a.causa.' + codigo]; return typeof t === 'string' && t.trim() !== '' ? t : vdTextoFijo('a.causaOtra'); };
-  aviso = Object.assign({}, aviso, { motivo: vdFrase('a.motivoConCausa', { MOTIVO: String(aviso.motivo || vdTextoFijo('a.consulta')), CAUSA: causaDe(dt.catalogoMotivo), CODIGO: dt.catalogoMotivo }) });
+  aviso = Object.assign({}, aviso, { motivo: vdFrase('a.motivoConCausa', { MOTIVO: String(aviso.motivo || vdTextoFijo('a.consulta')), CAUSA: causaDe(codigoFalla), CODIGO: codigoFalla }) });
 }
 
 // El destinatario: el contacto designado del comercio (o el teléfono de prueba). Nunca el propio número de quien escribe.
