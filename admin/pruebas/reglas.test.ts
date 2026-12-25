@@ -4301,6 +4301,27 @@ describe('H2-R: intervención de una persona, cerrada al navegador', () => {
     });
   }
 
+  describe('datosAsistente (el interruptor de los datos en vivo) en la ficha: nadie del navegador', () => {
+    const ENCENDIDO = { activo: true, vigente: 1, borrador: 2, telefonosDePrueba: ['59170000001'] };
+
+    it('nadie cambia `activo`, `vigente` ni `telefonosDePrueba`, ni crea el interruptor', async () => {
+      await entorno.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), `tenants/${A}`), { datosAsistente: ENCENDIDO }));
+      for (const [nombre, cliente] of [['administrador', adminA], ['operador', operA], ['administrador de otro comercio', adminB],
+        ['propietario', propietario], ['propietario con ventana de soporte', propietarioConSoporte],
+        ['principal de ingesta', ingestaA], ['sin claims', sinClaims], ['anónimo', anonimo]] as const) {
+        const ficha = doc(cliente(), `tenants/${A}`);
+        await assertFails(updateDoc(ficha, { 'datosAsistente.activo': false }), `${nombre}: activo`);
+        await assertFails(updateDoc(ficha, { 'datosAsistente.vigente': 2 }), `${nombre}: vigente`);
+        await assertFails(updateDoc(ficha, { 'datosAsistente.telefonosDePrueba': ['59170000002'] }), `${nombre}: telefonosDePrueba`);
+        await assertFails(setDoc(ficha, { datosAsistente: ENCENDIDO }, { merge: true }), `${nombre}: el interruptor entero`);
+      }
+      // Control: la escritura de arriba quedó como la dejó el servidor.
+      await entorno.withSecurityRulesDisabled(async (ctx) => {
+        expect((await getDoc(doc(ctx.firestore(), `tenants/${A}`))).get('datosAsistente')).toEqual(ENCENDIDO);
+      });
+    });
+  });
+
   describe('topesDeTurno, topesDeBusqueda y salida: nadie del navegador', () => {
     const rutas = () => [
       'topesDeTurno/u-admin-a', 'topesDeTurno/u-nuevo',

@@ -40,7 +40,7 @@ describe('qué claves entran', () => {
   });
 });
 
-describe('qué contenido entra (a cualquier profundidad, también en los nombres internos)', () => {
+describe('qué contenido entra (a cualquier profundidad)', () => {
   const en = (texto: string) => motivoDeRechazo({ frases: { a: ['bien', { b: texto }] } });
 
   it.each([
@@ -58,9 +58,39 @@ describe('qué contenido entra (a cualquier profundidad, también en los nombres
     ['https://ejemplo.com/webhook/x', 'enlace'],
     ['REEMPLAZAR_NUMERO', 'marcador'],
     ['a'.repeat(TOPE_TEXTO + 1), 'texto_largo'],
+    ['Transfiere al alias tienda.falsa.mp', 'alias_literal'],
+    ['Nuestro alias es: *tienda-falsa*', 'alias_literal'],
+    ['Alias: tienda2026', 'alias_literal'],
+    ['Alias: TIENDAFALSA', 'alias_literal'],
+    ['Paga aquí: https://pagos.ejemplo', 'enlace'],
+    ['Paga en www.ejemplo', 'enlace'],
+    ['Paga en tienda-falsa.shop', 'enlace'],
+    ['Deposita en la cuenta 1.000.234.567.89', 'telefono_o_identificador'],
   ])('NEGADO: %s', (texto, motivo) => {
     expect(en(texto)).toBe(`${motivo}:frases`);
-    expect(motivoDeRechazo({ textos: { [texto]: 'x' } })).toBe(`${motivo}:textos`);
+  });
+
+  it('a un NOMBRE interno solo se le pide forma: los jueces y el cobro por contenido son de los valores', () => {
+    for (const nombre of ['pago_confirmado', 'Su pago fue acreditado', 'Te aviso', 'No soy un bot', 'alias tienda.falsa.mp']) {
+      expect(motivoDeRechazo({ derivacionIntros: { [nombre]: 'Te paso con recepción.' } }), nombre).toBe('');
+    }
+    for (const [nombre, motivo] of [['a'.repeat(TOPE_TEXTO + 1), 'texto_largo'], ['REEMPLAZAR_X', 'marcador'], ['wa.me/x', 'enlace'], ['70000000', 'telefono_o_identificador']]) {
+      expect(motivoDeRechazo({ textos: { [nombre as string]: 'x' } }), motivo).toBe(`${motivo}:textos`);
+    }
+  });
+
+  it('lo legítimo que se parece pasa: la marca {ALIAS}, «alias» en prosa, montos, decimales y fechas', () => {
+    for (const t of [
+      'El comprobante no muestra el alias al que debías transferir ({ALIAS}).', 'Nunca escribas alias bancarios ni QR inventados.',
+      'pago por alias: el comprobante llegó y los datos coinciden', 'Total Bs 1.234.567', 'Abrimos 10.30-18.00.', 'Precios: 120.00 150.00', 'Vale hasta el 25.12.2026.',
+    ]) expect(en(t), t).toBe('');
+  });
+
+  it('las coordenadas entran solo en sus claves y solo como par exacto', () => {
+    const par = '-16.5000000,-68.1500000';
+    expect(motivoDeRechazo({ tiendaLaPazCoordenadas: par, tiendaSantaCruzCoordenadas: par })).toBe('');
+    expect(motivoDeRechazo({ tiendaLaPazCoordenadas: `${par} o al 70000000` })).toBe('telefono_o_identificador:tiendaLaPazCoordenadas');
+    expect(en(par)).toBe('telefono_o_identificador:frases');
   });
 
   it('NEGADO: nulos, números que son un identificador y demasiados niveles; el motivo no repite el contenido', () => {

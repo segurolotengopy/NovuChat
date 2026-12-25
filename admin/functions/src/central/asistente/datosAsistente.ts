@@ -54,7 +54,25 @@ const PROMESA = /(?<![\p{L}\p{N}])(?:lo consulto|lo consultar[eé]|(?:te|le|lo|l
 /** Una enumeración entre comillas («…», «…») se lee como una sola lista: «Nunca digas "a", "b" ni "c"» es una prohibición. */
 const unirCitas = (s: string): string => s.replace(/(["»”'])([*_]{0,2})\s{0,3},\s{0,3}([*_]{0,2})(["«“'])/g, '$1$2 ni $3$4');
 
+/**
+ * COBRO POR CONTENIDO (solo en los valores): ninguna URL ni dominio, y ningún alias escrito después de «alias» (la marca
+ * `{ALIAS}` sí: la llena el código). Un alias de una sola palabra en minúsculas no se distingue de la prosa: no se detecta.
+ */
+const URL = /:\/\/|(?<![\p{L}\p{N}])www\.|[\p{L}\p{N}]\.(?:com|net|org|bo|ar|io|ly|me|co|app|shop|store|link|info|xyz|site|online)(?![\p{L}\p{N}])/iu;
+/** Hasta 60 caracteres después de «alias»: palabras unidas por punto o guion, o una palabra que mezcla letras y cifras. */
+const ALIAS_LITERAL = /(?<![\p{L}\p{N}_])alias(?![\p{L}\p{N}_])[^\n]{0,60}?(?<![\p{L}\p{N}{])(?:[\p{L}\p{N}]{2,}(?:[._-][\p{L}\p{N}]{2,})+|(?=\p{L}*\p{N})(?=\p{N}*\p{L})[\p{L}\p{N}]{6,})/iu;
+/** «alias: TIENDAFALSA»: en mayúsculas y sin puntos. */
+const ALIAS_EN_MAYUSCULAS = /(?<![\p{L}\p{N}_])[Aa][Ll][Ii][Aa][Ss](?![\p{L}\p{N}_])[\s:*"'«“]{1,6}(?:es\s{1,3})?\p{Lu}{6,}(?![\p{L}\p{N}])/u;
+/** Cifras unidas por dos puntos o más, como una cuenta: «1.000.234.567.89». Ni un decimal, ni un monto de 7 cifras, ni una fecha. */
+const cuentaConPuntos = (s: string): boolean => (s.match(/\d+(?:\.\d+){2,}/g) ?? [])
+  .some((m) => m.replace(/\D/g, '').length >= 8 && !/^\d{1,2}\.\d{1,2}\.20\d\d$/.test(m));
+
+/** Un par latitud,longitud exacto. Solo se admite en las claves de coordenadas, donde sus cifras no son un teléfono. */
+const PAR_DE_COORDENADAS = /^-?\d{1,2}\.\d{4,8},\s?-?\d{1,3}\.\d{4,8}$/;
+const CLAVES_DE_COORDENADAS: ReadonlySet<string> = new Set(['tiendaLaPazCoordenadas', 'tiendaSantaCruzCoordenadas']);
+
 function traeTelefonoOIdentificador(s: string): boolean {
+  if (cuentaConPuntos(s)) return true;
   let seguidos = 0;
   let grupo = 0;
   for (const c of s) {
@@ -72,12 +90,22 @@ function traeTelefonoOIdentificador(s: string): boolean {
 /** Lista de BLOQUEO (no decide en qué URL confiar): un texto que la trae en cualquier posición se rechaza, igual que en el armado. */
 const FRAGMENTOS_DE_ENLACE = ['wa.me/', 'api.whatsapp.com', '/webhook'];
 
-function motivoDeTexto(s: string): string {
+/** La forma: lo único que se le pide a un NOMBRE interno (`pago_confirmado` es una clave del código, no una frase). */
+function motivoDeNombre(s: string): string {
   if (s.length > TOPE_TEXTO) return 'texto_largo';
   const plano = s.toLowerCase();
   if (s.includes('REEMPLAZAR_')) return 'marcador';
   if (FRAGMENTOS_DE_ENLACE.some((f) => plano.includes(f))) return 'enlace';
   if (traeTelefonoOIdentificador(s)) return 'telefono_o_identificador';
+  return '';
+}
+
+/** Un VALOR, lo que el cliente puede leer: la forma, el cobro por contenido y los jueces de pago, IA y promesa. */
+function motivoDeTexto(s: string): string {
+  const forma = motivoDeNombre(s);
+  if (forma) return forma;
+  if (URL.test(s)) return 'enlace';
+  if (ALIAS_LITERAL.test(s) || ALIAS_EN_MAYUSCULAS.test(s)) return 'alias_literal';
   if (afirmaSinRespaldo(normalizar(unirCitas(s)))) return 'pago_afirmado';
   if (NIEGA_IA.test(s)) return 'niega_ia';
   if (PROMESA.test(s)) return 'promesa_sin_respaldo';
@@ -95,7 +123,7 @@ function motivoDeValor(v: unknown, nivel: number): string {
   if (typeof v !== 'object' || v === null) return 'tipo';
   const lista = Array.isArray(v);
   for (const [k, x] of Object.entries(v)) {
-    const m = (lista ? '' : motivoDeTexto(k)) || motivoDeValor(x, nivel + 1);
+    const m = (lista ? '' : motivoDeNombre(k)) || motivoDeValor(x, nivel + 1);
     if (m) return m;
   }
   return '';
@@ -116,7 +144,8 @@ export function motivoDeRechazo(claves: unknown): string {
       if (typeof valor !== 'string' || !MODELOS_EN_VIVO.includes(valor)) return 'modelo_no_permitido';
       continue;
     }
-    const motivo = motivoDeValor(valor, 0);
+    const esPar = CLAVES_DE_COORDENADAS.has(clave) && typeof valor === 'string' && PAR_DE_COORDENADAS.test(valor);
+    const motivo = esPar ? '' : motivoDeValor(valor, 0);
     if (motivo) return `${motivo}:${clave}`;
     const largo = JSON.stringify(valor).length;
     total += largo;
