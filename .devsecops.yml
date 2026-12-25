@@ -74,40 +74,40 @@ seguridad:
   # quedaria en los datos de la ejecucion. Lo hacen cumplir construir.mjs --verificar
   # de venta-minima y la prueba «guardado obligatorio» (PR #713).
   # ---------------------------------------------------------------------------
-  # ACTIVA (01/10/2026): CKV_GHA_7 de Checkov sobre release.yml y
-  # ci-node-firebase.yml. Desde el reusable de seguridad 2.7, el job
-  # `workflows` analiza los workflows (antes Checkov los descartaba sin avisar).
-  # Comprobado con entradas_workflow_dispatch.py del estándar: 13 ok, 0 fallos.
-  # Apartarse del texto del estándar: NovuChat tiene un tercer input, `destino`,
-  # y `tag` y `confirmar` no son obligatorios (se dice abajo). Se revisa al vencer.
+  # ACTIVA, RENOVADA el 25/12/2026 (primera vez: 01/10/2026; vencia el
+  # 30/12/2026): CKV_GHA_7 de Checkov sobre release.yml, ci-node-firebase.yml y
+  # monitor-n8n.yml. No se puede eliminar la causa: la regla exige que
+  # workflow_dispatch no declare NINGUN input, y la vuelta atras de produccion
+  # los necesita. Andres aprobo renovar 90 dias por boton el 25/12/2026. Checkov
+  # sin la excepcion marca solo esos tres archivos (medido el 25/12/2026).
+  # OJO al vencer: un despliegue manual analiza el .devsecops.yml DEL TAG, asi
+  # que un tag con la fecha vencida ya no se puede volver a desplegar.
   # ---------------------------------------------------------------------------
     - id: CKV_GHA_7
       herramienta: checkov
       justificacion: >-
-        Regla SLSA sobre workflow_dispatch con inputs, en dos workflows
-        (revisado el 2026-10-01 con entradas_workflow_dispatch.py del estandar:
-        13 ok, 0 fallos; ningun input se interpola en un script). (1)
-        release.yml declara `tipo`, un choice de [auto, patch, minor, major], y
-        `prerelease`, un boolean: GitHub rechaza cualquier otro valor antes de
-        que arranque, y `tipo` llega al shell por variable de entorno
-        (TIPO_ENTRADA). (2) ci-node-firebase.yml declara `destino`, un choice
-        de [dev, produccion] que solo se usa en condiciones `if:`, y `tag` y
-        `confirmar`, de texto y opcionales: `confirmar` solo se compara con la
-        cadena DESPLEGAR en el `if:` de desplegar-produccion; `tag` llega a
-        actions/checkout (`ref:`) y a una variable de entorno (TAG) que el
-        shell usa entre comillas, y antes de desplegar a produccion se exige
-        que sea un tag existente (refs/tags/), sin guion y ancestro de main,
-        y que quien lo lanza este en APROBADORES_PROD; vacio, falla. Con
-        destino=dev y un tag cargado, calidad y seguridad analizan ese tag pero
-        construir-staging y desplegar-dev construyen y despliegan github.ref: el
-        tag no cambia lo que se despliega, pero si lo que se verifico (pendiente,
-        se corrige en otro PR). Solo
-        quien tiene permiso de escritura lanza un workflow_dispatch. Quitar los
-        inputs obligaria a editar el workflow en cada release o despliegue
-        manual.
+        Regla SLSA sobre workflow_dispatch con inputs, en tres workflows; ningun
+        input se interpola en un script. (1) release.yml declara `tipo`, un
+        choice de [auto, patch, minor, major], y `prerelease`, un boolean:
+        GitHub rechaza cualquier otro valor, y `tipo` llega al shell por
+        variable de entorno. (2) ci-node-firebase.yml declara `destino`, un
+        choice de [dev, produccion] que solo se usa en condiciones `if:`, y
+        `tag` y `confirmar`, de texto y opcionales: `confirmar` solo se compara
+        con la cadena DESPLEGAR; `tag` llega a actions/checkout (`ref:`) y a
+        una variable de entorno que el shell usa entre comillas, y antes de
+        desplegar a produccion se exige que tenga la forma vX.Y.Z, exista, sea
+        ancestro de main, que el dispatch corra sobre ese mismo tag y que quien
+        lo lanza este en APROBADORES_PROD. Con destino=dev y un tag cargado se
+        verificaba el tag pero se desplegaba github.ref: desde el 2026-12-25 el
+        job preparar rechaza esa combinacion. (3) monitor-n8n.yml declara
+        `simulacro`, un choice de [no, host_inexistente] que elige entre valores
+        fijos de la sonda y llega al shell por variable de entorno; no construye
+        ni despliega nada. Solo quien tiene permiso de escritura lanza un
+        workflow_dispatch. Quitar los inputs dejaria sin vuelta atras manual a
+        produccion y sin simulacro del monitor.
       aprobado_por: Andres Alberdi
-      creado: "2026-10-01"
-      vence: "2026-12-30"
+      creado: "2026-12-25"
+      vence: "2027-03-25"
   # ---------------------------------------------------------------------------
   # ACTIVA (04/12/2026): falso positivo de Gitleaks en el PR #1236 (fotos de
   # campaña de Walisuma). La regla generic-api-key tomó por clave un código de
