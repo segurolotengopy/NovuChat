@@ -57,8 +57,8 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 24/12/2026: re-fijadas por el PR siguiente al 1431 (datos dichos antes del pedido, saludo con el modelo caído, envío aparte, pago con el pedido confirmado, anular y línea del pendiente); JSON regenerados con `construir.mjs`, sin cambio de nodos ni de mensajes por conversación.
   // 25/12/2026: re-fijadas al unir main (PR #1440) con la ficha vigente del anuncio (módulo campanas): en producción, +2 nodos y sus conexiones; en los dos JSON, el bloque de la ficha en «Decidir turno» y el dato `fichaDelAnuncio` en «Config base»; comprobado que no cambia ningún otro nodo.
   // 25/12/2026: re-fijadas por el filtro de salida que conserva las negativas correctas; sin cambio de nodos ni de mensajes por conversación.
-  'casa-bermejo.json': '3ce3b692-0287a159-9aabe61e-01a44d55-cbc5a03b-5ef051db-47bb7be1-50edd4bf'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '1232a0f7-cb1512bf-e849be9c-c258c578-cb84b300-001534c0-1a75ad94-92f18d97'.replace(/-/g, ''),
+  'casa-bermejo.json': 'c2d7faf9-1df3557e-eab589f0-829100a5-a485b9e0-93aedd5a-05a138e3-3ecacc79'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '30c5fe7c-2ba7c011-95e498f0-57525359-4aaa3ab8-dccca3dd-d90f48f0-212af703'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
