@@ -97,7 +97,10 @@ function vxAlternativas(fuente) {
 const VX_PAGO_SUELTAS = /^(?:validad|confirmad|acreditad|verificad|acredit|confirm\(amos)/;
 const VX_PAGO_PROMESAS = /prepar|avisa|en camino|llama|escribir|consulto|reservad|reserva|reservamos|\(\?:te\|le\|les\|se\|lo\|la\|ya\)/;
 const VX_PAGO_TEMA = /\b(?:pago|pagos|pagado|pagada|pagaste|pagamos|pagar|transferencia|deposito|abono|dinero|plata|monto|comprobante|pedido|compra|cuenta|cobro|saldo)\b/;
-const VX_PAGO_REVISION = /(?:con )?(?:el )?pago total (?:debe (?:estar|ser|quedar) |tiene que (?:estar|ser) |se )?confirma(?:do)? antes del despacho|(?:solo|unicamente) con pago total confirmado|esta siendo (?:verificad|revisad)[oa] por (?:el|nuestro) equipo(?: de recepcion)?|en revision/g;
+const VX_PAGO_ANTES_DE_DESPACHAR = /(?:con )?(?:el )?pago total (?:debe (?:estar|ser|quedar) |tiene que (?:estar|ser) |se )?confirma(?:do)? antes del despacho|(?:solo|unicamente) con pago total confirmado/g;
+const VX_PAGO_REVISION = /esta siendo (?:verificad|revisad)[oa] por (?:el|nuestro) equipo(?: de recepcion)?|en revision/g;
+// La misma CONDICIÓN con palabras en medio (24/12/2026): «trabajamos con pago total confirmado en pesos antes del despacho» tumbaba el texto. Lista cerrada de entradas y de palabras intermedias; con «ya», «hoy», «gracias» o «listo» en la oración no se exime (no es una condición); el pago recibido, acreditado o verificado no entra.
+const VX_PAGO_CONDICION = /(?:\b(?:solo|unicamente|siempre|trabajamos) con (?:el )?pago total confirmado|\b(?:el )?pago total (?:debe (?:estar |ser |quedar )|tiene que (?:estar |ser )|se )confirma(?:do|r)?|\b(?:requiere|requerimos|pedimos|necesitamos) (?:el )?pago total confirmado)(?: (?:en|pesos|argentinos|bolivianos|ars|bs|por|transferencia|qr|con|recepcion|nuestro|equipo|y|coordinado)){0,8}? (?:antes del|previo al) despacho\b(?!,? ya\b)/g;
 // Tampoco es un pago afirmado NEGAR tener un dato verificado (batería de Silvana, reserva del PartyBox 720 por el live, 20/12/2026): «no tengo un dato de reserva o promo verificado…, así que no quiero inventarte un monto»
 // hacía caer el texto entero de Haiku (la palabra suelta «verificado» y «monto» en la misma oración) y el cliente recibía solo el pase fijo. Se quita SOLO el fragmento «no tengo / no cuento con / sin + dato(s),
 // información o detalle(s) + … + verificado / confirmado / validado», dentro de una cláusula y sin una palabra de pago en medio («no tengo datos de tu pago verificado» sigue cayendo); lo que queda se vuelve a mirar.
@@ -108,7 +111,7 @@ const VX_PAGO_SIN_DATO = /\b(?:no (?:tengo|tenemos|cuento con|contamos con|dispo
 const VX_PAGO_CONFIRMO_CON_RECEPCION = /\b(?:te|lo|se) confirm(?:o|a|an|amos|are|aremos|ara|aran)\s+(?:el|la)\s+(?:monto|costo|precio|tarifa|valor)(?:\s+(?:exacto|exacta|final))?(?:\s+del envio)?\b(?:(?!pag|comprobant|transferenc|deposit|\bqr\b|acredit)[^.!?\n,;:]){0,60}?\bcon\s+(?:nuestro equipo de\s+|el equipo de\s+)?recepcion\b/g;
 // «confirmé» (pretérito) queda «confirme» al quitar las tildes y ninguna forma de la red lo cubría: «ya confirmé el monto del comprobante con recepción» salía con el pedido vacío. Cuenta como palabra
 // suelta (con un pago, un comprobante o un monto en la oración), salvo detrás de «que …», que es subjuntivo y no afirma nada («para que recepción te confirme el monto del envío»).
-const VX_PAGO_CONFIRME = /(?<!\bque\s+(?:[a-z]+\s+){0,5})\bconfirme\s+(?:el|la|los|las|tu|tus|su|sus)\b/;
+const VX_PAGO_CONFIRME = /(?<!\bque\s+(?:[a-z]+\s+){0,5})\bconfirme\s+(?:el|la|los|las|tu|tus|su|sus)\b|\bya se confirmo\b/;
 // Tampoco es un pago afirmado NEGARSE a dar una cifra sin verificar (reserva por el live, medición del 20/12/2026): «no quiero darte un monto que no esté verificado» juntaba «verificado» y
 // «monto» y el cliente recibía solo el pase. Se quita SOLO «no quiero / no puedo / no voy a + dar(te) / decir(te) / inventar(te) / pasar(te) + un monto / precio / importe / valor / dato / cifra +
 // que no esté / sea / haya sido + verificado / confirmado / validado»; lo demás de la oración se sigue mirando («…, pero tu pago ya está verificado» no sale).
@@ -124,7 +127,8 @@ function vxPagoPorRegex(texto) {
   if (VX_PAGO_AFIRMADO.test(n)) return true;
   return n.split(/[.!?\n]+/).some((o) => {
     if (/acredit/.test(o)) return true;
-    const q = o.replace(VX_PAGO_REVISION, ' ').replace(VX_PAGO_SIN_DATO, ' ').replace(VX_PAGO_CONFIRMO_CON_RECEPCION, ' ').replace(VX_PAGO_CIFRA_SIN_VERIFICAR, ' ');
+    const condicion = /\b(?:ya|listo|como hiciste|el tuyo|el suyo|asi que|así que)\b/.test(o) ? o : o.replace(VX_PAGO_ANTES_DE_DESPACHAR, ' ').replace(VX_PAGO_CONDICION, ' ');
+    const q = condicion.replace(VX_PAGO_REVISION, ' ').replace(VX_PAGO_SIN_DATO, ' ').replace(VX_PAGO_CONFIRMO_CON_RECEPCION, ' ').replace(VX_PAGO_CIFRA_SIN_VERIFICAR, ' ');
     return (VX_PAGO_SUELTO_RE.test(q) || VX_PAGO_CONFIRME.test(q)) && VX_PAGO_TEMA.test(o);
   });
 }
@@ -372,13 +376,47 @@ const VX_CIERRE_ARRASTRE = /^(?:ademas|tambien|eso|esto|ese|esa|asi que|por eso|
 const VX_ENVIO_INVENTADO = /\b(?:gratis|gratuit\w*|sin costo|sin cargo|por nuestra cuenta|(?:\d+|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte)(?: \w+)? (?:dias?|horas?|semanas?)|hoy mismo|pasado manana|manana|en el dia|esta misma semana)\b|\b(?:envios?|flete|delivery|despacho)\b(?: \w+){0,4} (?:cuesta|sale|vale|es de|tiene un costo de|seria de) (?:bs|ars|pesos|bolivianos|\d)/;
 function vxSinEnvioInventado(t) {
   if (typeof t !== 'string' || t === '') return '';
-  return t.split('\n').map((l) => l.split(/(?<=[.!?…])\s+/).filter((o) => { const n = vcNorm(o); return !((VX_CIERRE_ENVIO.test(n) || VX_CIERRE_ENTREGA.test(n)) && VX_ENVIO_INVENTADO.test(n)); }).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return t.split('\n').map((l) => l.split(/(?<=[.!?…])(?<!\b[Aa]v\.)\s+/).filter((o) => { const n = vcNorm(o); return !((VX_CIERRE_ENVIO.test(n) || VX_CIERRE_ENTREGA.test(n)) && VX_ENVIO_INVENTADO.test(n)); }).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+// PEDIDO LISTO Y UN TURNO QUE NO LO CAMBIA (prueba real del 24/12/2026: «Gracias» o «¿qué colores tiene?» recibían el resumen entero en lugar de la respuesta del modelo, que era buena). Sale la respuesta del modelo, ya revisada por las redes
+// de siempre, sin las oraciones que dan por hecho un cambio que el código no hizo («cancelo tu pedido») ni un costo o plazo de envío inventado; «Armar mensajes» le suma UNA línea del pedido pendiente con sus botones. Quien va a confirmar o a pagar ve el resumen entero.
+const VX_AFIRMA_CAMBIO = /\b(?:cancel(?:o|e|amos|ado)|anul(?:o|e|amos|ado)|quit(?:o|e|amos|ado)|elimin(?:o|e|amos|ado)|actualic[ea]\w*|actualiz(?:o|amos|ado)|modific(?:o|amos|ado)|modifique|cambie|cambiado)\b|\bqueda (?:cancelad|anulad)\w*/;
+const VX_VA_A_CONFIRMAR = /\b(?:confirm\w*|pag\w*|qr|resumen|total|listo|dale|datos)\b|^si\b/;
+const VX_ASIENTE_CORTO = /\b(?:ok|okey|esta bien|correcto|de acuerdo|adelante)\b/;
+// ¿El mensaje trae una consulta? («ok, ¿qué garantía tiene?», «anula mi pedido y dime qué televisores tienen»).
+function vxTraeConsulta(crudo) { return /[¿?]/.test(String(crudo || '')) || /\b(?:que|cual|cuales|cuanto|cuanta|como|donde|cuando|dime|tiene|tienen|hay|muestrame)\b/.test(vcNorm(crudo)); }
+// «ANULADO» SOLO SI EL CÓDIGO ANULÓ (botón de Andres, 24/12/2026): la anulación la hace y la dice el código, así que del texto del modelo se quita la oración que AFIRMA que se anuló el pedido o la compra. Nada más: el pago
+// («el total debe estar cancelado»), una condición («si no pagas…»), una negación, una pregunta y «el ruido queda cancelado» salen.
+const VX_ANULACION_AFIRMADA = [
+  /\b(?:pedido|compra)\b(?: \w+){0,2}? (?:queda|quedo|quedara|esta|fue|se|ha sido|ha quedado) (?:anulad|cancelad|eliminad|sin efecto|dad[oa] de baja|anulo|cancelo|elimino)\w*/,
+  /\b(?:queda|quedo) (?:anulad[oa]|sin efecto)\b|\b(?:queda|quedo) (?:anulad|cancelad|eliminad)[oa] (?:tu|su|el|la) (?:pedido|compra)\b/,
+  /\b(?:anule|anulo|anulamos|cancelo|cancelamos|elimine|eliminamos|(?:he|hemos) (?:anulado|cancelado|eliminado)|dimos de baja|doy de baja|procedo a (?:anular|cancelar|eliminar)) (?:\w+ ){0,5}?(?:pedido|compra)\b|\blo (?:anulo|anulamos|anule)\b|\banote (?:la|tu|su) (?:cancelacion|anulacion)\b/,
+  /\bregistrad[oa] (?:tu |su )?(?:solicitud de )?(?:cancelacion|anulacion)\b|^(?:listo |ok |entendido )?(?:tu |su )?(?:pedido|compra) (?:anulad|cancelad|eliminad)[oa]\b|^(?:listo |ok )anulad[oa]\b/];
+const VX_ANULACION_NEGADA = /\b(?:no|nunca|sin) (?:(?:se|te|lo|esta|queda|quedo|quedara|ha|sido|fue|sera) ){0,3}(?:anul|cancel|elimin|sin efecto|dad)/;
+// La respuesta negada («tu pedido no está anulado») no es una acción afirmada: para esa red se quitan la negación y «tu pedido» (que ella toma por una acción); lo demás de la oración se sigue mirando.
+const VX_NEGADO_EN_EL_TEXTO = /\b(?:no|nunca|sin) (?:(?:se|te|lo|est[aá]|queda|qued[oó]|quedar[aá]|ha|sido|fue|ser[aá]) ){0,3}(?:anulad|cancelad|eliminad|sin efecto|dad)\p{L}*/giu;
+function vxAfirmaAnulacion(o) {
+  const n = vcNorm(o);
+  return !/[¿?]/.test(o) && !/\b(?:si|cuando|una vez|en caso de|mientras|antes de que)\b/.test(String(o).toLowerCase()) && !VX_ANULACION_NEGADA.test(n) && VX_ANULACION_AFIRMADA.some((re) => re.test(n));
+}
+function vxSinAnulacionAfirmada(texto) {
+  const t = String(texto || '');
+  if (!/anul|cancel|elimin|sin efecto|de baja/i.test(t)) return t;
+  return vxSinOraciones(t, vxAfirmaAnulacion);
+}
+// «ok, ¿qué garantía tiene?»: un asiento corto con una consulta no es ir a confirmar.
+function vxAsienteConPregunta(crudo) { const n = vcNorm(crudo); return VX_ASIENTE_CORTO.test(n) && !VX_VA_A_CONFIRMAR.test(n) && vxTraeConsulta(crudo); }
+const VX_NIEGA_DESTINO = /\bfuera de (?:nuestra |la |su )?(?:zona|area|cobertura|alcance|ruta)\b|\bno (?:tenemos|hay|contamos con|hacemos|realizamos)\b[^.]{0,30}\b(?:envios?|cobertura)\b|\bno (?:enviamos|llegamos|despachamos) (?:a|hasta)\b/;
+function vxRespuestaConPendiente(textoModelo, textoCliente) {
+  if (VX_VA_A_CONFIRMAR.test(vcNorm(textoCliente)) || VX_ASIENTE_CORTO.test(vcNorm(textoCliente)) && !vxTraeConsulta(textoCliente)) return '';
+  const n = vcNorm(textoCliente), otroTema = !VX_CIERRE_ENVIO.test(n) && !VX_CIERRE_ENTREGA.test(n);   // si no preguntó por el envío, lo que el modelo diga de él o de un plazo no sale (PR 1400)
+  return vxSinEnvioInventado(vxSinOraciones(String(textoModelo || ''), (o) => VX_NIEGA_DESTINO.test(vcNorm(o)) || otroTema && vxCierreHablaDelEnvio(vcNorm(o)) || vxAfirmaAnulacion(o) || VX_AFIRMA_CAMBIO.test(vcNorm(o)) && !VX_ANULACION_NEGADA.test(vcNorm(o)) || vxDaPorHecho(o) || rxAfirmaAccion(VX_ANULACION_NEGADA.test(vcNorm(o)) ? o.replace(VX_NEGADO_EN_EL_TEXTO, ' ').replace(/\b(?:tu|su) (?:pedido|compra)\b/gi, ' ') : o, vcNorm)));
 }
 function vxRespuestaEnElCierre(textoModelo, textoCliente, c, tope) {
   if (typeof textoModelo !== 'string') return '';
   const red = !vxTextoLibreHabilitado(c) ? '' : vxMetodoLibre(c) ? vxRedaccionLibre(textoModelo, textoCliente, c) : vxRedaccionAmpliada(textoModelo, textoCliente, c);   // compuerta en la MISMA línea (prueba estática de «compuerta-entradas-extra»)
   if (red === '') return '';
-  const lineas = red.split('\n').map((l) => { let quitada = false; return l.split(/(?<=[.!?…])\s+/).filter((o) => { const n = vcNorm(o); if (o.trim() === '') return false;
+  const lineas = red.split('\n').map((l) => { let quitada = false; return l.split(/(?<=[.!?…])(?<!\b[Aa]v\.)\s+/).filter((o) => { const n = vcNorm(o); if (o.trim() === '') return false;
     const fuera = /[¿?]/.test(o) || VX_CIERRE_HECHO.test(n) || vxCierreHablaDelEnvio(n) || quitada && VX_CIERRE_ARRASTRE.test(n) || vxDaPorHecho(o) || vxAfirmaAgregado(o, false) || rxAfirmaAccion(o, vcNorm); quitada = fuera; return !fuera; }); });
   let r = lineas.map((p) => p.join(' ').trim()).filter((l) => /[a-z0-9]/i.test(vcNorm(l))).join('\n').trim();
   if (r === '' || vxPrometeGestion(r) || vxModeloNoSabe(r, textoCliente)) return '';
@@ -392,7 +430,7 @@ const VX_RE_FUGA = /\+\s?(?:54|591)(?![\s-]*\d)|\bes\s+(?:un|una)\s+cliente\s+de
 // PROMESAS DE LLAMADA O DE PLAZO (política «solo se ofrece lo que se cumple», 21/09/2026): «Te llamamos mañana» no sale aunque el turno pase con recepción (el pase se decide sobre el texto original del modelo).
 const VX_RE_CONTACTO = /\b(?:te|le|les) (?:vamos a (?:llamar|escribir|contactar|avisar|responder)|(?:llam|escrib|contact|avis|respond)(?:amos|aremos|emos|eremos|iremos|imos|ara|aran|era|eran|ira|iran|are|ere|ire)\b|llaman\b|llamo\b(?! (?:mas )?la atencion)|aviso (?:luego|despues|mas tarde|manana|cuando|en ))|\b(?:nos comunicaremos|nos pondremos en contacto|se comunicar(?:a|an)|se pondran? en contacto|van a (?:llamar|escribir|contactar)(?:te|le))\b/;
 function vxSinOraciones(t, sale) {
-  const r = t.split('\n').map((l) => l.split(/(?<=[.!?…])\s+/).filter((o) => !sale(o)).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  const r = t.split('\n').map((l) => l.split(/(?<=[.!?…])(?<!\b[Aa]v\.)\s+/).filter((o) => !sale(o)).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   return /[\p{L}\p{N}]/u.test(r) ? r : '';
 }
 function vxSinFugas(texto) {
@@ -413,4 +451,27 @@ function vxContextoSinCarrito(f, vendibles) {
 function vxPromptDelMercado(texto, mercado) {
   const mio = mercado === 'AR' ? 'AR' : 'BO';
   return String(texto).split('\n').filter((l) => { const m = /^\s*\[\[(AR|BO)\]\]/.exec(l); return m === null || m[1] === mio; }).map((l) => l.replace(/\[\[(?:AR|BO)\]\] ?/, '')).join('\n');
+}
+// La ficha del turno con lo que el cliente dijo ANTES de tener pedido (`etDatosDichos`): sin piezas en el carrito se anota en la entrega, y al armar el pedido se pide solo lo que falta (el resumen lo muestra para corregir).
+function vxConDatosDichos(c) {
+  const f = c.ficha;
+  if (f.carrito.length > 0 || !c.plan || c.plan.porCodigo === true) return f;
+  const dichos = etDatosDichos(c.plan.textoCliente, { modo: (x) => vxFraseDeModo(x, true), nombre: (x) => { const v = vxNombreValido(x, x, 1, c.vendibles, true); return v === '' ? '' : utCapitalizarNombre(v); },
+    documento: (t) => { const r = vxCiDelTextoDet(t, false, c.mercado); return r.rotulado ? r.valor : ''; }, celular: (t) => { const r = celExtraer(t, c.mercado); return r.rotulado ? r.valor : ''; } });
+  return Object.assign({}, f, { entrega: vxMezclarEntrega(f.entrega, dichos, c.modos) });
+}
+// EL MODELO NO CONTESTÓ (23/12/2026: «Hola» → «Tuve un inconveniente…»). Un mensaje que es SOLO un saludo, sin pedido en curso, no necesita al modelo: sale la bienvenida por código (el saludo del comercio, la pregunta fija y
+// «Ver catálogo», que pone «Armar mensajes»), sin pase ni aviso. Todo lo demás pasa con recepción como siempre.
+const VX_RE_SOLO_SALUDO = /^(?:(?:hola|ola|holi|holis|hey|buenas|buenos|buen|dia|dias|tardes|noches|que tal|saludos) ?)+$/;
+function vxSinRespuestaDelModelo(c) {
+  const f = c.ficha;
+  if (!VX_RE_SOLO_SALUDO.test(vcNorm(c.plan.textoCliente)) || f.carrito.length > 0 || f.qrCarrito.length > 0 || f.aliasEstado === 'pedido' || f.aliasEstado === 'abierto') return vxDerivar(c, 'modelo_caido');
+  return { aviso: null, tipo: 'modelo', texto: vxIcx.preguntaFija(c), lineas: [], nota: '', entrega: vxEntregaDeFicha(f.entrega), cierre: false, cambio: false, cancelarCobro: false, aparte: false, resumen: '', pide: [], sinModelo: true };
+}
+// El código de la falla del modelo para el aviso interno: lista cerrada. Nunca su mensaje, ni el texto del cliente, ni nada de la petición.
+// `leida`: la respuesta ya leída (con `error` si la llamada falló); `cruda`: la de la API, solo para su `stop_reason`.
+function vxCausaDelModelo(leida, cruda) {
+  if (!leida || typeof leida !== 'object' || leida.error !== undefined) return 'http';
+  const s = cruda && typeof cruda === 'object' ? cruda.stop_reason : '';
+  return s === 'max_tokens' || s === 'refusal' ? s : 'vacio';
 }

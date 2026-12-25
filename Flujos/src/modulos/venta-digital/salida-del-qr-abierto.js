@@ -25,9 +25,9 @@ function sqSalida(texto, n, nombresDelPedido) {
   if (qaPagoYAnula(t)) return '';   // dinero de por medio: lo ve una persona
   if (SQ_RE_NO_ANULES.test(t)) return '';
   const duda = SQ_RE_DUDA_ANULAR.test(t);
-  if (!duda && qaAnulaConQr(t, nombres)) return 'anular';
+  if (!duda && qaAnulaConQr(t, nombres, texto)) return 'anular';
   if (qaHablaDelPago(t)) return '';   // el recordatorio del QR ya es la respuesta a una pregunta del pago o del comprobante
-  if (!duda && qaPideVaciar(t, nombres, true) !== '') return '';   // quitar UNA pieza de varias sigue su camino de siempre
+  if (!duda && qaPideVaciar(t, nombres, true, texto) !== '') return '';   // quitar UNA pieza de varias sigue su camino de siempre
   const pregunta = duda || String(texto === undefined || texto === null ? '' : texto).indexOf('?') >= 0 || SQ_RE_INTERROGATIVO.test(t);
   return pregunta && (duda || !SQ_RE_ORDEN.test(t)) ? 'pregunta' : '';
 }

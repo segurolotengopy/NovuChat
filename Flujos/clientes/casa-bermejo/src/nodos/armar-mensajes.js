@@ -1,5 +1,4 @@
-// ARMAR MENSAJES: lo que sale al cliente, armado por CÓDIGO. UN mensaje por turno (el QR agrega su resumen y su imagen cuando se emite), o ninguno.
-//
+// ARMAR MENSAJES: lo que sale al cliente, armado por CÓDIGO. UN mensaje por turno (el QR agrega su resumen y su imagen cuando se emite), o ninguno. 
 // La decisión es de `vxResolver` (la misma que tomó «Armar avisos»); aquí se arman los mensajes y se escribe la ficha. Según el plan:
 //   puerta «suspendido»     el texto neutro del comercio (sin revelar el motivo);   «uso_extendido»  el aviso fijo con el botón para escribirle a recepción (y «Armar avisos» avisó);
 //   «bloqueado»             pausa por Tomar: NO SALE NADA (cero envío, cero modelo, cero descarga);
@@ -195,7 +194,7 @@ if (puerta.ruta === 'suspendido') {
 if (puerta.ruta === 'sigue') {
   if (tipoDePlan === 'cortes') {
     msgs = medioConPaso(conSaludo(vdTextoFijo('cortes')));
-  } else if (tipoDePlan === 'despedida' || tipoDePlan === 'texto_codigo') { msgs = [texto(atTexto(c.plan, { frase: fgT, monto: montoCat, total: vcTotalCentavos(vcLineas(fichaAntes.carrito, c.vendibles, vxTopesDelCarrito()).lineas), nombres: pedConNombres(fichaAntes.carrito, c.vendibles).map((l) => l.nombre) }))]; } else if (tipoDePlan === 'baja') {
+  } else if (tipoDePlan === 'despedida' || tipoDePlan === 'texto_codigo') { msgs = [c.plan.texto_codigo === 'dudaCancelar' ? cmMensaje('cliente', cmBotones(vxSeguro(vdTextoFijo(c.plan.ar === true ? 'd.dudaCancelarAr' : 'd.dudaCancelar'), usted), [{ id: 'anular:si:' + cfHuella(fichaAntes.carrito, vxEntregaDeFicha(fichaAntes.entrega), fichaAntes.pedidos), title: vdTextoFijo('d.anularSi') }, { id: 'anular:no', title: vdTextoFijo('d.anularNo') }]), vdTextoFijo('d.dudaCancelar'), vdTextoFijo('d.dudaCancelar'), { tipoReporte: 'interactive', conBoton: true }) : texto(atTexto(c.plan, { frase: fgT, monto: montoCat, total: vcTotalCentavos(vcLineas(fichaAntes.carrito, c.vendibles, vxTopesDelCarrito()).lineas), nombres: pedConNombres(fichaAntes.carrito, c.vendibles).map((l) => l.nombre) }))]; } else if (tipoDePlan === 'baja') {
     // La confirmación de la baja: UN texto fijo (sin saludo, sin botón, sin aviso); el `no_contactar` ya viajó con el entrante (si fue una nota de voz, `t.texto` iba vacío: el evento viaja en el reporte de ESTE mensaje saliente). La ficha y el carrito no se tocan.
     msgs = [texto(bjTextoBaja(c.base && c.base.tratamiento === 'usted' ? vdTextoFijo('bajaUsted') : undefined), d.porVoz === true ? { evento: 'no_contactar' } : undefined)];
   // UBICACIÓN Y HORARIO DE LA TIENDA (25/11/2026): la dirección en texto, el enlace de Maps como botón «Ver ubicación» y el horario: UN mensaje, todo del dato del comercio (nada inventado). Un `cmEnlace` solo deja pasar https.
@@ -297,8 +296,8 @@ if (puerta.ruta === 'sigue') {
       const cuerpoCf = vxSeguro(cfCuerpo(crudoCf, usted), usted);
       // El documento (CI) viaja en el mensaje al cliente, pero el texto que se REPORTA a la conversación del comercio lo lleva enmascarado.
       const docEntrega = vxEntregaDeFicha(d.entrega).documento;
-      const reportado = vxEnmascararDocumento(cuerpoCf, docEntrega);
-      msgs = [cmMensaje('cliente', cmBotones(cuerpoCf, [cfBoton(d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '', precioCentavos: l.precioCentavos })), vxEntregaDeFicha(d.entrega), fichaAntes.pedidos), { id: EP_ID_CORREGIR, title: vdDato('entregaPorPasos').titulos.corregir }]), reportado, cuerpoCf, { tipoReporte: 'interactive', conBoton: true })];
+      const corto = d.pendiente !== true ? '' : vxSeguro(slCortarEnOracion([uAntes, d.texto].filter(Boolean).join('\n\n'), 850) + '\n\n' + vdTextoFijo('d.pendiente').replace('{PIEZAS}', () => pedConNombres(d.lineas, c.vendibles).map((l) => l.cantidad + ' × ' + l.nombre).join(', ').slice(0, 150)).replace('{TOTAL}', () => montoCat(vcTotalCentavos(d.lineas))), usted); const reportado = corto || vxEnmascararDocumento(cuerpoCf, docEntrega);
+      msgs = [cmMensaje('cliente', cmBotones(corto || cuerpoCf, [cfBoton(d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '', precioCentavos: l.precioCentavos })), vxEntregaDeFicha(d.entrega), fichaAntes.pedidos), { id: EP_ID_CORREGIR, title: vdDato('entregaPorPasos').titulos.corregir }]), reportado, corto || cuerpoCf, { tipoReporte: 'interactive', conBoton: true })];   // Turno que no cambia el pedido ni la entrega (prueba real del 24/12/2026): la respuesta del modelo y una línea del pendiente, con sus botones.
     } else if (d.botonesEntrega === true && vxBotonesDeEntrega(c.modos).length > 0) {
       // Lo único que falta es el modo de entrega: el MISMO mensaje lleva «Recojo en tienda» y «Envío» (0 mensajes más); tocar uno lo anota sin modelo. Si el texto no pregunta por la entrega, la pregunta la agrega el código.
       const pregunta = /\b(recib|entrega|retir|recoj|envi)/.test(vcNorm(d.texto)) ? '' : fg('preguntaEntrega');
@@ -506,6 +505,7 @@ if (puerta.ruta === 'sigue') {
     if (salio === true && d.aviso && d.aviso.tipo === 'consulta') { const campo = d.aviso.clave === 'sin_avance' ? 'avisoSinAvanceMs' : 'avisoConsultaMs'; nuevos[campo] = ahora; ev[campo] = fichaAntes[campo]; }
     // Un pedido cambiado cuyo cobro no se pudo cerrar: el pedido nuevo se conserva (el QR viejo sigue abierto y el cliente ya sabe que no pague con él).
     // Derivar por un `quiereHablar` del modelo NO borra lo que el cliente ya dio: se guardan las piezas y la entrega capturadas (3.ª revisión independiente, 24/11/2026).
+    if (d.entrega && fichaAntes.carrito.length === 0) nuevos.entrega = d.entrega;   // lo dicho antes del pedido no se pierde si el turno pasa con recepción
     if (d.guardaPedido === true && Array.isArray(d.lineas) && d.entrega) { nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle })); nuevos.nota = notaFicha(d); ev.nota = fichaAntes.nota; nuevos.entrega = d.entrega; ev.carrito = fichaAntes.carrito; ev.entrega = fichaAntes.entrega; }
     if (d.motivo === 'no_cancelo' && Array.isArray(d.lineas)) { nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle })); nuevos.nota = notaFicha(d); ev.nota = fichaAntes.nota; nuevos.entrega = d.entrega; ev.carrito = fichaAntes.carrito; ev.entrega = fichaAntes.entrega; }
     if (d.motivo === 'comprobante_sin_cotejo' && d.patch) { /* sin cotejo: el comprobante llegó; recepción lo ve */ }
