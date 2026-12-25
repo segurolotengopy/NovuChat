@@ -575,6 +575,58 @@ describe('cargar-timbre-n8n.sh: --activar es un paso aparte', () => {
   });
 });
 
+describe('cargar-timbre-n8n.sh: --activar sobre un flujo completo de la versión anterior (sin adjuntos por relé)', { timeout: 120_000 }, () => {
+  const NUEVOS = ['Subir al relé', 'Enviar adjunto por el relé'];
+  /** Carga el flujo completo y le quita los nodos dados (y, si se pide, la cabecera nueva de «Reclamar»). */
+  const vivoSin = (fuera: string[], sinCabecera: boolean) => {
+    expect(correr([...A(), ...APLICAR]).codigo).toBe(0);
+    const lista = flujos();
+    const f = lista[0];
+    f.nodes = f.nodes.filter((n) => !fuera.includes(n.name));
+    for (const n of fuera) delete (f.connections as Record<string, unknown>)[n];
+    if (sinCabecera) {
+      const h = f.nodes.find((n) => n.name === 'Reclamar')!.parameters.headerParameters as { parameters: { name: string }[] };
+      h.parameters = h.parameters.filter((c) => c.name !== 'X-NovuChat-Adjuntos-Rele');
+    }
+    writeFileSync(join(dir, 'wfs.json'), JSON.stringify(lista));
+    rmSync(join(dir, 'llamadas'), { force: true });
+  };
+
+  it('lo activa (0) y la relectura posterior también lo acepta', () => {
+    vivoSin(NUEVOS, true);
+    expect(correr([...A(), '--activar']).codigo).toBe(1);
+    expect(escrituras()).toEqual([]);
+    const r = correr([...A(), '--activar', ...APLICAR]);
+    expect(r.codigo, r.salida.slice(-600)).toBe(0);
+    expect(flujos()[0].active).toBe(true);
+    expect(correr([...A(), '--activar']).codigo).toBe(0); // ya activo: el sondeo en seco no encuentra nada
+  });
+
+  it('activo con borrador sin publicar: publica la última versión', () => {
+    vivoSin(NUEVOS, true);
+    const lista = flujos(); lista[0].active = true; lista[0].activeVersionId = 'vieja1';
+    writeFileSync(join(dir, 'wfs.json'), JSON.stringify(lista));
+    const r = correr([...A(), '--activar', ...APLICAR]);
+    expect(r.codigo, r.salida.slice(-600)).toBe(0);
+    expect(flujos()[0].activeVersionId).toBe(flujos()[0].versionId);
+  });
+
+  it.each([
+    ['falta solo «Subir al relé», sin la cabecera nueva', ['Subir al relé'], true, 'falta el nodo Subir al relé'],
+    ['falta solo «Enviar adjunto por el relé», sin la cabecera nueva', ['Enviar adjunto por el relé'], true, 'falta el nodo Enviar adjunto por el relé'],
+    ['la cabecera nueva sin ninguno de los dos nodos', ['Subir al relé', 'Enviar adjunto por el relé'], false, 'falta el nodo Subir al relé'],
+  ])('NIEGA: %s: 2, no activa', (_n, fuera, sinCabecera, texto) => {
+    vivoSin(fuera, sinCabecera);
+    for (const extra of [[], APLICAR]) {
+      const r = correr([...A(), '--activar', ...extra]);
+      expect(r.codigo, r.salida.slice(-600)).toBe(2);
+      expect(r.salida).toContain(texto);
+    }
+    expect(escrituras()).toEqual([]);
+    expect(flujos()[0].active).toBe(false);
+  });
+});
+
 describe('cargar-timbre-n8n.sh: --quitar revierte solo lo del timbre del alias', () => {
   it('el seco no escribe; --aplicar desactiva, borra flujo y credencial del timbre; las demás quedan', () => {
     expect(correr([...A(), ...APLICAR]).codigo).toBe(0);

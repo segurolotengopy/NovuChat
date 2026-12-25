@@ -261,6 +261,11 @@ corre antes en seco y lleva el «sí» de Andres. `personaPuedeEscribir` tiene q
 
 **Apagar nunca exige verificación** (`--valor false`).
 
+**Reactivar una ruta por relé:** el encendido solo mira las rutas activas. Antes de volver a
+`activo` una ruta por relé de un comercio con la bandera encendida, se corre el verificador
+con `--medios` para su alias; si el flujo vivo es anterior, sus adjuntos se retienen y
+caducan a los 2 minutos (observación de la revisión de seguridad del PR 1450).
+
 **Reversión, en este orden:** (1) la bandera a `false` (o `--revertir` con su respaldo), que corta
 los adjuntos nuevos; (2) el flujo, con `--recargar --solo-rele` desde la versión anterior del
 repositorio (no probado); (3) volver a la etiqueta anterior del servidor.

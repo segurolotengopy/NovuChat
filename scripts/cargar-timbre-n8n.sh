@@ -735,8 +735,13 @@ def revisar_cruce_rele_envio(wfs, indice, n, propio):
     return sorted(set(errores))
 
 
-def revisar_roles(nodos, alias):
-    """El nodo que manda a Meta o al relé nunca lleva la credencial de ingesta."""
+NODOS_DEL_ADJUNTO_POR_RELE = ("Subir al relé", "Enviar adjunto por el relé")
+
+
+def revisar_roles(nodos, alias, activando=False):
+    """El nodo que manda a Meta o al relé nunca lleva la credencial de ingesta.
+    `activando` (solo --activar): un flujo COMPLETO de la versión anterior, sin ninguno de los dos nodos del adjunto por
+    relé y cuyo «Reclamar» no pide esos adjuntos, sigue siendo activable. Nunca con --solo-rele."""
     n = nombres(alias)
     errores = []
     esperado = {  # nodo -> (tipo de credencial, nombre exacto)
@@ -768,6 +773,11 @@ def revisar_roles(nodos, alias):
             errores.append("releBaseUrl falta o es el inerte: una línea solo relé necesita el relé real")
     elif len({n["ingesta"], n["rele"], n["graph"]}) != 3:
         errores.append("ingesta, relé y envío tienen que ser tres credenciales distintas")
+    pide_adjuntos_por_rele = any("x-novuchat-adjuntos-rele" in json.dumps(x.get("parameters") or {}).lower()
+                                 for x in nodos if x.get("name") == "Reclamar")
+    if activando and not solo_rele() and not pide_adjuntos_por_rele and not any(k in por_nombre for k in NODOS_DEL_ADJUNTO_POR_RELE):
+        for k in NODOS_DEL_ADJUNTO_POR_RELE:
+            del esperado[k]
     for nom, (tipo, cred) in esperado.items():
         x = por_nombre.get(nom)
         if x is None:
@@ -1235,8 +1245,9 @@ def cmd_publicada(wf_f):
     print("si" if r else "no")
 
 
-def cmd_verificar(wf_f, path_f, alias, activo_esperado, creds_f="-"):
-    """Relectura (o previa a activar): sin marcadores, ids vivos, roles, path y webhookId correctos."""
+def cmd_verificar(wf_f, path_f, alias, activo_esperado, creds_f="-", modo=""):
+    """Relectura (o previa a activar): sin marcadores, ids vivos, roles, path y webhookId correctos.
+    `modo` = «activar» solo desde --activar (la previa y su relectura): ver `revisar_roles`."""
     wf = cargar(wf_f)
     n = nombres(alias)
     path = open(path_f, encoding="utf-8").read() if path_f != "-" else None
@@ -1260,7 +1271,7 @@ def cmd_verificar(wf_f, path_f, alias, activo_esperado, creds_f="-"):
                 errores.append("el path del Timbre vivo no es el de la entrega")
             if nodo.get("webhookId") != webhook_id(alias):
                 errores.append("el webhookId del Timbre no es el estable del alias")
-    errores += revisar_roles(wf.get("nodes", []), alias)
+    errores += revisar_roles(wf.get("nodes", []), alias, activando=(modo == "activar"))
     if activo_esperado in ("true", "false", "true-borrador") and bool(wf.get("active")) != (activo_esperado != "false"):
         errores.append("el estado activo vivo no es el esperado (%s)" % activo_esperado)
     if activo_esperado == "true":
@@ -1848,7 +1859,7 @@ if [[ "$MODO" == activar ]]; then
   [[ -n "$TIMBRE_ID" ]] || { falla "la credencial del timbre no existe: cargue primero"; exit 2; }
   api GET "/workflows/${WF_ID}"; exigir 200 "no pude leer el flujo" || exit 3
   cp "$WORK/rta.json" "$WORK/vivo.json"
-  if ! SAL="$(py verificar "$WORK/vivo.json" - "$ALIAS" any "$WORK/credenciales.json")"; then falla "el flujo vivo no está completo; no se activa:"; echo "$SAL" >&2; exit 2; fi
+  if ! SAL="$(py verificar "$WORK/vivo.json" - "$ALIAS" any "$WORK/credenciales.json" activar)"; then falla "el flujo vivo no está completo; no se activa:"; echo "$SAL" >&2; exit 2; fi
   if (( CRED_DADAS > 0 )); then
     # La atadura al número del alias se vuelve a comprobar con el estado vivo de AHORA (entre cargar y activar pudo aparecer
     # un flujo ajeno que cite la credencial). Solo hace falta el phoneNumberId de la tabla (la URL del relé no se usa).
@@ -1868,7 +1879,7 @@ if [[ "$MODO" == activar ]]; then
   api POST "/workflows/${WF_ID}/activate"; exigir '200|201' "no pude activar" || exit 3
   api GET "/workflows/${WF_ID}"; exigir 200 "no pude releer" || exit 3
   cp "$WORK/rta.json" "$WORK/vivo.json"
-  py verificar "$WORK/vivo.json" - "$ALIAS" true "$WORK/credenciales.json" >/dev/null || { falla "al releer, el flujo NO quedó activo con su última versión publicada"; exit 3; }
+  py verificar "$WORK/vivo.json" - "$ALIAS" true "$WORK/credenciales.json" activar >/dev/null || { falla "al releer, el flujo NO quedó activo con su última versión publicada"; exit 3; }
   ok "activo y publicado (versionId = activeVersionId), comprobado por relectura"
   nota "respaldo previo (sin la ruta ni la clave del timbre; modo 600): ${WORK}/respaldo-vivo.json"
   exit 0
