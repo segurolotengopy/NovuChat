@@ -2894,7 +2894,8 @@ describe('cargar-timbre-n8n.sh: --solo-rele (línea que solo envía por el relé
   const SOLO = [...PAR, '--solo-rele'];
   const COMPLETO = ['--cred-ingesta', NOM.ingesta, '--cred-envio', NOM.envio, '--cred-rele', NOM.inerte, '--rele-inerte', '--canal-graph'];
   const AR = () => ['--alias', REAL, '--env', envFile];
-  const QUITADOS = ['Enviar por Graph', 'Leer adjunto', 'Preparar subida', '¿Se sube?', 'Subir a Meta', 'Preparar envío del adjunto', '¿Se envía el adjunto?', 'Enviar adjunto por Graph'];
+  const QUITADOS = ['Enviar por Graph', 'Subir a Meta', 'Enviar adjunto por Graph'];
+  const NODOS_DEL_RELE = ['Enviar por el relé', 'Subir al relé', 'Enviar adjunto por el relé'];
   type Vivo = { id: string; name: string; active: boolean; nodes: Nodo[]; connections: Record<string, unknown>; settings: unknown };
 
   const setNumero = (phone: string): Nodo => ({
@@ -2954,7 +2955,7 @@ describe('cargar-timbre-n8n.sh: --solo-rele (línea que solo envía por el relé
     filas(RELE);
   });
 
-  it('carga la variante: sin los 8 nodos, sin Graph ni whatsAppApi, sin cabecera de adjuntos y con la de plantillas', () => {
+  it('carga la variante: sin los 3 nodos de Graph ni whatsAppApi, con la cadena del adjunto por el relé y las tres cabeceras', () => {
     const r = correr([...AR(), ...SOLO, ...APLICAR]);
     expect(r.codigo, r.salida.slice(-800)).toBe(0);
     expect(r.salida).toContain('credencial de relé vinculada al alias: sí');
@@ -2962,31 +2963,37 @@ describe('cargar-timbre-n8n.sh: --solo-rele (línea que solo envía por el relé
     const f = propio() as unknown as Vivo;
     expect(f.active).toBe(false);
     const json = JSON.parse(leerTxt(FLUJO_REAL)) as { nodes: Nodo[] };
-    expect(f.nodes.map((n) => n.name)).toEqual([...json.nodes.map((n) => n.name).filter((n) => !QUITADOS.includes(n)), 'Canal no disponible']);
+    expect(f.nodes.map((n) => n.name)).toEqual([...json.nodes.map((n) => n.name).filter((n) => !QUITADOS.includes(n)), 'Canal no disponible', 'Subida no disponible']);
     const texto = JSON.stringify(f);
     expect(texto).not.toContain('graph.facebook.com');
     expect(texto).not.toContain('whatsAppApi');
     expect(texto).not.toContain('REEMPLAZAR_');
     const cab = (nodo('Reclamar').parameters.headerParameters as { parameters: { name: string }[] }).parameters.map((c) => c.name);
-    expect(cab).toEqual(['X-NovuChat-Numero', 'x-novuchat-plantillas']);
-    expect(nodo('Juntar salidas').parameters).toEqual({ numberInputs: 3 });
-    const cnd = nodo('Canal no disponible') as unknown as Record<string, unknown>;
-    expect(cnd).toMatchObject({ type: 'n8n-nodes-base.set', typeVersion: 3.4, position: [1140, 400] });
-    expect((nodo('Canal no disponible').parameters.assignments as { assignments: unknown[] }).assignments).toEqual([
-      expect.objectContaining({ name: 'adjuntoSinEnvio', type: 'string', value: 'NV-CANAL' }),
-    ]);
+    expect(cab).toEqual(['X-NovuChat-Numero', 'X-NovuChat-Adjuntos', 'X-NovuChat-Adjuntos-Rele', 'x-novuchat-plantillas']);
+    expect(nodo('Juntar salidas').parameters).toEqual({ numberInputs: 7 });
+    for (const [set, posicion] of [['Canal no disponible', [1140, 400]], ['Subida no disponible', [1800, 640]]] as [string, number[]][]) {
+      expect(nodo(set) as unknown as Record<string, unknown>).toMatchObject({ type: 'n8n-nodes-base.set', typeVersion: 3.4, position: posicion });
+      expect((nodo(set).parameters.assignments as { assignments: unknown[] }).assignments).toEqual([
+        expect.objectContaining({ name: 'adjuntoSinEnvio', type: 'string', value: 'NV-CANAL' }),
+      ]);
+    }
     const a = (node: string, index = 0) => ({ node, type: 'main', index });
     const c = f.connections as Record<string, { main: unknown[][] }>;
-    expect(c['Por canal']!.main).toEqual([[a('Enviar por el relé')], [a('Canal no disponible')], [a('Canal no disponible')], [a('Juntar salidas', 2)]]);
+    expect(c['Por canal']!.main).toEqual([[a('Enviar por el relé')], [a('Canal no disponible')], [a('Leer adjunto')], [a('Juntar salidas', 2)]]);
+    expect(c['¿Se sube?']!.main).toEqual([[a('Subida no disponible')], [a('Subir al relé')], [a('Juntar salidas', 4)]]);
+    expect(c['¿Se envía el adjunto?']!.main).toEqual([[], [a('Enviar adjunto por el relé')], [a('Juntar salidas', 5)]]);
     expect(c['Enviar por el relé']!.main).toEqual([[a('Juntar salidas', 0)]]);
     expect(c['Canal no disponible']!.main).toEqual([[a('Juntar salidas', 1)]]);
+    expect(c['Subida no disponible']!.main).toEqual([[a('Juntar salidas', 3)]]);
+    expect(c['Enviar adjunto por el relé']!.main).toEqual([[a('Juntar salidas', 6)]]);
     for (const q of QUITADOS) expect(texto).not.toContain(`"${q}"`);
-    // Una entrada de «Juntar salidas» por fuente, y la nota de «Reclamar» ya no promete la cabecera que no se envía.
+    // Una entrada de «Juntar salidas» por fuente, y la nota de «Reclamar» promete lo que se envía.
     const entradas = Object.values(c).flatMap((x) => x.main.flat() as { node: string; index: number }[]).filter((x) => x.node === 'Juntar salidas');
-    expect(entradas.map((x) => x.index).sort()).toEqual([0, 1, 2]);
-    expect(texto).not.toContain('X-NovuChat-Adjuntos');
+    expect(entradas.map((x) => x.index).sort()).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(texto).toContain('X-NovuChat-Adjuntos-Rele: 1');
     expect(texto).toContain('x-novuchat-plantillas: 1');
-    expect(nodo('Enviar por el relé').credentials?.httpHeaderAuth).toEqual({ id: 'qr', name: NOM.rele });
+    for (const n of NODOS_DEL_RELE) expect(nodo(n).credentials?.httpHeaderAuth, n).toEqual({ id: 'qr', name: NOM.rele });
+    expect(nodo('Leer adjunto').credentials?.httpHeaderAuth).toEqual({ id: 'qi', name: NOM.ingesta });
     expect(texto).toContain(RELE);
   });
 
@@ -3252,6 +3259,7 @@ describe('cargar-timbre-n8n.sh: --solo-rele (línea que solo envía por el relé
     const nombres = flujos()[0].nodes.map((n) => n.name);
     for (const q of QUITADOS) expect(nombres).toContain(q);
     expect(nombres).not.toContain('Canal no disponible');
+    expect(nombres).not.toContain('Subida no disponible');
   });
 
   it('sin regresión: sin --solo-rele el cuerpo conserva todos los nodos, parámetros y conexiones del JSON', () => {
@@ -3261,7 +3269,7 @@ describe('cargar-timbre-n8n.sh: --solo-rele (línea que solo envía por el relé
     const f = flujos()[0];
     expect(f.nodes.map((n) => n.name)).toEqual(json.nodes.map((n) => n.name));
     expect(f.connections).toEqual(json.connections);
-    for (const n of ['Reclamar', 'Por canal', 'Juntar salidas', 'Enviar por el relé', 'Enviar por Graph']) {
+    for (const n of ['Reclamar', 'Por canal', 'Juntar salidas', '¿Se sube?', '¿Se envía el adjunto?', 'Enviar por Graph', ...NODOS_DEL_RELE]) {
       expect(f.nodes.find((x) => x.name === n)!.parameters, n).toEqual(json.nodes.find((x) => x.name === n)!.parameters);
     }
   });
@@ -3277,6 +3285,18 @@ describe('cargar-timbre-n8n.sh: --solo-rele (línea que solo envía por el relé
     ['«Reclamar» sin la cabecera de adjuntos', (f: Plantilla) => { (f.nodes.find((n) => n.name === 'Reclamar')!.parameters.headerParameters as { parameters: unknown[] }).parameters.splice(1, 1); }],
     ['el relé con otra ruta', (f: Plantilla) => { const p = f.nodes.find((n) => n.name === 'Enviar por el relé')!.parameters; p.url = `${String(p.url)}/otra`; }],
     ['otro nodo que va a Graph', (f: Plantilla) => { f.nodes.find((n) => n.name === 'Confirmar')!.parameters.url = 'https://graph.facebook.com/v26.0/1/messages'; }],
+    ['falta «Subir al relé»', (f: Plantilla) => { f.nodes = f.nodes.filter((n) => n.name !== 'Subir al relé'); }],
+    ['falta «Enviar adjunto por el relé»', (f: Plantilla) => { f.nodes = f.nodes.filter((n) => n.name !== 'Enviar adjunto por el relé'); }],
+    ['«Subir al relé» con otra ruta', (f: Plantilla) => { const p = f.nodes.find((n) => n.name === 'Subir al relé')!.parameters; p.url = `${String(p.url)}/otra`; }],
+    ['«Subir al relé» a la ruta de mensajes', (f: Plantilla) => { const p = f.nodes.find((n) => n.name === 'Subir al relé')!.parameters; p.url = String(p.url).replace('/medios/', '/mensajes/'); }],
+    ['«Enviar adjunto por el relé» a otro host', (f: Plantilla) => { f.nodes.find((n) => n.name === 'Enviar adjunto por el relé')!.parameters.url = 'https://otro.ejemplo.test/v1/envio/mensajes/1'; }],
+    ['las reglas de «¿Se sube?» invertidas', (f: Plantilla) => { (f.nodes.find((n) => n.name === '¿Se sube?')!.parameters.rules as { values: unknown[] }).values.reverse(); }],
+    ['las salidas de «¿Se envía el adjunto?» cambiadas', (f: Plantilla) => { f.connections['¿Se envía el adjunto?']!.main.reverse(); }],
+    ['«Reclamar» sin la cabecera nueva', (f: Plantilla) => { const h = f.nodes.find((n) => n.name === 'Reclamar')!.parameters.headerParameters as { parameters: { name: string }[] }; h.parameters = h.parameters.filter((c) => c.name !== 'X-NovuChat-Adjuntos-Rele'); }],
+    ['«Juntar salidas» con 6 entradas', (f: Plantilla) => { f.nodes.find((n) => n.name === 'Juntar salidas')!.parameters.numberInputs = 6; }],
+    ['ya trae «Subida no disponible»', (f: Plantilla) => { f.nodes.push({ name: 'Subida no disponible', type: 'n8n-nodes-base.set', parameters: {} }); }],
+    ['«Subir al relé» con la credencial de ingesta', (f: Plantilla) => { f.nodes.find((n) => n.name === 'Subir al relé')!.credentials = { httpHeaderAuth: { id: '', name: 'NovuChat ingesta (REEMPLAZAR_ALIAS)' } }; }],
+    ['«Enviar adjunto por el relé» con la credencial de Graph', (f: Plantilla) => { f.nodes.find((n) => n.name === 'Enviar adjunto por el relé')!.credentials = { whatsAppApi: { id: '', name: 'WhatsApp REEMPLAZAR_ALIAS (envío)' } }; }],
   ])('plantilla alterada (%s): aborta con 2 sin escribir', (_n, cambio) => {
     const f = JSON.parse(leerTxt(FLUJO_REAL)) as Plantilla;
     cambio(f);
@@ -3285,6 +3305,74 @@ describe('cargar-timbre-n8n.sh: --solo-rele (línea que solo envía por el relé
     const r = correr([...AR(), ...SOLO, '--flujo', ruta]);
     expect(r.codigo, r.salida.slice(-600)).toBe(2);
     expect(r.salida).toContain('el plan se aborta');
+    expect(escrituras()).toEqual([]);
+  });
+
+  describe('adjuntos por el relé: recarga, activación y credenciales del vivo', () => {
+    /** El flujo vivo como lo dejaba la variante ANTERIOR (13 nodos, sin adjuntos), a partir del recién cargado. */
+    const comoVarianteAnterior = () => {
+      const lista = flujos() as unknown as Vivo[];
+      const f = lista.find((x) => x.name === propio().name)!;
+      const fuera = ['Leer adjunto', 'Preparar subida', '¿Se sube?', 'Preparar envío del adjunto', '¿Se envía el adjunto?', 'Subir al relé', 'Enviar adjunto por el relé', 'Subida no disponible'];
+      f.nodes = f.nodes.filter((n) => !fuera.includes(n.name));
+      for (const n of fuera) delete f.connections[n];
+      const a = (node: string, index = 0) => ({ node, type: 'main', index });
+      f.connections['Por canal'] = { main: [[a('Enviar por el relé')], [a('Canal no disponible')], [a('Canal no disponible')], [a('Juntar salidas', 2)]] };
+      f.nodes.find((n) => n.name === 'Juntar salidas')!.parameters.numberInputs = 3;
+      const h = f.nodes.find((n) => n.name === 'Reclamar')!.parameters.headerParameters as { parameters: { name: string }[] };
+      h.parameters = h.parameters.filter((c) => !c.name.startsWith('X-NovuChat-Adjuntos'));
+      writeFileSync(join(dir, 'wfs.json'), JSON.stringify(lista));
+    };
+
+    it('recarga desde un vivo de la variante anterior (13 nodos) con --credenciales-del-vivo', () => {
+      cargar(); comoVarianteAnterior();
+      expect(propio().nodes).toHaveLength(13);
+      const r = correr([...AR(), '--recargar', '--credenciales-del-vivo', '--solo-rele', ...APLICAR]);
+      expect(r.codigo, r.salida.slice(-600)).toBe(0);
+      expect(escrituras()).toEqual([`PUT /workflows/${propio().id}`]);
+      for (const n of NODOS_DEL_RELE) expect(nodo(n).credentials?.httpHeaderAuth, n).toEqual({ id: 'qr', name: NOM.rele });
+      expect(nodo('Leer adjunto').credentials?.httpHeaderAuth).toEqual({ id: 'qi', name: NOM.ingesta });
+    });
+
+    it('--activar --solo-rele sobre un vivo de la variante anterior: 2, hay que recargar primero', () => {
+      cargar(); comoVarianteAnterior();
+      const r = correr([...AR(), '--activar', ...SOLO, ...APLICAR]);
+      expect(r.codigo).toBe(2);
+      expect(r.salida).toContain('falta el nodo Subir al relé');
+      expect(propio().active).toBe(false);
+    });
+
+    it.each([
+      ['Subir al relé', 'de ingesta', { httpHeaderAuth: { id: 'qi', name: NOM.ingesta } }],
+      ['Enviar adjunto por el relé', 'de ingesta', { httpHeaderAuth: { id: 'qi', name: NOM.ingesta } }],
+      ['Subir al relé', 'de Graph', { whatsAppApi: { id: 'qg', name: NOM.envio } }],
+      ['Enviar adjunto por el relé', 'de Graph', { whatsAppApi: { id: 'qg', name: NOM.envio } }],
+    ])('NIEGA: «%s» vivo con la credencial %s y --credenciales-del-vivo: 2 sin escribir', (nombre, _q, credenciales) => {
+      cargar();
+      const lista = flujos() as unknown as Vivo[];
+      lista.find((x) => x.name === propio().name)!.nodes.find((n) => n.name === nombre)!.credentials = credenciales;
+      writeFileSync(join(dir, 'wfs.json'), JSON.stringify(lista));
+      rmSync(join(dir, 'llamadas'), { force: true });
+      expect(niegaSinEscribir([...AR(), '--recargar', '--credenciales-del-vivo', '--solo-rele'])).toContain('no se escribe nada');
+    });
+
+    it.each(['Subir al relé', 'Enviar adjunto por el relé'])('NIEGA (flujo completo): la credencial de envío citada por «%s» de otro flujo', (nombre) => {
+      const otro = () => [cita('Ingesta', 'qi', NOM.ingesta), cita('Enviar', 'qg', NOM.envio, 'whatsAppApi')];
+      vivos([asistente(otro()), asistente([cita(nombre, 'qg', NOM.envio, 'whatsAppApi')], PHONE, false, 'wx')]);
+      expect(niegaSinEscribir([...AR(), ...COMPLETO])).toContain('la cita un nodo del relé');
+    });
+  });
+
+  it.each(NODOS_DEL_RELE)('flujo completo (sin --solo-rele): «%s» con una URL que no es EXACTAMENTE la de la plantilla: 2 sin escribir', (nombre) => {
+    instancia(); entrega(); tabla();
+    const f = JSON.parse(leerTxt(FLUJO_REAL)) as Plantilla;
+    const ps = f.nodes.find((n) => n.name === nombre)!.parameters;
+    ps.url = `${String(ps.url)}/otra`;
+    const ruta = join(dir, 'alterada.json');
+    writeFileSync(ruta, JSON.stringify(f));
+    const r = correr([...A(), '--flujo', ruta]);
+    expect(r.codigo, r.salida.slice(-600)).toBe(2);
+    expect(r.salida).toContain(`${nombre} tiene una URL que no es EXACTAMENTE`);
     expect(escrituras()).toEqual([]);
   });
 
