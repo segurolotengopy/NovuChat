@@ -112,7 +112,10 @@ describe('transferido contra la ingesta', () => {
     expect(l).toHaveLength(1);
     expect(l[0]!['codigo']).toBe('consulta_precio');
     expect(JSON.stringify(l[0])).not.toContain('dato personal');
-    expect(JSON.stringify(l[0])).not.toContain(TEL);
+    // El teléfono va enmascarado; el número solo aparece dentro del `conversacionId`, como en las demás líneas.
+    const { conversacionId, ...resto } = l[0]!;
+    expect(conversacionId).toBe(`wa_${TEL}`);
+    expect(JSON.stringify(resto)).not.toContain(TEL);
   });
 
   it('idempotente en 24 h: el segundo pase no escribe ni suma línea; vencida la marca, vuelve a marcar', async () => {
@@ -175,6 +178,49 @@ describe('transferido contra la ingesta', () => {
     for (const malo of ['', 'abc', '5910094100000000', 7, null]) {
       expect((await llamar(A, { telefono: malo, evento: 'transferido', motivo: 'x' })).codigo).toBe(400);
     }
+  });
+
+  it('la marca y su línea se escriben juntas (misma transacción) y la línea lleva la conversación', async () => {
+    await entrante(A);
+    await transferido(A);
+    const marca = await refConv(A).get();
+    const l = (await db.collection(`tenants/${A.id}/bitacora`).where('tipo', '==', 'transferencia_humano').get()).docs;
+    expect(l).toHaveLength(1);
+    expect(l[0]!.get('conversacionId')).toBe(`wa_${TEL}`);
+    expect(l[0]!.createTime.isEqual(marca.updateTime!)).toBe(true);
+  });
+
+  it('un entrante con el evento no marca, no anota y no cuenta', async () => {
+    await entrante(A);
+    const antes = await conv(A);
+    for (const direccion of ['entrante', undefined, 'SALIENTE']) {
+      const r = await transferido(A, { direccion });
+      expect(r.cuerpo, String(direccion)).toEqual({ transferido: 'rechazada' });
+    }
+    expect((await conv(A))['necesitaHumano']).toBeUndefined();
+    expect((await conv(A))['mensajesTotal']).toBe(antes['mensajesTotal']);
+    expect(await mensajes(A)).toBe(1);
+    expect(await lineas(A)).toHaveLength(0);
+  });
+
+  it('con una persona en la conversación no marca ni anota; con su turno vencido sí', async () => {
+    await entrante(A);
+    const turno = (ms: number) => ({ turno: { responde: 'persona', tomadoPor: 'u-ana', tomadoEn: Timestamp.fromMillis(ms), actividadPersonaEn: Timestamp.fromMillis(ms) } });
+    await refConv(A).update(turno(Date.now()));
+    expect((await transferido(A)).cuerpo).toEqual({ transferido: 'no_aplicado' });
+    expect((await conv(A))['necesitaHumano']).toBeUndefined();
+    expect(await lineas(A)).toHaveLength(0);
+    await refConv(A).update(turno(Date.now() - 48 * 3_600_000));
+    expect((await transferido(A)).cuerpo).toEqual({ transferido: 'marcada' });
+  });
+
+  it('un motivo de 40 caracteres llega entero a la Bitácora (por el evento y por el pase)', async () => {
+    const motivo = `m${'a'.repeat(39)}`;
+    await entrante(A);
+    await transferido(A, { motivo });
+    await refConv(A).update({ necesitaHumanoEn: Timestamp.fromMillis(Date.now() - 25 * 3_600_000) });
+    await llamar(A, { telefono: TEL, direccion: 'saliente', tipo: 'text', texto: 'le paso con recepción', pase: { motivo } });
+    expect((await lineas(A)).map((l) => l['codigo'])).toEqual([motivo, motivo]);
   });
 
   it('un entrante común no puede traer la marca por el cuerpo', async () => {

@@ -928,18 +928,15 @@ export const ingesta = onRequest(
     }
     // EL PASE A RECEPCIÓN: tampoco es un mensaje. Mismo camino corto que la factura: sin conteo, sin ventana, sin
     // mensaje guardado. Respuesta 200 `{ transferido: 'marcada' | 'ya_marcada' | 'no_aplicado' | 'rechazada' }`.
-    // La línea de Bitácora lleva solo el teléfono enmascarado y el motivo (la Bitácora recorta `codigo` a 24).
+    // La línea de Bitácora de una marca la escribe la misma transacción. Solo vale en un saliente.
     if (mensaje.evento === 'transferido') {
-      const r = await aplicarTransferencia(db, refConversacion, mensaje.motivo, Date.now());
-      if (r.resultado === 'marcada') {
-        await registrar(tenantId, {
-          tipo: 'transferencia_humano', resultado: 'ok', canal: 'whatsapp',
-          telefono: mensaje.telefono, codigo: r.motivo,
-        });
-      } else if (r.resultado === 'rechazada') {
+      const r = mensaje.direccion === 'saliente'
+        ? await aplicarTransferencia(db, refConversacion, mensaje.motivo, Date.now(), inactividadMsDeFicha(ficha))
+        : { resultado: 'rechazada', motivo: 'no_saliente' } as const;
+      if (r.resultado === 'rechazada') {
         await registrar(tenantId, {
           tipo: 'entrada_descartada', resultado: 'rechazado', canal: 'sistema',
-          telefono: mensaje.telefono, codigo: 'transf_sin_conversacion',
+          telefono: mensaje.telefono, codigo: `transf_${r.motivo}`,
         });
       }
       respuesta.status(200).json({ transferido: r.resultado });
