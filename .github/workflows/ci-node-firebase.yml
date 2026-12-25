@@ -165,13 +165,14 @@ jobs:
     steps:
       # destino=dev construye y despliega github.ref, pero calidad y seguridad
       # analizan `tag`: con los dos, se verificaría una cosa y se desplegaría otra.
-      # Se rechaza en vez de construir el tag: los Environments staging y dev
-      # filtran por la rama del dispatch, y construir el tag eludiría ese filtro.
+      # Se rechaza en vez de construir el tag: el Environment `staging`, que usa
+      # construir-staging, solo admite `main`, y construir el tag eludiría ese
+      # filtro. El Environment `dev` no existe todavía y no filtra nada.
       # Produccion no cambia.
       - name: Rechazar un tag con destino=dev
         if: github.event_name == 'workflow_dispatch' && inputs.destino == 'dev' && inputs.tag != ''
         run: |
-          echo "::error::'tag' es solo para destino=produccion. Para dev, lance el workflow sobre la rama y sin tag."
+          echo "::error::'tag' es solo para destino=produccion. Para dev, lance el workflow sobre main y sin tag."
           exit 1
 
       - name: Checkout
