@@ -132,9 +132,8 @@ if (Array.isArray(campanasAd)) {
 }
 const campana = laCampana ? { id: planoAd(laCampana.id, 60), texto: planoAd(laCampana.texto, 300), por: campanaPor } : null;
 const esAudio = tipo === 'audio' && mediaId !== '';
-// LA FICHA DEL ANUNCIO se pide UNA vez por anuncio y conversación: solo si `source_type` es `ad`, el `source_id` CRUDO es de 8 a 20 dígitos (va a la URL del relé) y no es el que ya guarda la ficha.
-const idAd = ref && ref.source_type === 'ad' && typeof ref.source_id === 'string' && /^\d{8,20}$/.test(ref.source_id) && cfg.sesion && cfg.sesion.ok === true ? ref.source_id : '';
-const pedirFicha = idAd && (chFichaVigente(cfg.sesion.estado, Number(carga.ahoraMs) || Date.now()).fichaAnuncio || {}).id !== idAd ? idAd : '';
+const sesionOk = !!cfg.sesion && cfg.sesion.ok === true; // (la ficha del anuncio: una petición por anuncio y conversación, pieza común `faIdAPedir`; sin estado legible no se pide)
+const pedirFicha = faIdAPedir(ref, sesionOk, sesionOk ? (chFichaVigente(cfg.sesion.estado, Number(carga.ahoraMs) || Date.now()).fichaAnuncio || {}).id : '');
 const esVisual = (tipo === 'image' || tipo === 'document') && mediaId !== '';
 
 return [{ json: {

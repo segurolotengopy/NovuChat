@@ -43,7 +43,9 @@ describe('Casa Bermejo · compuerta «solo números de prueba» del texto libre 
   for (const [nombre, lista, base] of [['un número FUERA de la lista', BETO, undefined], ['la lista VACÍA', '', undefined], ['un número FUERA de la lista con `textoLibreParaTodos` en false', BETO, { textoLibreParaTodos: 'false' }]] as const) {
     it(`NEGADO, ${nombre}: los 441 casos del tercer ataque × 2 modos dan EXACTAMENTE la salida de main (oráculo)`, () => {
       const malos: string[] = [];
-      let declarados = 0;
+      let declarados = 0, sinDatoFijo = 0;
+      // Declarada (auditoría de la comercial, 23/12/2026, punto 4a): si el modelo ya contesta la pregunta de garantía, el dato fijo de confianza no se le pega delante (salían dos respuestas).
+      const CONFIANZA = (JSON.parse(readFileSync(join(__dirname, '../../../scripts/datos/casa-bermejo/config-base.json'), 'utf8')) as { textos: Record<string, string> }).textos['textoConfianza']!;
       for (const o of ORACULO) {
         // Declarada: con «¿Los aires son frío/calor?» main mostraba la categoría y el #1371 (pieza C-1 de coincidencias, E4, ya revisada) muestra las piezas que coinciden. No es texto libre del modelo.
         if (o.q === '¿Los aires son frío/calor?') continue;
@@ -55,9 +57,12 @@ describe('Casa Bermejo · compuerta «solo números de prueba» del texto libre 
           if (!r.boton || r.avisos !== 1 || /confirmar(?:a|á|&aacute;)/i.test(r.txt)) malos.push(`${o.modo} (declarada, sin pase real): ${o.dice.slice(0, 90)}`);
           continue;
         }
+        const conDato = r.txt.replace('\n\n', '\n\n' + CONFIANZA + '\n\n');
+        if (huella(r.txt) !== o.txt && huella(conDato) === o.txt && r.avisos === o.avisos && r.boton === o.boton) { sinDatoFijo++; continue; }
         if (huella(r.txt) !== o.txt || r.avisos !== o.avisos || r.boton !== o.boton) malos.push(`${o.modo}: ${o.dice.slice(0, 90)}`);
       }
       expect(malos).toEqual([]);
+      expect(sinDatoFijo).toBe(2);
       expect(declarados).toBe(54);   // Andres, botón 21/12/2026, D9 = A (tanda 5 de Walisuma)
       expect(ORACULO.filter((o) => o.modo === 'enCurso' && /se lo confirmar/i.test(o.dice)).every((o) => pdPromesaDiferida(tmLimpiar(o.dice)).hay)).toBe(true);
     }, 900000);

@@ -65,6 +65,8 @@ const SIN_CALCULAR: readonly { archivo: string; sitio: string; porque: string }[
     porque: 'nombres de Flujos/ leídos del disco; el prefijo Flujos se verifica' },
   { archivo: 'admin/scripts/plataforma/pase-a-produccion.mjs', sitio: "join(REPO, 'admin', 'scripts', 'datos', `negocio-${TENANT}.json`)",
     porque: 'el nombre depende del tenant; el prefijo admin/scripts/datos se verifica' },
+  { archivo: 'admin/scripts/plataforma/encender-conversacion.mjs', sitio: 'join(RAIZ, cfg.env)',
+    porque: 'el nombre del .env llega por --env (validado: .env o .env.<nombre>) y se une a la raíz calculada, la misma que usan sus procesos hijos' },
   { archivo: 'admin/scripts/probar-cierre.mjs', sitio: "new URL(ARCHIVO, new URL('../../', import.meta.url))",
     porque: "el .env sale de `leer('--env', '.env')` (opción con valor por defecto) y se une a la raíz calculada" },
   { archivo: 'admin/scripts/datos/sembrar-demos.mjs', sitio: 'new URL(nombre, RAIZ)',

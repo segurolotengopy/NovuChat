@@ -19,7 +19,7 @@ import { fichaInicial } from '../../scripts/plataforma/alta-comercio.mjs';
 // @ts-expect-error módulo .mjs sin tipos
 import { chequeoSecreto } from '../../scripts/plataforma/verificar-salida-persona.mjs';
 // @ts-expect-error módulo .mjs sin tipos
-import { analizarArgumentos, argumentosDelPaso, aliasDeRutas, comprobarCanal, esComercioNoTocado, repasarTodos, censurar, correrPasos, lineasDeTodos, pasosDelEncendido, validarOrden } from '../../scripts/plataforma/encender-conversacion.mjs';
+import { analizarArgumentos, argumentosDelPaso, aliasDeRutas, comprobarAsistente, comprobarCanal, esComercioNoTocado, repasarTodos, censurar, correrPasos, lineasDeTodos, pasosDelEncendido, validarOrden } from '../../scripts/plataforma/encender-conversacion.mjs';
 
 type Paso = { id: string; tipo: string; bandera?: string; escribe: boolean; enSeco: boolean; args?: string[]; revertir?: string | null; titulo: string; sondeo?: { args: string[] } };
 
@@ -348,7 +348,7 @@ describe('canal de salida y --todos con bases falsas', () => {
   it('--todos salta los comercios de COMERCIOS_NO_TOCADOS (por id y por nombre)', async () => {
     const no = (COMERCIOS_NO_TOCADOS as string[])[0] as string;
     const docs = [['a-ok', 'Uno'], [`${no}-x`, 'Otro'], ['c-ok', `Clínica ${no}`]].map(([id, nombre]) => ({ id, get: (k: string) => (k === 'nombre' ? nombre : k === 'estado' ? 'activo' : undefined), data: () => ({}) }));
-    const filas = await repasarTodos({ collection: () => ({ get: async () => ({ docs }) }) });
+    const filas = await repasarTodos({ collection: () => ({ get: async () => ({ docs }), where: () => ({ get: async () => ({ docs: [] }) }) }) });
     expect(filas.map((f: { tenant: string }) => f.tenant)).toEqual(['a-ok']);
   });
 });
@@ -511,5 +511,120 @@ describe('Retomar en el orquestador (personaPuedeRetomar)', () => {
     const r = await correrPasos(pasos(), { aplicar: true, deps });
     expect(r.codigo).toBe(0);
     expect(log.join('\n')).toMatch(/aplicar-persona-puede-retomar\.mjs --revertir/);
+  });
+});
+
+describe('línea que solo envía por el relé (--solo-rele)', () => {
+  const P = { ...PARAMS, credEnvio: undefined, credRele: 'Rele Z', soloRele: true };
+  const plan = (): Paso[] => pasosDelEncendido(P);
+  const baseDe = (filas: Array<Record<string, unknown>>) => ({
+    collection: () => ({ where: () => ({ get: async () => ({ docs: filas.map((f, i) => ({ id: `99000${i}`, get: (k: string) => f[k] })) }) }) }),
+  });
+
+  it('el plan no tiene relé inerte, ni --medios, ni --canal-graph, ni credencial de envío, ni la bandera de medios; la puerta va antes de cada bandera', () => {
+    const ps = plan();
+    expect(ps.map((p) => p.id)).toEqual(['alias', 'timbre-carga', 'timbre-activar', 'puerta', ...CAMPOS.filter((c) => c !== 'personaPuedeEnviarMedios')]);
+    const todo = JSON.stringify(ps.map((p) => p.args ?? []));
+    for (const x of ['--medios', '--rele-inerte', '--canal-graph', '--cred-envio', '--crear-rele-inerte']) expect(todo, x).not.toContain(x);
+    for (const id of ['timbre-carga', 'timbre-activar']) {
+      const p = ps[indice(ps, id)] as Paso;
+      expect(p.args).toEqual(expect.arrayContaining(['--cred-ingesta', '--cred-rele', 'Rele Z', '--solo-rele']));
+    }
+    expect(ps[indice(ps, 'timbre-carga')]?.sondeo?.args).toContain('--solo-rele');
+    for (const p of ps.filter((x) => x.tipo === 'bandera')) expect(indice(ps, p.id)).toBeGreaterThan(indice(ps, 'puerta'));
+    expect(validarOrden(ps, { soloRele: true })).toEqual([]);
+  });
+
+  it('NEGATIVAS de validarOrden: la bandera de medios con soloRele, y su ausencia sin él', async () => {
+    expect(validarOrden(pasos(), { soloRele: true }).join('|')).toMatch(/personaPuedeEnviarMedios.*debe ser 0/);
+    expect(validarOrden(plan()).join('|')).toMatch(/personaPuedeEnviarMedios.*debe ser 1/);
+    const corridos: string[] = [];
+    // El alias aparece en el mapa una vez que su paso corrió (se relee antes de cada bandera).
+    const deps = {
+      log: () => {}, ejecutar: async (p: Paso) => { corridos.push(p.id); return 0; },
+      sondear: async (p: Paso) => (p.id === 'alias' && corridos.includes('alias') ? { codigo: 3, salida: 'el alias pedido está presente' } : { codigo: 2, salida: '' }),
+    };
+    expect((await correrPasos(pasos(), { aplicar: true, deps, soloRele: true })).codigo).toBe(2);
+    expect(corridos).toEqual([]);
+    expect((await correrPasos(plan(), { aplicar: true, deps, soloRele: true })).codigo).toBe(0);
+    expect(corridos).not.toContain('personaPuedeEnviarMedios');
+    expect(corridos).not.toContain('rele-inerte');
+  });
+
+  it('comprobarCanal en los cuatro cruces y con rutas mixtas; devuelve los ids de ruta', async () => {
+    const r = { canalSalida: 'rele' };
+    const g = { canalSalida: 'graph' };
+    expect((await comprobarCanal(baseDe([r]), 'comercio-z', { soloRele: true })).ok).toBe(true);
+    expect((await comprobarCanal(baseDe([r]), 'comercio-z')).ok).toBe(false);
+    expect((await comprobarCanal(baseDe([g]), 'comercio-z')).ok).toBe(true);
+    expect((await comprobarCanal(baseDe([g]), 'comercio-z', { soloRele: true })).ok).toBe(false);
+    for (const filas of [[r, g], [r, {}]]) {
+      expect((await comprobarCanal(baseDe(filas), 'comercio-z', { soloRele: true })).ok).toBe(false);
+      expect((await comprobarCanal(baseDe(filas), 'comercio-z')).ok).toBe(false);
+    }
+    expect((await comprobarCanal(baseDe([]), 'comercio-z', { soloRele: true })).ok).toBe(false);
+    expect((await comprobarCanal(baseDe([r, r]), 'comercio-z', { soloRele: true })).rutas).toEqual(['990000', '990001']);
+  });
+
+  it('el asistente publicado: una contradicción se niega; sin lectura se niega al aplicar y avisa en seco', async () => {
+    const flujo = (url: string, extra: Record<string, unknown> = {}) => ({ ok: true, lista: [{ id: 'a', name: 'Asistente', active: true, versionId: 'v1', activeVersionId: 'v1', ...extra, nodes: [
+      { type: 'n8n-nodes-base.set', parameters: { assignments: { assignments: [{ name: 'phoneNumberIdEsperado', value: '990000' }] } } },
+      { type: 'n8n-nodes-base.httpRequest', parameters: { url } },
+    ] }] });
+    const porRele = async () => flujo('http://rele.test/v1/envio/mensajes/1');
+    const porGraph = async () => flujo('https://graph.facebook.com/v26.0/1/messages');
+    const con = (leerLista: () => Promise<unknown>, soloRele: boolean, aplicar = false) => comprobarAsistente({ rutas: ['990000'], soloRele, aplicar, leerLista });
+    expect((await con(porRele, false)).ok).toBe(false);
+    expect((await con(porGraph, true)).ok).toBe(false);
+    expect(await con(porRele, true)).toEqual({ ok: true });
+    expect(await con(porGraph, false)).toEqual({ ok: true });
+    for (const leer of [async () => ({ ok: false }), async () => { throw new Error('red'); }]) {
+      expect((await con(leer, true, true)).ok).toBe(false);
+      const seco = await con(leer, true, false);
+      expect(seco.ok).toBe(true);
+      expect(seco.aviso).toMatch(/no pude leer/);
+    }
+    // Cambios sin publicar: por Graph NO corta (avisa); por relé corta al aplicar y avisa en seco.
+    const borradorGraph = async () => flujo('https://graph.facebook.com/v26.0/1/messages', { versionId: 'v2' });
+    for (const aplicar of [true, false]) {
+      const g = await con(borradorGraph, false, aplicar);
+      expect(g.ok).toBe(true);
+      expect(g.aviso).toContain('cambios sin publicar');
+    }
+    const borradorRele = async () => flujo('http://rele.test/v1/envio/mensajes/1', { versionId: 'v2' });
+    const ap = await con(borradorRele, true, true);
+    expect(ap.ok).toBe(false);
+    expect(ap.motivo).toContain('el asistente tiene cambios sin publicar');
+    expect((await con(borradorRele, true)).aviso).toContain('cambios sin publicar');
+    // Sin un asistente que decida: corta al aplicar solo en la línea por relé.
+    const vacio = async () => ({ ok: true, lista: [] });
+    expect((await con(vacio, true, true)).ok).toBe(false);
+    expect((await con(vacio, false, true)).ok).toBe(true);
+    expect((await con(vacio, false, true)).aviso).toContain('no decide el canal');
+  });
+
+  it('argumentos: exige --cred-rele y prohíbe --cred-envio; --todos no lo admite', () => {
+    const ENV = { GCP_PROJECT_ID_PROD: 'proyecto-prod-ficticio', GCP_PROJECT_ID_STAGING: 'proyecto-stg-ficticio' };
+    const base = ['--tenant', 'comercio-z', '--env', '.env', '--cred-ingesta', 'a', '--solo-rele'];
+    const bien = analizarArgumentos([...base, '--cred-rele', 'r'], ENV);
+    expect(bien.ok).toBe(true);
+    expect(bien.cfg.soloRele).toBe(true);
+    expect(analizarArgumentos(base, ENV).ok).toBe(false);
+    expect(analizarArgumentos([...base, '--cred-rele', 'r', '--cred-envio', 'b'], ENV).ok).toBe(false);
+    expect(analizarArgumentos(['--todos', '--solo-rele'], ENV).ok).toBe(false);
+    expect(analizarArgumentos(['--tenant', 'comercio-z', '--env', '.env', '--cred-ingesta', 'a', '--cred-rele', 'r'], ENV).ok).toBe(false);
+  });
+
+  it('--todos: en un comercio por el relé la bandera de medios no cuenta como faltante y se dice; en los demás sí', async () => {
+    const docs = ['a-rele', 'b-graph'].map((id) => ({ id, get: (k: string) => (k === 'estado' ? 'activo' : undefined), data: () => ({}) }));
+    const db = { collection: (c: string) => (c === 'tenants' ? { get: async () => ({ docs }) }
+      : { where: () => ({ get: async () => ({ docs: [{ get: () => 'a-rele' }] }) }) }) };
+    const filas = await repasarTodos(db);
+    expect(filas[0].faltan).not.toContain('personaPuedeEnviarMedios');
+    expect(filas[0].faltan).toContain('personaPuedeEscribir');
+    expect(filas[1].faltan).toContain('personaPuedeEnviarMedios');
+    const lineas = lineasDeTodos(filas);
+    expect(lineas[0]).toContain('adjuntos: no disponibles por el relé');
+    expect(lineas[1]).not.toContain('adjuntos:');
   });
 });

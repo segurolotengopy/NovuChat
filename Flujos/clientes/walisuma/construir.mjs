@@ -35,7 +35,8 @@ export const FLUJO_PRUEBA = 'walisuma.prueba.json';
 // +1 el webhook «Carrito del catálogo» (módulo catalogo-web; tope 71 autorizado por Andres el 23/11/2026, «común, tope 71»): solo en la variante de producción.
 // +4 la RÁFAGA (pieza común `Flujos/src/core/rafaga/`: «¿Esperar ráfaga?», «Esperar ráfaga», «Consultar ráfaga» y «Agrupar ráfaga»): 71 → 75, autorizado por Andres el 25/11/2026 («Sí, +4 nodos por flujo»); docs/versiones-por-cliente.md.
 // +2 la llamada a Claude Haiku 5.5 (opción `modelo`, orden de Andres del 20/12/2026, igual que Casa Bermejo): «Preparar pedido» y «Conversar con el modelo (Anthropic)»: 76 → 78. docs/versiones-por-cliente.md.
-export const TOPE_DE_NODOS = 78; // +2 el indicador de escritura (21/11/2026, Andres); +1 «Comparar con fotos de referencia» (foto exacta, 07/12/2026)
+// +2 la ficha vigente del anuncio (módulo `campanas`, 23/12/2026; solo producción): 80 → 82, pendiente de la autorización de Andres (docs/versiones-por-cliente.md). 0 mensajes por conversación.
+export const TOPE_DE_NODOS = 82; // +2 la vía «enlace» del guardado de la imagen saliente (QR por enlace, 22/12/2026, plan PR-2). // +2 el indicador de escritura (21/11/2026, Andres); +1 «Comparar con fotos de referencia» (foto exacta, 07/12/2026)
 /** La ráfaga: el ancla es «Puerta del turno» (tras ella solo quedan los medios y «Decidir turno»); el item sale de «Normalizar entrada», que emite `texto` (no `userInput`) y corre una vez por mensaje. */
 export const OPCIONES_DE_LA_RAFAGA = {
   ancla: { nodo: 'Puerta del turno', salida: 0, destino: '¿Bajar medio?' },
@@ -67,6 +68,8 @@ const CONFIG_BASE = {
     'm-no-aceptado': ['../../src/core/medios/medio-no-aceptado.js'],
     // Leer la imagen de una pieza o de un anuncio y cruzarla con el catálogo POR CÓDIGO (módulo común de Pedidos; `li*`): lo usa «Decidir turno».
     'leer-imagen': ['../../src/modulos/pedidos/leer-imagen.js'],
+    // La ficha vigente del anuncio (pieza pura del módulo `campanas`, `fa*`): lo usa «Decidir turno» para entregarla al modelo como dato.
+    'ficha-anuncio': ['../../src/modulos/campanas/ficha-del-anuncio.js'],
     // La plantilla del aviso fuera de la ventana («código para las dos», común con Casa Bermejo): `apPlantillaAviso`, `apParametrosConsulta`.
     'aviso-plantilla': ['../../src/modulos/pedidos/aviso-plantilla.js'],
     // Los nodos comunes neutros (zona venta-digital): se piden con `@@vd:<nodo>`.
@@ -147,7 +150,9 @@ const armador = crearArmadorDeVenta({
   crm: { rama: { credencial: '@@cred:crm', desde: 'Armar mensajes', paquete: 'crm-decidir-senales', x: 6200, y: 600 }, vaciarEnPrueba: ['planillaProspectosId'] },
   rafaga: OPCIONES_DE_LA_RAFAGA,
   // Los DATOS del comercio (Etapa 2, 30/11/2026; `redaccion`, Etapa 7a, 03/12/2026): `admin/scripts/datos/walisuma/config-base.json`, leídos por el lector común (B0) y escritos en «Config base»; el código los lee de ahí al correr.
-  datosDelTenant: ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'marcaParaNegacion', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases', 'tiendas', 'codigosDelPedido', 'piezasDelPedidoNuevo', 'unidadesCorporativas', 'ficha', 'redaccion', 'escenasDeCampana', 'imagenesDeProducto', 'identidad', 'piezasDestacadas', 'envioExterior'],
+  datosDelTenant: ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'marcaParaNegacion', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases', 'tiendas', 'codigosDelPedido', 'piezasDelPedidoNuevo', 'unidadesCorporativas', 'ficha', 'redaccion', 'escenasDeCampana', 'imagenesDeProducto', 'identidad', 'piezasDestacadas', 'envioExterior', 'fichaDelAnuncio'],
+  // La ficha vigente del anuncio (opción `fichaDelAnuncio`): dos nodos solo en producción; la credencial del relé va por NOMBRE (el alias lo da la sesión de WhatsApp-Modular).
+  fichaDelAnuncio: { credencial: 'AAB1 envío · REEMPLAZAR_ALIAS_RELE_WALISUMA', posicion: [4220, 500] },
   // El enmascarado de números del reporte entrante es la MISMA flecha `ctEnmascarar` de core (una sola fuente con el que va antes del modelo; Etapa 4).
   enmascarado: { archivo: '../../src/core/texto/enmascarar.js', constante: 'ctEnmascarar', marca: '@@vd-enmascarar@@', nodo: 'Reportar mensaje (entrante)' },
 });

@@ -16,12 +16,12 @@ por teléfono lo guarda y lo pasa este mismo flujo, explícito, en cada llamada.
 | `admin/scripts/datos/chat-novuchat/{novuchat,ensayo}.json` | LA fuente de datos: instrucciones del documento, 7 rubros con puntos clave, cierres exactos, respaldos, textos, precios (frases) y `modelo` |
 | `herramientas/bateria.mjs`, `bateria-casos.json` | Batería contra el modelo (`--seco` o `--vertex`/`--env`), 53 casos |
 
-## La ficha del anuncio (23/12/2026)
+## La ficha del anuncio (23/12/2026; con las piezas comunes desde el 25/12/2026)
 
-Entre «Puerta del turno» y «¿Bajar medio?» van «¿Pedir la ficha del anuncio?» y «Ficha del anuncio» (`GET /v1/envio/anuncios/:adId` del relé, ADR-014 del receptor; 5 s, sin reintento, sin seguir redirecciones; 84 nodos con Claude).
-Se pide una vez por anuncio y conversación (`referral.source_type` `ad`, `source_id` de 8 a 20 dígitos, distinto del guardado en `ficha.fichaAnuncio`); el intento se anota aunque falle. La ficha y el texto del `referral`, sin enlaces ni
-series de 7 o más dígitos y cortados a 700, entran al modelo solo como dato delimitado del turno. Con cualquier fallo el chat sigue igual. Ante un 429 no se reintenta (desvío de la regla 8 del receptor). Las cifras salen de la consola y de los datos.
-La credencial del relé va solo en ese nodo (guardia de `construir.mjs`). 0 mensajes por conversación.
+Es la pieza común del módulo `campanas` (`Flujos/src/modulos/campanas/`, ver `docs/arquitectura/modulos/campanas.md`): `construir.mjs` injerta «¿Pedir la ficha del anuncio?» y «Ficha del anuncio» entre «Puerta del turno» y «¿Bajar medio?» (84 nodos con Claude) y los nodos incluyen `faIdAPedir`, `faDeLaRespuesta` y `faBloque`.
+Se pide una vez por anuncio y conversación (`source_type` `ad`, `source_id` de 8 a 20 dígitos, distinto del guardado en `ficha.fichaAnuncio`); el intento se anota aunque falle. La ficha y el texto del `referral`, saneados por la pieza común (sin números, enlaces ni palabras de promoción), entran al modelo como dato, después del mensaje del cliente. El título y el cuerpo del `referral` activan la promo vigente solo cuando la ficha llegó.
+**Diferencia con otros flujos:** sin ficha (401, 404, 409, 429, 500, tiempo agotado o respuesta rara) el chat es el de siempre: el texto del `referral` solo, sin ficha, no entra al modelo ni activa la promo. Ante un 429 no se reintenta.
+La llave del relé va solo en ese nodo (guardia de `construir.mjs`); en el ensayo sobre un demo, `flujo-de-prueba.mjs` la reemplaza por una ficha simulada. 0 mensajes por conversación.
 
 ## El grafo (44 nodos)
 

@@ -40,6 +40,7 @@ export function credencialesDelFlujo(flujo: { nodes: any[] }, ancla: any, graphD
 export function injertarGuardado<T extends { nodes: any[]; connections: Record<string, any> }>(flujo: T, opciones: OpcionesDelGuardado): T;
 export function hallazgosDelGuardado(flujo: unknown, opciones?: { exigir?: boolean; hermana?: boolean }): string[];
 export function manejaMedios(flujo: unknown): boolean;
-export function urlDescargaRele(releUrl?: string): string;
-export function urlInfoRele(releUrl?: string): string;
+export const NUMERO_DEL_ENTRANTE: string;
+export function urlDescargaRele(releUrl?: string, numero?: string): string;
+export function urlInfoRele(releUrl?: string, numero?: string): string;
 export const NODOS_DEL_GUARDADO_SALIENTE: string[];

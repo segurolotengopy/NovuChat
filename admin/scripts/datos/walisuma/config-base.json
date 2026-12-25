@@ -457,5 +457,6 @@
   "imagenesDeProducto": { "soloPiezaUnica": true, "catalogoSiempre": true, "tresNiveles": true, "frenoMinutos": 10 },
   "identidad": { "saludoConIA": false },
   "piezasDestacadas": ["cartera-diora", "cartera-lou", "cartera-carolina"],
-  "envioExterior": { "destinos": ["estados unidos", "eeuu", "ee uu", "usa", "u s a"] }
+  "envioExterior": { "destinos": ["estados unidos", "eeuu", "ee uu", "usa", "u s a"] },
+  "fichaDelAnuncio": true
 }

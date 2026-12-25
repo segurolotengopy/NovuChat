@@ -5,26 +5,31 @@
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { ANA, crear, hablar, modelo, mTexto } from './mundo';
+import { ANA, ARGENTINO, CATALOGO, catalogoOk, crear, hablar, modelo, mTexto } from './mundo';
 import type { LlamadaDoble } from '../../lib/n8n-de-mentira';
 
 const GRUPO = 'https://chat.whatsapp.com/EjemploDePrueba123';
 
-function sistema(base: Record<string, unknown> = {}): string {
+function sistema(base: Record<string, unknown> = {}, tel: string = ANA): string {
   const llamadas: LlamadaDoble[] = [];
-  const m = crear({ base, modeloDice: ((ll: LlamadaDoble) => { llamadas.push(ll); return modelo('Con gusto.'); }) as never });
-  hablar(m, ANA, mTexto('quiero un aire de 12 btu y no se si me conviene'));
+  const enPesos = tel === ARGENTINO ? { catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [{ ...CATALOGO[1]!, moneda: 'ARS', precio: 595000, precioCentavos: 59500000, stock: 10, disponible: true }] as never) } : {};
+  const m = crear({ base, ...enPesos, modeloDice: ((ll: LlamadaDoble) => { llamadas.push(ll); return modelo('Con gusto.'); }) as never });
+  hablar(m, tel, mTexto('quiero un aire de 12 btu y no se si me conviene'));
   const c = (llamadas[llamadas.length - 1]?.cuerpo ?? {}) as { systemInstruction?: { parts?: { text?: string }[] } };
   return (c.systemInstruction?.parts ?? []).map((p) => p.text ?? '').join('\n');
 }
 
 describe('el prompt de Haiku es el instructivo de Silvana del 19/12', () => {
   const p = sistema({ grupoEnlace: GRUPO });
+  // Decisión 5 de Andres (23/12/2026): moneda, pago y detalle de envío van solo en el prompt de su mercado (`p` es el de Bolivia).
+  const pAr = sistema({ grupoEnlace: GRUPO }, ARGENTINO);
   it('lleva los encabezados 0 a 7 en su orden', () => {
     const e = ['#### 0. Reglas de Oro de Conversación', '#### 1. Quiénes Somos, Ubicación y Horarios', '#### 2. Envíos — Bolivia y Argentina', '#### 3. Medios de Pago, Moneda y Confianza', '#### 4. Regla Anti-Falso-Negativo', '#### 5. Conocimiento Técnico Verificado', '#### 6. Cierre Natural hacia Pedido o Asesor Humano', '#### 7. Ejemplos de Respuestas Ideales'];
     let desde = -1;
     for (const h of e) { const i = p.indexOf(h); expect(i, h).toBeGreaterThan(desde); desde = i; }
-    for (const n of ['Ejemplo 1', 'Ejemplo 2', 'Ejemplo 3', 'Ejemplo 4']) expect(p).toContain(n);
+    for (const n of ['Ejemplo 1', 'Ejemplo 2', 'Ejemplo 3', 'Ejemplo 4']) expect(pAr).toContain(n);
+    for (const n of ['Ejemplo 1', 'Ejemplo 3']) expect(p).toContain(n);
+    for (const n of ['Ejemplo 2', 'Ejemplo 4']) expect(p).not.toContain(n);
   });
   it('lleva la tabla Frigorías ↔ BTU y el formato de salida del sistema', () => {
     expect(p).toContain('Equivalencia obligatoria Frigorías ↔ BTU: 3.000 FG = 12.000 BTU | 4.500 FG = 18.000 BTU | 6.000 FG = 24.000 BTU');
@@ -33,10 +38,16 @@ describe('el prompt de Haiku es el instructivo de Silvana del 19/12', () => {
   });
   it('las correcciones de Silvana (19/12, noche) mandan: tú, 5 transportadoras, pagos por país y sin anular con comprobante', () => {
     expect(p).not.toMatch(/Vía Cargo|Mercado Pago|(?<!nunca ")\bvos\b|tenés|preferís|Acá tenés/);
-    expect(p).toContain('Andreani, Buspack, Centerpack, Balut o Flecha Carga');
+    expect(pAr).toContain('Andreani, Buspack, Centerpack, Balut o Flecha Carga');
+    expect(p).not.toContain('Andreani');
     expect(p).toContain('Bolivia: únicamente QR en Bolivianos (Bs).');
-    expect(p).toContain('Argentina: únicamente transferencia por alias en Pesos Argentinos (ARS).');
+    // Orden de Andres del 23/12/2026 (quitar el alias; el pago en Argentina lo coordina recepción).
+    expect(pAr).toContain('Argentina: en Pesos Argentinos (ARS), con el total antes del despacho; el pago lo coordina recepción con el botón.');
+    expect(pAr).not.toMatch(/transferencia (?:por|con|a) alias/);
+    expect(p).not.toContain('Argentina: en Pesos');
+    expect(pAr).not.toContain('Bolivia: únicamente QR');
     expect(p).toContain('si ya envió el comprobante o está en revisión, no se anula');
+    expect(pAr).not.toMatch(/Vía Cargo|Mercado Pago|(?<!nunca ")\bvos\b|tenés|preferís|Acá tenés/);
     expect(p).toContain('Nunca des precios en dólares');
     expect(p).toContain('JBL Boombox 4 (Azul, Camuflado y Negro)');
   });

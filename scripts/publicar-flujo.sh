@@ -1176,7 +1176,9 @@ TIPO_Y_CALIFICADORES = {"novuchat", "ingesta", "whatsapp", "graph", "header", "a
              "de", "del", "la", "el", "y", "token", "meta", "cloud", "google", "sheets", "gemini", "palm", "account", "oauth",
              "dra", "dr", "crm", "minicrm", "calendar", "calendario", "catalogo",
              # calificadores tolerados (no nombran a un comercio)
-             "bearer", "envio", "auto", "prueba", "pruebas", "no", "produccion"}
+             "bearer", "envio", "auto", "prueba", "pruebas", "no", "produccion",
+             # «AAB1 envío · <alias>» (la llave del relé): «aab1» nombra la app comun, no a un comercio; el que identifica es el alias
+             "aab1"}
 def _identifica(nombre):
     import unicodedata
     plano = unicodedata.normalize("NFD", nombre or "").encode("ascii", "ignore").decode().lower()

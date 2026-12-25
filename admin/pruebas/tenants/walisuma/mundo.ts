@@ -94,12 +94,12 @@ export const panelOk = (extra: J = {}): { statusCode: number; body: J } => ({
     catalogo: CATALOGO.map((c) => ({ ...c })),
     venta: { mediaIdQr: MEDIA_QR },
     cobroReal: { nombreCuenta: 'Cuenta del comercio', banco: 'Banco' },
-    cobro: { activo: true, qr: { url: 'https://qr.example.com/q.png' }, pendiente: false, regla: 2 },
+    cobro: { activo: true, qr: { url: 'https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }, pendiente: false, regla: 2 },
     ...extra,
   },
 });
 /** El panel con un QR abierto (lo dice el servidor): monto del pedido y regla 2. */
-export const panelConQr = (monto: number, extra: J = {}): { statusCode: number; body: J } => panelOk({ cobro: { activo: true, qr: { url: 'https://qr.example.com/q.png' }, pendiente: true, monto, pedido: 'WL1', regla: 2 }, ...extra });
+export const panelConQr = (monto: number, extra: J = {}): { statusCode: number; body: J } => panelOk({ cobro: { activo: true, qr: { url: 'https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }, pendiente: true, monto, pedido: 'WL1', regla: 2 }, ...extra });
 /** El panel sin cobro real (sin `cobroReal`): no hay QR utilizable. */
 export const panelSinCobro = (): { statusCode: number; body: J } => { const p = panelOk(); const { cobroReal: _c, cobro: _o, ...resto } = p.body as J; return { statusCode: 200, body: resto }; };
 export const RUTA_GUARDADA = { statusCode: 200, body: { ruta: 'tenants/walisuma/comprobantes/2026-10-05/abc_1.jpg' } };
@@ -193,6 +193,8 @@ export function crear(o: Opciones = {}): Mundo {
     'Enviar respaldo': enviar('Enviar respaldo'),
     // La ráfaga (pieza común): por omisión el servidor no ve ningún otro texto del hilo (`fragmentos: []`) y cada texto responde solo, como antes de la pieza. `rafaga.test.ts` pone su propio servidor.
     'Consultar ráfaga': () => ({ rafaga: { v: 1, fragmentos: [] } }),
+    // La ficha vigente del anuncio (23/12/2026): por omisión el relé no la tiene (404) y el turno sigue con el `referral`. `ficha-del-anuncio-flujo.test.ts` pone su propia respuesta.
+    'Ficha del anuncio': () => ({ statusCode: 404, body: {} }),
     ...(o.dobles ?? {}),
   };
   const flujo = o.modeloAnthropic ? conHaiku(o.flujo ?? CON_CONTRATOS) : (o.flujo ?? CON_CONTRATOS);

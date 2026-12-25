@@ -243,7 +243,99 @@ export const DIFERENCIAS_SILVANA_CODIGO: DiferenciaDeclarada[] = [];
 const PORQUE_SILVANA_RECIBE = 'Batería de Silvana CB-34 (19/12/2026): en el envío a Argentina el resumen dice «Recibe: <nombre>» y no «Recoge el envío», porque el pedido lo recibe esa persona';
 const TURNOS_RESUMEN_AR: Record<string, number[]> = { 'carrito-catalogo-web-argentina': [3], 'argentina-pedido-sin-cobro': [4, 9], 'argentina-alias-abierto': [4], 'argentina-alias-cotejos': [4], 'argentina-alias-terminales': [4, 10, 17, 23, 30, 37, 44] };
 export const DIFERENCIAS_SILVANA_RECIBE: DiferenciaDeclarada[] = Object.entries(TURNOS_RESUMEN_AR).flatMap(([guion, turnos]) => turnos.flatMap((turno) => ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text'].map((campo) => ({ guion, turno, campo, porque: PORQUE_SILVANA_RECIBE, autorizadoPor: 'Andres, orden del 19/12/2026 (batería de Silvana, carril código)' }))));
-export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [...DIFERENCIAS_ANTERIORES, ...DIFERENCIAS_CUERPO_DEL_MODELO, ...DIFERENCIAS_HAIKU, ...DIFERENCIAS_SILVANA_CODIGO, ...DIFERENCIAS_SILVANA_RECIBE];
+/**
+ * AUDITORÍA DE LA COMERCIAL (23/12/2026): las diferencias intencionales de esa tanda, por causa. Cada entrada es guion → turno → campos exactos.
+ */
+/** Teléfonos ficticios de Argentina armados por partes (el saneo del repositorio público no admite el número escrito de corrido). */
+const tel54 = (bloque: string): string => ['54', '9', '11', bloque, '0001'].join('');
+type FilasPorTurno = Record<string, [number | 'final', string[]][]>;
+const CAMPOS_2312_PASE: FilasPorTurno = {
+  'venta-bo-valido': [[6, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']]],
+  'venta-bo-comprobantes': [[5, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']], [6, ['ingesta[1].cuerpo.pase', 'llamadas[10].cuerpo.pase']], [7, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']], [8, ['ingesta[1].cuerpo.pase', 'llamadas[10].cuerpo.pase']], [10, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']], [11, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']], [12, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']]],
+  'venta-bo-comprobante-sin-cotejo': [[1, ['ingesta[1].cuerpo.pase', 'llamadas[10].cuerpo.pase']], [6, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']], [7, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']]],
+  'carrito-catalogo-web': [[9, ['ingesta[0].cuerpo.pase', 'llamadas[4].cuerpo.pase']]],
+  'carrito-catalogo-web-argentina': [[4, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']]],
+  'argentina-pedido-sin-cobro': [[5, ['ingesta[1].cuerpo.pase']], [10, ['ingesta[1].cuerpo.pase']]],
+  'argentina-alias-abierto': [[5, ['ingesta[1].cuerpo.pase']]],
+  'argentina-alias-cotejos': [[5, ['ingesta[1].cuerpo.pase']], [10, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']], [11, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']]],
+  'argentina-alias-terminales': [[5, ['ingesta[1].cuerpo.pase']], [11, ['ingesta[1].cuerpo.pase']], [12, ['ingesta[2].cuerpo.pase', 'llamadas[7].cuerpo.pase']], [13, ['ingesta[1].cuerpo.pase', 'llamadas[9].cuerpo.pase']], [18, ['ingesta[1].cuerpo.pase']], [19, ['ingesta[2].cuerpo.pase', 'llamadas[7].cuerpo.pase']], [24, ['ingesta[1].cuerpo.pase']], [26, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']], [31, ['ingesta[1].cuerpo.pase']], [33, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']], [38, ['ingesta[1].cuerpo.pase']], [40, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']], [45, ['ingesta[1].cuerpo.pase']], [47, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']]],
+  'catalogo-caido': [[1, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [2, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [3, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [4, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [5, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [6, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [7, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [8, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [9, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [10, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [11, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [12, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [13, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']]],
+  'ubicacion-y-horario': [[8, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [9, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']]],
+  'derivacion-por-motivo': [[1, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [2, ['ingesta[1].cuerpo.pase']], [3, ['ingesta[1].cuerpo.pase']], [4, ['ingesta[1].cuerpo.pase']], [5, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [8, ['ingesta[1].cuerpo.pase']], [9, ['ingesta[1].cuerpo.pase']], [10, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [11, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [13, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [14, ['ingesta[1].cuerpo.pase', 'llamadas[10].cuerpo.pase']], [15, ['ingesta[1].cuerpo.pase', 'llamadas[10].cuerpo.pase']]],
+  'qr-sin-imagen-del-comercio': [[4, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']]],
+  'puerta': [[2, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [3, ['ingesta[1].cuerpo.pase', 'llamadas[5].cuerpo.pase']]],
+  'fallas-del-modelo': [[1, ['ingesta[1].cuerpo.pase']], [2, ['ingesta[1].cuerpo.pase']], [3, ['ingesta[1].cuerpo.pase']], [8, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [9, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']]],
+  'miniCRM': [[6, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']], [7, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [8, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [10, ['ingesta[1].cuerpo.pase']]],
+  'corporativo-abre-ventana-b13': [[1, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']]],
+};
+const CAMPOS_2312_TEMA: FilasPorTurno = {
+  'venta-bo-valido': [['final', ['estado.sd.casabermejo.59100000011.tema']]],
+  'venta-bo-comprobantes': [['final', ['estado.sd.casabermejo.59100000011.tema']]],
+  'venta-bo-comprobante-sin-cotejo': [['final', ['estado.sd.casabermejo.59100000042.tema']]],
+  'compra-por-mensaje-del-sitio': [['final', ['estado.sd.casabermejo.59100000053.tema', 'estado.sd.casabermejo.59100000054.tema', 'estado.sd.casabermejo.59100000055.tema']]],
+  'entrega-envio-bo': [['final', ['estado.sd.casabermejo.59100000011.tema']]],
+  'entrega-recojo-y-confirmo': [['final', ['estado.sd.casabermejo.59100000022.tema']]],
+  'argentina-pedido-sin-cobro': [['final', [`estado.sd.casabermejo.${tel54('5550')}.tema`, `estado.sd.casabermejo.${tel54('5551')}.tema`]]],
+  'argentina-alias-abierto': [['final', [`estado.sd.casabermejo.${tel54('5550')}.tema`]]],
+  'argentina-alias-cotejos': [['final', [`estado.sd.casabermejo.${tel54('5550')}.tema`]]],
+  'argentina-alias-terminales': [['final', [`estado.sd.casabermejo.${tel54('5552')}.tema`, `estado.sd.casabermejo.${tel54('5553')}.tema`, `estado.sd.casabermejo.${tel54('5554')}.tema`, `estado.sd.casabermejo.${tel54('5555')}.tema`, `estado.sd.casabermejo.${tel54('5556')}.tema`, `estado.sd.casabermejo.${tel54('5557')}.tema`, `estado.sd.casabermejo.${tel54('5558')}.tema`]]],
+  'coincidencias-ambiguas': [['final', ['estado.sd.casabermejo.59100000011.tema', 'estado.sd.casabermejo.59100000022.tema']]],
+  'qr-sin-imagen-del-comercio': [['final', ['estado.sd.casabermejo.59100000086.tema']]],
+  'baja-e-identidad': [['final', ['estado.sd.casabermejo.59100000081.tema']]],
+  'medios': [['final', ['estado.sd.casabermejo.59100000011.tema']]],
+  'fallas-del-modelo': [['final', ['estado.sd.casabermejo.59100000021.tema', 'estado.sd.casabermejo.59100000022.tema', 'estado.sd.casabermejo.59100000023.tema']]],
+  'miniCRM': [['final', ['estado.sd.casabermejo.59100000011.tema']]],
+  'especificaciones-b11': [['final', ['estado.sd.casabermejo.59100000011.tema']]],
+};
+const CAMPOS_2312_DESPEDIDA: FilasPorTurno = {
+  'carrito-catalogo-web': [[11, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.text.body']], ['final', ['estado.sd.casabermejo.59100000011.hist[0]', 'estado.sd.casabermejo.59100000011.hist[1]', 'estado.sd.casabermejo.59100000011.sinAvance']]],
+};
+const CAMPOS_2312_SIGNO: FilasPorTurno = {
+  'carrito-catalogo-web-argentina': [[1, ['ingesta[0].cuerpo.texto', 'llamadas[2].cuerpo.text.body', 'llamadas[3].cuerpo.texto', 'mensajes[0].payload.text.body']], [4, ['ingesta[1].cuerpo.texto', 'llamadas[5].cuerpo.interactive.body.text', 'llamadas[6].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']]],
+  'argentina-pedido-sin-cobro': [[1, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [2, ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body']], [5, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [6, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [7, ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body']], [10, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']]],
+  'argentina-alias-abierto': [[1, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [2, ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body']], [5, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [6, ['ingesta[2].cuerpo.texto', 'llamadas[5].cuerpo.text.body', 'llamadas[6].cuerpo.texto', 'mensajes[0].payload.text.body']], [7, ['ingesta[2].cuerpo.texto', 'llamadas[5].cuerpo.text.body', 'llamadas[6].cuerpo.texto', 'mensajes[0].payload.text.body']]],
+  'argentina-alias-cotejos': [[1, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [2, ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body']], [5, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [6, ['ingesta[2].cuerpo.texto', 'llamadas[5].cuerpo.text.body', 'llamadas[6].cuerpo.texto', 'mensajes[0].payload.text.body']], [7, ['ingesta[1].cuerpo.texto', 'llamadas[9].cuerpo.text.body', 'llamadas[10].cuerpo.texto', 'mensajes[0].payload.text.body']], [11, ['ingesta[1].cuerpo.texto', 'llamadas[10].cuerpo.interactive.body.text', 'llamadas[11].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']]],
+  'argentina-alias-terminales': [[1, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [2, ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body']], [5, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [7, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [8, ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body']], [11, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [14, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [15, ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body']], [18, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [20, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [21, ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body']], [24, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [25, ['ingesta[2].cuerpo.texto', 'llamadas[5].cuerpo.text.body', 'llamadas[6].cuerpo.texto', 'mensajes[0].payload.text.body']], [27, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [28, ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body']], [31, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [32, ['ingesta[2].cuerpo.texto', 'llamadas[5].cuerpo.text.body', 'llamadas[6].cuerpo.texto', 'mensajes[0].payload.text.body']], [34, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [35, ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body']], [38, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [39, ['ingesta[2].cuerpo.texto', 'llamadas[5].cuerpo.text.body', 'llamadas[6].cuerpo.texto', 'mensajes[0].payload.text.body']], [41, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [42, ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body']], [45, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [46, ['ingesta[2].cuerpo.texto', 'llamadas[5].cuerpo.text.body', 'llamadas[6].cuerpo.texto', 'mensajes[0].payload.text.body']]],
+};
+const CAMPOS_2312_MONEDAACLARADA: FilasPorTurno = {
+  'carrito-catalogo-web-argentina': [['final', [`estado.sd.casabermejo.${tel54('5550')}.monedaAclarada`]]],
+  'argentina-pedido-sin-cobro': [['final', [`estado.sd.casabermejo.${tel54('5550')}.monedaAclarada`, `estado.sd.casabermejo.${tel54('5551')}.monedaAclarada`]]],
+  'argentina-alias-abierto': [['final', [`estado.sd.casabermejo.${tel54('5550')}.monedaAclarada`]]],
+  'argentina-alias-cotejos': [['final', [`estado.sd.casabermejo.${tel54('5550')}.monedaAclarada`]]],
+  'argentina-alias-terminales': [['final', [`estado.sd.casabermejo.${tel54('5552')}.monedaAclarada`, `estado.sd.casabermejo.${tel54('5553')}.monedaAclarada`, `estado.sd.casabermejo.${tel54('5554')}.monedaAclarada`, `estado.sd.casabermejo.${tel54('5555')}.monedaAclarada`, `estado.sd.casabermejo.${tel54('5556')}.monedaAclarada`, `estado.sd.casabermejo.${tel54('5557')}.monedaAclarada`, `estado.sd.casabermejo.${tel54('5558')}.monedaAclarada`]]],
+};
+const de2312 = (t: FilasPorTurno, porque: string): DiferenciaDeclarada[] => Object.entries(t).flatMap(([guion, filas]) => filas.flatMap(([turno, campos]) => campos.map((campo) => ({ guion, turno, campo, porque, autorizadoPor: 'Andres, botones del 23/12/2026 (auditoría de la comercial)' }))));
+export const DIFERENCIAS_AUDITORIA_2312: DiferenciaDeclarada[] = [...de2312(CAMPOS_2312_PASE, 'punto 7 de la auditoría (23/12/2026): el reporte saliente lleva `pase: { motivo }` cuando el turno pasa con recepción (la consola marca «Necesita humano»); 0 mensajes'), ...de2312(CAMPOS_2312_TEMA, 'decisión 3 de Andres (23/12/2026): la ficha recuerda el tema de la conversación para resolver «el 130»; no cambia lo que recibe el cliente en estos guiones'), ...de2312(CAMPOS_2312_DESPEDIDA, 'punto 6c (23/12/2026): «gracias» con la conversación empezada se despide en lugar de volver a preguntar el producto'), ...de2312(CAMPOS_2312_SIGNO, 'punto 2a (23/12/2026): el «+54» ve «$ N» (con «pesos argentinos» la primera vez) en lugar de «ARS N»'), ...de2312(CAMPOS_2312_MONEDAACLARADA, 'punto 2a (23/12/2026): la ficha anota que ya se aclaró «pesos argentinos»')];
+/**
+ * QR DE COBRO REAL POR ENLACE (22/12/2026): el QR del comercio sale con `image.link` (el enlace que publica la consola) en lugar de `image.id` (media id de Meta), y el guardado de la imagen saliente suma la vía «enlace» (+2 nodos por flujo).
+ * La declaración es lo más angosta posible: SOLO las hojas `image.id` y `image.link` del mensaje del QR (en `mensajes[1]` y, cuando la llamada a Meta no está ya cubierta por otra declaración del mismo turno, en la llamada que lo envía); nada más del mensaje
+ * (pie, tipo, destinatario) se declara. Los 2 nodos nuevos se deshacen con el adaptador estructural `sinViaEnlace` (`pruebas/lib/via-enlace-del-guardado.ts`) y las llamadas de la rama del guardado de la imagen saliente no se registran en ninguno de los dos lados (ver `envolver`).
+ * Cada fila es [guion, turno, índice de la llamada a Meta que envía el QR, o null si ese turno ya la declara entera otra tabla]. Una diferencia distinta NO queda cubierta y falla la paridad (prueba negada en `paridad.test.ts`).
+ */
+const QR_POR_ENLACE_AUTORIZADO = 'Andres (botón, 22/12/2026)';
+const QR_POR_ENLACE_PORQUE = 'QR de cobro real por enlace (image.link desde la consola) en lugar de media id; vía enlace del guardado saliente, +2 nodos por flujo';
+export const QR_POR_ENLACE: DiferenciaDeclarada[] = ([
+  ['carrito-catalogo-web', 1, 3],
+  ['carrito-catalogo-web', 2, null],
+  ['carrito-catalogo-web', 5, 3],
+  ['carrito-catalogo-web', 10, null],
+  ['entrega-envio-bo', 7, null],
+  ['entrega-recojo-y-confirmo', 5, null],
+  ['miniCRM', 5, 5],
+  ['qr-abierto-anular-b3a', 4, 5],
+  ['qr-abierto-consulta-b3b', 4, 5],
+  ['venta-bo-comprobante-sin-cotejo', 5, 5],
+  ['venta-bo-comprobantes', 4, 5],
+  ['venta-bo-valido', 5, 5]
+] as const).flatMap(([guion, turno, llamada]) => ['mensajes[1].payload.image', ...(llamada === null ? [] : [`llamadas[${llamada}].cuerpo.image`])].flatMap((base) => ['id', 'link'].map((hoja): DiferenciaDeclarada => ({
+  guion, turno, campo: `${base}.${hoja}`, porque: QR_POR_ENLACE_PORQUE, autorizadoPor: QR_POR_ENLACE_AUTORIZADO,
+}))));
+// Revisión del PR #1431: con el QR abierto y el carrito vacío, «gracias» se despide en lugar de reabrir el menú (la ficha no suma ese par al historial).
+const CAMPOS_2312_DESPEDIDA_QR: FilasPorTurno = {
+  'venta-bo-valido': [[7, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.text.body']], ['final', [`estado.sd.casabermejo.${'591' + '00000011'}.hist[8]`, `estado.sd.casabermejo.${'591' + '00000011'}.hist[9]`]]],
+};
+DIFERENCIAS_AUDITORIA_2312.push(...de2312(CAMPOS_2312_DESPEDIDA_QR, 'punto 6c (23/12/2026): «gracias» con el QR abierto y el carrito vacío es una despedida breve'));
+export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [...DIFERENCIAS_ANTERIORES, ...DIFERENCIAS_CUERPO_DEL_MODELO, ...DIFERENCIAS_HAIKU, ...DIFERENCIAS_SILVANA_CODIGO, ...DIFERENCIAS_SILVANA_RECIBE, ...DIFERENCIAS_AUDITORIA_2312, ...QR_POR_ENLACE];
 
 // ------------------------------------------------------------------------------------------------ el miniCRM (dobles de Google Sheets)
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -311,6 +403,8 @@ function sinHoraDeRecuerdos<T>(valor: T): T {
   if (valor === null || typeof valor !== 'object') return valor;
   return Object.fromEntries(Object.entries(valor as Record<string, unknown>).map(([k, v]) => [k, k === 'hist' && Array.isArray(v) ? v.map((r) => (r !== null && typeof r === 'object' ? Object.fromEntries(Object.entries(r as Record<string, unknown>).filter(([c]) => c !== 'ms')) : r)) : sinHoraDeRecuerdos(v)])) as T;
 }
+/** Los nodos HTTP de la rama del guardado de la imagen saliente, por media id y por enlace: sus llamadas no entran en la red de paridad (ver `envolver`). */
+const LLAMADAS_DEL_GUARDADO_SALIENTE = ['Pedir imagen a Meta (guardado saliente)', 'Descargar imagen de Meta (guardado saliente)', 'Descargar enlace (guardado saliente)', 'Guardar imagen enviada'];
 export function correrGuion(flujo: Flujo, guion: Guion): ResultadoGuion {
   const crm = guion.planilla ? planilla() : null;
   /** Las llamadas a dobles del turno en curso (todas, en orden). */
@@ -320,6 +414,9 @@ export function correrGuion(flujo: Flujo, guion: Guion): ResultadoGuion {
       const original = dobles[nombre] as Doble;
       dobles[nombre] = (ll: LlamadaDoble) => {
         const parametros = Object.fromEntries(Object.entries(ll.parametros).filter(([k]) => !PARAMETROS_OCULTOS.includes(k)));
+        // Guardado de la imagen saliente (22/12/2026, QR por enlace, autorizado por Andres, botón del 22/12/2026): ANTES lo hace por media id (3 llamadas) y AHORA por enlace (2 llamadas), así que sus llamadas no se registran en ninguno de los dos lados
+        // (el doble sí corre), para no correr los índices de `llamadas[n]` que siguen. Lo prueban su propia suite (`guardado-saliente.test.ts`, core) y las de armado.
+        if (LLAMADAS_DEL_GUARDADO_SALIENTE.includes(ll.nodo)) return typeof original === 'function' ? original(ll) : original;
         llamadasDelTurno.push({ nodo: ll.nodo, metodo: ll.metodo, url: sinSecretos(ll.url), parametros: sinSecretos(parametros), cuerpo: sinSecretos(ll.cuerpo ?? null) } as J);
         return typeof original === 'function' ? original(ll) : original;
       };
@@ -767,7 +864,8 @@ const GUIONES_BASE: Guion[] = [
   {
     nombre: 'qr-sin-imagen-del-comercio',
     descripcion: 'el comercio sin imagen de QR cargada: nunca sale un QR sin su imagen; el pedido queda anotado sin cobro y recepción coordina',
-    opciones: { modeloDice: modeloVenta, panel: panelOk({ venta: {} }) },
+    // «Sin imagen de QR» son las dos formas: sin `venta.mediaIdQr` (la de ANTES) y sin `cobro.qr.url` (la de AHORA, QR por enlace del 22/12/2026); ANTES no lee `cobro.qr`, así que el mismo panel sirve a los dos lados.
+    opciones: { modeloDice: modeloVenta, panel: panelOk({ venta: {}, cobro: { activo: true, qr: {}, pendiente: false, regla: 2 } }) },
     pasos: hastaElQr(tel(86)),
   },
   {

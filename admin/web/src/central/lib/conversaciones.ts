@@ -98,7 +98,7 @@ export interface Ficha {
   phoneNumberId: string;
   noLeidos: number;
   sinLeer: boolean;
-  /** `necesitaHumano === true` en el documento (lo escribe el evento «transferido», no H2 de texto). */
+  /** `necesitaHumano === true` en el documento (lo escribe la ingesta: el `pase` de un saliente o el evento «transferido»). */
   necesitaHumano: boolean;
   /** El campo `turno` TAL COMO VINO del documento (lo escribe el servidor). Quién responde AHORA se decide con `turnoDeFicha`. */
   turno: unknown;
@@ -173,10 +173,15 @@ export function fichaDeDocumento(id: string, datos: Record<string, unknown> | nu
 export type OperadorConsulta = '==' | 'in' | 'array-contains' | '>' | '>=' | '<' | '<=';
 export interface Restriccion { campo: string; op: OperadorConsulta; valor: string | number | boolean | string[] }
 export interface Orden { campo: string; dir: 'asc' | 'desc' }
-/** Una consulta sobre `tenants/{t}/conversaciones`, sin Firestore. Los campos de fecha llevan ms. */
-export interface ConsultaPlana { restricciones: Restriccion[]; orden: Orden[]; limite?: number }
-/** La forma de una consulta: lo que decide qué índice necesita (sin los valores). */
-export interface FormaConsulta { id: string; filtros: { campo: string; op: OperadorConsulta }[]; orden: Orden[] }
+/**
+ * Una consulta sobre `tenants/{t}/conversaciones`, sin Firestore. Los campos de fecha llevan ms. `alguna` es un «o»:
+ * basta con UNA de esas restricciones, además de todas las de `restricciones`. Firestore no repite documentos.
+ */
+export interface ConsultaPlana { restricciones: Restriccion[]; alguna?: Restriccion[]; orden: Orden[]; limite?: number }
+/** La forma de una consulta: lo que decide qué índice necesita (sin los valores). Cada rama de `alguna` pide el suyo. */
+export interface FormaConsulta {
+  id: string; filtros: { campo: string; op: OperadorConsulta }[]; alguna?: { campo: string; op: OperadorConsulta }[]; orden: Orden[];
+}
 
 /** Campos cuyo valor, en una `Restriccion`, son ms y hay que convertir a Timestamp. */
 export const CAMPOS_FECHA: readonly string[] = ['ultimoEn', 'ventanaVenceEn'];
@@ -191,7 +196,8 @@ export const FORMAS_CONSULTA: readonly FormaConsulta[] = [
   { id: 'todas', filtros: [], orden: [{ campo: 'ultimoEn', dir: 'desc' }] },
   {
     id: 'humano',
-    filtros: [{ campo: 'atencionEstado', op: 'in' }, { campo: 'ultimoEn', op: '>=' }],
+    filtros: [{ campo: 'ultimoEn', op: '>=' }],
+    alguna: [{ campo: 'atencionEstado', op: 'in' }, { campo: 'necesitaHumano', op: '==' }],
     orden: [{ campo: 'ultimoEn', dir: 'desc' }],
   },
   { id: 'noLeidas', filtros: [{ campo: 'sinLeer', op: '==' }], orden: [{ campo: 'ultimoEn', dir: 'desc' }] },
@@ -213,7 +219,12 @@ export const FORMAS_CONSULTA: readonly FormaConsulta[] = [
 
 /** La forma (sin valores) de una consulta concreta. */
 export function formaDe(c: ConsultaPlana): Omit<FormaConsulta, 'id'> {
-  return { filtros: c.restricciones.map((r) => ({ campo: r.campo, op: r.op })), orden: c.orden.map((o) => ({ ...o })) };
+  const sinValor = (r: Restriccion) => ({ campo: r.campo, op: r.op });
+  return {
+    filtros: c.restricciones.map(sinValor),
+    ...(c.alguna ? { alguna: c.alguna.map(sinValor) } : {}),
+    orden: c.orden.map((o) => ({ ...o })),
+  };
 }
 
 /** La consulta de cada filtro de la lista. Con `limite` = una página; sin él, para contar. */
@@ -228,9 +239,10 @@ export function consultaDeFiltro(filtro: Filtro, ahora: number, limite?: number)
     case 'humano':
       // Solo las de las últimas 24 h: «necesita humano» de hace una semana ya no es una urgencia.
       return con({
-        restricciones: [
+        restricciones: [{ campo: 'ultimoEn', op: '>=', valor: ahora - VENTANA_HORAS * HORA_MS }],
+        alguna: [
           { campo: 'atencionEstado', op: 'in', valor: [...ESTADOS_HUMANO] },
-          { campo: 'ultimoEn', op: '>=', valor: ahora - VENTANA_HORAS * HORA_MS },
+          { campo: 'necesitaHumano', op: '==', valor: true },
         ],
         orden: [{ campo: 'ultimoEn', dir: 'desc' }],
       });
@@ -430,13 +442,13 @@ export function textoRestante(ms: number): string {
 // ── Filtros ──────────────────────────────────────────────────────────────────
 
 /**
- * «Necesita humano» (decisión P2): `necesitaHumano === true` (lo escribirá H2) o un
- * estado de atención que pide a una persona (`operador`, `bloqueado`) con la
- * conversación activa en las últimas 24 h. Un documento sin ninguno de los dos no.
+ * «Necesita humano» (decisión P2): `necesitaHumano === true` (el pase a recepción) o un estado de atención que pide a
+ * una persona (`operador`, `bloqueado`), en los dos casos con la conversación activa en las últimas 24 h. El mismo
+ * criterio de la consulta del filtro.
  */
 export function necesitaHumanoDe(f: Ficha, ahora: number): boolean {
-  if (f.necesitaHumano) return true;
-  return ESTADOS_HUMANO.includes(f.atencionEstado) && f.ultimoEn !== null && f.ultimoEn >= ahora - VENTANA_HORAS * HORA_MS;
+  if (f.ultimoEn === null || f.ultimoEn < ahora - VENTANA_HORAS * HORA_MS) return false;
+  return f.necesitaHumano || ESTADOS_HUMANO.includes(f.atencionEstado);
 }
 
 /**

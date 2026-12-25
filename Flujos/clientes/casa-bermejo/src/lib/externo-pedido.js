@@ -96,7 +96,7 @@ function vxResolverComprobante(c) {
 // aquí solo queda la ENVOLTURA, hasta E5: convierte la decisión `derivar` en la derivación del flujo (`vxDerivar`) y el aviso planeado en el aviso de consulta (`vxAvisoConsulta`).
 // `ok` significa que el comprobante llegó y que sus datos coinciden con el pedido: NUNCA «pago acreditado» ni «verificado» (prohibición 3).
 // -----------------------------------------------------------------------------
-const vxAa = aaCrear({ frase: (clave, valores) => vdFrase(clave, valores), monto: (centavos, moneda) => vcMonto(centavos, moneda), textoDeAlias: (o, usted) => ttTextoDeAlias(o, usted) });
+const vxAa = aaCrear({ frase: (clave, valores) => vdFrase(clave, valores), monto: (centavos, moneda) => vcMonto(centavos, moneda), textoDeAlias: (o, usted) => ttTextoDeAlias(Object.assign({}, o, { enlace: '' }), usted) });
 function vxDeAlias(c, r) {
   if (r.tipo === 'derivar') return Object.assign(vxDerivar(c, r.motivo), r.extras);
   if (r.tipo === 'alias_pedir') return { tipo: r.tipo, aviso: vxAvisoConsulta(c, r.avisoMotivo), avisoSi: r.avisoSi, servidor: r.servidor, cancelarCobro: r.cancelarCobro };
@@ -105,7 +105,7 @@ function vxDeAlias(c, r) {
 }
 // «pagar» en Argentina con un pedido anotado: se pide el alias al servidor. El mensaje es de ESTE turno; la llamada la hace «Avisar al servidor» con `servidor` de «Armar avisos».
 function vxResolverAliasPedir(c) {
-  return vxDeAlias(c, vxAa.decidirPedido({ pedidoId: c.ficha.aliasPedidoId, from: c.from, aliasPedir: c.aliasPedir, ahora: c.ahora, usted: !!(c.base && c.base.tratamiento === 'usted') }));
+  return !(c.base && c.base.cobroPorAliasAr === true) ? { tipo: 'alias_cerrado', aviso: null } : vxDeAlias(c, vxAa.decidirPedido({ pedidoId: c.ficha.aliasPedidoId, from: c.from, aliasPedir: c.aliasPedir, ahora: c.ahora, usted: !!(c.base && c.base.tratamiento === 'usted') }));
 }
 // El comprobante de Argentina, ya cotejado por el servidor (`cotejarAliasArs`) en el nodo «Cotejar en el servidor».
 function vxResolverComprobanteAlias(c) {

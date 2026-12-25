@@ -339,6 +339,23 @@ describe('la herramienta con --conservar-crm (n8n de mentira)', () => {
     expect(Object.values(baseDe(b)).filter((v) => /^REEMPLAZAR_/.test(String(v)))).toEqual([]);
   });
 
+  it('la ficha del anuncio queda SIMULADA: sin red, sin la llave del relé, con las mismas conexiones, y contesta una ficha válida para el id pedido', async () => {
+    nuevo();
+    const r = await sobreDemoA(['--aplicar']);
+    expect(r.codigo, r.salida).toBe(0);
+    expect(r.salida).toContain('Ficha del anuncio SIMULADA');
+    const b = puts[0]!;
+    const n = nodo(b, 'Ficha del anuncio');
+    expect(n.type).toBe('n8n-nodes-base.code');
+    expect(n.credentials).toBeUndefined();
+    expect(JSON.stringify(b)).not.toMatch(/AAB1|REEMPLAZAR_URL_INTERNA_DEL_RELE|envio\/anuncios/);
+    for (const k of ['¿Pedir la ficha del anuncio?', 'Ficha del anuncio']) expect(b.connections[k], k).toEqual(leerJson(ENSAYO).connections[k]);
+    const id = '12345678000000';
+    const $ = (): J => ({ first: () => ({ json: { ruta: 'sigue', pedirFicha: id } }) });
+    const salida = (new Function('$', String(n.parameters.jsCode)) as (x: unknown) => J[])($);
+    expect(salida[0]!.json).toMatchObject({ statusCode: 200, body: { version: 1, anuncio: { id }, creativo: { titulo: 'Anuncio de ensayo' } } });
+  });
+
   it('se NIEGA, sin ningún PUT: sin --autorizo-hoja-de-prueba en --aplicar', async () => {
     nuevo();
     const r = await sobreDemoA(['--aplicar'], 'chat.local.json', true, false);

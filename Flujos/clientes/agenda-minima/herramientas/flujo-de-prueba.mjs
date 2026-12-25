@@ -169,6 +169,7 @@ if (bandera('borrar')) {
  *     credencial): la suscripción de Meta no se toca.
  *   - Credenciales por NOMBRE, explícitas, todas del Demo A (tabla CRED_DEMO_A). Se niega si un
  *     nodo queda sin credencial o si una credencial nombra a un cliente o a un sistema ajeno.
+ *   - «Ficha del anuncio» (si el candidato la trae) queda SIMULADA: un Code sin red ni credencial. La llave del relé nunca llega a un demo.
  *   - «Enviar a WhatsApp» y «Enviar respaldo» pasan de Header Auth (Graph Bearer de Bellido, que
  *     el Demo A no tiene) a la credencial predefinida whatsAppApi: el único cambio de parámetros.
  *   - Antes de escribir guarda el flujo vivo ENTERO en --respaldo (600): es la vuelta atrás exacta.
@@ -574,6 +575,12 @@ function llamaAGraph(url) {
 }
 
 if (SOBRE_DEMO || bandera('restaurar-respaldo')) {
+  const NODO_FICHA = 'Ficha del anuncio';
+  // La respuesta del relé que lee la pieza común `ficha-del-anuncio.js`: 200, versión 1 y el MISMO id pedido.
+  const codigoDeFichaSimulada = (idPedido) => [
+    `const id = ${idPedido};`,
+    "return [{ json: { statusCode: 200, body: { version: 1, anuncio: { id }, creativo: { titulo: 'Anuncio de ensayo', cuerpo: 'Ficha simulada del ensayo, sin conexión con el relé.' } } } }];",
+  ].join('\n');
   const RESPALDO = resolve(opcion('respaldo') ?? morir('falta --respaldo <archivo fuera del repositorio>'));
   if (dentroDelRepo(RESPALDO)) morir('--respaldo tiene que estar FUERA del repositorio (lleva ids)');
   const vivo = await llamar('GET', `/workflows/${env.N8N_WORKFLOW_ID}`);
@@ -679,6 +686,16 @@ if (SOBRE_DEMO || bandera('restaurar-respaldo')) {
       salidas[tipoSalida] = grupos.map((g) => (g ?? []).filter((c) => !NODOS_CRM_DE_BELLIDO.includes(c.node)));
     }
   }
+  // 2c. LA FICHA DEL ANUNCIO en el ensayo es SIMULADA (25/12/2026): la llave del relé es de la línea de un comercio y también ENVÍA por ella; un demo no la usa (prohibición 5).
+  // «Ficha del anuncio» pasa a un nodo Code del mismo nombre, sin red ni credencial, que contesta una ficha fija para el id que se pedía: el resto del camino (pregunta, lectura, bloque al modelo) es el de producción.
+  let fichaSimulada = false;
+  b.nodes = b.nodes.map((n) => {
+    if (n.name !== NODO_FICHA || n.type !== 'n8n-nodes-base.httpRequest') return n;
+    const id = String(n.parameters?.url ?? '').match(/\/v1\/envio\/anuncios\/\{\{ ([\s\S]+) \}\}$/) ?? morir(`«${NODO_FICHA}» no tiene la URL de anuncios de la pieza común: no se arma el ensayo`);
+    fichaSimulada = true;
+    return { id: n.id, name: n.name, type: 'n8n-nodes-base.code', typeVersion: 2, position: n.position, parameters: { jsCode: codigoDeFichaSimulada(id[1]) }, onError: 'continueRegularOutput', alwaysOutputData: true,
+      notes: 'ENSAYO: ficha del anuncio simulada, sin relé ni credencial.' };
+  });
   // 3. credenciales por nombre
   const lista = (await llamar('GET', '/credentials?limit=250')).datos.data ?? [];
   const repetidos = lista.map((c) => c.name).filter((x, i, a) => a.indexOf(x) !== i);
@@ -784,6 +801,7 @@ if (SOBRE_DEMO || bandera('restaurar-respaldo')) {
   console.log(`Trigger vivo: webhookId …${String(t.webhookId ?? '').slice(-4) || '(sin webhookId)'}; flujo vivo activo=${vivo.datos.active}`);
   console.log(`Candidato (${ARCHIVO.split(sep).slice(-2).join('/')}): ${b.nodes.length} nodos (con el disparador del ${D.etiqueta}). El nombre del flujo queda «${vivo.datos.name}».`);
   console.log(`Phone id del cliente en el JSON: ${MARCA_PHONE.test(readFileSync(ARCHIVO, 'utf8')) ? `reemplazado en memoria por el del ${D.etiqueta} (no se muestra)` : 'no trae'}`);
+  if (fichaSimulada) console.log(`Ficha del anuncio SIMULADA: «${NODO_FICHA}» no llama al relé ni usa su llave. Solo corre si el mensaje llega con el referral de un anuncio.`);
   if (CONSERVAR_CRM) console.log('miniCRM CONSERVADO (--conservar-crm): escribe en la hoja de PRUEBA con «'+CRED_HOJA_DE_ENSAYO+'»; el id de la hoja no se muestra.');
   if (quitadosCrm) console.log(`Nodos quitados del candidato: ${quitadosCrm} (la rama del miniCRM de Bellido): el ensayo en el Demo A no escribe en ninguna planilla y n8n 2.x no publica nodos de Google sin credencial.`);
   console.log(`Nodos que se van: ${[...nv].filter((x) => !nb.has(x)).length} · que llegan: ${[...nb].filter((x) => !nv.has(x)).length} · en los dos: ${[...nb].filter((x) => nv.has(x)).length}`);

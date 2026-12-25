@@ -45,14 +45,15 @@ const enElCodigo = (codigo: string, t: string): boolean => codigo.includes(comoL
 
 describe('E2 · los datos del comercio de Casa Bermejo', () => {
   it('el manifiesto declara las claves y el archivo trae exactamente esas (el lector común las valida: sin teléfonos, sin marcadores, sin claves reservadas)', () => {
-    expect(CLAVES).toEqual(['promptVoz', 'promptVozB', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos', 'marcaParaNegacion', 'palabrasNoNombre']);
-    expect(Object.keys(DATOS)).toEqual(CLAVES);
+    expect(CLAVES).toEqual(['promptVoz', 'promptVozB', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos', 'marcaParaNegacion', 'palabrasNoNombre', 'cobroPorAliasAr']);   // la última: Orden de Andres del 23/12/2026 («quita el alias de pagos para Bermejo, coloca el mensaje de comunicación con recepción»)
+    expect([...Object.keys(DATOS)].sort()).toEqual([...CLAVES].sort());
+    expect(DATOS['cobroPorAliasAr']).toBe(false);
   });
   it('«Config base» de los dos flujos lleva cada clave, como texto JSON del dato', () => {
     for (const flujo of [PRODUCCION, PRUEBA]) {
       for (const c of CLAVES) {
         const a = (((flujo.nodes.find((n) => n.name === 'Config base')!.parameters as J)['assignments'] as J)['assignments'] as { id: string; name: string; value: string }[]).find((x) => x.name === c);
-        expect(a?.value, c).toBe(JSON.stringify(DATOS[c]));
+        expect(a?.value, c).toBe(typeof DATOS[c] === 'boolean' ? DATOS[c] : JSON.stringify(DATOS[c]));
         expect(a?.id, c).toBe(`dt-${c}`);
       }
     }
@@ -83,8 +84,11 @@ describe('E2 · los datos del comercio de Casa Bermejo', () => {
     // Batería de 60 casos de Silvana, carril código (19/12/2026): textos NUEVOS de Silvana (pago de Argentina, grupo del Live, pasero propio, provincia, despedida, costo del pedido y retomar). Nunca estuvieron en el código de ANTES.
     const frasesSalida = DATOS['frasesSalida'] as Record<string, string>;
     const deSilvanaSalida = trozosDe(['g.plazoDespacho', 'g.pagoArTu', 'g.pagoArUsted', 'g.grupoLiveTu', 'g.grupoLiveUsted', 'g.envioProvinciaTu', 'g.envioProvinciaUsted', 'g.despedidaTu', 'g.despedidaUsted', 'g.costoPedidoTu', 'g.costoPedidoUsted', 'g.retomarTu', 'g.retomarUsted', 'g.saludoLugarTu', 'g.saludoLugarUsted', 'g.saludoLugarLiveTu', 'g.saludoLugarLiveUsted'].map((k) => frasesSalida[k]), true);
+    // Auditoría de la comercial (23/12/2026): textos NUEVOS (pedido anotado y costo exacto del envío con el pedido confirmado). Nunca estuvieron en el código de ANTES.
+    // Orden de Andres del 23/12/2026 («quita el alias de pagos para Bermejo, coloca el mensaje de comunicación con recepción»): textos nuevos de Argentina, posteriores al código congelado.
+    const del2312 = [...trozosDe(['procedimientoPagoArgentinaTu', 'procedimientoPagoArgentinaUsted'].map((k) => frasesE4[k]), true), ...trozosDe(['comprobante_sin_alias', 'alias_vencido', 'alias_en_revision', 'alias_problema'].map((k) => (DATOS['derivacionIntros'] as J)[k])), ...trozosDe([(DATOS['textos'] as J)['pedidoAnotado'], (DATOS['derivacionIntros'] as J)['envio_a_cotizar'], (DATOS['motivosAviso'] as J)['envio_a_cotizar'], (DATOS['textos'] as J)['promptPedidoAnotado'], (DATOS['textos'] as J)['promptSeHablaDe']])];
     const hallados = TROZOS.filter((t) => enElCodigo(CODIGO_CONGELADO, t));
-    expect(TROZOS.filter((t) => !hallados.includes(t) && !nuevos.includes(t) && !deE4.includes(t) && !deC.includes(t) && !delPrompt.includes(t) && !deSilvana.includes(t) && !deSilvanaSalida.includes(t))).toEqual([]);
+    expect(TROZOS.filter((t) => !hallados.includes(t) && !nuevos.includes(t) && !deE4.includes(t) && !deC.includes(t) && !delPrompt.includes(t) && !deSilvana.includes(t) && !deSilvanaSalida.includes(t) && !del2312.includes(t))).toEqual([]);
   });
   it('NEGADO: ningún texto movido queda en el código propio de `src/`', () => {
     expect(TROZOS.filter((t) => enElCodigo(SRC, t))).toEqual([]);

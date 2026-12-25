@@ -109,10 +109,12 @@ describe('6.1 el procedimiento y los medios de pago se dicen por lo que el comer
       expect(t).toMatch(/recepción/);
       expect(t).toMatch(/«Confirmar pedido»/);
     });
-    it(`Argentina (${usted ? 'usted' : 'tú'}): «al confirmar le indico cómo pagar», sin nombrar el alias ni un QR`, () => {
+    it(`Argentina (${usted ? 'usted' : 'tú'}): «el pago lo coordina recepción», sin nombrar el alias ni un QR`, () => {
       const t = textos(pregunta(crear({ catalogo: catAr(), modeloDice: modeloLibre, ...base }), ARGENTINO, '¿cómo compro?')).join(' ');
       expect(t).not.toMatch(/QR|alias|transferencia/);
-      expect(t).toMatch(/al confirmar (?:le|te) indico cómo pagar/);
+      // Orden de Andres del 23/12/2026 («quita el alias de pagos para Bermejo, coloca el mensaje de comunicación con recepción»).
+      expect(t).toMatch(/el pago lo coordina recepción, con el botón/);
+      expect(t).not.toMatch(/indico cómo pagar/);
     });
   }
   it('los modos de entrega salen de los que el comercio ofrece: solo retiro, solo envío', () => {

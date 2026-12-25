@@ -104,7 +104,7 @@ describe('«Mas economicosss???»: la enumeración «y luego el …» no es un p
     const r = yaSaludado(ARGENTINO, HAIKU_LUEGO, 'Mas economicosss???');
     expect(r.avisos).toBe(0);
     expect(r.boton).toBe(false);
-    expect(r.texto).toContain('y luego el Aire de prueba 12.000 BTU Inverter a ARS 616.000');
+    expect(r.texto).toContain('y luego el Aire de prueba 12.000 BTU Inverter a $ 616.000');   // 23/12/2026 (punto 2a): «$» para el «+54»
     expect(r.texto).not.toContain(PASE);
   });
   it('«Quitar la frase, sin pase» (21/12/2026; antes pasaba con recepción): «¿Cuál prefieres y te consulto el envío a tu zona?» queda en «¿Cuál prefieres?», sin pase', () => {
@@ -116,7 +116,7 @@ describe('«Mas economicosss???»: la enumeración «y luego el …» no es un p
   it('«… y luego te paso el costo del envío» sigue siendo un plazo, y por «Quitar la frase, sin pase» (21/12/2026) se quita: queda el precio, sin pase', () => {
     const r = yaSaludado(ARGENTINO, 'El más económico es el Aire de prueba 12.000 BTU On/Off a 458.000 ARS, y luego te paso el costo del envío.', 'Mas economicosss???');
     expect(r.avisos).toBe(0);
-    expect(r.texto).toContain('El más económico es el Aire de prueba 12.000 BTU On/Off a ARS 458.000.');
+    expect(r.texto).toContain('El más económico es el Aire de prueba 12.000 BTU On/Off a $ 458.000 pesos argentinos.');
     expect(r.texto).not.toMatch(/te paso el costo/);
   });
 });

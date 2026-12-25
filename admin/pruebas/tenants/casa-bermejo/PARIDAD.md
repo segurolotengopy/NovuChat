@@ -54,3 +54,7 @@ Qué hace E4: integra en el flujo de Casa Bermejo las nueve piezas comunes nueva
 4. Cada pieza tiene su prueba de equivalencia contra un golden grabado con las `bm*` de `origin/main` 8ef54c7ba (`e4/*.golden.json`): en CI solo se LEE. Como las `bm*` originales ya no existen, el golden de A1 y A2 no se puede regrabar desde el código vivo (la prueba lo dice en voz alta); el de B1 y B2 tampoco.
 5. `lineasMax` de Casa Bermejo baja de 3.423 a 2.092 (medido con la definición de `codigo-propio.test.ts`).
 6. Los datos de las piezas viven en `admin/scripts/datos/casa-bermejo/config-base.json` (los fragmentos `e4/*.datos.json` se borraron al unirlos).
+
+## Auditoría de la comercial (23/12/2026)
+
+`DIFERENCIAS_AUDITORIA_2312` declara, campo por campo, las diferencias intencionales de la tanda: el `pase` en el reporte saliente (punto 7), «$» en lugar de «ARS» para el «+54» y su marca en la ficha (2a), el tema recordado en la ficha (decisión 3) y la despedida ante «gracias» (6c, guion `carrito-catalogo-web`). La prueba de bytes quita además la única sentencia nueva del reporte (`if (m.pase) r.pase = m.pase;`). Mensajes por conversación: 0.

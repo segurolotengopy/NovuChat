@@ -103,7 +103,7 @@ function pedCrear(d) {
     const avisoEnvio = envio === 'cotizar' && E.esEnvio(entrega.modo) && !cambioConQr
       ? { tipo: 'pedido', clave: 'pedido', lineas: lineas, total: total, entrega: entrega, cotejo: 'QR emitido o por emitir, sin comprobante aún; COTIZAR ENVÍO por fuera', repetido: false } : null;
     return Object.assign(base, {
-      tipo: 'qr', envio: envio, umbralBs: umbral, aviso: avisoEnvio, total: total, monto: monto, pedidoId: pedIdPedido(c.ahora, f.pedidos + 1, d.prefijoInterno()), mediaId: c.cobro.mediaId, resumen: vcResumen(lineas), cambioDePedido: cambioConQr,
+      tipo: 'qr', envio: envio, umbralBs: umbral, aviso: avisoEnvio, total: total, monto: monto, pedidoId: pedIdPedido(c.ahora, f.pedidos + 1, d.prefijoInterno()), qrUrl: c.cobro.qrUrl, resumen: vcResumen(lineas), cambioDePedido: cambioConQr,
       cancelarCobro: cambioConQr, cierre: false,
     });
   }
