@@ -9,9 +9,9 @@
  * `aplicar-persona-puede-escribir.mjs`: mismas salvaguardas, mismo respaldo, mismos códigos de salida.
  *
  *   node scripts/plataforma/aplicar-persona-puede-enviar-medios.mjs --proyecto <id> --tenant <id> \
- *        --valor true|false [--aplicar] [--respaldo <ruta>] [--confirmo-produccion <tenant>]
+ *        --valor true|false [--alias <clienteNN> --env <archivo> [--sin-redespliegue]] [--aplicar] [--respaldo <ruta>] [--confirmo-produccion <tenant>]
  *   node scripts/plataforma/aplicar-persona-puede-enviar-medios.mjs --revertir --respaldo <ruta> \
- *        --tenant <id> --proyecto <id> [--aplicar] [--confirmo-produccion <tenant>]
+ *        --tenant <id> --proyecto <id> [--alias <clienteNN> --env <archivo> [--sin-redespliegue]] [--aplicar] [--confirmo-produccion <tenant>]
  *
  * ANTES DE ENCENDER (no lo verifica el script; lo verifica quien lo corre y lo autoriza Andres):
  *   · las Functions `enviarAdjuntoComoPersona` y `leerAdjuntoPersona` abiertas a invocación
@@ -31,8 +31,11 @@
  *     con 2 igualmente (las precondiciones se evalúan antes que la idempotencia; no se «perdona» una ficha
  *     que ya no las cumple). Apagar (`--valor false`) no exige nada más: es la dirección segura;
  *   · si la ficha ya tiene el campo con algo que no es un booleano, no se pisa;
- *   · para encender (y al revertir hacia `true`): ninguna ruta del comercio en `rutasWhatsApp` tiene
- *     `canalSalida === 'rele'` (el relé no sube adjuntos). Se evalúa antes que la idempotencia. Apagar no lo exige.
+ *   · para encender (y al revertir hacia `true`), si alguna ruta ACTIVA del comercio tiene `canalSalida === 'rele'`:
+ *     este script CORRE `verificar-salida-persona.mjs --medios` (solo lectura) para CADA alias distinto de esas rutas.
+ *     Exige `--alias` (el de una de ellas) y `--env`, y que ninguna carezca de alias; si una verificación falla, salida 2
+ *     y nada escrito. Sin rutas por relé no se pide nada de esto. Se evalúa antes que la idempotencia. Apagar no lo
+ *     exige nunca.
  *
  * QUÉ HACE.
  *   · SECO: una lectura; imprime valor actual → nuevo; no escribe.
@@ -55,7 +58,7 @@
  * SALIDA. 0: seco sin diferencias, o escritura hecha y comprobada. 1: el seco encontró diferencias.
  * 2: uso, salvaguarda o precondición (nada escrito). 3: error de ejecución. 130: Ctrl-C.
  *
- * COSTO. Seco: una lectura (más una consulta de rutas al encender). `--aplicar`: dos lecturas y dos escrituras
+ * COSTO. Seco: una lectura (más una consulta de rutas al encender y, con rutas por relé, la verificación de cada alias). `--aplicar`: dos lecturas y dos escrituras
  * (campo y auditoría) en un lote.
  * 0 mensajes por conversación. NO se corre contra producción sin el «sí» de Andres.
  */
@@ -65,19 +68,22 @@ import {
   ID_TENANT, comprobarProyecto, comprobarRespaldo, esTenantExcluidoDeBandera as esTenantExcluido, guardarRespaldo,
   leerRespaldoGenerico, mensajeDeInterrupcion, nombreExcluidoDeBandera as nombreExcluido, rutaDelRespaldoSigueIgual,
 } from './aplicar-consola-conversaciones.mjs';
+import { rutasActivasDelComercio, verificarSalidaReal } from './aplicar-persona-puede-retomar.mjs';
 
 export { comprobarProyecto, guardarRespaldo, mensajeDeInterrupcion };
 
 const CAMPO = 'personaPuedeEnviarMedios';
 const CAMPO_PREVIO = 'personaPuedeEscribir';
 export const ACCION_AUDITORIA = 'persona_puede_enviar_medios_cambiada';
-const CON_VALOR = ['proyecto', 'tenant', 'valor', 'respaldo', 'confirmo-produccion'];
-const BANDERAS = ['aplicar', 'revertir'];
+const CON_VALOR = ['proyecto', 'tenant', 'valor', 'respaldo', 'confirmo-produccion', 'alias', 'env'];
+const BANDERAS = ['aplicar', 'revertir', 'sin-redespliegue'];
+const ID_ALIAS = /^[A-Za-z][A-Za-z0-9]{1,29}$/;
+const ARCHIVO_ENV = /^\.env(\.[a-z0-9-]+)?$/;
 
 export const USO = '  node scripts/plataforma/aplicar-persona-puede-enviar-medios.mjs --proyecto <id> --tenant <id> --valor true|false '
-  + '[--aplicar] [--respaldo <ruta>] [--confirmo-produccion <tenant>]\n'
+  + '[--alias <clienteNN> --env <archivo> [--sin-redespliegue]] [--aplicar] [--respaldo <ruta>] [--confirmo-produccion <tenant>]\n'
   + '  node scripts/plataforma/aplicar-persona-puede-enviar-medios.mjs --revertir --respaldo <ruta> --tenant <id> --proyecto <id> '
-  + '[--aplicar] [--confirmo-produccion <tenant>]';
+  + '[--alias <clienteNN> --env <archivo> [--sin-redespliegue]] [--aplicar] [--confirmo-produccion <tenant>]';
 
 /** `--valor` solo acepta los textos exactos `true` y `false`. */
 export function validarValor(texto) {
@@ -131,6 +137,11 @@ export function analizarArgumentos(argv, env = process.env, opciones = {}) {
     problemas.push('contra producción, --aplicar exige --confirmo-produccion <tenant> (igual a --tenant)');
   }
 
+  const { alias, env: archivoEnv } = valores;
+  if (alias !== undefined && !ID_ALIAS.test(alias)) problemas.push('--alias inválido (letras y dígitos, de 2 a 30, empieza con letra)');
+  if (archivoEnv !== undefined && !ARCHIVO_ENV.test(archivoEnv)) problemas.push('--env tiene que ser un archivo .env de la raíz del repositorio (.env o .env.<nombre>)');
+  if ((alias === undefined) !== (archivoEnv === undefined)) problemas.push('--alias y --env van juntos (los pide la verificación de la salida publicada)');
+
   let valor = null;
   if (revertir) {
     if ('valor' in valores) problemas.push('--revertir no admite --valor: restaura lo del respaldo');
@@ -150,7 +161,7 @@ export function analizarArgumentos(argv, env = process.env, opciones = {}) {
     if (r.ok) { respaldoReal = respaldo; respaldoResuelto = r.real; } else problemas.push(r.motivo);
   }
   if (problemas.length) return { ok: false, problemas };
-  return { ok: true, cfg: { proyecto, entorno: proy.entorno, tenant, valor, aplicar, revertir, respaldo: respaldoReal, respaldoResuelto } };
+  return { ok: true, cfg: { proyecto, entorno: proy.entorno, tenant, valor, aplicar, revertir, respaldo: respaldoReal, respaldoResuelto, alias: alias ?? null, envArchivo: archivoEnv ?? null, sinRedespliegue: banderas.includes('sin-redespliegue') } };
 }
 
 // ===========================================================================
@@ -200,13 +211,31 @@ const AVISO_ENCENDER = [
   '  ANTES DE ENCENDER (este script no lo verifica):',
   '    · verificar-salida-persona con --medios, con 4a y 4f en OK;',
   '    · las Functions enviarAdjuntoComoPersona y leerAdjuntoPersona abiertas a invocación.',
+  '  (Si la ruta envía por el relé, este script sí corre esa verificación con --medios antes de escribir.)',
 ].join('\n');
 
-const MOTIVO_RELE = 'una ruta del comercio envía por el relé (canalSalida «rele»): por el relé no salen adjuntos';
-/** ¿Alguna ruta del comercio envía por el relé? Una consulta, solo al encender. */
-async function enviaPorRele(db, tenant) {
-  const snap = await db.collection('rutasWhatsApp').where('tenantId', '==', tenant).get();
-  return snap.docs.some((d) => d.get('canalSalida') === 'rele');
+/** Los alias son del secreto de rutas: en pantalla solo la cola. */
+const cola = (v) => `…${String(v).slice(-4)}`;
+
+/**
+ * Lo que hace falta para ENCENDER cuando alguna ruta activa envía por el relé: que la salida publicada de CADA alias por
+ * relé pase `verificar-salida-persona.mjs --medios` (la corre este script; declarar que ya se hizo no vale). `null` = se
+ * puede; 2 = no. Sin rutas por relé no pide nada. Solo lecturas.
+ */
+async function comprobarRele(cfg, deps, log) {
+  const rele = (await rutasActivasDelComercio(deps.db, cfg.tenant)).filter((r) => r.canal === 'rele');
+  if (rele.length === 0) return null;
+  const no = (motivo) => { log(`\n  ✗ No se enciende: una ruta del comercio envía por el relé y ${motivo}. No se escribió nada.\n`); return 2; };
+  const aliases = [...new Set(rele.map((r) => r.alias))];
+  if (aliases.some((a) => typeof a !== 'string' || a === '')) return no('una ruta por relé no tiene alias (aliasSecreto): no se puede verificar su salida');
+  if (typeof deps.verificarSalida !== 'function' || !cfg.alias || !cfg.envArchivo) return no('hay que verificar su salida publicada: faltan --alias y --env');
+  if (!aliases.includes(cfg.alias)) return no('--alias no es el de ninguna de sus rutas por relé');
+  for (const alias of aliases) {
+    log(`\n  Verificando la salida publicada con --medios (solo lectura) · alias ${cola(alias)}…`);
+    const v = await deps.verificarSalida({ ...cfg, alias }, { opcion: '--medios' });
+    if (v?.ok !== true) return no(`la salida publicada del alias ${cola(alias)} no pasó la verificación con --medios`);
+  }
+  return null;
 }
 
 const mostrar = (ficha, hay) => (hay ? (esBooleano(ficha[CAMPO]) ? String(ficha[CAMPO]) : '(no es un booleano)') : 'AUSENTE (equivale a false)');
@@ -236,7 +265,7 @@ async function leerFicha(db, tenant) {
 }
 
 /**
- * Corre la operación ya validada. `deps`: `{ db, FieldValue, log, marcarEscritura, env }`. Devuelve el código de salida.
+ * Corre la operación ya validada. `deps`: `{ db, FieldValue, log, marcarEscritura, env, verificarSalida }`. Devuelve el código de salida.
  */
 export async function ejecutar(cfg, deps) {
   const { db, FieldValue } = deps;
@@ -265,10 +294,6 @@ export async function ejecutar(cfg, deps) {
     log(`\n  ${cfg.aplicar ? 'REVERTIR' : 'SECO (solo una lectura)'} · ${rotulo}\n`);
     log(`  «${CAMPO}» antes del respaldo : ${previo.presente ? previo.valor : 'AUSENTE (se eliminaría el campo)'}`);
     log(`  «${CAMPO}» hoy                : ${mostrar(ficha, hoyPresente)}`);
-    if (previo.presente && previo.valor === true && await enviaPorRele(db, cfg.tenant)) {
-      log(`\n  ✗ Revertir volvería a ENCENDER la bandera y ${MOTIVO_RELE}. No se escribió nada.\n`);
-      return 2;
-    }
     const yaIgual = previo.presente ? hoyPresente && ficha[CAMPO] === previo.valor : !hoyPresente;
     if (yaIgual) { log('\n  ✓ La ficha ya está como el respaldo: nada que revertir.\n'); return 0; }
     if (!hoyPresente || ficha[CAMPO] !== escrito) {
@@ -283,6 +308,8 @@ export async function ejecutar(cfg, deps) {
         log(`\n  ✗ Revertir volvería a ENCENDER la bandera y a la ficha le falta: ${faltan.join('; ')}. No se escribió nada.\n`);
         return 2;
       }
+      const no = await comprobarRele(cfg, deps, log);
+      if (no !== null) return no;
       log(`\n${AVISO_ENCENDER}`);
     }
     if (!cfg.aplicar) {
@@ -320,10 +347,8 @@ export async function ejecutar(cfg, deps) {
       log(`\n  ✗ Para encenderla falta en la ficha: ${faltan.join('; ')}. No se escribió nada.\n`);
       return 2;
     }
-    if (await enviaPorRele(db, cfg.tenant)) {
-      log(`\n  ✗ No se enciende: ${MOTIVO_RELE}. No se escribió nada.\n`);
-      return 2;
-    }
+    const no = await comprobarRele(cfg, deps, log);
+    if (no !== null) return no;
   }
 
   if (hoyPresente && ficha[CAMPO] === cfg.valor) { log(`\n  ✓ «${CAMPO}» ya está escrita con ese valor: nada que hacer.\n`); return 0; }
@@ -394,7 +419,7 @@ async function principal() {
     console.error(mensajeDeInterrupcion(corrida.estado));
     process.exit(130);
   });
-  const codigo = await ejecutar(cfg, { db, FieldValue, marcarEscritura: (v) => { corrida.estado = v; } });
+  const codigo = await ejecutar(cfg, { db, FieldValue, verificarSalida: (c, o) => verificarSalidaReal(c, o), marcarEscritura: (v) => { corrida.estado = v; } });
   await db.terminate().catch(() => {});
   process.exit(codigo);
 }

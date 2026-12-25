@@ -76,6 +76,8 @@ export interface Opciones {
   conPasoDePedido?: boolean;
   /** Valores de «Config base» que la prueba quiera cambiar. */
   base?: Record<string, unknown>;
+  /** Dobles que reemplazan a los del mundo, por nombre de nodo (por ejemplo, la ficha del anuncio). */
+  dobles?: Record<string, Doble>;
   /** Lo que devuelven los medios. */
   medio?: { bytes?: number; url?: string; mime?: string; transcripcion?: string | null; clasificacion?: J | null };
 }
@@ -183,6 +185,9 @@ export function crear(o: Opciones = {}): Mundo {
     'Describir documento': clasificar,
     'Enviar a WhatsApp': enviar('Enviar a WhatsApp'),
     'Enviar respaldo': enviar('Enviar respaldo'),
+    // La ficha vigente del anuncio (módulo `campanas`): sin ficha por omisión; el turno sigue con lo que trae el `referral`.
+    'Ficha del anuncio': () => ({ statusCode: 404, body: {} }),
+    ...(o.dobles ?? {}),
   };
   mundo = crearMundo({
     flujo: o.flujo ?? PRODUCCION,

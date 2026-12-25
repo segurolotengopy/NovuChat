@@ -1,4 +1,4 @@
-// SALIDA DE PERSONA (adjuntos, B3), paso A: de la lectura del adjunto a la subida a Meta.
+// SALIDA DE PERSONA (adjuntos, B3), paso A: de la lectura del adjunto a la subida (Meta o rele).
 // Se ejecuta una vez por item (modo "cada item"), tras `Leer adjunto`.
 //
 // `leerAdjuntoPersona` devuelve los bytes crudos como `application/octet-stream` (no el mime
@@ -29,5 +29,8 @@ const largo = h['content-length'];
 if (!binario || !a || String(h['x-novuchat-mime'] ?? '') !== a.mime || String(h['x-novuchat-sha256'] ?? '') !== a.sha256
   || (largo !== undefined && Number(largo) !== a.tamano)) return falla('NV-ADJUNTO-INTEGRIDAD');
 
-return { json: { ...base, ruta: 'subir', mime: a.mime },
+// Por el rele, la subida y el envio comparten el almacen de `Idempotency-Key`: la de subida es OTRA (`.medio`), o el
+// rele responde 422 (misma clave, otro pedido).
+const porRele = p.canal === 'rele';
+return { json: { ...base, ruta: porRele ? 'subir-rele' : 'subir', mime: a.mime, ...(porRele ? { claveSubida: p.claveRele + '.medio' } : {}) },
   binary: { adjunto: { ...binario, mimeType: a.mime, fileName: 'adjunto.' + a.ext, fileExtension: a.ext } } };

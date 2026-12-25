@@ -40,7 +40,20 @@ const sinOtroMercado = (f: Flujo): Flujo => {
   if (conex['Traer catálogo'] && destino.length) conex['Traer catálogo'].main[0] = destino;
   return c;
 };
-const sinRafaga = (f: Flujo): Flujo => sinOtroMercado(quitarRafaga(JSON.parse(JSON.stringify(f)) as Flujo) as Flujo);
+/** Deshace SOLO los dos nodos de la ficha vigente del anuncio (24/12/2026): los quita y vuelve a conectar «¿Bajar medio?» (salida «no») con «Decidir turno». Su conducta se prueba aparte (`ficha-del-anuncio-flujo.test.ts`). En la variante sin ellos no hace nada. */
+const sinFicha = (f: Flujo): Flujo => {
+  const c = JSON.parse(JSON.stringify(f)) as Flujo;
+  const [PREGUNTA, FICHA] = ['¿Pedir la ficha del anuncio?', 'Ficha del anuncio'] as const;
+  const conex = c.connections as Record<string, { main: { node: string; type: string; index: number }[][] }>;
+  const destino = conex[PREGUNTA]?.main[1]?.[0];
+  if (!destino) return c;
+  c.nodes = c.nodes.filter((n) => n.name !== PREGUNTA && n.name !== FICHA);
+  delete conex[PREGUNTA];
+  delete conex[FICHA];
+  for (const salidas of Object.values(conex)) for (const lista of salidas.main ?? []) for (const d of lista ?? []) if (d.node === PREGUNTA) d.node = destino.node;
+  return c;
+};
+const sinRafaga = (f: Flujo): Flujo => sinFicha(sinOtroMercado(quitarRafaga(JSON.parse(JSON.stringify(f)) as Flujo) as Flujo));
 /** Orden de Andres del 23/12/2026 (quitar el alias de pagos en Argentina): deshace SOLO su cambio de DATOS (los textos de Argentina vuelven a los de antes y `cobroPorAliasAr` se enciende) para que la red siga midiendo el CÓDIGO.
  * La conducta con el dato apagado y los textos nuevos se prueba en `argentina-pago-con-recepcion-23-12.test.ts`. Cada texto nuevo tiene que estar en «Config base»: si cambia, esto falla. */
 const TEXTOS_DEL_23_12: [nuevo: string, antes: string][] = [
@@ -107,7 +120,7 @@ const cadenas = (v: unknown, salida: string[] = []): string[] => {
 /** Lo que el cliente y el comercio LEEN: el cuerpo completo de cada mensaje y de cada aviso enviado a Meta. */
 const salientes = (r: ResultadoGuion): string[] => r.turnos.flatMap((t) => cadenas([t.mensajes, t.avisos]));
 /** Las claves de `datosDelTenant` del manifiesto de Casa Bermejo (E2): las únicas asignaciones nuevas admitidas en «Config base». */
-const DATOS_DEL_TENANT = ['esperaRafagaSeg', 'promptVoz', 'promptVozB', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos', 'marcaParaNegacion', 'palabrasNoNombre', 'textoLibreParaTodos', 'cobroPorAliasAr'];   // las dos últimas: la negación implícita de ser una IA en el texto libre (compuerta 2 del #1371, 18/12/2026)
+const DATOS_DEL_TENANT = ['esperaRafagaSeg', 'promptVoz', 'promptVozB', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos', 'marcaParaNegacion', 'palabrasNoNombre', 'textoLibreParaTodos', 'cobroPorAliasAr', 'fichaDelAnuncio'];   // las dos últimas: la negación implícita de ser una IA en el texto libre (compuerta 2 del #1371, 18/12/2026)
 const NUNCA_ACREDITADO = /acreditad|verificad[oa] (el|tu|su) pago|recibimos (tu|su) pago/i;
 
 let ANTES: ResultadoGuion[];
@@ -307,7 +320,7 @@ describe('6. la ráfaga (tramo 3b, 18/12/2026) se declara aparte: es la única d
     // Con las mismas opciones con que lo arma `construir.mjs` (sin ellas la pieza común no termina: anotado para el revisor).
     expect(hallazgosDeLaRafaga(PRODUCCION, { exigir: true, campos: OPCIONES_DE_LA_RAFAGA.campos, fuente: OPCIONES_DE_LA_RAFAGA.fuente, consumidor: OPCIONES_DE_LA_RAFAGA.consumidor })).toEqual([]);
     expect(sinRafaga(PRODUCCION).nodes).toHaveLength(76);
-    expect(PRODUCCION.nodes).toHaveLength(81);   // + «Traer catálogo del otro mercado» (19/12/2026), que `sinRafaga` también deshace
+    expect(PRODUCCION.nodes).toHaveLength(83);   // + los dos de la ficha del anuncio (24/12/2026) y + «Traer catálogo del otro mercado» (19/12/2026), que `sinRafaga` también deshace
   });
 });
 

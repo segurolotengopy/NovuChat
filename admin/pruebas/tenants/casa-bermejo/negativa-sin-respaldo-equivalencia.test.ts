@@ -55,9 +55,10 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 23/12/2026: re-fijadas al unir main (PR #1427, QR por enlace) con la auditoría de la comercial; JSON regenerados con `construir.mjs`.
   // 24/12/2026: re-fijadas por la batería con Haiku real (CB-03, CB-20 y CB-21): solo textos del prompt en `config-base.json`; sin cambio de nodos ni de mensajes por conversación.
   // 24/12/2026: re-fijadas por el PR siguiente al 1431 (datos dichos antes del pedido, saludo con el modelo caído, envío aparte, pago con el pedido confirmado, anular y línea del pendiente); JSON regenerados con `construir.mjs`, sin cambio de nodos ni de mensajes por conversación.
+  // 25/12/2026: re-fijadas al unir main (PR #1440) con la ficha vigente del anuncio (módulo campanas): en producción, +2 nodos y sus conexiones; en los dos JSON, el bloque de la ficha en «Decidir turno» y el dato `fichaDelAnuncio` en «Config base»; comprobado que no cambia ningún otro nodo.
   // 25/12/2026: re-fijadas por el filtro de salida que conserva las negativas correctas; sin cambio de nodos ni de mensajes por conversación.
-  'casa-bermejo.json': '3cb91699-8e2e6fbd-abf09f1f-e1575d37-69993cb9-ad39d3b6-e4c10967-3122f72c'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': 'ce4a0c8a-54f191dc-5f6f10bf-ddbf45fe-4020912a-98158798-5dedcdb9-8730ffbb'.replace(/-/g, ''),
+  'casa-bermejo.json': '57ae4797-2f6dd0e7-288dc46d-50bb8521-d96b54ba-3b562939-4a585e00-8ddd081c'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '80ad2004-96e6a971-ce20de39-8d7ed2cb-755a947a-729f4a57-6fa0d12b-34c0840b'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

@@ -23,8 +23,8 @@
  * Ninguna bandera se escribe antes de la puerta, y se corta en el primer paso que falle (salvo el 5 de Retomar).
  *
  * LÍNEA QUE SOLO ENVÍA POR EL RELÉ (`--solo-rele`, explícito y cotejado contra `rutasWhatsApp.canalSalida`, nunca deducido):
- * sin el paso 1; el flujo se carga y activa SIN los nodos de Graph (`--cred-ingesta`, `--cred-rele`, `--solo-rele`); la puerta va
- * sin `--medios` y no hay paso 6: por el relé no salen adjuntos.
+ * sin el paso 1; el flujo se carga y activa SIN los nodos de Graph (`--cred-ingesta`, `--cred-rele`, `--solo-rele`). La puerta va
+ * con `--medios` y el paso 6 también: por el relé los adjuntos se suben y se envían con la credencial del relé.
  *
  *   node scripts/plataforma/encender-conversacion.mjs --tenant <id> --env .env [--alias <clienteNN>] \
  *        --cred-ingesta "<nombre>" --cred-envio "<nombre>" [--cred-rele "<nombre>"] --respaldo-dir <ruta> \
@@ -122,7 +122,8 @@ export const USO = '  node scripts/plataforma/encender-conversacion.mjs --tenant
 const ESCRITORES = Object.freeze({
   personaPuedeEscribir: { modulo: escribir, script: 'aplicar-persona-puede-escribir.mjs', enSeco: true },
   // Su precondición es `personaPuedeEscribir === true`: en seco solo se corre si la anterior ya dio 0 (ya está en true).
-  personaPuedeEnviarMedios: { modulo: enviarMedios, script: 'aplicar-persona-puede-enviar-medios.mjs', enSeco: false, dependeDe: 'personaPuedeEscribir' },
+  // En una ruta por relé ella misma corre el verificador con `--medios`, así que pide alias y env.
+  personaPuedeEnviarMedios: { modulo: enviarMedios, script: 'aplicar-persona-puede-enviar-medios.mjs', enSeco: false, dependeDe: 'personaPuedeEscribir', conVerificacion: true },
   // Retomar (plantilla fuera de ventana): va DESPUÉS de personaPuedeEscribir. Verifica por sí misma C1 en todas las rutas y la
   // salida publicada con `--plantillas`, así que pide alias y env. Si falta la plantilla sale con 5 (pendiente de Meta).
   personaPuedeRetomar: { modulo: retomar, script: 'aplicar-persona-puede-retomar.mjs', enSeco: false, dependeDe: 'personaPuedeEscribir', conVerificacion: true },
@@ -143,6 +144,8 @@ const camposDelJuego = () => {
 };
 
 const CAMPO_MEDIOS = 'personaPuedeEnviarMedios';
+/** Con qué opción corre el verificador que una bandera invoca por sí misma. */
+export const opcionDeVerificacion = (bandera) => (bandera === CAMPO_MEDIOS ? '--medios' : '--plantillas');
 
 // ===========================================================================
 // LOS PASOS (puro)
@@ -193,13 +196,11 @@ export function pasosDelEncendido({ tenant, alias, env, credIngesta, credEnvio, 
       id: 'puerta', tipo: 'puerta', titulo: 'puerta: salida de persona verificada (4a y 4f en OK)', escribe: false, enSeco: false,
       comando: process.execPath,
       // `--sin-redespliegue` (D1): acepta el alias en `latest` si SOLO falta en la versión fijada de la Function.
-      args: [join(AQUI, 'verificar-salida-persona.mjs'), '--proyecto', proyecto ?? '', '--alias', alias, '--tenant', tenant, '--env', env, ...(soloRele ? [] : ['--medios']), '--sin-redespliegue'],
+      args: [join(AQUI, 'verificar-salida-persona.mjs'), '--proyecto', proyecto ?? '', '--alias', alias, '--tenant', tenant, '--env', env, '--medios', '--sin-redespliegue'],
       revertir: null,
     },
   ];
-  // Por el relé no salen adjuntos: ni relé inerte ni bandera de medios.
-  const campos = camposDelJuego().filter((c) => !(soloRele && c === CAMPO_MEDIOS));
-  for (const campo of campos) {
+  for (const campo of camposDelJuego()) {
     const escritor = ESCRITORES[campo];
     if (!escritor) throw new Error(`falta quién escribe la bandera «${campo}» del juego (ESCRITORES)`);
     const respaldo = respaldoDir ? join(respaldoDir, `${campo}-${tenant}-${sello ?? 'sin-sello'}.json`) : null;
@@ -217,9 +218,9 @@ export function pasosDelEncendido({ tenant, alias, env, credIngesta, credEnvio, 
  * Problemas del orden de un plan (puro). Un plan con problemas NO se ejecuta. Reglas: cubre exactamente cada clave de
  * `JUEGO_CON_INFRA` una vez; hay una sola puerta; la puerta va después de todos los pasos de infraestructura y antes de
  * toda bandera; y no hay pasos de tipo desconocido (en particular, ninguno de despliegue: decisión D1).
- * Con `soloRele`, `personaPuedeEnviarMedios` no debe aparecer.
+ * Vale igual para una línea solo relé: `personaPuedeEnviarMedios` es parte del juego también allí.
  */
-export function validarOrden(pasos, { soloRele = false } = {}) {
+export function validarOrden(pasos) {
   const problemas = [];
   const tipos = new Set(['spawn', 'puerta', 'bandera']);
   for (const p of pasos) if (!tipos.has(p.tipo)) problemas.push(`paso «${p.id}» de tipo no admitido (${p.tipo}): el orquestador no despliega`);
@@ -232,8 +233,7 @@ export function validarOrden(pasos, { soloRele = false } = {}) {
   const campos = banderas.map((x) => x.p.bandera);
   for (const clave of Object.keys(JUEGO_CON_INFRA)) {
     const n = campos.filter((c) => c === clave).length;
-    const debe = soloRele && clave === CAMPO_MEDIOS ? 0 : 1;
-    if (n !== debe) problemas.push(`la bandera «${clave}» del juego aparece ${n} veces (debe ser ${debe})`);
+    if (n !== 1) problemas.push(`la bandera «${clave}» del juego aparece ${n} veces (debe ser 1)`);
   }
   // `personaPuedeRetomar` se admite esté o no en JUEGO_CON_INFRA: si core no la lista todavía, a lo sumo una vez.
   if (!('personaPuedeRetomar' in JUEGO_CON_INFRA) && campos.filter((c) => c === 'personaPuedeRetomar').length > 1) problemas.push('la bandera «personaPuedeRetomar» aparece más de una vez (debe ser 1)');
@@ -363,9 +363,9 @@ const codigosAceptados = (paso, aplicar) => (aplicar || !paso.escribe ? [0] : [0
  * Códigos: 0 todo listo; 1 (seco) hay pasos por hacer; 2 el plan o un paso se niega sin escribir; 3 un paso falló.
  * Reanuda: los pasos de infraestructura ya hechos (según su sondeo) se saltan y no entran en lo que se deshace.
  */
-export async function correrPasos(pasos, { aplicar, deps, validar = validarOrden, soloRele = false }) {
+export async function correrPasos(pasos, { aplicar, deps, validar = validarOrden }) {
   const log = deps.log ?? (() => {});
-  const problemas = validar(pasos, { soloRele }); // inyectable solo para probar la segunda barrera (puertaOk)
+  const problemas = validar(pasos); // inyectable solo para probar la segunda barrera (puertaOk)
   if (problemas.length) {
     log(`\n  ✗ El plan no es válido; no se ejecutó nada:\n    - ${problemas.join('\n    - ')}\n`);
     return { codigo: 2, fallo: null, hechos: [], pendientes: [] };
@@ -505,20 +505,16 @@ export async function comprobarAsistente({ rutas, soloRele = false, aplicar = fa
   return dudoso === undefined ? { ok: true } : { ok: true, aviso: `${dudoso} (la puerta lo vuelve a mirar en 4h).` };
 }
 
-/** `--todos`: qué claves del juego faltan en cada ficha. Solo lectura. Por el relé no salen adjuntos: allí no «faltan». */
+/** `--todos`: qué claves del juego faltan en cada ficha. Solo lectura. */
 export async function repasarTodos(db) {
   const snap = await db.collection('tenants').get();
-  const rutas = await db.collection('rutasWhatsApp').where('canalSalida', '==', 'rele').get();
-  const porRele = new Set(rutas.docs.map((d) => d.get('tenantId')));
-  return snap.docs.filter((d) => !esComercioNoTocado(d.id) && !esComercioNoTocado(d.get('nombre'))).map((d) => {
-    const rele = porRele.has(d.id);
-    const faltan = faltanDelJuego(d.data()).filter((c) => !(rele && c === CAMPO_MEDIOS));
-    return { tenant: d.id, estado: d.get('estado') ?? null, faltan, porRele: rele };
-  }).sort((a, b) => a.tenant.localeCompare(b.tenant));
+  return snap.docs.filter((d) => !esComercioNoTocado(d.id) && !esComercioNoTocado(d.get('nombre')))
+    .map((d) => ({ tenant: d.id, estado: d.get('estado') ?? null, faltan: faltanDelJuego(d.data()) }))
+    .sort((a, b) => a.tenant.localeCompare(b.tenant));
 }
 
 export function lineasDeTodos(filas) {
-  const lineas = filas.map((f) => `  ${f.faltan.length ? '✗' : '✓'} ${f.tenant}${f.estado && f.estado !== 'activo' ? ` (${f.estado})` : ''}: ${f.faltan.length ? `faltan ${f.faltan.join(', ')}` : 'juego completo'}${f.porRele ? ' · adjuntos: no disponibles por el relé' : ''}`);
+  const lineas = filas.map((f) => `  ${f.faltan.length ? '✗' : '✓'} ${f.tenant}${f.estado && f.estado !== 'activo' ? ` (${f.estado})` : ''}: ${f.faltan.length ? `faltan ${f.faltan.join(', ')}` : 'juego completo'}`);
   const incompletos = filas.filter((f) => f.faltan.length).length;
   lineas.push(`\n  (los comercios de COMERCIOS_NO_TOCADOS se saltan)\n  ${filas.length} comercios, ${incompletos} con el juego incompleto. Solo lectura: no se escribió nada.`);
   return lineas;
@@ -537,7 +533,8 @@ function dependenciasReales({ cfg, db, FieldValue, secretos }) {
       if (aplicar) argv.push('--aplicar', '--respaldo', paso.respaldo, '--confirmo-produccion', cfg.tenant);
       const a = paso.modulo.analizarArgumentos(argv, process.env);
       if (!a.ok) { log(`\n  ✗ ${a.problemas.join('\n  ✗ ')}\n`); return 2; }
-      return paso.modulo.ejecutar(a.cfg, { db, FieldValue, log, env: process.env, verificarSalida: (c) => retomar.verificarSalidaReal(c, { log }) });
+      const opcion = opcionDeVerificacion(paso.bandera);
+      return paso.modulo.ejecutar(a.cfg, { db, FieldValue, log, env: process.env, verificarSalida: (c) => retomar.verificarSalidaReal(c, { log, opcion }) });
     }
     const r = correr(paso, argumentosDelPaso(paso, aplicar));
     if (r.stdout) log(r.stdout.trimEnd());
@@ -596,7 +593,7 @@ async function principal() {
       const pasos = pasosDelEncendido({ ...cfg, alias, proyecto: cfg.proyecto, sello });
       console.log(`\n  ${cfg.aplicar ? 'APLICAR' : 'SECO'} · ${cfg.entorno} · tenant ${cfg.tenant} · alias ${alias}`);
       const deps = dependenciasReales({ cfg, db, FieldValue, secretos });
-      ({ codigo } = await correrPasos(pasos, { aplicar: cfg.aplicar, deps, soloRele: cfg.soloRele }));
+      ({ codigo } = await correrPasos(pasos, { aplicar: cfg.aplicar, deps }));
     }
   } finally {
     await db.terminate().catch(() => {});
