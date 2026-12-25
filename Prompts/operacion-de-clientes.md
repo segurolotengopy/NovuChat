@@ -1,5 +1,13 @@
 # Operación de clientes — guía de procedimiento de la cartera, durante la rearquitectura
 
+> **Vigencia (revisado el 25/12/2026).** La rearquitectura se cerró el
+> 08/12/2026. De este archivo **ya no rigen**: el congelamiento de código
+> mientras F2 y F3 estén en obra (§12.10) y las fechas «después de F3»; la
+> espera de hitos para el pase; la ventana de 23:30 a 01:30 como regla interna
+> (es solo la promesa al cliente: se publica a cualquier hora sin riesgo para
+> él, con el botón de Andres); y el estado de cada cliente al 25/09, que se
+> lee hoy en `ESTADO.md` y `docs/versiones-por-cliente.md`.
+
 > **Nota del 26/09/2026, noche (decisión de Andres):** ya no hay una sesión por
 > cliente. Este archivo queda como **guía de procedimiento de la sesión de
 > cartera** (`Prompts/cartera-de-clientes.md`), que atiende a todos los
@@ -112,7 +120,7 @@ Lee primero, en este orden: `CLAUDE.md` entero, `ESTADO.md` (asientos del 24 y
 
 **Consulta primero `~/Claude-Proyectos/proyectos/`** (`novuchat.md` y los que
 Andres indique) y el registro de módulos cuando exista. Antes de decir que
-algo hay que construir, buscá en `admin/scripts/` (hay scripts para citas
+algo hay que construir, busca en `admin/scripts/` (hay scripts para citas
 desde `.ics`, roles, umbrales, catálogos, fotos), en los módulos existentes
 (seguimientos, medios guardados, campañas, seña) y en el otro vertical. La
 tabla de «parecía / es» de §12.4 tiene diez casos reales: relee la lista antes
@@ -129,7 +137,7 @@ de estimar.
   `general-purpose` de solo lectura con esa sección como instrucción.
 - El flujo guardado `/alta-cliente` cubre las fases `preparar`, `canal`,
   `plataforma` y `flujo` del runbook; las etapas 0, 1, 2, 5, 7 y 8 del ciclo
-  las llevás vos con `alta-cliente`.
+  las llevas tú con `alta-cliente`.
 - Cada acción declara su costo en mensajes por conversación (una plantilla
   nueva, un aviso más) y en escrituras (Meta, plataforma, n8n, GitHub).
 - Resultado **real**: identificadores de ejecución de n8n por fila de

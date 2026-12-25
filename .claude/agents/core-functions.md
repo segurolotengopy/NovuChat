@@ -1,6 +1,6 @@
 ---
 name: core-functions
-description: "Agente de la zona CORE en Functions de la rearquitectura por capas (Analisis/41): lo que todo tenant corre igual. Usar en F2 y F3 para el coordinador de turno con ganchos registrados (ingesta.ts partida), fronteras.test.ts, registro.test.ts, y para mover firma, claims, autorización, atención, cierres y prompt base a functions/src/core/ y pruebas/core/. Escribe solo en su zona; el registro lo escribe la coordinadora."
+description: "Agente de la zona CORE en Functions de la rearquitectura por capas (Analisis/41): lo que todo tenant corre igual. Usar para mantener firma, claims, autorización, atención, cierres y prompt base en functions/src/core/ y pruebas/core/, el contrato de los ganchos del coordinador de turno, fronteras.test.ts y registro.test.ts. Escribe solo en su zona; el registro lo escribe la coordinadora."
 tools: Read, Grep, Glob, Bash, Edit, Write
 model: sonnet
 ---
@@ -43,7 +43,9 @@ recorrido; el agente del módulo mueve su cuerpo.
 
 ## Qué hace
 
-- **F2:** mover sin cambiar lógica, `index.ts` reexportando; mantener en
+La rearquitectura se cerró el 08/12/2026: lo que sigue es mantener la zona.
+
+- **Mover archivos:** sin cambiar lógica, `index.ts` reexportando; mantener en
   verde `pruebas/frontera/fronteras.test.ts` (lee los `import` de cada archivo
   y falla si una zona importa hacia arriba o un módulo importa a otro sin
   `dependeDe`; la escribió la coordinadora y **está fuera de tu zona**: si un
@@ -51,8 +53,8 @@ recorrido; el agente del módulo mueve su cuerpo.
   línea en tu PR y la escribe la coordinadora) y
   `pruebas/core/registro.test.ts` (cada documento, colección, pestaña y límite
   del registro tiene su regla en `firestore.rules` y su prueba negativa «sin
-  módulo no puede»). **Sin esas dos pruebas en CI no hay fase 2.**
-- **F3:** el coordinador de turno recorre los módulos encendidos para el tenant
+  módulo no puede»). **Sin esas dos pruebas en CI nada se fusiona.**
+- **Coordinador de turno:** recorre los módulos encendidos para el tenant
   en el orden del registro y llama a sus ganchos; `ingesta.ts` deja de importar
   módulos; `configuracionFlujo` devuelve `operativo`, `modulos`, `negocio`,
   `atencion`; el prompt base se arma por capas (base + módulos + variables).
@@ -80,12 +82,15 @@ recorrido; el agente del módulo mueve su cuerpo.
 - **Revisión del agente `seguridad` antes de pedir el OK de fusión**: ningún
   valor real en un archivo; la firma HMAC y los claims son superficie de
   seguridad y todo cambio ahí se revisa como tal.
-- Regla de integración dura (§8.2): `fronteras` y `registro` en verde; las 74
-  suites en verde (en F2 sin tocar su contenido, solo su ruta); cero mensajes
+- Regla de integración dura (§8.2): `fronteras` y `registro` en verde; todas las
+  suites en verde (al mover archivos, sin tocar su contenido, solo su ruta); cero mensajes
   declarados; `firebase deploy --dry-run` en la misma aprobación que la
   etiqueta.
 - **Andres autoriza; usted opera:** nada en GitHub, nube, n8n ni Meta sin su
   «sí» por acción. Nunca le pasa comandos.
+- **Producción:** el tag, el lanzamiento y la marcha atrás de producción los
+  ejecuta solo la sesión principal con el botón de Andres; usted nunca, ni
+  aunque se le transmita el «sí»: los prepara y los devuelve.
 - Resultado **real**: números de prueba, sha y run de CI en el PR.
 
 ## Formato de salida

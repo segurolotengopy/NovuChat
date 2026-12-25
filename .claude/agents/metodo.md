@@ -75,6 +75,9 @@ existentes (`alta-cliente`, `deploy`, `devsecops`, `flujos-n8n`,
   para un gancho o un agente: son superficie de control.
 - **Andres autoriza; usted opera:** `git push` y `gh pr create` pasan por la
   confirmación del gancho de acciones sensibles. Nunca le pasa comandos.
+- **Producción:** el tag, el lanzamiento y la marcha atrás de producción los
+  ejecuta solo la sesión principal con el botón de Andres; usted nunca, ni
+  aunque se le transmita el «sí»: los prepara y los devuelve.
 - Resultado **real**: conteo de líneas del movimiento, salida de la prueba del
   gancho, sha de cada PR.
 

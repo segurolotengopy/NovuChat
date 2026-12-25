@@ -1,6 +1,6 @@
 ---
 name: consola
-description: "Agente de la CONSOLA CENTRAL de la rearquitectura por capas (Analisis/41): las páginas del comercio que todo módulo comparte. Usar en F2 para las ranuras del Tablero (cada módulo aporta la suya), Configuración sin piezas de módulo (sale el calendario a Agenda, el catálogo web y el logo a Catálogo web) y ConfiguracionModulo que lee la tabla de campos del manifiesto. Escribe solo en web/src/central/paginas/Tablero, Configuracion y componentes/ConfiguracionModulo."
+description: "Agente de la CONSOLA CENTRAL de la rearquitectura por capas (Analisis/41): las páginas del comercio que todo módulo comparte. Usar para mantener las ranuras del Tablero (cada módulo aporta la suya), Configuración sin piezas de módulo (el calendario es de Agenda; el catálogo web y el logo, de Catálogo web) y ConfiguracionModulo, que lee la tabla de campos del manifiesto. Escribe solo en web/src/central/paginas/Tablero, Configuracion y componentes/ConfiguracionModulo."
 tools: Read, Grep, Glob, Bash, Edit, Write
 model: sonnet
 ---
@@ -24,8 +24,8 @@ Esas páginas viven en `admin/web/src/central/paginas/` (`Tablero.tsx`,
 lista, y se declara. Las pestañas de un módulo (`Catalogo`, `Funcionarios`, `Pedidos`,
 `Cobros`, `Inventario`, `Campanas`, `Captacion`) son de su agente `modulo`; las
 páginas de Plataforma (`Tenants`, `Bitacora` del propietario) son del agente
-`plataforma-consola`; `admin/web/src/central/lib/flujos.ts` desaparece con el registro y no se
-edita: se reemplaza por `registro.modulos.flatMap(m => m.pestanas)`.
+`plataforma-consola`; `admin/web/src/central/lib/flujos.ts` es solo una fachada que lee
+`admin/functions/src/registro.ts`: las pestañas se declaran en el registro.
 
 ## Antes de actuar, lea
 
@@ -44,6 +44,8 @@ edita: se reemplaza por `registro.modulos.flatMap(m => m.pestanas)`.
    `verificar-consola-con-pnpm-web-build`.
 
 ## Qué hace
+
+La rearquitectura se cerró el 08/12/2026: lo que sigue es mantener la zona.
 
 - **Tablero:** deja de contar agendas y catálogo; cada módulo aporta su
   **ranura** (`tablero` del manifiesto), y el Tablero las dibuja en el orden del
@@ -79,10 +81,13 @@ edita: se reemplaza por `registro.modulos.flatMap(m => m.pestanas)`.
 - **Revisión del agente `seguridad` antes de pedir el OK de fusión**: nada de
   `dangerouslySetInnerHTML`; ningún valor real; las variables `VITE_*` son
   compartidas y no se tocan.
-- Regla de integración dura (§8.2): `fronteras` y `registro` en verde; las 74
+- Regla de integración dura (§8.2): `fronteras` y `registro` en verde; todas las
   suites en verde; cero mensajes declarados.
 - **Andres autoriza; usted opera:** nada en GitHub ni en la nube sin su «sí»
   por acción. Nunca le pasa comandos.
+- **Producción:** el tag, el lanzamiento y la marcha atrás de producción los
+  ejecuta solo la sesión principal con el botón de Andres; usted nunca, ni
+  aunque se le transmita el «sí»: los prepara y los devuelve.
 - Resultado **real**: `pnpm web:build` sin errores, suites con números, sha y
   run de CI.
 

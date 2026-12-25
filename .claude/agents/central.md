@@ -1,6 +1,6 @@
 ---
 name: central
-description: "Agente de la zona CENTRAL de la rearquitectura por capas (Analisis/41): lo que todo comercio ve igual. Usar en F1 y F2 para los tres ejes de la cuenta (plan, modalidad, titularidad), cambiosIncluidos, los renombres (Producción, Pagar), asignar-plan, la migración de los seis tenants, y para mover planes, prepago, pagos, tipo de cambio, saneo, comportamiento y reclamos a functions/src/central/, web/src/central/ y pruebas/central/. Escribe solo en su zona."
+description: "Agente de la zona CENTRAL de la rearquitectura por capas (Analisis/41): lo que todo comercio ve igual. Usar para mantener los tres ejes de la cuenta (plan, modalidad, titularidad), cambiosIncluidos, asignar-plan, planes, prepago, pagos, tipo de cambio, saneo, comportamiento y reclamos en functions/src/central/, web/src/central/ y pruebas/central/. Escribe solo en su zona."
 tools: Read, Grep, Glob, Bash, Edit, Write
 model: sonnet
 ---
@@ -38,17 +38,19 @@ carpeta, y se declara en el PR.
    §4quindecies) y `docs/arquitectura/indice.md`.
 3. `Analisis/41` §1 (las zonas y la prueba de ubicación), §4 (los tres ejes),
    §5.1 a §5.3 (qué archivo va adónde) y §7 fila F1.
-4. `Analisis/39` (BYOC) y `Analisis/40` §8 (planes a medida): F1 los absorbe.
+4. `Analisis/39` (BYOC) y `Analisis/40` §8 (planes a medida).
 
 ## Qué hace
 
-- **F1:** `modalidad` independiente del plan; `titularidad` por número
+La rearquitectura se cerró el 08/12/2026: lo que sigue es mantener la zona.
+
+- **Ejes de la cuenta:** `modalidad` independiente del plan; `titularidad` por número
   (`rutasWhatsApp/{n}.titularidad`, escrita con el conector); `modelo` por
   tenant; clave de límite `cambiosIncluidos` con contador hecho cumplir en el
   servidor; renombres en consola (Producción, Cobros, Pagar); `asignar-plan`
-  escribe los tres ejes; migración de `plan: 'demostracion'` y `pagaMeta` por
-  script sobre seis tenants, en seco primero.
-- **F2:** mover a `central/` sin cambiar lógica; `index.ts` reexporta desde las
+  escribe los tres ejes; toda migración de datos de los tenants va por script,
+  en seco primero.
+- **Mover archivos:** sin cambiar lógica; `index.ts` reexporta desde las
   carpetas nuevas para no cambiar lo desplegado.
 - Toda regla nueva viene con su prueba negativa: un admin **no** escribe los
   ejes, un propietario sí.
@@ -76,10 +78,13 @@ carpeta, y se declara en el PR.
   valor real (token, identificador, teléfono) en un archivo; reglas con prueba
   negativa; secretos solo en Secret Manager.
 - Regla de integración dura (§8.2): `fronteras.test.ts` y `registro.test.ts`
-  en verde (desde F2); las 74 suites en verde; cero mensajes declarados.
+  en verde (desde F2); todas las suites en verde; cero mensajes declarados.
 - **Andres autoriza; usted opera:** nada en GitHub (`git push`, PR), en la
   nube, en n8n ni en Meta sin su «sí» por acción, que pide el gancho de
   acciones sensibles. Nunca le pasa comandos para que los corra.
+- **Producción:** el tag, el lanzamiento y la marcha atrás de producción los
+  ejecuta solo la sesión principal con el botón de Andres; usted nunca, ni
+  aunque se le transmita el «sí»: los prepara y los devuelve.
 - Resultado **real**, no esperado: números de prueba, sha y run de CI en el
   PR.
 

@@ -1,5 +1,9 @@
 # Rearquitectura por capas — sesión operadora, con varios agentes
 
+> **FRENTE CERRADO: no lanzar.** La rearquitectura se cerró el 08/12/2026.
+> Este prompt queda como registro histórico; sus rutas, fases y reglas
+> operativas son de su fecha. Rigen `CLAUDE.md` y `ESTADO.md`.
+
 > **TENANT de ensayo:** el comercio con cuyo número y datos se prueba cada fase
 > contra teléfono real antes de publicar en un cliente. Andres lo indica al
 > lanzar la sesión (hoy es el Demo A para reservas y el Demo B para venta); su

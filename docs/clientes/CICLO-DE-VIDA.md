@@ -243,6 +243,10 @@ La carpeta está ignorada por git y vive en la copia base, no en un worktree.
 
 ### 12.10 Congelamiento durante la obra, y qué sigue abierto
 
+> **Terminado:** la rearquitectura se cerró el 08/12/2026. El congelamiento de
+> esta sección y el «congelamiento del §12.10» de la tabla del ciclo ya no
+> rigen; el texto queda como registro.
+
 Mientras F2 y F3 estén en curso, **ningún cliente recibe código a medida**. Lo
 que sí sigue: configuración (es dato y se aplica en cualquier momento),
 comercial, Meta, aceptación, y hotfix de seguridad o de protección. Todo pedido
