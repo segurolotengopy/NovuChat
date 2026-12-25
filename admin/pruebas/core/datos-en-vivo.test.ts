@@ -15,7 +15,7 @@ const leer = (r: string) => readFileSync(join(RAIZ, r), 'utf8');
 const FLUJO = JSON.parse(leer('Flujos/clientes/demo-b/demo-b-venta-cobro.json')) as { nodes: J[] };
 const nodo = (n: string) => FLUJO.nodes.find((x) => x['name'] === n) as { parameters: J };
 const CODIGO = String(nodo('Config del negocio').parameters['jsCode']);
-const SIN_PIEZA = leer('Flujos/src/core/sin-agente/avisos.js') + leer('Flujos/src/core/venta/config-del-negocio.js');
+const SIN_PIEZA = leer('Flujos/src/core/sin-agente/avisos.js') + leer('Flujos/src/core/qr-vencido.js') + leer('Flujos/src/core/venta/config-del-negocio.js');
 const BASE: J = Object.fromEntries((nodo('Config base').parameters['assignments'] as { assignments: { name: string; value: unknown }[] })
   .assignments.map((a) => [a.name, a.value]));
 
