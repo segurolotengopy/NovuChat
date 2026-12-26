@@ -39,7 +39,7 @@ const NODOS_DEL_MODULO = {
 };
 const NODOS_COMUNES = {
   'carga-de-entrada': 'core/sin-agente/turno/carga-de-entrada.js',
-  'config-del-negocio': 'core/sin-agente/venta-digital/config-del-negocio.js',
+  'config-del-negocio': ['core/datos/datos-en-vivo.js', 'core/sin-agente/venta-digital/config-del-negocio.js'],
   'normalizar-entrada': 'core/sin-agente/venta-digital/normalizar-entrada.js',
   'puerta-del-turno': 'core/sin-agente/turno/puerta-del-turno.js',
 };
@@ -196,7 +196,7 @@ export function crearArmadorDeConsulta(manifiesto) {
     let i = 0;
     while (i < partes.length && partes[i] === otras[i]) i += 1;
     const comunes = [].concat(m.comun).map((r) => resolve(carpeta, r));
-    const paquetes = { ...MEDIOS, ...Object.fromEntries(Object.entries(NODOS_COMUNES).map(([n, r]) => [`vd-${n}`, src(r)])) };
+    const paquetes = { ...MEDIOS, ...Object.fromEntries(Object.entries(NODOS_COMUNES).map(([n, r]) => [`vd-${n}`, src(...[].concat(r))])) };
     const crm = piezaCrm ? piezaCrm.rutasPaqueteCrmSenales() : {};
     for (const k of Object.keys(crm)) paquetes[k] = [].concat(crm[k]);
     return leerProyecto(carpeta, {

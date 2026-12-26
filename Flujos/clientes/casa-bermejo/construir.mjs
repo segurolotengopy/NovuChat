@@ -87,7 +87,7 @@ const CONFIG_BASE = {
     'aviso-plantilla': ['../../src/modulos/pedidos/aviso-plantilla.js'],
     // Los nodos comunes neutros (zona venta-digital): se piden con `@@vd:<nodo>`.
     'vd-carga-de-entrada': ['../../src/core/sin-agente/turno/carga-de-entrada.js'],
-    'vd-config-del-negocio': ['../../src/core/sin-agente/venta-digital/config-del-negocio.js'],
+    'vd-config-del-negocio': ['../../src/core/datos/datos-en-vivo.js', '../../src/core/sin-agente/venta-digital/config-del-negocio.js'],
     'vd-normalizar-entrada': ['../../src/core/sin-agente/venta-digital/normalizar-entrada.js'],
     'vd-puerta-del-turno': ['../../src/core/sin-agente/turno/puerta-del-turno.js'],
     'vd-resumen-del-turno': ['../../src/modulos/venta-digital/nodos/resumen-del-turno.js'],

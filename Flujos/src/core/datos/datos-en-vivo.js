@@ -56,7 +56,8 @@ function dvValor(vivo, fijo, filtro, nivel) {
 /** Un elemento de lista: del tipo de los incrustados; si es un objeto, con los nombres comunes a todos y solo nombres conocidos. */
 function dvElemento(vivo, fijos, filtro, nivel) {
   if (!fijos.length) return undefined;
-  if (!dvObjeto(fijos[0])) return dvValor(vivo, fijos[0], filtro, nivel);
+  // Una línea vacía (un separador del guion) entra solo si la lista incrustada ya trae alguna.
+  if (!dvObjeto(fijos[0])) return dvValor(vivo, typeof vivo === 'string' && vivo.trim() === '' && fijos.includes('') ? '' : fijos[0], filtro, nivel);
   if (!dvObjeto(vivo) || !fijos.every(dvObjeto)) return undefined;
   const salida = {};
   for (const k of new Set(fijos.flatMap((f) => Object.keys(f)))) {

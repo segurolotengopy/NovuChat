@@ -860,10 +860,13 @@ export function crearArmadorDeVenta(manifiesto) {
       const vd = typeof js === 'string' ? /^@@vd:([a-z0-9-]+)$/.exec(js) : null;
       if (vd) {
         const fuente = proyecto.paquetes[`vd-${vd[1]}`];
-        if (!fuente || fuente.length !== 1) throw new Error(`${donde} · ${n.name}: el config no declara el nodo común «${vd[1]}»`);
+        if (!fuente || fuente.length < 1) throw new Error(`${donde} · ${n.name}: el config no declara el nodo común «${vd[1]}»`);
+        // El ÚLTIMO archivo del paquete es el nodo; los de delante son piezas comunes que solo ese nodo lleva.
+        const piezasDelNodo = fuente.slice(0, -1);
+        const nodoComun = fuente[fuente.length - 1];
         // «Carga de entrada» lleva antepuesta la rama del carrito del catálogo web (módulo catalogo-web; el código común del core no se toca).
-        const codigoNodo = vd[1] === 'carga-de-entrada' ? cargaConCarrito(fuente[0]) : fuente[0];
-        n.parameters.jsCode = pegar(conPoda, [...proyecto.librerias, ...proyecto.comun], [codigoNodo], `${donde} · ${n.name}`);
+        const codigoNodo = vd[1] === 'carga-de-entrada' ? cargaConCarrito(nodoComun) : nodoComun;
+        n.parameters.jsCode = pegar(conPoda, [...proyecto.librerias, ...proyecto.comun, ...piezasDelNodo], [codigoNodo], `${donde} · ${n.name}`);
       }
       // Los nodos del MÓDULO que traen sus paquetes: `@@vd+<paquete>(+<paquete>…):<nodo>` = librerías + comunes + los paquetes pedidos + `venta-digital/nodos/<nodo>.js` (Etapa 7b; antes `@@todo+…:nodos/<nodo>.js` desde el tenant).
       const vdp = typeof js === 'string' ? /^@@vd((?:\+[a-z][a-z0-9-]*)+):([a-z0-9-]+)$/.exec(js) : null;
