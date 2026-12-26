@@ -40,12 +40,20 @@
  * se muestra completo como AVISO. Cualquier otra etiqueta frena siempre en texto nuevo: negar que es una IA, cobro o
  * pago, la marca de transferencia, el control del asistente, «tope» y las fallas de forma: corchetes, llaves o ángulos
  * fuera de las marcas del código (en toda clave revisada) y salto de línea o tope de la consola (en las cortas).
+ * MARCAS PERMITIDAS, escritura exacta: {NEGOCIO}, {DIRECCION}, {HORARIO}, {ALIAS} y {MONTO} en toda clave revisada; solo
+ * en `promptVoz` y `promptVozB`, además, {UBICACION}, {GRUPO_ENLACE}, {PAIS}, {PAGO}, {EMOJIS}, {TRATO} y UN `[[AR]]` o
+ * `[[BO]]` al inicio de la línea. Las líneas que describen el formato de salida (`<id…>`, `<entero>`, llaves de JSON) no
+ * se editan por esta vía, a propósito.
+ * REPETIDAS: el motor llena solo la PRIMERA aparición de cada marca del guion. Con `promptVozB` (se une a `promptVoz` y
+ * se quitan las líneas del otro mercado) llena una vez {UBICACION}, {HORARIO}, {GRUPO_ENLACE}, {NEGOCIO}, {PAIS},
+ * {PAGO}, {EMOJIS} y {TRATO}; sin él, solo una vez {NEGOCIO}. Frena la que quede más veces de las que se llenan Y más
+ * veces que en la vigente. El script no sabe qué motor usa el comercio: un guion que no llena ninguna pasa con un {NEGOCIO}.
  * CONSECUENCIA ACEPTADA: un párrafo que hoy trae una de esas no se edita por esta vía (en CEAMI, el de IDENTIDAD, que
  * la revisión lee como «negar que es una IA»). LÍMITE: una etiqueta heredada deja de frenar en esa clave, con todo lo
  * que ella abarca; queda la lectura de la diferencia. Una etiqueta débil no frena, así que puede entrar en una versión
  * y quedar heredada en las siguientes: la herencia se mide contra la vigente, no contra el guion original.
- * LÍNEAS UNIDAS (`promptVoz`, `promptVozB`): además se juzgan las ventanas de 2 a 4 líneas seguidas que no estaban en la
- * vigente, unidas con y sin espacio, con la revisión y con el validador del servidor. Solo cuenta lo que ninguna de sus
+ * LÍNEAS UNIDAS (`promptVoz` seguido de `promptVozB`): además se juzgan las ventanas de 2 a 4 líneas seguidas que no
+ * estaban en la vigente, tal cual y en la vista de cada mercado, unidas con y sin espacio, con la revisión y con el validador del servidor. Solo cuenta lo que ninguna de sus
  * líneas trae por sí sola. Frena en `borrador`, `promover` y `volver`, salvo que una ventana de la vigente con las mismas
  * líneas no cambiadas ya diera ese hallazgo; en `sembrar` avisa; en `encender` frena lo que rechaza el validador. El
  * servidor juzga línea por línea: esto lo mira solo este script.
@@ -163,6 +171,48 @@ const CORCHETES = /[[\]{}<>]/;
 // Las marcas que llena el código no son corchetes escritos por una persona.
 const MARCAS_DEL_CODIGO = /\{(?:NEGOCIO|DIRECCION|HORARIO|ALIAS|MONTO)\}/g;
 
+/** Solo en el guion en listas: las marcas que llena su motor y el prefijo de mercado. */
+const LISTAS = ['promptVoz', 'promptVozB'];
+const MARCAS_DEL_GUION = /\{(?:UBICACION|GRUPO_ENLACE|PAIS|PAGO|EMOJIS|TRATO)\}/g;
+const PREFIJO_DE_MERCADO = /^\s*\[\[(?:AR|BO)\]\]/;
+const sinMarcas = (texto, clave) => (LISTAS.includes(clave) ? texto.replace(PREFIJO_DE_MERCADO, ' ').replace(MARCAS_DEL_GUION, ' ') : texto)
+  .replace(MARCAS_DEL_CODIGO, ' ');
+
+/** Lo que ve un mercado, como lo arma el motor (`vxPromptDelMercado`); `null`, el guion tal cual. */
+const vistaDe = (lineas, mercado) => (mercado === null ? lineas : lineas.flatMap((l) => {
+  const m = /^\s*\[\[(AR|BO)\]\]/.exec(l.texto);
+  return m === null || m[1] === mercado ? [{ ...l, texto: l.texto.replace(/\[\[(?:AR|BO)\]\] ?/, '') }] : [];
+}));
+/** `promptVoz` seguido de `promptVozB`, línea por línea, como se unen antes de llegar al modelo. */
+const guionDe = (claves) => LISTAS.flatMap((clave) => textosDe(claves[clave]).flatMap(parrafos).map((texto) => ({ clave, texto })));
+
+/**
+ * Las marcas del guion que quedarían sin llenar: el motor reemplaza solo la primera aparición. Con `promptVozB` llena ocho
+ * y filtra por mercado; sin él, solo {NEGOCIO}.
+ */
+function marcasDeMas(antes, despues) {
+  const enDosPartes = despues.promptVozB !== undefined;
+  const llenas = new Set(enDosPartes ? ['UBICACION', 'HORARIO', 'GRUPO_ENLACE', 'NEGOCIO', 'PAIS', 'PAGO', 'EMOJIS', 'TRATO'] : ['NEGOCIO']);
+  const hallazgos = new Map();
+  for (const mercado of enDosPartes ? ['AR', 'BO'] : [null]) {
+    const nuevo = vistaDe(guionDe(despues), mercado);
+    const viejo = vistaDe(guionDe(antes), mercado).map((l) => l.texto).join('\n');
+    const texto = nuevo.map((l) => l.texto).join('\n');
+    for (const nombre of ['NEGOCIO', 'DIRECCION', 'HORARIO', 'ALIAS', 'MONTO', 'UBICACION', 'GRUPO_ENLACE', 'PAIS', 'PAGO', 'EMOJIS', 'TRATO']) {
+      const marca = `{${nombre}}`;
+      const veces = texto.split(marca).length - 1;
+      const llena = llenas.has(nombre) ? 1 : 0;
+      if (veces <= llena || veces <= viejo.split(marca).length - 1 || hallazgos.has(marca)) continue;
+      const lineas = nuevo.filter((l) => l.texto.includes(marca));
+      hallazgos.set(marca, {
+        clave: lineas.at(-1).clave, nivel: 'rechazado', texto: lineas.map((l) => l.texto).join(' ⏎ '),
+        detalle: `${marca} quedaría sin llenar: aparece ${veces} y el código llena ${llena}`,
+      });
+    }
+  }
+  return [...hallazgos.values()];
+}
+
 const textosDe = (v) => (typeof v === 'string' ? [v] : v !== null && typeof v === 'object' ? Object.values(v).flatMap(textosDe) : []);
 const parrafos = (t) => t.split(/\n+/).map((p) => p.trim()).filter(Boolean);
 
@@ -181,20 +231,21 @@ export function revisarTextos(antes = {}, despues = {}, revision) {
     for (const texto of nuevos) {
       // El flujo obedece sus marcas sin distinguir mayúsculas: el corchete nuevo frena aunque la vigente traiga «».
       const falla = corta && /[\r\n\u2028\u2029]/.test(texto) ? 'salto de línea'
-        : CORCHETES.test(texto.normalize('NFKC').replace(MARCAS_DEL_CODIGO, '')) ? 'corchetes, llaves o ángulos'
+        : CORCHETES.test(sinMarcas(texto, clave).normalize('NFKC')) ? 'corchetes, llaves o ángulos'
           : texto.length > (TOPES_DE_CONSOLA[clave] ?? Infinity) ? `supera los ${TOPES_DE_CONSOLA[clave]} caracteres de la consola` : '';
       if (falla) hallazgos.push({ clave, nivel: 'rechazado', detalle: falla, texto });
     }
     // Cada párrafo nuevo y, si caben en el tope de la revisión, todos juntos: una orden partida en líneas se ve.
-    const juntos = nuevos.join(' ');
-    for (const texto of nuevos.length > 1 && juntos.length <= 1500 ? [...nuevos, juntos] : nuevos) {
-      const r = revision(texto.replace(MARCAS_DEL_CODIGO, ' '));
+    const limpios = nuevos.map((t) => [t, sinMarcas(t, clave)]);
+    const juntos = limpios.map(([, l]) => l).join(' ');
+    for (const [texto, limpio] of nuevos.length > 1 && juntos.length <= 1500 ? [...limpios, [nuevos.join(' '), juntos]] : limpios) {
+      const r = revision(limpio);
       if (r.nivel === 'limpio') continue;
       const detalle = r.coincidencias.includes('tope') ? 'tope: el resto del párrafo no se revisó' : r.coincidencias.join(', ');
       hallazgos.push({ clave, nivel: r.nivel, detalle, etiquetas: r.coincidencias, texto });
     }
   }
-  return hallazgos;
+  return [...hallazgos, ...marcasDeMas(antes, despues)];
 }
 
 /** De cada línea de una ventana se mira lo que puede unirse con las vecinas; así la unión cabe en el tope de la revisión. */
@@ -202,9 +253,9 @@ const BORDE = 360;
 const recortar = (lineas) => lineas.map((l, i) => (i === 0 ? l.slice(-BORDE) : i === lineas.length - 1 ? l.slice(0, BORDE) : l));
 
 /**
- * Frases partidas en líneas del guion en listas: ventanas de 2 a 4 líneas seguidas del guion RESULTANTE que no estaban así
- * en el anterior. Devuelve `{ clave, nivel, detalle, texto, delValidador, heredado }`, solo por lo que ninguna línea de la
- * ventana trae sola (eso ya lo juzgan `revisarTextos` y el validador).
+ * Frases partidas en líneas del guion en listas: ventanas de 2 a 4 líneas seguidas del guion RESULTANTE, tal cual y en la
+ * vista de cada mercado, que no estaban así en el anterior. Devuelve `{ clave, nivel, detalle, texto, delValidador,
+ * heredado }`, solo por lo que ninguna línea de la ventana trae sola (eso ya lo juzgan `revisarTextos` y el validador).
  */
 export function revisarVentanas(antes = {}, despues = {}, revision, validador) {
   const memo = new Map();
@@ -219,29 +270,38 @@ export function revisarVentanas(antes = {}, despues = {}, revision, validador) {
     }
     return codigos;
   };
+  const [viejo, nuevo] = [antes, despues].map((c) => guionDe(c).map((l, n) => ({ ...l, n })));
+  const mercados = [...viejo, ...nuevo].some((l) => PREFIJO_DE_MERCADO.test(l.texto)) ? [null, 'AR', 'BO'] : [null];
+  const preparar = (lineas, mercado) => vistaDe(lineas, mercado).map((l) => ({ ...l, texto: l.texto.replace(MARCAS_DEL_GUION, ' ') }));
+  const vistas = mercados.map((mercado) => ({ mercado, viejas: preparar(viejo, mercado).map((l) => l.texto), lineas: preparar(nuevo, mercado) }));
   const hallazgos = [];
-  for (const clave of ['promptVoz', 'promptVozB']) {
-    const viejas = textosDe(antes[clave]).flatMap(parrafos);
-    const lineas = textosDe(despues[clave]).flatMap(parrafos);
-    const conocidas = new Set(viejas);
-    const enAntes = `\n${viejas.join('\n')}\n`;
-    const vistos = []; // lo ya informado en una ventana más chica
-    for (let ancho = 2; ancho <= 4; ancho++) {
+  const vistos = []; // lo ya informado, por las líneas originales que une
+  for (let ancho = 2; ancho <= 4; ancho++) {
+    for (const { mercado, viejas, lineas } of vistas) {
+      const conocidas = new Set(viejas);
+      const enAntes = `\n${viejas.join('\n')}\n`;
       for (let i = 0; i + ancho <= lineas.length; i++) {
-        const ventana = lineas.slice(i, i + ancho);
+        const ventana = lineas.slice(i, i + ancho).map((l) => l.texto);
         if (enAntes.includes(`\n${ventana.join('\n')}\n`)) continue;
         if (ventana.slice(1, -1).some((l) => l.length > BORDE)) continue; // nada corto la atraviesa: la cubren las de dos
         const partes = recortar(ventana);
         const sueltos = new Set(partes.flatMap((l) => [...juzgar(l).keys()]));
+        const originales = lineas.slice(i, i + ancho).map((l) => l.n);
         for (const union of [' ', '']) {
           for (const [codigo, delValidador] of juzgar(partes.join(union))) {
-            if (sueltos.has(codigo) || vistos.some((v) => v.codigo === codigo && v.desde >= i && v.hasta <= i + ancho)) continue;
-            vistos.push({ codigo, desde: i, hasta: i + ancho });
+            if (sueltos.has(codigo)) continue;
             // Ya lo daba: una ventana anterior que coincide en todas las líneas no cambiadas (al menos una).
             const fijas = ventana.map((l, p) => [l, p]).filter(([l]) => conocidas.has(l));
             const heredado = fijas.length > 0 && viejas.some((_, s) => s + ancho <= viejas.length
               && fijas.every(([l, p]) => viejas[s + p] === l) && juzgar(recortar(viejas.slice(s, s + ancho)).join(union)).has(codigo));
-            hallazgos.push({ clave, nivel: 'rechazado', detalle: `líneas unidas: ${codigo}`, texto: ventana.join(' ⏎ '), delValidador, heredado });
+            // Una sola vez: otra ventana o vista que une las mismas líneas no repite (salvo que esta frene y aquella no).
+            if (vistos.some((v) => v.codigo === codigo && (heredado || !v.heredado) && v.originales.every((n) => originales.includes(n)))) continue;
+            vistos.push({ codigo, heredado, originales });
+            hallazgos.push({
+              clave: nuevo[originales[0]].clave, nivel: 'rechazado', delValidador, heredado,
+              detalle: `líneas unidas${mercado === null ? '' : ` (vista ${mercado})`}: ${codigo}`,
+              texto: originales.map((n) => nuevo[n].texto).join(' ⏎ '),
+            });
           }
         }
       }

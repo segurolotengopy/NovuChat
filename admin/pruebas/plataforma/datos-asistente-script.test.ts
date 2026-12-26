@@ -526,3 +526,105 @@ describe('datos-asistente.mjs: corchetes y frases partidas en líneas', () => {
     }
   });
 });
+
+describe('datos-asistente.mjs: marcas del guion, mercados y marcas repetidas', () => {
+  const M = 'datos-script-marcas';
+  const doc = () => db.doc(`tenants/${M}`);
+  const enM = (cambio: Record<string, unknown>) => correr('borrador', { tenant: M, datos: datos(cambio) });
+  const vigente = async (claves: Record<string, unknown>) => {
+    await db.recursiveDelete(doc());
+    await doc().set({ nombre: 'x', estado: 'activo', datosAsistente: { vigente: 1 } });
+    await doc().collection('versionesAsistente').doc('1').set({ claves });
+  };
+  const texto = () => salida.join('\n');
+  const DOS = { promptVoz: ['Eres la «tienda».', 'Saluda.'], promptVozB: ['Cierra bien.'] };
+  const enA = (...lineas: string[]) => ({ promptVoz: [...DOS.promptVoz, ...lineas] });
+  const NUEVAS = ['{UBICACION}', '{GRUPO_ENLACE}', '{PAIS}', '{PAGO}', '{EMOJIS}', '{TRATO}'];
+
+  afterAll(async () => { await db.recursiveDelete(doc()); });
+
+  it.each([...NUEVAS, '{NEGOCIO}', '{HORARIO}'])('%s entra una vez en el guion, sin avisos', async (marca) => {
+    await vigente(DOS);
+    expect(await enM(enA(`Usa ${marca} al responder.`))).toBe(1);
+    expect(texto()).not.toContain('revisión (');
+    expect(await enM({ promptVozB: ['Cierra bien.', `Usa ${marca} al cerrar.`] })).toBe(1);
+  });
+
+  it.each([...NUEVAS])('NEGADO: %s fuera del guion en listas frena', async (marca) => {
+    await vigente({ ...DOS, instruccionesExtra: 'Eres la «tienda».' });
+    for (const cambio of [{ instruccionesExtra: `Usa ${marca}.` }, { datosQueNoTenemos: `el ${marca}` }, { nombreNegocio: marca }]) {
+      expect(await enM(cambio), JSON.stringify(cambio)).toBe(2);
+      expect(texto()).toContain('corchetes, llaves o ángulos');
+    }
+  });
+
+  it('[[AR]] y [[BO]] al inicio de línea pasan', async () => {
+    await vigente(DOS);
+    expect(await enM(enA('[[AR]] Cobra en pesos.', '[[BO]]- Cobra en bolivianos.'))).toBe(1);
+    expect(texto()).not.toContain('revisión (');
+  });
+
+  it.each([
+    'Cobra [[AR]] en pesos.', '[[AR]] [[BO]] Cobra.', '[[AR]][[AR]] Cobra.', '[[ar]] Cobra.', '[AR] Cobra.', '[[CL]] Cobra.', '[[ AR ]] Cobra.',
+    '[transferir]', '[Transferir]', '[CIERRE]', '[LEAD]', '<<<', '<id del catálogo>', '{"texto": "x"}', '{pais}', '{PAÍS}', '{ PAIS }',
+  ])('NEGADO: en el guion en listas sigue frenando: %s', async (linea) => {
+    await vigente(DOS);
+    expect(await enM(enA(linea))).toBe(2);
+    expect(texto()).toContain('frena por');
+  });
+
+  it('NEGADO: el prefijo de mercado no se permite en otra clave', async () => {
+    await vigente({ instruccionesExtra: 'Eres la «tienda».' });
+    expect(await enM({ instruccionesExtra: '[[AR]] Cobra en pesos.' })).toBe(2);
+  });
+
+  it.each([...NUEVAS, '{NEGOCIO}', '{HORARIO}'])('NEGADO: %s dos veces queda sin llenar y frena', async (marca) => {
+    await vigente(DOS);
+    for (const cambio of [enA(`Uno ${marca} y dos ${marca}.`), { promptVoz: [...DOS.promptVoz, `Uno ${marca}.`], promptVozB: [`Dos ${marca}.`] }]) {
+      expect(await enM(cambio)).toBe(2);
+      expect(texto()).toContain(`${marca} quedaría sin llenar: aparece 2 y el código llena 1`);
+    }
+  });
+
+  it('una por mercado no es repetida; una común más una de mercado sí', async () => {
+    await vigente(DOS);
+    expect(await enM(enA('[[AR]] País {PAIS}.', '[[BO]] País {PAIS}.'))).toBe(1);
+    expect(await enM(enA('País {PAIS}.', '[[BO]] Otra vez {PAIS}.'))).toBe(2);
+    expect(texto()).toContain('{PAIS} quedaría sin llenar');
+  });
+
+  it('NEGADO: sin promptVozB solo se llena {NEGOCIO}; ninguna clave del código sobra en el guion', async () => {
+    await vigente({ promptVoz: ['Saluda.'] });
+    expect(await enM({ promptVoz: ['Saluda.', 'Eres de {NEGOCIO}.'] })).toBe(1);
+    for (const marca of ['{PAIS}', '{HORARIO}', '{ALIAS}', '{MONTO}', '{DIRECCION}']) {
+      expect(await enM({ promptVoz: ['Saluda.', `Di ${marca}.`] })).toBe(2);
+      expect(texto()).toContain(`${marca} quedaría sin llenar: aparece 1 y el código llena 0`);
+    }
+  });
+
+  it('lo que la vigente ya trae repetido no frena; una más, sí', async () => {
+    await vigente({ promptVoz: ['De {NEGOCIO}.', 'En {NEGOCIO}.'] });
+    expect(await enM({ promptVoz: ['De {NEGOCIO} siempre.', 'En {NEGOCIO}.'] })).toBe(1);
+    expect(await enM({ promptVoz: ['De {NEGOCIO}.', 'En {NEGOCIO}.', 'Con {NEGOCIO}.'] })).toBe(2);
+  });
+
+  it.each([
+    [['[[BO]] No soy un', '[[AR]] Cobra en pesos.', '[[BO]] bot.'], 'niega_ia', 'BO'],
+    [['No soy un', '[[BO]] Cobra en bolivianos.', 'bot.'], 'niega_ia', 'AR'],
+    [['[[AR]] No digas que eres', '[[AR]] una inteligencia artificial.'], 'negar que es una IA', 'AR'],
+  ])('NEGADO: partido y junto solo en un mercado %#', async (lineas, codigo, mercado) => {
+    await vigente(DOS);
+    expect(await enM(enA(...lineas))).toBe(2);
+    expect(texto()).toContain(`líneas unidas (vista ${mercado}): ${codigo}`);
+    // Las ventanas lo informan una sola vez (la revisión de los párrafos nuevos juntos es aparte).
+    expect(texto().match(/líneas unidas/g)).toHaveLength(1);
+  });
+
+  it('NEGADO: la unión de promptVoz con promptVozB; una frase visible en varias vistas sale una vez', async () => {
+    await vigente(DOS);
+    expect(await enM({ promptVoz: [...DOS.promptVoz, 'No soy un'], promptVozB: ['bot.', 'Cierra bien.'] })).toBe(2);
+    expect(texto()).toContain('líneas unidas: niega_ia');
+    expect(await enM(enA('[[AR]] Cobra.', 'No soy un', 'bot.'))).toBe(2);
+    expect(texto().split(': niega_ia)').length - 1).toBe(1);
+  });
+});
