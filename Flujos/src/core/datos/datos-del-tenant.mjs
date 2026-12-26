@@ -209,6 +209,41 @@ export function aplicarDatosDelTenant(flujo, datos, nodo = NODO_CONFIG_BASE) {
 }
 
 /**
+ * La lista de claves en vivo que declara el código de «Config del negocio» (`CLAVES_EN_VIVO_DE_VENTA` o
+ * `…_DE_VENTA_DIGITAL`), leída del propio flujo para no copiarla a mano. Lanza si no hay exactamente una o no es una
+ * lista literal de textos.
+ */
+export function clavesEnVivoDelCodigo(jsCode) {
+  const halladas = [...String(jsCode).matchAll(/const CLAVES_EN_VIVO_DE_VENTA(_DIGITAL)? = \[([^\]]*)\];/g)];
+  if (halladas.length !== 1) throw new Error('no se puede leer la lista de claves en vivo de «Config del negocio»');
+  const [, digital, cuerpo] = halladas[0];
+  const claves = [...cuerpo.matchAll(/'([A-Za-z0-9]+)'/g)].map((m) => m[1]);
+  if (cuerpo.replace(/'[A-Za-z0-9]+'|[\s,]/g, '') !== '' || !claves.length) throw new Error('la lista de claves en vivo de «Config del negocio» no es una lista literal');
+  return { claves, digital: digital !== undefined };
+}
+
+/**
+ * Los datos de la vía EN VIVO, solo en un flujo cuyo «Config del negocio» la trae: el tenant propio (`tenantId`, el del manifiesto) y, si el comercio
+ * excluye claves (`sinDatosEnVivo` del manifiesto), `clavesSinDatosEnVivo`. Son valores del repositorio, sin marcadores: publicar no tiene que reponerlos.
+ */
+export function declararDatosEnVivo(flujo, { tenant, sinClaves = [] }) {
+  const cfg = flujo.nodes.find((n) => n.name === 'Config del negocio');
+  if (!String(cfg?.parameters?.jsCode || '').includes('function datosEnVivo(')) return flujo;
+  if (sinClaves.length) {
+    const { claves } = clavesEnVivoDelCodigo(cfg.parameters.jsCode);
+    const ajenas = sinClaves.filter((k) => !claves.includes(k));
+    if (ajenas.length) throw new Error(`${tenant}: \`sinDatosEnVivo\` nombra claves que no existen en la lista en vivo del flujo: ${ajenas.join(', ')}`);
+  }
+  const lista = asignacionesDe(flujo, NODO_CONFIG_BASE);
+  for (const [name, value] of [['tenantId', tenant], ['clavesSinDatosEnVivo', sinClaves.join(',')]]) {
+    const i = lista.findIndex((x) => x && x.name === name);
+    if (i >= 0) lista.splice(i, 1);
+    if (value) lista.push({ id: `dv-${name}`, name, type: 'string', value });
+  }
+  return flujo;
+}
+
+/**
  * Lo que llama el armado: con `datosDelTenant` en el manifiesto, lee el archivo del `tenant` y lo escribe en «Config base»; sin esa clave no toca nada.
  * `tenant` sin `datosDelTenant` (o al revés) es un error: un manifiesto a medias no se arma.
  */

@@ -61,9 +61,10 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 25/12/2026: re-fijadas al unir main en la rama del QR vencido, con el pedido nuevo con cobro en la ficha (externo-modelo.js): respecto de main solo cambian las líneas de ese PR.
   // 25/12/2026: re-fijadas porque cada nodo lleva solo el código que alcanza (tamaño del flujo): la pieza sigue incluida entera donde se usa; sin cambio de nodos ni de mensajes.
   // 25/12/2026: re-fijadas por el control de respaldo, APAGADO (Analisis/52): cambian solo «Armar mensajes» y «Armar avisos», por la librería común y la línea 193 de `externo-modelo.js`; sin cambio de nodos ni de mensajes.
+  // 26/12/2026: re-fijadas SOLO por conectar la vía de datos en vivo, apagada: la pieza `datos-en-vivo.js` en «Config del negocio» y la superposición de `datosVivos` en `cnPrimero`; y, tras la revisión, por el comercio propio (`tenantId`), las formas de los datos vivos y el guion en blanco; sin cambio de nodos ni de mensajes por conversación.
   // 26/12/2026: re-fijadas por las respuestas del modelo sin respaldo (promesa con el QR abierto o el pedido listo, dólares en palabras); sin cambio de nodos ni de mensajes al cliente.
-  'casa-bermejo.json': '38a952e0-87c03434-38fae87f-21f0bd0c-bb186af8-f3a5dd9e-e660a19e-6e220074'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '0af0bda6-a0d32540-23f76976-8febee1b-1f1d69b0-950c7fdb-57aa509c-fdbc0273'.replace(/-/g, ''),
+  'casa-bermejo.json': '2a0ce31a-267a139d-1d45a716-63b9bb0e-239469d5-430289ac-c5082261-e0e6b415'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': 'f0e397c4-a837692b-49843e8d-45e1b77f-ba675569-ffb62bdb-55603449-a305a761'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

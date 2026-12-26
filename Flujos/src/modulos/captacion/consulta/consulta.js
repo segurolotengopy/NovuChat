@@ -5,14 +5,15 @@
 
 // ----------------------------------------------------------------- los datos del comercio
 // Un dato de «Config base»: el texto JSON se interpreta; un texto suelto se devuelve tal cual. Vacío, ausente o marcador sin llenar: null.
-function cqDatoOpcional(clave) {
-  const crudo = (cnPrimero('Config base') || {})[clave];
+// `base` (opcional): otra «Config base»; sin ella, la del turno (con los datos en vivo encima).
+function cqDatoOpcional(clave, base) {
+  const crudo = (base || cnPrimero('Config base') || {})[clave];
   if (typeof crudo !== 'string') return crudo === undefined ? null : crudo;
   if (crudo === '' || /^REEMPLAZAR_/.test(crudo)) return null;
   return /^\s*[{[]/.test(crudo) ? JSON.parse(crudo) : crudo;
 }
-function cqDato(clave) {
-  const v = cqDatoOpcional(clave);
+function cqDato(clave, base) {
+  const v = cqDatoOpcional(clave, base);
   if (v === null) throw new Error('Falta el dato «' + clave + '» en «Config base» (datos del comercio)');
   return v;
 }

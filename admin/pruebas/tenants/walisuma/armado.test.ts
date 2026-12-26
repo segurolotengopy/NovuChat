@@ -250,7 +250,9 @@ describe('lo incluido es byte a byte igual a su fuente', () => {
     const pares: [string, string][] = [['Carga de entrada', 'carga-de-entrada'], ['Config del negocio', 'config-del-negocio'], ['Normalizar entrada', 'normalizar-entrada'], ['Puerta del turno', 'puerta-del-turno'], ['Resumen del turno', 'resumen-del-turno']];
     for (const f of [PRODUCCION, PRUEBA]) {
       // «Carga de entrada» lleva ANTEPUESTA la rama del carrito del catálogo web (módulo catalogo-web); el código común del core va después, sin una edición.
-      for (const [n, a] of pares) expect(codigo(f, n), n).toBe([...libs, comun, n === 'Carga de entrada' ? cargaConCarrito(fuente(rutaNeutro(a))) : fuente(rutaNeutro(a))].join('\n\n') + '\n');
+      // «Config del negocio» lleva delante la pieza de datos en vivo del core (26/12/2026), que ningún otro nodo lleva.
+      const delante = (n: string): string[] => (n === 'Config del negocio' ? [fuente('../src/core/datos/datos-en-vivo.js')] : []);
+      for (const [n, a] of pares) expect(codigo(f, n), n).toBe([...libs, comun, ...delante(n), n === 'Carga de entrada' ? cargaConCarrito(fuente(rutaNeutro(a))) : fuente(rutaNeutro(a))].join('\n\n') + '\n');
     }
   });
   it('«Armar mensajes»: librerías + _comun + los constructores de mensajes comunes + su código', () => {

@@ -7,7 +7,7 @@
 //
 // DE LA CONSOLA salen SOLO: el nombre del negocio, el número de recepción, los prefijos permitidos, la atención (los umbrales de uso extendido) y los ANUNCIOS (a lo más 20, solo en la rama 200). El catálogo y el cobro NO pasan por este nodo.
 
-const base = cnPrimero('Config base') || {};
+const incrustada = cnPrimero('Config base') || {};
 const carga = cnPrimero('Carga de entrada') || {};
 const primero = $input.first();
 const resp = (primero && primero.json) || {};
@@ -15,6 +15,23 @@ const codigo = Number(resp.statusCode);
 let cuerpo = resp.body === undefined ? {} : resp.body;
 if (typeof cuerpo === 'string') { try { cuerpo = JSON.parse(cuerpo); } catch (e) { cuerpo = {}; } }
 if (!cuerpo || typeof cuerpo !== 'object') cuerpo = {};
+
+// DATOS EN VIVO: las claves que este flujo admite cambiar sin PR. Van sobre «Config base», DEBAJO de la consola.
+// Sin `datosDelAsistente` en la respuesta, `base` es lo incrustado. El cobro, los precios y el catálogo no entran.
+const CLAVES_EN_VIVO_DE_VENTA_DIGITAL = ['nombreNegocio', 'promptVoz', 'promptVozB', 'tiendaLaPaz', 'tiendaSantaCruz',
+  'tiendaLaPazCoordenadas', 'tiendaSantaCruzCoordenadas', 'horarioTiendas', 'horarioDias', 'horarioApertura',
+  'horarioCierre', 'horarioCierresPorTienda', 'piezasDestacadas'];
+// Lo vivo se aplica SOLO si la respuesta es del tenant propio (dato del armado `tenantId`): sin ese dato o con otro tenant, manda lo incrustado.
+// `clavesSinDatosEnVivo` (dato del armado) deja fuera las claves que este comercio todavía no puede cambiar en vivo.
+const tenantPropio = typeof incrustada.tenantId === 'string' && incrustada.tenantId !== '' && cuerpo.tenantId === incrustada.tenantId;
+const excluidas = String(incrustada.clavesSinDatosEnVivo || '').split(',');
+const claves = CLAVES_EN_VIVO_DE_VENTA_DIGITAL.filter((k) => excluidas.indexOf(k) < 0);
+const base = typeof datosEnVivo === 'function' && codigo === 200 && tenantPropio
+  ? datosEnVivo(incrustada, cuerpo, claves)
+  : incrustada;
+// Solo lo que cambió: los nodos siguientes lo leen encima de «Config base» (`cnPrimero`).
+const datosVivos = base === incrustada ? undefined : Object.fromEntries(
+  CLAVES_EN_VIVO_DE_VENTA_DIGITAL.filter((k) => base[k] !== incrustada[k]).map((k) => [k, base[k]]));
 
 const util = (v) => (typeof v === 'string' && v.trim() !== '') ? v.trim() : undefined;
 const soloLlenos = (o) => Object.fromEntries(Object.entries(o).filter((par) => par[1] !== undefined));
@@ -120,4 +137,5 @@ return [{ json: {
   modoPrueba: prueba !== null,
   telefonoDePrueba: prueba && telefonoPermitido ? telefonoDePrueba : '',
   enviarDeVerdad: prueba ? prueba.enviarDeVerdad === true && telefonoPermitido : true,
+  ...(datosVivos ? { datosVivos } : {}),
 } }];

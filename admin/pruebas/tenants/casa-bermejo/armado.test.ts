@@ -260,8 +260,10 @@ describe('lo incluido es byte a byte igual a su fuente', () => {
       // «Carga de entrada» lleva ANTEPUESTA la rama del carrito del catálogo web (módulo catalogo-web); el código común del core va después, sin una edición.
       for (const [n, a] of pares) {
         const propio = n === 'Carga de entrada' ? cargaConCarrito(fuente(rutaNeutro(a))) : fuente(rutaNeutro(a));
-        expect(codigo(f, n), n).toBe(armado([...libs, comun], propio));
-        sinEdicion(codigo(f, n), [...libs, comun, propio], n);
+        // «Config del negocio» lleva delante la pieza de datos en vivo del core (26/12/2026).
+        const delante = [...libs, comun, ...(n === 'Config del negocio' ? [fuente('../src/core/datos/datos-en-vivo.js')] : [])];
+        expect(codigo(f, n), n).toBe(armado(delante, propio));
+        sinEdicion(codigo(f, n), [...delante, propio], n);
       }
     }
   });
