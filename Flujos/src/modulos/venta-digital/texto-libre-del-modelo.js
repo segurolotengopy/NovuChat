@@ -48,7 +48,7 @@ function vxTextoLibreHabilitado(c) {
   return from.length >= 6 && lista.includes(from);
 }
 function vxRedaccionAmpliada(texto, textoCliente, c) {
-  if (vxMetodoLibre(c)) return vxRedaccionLibre(texto, textoCliente, c);   // método del texto libre (dato `textoLibreParaTodos`)
+  if (vxMetodoLibre(c)) return vxSinGestionSuelta(vxRedaccionLibre(texto, textoCliente, c));   // método del texto libre (dato `textoLibreParaTodos`)
   const r = vxRedaccionDelComercio();
   const a = vxTopesAmpliados();
   const crudo = typeof texto === 'string' ? mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles) : '';
@@ -188,6 +188,9 @@ function vxMencionaDolares(texto) {
   const t = String(texto === undefined || texto === null ? '' : texto).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const mon = String.raw`(?:usd|us\s?\$|u\$s|u\$d|dolar(?:es)?)`;
   if (new RegExp(String.raw`\d\s*` + mon + String.raw`(?![a-z])|(?<![a-z])` + mon + String.raw`\s*[:=-]?\s*\$?\s*\d`).test(t)) return true;
+  // También en PALABRAS (26/12/2026): «cincuenta dólares», «2 mil dólares», «50 (cincuenta) dólares», «USD cincuenta».
+  const pal = String.raw`(?:una?|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieci[a-z]+|veint[a-z]+|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|(?:dos|tres|cuatro|seis|sete|ocho|nove)cient[oa]s|quinient[oa]s|mil|miles|millon|millones)`;
+  if (new RegExp(String.raw`(?:(?<![a-z])` + pal + String.raw`|\d)[\s()]*(?:de\s+)?` + mon + String.raw`(?![a-z])|(?<![a-z])(?:usd|us\s?\$|u\$s|u\$d)\s*[:=-]?\s*` + pal + String.raw`(?![a-z])`).test(t)) return true;
   return t.split(/[.!?\n]+(?=\s|$)/).some((o) => /(?<![a-z])(?:usd|dolar(?:es)?)(?![a-z])/.test(o) && /\$\s*\d/.test(o));
 }
 // EL NÚMERO DEL MODELO NO ES UN IMPORTE (medición del 20/12/2026): en «Parlante Fiesta 720 a N Bs» y en «Parlante Fiesta 520» seguido de «Bs N», la lectura de importes tomaba el 720 y el 520 (el número
@@ -207,7 +210,7 @@ function vxNumeroDeModelo(texto, x, vendibles) {
 const VX_STOCK_DISPONIBLE = /\b\d+\s+(?:unidades|unidad)\s+(?:disponibles?|en stock|en existencia)\b/gi;
 const VX_STOCK_CUENTA = /\b(?:quedan?|hay|tenemos|contamos con|tengo)\s+(?:solo\s+|solamente\s+|apenas\s+)?\d+\s+(?:unidades|unidad)\b|\bquedan?\s+(?:solo\s+|solamente\s+|apenas\s+)?\d+\s*(?:[.,;:!)]|$|disponibles?\b)|\bstock\s*(?:de|:)?\s*\d+|\b\d+\s+en (?:stock|existencia)\b|\(\s*\d+\s+unidad/;
 function vxRedaccionLibre(texto, textoCliente, c) {
-  const crudo = typeof texto === 'string' ? vxSinFugas(mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles).replace(VX_STOCK_DISPONIBLE, 'disponible')) : '';
+  const crudo = typeof texto === 'string' ? vxSinEnvioPrometido(vxSinFugas(mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles).replace(VX_STOCK_DISPONIBLE, 'disponible')), textoCliente, c) : '';
   if (VX_STOCK_CUENTA.test(crudo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return '';
   if (crudo === '' || crudo.length > 4000) return '';   // 4000: el tope del cuerpo de un mensaje de texto de WhatsApp (límite técnico de Meta)
   if (vxAfirmaPagoRecibido(crudo) || vxDatosDePagoInventados(crudo) || vxNiegaSerIA(crudo) || vxMencionaDolares(crudo)) return '';   // regla 6: orden de Andres del 19/12/2026, NUNCA en USD
@@ -382,6 +385,30 @@ function vxSinEnvioInventado(t) {
 function vxSinEnvioSinRespaldo(t, c) { return c && c.modeloResp && c.modeloResp.respaldo === 'respaldada' ? t : vxSinEnvioInventado(t); }
 // El control no aprobó ninguna respuesta (`respaldo: 'fija'`, texto vacío): el turno pasa con recepción por el HECHO, también con el QR abierto o en la ventana tras derivar. En un carrito con «Nota:» sigue el pedido, y la nota llega a la tienda en el aviso del pedido.
 function vxSinRespaldo(c) { return !!(c && c.modeloResp && c.modeloResp.respaldo === 'fija'); }
+// RESPUESTAS SIN RESPALDO (botón de Andres, 26/12/2026). Con el método libre, en TODO estado del pedido:
+//  - `vxSinGestionSuelta`: una promesa de gestión en un turno que NO pasa con recepción (QR abierto, pedido listo, un cambio del pedido) se quita; si el turno es una consulta, quien llama lo pasa con recepción.
+//  - `vxSinEnvioPrometido`: el envío gratis o con plazo no es un dato del comercio: la oración que lo AFIRMA se quita. La que lo niega («no es gratis», «no tengo confirmado un plazo de 2 días») sale. Con el control de respaldo y la respuesta aprobada, no se recorta.
+function vxSinGestionSuelta(t) { const r = vxPrometeGestion(t) ? vxSinOraciones(t, vxPrometeGestion) : t; return vxPrometeGestion(r) ? '' : r; }
+const VX_ENVIO_GRATIS = /\b(?:gratis|gratuit\w*|sin costo|sin cargo|por nuestra cuenta)\b/;
+const VX_ENVIO_PLAZO = /\b(?:\d+|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte|veinticuatro|cuarenta y ocho)(?: \w+)? (?:dias?|horas?|hs|hrs|semanas?)\b|\bhoy mismo\b|(?<!\b(?:la|esta) )\bmanana\b|\b(?:en el|el mismo|al) dia(?: siguiente)?\b|\besta misma semana\b/;
+const VX_SOLO_AFIRMA = /^(?:(?:si|claro|por supuesto|asi es|correcto|exacto|efectivamente|claro que si) ?)+$/;   // «¡Sí!» suelto confirmaría lo que se quitó
+const VX_NO_ES_ENTREGA = /\b(?:bateria|autonomia|reproduccion|uso)\b/;   // «la batería llega a 18 horas»
+function vxNiegaLaClausula(n) { return /\b(?:no|nunca|tampoco|ningun|ninguna)\b/.test(n.replace(/\bno (?:mas|solo|(?:se )?(?:tarda|demora|pasa))\b/g, ' ')); }
+function vxAfirmaEnvioPrometido(o, delCliente) {
+  const tema = (n) => VX_CIERRE_ENVIO.test(n) || VX_CIERRE_ENTREGA.test(n.replace(/\bentregan? (?:hasta |unos )?\d+ ?(?:w|watts?|btu)\b/g, ' '));
+  const n = vcNorm(o), pregunta = /[?¿]/.test(o), corta = delCliente && n.split(' ').length <= 6;   // «En 48 horas.» contesta lo que el cliente preguntó del envío
+  if (/\bno es (?:asi|cierto|verdad)\b/.test(n) || !corta && !tema(n)) return false;
+  return o.split(/[,;:()]|\bpero\b/i).map((x) => vcNorm(x)).some((x) => !vxNiegaLaClausula(x) && (VX_ENVIO_GRATIS.test(x) || !pregunta && VX_ENVIO_PLAZO.test(x) && (corta || tema(x)) && !VX_NO_ES_ENTREGA.test(x)));
+}
+function vxSinEnvioPrometido(t, textoCliente, c) {
+  if (typeof t !== 'string' || t === '' || c && c.modeloResp && c.modeloResp.respaldo === 'respaldada') return t;
+  const q = vcNorm(textoCliente), delCliente = VX_CIERRE_ENVIO.test(q) || VX_CIERRE_ENTREGA.test(q);
+  let quito = false;
+  const r = vxSinOraciones(t, (o) => { const sale = vxAfirmaEnvioPrometido(o, delCliente); if (sale) quito = true; return sale; });
+  return quito ? rxSinAnuncioColgado(vxSinOraciones(r, (o) => VX_SOLO_AFIRMA.test(vcNorm(o)))) : t;
+}
+// ¿Lo único que contestó el modelo era un envío que el comercio no ofrece? Entonces nadie contestó la consulta: pasa con recepción.
+function vxSoloPrometeEnvio(texto, textoCliente, c) { const t = typeof texto === 'string' ? tmLimpiar(texto).trim() : ''; return t !== '' && vxSinEnvioPrometido(t, textoCliente, c) === ''; }
 // PEDIDO LISTO Y UN TURNO QUE NO LO CAMBIA (prueba real del 24/12/2026: «Gracias» o «¿qué colores tiene?» recibían el resumen entero en lugar de la respuesta del modelo, que era buena). Sale la respuesta del modelo, ya revisada por las redes
 // de siempre, sin las oraciones que dan por hecho un cambio que el código no hizo («cancelo tu pedido») ni un costo o plazo de envío inventado; «Armar mensajes» le suma UNA línea del pedido pendiente con sus botones. Quien va a confirmar o a pagar ve el resumen entero.
 const VX_AFIRMA_CAMBIO = /\b(?:cancel(?:o|e|amos|ado)|anul(?:o|e|amos|ado)|quit(?:o|e|amos|ado)|elimin(?:o|e|amos|ado)|actualic[ea]\w*|actualiz(?:o|amos|ado)|modific(?:o|amos|ado)|modifique|cambie|cambiado)\b|\bqueda (?:cancelad|anulad)\w*/;
@@ -414,7 +441,7 @@ const VX_NIEGA_DESTINO = /\bfuera de (?:nuestra |la |su )?(?:zona|area|cobertura
 function vxRespuestaConPendiente(textoModelo, textoCliente, c) {
   if (VX_VA_A_CONFIRMAR.test(vcNorm(textoCliente)) || VX_ASIENTE_CORTO.test(vcNorm(textoCliente)) && !vxTraeConsulta(textoCliente)) return '';
   const n = vcNorm(textoCliente), otroTema = !VX_CIERRE_ENVIO.test(n) && !VX_CIERRE_ENTREGA.test(n);   // si no preguntó por el envío, lo que el modelo diga de él o de un plazo no sale (PR 1400)
-  return vxSinEnvioSinRespaldo(vxSinOraciones(String(textoModelo || ''), (o) => VX_NIEGA_DESTINO.test(vcNorm(o)) || otroTema && vxCierreHablaDelEnvio(vcNorm(o)) || vxAfirmaAnulacion(o) || VX_AFIRMA_CAMBIO.test(vcNorm(o)) && !VX_ANULACION_NEGADA.test(vcNorm(o)) || vxDaPorHecho(o) || rxAfirmaAccion(VX_ANULACION_NEGADA.test(vcNorm(o)) ? o.replace(VX_NEGADO_EN_EL_TEXTO, ' ').replace(/\b(?:tu|su) (?:pedido|compra)\b/gi, ' ') : o, vcNorm)), c);
+  return vxSinEnvioSinRespaldo(vxSinOraciones(String(textoModelo || ''), (o) => vxPrometeGestion(o) || VX_NIEGA_DESTINO.test(vcNorm(o)) || otroTema && vxCierreHablaDelEnvio(vcNorm(o)) || vxAfirmaAnulacion(o) || VX_AFIRMA_CAMBIO.test(vcNorm(o)) && !VX_ANULACION_NEGADA.test(vcNorm(o)) || vxDaPorHecho(o) || rxAfirmaAccion(VX_ANULACION_NEGADA.test(vcNorm(o)) ? o.replace(VX_NEGADO_EN_EL_TEXTO, ' ').replace(/\b(?:tu|su) (?:pedido|compra)\b/gi, ' ') : o, vcNorm)), c);
 }
 function vxRespuestaEnElCierre(textoModelo, textoCliente, c, tope) {
   if (typeof textoModelo !== 'string') return '';
