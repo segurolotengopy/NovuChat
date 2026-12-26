@@ -19,6 +19,10 @@
  *
  * REVISA EL TEXTO NUEVO de las cinco claves al sembrar, guardar borrador, promover y volver. Publicar un cambio de
  * `instruccionesExtra` (promover, o volver a una versión que nunca estuvo vigente) exige `--pruebas`.
+ * EXCEPCIÓN, la primera siembra (`sembrar` sin versión vigente): sus textos son los del JSON de `--flujo`, así que los
+ * hallazgos de esa revisión salen completos como AVISO y no frenan; el validador del servidor sigue frenando.
+ * LÍMITE: `--flujo` es un archivo que se pasa por ruta. El script NO comprueba que sea el publicado: quien aprueba la
+ * siembra lee los avisos y la diferencia completa.
  *
  * USA EL VALIDADOR DEL SERVIDOR (`functions/lib`, hay que haber corrido `pnpm functions:build`). Una versión inválida no se guarda.
  *
@@ -225,8 +229,11 @@ export async function ejecutar(cfg, { db, FieldValue, validador, revision, log =
   // Volver a lo que ya estuvo vigente es la salida de emergencia: avisa y no frena.
   const emergencia = cfg.accion === 'volver' && (await yaVigentes(ficha)).has(destino.n);
   const hallazgos = revisarTextos(antes, claves, revision);
-  for (const h of hallazgos) log(`  revisión (${h.clave}, ${h.nivel}: ${h.detalle}): «${visible(h.texto)}»`);
-  if (hallazgos.some((h) => h.nivel === 'rechazado')) {
+  // La primera siembra copia lo que trae el JSON indicado: sus hallazgos se avisan. Lo demás frena como siempre.
+  const primeraSiembra = cfg.accion === 'sembrar' && vigente === undefined;
+  if (primeraSiembra) log('  Origen: el JSON de --flujo. NO se comprueba que sea el publicado: verifíquelo antes de aplicar.');
+  for (const h of hallazgos) log(`  ${primeraSiembra ? 'AVISO de ' : ''}revisión (${h.clave}, ${h.nivel}: ${h.detalle}): «${visible(h.texto)}»`);
+  if (!primeraSiembra && hallazgos.some((h) => h.nivel === 'rechazado')) {
     if (!emergencia) { log('✗ El texto no pasa la revisión: no se guarda ni se publica.'); return 2; }
     log('  ⚠ Esa versión ya estuvo vigente: se avisa y se permite volver.');
   }

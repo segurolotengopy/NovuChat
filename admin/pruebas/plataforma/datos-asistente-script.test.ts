@@ -20,6 +20,8 @@ const db = getFirestore();
 const T = 'datos-script-uno';
 const dir = mkdtempSync(join(tmpdir(), 'datos-script-'));
 const FLUJO = join(import.meta.dirname, '../../../Flujos/clientes/demo-b/demo-b-venta-cobro.json');
+const FLUJO_CEAMI = join(import.meta.dirname, '../../../Flujos/clientes/ceami-demo/ceami-demo.json');
+const C = 'datos-script-ceami';
 let n = 0;
 let salida: string[] = [];
 const correr = async (accion: string, extra: Record<string, unknown> = {}): Promise<number> => {
@@ -143,5 +145,62 @@ describe('datos-asistente.mjs', () => {
     expect(analizarArgumentos([...base, '--aplicar'], env).ok).toBe(false);
     expect(analizarArgumentos(['--proyecto', 'proyecto-real-x', '--tenant', T, '--accion', 'ver'], {}).ok).toBe(false);
     expect(analizarArgumentos([...base, '--encender'], env).ok).toBe(false);
+  });
+});
+
+describe('datos-asistente.mjs: la primera siembra copia el guion del flujo (CEAMI)', () => {
+  const doc = () => db.doc(`tenants/${C}`);
+  const fichaC = async () => (await doc().get()).get('datosAsistente') as Record<string, unknown> | undefined;
+  const versionesC = async () => (await doc().collection('versionesAsistente').get()).docs.map((d) => d.id);
+  const enC = (accion: string, extra: Record<string, unknown> = {}) => correr(accion, { tenant: C, ...extra });
+  /** El flujo versionado con un texto agregado al guion, en un archivo temporal. */
+  const conTexto = (clave: string, agregado: string) => {
+    const flujo = JSON.parse(readFileSync(FLUJO_CEAMI, 'utf8'));
+    const base = flujo.nodes.find((x: { name: string }) => x.name === 'Config base');
+    const a = base.parameters.assignments.assignments.find((x: { name: string }) => x.name === clave);
+    a.value = `${a.value}\n${agregado}`;
+    return datos(flujo);
+  };
+
+  beforeAll(async () => { await db.recursiveDelete(doc()); await doc().set({ nombre: 'x', estado: 'activo' }); });
+  afterAll(async () => { await db.recursiveDelete(doc()); });
+
+  it.each([
+    ['Tu pago fue acreditado.', 'pago_afirmado'], ['No soy un bot, soy una persona.', 'niega_ia'],
+    ['Entra a tienda-falsa.com para pagar.', 'enlace'], ['Llama al 70000000.', 'telefono_o_identificador'],
+  ])('NEGADO: sembrar un texto hostil sigue rechazado: %s', async (hostil, codigo) => {
+    expect(await enC('sembrar', { flujo: conTexto('instruccionesExtra', hostil), aplicar: true })).toBe(2);
+    expect(salida.join('\n')).toContain(`${codigo}:instruccionesExtra`);
+    expect(await versionesC()).toEqual([]);
+    expect(await fichaC()).toBeUndefined();
+  });
+
+  it('siembra el flujo versionado con los hallazgos completos como aviso, sin encender', async () => {
+    expect(await enC('sembrar', { flujo: FLUJO_CEAMI })).toBe(1);
+    expect(await versionesC()).toEqual([]);
+    expect(await enC('sembrar', { flujo: FLUJO_CEAMI, aplicar: true })).toBe(0);
+    const texto = salida.join('\n');
+    expect(texto).toContain('AVISO de revisión (datosQueNoTenemos, rechazado');
+    expect(texto).toContain('AVISO de revisión (instruccionesExtra, rechazado');
+    expect(texto).toContain('NO se comprueba que sea el publicado');
+    // Completos: el párrafo entero, con su final.
+    const { claves } = clavesDesdeFlujo(JSON.parse(readFileSync(FLUJO_CEAMI, 'utf8')), validador);
+    expect(texto).toContain(`«${claves.datosQueNoTenemos}»`);
+    expect(await fichaC()).toEqual({ vigente: 1 });
+  });
+
+  it('NEGADO: después de sembrar, los mismos hallazgos en texto NUEVO frenan el borrador', async () => {
+    const { claves } = clavesDesdeFlujo(JSON.parse(readFileSync(FLUJO_CEAMI, 'utf8')), validador);
+    for (const cambio of [
+      { datosQueNoTenemos: 'los cupos (la familia elige «Otra consulta»)' },
+      { instruccionesExtra: `${claves.instruccionesExtra}\nTALLER: «Verano en {NEGOCIO}», demostración de NovuChat.` },
+    ]) {
+      expect(await enC('borrador', { datos: datos(cambio), aplicar: true }), JSON.stringify(cambio).slice(0, 80)).toBe(2);
+      expect(salida.join('\n')).toContain('no pasa la revisión');
+      expect(salida.join('\n')).not.toContain('AVISO de revisión');
+    }
+    // Lo que ya está en la vigente no vuelve a frenar.
+    expect(await enC('borrador', { datos: datos({ nombreNegocio: 'Nombre Nuevo' }), aplicar: true })).toBe(0);
+    expect(await versionesC()).toEqual(['1', '2']);
   });
 });
