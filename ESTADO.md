@@ -8,7 +8,7 @@
 > bitácora del mes. **Nunca contiene secretos**: solo estado, decisiones y
 > próximos pasos. (`Analisis/41` §5.5 y §9.4.)
 
-**Última actualización:** 2026-12-25 (Casa Bermejo, CEAMI, chat de NovuChat y servidor; cierre de la rearquitectura, del 2026-12-08; el resto, del 2026-11-07), armada desde git, `docs/versiones-por-cliente.md`
+**Última actualización:** 2026-12-26 (Walisuma y servidor; Casa Bermejo, CEAMI y chat de NovuChat, del 25/12; cierre de la rearquitectura, del 2026-12-08; el resto, del 2026-11-07), armada desde git, `docs/versiones-por-cliente.md`
 y la bitácora; `./scripts/estado-generado.sh` **no se corrió** (necesita nube, n8n
 y Firestore). Lo que no se pudo verificar dice «sin verificar». El detalle del día
 está en `bitacora/2026-12.md`.
@@ -24,10 +24,8 @@ está en `bitacora/2026-12.md`.
 
 - **CEAMI, demostración (25/12/2026):** vivo = `main` `ceb60aa0`, 106 nodos, en la línea del Demo B.
 
-- **Walisuma (13/12/2026): EN PRODUCCIÓN con la nueva arquitectura** (registrado por orden
-  de Andres). Vivo = `main` `d44d1212` (relectura «coincide», 76 nodos; el mismo flujo que se
-  republicó el 11/12 desde `64c117a6`). Fotos exactas: 150 de 152 en la batería real del 10/12
-  (Functions `v0.33.0`). Queda la Etapa 8 y el PR de mejoras de la comparación de fotos.
+- **Walisuma (26/12/2026): EN PRODUCCIÓN**, vivo = `main` `82a29ea1`, 82 nodos, publicado a las 08:48. Responde catálogo y
+  precios por WhatsApp. Sin probar: el QR vencido en vivo y la entrada desde un anuncio.
 
 - **Shady Curi, demo «Centurion» (24/12/2026):** flujo activo en la línea boliviana de demostración (alias `cliente13`), publicado
   desde `main` `10c06345` (70 nodos, Haiku, envío por el relé); comercio `shady-curi` en la consola (plan Pro, demostración) y miniCRM
@@ -36,8 +34,8 @@ está en `bitacora/2026-12.md`.
   flujo de salida del alias recargado, 21 nodos). Sin encender: «Retomar» (falta la plantilla). Sin probar: medios entrantes y la nota
   de voz grabada desde el micrófono de la consola. Detalle en la bitácora.
 
-- **Consola y Functions:** `v0.45.0`, en producción desde el 25/12/2026 (12:58). Fusionado sin
-  etiqueta: #1447, #1454, #1459 (apagado) y #1462. Antes, `v0.40.0`, del 20/12/2026 (tarde): «Quitar» de
+- **Consola y Functions:** `v0.46.0`, en producción desde el 26/12/2026 (10:50), con los datos del asistente
+  sin PR apagados. Sin probar por WhatsApp después de esa versión. Antes, `v0.45.0` (25/12); `v0.40.0`, del 20/12/2026 (tarde): «Quitar» de
   Contactos pide confirmación, «Guardar» dice por qué está deshabilitado, textos sin «acá» ni
   recortes, y el servidor rechaza que un administrador se quite a sí mismo (PR #1388; verificado
   en staging, y en producción la versión desplegada). Antes, `v0.39.1` (20/12) y `v0.39.0` (18/12): en
