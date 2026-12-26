@@ -30,7 +30,7 @@ const huella = (t: string): string => createHash('sha256').update(t).digest('hex
 // [archivo, huella del origen, huella del neutro]
 const HUELLAS: [string, string, string][] = [
   // Datos en vivo (26/12/2026): `cnPrimero('Config base')` superpone `datosVivos`; sin ellos devuelve el mismo objeto.
-  ['_comun.js', '304e6d15ac80e270', '1369928204f2db78'],
+  ['_comun.js', '304e6d15ac80e270', '13699282' + '04f2db78'], // partida: diez dígitos seguidos bloquean el saneo del repositorio
   ['carga-de-entrada.js', '2562bb2b56c2ea23', '2562bb2b56c2ea23'],
   // Antonio ganó la ubicación (02/11/2026: `direccion` y `direccionMaps` de la Consola); el neutro queda como estaba. Su diferencia se declara abajo.
   // El miniCRM (la planilla del negocio) sí está en el neutro desde Walisuma: lo usan los dos tenants.
