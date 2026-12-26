@@ -85,6 +85,12 @@ export const EXCEPCIONES: Record<string, Excepcion> = {
     motivo: 'Dos variantes de «Config del negocio»: la de captación mínima (congelada) y la del chat; un flujo incluye UNA por nodo. Se unifican cuando se retire captación mínima.',
     vence: VENCE_MAXIMO,
   },
+  // 25/12/2026: el PR 1456 creó la pieza de core y el 1453/1457 la copia de venta digital; cada uno pasaba solo y juntos se repiten.
+  cbQrVencido: {
+    archivos: ['src/core/qr-vencido.js', 'src/modulos/venta-digital/cobro.js'],
+    motivo: 'Misma conducta en las dos; ningún nodo incluye ambas (Demo B y CEAMI llevan la de core; Casa Bermejo y Walisuma, la del módulo). La copia del módulo se borra al regenerar los flujos de venta digital. Dueño: Sesión Principal.',
+    vence: VENCE_MAXIMO,
+  },
   // Tanda 1 (23/12/2026): las utilidades de nodo y la atención del teléfono del esqueleto de agenda pasan a core. Dueño: Sesión Principal.
   ...Object.fromEntries(['cnNodo', 'cnPrimero', 'cnTodos', 'cnCfg', 'cnDigitos', 'cnRecorte', 'cnTextoDeGemini', 'cnJsonDeGemini'].map((n) => [n, {
     archivos: ['src/core/sin-agente/agenda/utilidades-de-nodo.js', 'src/modulos/venta-digital/nodos/_comun.js'], motivo: MOTIVO_DOS_ESQUELETOS, vence: VENCE_MAXIMO,
