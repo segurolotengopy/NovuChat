@@ -1740,7 +1740,7 @@ describe('construir.mjs: lo versionado coincide con lo que se arma, y no escribe
     expect(r.huerfanos).toEqual([]);
     // 53 de antes (44 + los 9 de la rama común del guardado de medios) y los 20 del estado de la conversación en el servidor (PR-4c2).
     // (con un modelo `claude-*` la cadena de Anthropic agrega 4 nodos: 2 por cada llamada al modelo)
-    const nodos = String(NOVUCHAT['modelo']).startsWith('claude-') ? 82 : 78;
+    const nodos = String(NOVUCHAT['modelo']).startsWith('claude-') ? 84 : 80;
     expect(r.resultado.map((x) => x.nodos)).toEqual([nodos, nodos, nodos]);
   });
   it('un dato cambiado, un archivo borrado a mano o una guardia violada a mano hacen fallar `--verificar` en una copia temporal; un JSON sin datos es un huérfano', () => {
@@ -1761,6 +1761,7 @@ describe('construir.mjs: lo versionado coincide con lo que se arma, y no escribe
     cpSync(join(aqui, '../../Flujos/src/core/texto/negativa-sin-respaldo.js'), join(dir, 'flujos', 'src', 'core', 'texto', 'negativa-sin-respaldo.js'));
     mkdirSync(join(dir, 'flujos', 'src', 'core', 'conversacion'), { recursive: true });
     cpSync(join(aqui, '../../Flujos/src/core/conversacion/baja.js'), join(dir, 'flujos', 'src', 'core', 'conversacion', 'baja.js'));
+    cpSync(join(EXPERIMENTAL, '../src/modulos/campanas'), join(dir, 'flujos', 'src', 'modulos', 'campanas'), { recursive: true }); // la ficha del anuncio (se incluye y se injerta desde el módulo)
     // El módulo crm (se INCLUYE, no se copia al flujo) y su adaptador de captación.
     mkdirSync(join(dir, 'flujos', 'src', 'modulos', 'captacion'), { recursive: true });
     cpSync(join(aqui, '../../Flujos/src/modulos/crm'), join(dir, 'flujos', 'src', 'modulos', 'crm'), { recursive: true, filter: sinValoresReales });
@@ -1843,7 +1844,7 @@ describe('lo común se incluye desde su fuente, byte a byte', () => {
     }
     expect(revisados).toBeGreaterThanOrEqual(3);
     expect(marca('Armar mensajes')).toBe('@@todo+mensajes+filtro+tipeo+sesion+baja+identidad+parrafos+negativa:nodos/armar-mensajes.js');
-    expect(marca('Armar turno')).toBe('@@todo+tipeo+sesion+baja:nodos/armar-turno.js');
+    expect(marca('Armar turno')).toBe('@@todo+tipeo+sesion+baja+ficha-anuncio:nodos/armar-turno.js');
   });
   it('la cadena de envío (enviar, respaldo en texto, reporte saliente) es la de `comun-sin-agente/src/envio.mjs`, injertada sin cambios', async () => {
     const { nodosDeEnvio } = (await import(/* @vite-ignore */ join(EXPERIMENTAL, '../src/core/sin-agente/envio.mjs'))) as { nodosDeEnvio: Fn };

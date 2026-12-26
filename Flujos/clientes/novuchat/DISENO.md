@@ -16,6 +16,14 @@ por teléfono lo guarda y lo pasa este mismo flujo, explícito, en cada llamada.
 | `admin/scripts/datos/chat-novuchat/{novuchat,ensayo}.json` | LA fuente de datos: instrucciones del documento, 7 rubros con puntos clave, cierres exactos, respaldos, textos, precios (frases) y `modelo` |
 | `herramientas/bateria.mjs`, `bateria-casos.json` | Batería contra el modelo (`--seco` o `--vertex`/`--env`), 53 casos |
 
+## La ficha del anuncio (23/12/2026; con las piezas comunes desde el 25/12/2026)
+
+Es la pieza común del módulo `campanas` (`Flujos/src/modulos/campanas/`, ver `docs/arquitectura/modulos/campanas.md`): `construir.mjs` injerta «¿Pedir la ficha del anuncio?» y «Ficha del anuncio» entre «Puerta del turno» y «¿Bajar medio?» (84 nodos con Claude) y los nodos incluyen `faIdAPedir`, `faDeLaRespuesta` y `faBloque`.
+Se pide una vez por anuncio y conversación (`source_type` `ad`, `source_id` de 8 a 20 dígitos, distinto del guardado en `ficha.fichaAnuncio`); el intento se anota aunque falle. La ficha y el texto del `referral`, saneados por la pieza común (sin números, enlaces ni palabras de promoción), entran al modelo como dato, después del mensaje del cliente. El título y el cuerpo del `referral` activan la promo vigente con los disparadores de siempre.
+**Sin ficha** (401, 404, 409, 429, 500, tiempo agotado o respuesta rara) entran el título y el texto del `referral`, con el mismo saneado, en el mismo lugar y bajo el mismo validador de salida (decisión de Andres del 25/12/2026, igual que Walisuma). Ante un 429 no se reintenta. Sin `referral` de anuncio, el chat es el de siempre.
+**Tope de 2 s** (opción `timeoutMs` de la pieza; los demás flujos siguen en 5 s): la ficha se lee antes de registrar el evento y la ráfaga espera 2,5 s; con 5 s, un segundo mensaje se respondía aparte (2 respuestas). Si la ficha agota el tope, el mensaje del anuncio queda registrado después del segundo, en ese orden.
+La llave del relé va solo en ese nodo (guardia de `construir.mjs`); en el ensayo sobre un demo, `flujo-de-prueba.mjs` la reemplaza por una ficha simulada. 0 mensajes por conversación.
+
 ## El grafo (44 nodos)
 
 ```
