@@ -1,9 +1,11 @@
 /**
- * DATOS DEL ASISTENTE EN VIVO de UN comercio: sembrar, borrador, promover, volver y respaldar. Seco por omisión.
+ * DATOS DEL ASISTENTE EN VIVO de UN comercio: sembrar, borrador, promover, volver, respaldar, encender, apagar y
+ * teléfonos de prueba. Seco por omisión.
  *
  * QUÉ ES. La parte de operación de la vía para cambiar datos sin PR (`central/asistente/datosAsistente.ts`). Las versiones
  * viven en `tenants/{t}/versionesAsistente/{n}` y no se reescriben; la ficha solo apunta (`datosAsistente.vigente`,
- * `.borrador`, `.anterior`). Este script NUNCA escribe `activo` ni `telefonosDePrueba`: no enciende a nadie.
+ * `.borrador`, `.anterior`). `activo` lo escriben SOLO `encender` y `apagar`; `telefonosDePrueba`, SOLO `telefonos`.
+ * Ninguna otra acción los toca.
  *
  *   node scripts/plataforma/datos-asistente.mjs --proyecto <id> --tenant <id> --accion <acción> [opciones]
  *     ver                          estado, versiones y si la vigente y el borrador pasan el validador
@@ -12,23 +14,30 @@
  *     promover                     el borrador pasa a vigente
  *     volver   [--version <n>]     vuelve a la versión anterior (o a la que se diga)
  *     respaldar --respaldo <ruta>  copia local del interruptor y de todas las versiones (no escribe en la base)
+ *     encender                     `activo: true`; se niega sin una versión vigente que pase el validador
+ *     apagar                       `activo: false`; no depende de que las versiones sean válidas
+ *     telefonos --telefonos <json> la lista de prueba (hasta 5, de 8 a 15 cifras); `[]` la quita. Los números van en el
+ *                                  archivo, nunca en la línea de comandos; la salida y la auditoría muestran cuántos y los
+ *                                  últimos 4 dígitos. El respaldo local SÍ los guarda completos.
  *
  * ESCRIBIR exige `--aplicar` y `--respaldo <ruta absoluta>`; contra producción, además `--confirmo-produccion <tenant>`.
  * `--aplicar` contra una base real lleva el botón de Andres. Antes de escribir se muestra la diferencia.
  * Opcionales al escribir: `--aprobado-por <texto>` y `--pruebas <texto>`, que quedan en la versión.
  *
- * REVISA EL TEXTO NUEVO de las cinco claves al sembrar, guardar borrador, promover y volver. Publicar un cambio de
- * `instruccionesExtra` (promover, o volver a una versión que nunca estuvo vigente) exige `--pruebas`.
+ * REVISA EL TEXTO NUEVO de las siete claves al sembrar, guardar borrador, promover y volver. Publicar un cambio del
+ * guion (`instruccionesExtra`, `promptVoz` o `promptVozB`: promover, o volver a una versión que nunca estuvo vigente)
+ * exige `--pruebas`.
  * EXCEPCIÓN, la primera siembra (`sembrar` sin versión vigente): sus textos son los del JSON de `--flujo`, así que los
  * hallazgos de esa revisión salen completos como AVISO y no frenan; el validador del servidor sigue frenando.
  * LÍMITE: `--flujo` es un archivo que se pasa por ruta. El script NO comprueba que sea el publicado: quien aprueba la
  * siembra lee los avisos y la diferencia completa.
  * LO QUE LA VIGENTE YA TRAE (`borrador`, `promover`, `volver`): un hallazgo en un texto nuevo no frena si TODAS sus
- * etiquetas ya salen al revisar los textos de esa misma clave en la vigente; se muestra completo como AVISO. Basta una
- * etiqueta nueva para frenar. No se heredan «tope» (con él no se revisa nada más) ni las fallas de forma de las claves
- * cortas. LÍMITE: una etiqueta que ya existía deja de frenar en esa clave, con todo lo que ella abarca (con «» en el
- * guion, «marcas de bloque» también cubre corchetes y llaves); lo que queda es la lectura de la diferencia por quien
- * aprueba.
+ * etiquetas están en la lista cerrada de HEREDABLES y ya salen al revisar los textos de esa misma clave en la vigente;
+ * se muestra completo como AVISO. Cualquier otra etiqueta frena siempre en texto nuevo: negar que es una IA, cobro o
+ * pago, la marca de transferencia, el control del asistente, «tope» y las fallas de forma de las claves cortas.
+ * CONSECUENCIA ACEPTADA: un párrafo que hoy trae una de esas no se edita por esta vía (en CEAMI, el de IDENTIDAD, que
+ * la revisión lee como «negar que es una IA»). LÍMITE: una etiqueta heredada deja de frenar en esa clave, con todo lo
+ * que ella abarca («marcas de bloque» cubre «», corchetes, llaves y ángulos); queda la lectura de la diferencia.
  *
  * USA EL VALIDADOR DEL SERVIDOR (`functions/lib`, hay que haber corrido `pnpm functions:build`). Una versión inválida no se guarda.
  *
@@ -40,14 +49,15 @@ import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ID_TENANT, comprobarProyecto, comprobarRespaldo, guardarRespaldo } from './aplicar-consola-conversaciones.mjs';
 
-const ACCIONES = ['ver', 'sembrar', 'borrador', 'promover', 'volver', 'respaldar'];
-const ESCRIBEN = ['sembrar', 'borrador', 'promover', 'volver'];
-const CON_VALOR = ['proyecto', 'tenant', 'accion', 'flujo', 'datos', 'version', 'aprobado-por', 'pruebas', 'respaldo', 'confirmo-produccion'];
+const INTERRUPTOR = ['encender', 'apagar', 'telefonos'];
+const ACCIONES = ['ver', 'sembrar', 'borrador', 'promover', 'volver', 'respaldar', ...INTERRUPTOR];
+const ESCRIBEN = ['sembrar', 'borrador', 'promover', 'volver', ...INTERRUPTOR];
+const CON_VALOR = ['proyecto', 'tenant', 'accion', 'flujo', 'datos', 'version', 'aprobado-por', 'pruebas', 'respaldo', 'confirmo-produccion', 'telefonos'];
 export const ACCION_AUDITORIA = 'datos_asistente_cambiados';
 export const AVISO_INVALIDO = 'el teléfono de prueba recibiría lo INCRUSTADO en el flujo sin saberlo';
 
 export const USO = 'node scripts/plataforma/datos-asistente.mjs --proyecto <id> --tenant <id> --accion '
-  + `${ACCIONES.join('|')} [--flujo <json>] [--datos <json>] [--version <n>] [--respaldo <ruta>] [--aplicar] [--confirmo-produccion <tenant>]`;
+  + `${ACCIONES.join('|')} [--flujo <json>] [--datos <json>] [--telefonos <json>] [--version <n>] [--respaldo <ruta>] [--aplicar] [--confirmo-produccion <tenant>]`;
 
 export function analizarArgumentos(argv, env = process.env) {
   const valores = {};
@@ -55,7 +65,7 @@ export function analizarArgumentos(argv, env = process.env) {
   for (let i = 0; i < argv.length; i++) {
     const nombre = String(argv[i]).replace(/^--/, '');
     if (argv[i] === '--aplicar') { aplicar = true; continue; }
-    if (!String(argv[i]).startsWith('--') || !CON_VALOR.includes(nombre)) return { ok: false, motivo: `opción desconocida: ${String(argv[i]).slice(0, 40)}` };
+    if (!String(argv[i]).startsWith('--') || !CON_VALOR.includes(nombre)) return { ok: false, motivo: `opción desconocida: ${String(argv[i]).slice(0, 40).replace(/\d{5,}/g, '…')}` };
     if (nombre in valores || argv[i + 1] === undefined) return { ok: false, motivo: `--${nombre} repetida o sin valor` };
     valores[nombre] = argv[++i];
   }
@@ -66,6 +76,7 @@ export function analizarArgumentos(argv, env = process.env) {
   if (!ACCIONES.includes(accion)) return { ok: false, motivo: `--accion es una de ${ACCIONES.join(', ')}` };
   if (accion === 'sembrar' && !valores.flujo) return { ok: false, motivo: 'sembrar exige --flujo <json del flujo vivo o armado>' };
   if (accion === 'borrador' && !valores.datos) return { ok: false, motivo: 'borrador exige --datos <json con los cambios>' };
+  if (accion === 'telefonos' && !valores.telefonos) return { ok: false, motivo: 'telefonos exige --telefonos <json con la lista>' };
   if (aplicar && !ESCRIBEN.includes(accion)) return { ok: false, motivo: `«${accion}» no escribe en la base: quite --aplicar` };
   if (valores.version !== undefined && !/^[1-9]\d{0,5}$/.test(valores.version)) return { ok: false, motivo: '--version es un número de versión' };
   if ((aplicar || accion === 'respaldar')) {
@@ -126,7 +137,14 @@ export function diferencia(antes = {}, despues = {}) {
 
 /** Las claves de texto libre que llegan al asistente. Las cuatro cortas van en una línea, con el tope de la consola. */
 const CORTAS = ['nombreNegocio', 'horarioAtencion', 'direccion', 'datosQueNoTenemos'];
-const REVISADAS = [...CORTAS, 'instruccionesExtra'];
+/** El guion: cambiarlo y publicarlo exige `--pruebas`. */
+const GUION = ['instruccionesExtra', 'promptVoz', 'promptVozB'];
+const REVISADAS = [...CORTAS, ...GUION];
+/**
+ * LISTA CERRADA de las etiquetas que la vigente puede heredar: las que no protegen una prohibición (las marcas, el nombre
+ * de la plataforma y las débiles, que solas quedan en «dudoso»). Una etiqueta nueva de la revisión no se hereda sola.
+ */
+const HEREDABLES = new Set(['marcas de bloque', 'NovuChat', 'regla', 'herramienta', 'consola', 'verbo de anulación suelto', 'credencial']);
 const TOPES_DE_CONSOLA = { nombreNegocio: 80, direccion: 200 };
 // Las marcas que llena el código no son corchetes escritos por una persona.
 const MARCAS_DEL_CODIGO = /\{(?:NEGOCIO|DIRECCION|HORARIO|ALIAS|MONTO)\}/g;
@@ -135,7 +153,7 @@ const textosDe = (v) => (typeof v === 'string' ? [v] : v !== null && typeof v ==
 const parrafos = (t) => t.split(/\n+/).map((p) => p.trim()).filter(Boolean);
 
 /**
- * Lo NUEVO de las cinco claves frente a la vigente: la forma (línea, corchetes, tope) y las reglas de comportamiento de
+ * Lo NUEVO de las claves revisadas frente a la vigente: la forma (línea, corchetes, tope) y las reglas de comportamiento de
  * la consola (`verificarPatrones`). Devuelve `{ clave, nivel, detalle, texto }`, más `etiquetas` en los hallazgos de las
  * reglas de comportamiento (los de forma no la traen); un texto limpio no aparece.
  */
@@ -167,10 +185,68 @@ export function revisarTextos(antes = {}, despues = {}, revision) {
 /** Las versiones que ya fueron la vigente, según la auditoría de este script. */
 async function yaVigentes(ficha) {
   const docs = (await ficha.collection('auditoria').where('accion', '==', ACCION_AUDITORIA).get()).docs.map((d) => d.data());
-  return new Set(docs.filter((d) => d.operacion !== 'borrador').flatMap((d) => [d.version, d.versionAnterior]));
+  return new Set(docs.filter((d) => ['sembrar', 'promover', 'volver'].includes(d.operacion)).flatMap((d) => [d.version, d.versionAnterior]));
 }
 
-export async function ejecutar(cfg, { db, FieldValue, validador, revision, log = console.log }) {
+/** Respaldo y, en una transacción, la versión nueva (si la hay), la ficha y la auditoría. */
+async function escribir(cfg, { db, FieldValue }, { ficha, interruptor, versiones, cambios, registro, nueva }) {
+  guardarRespaldo(cfg.respaldo, { tenant: cfg.tenant, datosAsistente: interruptor, versiones: Object.fromEntries(versiones) });
+  await db.runTransaction(async (tx) => {
+    const ahora = (await tx.get(ficha)).get('datosAsistente') ?? {};
+    if (JSON.stringify(ahora) !== JSON.stringify(interruptor)) throw new Error('la ficha cambió mientras tanto: vuelva a mirar el seco');
+    if (nueva) {
+      tx.create(ficha.collection('versionesAsistente').doc(String(nueva.n)), {
+        claves: nueva.claves, autor: 'script', accion: cfg.accion, fecha: FieldValue.serverTimestamp(),
+        aprobadoPor: cfg['aprobado-por'] ?? null, pruebas: cfg.pruebas ?? null,
+      });
+    }
+    tx.update(ficha, Object.fromEntries(Object.entries(cambios)
+      .map(([k, v]) => [`datosAsistente.${k}`, v === null ? FieldValue.delete() : v])));
+    tx.create(ficha.collection('auditoria').doc(), {
+      accion: ACCION_AUDITORIA, operacion: cfg.accion, ...registro,
+      origen: 'script', script: 'datos-asistente.mjs', entorno: cfg.entorno, pruebas: cfg.pruebas ?? null, fecha: FieldValue.serverTimestamp(),
+    });
+  });
+}
+
+const SECO = '\nSeco: no se escribió nada. Para escribir: --aplicar --respaldo <ruta>.';
+
+/** Encender, apagar y la lista de teléfonos de prueba: lo único que escribe `activo` y `telefonosDePrueba`. */
+async function cambiarInterruptor(cfg, contexto, estado) {
+  const { validador, leerTelefonos, log } = contexto;
+  const { interruptor, vigente, claves } = estado;
+  let cambios;
+  let registro;
+  if (cfg.accion === 'telefonos') {
+    let lista;
+    // Ni el error de lectura ni el de JSON se muestran: su texto puede traer un número.
+    try { lista = JSON.parse(readFileSync(cfg.telefonos, 'utf8')); } catch { log('✗ No se pudo leer --telefonos como JSON.'); return 2; }
+    const valida = Array.isArray(lista) && (lista.length === 0 || leerTelefonos({ telefonosDePrueba: lista }).length === lista.length);
+    if (!valida) { log('✗ --telefonos es una lista de hasta 5 cadenas de 8 a 15 cifras, sin repetidos ([] los quita).'); return 2; }
+    const resumen = (l) => `${l.length}${l.length ? ` (${l.map((t) => `…${t.slice(-4)}`).join(', ')})` : ''}`;
+    const antes = leerTelefonos(interruptor);
+    log(`Teléfonos de prueba: hoy ${resumen(antes)} → ${resumen(lista)}.`);
+    if (JSON.stringify(interruptor.telefonosDePrueba ?? []) === JSON.stringify(lista)) { log('  Sin diferencias.'); return 0; }
+    cambios = { telefonosDePrueba: lista.length ? lista : null };
+    registro = { cantidad: lista.length, ultimos: lista.map((t) => t.slice(-4)) };
+  } else {
+    const activo = cfg.accion === 'encender';
+    if (activo) {
+      const motivo = claves === undefined ? 'no hay versión vigente' : validador.motivoDeRechazo(claves);
+      if (motivo) { log(`✗ No se enciende: la vigente no es válida (${motivo}).`); return 2; }
+    }
+    if (interruptor.activo === activo) { log(`  Ya está ${activo ? 'encendido' : 'apagado'}: sin diferencias.`); return 0; }
+    log(activo ? `Encender: el flujo recibirá la versión ${vigente}.` : 'Apagar: el flujo responderá con lo incrustado.');
+    cambios = { activo };
+    registro = { version: vigente ?? null, encendido: activo };
+  }
+  if (!cfg.aplicar) { log(SECO); return 1; }
+  await escribir(cfg, contexto, { ...estado, cambios, registro });
+  log(`\n✓ Escrito: ${cfg.accion === 'telefonos' ? 'la lista de teléfonos de prueba' : `activo = ${cambios.activo}`}.`);
+  return 0;
+}
+
+export async function ejecutar(cfg, { db, FieldValue, validador, revision, leerTelefonos, log = console.log }) {
   const ficha = db.doc(`tenants/${cfg.tenant}`);
   const snap = await ficha.get();
   if (!snap.exists) { log(`✗ No existe el comercio «${cfg.tenant}».`); return 2; }
@@ -197,6 +273,10 @@ export async function ejecutar(cfg, { db, FieldValue, validador, revision, log =
   }
 
   const vigente = interruptor.vigente;
+  if (INTERRUPTOR.includes(cfg.accion)) {
+    return cambiarInterruptor(cfg, { db, FieldValue, validador, leerTelefonos, log },
+      { ficha, interruptor, versiones, vigente, claves: clavesDe(vigente) });
+  }
   const siguiente = Math.max(0, ...versiones.keys()) + 1;
   let claves;
   let destino; // la versión que se crea (`nueva`) o a la que se apunta
@@ -241,7 +321,7 @@ export async function ejecutar(cfg, { db, FieldValue, validador, revision, log =
   if (primeraSiembra) log('  Origen: el JSON de --flujo. NO se comprueba que sea el publicado: verifíquelo antes de aplicar.');
   // Las etiquetas que la vigente ya trae, por clave.
   const heredadas = new Set(revisarTextos({}, antes, revision)
-    .flatMap((h) => (h.etiquetas ?? []).filter((e) => e !== 'tope').map((e) => `${h.clave}|${e}`)));
+    .flatMap((h) => (h.etiquetas ?? []).filter((e) => HEREDABLES.has(e)).map((e) => `${h.clave}|${e}`)));
   let frena = false;
   for (const h of hallazgos) {
     const nuevas = h.etiquetas?.filter((e) => !heredadas.has(`${h.clave}|${e}`)) ?? [h.detalle];
@@ -257,8 +337,9 @@ export async function ejecutar(cfg, { db, FieldValue, validador, revision, log =
   }
   // Precios, cobro, pagos o identidad no se distinguen sin listas de frases: CUALQUIER cambio del guion pide la batería.
   const publica = cfg.accion === 'promover' || (cfg.accion === 'volver' && !emergencia);
-  if (publica && antes.instruccionesExtra !== claves.instruccionesExtra && !String(cfg.pruebas ?? '').trim()) {
-    log(`✗ Cambia \`instruccionesExtra\`: ${cfg.accion} exige --pruebas con la referencia de la batería.`);
+  const guion = GUION.filter((k) => JSON.stringify(antes[k]) !== JSON.stringify(claves[k]));
+  if (publica && guion.length && !String(cfg.pruebas ?? '').trim()) {
+    log(`✗ Cambia ${guion.map((k) => `\`${k}\``).join(', ')}: ${cfg.accion} exige --pruebas con la referencia de la batería.`);
     return 2;
   }
 
@@ -266,24 +347,11 @@ export async function ejecutar(cfg, { db, FieldValue, validador, revision, log =
   log(`\nDe la vigente (${vigente ?? 'ninguna'}) a la versión ${destino.n}:`);
   log(lineas.length ? lineas.join('\n') : '  sin diferencias de contenido');
   log('  Quien aprueba lee TODAS las líneas: el validador es un filtro contra descuidos, no una barrera.');
-  if (!cfg.aplicar) { log('\nSeco: no se escribió nada. Para escribir: --aplicar --respaldo <ruta>.'); return lineas.length ? 1 : 0; }
+  if (!cfg.aplicar) { log(SECO); return lineas.length ? 1 : 0; }
 
-  guardarRespaldo(cfg.respaldo, { tenant: cfg.tenant, datosAsistente: interruptor, versiones: Object.fromEntries(versiones) });
-  await db.runTransaction(async (tx) => {
-    const ahora = (await tx.get(ficha)).get('datosAsistente') ?? {};
-    if (JSON.stringify(ahora) !== JSON.stringify(interruptor)) throw new Error('la ficha cambió mientras tanto: vuelva a mirar el seco');
-    if (destino.nueva) {
-      tx.create(ficha.collection('versionesAsistente').doc(String(destino.n)), {
-        claves, autor: 'script', accion: cfg.accion, fecha: FieldValue.serverTimestamp(),
-        aprobadoPor: cfg['aprobado-por'] ?? null, pruebas: cfg.pruebas ?? null,
-      });
-    }
-    tx.update(ficha, Object.fromEntries(Object.entries(cambios)
-      .map(([k, v]) => [`datosAsistente.${k}`, v === null ? FieldValue.delete() : v])));
-    tx.create(ficha.collection('auditoria').doc(), {
-      accion: ACCION_AUDITORIA, operacion: cfg.accion, version: destino.n, versionAnterior: vigente ?? null,
-      origen: 'script', script: 'datos-asistente.mjs', entorno: cfg.entorno, pruebas: cfg.pruebas ?? null, fecha: FieldValue.serverTimestamp(),
-    });
+  await escribir(cfg, { db, FieldValue }, {
+    ficha, interruptor, versiones, cambios, nueva: destino.nueva ? { n: destino.n, claves } : null,
+    registro: { version: destino.n, versionAnterior: vigente ?? null },
   });
   log(`\n✓ Escrito: ${Object.entries(cambios).map(([k, v]) => `${k} = ${v ?? '(quitado)'}`).join(', ')}. No se cambió el encendido.`);
   return 0;
@@ -292,24 +360,26 @@ export async function ejecutar(cfg, { db, FieldValue, validador, revision, log =
 /** El validador COMPILADO del servidor. Se niega si el compilado falta o es más viejo que el fuente. */
 async function cargarValidador() {
   const viejo = (lib, fuente) => !existsSync(lib) || statSync(lib).mtimeMs < statSync(fuente).mtimeMs;
-  if (viejo(new URL('../../functions/lib/central/asistente/datosAsistente.js', import.meta.url), new URL('../../functions/src/central/asistente/datosAsistente.ts', import.meta.url))
+  if (viejo(new URL('../../functions/lib/core/conversacion/salidaCampana.js', import.meta.url), new URL('../../functions/src/core/conversacion/salidaCampana.ts', import.meta.url))
+    || viejo(new URL('../../functions/lib/central/asistente/datosAsistente.js', import.meta.url), new URL('../../functions/src/central/asistente/datosAsistente.ts', import.meta.url))
     || viejo(new URL('../../functions/lib/central/asistente/comportamiento.js', import.meta.url), new URL('../../functions/src/central/asistente/comportamiento.ts', import.meta.url))) {
     throw new Error('falta compilar el validador: corra pnpm functions:build');
   }
   const validador = await import('../../functions/lib/central/asistente/datosAsistente.js');
   const comportamiento = await import('../../functions/lib/central/asistente/comportamiento.js');
-  return { validador, revision: (t) => comportamiento.verificarPatrones(t) };
+  const { leerTelefonosDePrueba } = await import('../../functions/lib/core/conversacion/salidaCampana.js');
+  return { validador, revision: (t) => comportamiento.verificarPatrones(t), leerTelefonos: leerTelefonosDePrueba };
 }
 
 async function principal() {
   const a = analizarArgumentos(process.argv.slice(2));
   if (!a.ok) { console.error(`\n  ✗ ${a.motivo}\n\n  ${USO}\n`); process.exit(2); }
-  const { validador, revision } = await cargarValidador();
+  const { validador, revision, leerTelefonos } = await cargarValidador();
   const { initializeApp } = await import('firebase-admin/app');
   const { getFirestore, FieldValue } = await import('firebase-admin/firestore');
   initializeApp({ projectId: a.cfg.proyecto });
   const db = getFirestore();
-  const codigo = await ejecutar(a.cfg, { db, FieldValue, validador, revision });
+  const codigo = await ejecutar(a.cfg, { db, FieldValue, validador, revision, leerTelefonos });
   await db.terminate().catch(() => {});
   process.exit(codigo);
 }
