@@ -1761,7 +1761,7 @@ describe('construir.mjs: lo versionado coincide con lo que se arma, y no escribe
     cpSync(join(aqui, '../../Flujos/src/core/texto/negativa-sin-respaldo.js'), join(dir, 'flujos', 'src', 'core', 'texto', 'negativa-sin-respaldo.js'));
     mkdirSync(join(dir, 'flujos', 'src', 'core', 'conversacion'), { recursive: true });
     cpSync(join(aqui, '../../Flujos/src/core/conversacion/baja.js'), join(dir, 'flujos', 'src', 'core', 'conversacion', 'baja.js'));
-    cpSync(join(EXPERIMENTAL, '../src/modulos/campanas'), join(dir, 'flujos', 'src', 'modulos', 'campanas'), { recursive: true }); // la ficha del anuncio (se incluye y se injerta desde el módulo)
+    cpSync(join(EXPERIMENTAL, '../src/modulos/campanas'), join(dir, 'flujos', 'src', 'modulos', 'campanas'), { recursive: true, filter: sinValoresReales }); // la ficha del anuncio (se incluye y se injerta desde el módulo)
     // El módulo crm (se INCLUYE, no se copia al flujo) y su adaptador de captación.
     mkdirSync(join(dir, 'flujos', 'src', 'modulos', 'captacion'), { recursive: true });
     cpSync(join(aqui, '../../Flujos/src/modulos/crm'), join(dir, 'flujos', 'src', 'modulos', 'crm'), { recursive: true, filter: sinValoresReales });
