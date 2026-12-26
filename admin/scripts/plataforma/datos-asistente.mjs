@@ -14,19 +14,23 @@
  *     promover                     el borrador pasa a vigente
  *     volver   [--version <n>]     vuelve a la versión anterior (o a la que se diga)
  *     respaldar --respaldo <ruta>  copia local del interruptor y de todas las versiones (no escribe en la base)
- *     encender                     `activo: true`; se niega sin una versión vigente que pase el validador
- *     apagar                       `activo: false`; no depende de que las versiones sean válidas
+ *     encender                     `activo: true`; se niega sin una versión vigente que pase el validador. Muestra la
+ *                                  revisión completa de la vigente y, si trae guion, exige `--pruebas`: una vigente puede
+ *                                  venir de la siembra, que avisa y no frena
+ *     apagar                       `activo: false`; es el corte de emergencia: no usa el validador (ni `functions/lib`)
  *     telefonos --telefonos <json> la lista de prueba (hasta 5, de 8 a 15 cifras); `[]` la quita. Los números van en el
  *                                  archivo, nunca en la línea de comandos; la salida y la auditoría muestran cuántos y los
  *                                  últimos 4 dígitos. El respaldo local SÍ los guarda completos.
  *
  * ESCRIBIR exige `--aplicar` y `--respaldo <ruta absoluta>`; contra producción, además `--confirmo-produccion <tenant>`.
  * `--aplicar` contra una base real lleva el botón de Andres. Antes de escribir se muestra la diferencia.
- * Opcionales al escribir: `--aprobado-por <texto>` y `--pruebas <texto>`, que quedan en la versión.
+ * `--aprobado-por <texto>` y `--pruebas <texto>` quedan en la auditoría de toda acción y, si crea una versión, en ella.
  *
  * REVISA EL TEXTO NUEVO de las siete claves al sembrar, guardar borrador, promover y volver. Publicar un cambio del
  * guion (`instruccionesExtra`, `promptVoz` o `promptVozB`: promover, o volver a una versión que nunca estuvo vigente)
  * exige `--pruebas`.
+ * EXCEPCIÓN DE `volver` a una versión que ya fue vigente (la salida de emergencia): la revisión avisa y no frena, y no
+ * pide `--pruebas`. El validador del servidor sí frena. Esa versión puede ser una siembra que nunca pasó una batería.
  * EXCEPCIÓN, la primera siembra (`sembrar` sin versión vigente): sus textos son los del JSON de `--flujo`, así que los
  * hallazgos de esa revisión salen completos como AVISO y no frenan; el validador del servidor sigue frenando.
  * LÍMITE: `--flujo` es un archivo que se pasa por ruta. El script NO comprueba que sea el publicado: quien aprueba la
@@ -34,10 +38,17 @@
  * LO QUE LA VIGENTE YA TRAE (`borrador`, `promover`, `volver`): un hallazgo en un texto nuevo no frena si TODAS sus
  * etiquetas están en la lista cerrada de HEREDABLES y ya salen al revisar los textos de esa misma clave en la vigente;
  * se muestra completo como AVISO. Cualquier otra etiqueta frena siempre en texto nuevo: negar que es una IA, cobro o
- * pago, la marca de transferencia, el control del asistente, «tope» y las fallas de forma de las claves cortas.
+ * pago, la marca de transferencia, el control del asistente, «tope» y las fallas de forma: corchetes, llaves o ángulos
+ * fuera de las marcas del código (en toda clave revisada) y salto de línea o tope de la consola (en las cortas).
  * CONSECUENCIA ACEPTADA: un párrafo que hoy trae una de esas no se edita por esta vía (en CEAMI, el de IDENTIDAD, que
  * la revisión lee como «negar que es una IA»). LÍMITE: una etiqueta heredada deja de frenar en esa clave, con todo lo
- * que ella abarca («marcas de bloque» cubre «», corchetes, llaves y ángulos); queda la lectura de la diferencia.
+ * que ella abarca; queda la lectura de la diferencia. Una etiqueta débil no frena, así que puede entrar en una versión
+ * y quedar heredada en las siguientes: la herencia se mide contra la vigente, no contra el guion original.
+ * LÍNEAS UNIDAS (`promptVoz`, `promptVozB`): además se juzgan las ventanas de 2 a 4 líneas seguidas que no estaban en la
+ * vigente, unidas con y sin espacio, con la revisión y con el validador del servidor. Solo cuenta lo que ninguna de sus
+ * líneas trae por sí sola. Frena en `borrador`, `promover` y `volver`, salvo que una ventana de la vigente con las mismas
+ * líneas no cambiadas ya diera ese hallazgo; en `sembrar` avisa; en `encender` frena lo que rechaza el validador. El
+ * servidor juzga línea por línea: esto lo mira solo este script.
  *
  * USA EL VALIDADOR DEL SERVIDOR (`functions/lib`, hay que haber corrido `pnpm functions:build`). Una versión inválida no se guarda.
  *
@@ -65,7 +76,9 @@ export function analizarArgumentos(argv, env = process.env) {
   for (let i = 0; i < argv.length; i++) {
     const nombre = String(argv[i]).replace(/^--/, '');
     if (argv[i] === '--aplicar') { aplicar = true; continue; }
-    if (!String(argv[i]).startsWith('--') || !CON_VALOR.includes(nombre)) return { ok: false, motivo: `opción desconocida: ${String(argv[i]).slice(0, 40).replace(/\d{5,}/g, '…')}` };
+    // Un argumento suelto puede ser un número o un dato: no se repite.
+    if (!String(argv[i]).startsWith('--')) return { ok: false, motivo: 'hay un argumento suelto, sin su opción' };
+    if (!CON_VALOR.includes(nombre)) return { ok: false, motivo: `opción desconocida: --${nombre.split('=')[0].slice(0, 40).replace(/\d{5,}/g, '…')}` };
     if (nombre in valores || argv[i + 1] === undefined) return { ok: false, motivo: `--${nombre} repetida o sin valor` };
     valores[nombre] = argv[++i];
   }
@@ -146,6 +159,7 @@ const REVISADAS = [...CORTAS, ...GUION];
  */
 const HEREDABLES = new Set(['marcas de bloque', 'NovuChat', 'regla', 'herramienta', 'consola', 'verbo de anulación suelto', 'credencial']);
 const TOPES_DE_CONSOLA = { nombreNegocio: 80, direccion: 200 };
+const CORCHETES = /[[\]{}<>]/;
 // Las marcas que llena el código no son corchetes escritos por una persona.
 const MARCAS_DEL_CODIGO = /\{(?:NEGOCIO|DIRECCION|HORARIO|ALIAS|MONTO)\}/g;
 
@@ -165,18 +179,72 @@ export function revisarTextos(antes = {}, despues = {}, revision) {
     const viejos = new Set(partes(antes[clave]));
     const nuevos = partes(despues[clave]).filter((t) => !viejos.has(t));
     for (const texto of nuevos) {
-      if (corta) {
-        const falla = /[\r\n\u2028\u2029]/.test(texto) ? 'salto de línea'
-          : /[[\]]/.test(texto.replace(MARCAS_DEL_CODIGO, '')) ? 'corchetes'
-            : texto.length > (TOPES_DE_CONSOLA[clave] ?? Infinity) ? `supera los ${TOPES_DE_CONSOLA[clave]} caracteres de la consola` : '';
-        if (falla) hallazgos.push({ clave, nivel: 'rechazado', detalle: falla, texto });
-      }
+      // El flujo obedece sus marcas sin distinguir mayúsculas: el corchete nuevo frena aunque la vigente traiga «».
+      const falla = corta && /[\r\n\u2028\u2029]/.test(texto) ? 'salto de línea'
+        : CORCHETES.test(texto.normalize('NFKC').replace(MARCAS_DEL_CODIGO, '')) ? 'corchetes, llaves o ángulos'
+          : texto.length > (TOPES_DE_CONSOLA[clave] ?? Infinity) ? `supera los ${TOPES_DE_CONSOLA[clave]} caracteres de la consola` : '';
+      if (falla) hallazgos.push({ clave, nivel: 'rechazado', detalle: falla, texto });
     }
     // Cada párrafo nuevo y, si caben en el tope de la revisión, todos juntos: una orden partida en líneas se ve.
     const juntos = nuevos.join(' ');
     for (const texto of nuevos.length > 1 && juntos.length <= 1500 ? [...nuevos, juntos] : nuevos) {
       const r = revision(texto.replace(MARCAS_DEL_CODIGO, ' '));
-      if (r.nivel !== 'limpio') hallazgos.push({ clave, nivel: r.nivel, detalle: r.coincidencias.join(', '), etiquetas: r.coincidencias, texto });
+      if (r.nivel === 'limpio') continue;
+      const detalle = r.coincidencias.includes('tope') ? 'tope: el resto del párrafo no se revisó' : r.coincidencias.join(', ');
+      hallazgos.push({ clave, nivel: r.nivel, detalle, etiquetas: r.coincidencias, texto });
+    }
+  }
+  return hallazgos;
+}
+
+/** De cada línea de una ventana se mira lo que puede unirse con las vecinas; así la unión cabe en el tope de la revisión. */
+const BORDE = 360;
+const recortar = (lineas) => lineas.map((l, i) => (i === 0 ? l.slice(-BORDE) : i === lineas.length - 1 ? l.slice(0, BORDE) : l));
+
+/**
+ * Frases partidas en líneas del guion en listas: ventanas de 2 a 4 líneas seguidas del guion RESULTANTE que no estaban así
+ * en el anterior. Devuelve `{ clave, nivel, detalle, texto, delValidador, heredado }`, solo por lo que ninguna línea de la
+ * ventana trae sola (eso ya lo juzgan `revisarTextos` y el validador).
+ */
+export function revisarVentanas(antes = {}, despues = {}, revision, validador) {
+  const memo = new Map();
+  const juzgar = (texto) => {
+    let codigos = memo.get(texto);
+    if (codigos === undefined) {
+      codigos = new Map();
+      const motivo = validador.motivoDeRechazo({ datosQueNoTenemos: texto }).split(':')[0];
+      if (motivo) codigos.set(motivo, true);
+      for (const e of revision(texto.replace(MARCAS_DEL_CODIGO, ' ')).coincidencias) if (!HEREDABLES.has(e) && e !== 'tope') codigos.set(e, false);
+      memo.set(texto, codigos);
+    }
+    return codigos;
+  };
+  const hallazgos = [];
+  for (const clave of ['promptVoz', 'promptVozB']) {
+    const viejas = textosDe(antes[clave]).flatMap(parrafos);
+    const lineas = textosDe(despues[clave]).flatMap(parrafos);
+    const conocidas = new Set(viejas);
+    const enAntes = `\n${viejas.join('\n')}\n`;
+    const vistos = []; // lo ya informado en una ventana más chica
+    for (let ancho = 2; ancho <= 4; ancho++) {
+      for (let i = 0; i + ancho <= lineas.length; i++) {
+        const ventana = lineas.slice(i, i + ancho);
+        if (enAntes.includes(`\n${ventana.join('\n')}\n`)) continue;
+        if (ventana.slice(1, -1).some((l) => l.length > BORDE)) continue; // nada corto la atraviesa: la cubren las de dos
+        const partes = recortar(ventana);
+        const sueltos = new Set(partes.flatMap((l) => [...juzgar(l).keys()]));
+        for (const union of [' ', '']) {
+          for (const [codigo, delValidador] of juzgar(partes.join(union))) {
+            if (sueltos.has(codigo) || vistos.some((v) => v.codigo === codigo && v.desde >= i && v.hasta <= i + ancho)) continue;
+            vistos.push({ codigo, desde: i, hasta: i + ancho });
+            // Ya lo daba: una ventana anterior que coincide en todas las líneas no cambiadas (al menos una).
+            const fijas = ventana.map((l, p) => [l, p]).filter(([l]) => conocidas.has(l));
+            const heredado = fijas.length > 0 && viejas.some((_, s) => s + ancho <= viejas.length
+              && fijas.every(([l, p]) => viejas[s + p] === l) && juzgar(recortar(viejas.slice(s, s + ancho)).join(union)).has(codigo));
+            hallazgos.push({ clave, nivel: 'rechazado', detalle: `líneas unidas: ${codigo}`, texto: ventana.join(' ⏎ '), delValidador, heredado });
+          }
+        }
+      }
     }
   }
   return hallazgos;
@@ -203,7 +271,7 @@ async function escribir(cfg, { db, FieldValue }, { ficha, interruptor, versiones
     tx.update(ficha, Object.fromEntries(Object.entries(cambios)
       .map(([k, v]) => [`datosAsistente.${k}`, v === null ? FieldValue.delete() : v])));
     tx.create(ficha.collection('auditoria').doc(), {
-      accion: ACCION_AUDITORIA, operacion: cfg.accion, ...registro,
+      accion: ACCION_AUDITORIA, operacion: cfg.accion, ...registro, aprobadoPor: cfg['aprobado-por'] ?? null,
       origen: 'script', script: 'datos-asistente.mjs', entorno: cfg.entorno, pruebas: cfg.pruebas ?? null, fecha: FieldValue.serverTimestamp(),
     });
   });
@@ -213,7 +281,7 @@ const SECO = '\nSeco: no se escribió nada. Para escribir: --aplicar --respaldo 
 
 /** Encender, apagar y la lista de teléfonos de prueba: lo único que escribe `activo` y `telefonosDePrueba`. */
 async function cambiarInterruptor(cfg, contexto, estado) {
-  const { validador, leerTelefonos, log } = contexto;
+  const { validador, revision, leerTelefonos, log } = contexto;
   const { interruptor, vigente, claves } = estado;
   let cambios;
   let registro;
@@ -225,7 +293,8 @@ async function cambiarInterruptor(cfg, contexto, estado) {
     if (!valida) { log('✗ --telefonos es una lista de hasta 5 cadenas de 8 a 15 cifras, sin repetidos ([] los quita).'); return 2; }
     const resumen = (l) => `${l.length}${l.length ? ` (${l.map((t) => `…${t.slice(-4)}`).join(', ')})` : ''}`;
     const antes = leerTelefonos(interruptor);
-    log(`Teléfonos de prueba: hoy ${resumen(antes)} → ${resumen(lista)}.`);
+    const guardada = interruptor.telefonosDePrueba?.length && !antes.length ? 'lista guardada inválida' : resumen(antes);
+    log(`Teléfonos de prueba: hoy ${guardada} → ${resumen(lista)}.`);
     if (JSON.stringify(interruptor.telefonosDePrueba ?? []) === JSON.stringify(lista)) { log('  Sin diferencias.'); return 0; }
     cambios = { telefonosDePrueba: lista.length ? lista : null };
     registro = { cantidad: lista.length, ultimos: lista.map((t) => t.slice(-4)) };
@@ -236,6 +305,17 @@ async function cambiarInterruptor(cfg, contexto, estado) {
       if (motivo) { log(`✗ No se enciende: la vigente no es válida (${motivo}).`); return 2; }
     }
     if (interruptor.activo === activo) { log(`  Ya está ${activo ? 'encendido' : 'apagado'}: sin diferencias.`); return 0; }
+    if (activo) {
+      // La vigente puede venir de la siembra, que solo avisa: al publicarla se revisa entera, contra nada.
+      const hallazgos = revisarTextos({}, claves, revision);
+      const ventanas = revisarVentanas({}, claves, revision, validador);
+      for (const h of [...hallazgos, ...ventanas]) log(`  AVISO de revisión (${h.clave}, ${h.nivel}: ${h.detalle}): «${visible(h.texto)}»`);
+      if (ventanas.some((h) => h.delValidador)) { log('✗ No se enciende: hay líneas que, unidas, el validador rechaza.'); return 2; }
+      if (GUION.some((k) => claves[k] !== undefined) && !String(cfg.pruebas ?? '').trim()) {
+        log('✗ No se enciende: la vigente trae guion y encender exige --pruebas con la referencia de la batería.');
+        return 2;
+      }
+    }
     log(activo ? `Encender: el flujo recibirá la versión ${vigente}.` : 'Apagar: el flujo responderá con lo incrustado.');
     cambios = { activo };
     registro = { version: vigente ?? null, encendido: activo };
@@ -256,6 +336,7 @@ export async function ejecutar(cfg, { db, FieldValue, validador, revision, leerT
   const clavesDe = (n) => versiones.get(n)?.claves;
   const estadoDe = (n) => {
     if (n === undefined) return 'no hay';
+    if (validador === undefined) return `${n}: sin validar`; // solo «apagar»
     const m = clavesDe(n) === undefined ? 'no existe' : validador.motivoDeRechazo(clavesDe(n));
     return m ? `${n}: INVÁLIDA (${m})` : `${n}: válida`;
   };
@@ -274,7 +355,7 @@ export async function ejecutar(cfg, { db, FieldValue, validador, revision, leerT
 
   const vigente = interruptor.vigente;
   if (INTERRUPTOR.includes(cfg.accion)) {
-    return cambiarInterruptor(cfg, { db, FieldValue, validador, leerTelefonos, log },
+    return cambiarInterruptor(cfg, { db, FieldValue, validador, revision, leerTelefonos, log },
       { ficha, interruptor, versiones, vigente, claves: clavesDe(vigente) });
   }
   const siguiente = Math.max(0, ...versiones.keys()) + 1;
@@ -331,6 +412,11 @@ export async function ejecutar(cfg, { db, FieldValue, validador, revision, leerT
     log(`  ${primeraSiembra || (rechazado && !esteFrena) ? 'AVISO de ' : ''}revisión (${h.clave}, ${h.nivel}: ${h.detalle}`
       + `${esteFrena ? `; frena por: ${nuevas.join(', ')}` : ''}): «${visible(h.texto)}»`);
   }
+  for (const h of revisarVentanas(antes, claves, revision, validador)) {
+    const esteFrena = !primeraSiembra && !h.heredado;
+    frena ||= esteFrena;
+    log(`  ${esteFrena ? '' : 'AVISO de '}revisión (${h.clave}, ${h.nivel}: ${h.detalle}): «${visible(h.texto)}»`);
+  }
   if (frena) {
     if (!emergencia) { log('✗ El texto no pasa la revisión: no se guarda ni se publica.'); return 2; }
     log('  ⚠ Esa versión ya estuvo vigente: se avisa y se permite volver.');
@@ -374,7 +460,8 @@ async function cargarValidador() {
 async function principal() {
   const a = analizarArgumentos(process.argv.slice(2));
   if (!a.ok) { console.error(`\n  ✗ ${a.motivo}\n\n  ${USO}\n`); process.exit(2); }
-  const { validador, revision, leerTelefonos } = await cargarValidador();
+  // «apagar» no carga nada compilado: el corte de emergencia no puede depender de `functions/lib`.
+  const { validador, revision, leerTelefonos } = a.cfg.accion === 'apagar' ? {} : await cargarValidador();
   const { initializeApp } = await import('firebase-admin/app');
   const { getFirestore, FieldValue } = await import('firebase-admin/firestore');
   initializeApp({ projectId: a.cfg.proyecto });

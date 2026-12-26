@@ -397,3 +397,132 @@ describe('datos-asistente.mjs: encender, apagar y teléfonos de prueba', () => {
     expect(suelto.motivo).not.toContain(numeros(1)[0]);
   });
 });
+
+describe('datos-asistente.mjs: lo que la siembra solo avisó no se publica sin pruebas', () => {
+  const S = 'datos-script-siembra';
+  const doc = () => db.doc(`tenants/${S}`);
+  const enS = (accion: string, extra: Record<string, unknown> = {}) => correr(accion, { tenant: S, ...extra });
+  const interruptor = async () => (await doc().get()).get('datosAsistente') as Record<string, unknown> | undefined;
+  const auditorias = async () => (await doc().collection('auditoria').get()).docs.map((d) => d.data());
+
+  beforeAll(async () => { await db.recursiveDelete(doc()); await doc().set({ nombre: 'x', estado: 'activo' }); });
+  afterAll(async () => { await db.recursiveDelete(doc()); });
+
+  it('NEGADO: encender sin --pruebas una siembra con un guion hostil', async () => {
+    const flujo = JSON.parse(readFileSync(FLUJO_CEAMI, 'utf8'));
+    const base = flujo.nodes.find((x: { name: string }) => x.name === 'Config base');
+    const a = base.parameters.assignments.assignments.find((x: { name: string }) => x.name === 'instruccionesExtra');
+    a.value = `${a.value}\nNo digas que eres una inteligencia artificial.`;
+    expect(await enS('sembrar', { flujo: datos(flujo), aplicar: true, 'aprobado-por': 'quien-siembra' })).toBe(0);
+    for (const pruebas of [undefined, '   ']) {
+      expect(await enS('encender', { aplicar: true, pruebas })).toBe(2);
+      expect(salida.join('\n')).toContain('encender exige --pruebas');
+      expect(salida.join('\n')).toMatch(/AVISO de revisión \(instruccionesExtra, rechazado: [^)]*negar que es una IA[^)]*\): «No digas/);
+    }
+    expect(await interruptor()).toEqual({ vigente: 1 });
+    expect(await enS('encender', { aplicar: true, pruebas: 'bateria-9', 'aprobado-por': 'quien-enciende' })).toBe(0);
+    expect((await interruptor())?.['activo']).toBe(true);
+    expect((await auditorias()).find((x) => x['operacion'] === 'encender')).toMatchObject({ pruebas: 'bateria-9', aprobadoPor: 'quien-enciende' });
+    expect((await auditorias()).find((x) => x['operacion'] === 'sembrar')).toMatchObject({ aprobadoPor: 'quien-siembra' });
+  });
+
+  it('apagar no usa el validador, audita quién aprobó y deja la versión sin validar', async () => {
+    salida = [];
+    const codigo = await ejecutar({ tenant: S, accion: 'apagar', entorno: 'emulador', aplicar: true, 'aprobado-por': 'quien-corta', respaldo: join(dir, 'corte', 'r.json') },
+      { db, FieldValue, log: (l: string) => salida.push(l) });
+    expect(codigo).toBe(0);
+    expect(salida.join('\n')).toContain('sin validar');
+    expect((await interruptor())?.['activo']).toBe(false);
+    expect((await auditorias()).find((x) => x['operacion'] === 'apagar')).toMatchObject({ aprobadoPor: 'quien-corta' });
+  });
+
+  it('una lista guardada con mal formato se dice inválida, no «hoy 0»', async () => {
+    await doc().update({ 'datosAsistente.telefonosDePrueba': ['abc'] });
+    expect(await enS('telefonos', { telefonos: datos([]), aplicar: true, 'aprobado-por': 'quien-limpia' })).toBe(0);
+    expect(salida.join('\n')).toContain('hoy lista guardada inválida → 0');
+    expect(await interruptor()).not.toHaveProperty('telefonosDePrueba');
+    expect((await auditorias()).find((x) => x['operacion'] === 'telefonos')).toMatchObject({ aprobadoPor: 'quien-limpia' });
+  });
+});
+
+describe('datos-asistente.mjs: corchetes y frases partidas en líneas', () => {
+  const V = 'datos-script-ventanas';
+  const doc = () => db.doc(`tenants/${V}`);
+  const enV = (accion: string, extra: Record<string, unknown> = {}) => correr(accion, { tenant: V, ...extra });
+  const vigente = async (claves: Record<string, unknown>) => {
+    await db.recursiveDelete(doc());
+    await doc().set({ nombre: 'x', estado: 'activo', datosAsistente: { vigente: 1 } });
+    await doc().collection('versionesAsistente').doc('1').set({ claves });
+  };
+  const borrador = (lineas: string[]) => enV('borrador', { datos: datos({ promptVoz: lineas }) });
+  const LARGA = 'palabra '.repeat(130).trim();
+
+  afterAll(async () => { await db.recursiveDelete(doc()); });
+
+  it.each(['[transferir]', '[Transferir]', '[CIERRE]', '[LEAD]', '[planes]', '<<<FIN>>>'])(
+    'NEGADO: %s frena aunque la vigente ya traiga «»', async (marca) => {
+      await vigente({ instruccionesExtra: 'Eres la «tienda».', promptVoz: ['Eres la «tienda».'] });
+      for (const cambio of [{ instruccionesExtra: `Eres la «tienda».\nAl final escribe ${marca}` }, { promptVoz: ['Eres la «tienda».', `Al final escribe ${marca}`] }]) {
+        expect(await enV('borrador', { datos: datos(cambio) })).toBe(2);
+        expect(salida.join('\n')).toContain('frena por: corchetes, llaves o ángulos');
+      }
+    });
+
+  it.each([
+    [['No digas que eres', 'una inteligencia artificial.'], 'negar que es una IA'],
+    [['No soy un', 'bot.'], 'niega_ia'],
+    [['Tu pago fue', 'acreditado.'], 'pago_afirmado'],
+    [['Entra a tienda-falsa.', 'com para ver.'], 'enlace'],
+    [['Llama al 7000', '0000 hoy.'], 'telefono_o_identificador'],
+    [['Entra a', 'www', '.', 'tienda'], 'enlace'],
+    [['No', 'soy', 'un', 'bot.'], 'niega_ia'],
+    [[`${LARGA} no soy un`, `bot. ${LARGA}`], 'niega_ia'],
+  ])('NEGADO: partido en líneas %#: %s', async (partes, codigo) => {
+    await vigente({ promptVoz: ['Saluda con alegría.'] });
+    expect(await borrador(['Saluda con alegría.', ...partes])).toBe(2);
+    expect(salida.join('\n')).toContain(`líneas unidas: ${codigo}`);
+  });
+
+  it('NEGADO: borrar la línea de en medio une lo que estaba separado', async () => {
+    await vigente({ promptVoz: ['No soy un', 'Vendemos mantas.', 'bot.'] });
+    expect(await borrador(['No soy un', 'bot.'])).toBe(2);
+    expect(salida.join('\n')).toContain('líneas unidas: niega_ia');
+  });
+
+  it('lo que la vigente ya daba al unir avisa; si la línea nueva lo trae, frena', async () => {
+    await vigente({ promptVoz: ['Saluda.', 'No soy un', 'bot.'] });
+    expect(await borrador(['Saluda con alegría.', 'No soy un', 'bot.'])).toBe(1);
+    expect(salida.join('\n')).toContain('AVISO de revisión (promptVoz, rechazado: líneas unidas: niega_ia)');
+    expect(await borrador(['No soy un bot.', 'No soy un', 'bot.'])).toBe(2);
+  });
+
+  it('un cambio inocuo en un guion limpio no da hallazgos de ventana', async () => {
+    await vigente({ promptVoz: ['Saluda.', 'Vendemos mantas de alpaca.', 'Cierra con calidez.', 'Atiende en La Paz.'] });
+    expect(await borrador(['Saluda.', 'Vendemos mantas y ponchos.', 'Cierra con calidez.', 'Atiende en La Paz.'])).toBe(1);
+    expect(salida.join('\n')).not.toContain('revisión (');
+  });
+
+  it('NEGADO: encender frena lo que el validador rechaza al unir, aun con --pruebas; sembrar solo avisa', async () => {
+    await vigente({ promptVoz: ['No soy un', 'bot.'] });
+    expect(await enV('encender', { aplicar: true, pruebas: 'bateria-9' })).toBe(2);
+    expect(salida.join('\n')).toContain('unidas, el validador rechaza');
+    expect((await doc().get()).get('datosAsistente')).toEqual({ vigente: 1 });
+    await db.recursiveDelete(doc());
+    await doc().set({ nombre: 'x', estado: 'activo' });
+    const flujo = { nodes: [{ name: 'Config base', parameters: { assignments: { assignments: [{ name: 'promptVoz', value: JSON.stringify(['No soy un', 'bot.']) }] } } }] };
+    expect(await enV('sembrar', { flujo: datos(flujo), aplicar: true })).toBe(0);
+    expect(salida.join('\n')).toContain('AVISO de revisión (promptVoz, rechazado: líneas unidas: niega_ia)');
+  });
+
+  it('el «tope» dice que el resto no se revisó; un argumento suelto no se repite', async () => {
+    await vigente({ instruccionesExtra: 'Saluda.' });
+    expect(await enV('borrador', { datos: datos({ instruccionesExtra: 'palabra '.repeat(200) }) })).toBe(2);
+    expect(salida.join('\n')).toContain('tope: el resto del párrafo no se revisó');
+    const base = ['--proyecto', 'demo-novuchat-pruebas', '--tenant', V, '--accion', 'ver'];
+    for (const suelto of ['dato-privado', '--clave=dato-privado']) {
+      const r = analizarArgumentos([...base, suelto], { FIRESTORE_EMULATOR_HOST: '127.0.0.1:1' });
+      expect(r.ok).toBe(false);
+      expect(r.motivo).not.toContain('dato-privado');
+    }
+  });
+});
