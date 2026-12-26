@@ -107,7 +107,7 @@ it('la promesa se quita entera y el precio no sale trunco', () => {
 });
 
 describe('2. un importe en dólares no sale, tampoco en palabras', () => {
-  const EN_DOLARES = ['Te queda en cincuenta dólares.', 'Son ciento veinte dólares americanos.', 'Sale unos 2 mil dólares.', 'Sería treinta y cinco USD.', 'Cuesta USD cincuenta.', 'Son 50 (cincuenta) dólares.', 'Son *cincuenta* dólares.', 'Son *50* dólares.', 'Son 50 en dólares.'];
+  const EN_DOLARES = ['Te queda en cincuenta dólares.', 'Son ciento veinte dólares americanos.', 'Sale unos 2 mil dólares.', 'Sería treinta y cinco USD.', 'Cuesta USD cincuenta.', 'Son 50 (cincuenta) dólares.', 'Son *cincuenta* dólares.', 'Son *50* dólares.', 'Son 50 en dólares.', '*Precio*USD 50', 'Son 50 USD*aprox*', 'Son 50 dólares_aprox_', 'No cobramos ni un dólar: 50 es el total.'];
   it.each(EN_DOLARES)('«%s»', (malo) => {
     for (const t of [vacio(malo, '¿cuánto sería la billetera en otra moneda?'), hablar(conQr(malo), ANA, mTexto('muchas gracias')), hablar(listo(malo), ANA, mTexto('muchas gracias'))]) expect(cuerpo(t)).not.toMatch(/d[oó]lares|usd/i);
   });

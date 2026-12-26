@@ -185,14 +185,15 @@ function vxPideOtraMoneda(textoCliente, mercado) {
 }
 // REGLA 6 del método (orden de Andres del 19/12/2026: NUNCA en USD): un importe en dólares (USD, US$, U$S, «dólares» con cifra, o «$» con cifra en una oración que habla de dólares) no sale. El «$» solo es el peso argentino (ARS): no cuenta.
 function vxMencionaDolares(texto) {
-  // Sin las marcas de formato de WhatsApp («*50* dólares») y con los espacios juntos (así ninguna expresión de abajo se demora con un texto lleno de espacios).
-  const t = String(texto === undefined || texto === null ? '' : texto).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f*_~`]/g, '').replace(/[^\S\n]+/g, ' ').replace(/ ?\n[ \n]*/g, '\n').replace(/\bni (?:un|medio) dolar(?:es)?\b/g, ' ');
+  // Las marcas de formato de WhatsApp («*50* dólares», «*Precio*USD 50») valen un espacio, y con los espacios juntos (así ninguna expresión de abajo se demora con un texto lleno de espacios).
+  const juntar = (x) => x.replace(/[^\S\n]+/g, ' ').replace(/ ?\n[ \n]*/g, '\n');
+  const crudo = juntar(String(texto === undefined || texto === null ? '' : texto).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')), t = juntar(crudo.replace(/[*_~`]/g, ' '));
   const mon = String.raw`(?:usd|us\s?\$|u\$s|u\$d|dolar(?:es)?)`;
   if (new RegExp(String.raw`\d(?:\s*| en )` + mon + String.raw`(?![a-z])|(?<![a-z])` + mon + String.raw`\s*[:=-]?\s*\$?\s*\d`).test(t)) return true;
   // También en PALABRAS (26/12/2026): «cincuenta dólares», «2 mil dólares», «50 (cincuenta) dólares», «USD cincuenta».
   const pal = String.raw`(?:una?|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieci[a-z]+|veint[a-z]+|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|(?:dos|tres|cuatro|seis|sete|ocho|nove)cient[oa]s|quinient[oa]s|mil|miles|millon|millones)`;
-  if (new RegExp(String.raw`(?:(?<![a-z])` + pal + String.raw`|\d)[\s()]*(?:de\s+)?` + mon + String.raw`(?![a-z])|(?<![a-z])(?:usd|us\s?\$|u\$s|u\$d)\s*[:=-]?\s*` + pal + String.raw`(?![a-z])`).test(t)) return true;
-  return t.split(/[.!?\n]+(?=\s|$)/).some((o) => /(?<![a-z])(?:usd|dolar(?:es)?)(?![a-z])/.test(o) && /\$\s*\d/.test(o));
+  if (new RegExp(String.raw`(?:(?<![a-z])` + pal + String.raw`|\d)[\s()]*(?:de\s+)?` + mon + String.raw`(?![a-z])|(?<![a-z])(?:usd|us\s?\$|u\$s|u\$d)\s*[:=-]?\s*` + pal + String.raw`(?![a-z])`).test(t.replace(/\bni (?:un|medio) dolar(?:es)?\b/g, ' '))) return true;   // «no manejamos ni un dólar» no es un importe
+  return crudo.split(/[.!?\n]+(?=\s|$)/).some((o) => /(?<![a-z])(?:usd|dolar(?:es)?)(?![a-z])/.test(o) && /\$\s*\d/.test(o));
 }
 // EL NÚMERO DEL MODELO NO ES UN IMPORTE (medición del 20/12/2026): en «Parlante Fiesta 720 a N Bs» y en «Parlante Fiesta 520» seguido de «Bs N», la lectura de importes tomaba el 720 y el 520 (el número
 // del nombre de la pieza) como bolivianos, y el texto correcto de Haiku no salía. Un número que no es un precio se perdona SOLO si va pegado a la palabra que lo precede en el NOMBRE de una
