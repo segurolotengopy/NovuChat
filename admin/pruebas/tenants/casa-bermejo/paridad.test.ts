@@ -162,7 +162,9 @@ describe('1. la copia congelada es la que se dice', () => {
     for (const x of asignaciones(ANTES_F)) expect(sinId(ahoraPorNombre.get(x['name']) ?? {}), String(x['name'])).toEqual(sinId(x));
     const antesNombres = new Set(asignaciones(ANTES_F).map((x) => x['name']));
     const nuevas = asignaciones(ahoraF).map((x) => String(x['name'])).filter((n) => !antesNombres.has(n)).sort();
-    expect(nuevas).toEqual([...DATOS_DEL_TENANT].sort());
+    // 26/12/2026: además, el comercio propio que declara la vía de datos en vivo.
+    expect(nuevas).toEqual([...DATOS_DEL_TENANT, 'tenantId'].sort());
+    expect(ahoraPorNombre.get('tenantId')?.['value']).toBe('casa-bermejo');
     expect(disco.equals(BYTES_CONGELADOS)).toBe(false);
   });
   it('lleva la rama crm del miniCRM (8 nodos) y el webhook «Carrito del catálogo»', () => {

@@ -19,10 +19,17 @@ function cnPrimero(nombre) {
   if (!n) return null;
   try {
     const i = n.first();
-    return i && i.json ? i.json : null;
+    const json = i && i.json ? i.json : null;
+    return nombre === 'Config base' && json ? cnConVivos(json) : json;
   } catch (e) {
     return null;
   }
+}
+// «Config base» con los datos en vivo que dejó «Config del negocio» (`datosVivos`) encima; EL MISMO objeto si ese nodo no corrió o no trae nada.
+function cnConVivos(base) {
+  const cfg = cnPrimero('Config del negocio');
+  const vivos = cfg && cfg.datosVivos;
+  return vivos && typeof vivos === 'object' ? { ...base, ...vivos } : base;
 }
 function cnTodos(nombre) {
   const n = cnNodo(nombre);
