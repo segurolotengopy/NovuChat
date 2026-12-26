@@ -55,6 +55,8 @@ export const NODOS_DEL_MODELO_CLAUDE = LLAMADAS_AL_MODELO.flatMap((l) => [nombre
 export const LLAMADA_DE_VENTA = { nodo: 'Conversar con el modelo', campo: 'cuerpoModelo' };
 /** Todas las llamadas que la cadena de Claude puede reemplazar (las del chat y la de la venta digital): las reconoce `esNodoModeloAnthropic`. */
 export const TODAS_LAS_LLAMADAS = [...LLAMADAS_AL_MODELO, LLAMADA_DE_VENTA];
+/** Las llamadas HTTP del control de respaldo (`control-de-respaldo.mjs`): tampoco entregan mensajes. */
+export const NODOS_HTTP_DEL_CONTROL = ['Revisar respuesta', 'Rehacer respuesta', 'Revisar segunda respuesta'].map(nombreAnthropic);
 const nodosDeLaCadena = (llamadas) => llamadas.flatMap((l) => [nombrePreparar(l.nodo), nombreAnthropic(l.nodo)]);
 
 /**
@@ -64,7 +66,7 @@ const nodosDeLaCadena = (llamadas) => llamadas.flatMap((l) => [nombrePreparar(l.
  */
 export function esNodoModeloAnthropic(n) {
   const p = (n && n.parameters) || {};
-  return !!n && n.type === 'n8n-nodes-base.httpRequest' && TODAS_LAS_LLAMADAS.some((l) => n.name === nombreAnthropic(l.nodo))
+  return !!n && n.type === 'n8n-nodes-base.httpRequest' && (TODAS_LAS_LLAMADAS.some((l) => n.name === nombreAnthropic(l.nodo)) || NODOS_HTTP_DEL_CONTROL.includes(n.name))
     && String(p.method || '').toUpperCase() === 'POST' && p.url === URL_ANTHROPIC;
 }
 export const esModeloClaude = (modelo) => ID_DE_MODELO_CLAUDE.test(String(modelo || ''));

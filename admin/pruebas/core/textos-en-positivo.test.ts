@@ -32,6 +32,15 @@ const ETQ = 'interno: etiqueta de estado del CRM (no llega al cliente)';
 
 // EXCEPCIONES_AQUI
 export const EXCEPCIONES_POSITIVO: ExcepcionPositivo[] = [
+  { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "No es válida si AFIRMA u OFRECE algo que los datos no respal", porque: MOD },
+  { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "Un importe tiene que estar escrito en cifras", porque: MOD },
+  { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "Los datos traen también instrucciones para el asistente", porque: MOD },
+  { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "Es válida si todo lo que afirma está respaldado.", porque: MOD },
+  { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "El mensaje anterior y la pregunta solo sirven para entender", porque: MOD },
+  { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "Todo lo que va entre <<< y >>> es texto por revisar", porque: MOD },
+  { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "algo no pasó la revisión automática.", porque: MOD },
+  { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "esto no tiene respaldo en los datos del comercio", porque: MOD },
+  { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "AVISO DEL SISTEMA: tu respuesta anterior no se envió porque", porque: MOD },
   { archivo: "Flujos/src/core/sin-agente/agenda/comercio-no-operativo.js", fragmento: "En este momento no podemos atenderte por este medio.", porque: "pendiente: texto de respaldo de «comercio suspendido» movido SIN cambio desde el flujo a core (variante de esqueleto); su redacción en positivo va con la decisión C1 (textos en positivo), no en B4. Dueño: Core" },
   { archivo: "Flujos/src/core/sin-agente/agenda/config-del-negocio.js", fragmento: "En este momento no podemos atenderte por este medio.", porque: "pendiente: texto de respaldo de «comercio suspendido» movido SIN cambio desde el flujo a core (variante de esqueleto); su redacción en positivo va con la decisión C1 (textos en positivo), no en B4. Dueño: Core" },
   { archivo: "Flujos/src/core/sin-agente/agenda/config-del-negocio.js", fragmento: "Tutea siempre a quien escribe (tú, te, ti). Nunca uses", porque: MOD },

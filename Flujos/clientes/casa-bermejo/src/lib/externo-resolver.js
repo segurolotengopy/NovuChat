@@ -96,7 +96,7 @@ function vxResolverCarrito(c) {   // el texto de `preciosCambiaron` (dato `texto
   const pedidoCatalogo = /^cat_[A-Za-z0-9_-]{1,56}$/.test(String(car.pedidoId)) ? String(car.pedidoId) : '';
   const lineasFicha = piezas.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '' }));
   const aparte = f.qrCarrito.length > 0;   // F1: con un pedido ya confirmado el carrito del catálogo es un pedido NUEVO: no cancela el cobro abierto y no sale QR sin «Confirmar pedido»
-  const fichaCar = Object.assign({}, f, { carrito: lineasFicha, entrega: entrega, cierre: false, pedidoCatalogo: pedidoCatalogo, aparte: aparte });
+  const fichaCar = Object.assign({}, f, { carrito: lineasFicha, entrega: entrega, cierre: false, pedidoCatalogo: pedidoCatalogo, aparte: aparte }, vxSinRespaldo(c) && c.plan.notaCarrito ? { nota: c.plan.notaCarrito } : {});   // sin respuesta aprobada, la nota del carrito web queda en la ficha y llega a la tienda en el aviso del pedido
   const resp = { candidates: [{ content: { parts: [{ text: JSON.stringify({ texto: 'Revisando su pedido.', lineas: lineasFicha, entrega: {} }) }] } }] };
   const r = vxResolverModelo(Object.assign({}, c, { ficha: fichaCar, plan: Object.assign({}, c.plan, { tipo: 'carrito', textoCliente: '' }), modeloResp: resp, cierreCarrito: decision === 'qr' && !aparte, entregaAntes: vxEntregaDeFicha(f.entrega) }));
   r.desdeCatalogo = true;
