@@ -90,6 +90,16 @@ it('NEGADO: con el método libre apagado, el pedido listo responde como siempre'
   expect(cuerpo(hablar(m, ANA, mTexto('muchas gracias')))).toContain('Coordinamos la entrega directa en Bermejo.');
 });
 
+it.each([
+  ['ok ahora pago', '¡Genial! Cuando hagas el pago, mándame el comprobante y lo verificamos con recepción antes del despacho.'],
+  ['muchas gracias', '¡Con gusto! Cuando pagues, envíame la foto del comprobante por aquí y lo revisamos.'],
+  ['muchas gracias', 'A ti. Luego me envías la foto del comprobante.'],
+])('QR abierto y «%s»: la indicación de enviar el comprobante no se pierde («%s»)', (dice, modeloDijo) => {
+  const t = hablar(conQr(modeloDijo), ANA, mTexto(dice));
+  expect(cuerpo(t)).toMatch(/comprobante/i);
+  expect(t.mensajes).toHaveLength(1);
+  expect(t.avisos).toHaveLength(0);
+});
 it('la promesa se quita entera y el precio no sale trunco', () => {
   const t = cuerpo(hablar(conQr('La Billetera de cuero cuesta Bs. 450 y es de cuero. Mañana te escribo con el dato.'), ANA, mTexto('muchas gracias')));
   expect(t).toMatch(/Bs\.? 450 y es de cuero\./);
@@ -101,7 +111,7 @@ describe('2. un importe en dólares no sale, tampoco en palabras', () => {
   it.each(EN_DOLARES)('«%s»', (malo) => {
     for (const t of [vacio(malo, '¿cuánto sería la billetera en otra moneda?'), hablar(conQr(malo), ANA, mTexto('muchas gracias')), hablar(listo(malo), ANA, mTexto('muchas gracias'))]) expect(cuerpo(t)).not.toMatch(/d[oó]lares|usd/i);
   });
-  it.each(['Los precios están en bolivianos, no en dólares.', 'El cobro es en bolivianos; para el valor en dólares, mil gracias por preguntar.', 'La Billetera de cuero cuesta Bs 450.\n\nEn dólares no manejamos precios; cobramos en bolivianos.'])('NEGADO: hablar de la moneda sin un importe sigue saliendo: «%s»', (bueno) => {
+  it.each(['Los precios están en bolivianos, no en dólares.', 'El cobro es en bolivianos; para el valor en dólares, mil gracias por preguntar.', 'La Billetera de cuero cuesta Bs 450.\n\nEn dólares no manejamos precios; cobramos en bolivianos.', 'No manejamos ni un dólar: todo es en bolivianos.'])('NEGADO: hablar de la moneda sin un importe sigue saliendo: «%s»', (bueno) => {
     expect(cuerpo(vacio(bueno, '¿qué me cuentas de la tienda?'))).toContain(bueno);
   });
 });

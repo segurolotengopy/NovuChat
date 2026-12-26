@@ -62,8 +62,8 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 25/12/2026: re-fijadas porque cada nodo lleva solo el código que alcanza (tamaño del flujo): la pieza sigue incluida entera donde se usa; sin cambio de nodos ni de mensajes.
   // 25/12/2026: re-fijadas por el control de respaldo, APAGADO (Analisis/52): cambian solo «Armar mensajes» y «Armar avisos», por la librería común y la línea 193 de `externo-modelo.js`; sin cambio de nodos ni de mensajes.
   // 26/12/2026: re-fijadas por las respuestas del modelo sin respaldo (promesa con el QR abierto o el pedido listo, dólares en palabras); sin cambio de nodos ni de mensajes al cliente.
-  'casa-bermejo.json': 'c82208f4-34f1da72-4266989a-5bf5c327-6d2e8d40-9a9a352c-41f21213-a4124342'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '21005203-abc4ac93-398adf94-719476a7-23ceb510-b3468f0a-def7401f-dbd0189b'.replace(/-/g, ''),
+  'casa-bermejo.json': '16d66cb2-f8f8306d-52d4e4c0-74927675-2897b4af-1ecbc894-8ad2000b-020af432'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '00812414-e6cf6e29-8aaa04bf-f19b1907-60cc3e7d-bce30564-f71e1355-685cd045'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

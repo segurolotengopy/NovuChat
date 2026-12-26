@@ -186,7 +186,7 @@ function vxPideOtraMoneda(textoCliente, mercado) {
 // REGLA 6 del método (orden de Andres del 19/12/2026: NUNCA en USD): un importe en dólares (USD, US$, U$S, «dólares» con cifra, o «$» con cifra en una oración que habla de dólares) no sale. El «$» solo es el peso argentino (ARS): no cuenta.
 function vxMencionaDolares(texto) {
   // Sin las marcas de formato de WhatsApp («*50* dólares») y con los espacios juntos (así ninguna expresión de abajo se demora con un texto lleno de espacios).
-  const t = String(texto === undefined || texto === null ? '' : texto).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f*_~`]/g, '').replace(/[^\S\n]+/g, ' ').replace(/ ?\n[ \n]*/g, '\n');
+  const t = String(texto === undefined || texto === null ? '' : texto).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f*_~`]/g, '').replace(/[^\S\n]+/g, ' ').replace(/ ?\n[ \n]*/g, '\n').replace(/\bni (?:un|medio) dolar(?:es)?\b/g, ' ');
   const mon = String.raw`(?:usd|us\s?\$|u\$s|u\$d|dolar(?:es)?)`;
   if (new RegExp(String.raw`\d(?:\s*| en )` + mon + String.raw`(?![a-z])|(?<![a-z])` + mon + String.raw`\s*[:=-]?\s*\$?\s*\d`).test(t)) return true;
   // También en PALABRAS (26/12/2026): «cincuenta dólares», «2 mil dólares», «50 (cincuenta) dólares», «USD cincuenta».
@@ -388,7 +388,13 @@ function vxSinEnvioSinRespaldo(t, c) { return c && c.modeloResp && c.modeloResp.
 function vxSinRespaldo(c) { return !!(c && c.modeloResp && c.modeloResp.respaldo === 'fija'); }
 // RESPUESTAS SIN RESPALDO (botón de Andres, 26/12/2026). Con el método libre, en TODO estado del pedido:
 //  - `vxSinGestionSuelta`: una promesa de gestión en un turno que NO pasa con recepción (QR abierto, pedido listo, un cambio del pedido) se quita; si el turno es una consulta, quien llama lo pasa con recepción.
-function vxSinGestionSuelta(t) { const r = vxPrometeGestion(t) ? vxSinOraciones(t, vxPrometeGestion, VX_CORTE_DE_ORACION) : t; return vxPrometeGestion(r) ? '' : r; }
+//    Si la oración que se va nombra el COMPROBANTE, contesta el código entero: con el QR abierto su texto fijo pide la foto, y esa indicación no se puede perder.
+function vxSinGestionSuelta(t) {
+  if (!vxPrometeGestion(t)) return t;
+  let pideComprobante = false;
+  const r = vxSinOraciones(t, (o) => { const sale = vxPrometeGestion(o); if (sale && /\bcomprobantes?\b/.test(vcNorm(o))) pideComprobante = true; return sale; }, VX_CORTE_DE_ORACION);
+  return pideComprobante || vxPrometeGestion(r) ? '' : r;
+}
 // Las oraciones de una línea, sin cortar en «Bs. 450» ni tras el número de una lista («2. …»).
 const VX_CORTE_DE_ORACION = /(?<=[.!?…])(?<!\bav\.)(?<!^\s*\d{1,2}\.)(?!(?<=\b(?:bs|ars|aprox)\.)\s+\d)\s+/i;
 // PEDIDO LISTO Y UN TURNO QUE NO LO CAMBIA (prueba real del 24/12/2026: «Gracias» o «¿qué colores tiene?» recibían el resumen entero en lugar de la respuesta del modelo, que era buena). Sale la respuesta del modelo, ya revisada por las redes
