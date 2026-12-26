@@ -178,6 +178,7 @@ export const SUITES_PURAS = [
   // Menú interactivo por datos y cobro de demostración (B2, 29/11/2026): el JSON del Demo B con el n8n de mentira; sin emulador ni red.
   'pruebas/modulos/menu-interactivo/menu-por-codigo.test.ts',
   'pruebas/core/marcas-del-guion.test.ts',
+  'pruebas/core/datos-en-vivo.test.ts',
   // CEAMI (demostración, 29/11/2026): el lienzo del Demo B más los datos de `ceami-demo`, con el n8n de mentira; sin emulador ni red.
   'pruebas/tenants/ceami-demo/conversacion.test.ts',
   'pruebas/core/receptor-entrada.test.ts',

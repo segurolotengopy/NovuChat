@@ -86,10 +86,28 @@ describe('qué contenido entra (a cualquier profundidad)', () => {
     ]) expect(en(t), t).toBe('');
   });
 
+  it.each([
+    ['El pago\nfue acreditado', 'pago_afirmado'],
+    ['Su pago fue acréditado', 'pago_afirmado'],
+    ['Paga en ｗｗｗ.ejemplo', 'enlace'],
+    ['Cuenta ７０００００００', 'telefono_o_identificador'],
+    ['Cuenta 1,000,234,567,89', 'telefono_o_identificador'],
+    ['Cuenta 1000/234/567', 'telefono_o_identificador'],
+    ['Entra a tienda-falsa.pe', 'enlace'], ['Entra a tienda-falsa.cl', 'enlace'], ['Entra a tienda-falsa.dev', 'enlace'],
+  ])('NEGADO tras normalizar: %s', (texto, motivo) => {
+    expect(en(texto)).toBe(`${motivo}:frases`);
+  });
+
+  it('una lista de tallas, una fecha con barras y varias líneas de precios pasan', () => {
+    for (const t of ['Tallas 36,37,38,39,40', 'Hasta el 25/12/2026', 'Polera 1500 Bs\nGorra 2000 Bs', 'p. ej. una sola']) expect(en(t), t).toBe('');
+  });
+
   it('las coordenadas entran solo en sus claves y solo como par exacto', () => {
     const par = '-16.5000000,-68.1500000';
     expect(motivoDeRechazo({ tiendaLaPazCoordenadas: par, tiendaSantaCruzCoordenadas: par })).toBe('');
-    expect(motivoDeRechazo({ tiendaLaPazCoordenadas: `${par} o al 70000000` })).toBe('telefono_o_identificador:tiendaLaPazCoordenadas');
+    for (const malo of [`${par} o al 70000000`, '40.0000000,-68.1500000', '-16.5000000,-300.000000', 'frente a la plaza']) {
+      expect(motivoDeRechazo({ tiendaLaPazCoordenadas: malo }), malo).toBe('coordenadas_invalidas:tiendaLaPazCoordenadas');
+    }
     expect(en(par)).toBe('telefono_o_identificador:frases');
   });
 
