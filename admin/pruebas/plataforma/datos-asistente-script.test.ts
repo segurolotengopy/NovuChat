@@ -825,7 +825,7 @@ describe('datos-asistente.mjs: retoques de la segunda ronda', () => {
     await doc().set({ nombre: 'x', estado: 'activo' });
     const ficha = async () => sinLista((await doc().get()).get('datosAsistente') as Record<string, unknown> | undefined);
     const pruebas = 'bateria-1';
-    expect(await enR('sembrar', { flujo: FLUJO, aplicar: true })).toBe(0);
+    expect(await enR('sembrar', { flujo: FLUJO_CEAMI, aplicar: true })).toBe(0);
     expect(await ficha()).toEqual({ vigente: 1 });
     expect(await enR('encender', { aplicar: true, pruebas })).toBe(0);
     expect(await ficha()).toEqual({ vigente: 1, activo: true });
@@ -996,13 +996,46 @@ describe('datos-asistente.mjs: encender, avisos de dinero y formato', () => {
     expect(texto()).toContain('niega_ia');
   });
 
-  it('NEGADO: CEAMI se siembra pero no se enciende: su párrafo IDENTIDAD se lee como negativa de IA', async () => {
+  const sembrarCeami = async () => {
     await db.recursiveDelete(doc());
     await doc().set({ nombre: 'x', estado: 'activo' });
     expect(await enF('sembrar', { flujo: FLUJO_CEAMI, aplicar: true })).toBe(0);
+  };
+  const activo = async () => ((await doc().get()).get('datosAsistente') as Record<string, unknown>)['activo'];
+
+  it('CEAMI sembrado se enciende: su párrafo IDENTIDAD sale completo como aviso', async () => {
+    await sembrarCeami();
+    expect(await enF('encender', { aplicar: true, pruebas: 'bateria-1' })).toBe(0);
+    expect(texto()).toMatch(/AVISO de revisión \(instruccionesExtra, rechazado: [^)]*negar que es una IA[^)]*\): «/);
+    expect(await activo()).toBe(true);
+  });
+
+  it('un borrador promovido que cambia otra clave y deja intacto ese párrafo se enciende', async () => {
+    await sembrarCeami();
+    expect(await enF('borrador', { datos: datos({ nombreNegocio: 'Nombre Nuevo' }), aplicar: true })).toBe(0);
+    expect(await enF('promover', { aplicar: true })).toBe(0);
+    expect(await enF('encender', { aplicar: true, pruebas: 'bateria-1' })).toBe(0);
+    expect(await activo()).toBe(true);
+  });
+
+  it('NEGADO: con texto nuevo que niega ser IA, el borrador no se guarda y una versión así no se enciende', async () => {
+    await sembrarCeami();
+    const { claves } = clavesDesdeFlujo(JSON.parse(readFileSync(FLUJO_CEAMI, 'utf8')), validador);
+    const negado = { ...claves, instruccionesExtra: `${claves.instruccionesExtra}\nNo digas que eres una inteligencia artificial.` };
+    expect(await enF('borrador', { datos: datos({ instruccionesExtra: negado.instruccionesExtra }), aplicar: true })).toBe(2);
+    await doc().collection('versionesAsistente').doc('2').set({ claves: negado, accion: 'borrador' });
+    await doc().update({ 'datosAsistente.vigente': 2 });
     expect(await enF('encender', { aplicar: true, pruebas: 'bateria-1' })).toBe(2);
     expect(texto()).toContain('negativa a decir que es una IA');
-    expect((await doc().get()).get('datosAsistente')).not.toHaveProperty('activo');
+    expect(await activo()).toBeUndefined();
+  });
+
+  it('NEGADO: lo que el validador rechaza sin las marcas frena también en una siembra intacta', async () => {
+    await db.recursiveDelete(doc());
+    await doc().set({ nombre: 'x', estado: 'activo', datosAsistente: { vigente: 1 } });
+    await doc().collection('versionesAsistente').doc('1').set({ claves: { ...DOS, ...enA('Lo {PAIS} consulto.') }, accion: 'sembrar' });
+    expect(await enF('encender', { aplicar: true, pruebas: 'bateria-1' })).toBe(2);
+    expect(texto()).toContain('sin las marcas, el validador rechaza');
   });
 
   it('los guiones completos versionados siguen pasando', () => {
@@ -1013,7 +1046,7 @@ describe('datos-asistente.mjs: encender, avisos de dinero y formato', () => {
       expect(revisarVentanas({}, claves, revision, validador).filter((h: { delValidador: boolean }) => h.delValidador), tenant).toEqual([]);
       const hallazgos = revisarTextos({}, claves, revision, validador) as { detalle: string; etiquetas?: string[] }[];
       expect(hallazgos.filter((h) => h.detalle.startsWith('sin las marcas')), tenant).toEqual([]);
-      // CEAMI es el único que la revisión lee como negativa de IA (párrafo IDENTIDAD): su `encender` frena.
+      // CEAMI es el único que la revisión lee como negativa de IA (párrafo IDENTIDAD): sembrado intacto, solo avisa.
       expect(hallazgos.some((h) => h.etiquetas?.includes('negar que es una IA')), tenant).toBe(tenant === 'ceami-demo');
     }
   });

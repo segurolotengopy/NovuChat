@@ -36,7 +36,9 @@
  * AVISOS que no frenan, en texto nuevo del guion: un monto con moneda, un porcentaje de descuento o un destino de pago.
  * ADEMÁS se juzga el texto sin `*`, `_` ni `·` y sin homóglifos cirílicos ni griegos; una línea que sin marcas queda vacía
  * no separa a sus vecinas. `encender` frena también lo que el validador rechaza sin las marcas y lo que la revisión lee
- * como negar que es una IA.
+ * como negar que es una IA. EXCEPCIÓN solo para esa etiqueta: si el texto de la clave es idéntico al de la siembra (la
+ * versión con `accion: 'sembrar'`), sale como AVISO, porque encender no cambia lo que el cliente ya recibe. Vale para la
+ * siembra intacta y para una versión posterior que no tocó esa clave. El validador y «sin las marcas» frenan siempre.
  * `--aprobado-por <texto>` y `--pruebas <texto>` quedan en la auditoría de toda acción y, si crea una versión, en ella.
  *
  * REVISA EL TEXTO NUEVO de las siete claves al sembrar, guardar borrador, promover y volver. Publicar un cambio del
@@ -480,7 +482,7 @@ const SECO = '\nSeco: no se escribió nada. Para escribir: --aplicar --respaldo 
 /** Encender, apagar y la lista de teléfonos de prueba: lo único que escribe `activo` y `telefonosDePrueba`. */
 async function cambiarInterruptor(cfg, contexto, estado) {
   const { validador, revision, leerTelefonos, log } = contexto;
-  const { interruptor, vigente, claves } = estado;
+  const { interruptor, vigente, claves, siembra } = estado;
   let cambios;
   let registro;
   if (cfg.accion === 'telefonos') {
@@ -511,7 +513,11 @@ async function cambiarInterruptor(cfg, contexto, estado) {
       avisarDinero({}, claves, log);
       if (ventanas.some((h) => h.delValidador)) { log('✗ No se enciende: hay líneas que, unidas, el validador rechaza.'); return 2; }
       if (hallazgos.some((h) => h.detalle.startsWith('sin las marcas'))) { log('✗ No se enciende: hay texto que, sin las marcas, el validador rechaza.'); return 2; }
-      if (hallazgos.some((h) => h.etiquetas?.includes(NIEGA)) || ventanas.some((h) => h.detalle.endsWith(NIEGA))) {
+      // Lo que la siembra copió del flujo y sigue idéntico ya lo recibe el cliente: la etiqueta queda en aviso. Una frase
+      // partida puede cruzar las dos listas, así que ahí se exige que ambas sigan idénticas.
+      const intacta = (clave) => siembra !== undefined && JSON.stringify(claves[clave]) === JSON.stringify(siembra[clave]);
+      if (hallazgos.some((h) => h.etiquetas?.includes(NIEGA) && !intacta(h.clave))
+        || ventanas.some((h) => h.detalle.endsWith(NIEGA) && !LISTAS.every(intacta))) {
         log('✗ No se enciende: la revisión lee en el texto una negativa a decir que es una IA.');
         return 2;
       }
@@ -561,7 +567,11 @@ export async function ejecutar(cfg, { db, FieldValue, validador, revision, leerT
   const vigente = interruptor.vigente;
   if (INTERRUPTOR.includes(cfg.accion)) {
     return cambiarInterruptor(cfg, { db, FieldValue, validador, revision, leerTelefonos, log },
-      { ficha, interruptor, versiones, vigente, claves: clavesDe(vigente) });
+      {
+        ficha, interruptor, versiones, vigente, claves: clavesDe(vigente),
+        // Lo que se sembró queda registrado en su versión (`accion: 'sembrar'`), que no se reescribe.
+        siembra: [...versiones.values()].find((v) => v.accion === 'sembrar')?.claves,
+      });
   }
   const siguiente = Math.max(0, ...versiones.keys()) + 1;
   let claves;
