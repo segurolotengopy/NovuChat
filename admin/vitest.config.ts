@@ -101,6 +101,7 @@ export const SUITES_PURAS = [
   'pruebas/modulos/venta-digital/catalogo-externo-complemento.test.ts',
   'pruebas/modulos/catalogo-web/nota-del-sitio.test.ts',
   'pruebas/core/nombre-y-documento.test.ts',
+  'pruebas/core/codigo-alcanzable.test.ts',
   'pruebas/modulos/pedidos/entrega-por-pasos.test.ts',
   'pruebas/modulos/venta-digital/detectores-de-venta.test.ts',
   'pruebas/modulos/venta-digital/decision-del-turno.test.ts',   // E5/E6 (agente F, 18/12/2026): la decisión del turno, pura
@@ -179,6 +180,7 @@ export const SUITES_PURAS = [
   // Menú interactivo por datos y cobro de demostración (B2, 29/11/2026): el JSON del Demo B con el n8n de mentira; sin emulador ni red.
   'pruebas/modulos/menu-interactivo/menu-por-codigo.test.ts',
   'pruebas/core/marcas-del-guion.test.ts',
+  'pruebas/core/datos-en-vivo.test.ts',
   // CEAMI (demostración, 29/11/2026): el lienzo del Demo B más los datos de `ceami-demo`, con el n8n de mentira; sin emulador ni red.
   'pruebas/tenants/ceami-demo/conversacion.test.ts',
   'pruebas/core/receptor-entrada.test.ts',
@@ -213,6 +215,7 @@ export const SUITES_PURAS = [
   'pruebas/calendario-fechas-en-el-nodo.test.ts',
   'pruebas/capacidades-comunes.test.ts',
   'pruebas/core/receptor.test.ts',
+  'pruebas/core/copias-de-flujos.test.ts',
   'pruebas/url-de-entrada.test.ts',
   'pruebas/modulos/captacion/captacion.test.ts',
   'pruebas/modulos/crm/crm.test.ts',
@@ -386,6 +389,8 @@ if (perdidas.length) {
 export default defineConfig({
   test: {
     testTimeout: 20000,
+    // Ninguna suite copia `Flujos/` a un temporal con sus `.local.json` (valores reales). Su prueba: `pruebas/core/copias-de-flujos.test.ts`.
+    setupFiles: ['pruebas/lib/guardia-copias-de-flujos.ts'],
     hookTimeout: 30000,
     // El emulador es un recurso compartido: las suites no corren en paralelo
     // porque cada una limpia Firestore entre pruebas. Se hereda en los dos

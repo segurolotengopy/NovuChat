@@ -17,6 +17,7 @@ import { runInNewContext } from 'node:vm';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
+import { sinValoresReales } from './lib/copia-de-flujos';
 import { entornoDelEmulador } from './core/entorno-del-hijo.ts';
 import { ejecutar } from './lib/flujo';
 
@@ -1739,7 +1740,7 @@ describe('construir.mjs: lo versionado coincide con lo que se arma, y no escribe
     expect(r.huerfanos).toEqual([]);
     // 53 de antes (44 + los 9 de la rama común del guardado de medios) y los 20 del estado de la conversación en el servidor (PR-4c2).
     // (con un modelo `claude-*` la cadena de Anthropic agrega 4 nodos: 2 por cada llamada al modelo)
-    const nodos = String(NOVUCHAT['modelo']).startsWith('claude-') ? 82 : 78;
+    const nodos = String(NOVUCHAT['modelo']).startsWith('claude-') ? 84 : 80;
     expect(r.resultado.map((x) => x.nodos)).toEqual([nodos, nodos, nodos]);
   });
   it('un dato cambiado, un archivo borrado a mano o una guardia violada a mano hacen fallar `--verificar` en una copia temporal; un JSON sin datos es un huérfano', () => {
@@ -1748,9 +1749,9 @@ describe('construir.mjs: lo versionado coincide con lo que se arma, y no escribe
     const carpeta = join(dir, 'flujos', 'experimental', 'chat-novuchat');
     const datos = join(dir, 'datos');
     mkdirSync(join(dir, 'flujos', 'experimental'), { recursive: true });
-    cpSync(CARPETA, carpeta, { recursive: true, filter: (s) => !/fuentes|herramientas/.test(s) });
-    cpSync(join(EXPERIMENTAL, '../src/core/sin-agente'), join(dir, 'flujos', 'src', 'core', 'sin-agente'), { recursive: true });
-    for (const c of ['rele', 'medios']) cpSync(join(EXPERIMENTAL, '../src/core', c), join(dir, 'flujos', 'src', 'core', c), { recursive: true }); // `envio.mjs` y `guardado.mjs` leen sus fuentes de ahí
+    cpSync(CARPETA, carpeta, { recursive: true, filter: (s) => sinValoresReales(s) && !/fuentes|herramientas/.test(s) });
+    cpSync(join(EXPERIMENTAL, '../src/core/sin-agente'), join(dir, 'flujos', 'src', 'core', 'sin-agente'), { recursive: true, filter: sinValoresReales });
+    for (const c of ['rele', 'medios']) cpSync(join(EXPERIMENTAL, '../src/core', c), join(dir, 'flujos', 'src', 'core', c), { recursive: true, filter: sinValoresReales }); // `envio.mjs` y `guardado.mjs` leen sus fuentes de ahí
     cpSync(DATOS_DIR, datos, { recursive: true });
     mkdirSync(join(dir, 'flujos', 'src', 'core', 'texto'), { recursive: true });
     cpSync(join(aqui, '../../Flujos/src/core/texto/tipeo.js'), join(dir, 'flujos', 'src', 'core', 'texto', 'tipeo.js'));
@@ -1760,9 +1761,10 @@ describe('construir.mjs: lo versionado coincide con lo que se arma, y no escribe
     cpSync(join(aqui, '../../Flujos/src/core/texto/negativa-sin-respaldo.js'), join(dir, 'flujos', 'src', 'core', 'texto', 'negativa-sin-respaldo.js'));
     mkdirSync(join(dir, 'flujos', 'src', 'core', 'conversacion'), { recursive: true });
     cpSync(join(aqui, '../../Flujos/src/core/conversacion/baja.js'), join(dir, 'flujos', 'src', 'core', 'conversacion', 'baja.js'));
+    cpSync(join(EXPERIMENTAL, '../src/modulos/campanas'), join(dir, 'flujos', 'src', 'modulos', 'campanas'), { recursive: true, filter: sinValoresReales }); // la ficha del anuncio (se incluye y se injerta desde el módulo)
     // El módulo crm (se INCLUYE, no se copia al flujo) y su adaptador de captación.
     mkdirSync(join(dir, 'flujos', 'src', 'modulos', 'captacion'), { recursive: true });
-    cpSync(join(aqui, '../../Flujos/src/modulos/crm'), join(dir, 'flujos', 'src', 'modulos', 'crm'), { recursive: true });
+    cpSync(join(aqui, '../../Flujos/src/modulos/crm'), join(dir, 'flujos', 'src', 'modulos', 'crm'), { recursive: true, filter: sinValoresReales });
     cpSync(join(aqui, '../../Flujos/src/modulos/captacion/crm-captacion.js'), join(dir, 'flujos', 'src', 'modulos', 'captacion', 'crm-captacion.js'));
     const tope = join(dir, 'flujos');
     const armar = (): { resultado: J[]; huerfanos: string[] } => CONSTRUIR.construir({ carpeta, datos, verificar: true, tope });
@@ -1842,7 +1844,7 @@ describe('lo común se incluye desde su fuente, byte a byte', () => {
     }
     expect(revisados).toBeGreaterThanOrEqual(3);
     expect(marca('Armar mensajes')).toBe('@@todo+mensajes+filtro+tipeo+sesion+baja+identidad+parrafos+negativa:nodos/armar-mensajes.js');
-    expect(marca('Armar turno')).toBe('@@todo+tipeo+sesion+baja:nodos/armar-turno.js');
+    expect(marca('Armar turno')).toBe('@@todo+tipeo+sesion+baja+ficha-anuncio:nodos/armar-turno.js');
   });
   it('la cadena de envío (enviar, respaldo en texto, reporte saliente) es la de `comun-sin-agente/src/envio.mjs`, injertada sin cambios', async () => {
     const { nodosDeEnvio } = (await import(/* @vite-ignore */ join(EXPERIMENTAL, '../src/core/sin-agente/envio.mjs'))) as { nodosDeEnvio: Fn };

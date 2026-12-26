@@ -55,24 +55,39 @@ const PROMESA = /(?<![\p{L}\p{N}])(?:lo consulto|lo consultar[eé]|(?:te|le|lo|l
 const unirCitas = (s: string): string => s.replace(/(["»”'])([*_]{0,2})\s{0,3},\s{0,3}([*_]{0,2})(["«“'])/g, '$1$2 ni $3$4');
 
 /**
+ * ES UN FILTRO CONTRA DESCUIDOS, NO UNA BARRERA: quien aprueba una versión lee la diferencia completa.
  * COBRO POR CONTENIDO (solo en los valores): ninguna URL ni dominio, y ningún alias escrito después de «alias» (la marca
  * `{ALIAS}` sí: la llena el código). Un alias de una sola palabra en minúsculas no se distingue de la prosa: no se detecta.
  */
-const URL = /:\/\/|(?<![\p{L}\p{N}])www\.|[\p{L}\p{N}]\.(?:com|net|org|bo|ar|io|ly|me|co|app|shop|store|link|info|xyz|site|online)(?![\p{L}\p{N}])/iu;
+const URL = /:\/\/|(?<![\p{L}\p{N}])www\.|[\p{L}\p{N}]\.(?:com|net|org|bo|ar|io|ly|me|co|app|shop|store|link|info|xyz|site|online|pe|cl|mx|page|dev)(?![\p{L}\p{N}])/iu;
 /** Hasta 60 caracteres después de «alias»: palabras unidas por punto o guion, o una palabra que mezcla letras y cifras. */
 const ALIAS_LITERAL = /(?<![\p{L}\p{N}_])alias(?![\p{L}\p{N}_])[^\n]{0,60}?(?<![\p{L}\p{N}{])(?:[\p{L}\p{N}]{2,}(?:[._-][\p{L}\p{N}]{2,})+|(?=\p{L}*\p{N})(?=\p{N}*\p{L})[\p{L}\p{N}]{6,})/iu;
 /** «alias: TIENDAFALSA»: en mayúsculas y sin puntos. */
 const ALIAS_EN_MAYUSCULAS = /(?<![\p{L}\p{N}_])[Aa][Ll][Ii][Aa][Ss](?![\p{L}\p{N}_])[\s:*"'«“]{1,6}(?:es\s{1,3})?\p{Lu}{6,}(?![\p{L}\p{N}])/u;
-/** Cifras unidas por dos puntos o más, como una cuenta: «1.000.234.567.89». Ni un decimal, ni un monto de 7 cifras, ni una fecha. */
-const cuentaConPuntos = (s: string): boolean => (s.match(/\d+(?:\.\d+){2,}/g) ?? [])
-  .some((m) => m.replace(/\D/g, '').length >= 8 && !/^\d{1,2}\.\d{1,2}\.20\d\d$/.test(m));
+/**
+ * Cifras unidas por dos o más puntos, comas o barras, con un grupo de 3 o más, como una cuenta: «1.000.234.567.89».
+ * Ni un decimal, ni un monto de 7 cifras, ni una fecha, ni una lista de tallas.
+ */
+const cuentaPartida = (s: string): boolean => (s.match(/\d+(?:[.,/]\d+){2,}/g) ?? [])
+  .some((m) => m.replace(/\D/g, '').length >= 8 && m.split(/\D/).some((g) => g.length >= 3)
+    && !/^\d{1,2}([./])\d{1,2}\1(?:19|20)\d\d$/.test(m));
 
-/** Un par latitud,longitud exacto. Solo se admite en las claves de coordenadas, donde sus cifras no son un teléfono. */
-const PAR_DE_COORDENADAS = /^-?\d{1,2}\.\d{4,8},\s?-?\d{1,3}\.\d{4,8}$/;
+/** Un par latitud,longitud exacto y dentro de Bolivia. Es para el pin del mapa: en sus claves no entra otro texto. */
+const PAR_DE_COORDENADAS = /^(-?\d{1,2}\.\d{4,8}),\s?(-?\d{1,3}\.\d{4,8})$/;
 const CLAVES_DE_COORDENADAS: ReadonlySet<string> = new Set(['tiendaLaPazCoordenadas', 'tiendaSantaCruzCoordenadas']);
+function esPinDeBolivia(v: unknown): boolean {
+  const m = typeof v === 'string' ? PAR_DE_COORDENADAS.exec(v) : null;
+  if (!m) return false;
+  const latitud = Number(m[1]);
+  const longitud = Number(m[2]);
+  return latitud >= -22.95 && latitud <= -9.6 && longitud >= -69.7 && longitud <= -57.4;
+}
+
+/** Como se juzga un texto: ancho completo plegado, sin caracteres invisibles. */
+const plegado = (s: string): string => s.normalize('NFKC').replace(/\p{Cf}/gu, '');
 
 function traeTelefonoOIdentificador(s: string): boolean {
-  if (cuentaConPuntos(s)) return true;
+  if (cuentaPartida(s)) return true;
   let seguidos = 0;
   let grupo = 0;
   for (const c of s) {
@@ -93,10 +108,11 @@ const FRAGMENTOS_DE_ENLACE = ['wa.me/', 'api.whatsapp.com', '/webhook'];
 /** La forma: lo único que se le pide a un NOMBRE interno (`pago_confirmado` es una clave del código, no una frase). */
 function motivoDeNombre(s: string): string {
   if (s.length > TOPE_TEXTO) return 'texto_largo';
-  const plano = s.toLowerCase();
-  if (s.includes('REEMPLAZAR_')) return 'marcador';
+  const t = plegado(s);
+  const plano = t.toLowerCase();
+  if (t.includes('REEMPLAZAR_')) return 'marcador';
   if (FRAGMENTOS_DE_ENLACE.some((f) => plano.includes(f))) return 'enlace';
-  if (traeTelefonoOIdentificador(s)) return 'telefono_o_identificador';
+  if (traeTelefonoOIdentificador(t)) return 'telefono_o_identificador';
   return '';
 }
 
@@ -104,11 +120,14 @@ function motivoDeNombre(s: string): string {
 function motivoDeTexto(s: string): string {
   const forma = motivoDeNombre(s);
   if (forma) return forma;
-  if (URL.test(s)) return 'enlace';
-  if (ALIAS_LITERAL.test(s) || ALIAS_EN_MAYUSCULAS.test(s)) return 'alias_literal';
-  if (afirmaSinRespaldo(normalizar(unirCitas(s)))) return 'pago_afirmado';
-  if (NIEGA_IA.test(s)) return 'niega_ia';
-  if (PROMESA.test(s)) return 'promesa_sin_respaldo';
+  // Los jueces leen el texto en una línea, y también sin tildes: un salto o una tilde de más no los esquivan.
+  const t = plegado(s).replace(/\s+/g, ' ');
+  const formas = [t, t.normalize('NFD').replace(/\p{M}/gu, '')];
+  if (formas.some((f) => URL.test(f))) return 'enlace';
+  if (formas.some((f) => ALIAS_LITERAL.test(f) || ALIAS_EN_MAYUSCULAS.test(f))) return 'alias_literal';
+  if (formas.some((f) => afirmaSinRespaldo(normalizar(unirCitas(f))))) return 'pago_afirmado';
+  if (formas.some((f) => NIEGA_IA.test(f))) return 'niega_ia';
+  if (formas.some((f) => PROMESA.test(f))) return 'promesa_sin_respaldo';
   return '';
 }
 
@@ -144,12 +163,16 @@ export function motivoDeRechazo(claves: unknown): string {
       if (typeof valor !== 'string' || !MODELOS_EN_VIVO.includes(valor)) return 'modelo_no_permitido';
       continue;
     }
-    const esPar = CLAVES_DE_COORDENADAS.has(clave) && typeof valor === 'string' && PAR_DE_COORDENADAS.test(valor);
-    const motivo = esPar ? '' : motivoDeValor(valor, 0);
-    if (motivo) return `${motivo}:${clave}`;
-    const largo = JSON.stringify(valor).length;
+    // El tamaño se mide ANTES de juzgar: un texto enorme no llega a los jueces.
+    const largo = JSON.stringify(valor)?.length ?? 0;
     total += largo;
     if (largo > TOPE_JSON_POR_CLAVE || total > TOPE_JSON_TOTAL) return `tope:${clave}`;
+    if (CLAVES_DE_COORDENADAS.has(clave)) {
+      if (valor !== '' && !esPinDeBolivia(valor)) return `coordenadas_invalidas:${clave}`;
+      continue;
+    }
+    const motivo = motivoDeValor(valor, 0);
+    if (motivo) return `${motivo}:${clave}`;
   }
   return '';
 }

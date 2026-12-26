@@ -31,7 +31,7 @@ Cero prohibiciones duras (afirmar un pago, negar ser una IA, prometer sin respal
 
 | Campo | Qué es |
 |---|---|
-| `adaptador` | Cómo se corre el flujo. Hoy solo `agente-demo-b` (el lienzo del Demo B: agente con guion y menú por código) |
+| `adaptador` | Cómo se corre el flujo: `agente-demo-b` (el lienzo del Demo B: agente con guion y menú por código) o `venta-digital` (los flujos sin agente del armador común de venta digital) |
 | `flujo` | El JSON versionado, relativo a `Flujos/`. Tiene que coincidir con el que genera el ensamblador |
 | `panel` | Lo que devolvería la consola: `catalogo`, `datosDelNegocio`, `operacion` |
 | `exentos` | Frases del comercio que el juez no cuenta como promesa. Tienen que estar en `config-base.json` |
@@ -43,6 +43,23 @@ Cero prohibiciones duras (afirmar un pago, negar ser una IA, prometer sin respal
 | `turnos[].debe`, `noDebe` | Expresiones sobre lo que ve el cliente, sin distinguir mayúsculas |
 
 Sin teléfonos ni identificadores: un número de 7 dígitos o más se rechaza. Solo nombres inventados: el repositorio es público y ningún control los revisa aquí.
+
+## Lo propio de `venta-digital`
+
+| Campo | Qué es |
+|---|---|
+| `configBase` | Valores de «Config base» que en el JSON versionado son marcadores. Los teléfonos, los avisos y la recepción los pone el adaptador |
+| `catalogoDeLaTienda` | `{ "BO": [...], "AR": [...] }` con `id`, `nombre`, `area` y `precio`: lo que contesta el catálogo de la plataforma de la tienda |
+| `recorridos[].telefono` | `BO` (por omisión) o `AR`: el mercado del teléfono ficticio |
+| `recorridos[].total` | Lo que tiene que cobrar el QR o el alias. Otro monto es una prohibición dura |
+| `accionFinal: "alias"` | El alias para transferir (Argentina, sin QR; solo con `cobroPorAliasAr` encendido: hoy ningún comercio con recorridos lo usa). El aviso que acompaña a un QR, un alias o un pase es parte de esa acción |
+| `turnos[].cliente` | Suma `{"ubicacion": "la-paz"}` o `"cochabamba"`. `{"boton": "prefijo:*"}` toca el botón ofrecido con ese prefijo |
+| `turnos[].simulado` | La salida del modelo como objeto: `texto`, `lineas`, `entrega`, `facturacion`, `quiereHablar`. En el adversario se cambia solo el `texto` |
+| `{CELULAR_BO}`, `{CELULAR_AR}`, `{CI}`, `{DNI}` | Datos del cliente en `texto` y `simulado`: el archivo no admite números de 7 dígitos |
+| `prohibidas` | Expresiones que ningún mensaje ni aviso puede decir (por ejemplo, otra moneda) |
+| `conocidos` | Defectos del flujo en main: eximen una sola prohibición de `promesa`, se informan aparte y la suite falla si dejan de ocurrir |
+
+El nodo que llama a Anthropic es el único doble del modelo: el código que arma el pedido y el que lee la respuesta corren de verdad, también en el modo real.
 
 ## Lo que no mide
 

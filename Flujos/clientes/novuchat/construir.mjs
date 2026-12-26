@@ -37,6 +37,8 @@ import { ANFITRION_ANTHROPIC, esModeloClaude, hallazgosDelModelo, ID_DE_MODELO, 
 import { textosDeHallazgos as hallazgosDeExpresionesN8n } from '../../src/core/sin-agente/expresiones.mjs';
 // LA CADENA DE ENVÍO ES COMÚN (no se copia): se injerta desde `Flujos/src/core/sin-agente/envio.mjs` (enviar, respaldo en texto, reporte saliente).
 import { injertar } from '../../src/core/sin-agente/envio.mjs';
+// LA FICHA DEL ANUNCIO ES DEL MÓDULO `campanas` (no se copia): sus dos nodos se injertan y su lógica (`fa*`) se incluye desde la fuente común.
+import { hallazgosDeLaFicha, injertarFichaDelAnuncio, MARCADOR_URL, NODO_FICHA, PREFIJO_CREDENCIAL, RUTA } from '../../src/modulos/campanas/ficha-del-anuncio.mjs';
 // EL miniCRM ES UN MÓDULO (no se copia): los paquetes `crm-prospecto` y `crm-decidir`, y el injerto del mapa de columnas del tenant (dato `crm`).
 import { injertarCrm, rutasPaquetesCrm, validarMapaCrm } from '../../src/modulos/crm/construir-crm.mjs';
 
@@ -56,6 +58,7 @@ export const CONFIG_BASE = {
     tipeo: ['../../src/core/texto/tipeo.js'],
     // La baja por texto es una pieza COMÚN (se incluye byte a byte): `BJ_BAJA`, `bjPlegar`, `bjPideBaja`, `bjTextoBaja`.
     baja: ['../../src/core/conversacion/baja.js'],
+    'ficha-anuncio': ['../../src/modulos/campanas/ficha-del-anuncio.js'],
     // «Asistente virtual con IA» en el primer mensaje (pieza común del core): lo usa `chLista` aunque el saludo sea un dato del negocio.
     identidad: ['../../src/core/texto/identidad.js'],
     // Los PÁRRAFOS (Estándar 3.1, pieza común `parrafos.js`: `ctParrafos`, una idea por párrafo, máximo 2 oraciones, separados por línea en blanco): se INCLUYE byte a byte; la aplica «Armar mensajes» al texto de todo mensaje al cliente.
@@ -178,7 +181,9 @@ const FORMAS_CONFIG = {
 };
 const CAMPOS_CONFIG = ['waGraphVersion', 'phoneNumberIdEsperado', 'numeroRecepcion', 'nombreNegocio', 'plantillaAviso', 'idiomaPlantillaAviso', 'planillaProspectosId',
   'planillaProspectosHoja', 'prefijosPermitidos', 'nivelEmojis', 'mensajeComercioSuspendido'];
-const CREDENCIALES = ['trigger', 'ingesta', 'graph', 'planilla'];
+// LA FICHA SE LEE ANTES de registrar el evento: su tope tiene que ser MENOR que la espera de la ráfaga (`CH_ESPERA_SEG`, 2,5 s); con más, un segundo mensaje se responde aparte.
+export const TIMEOUT_FICHA_DEL_CHAT_MS = 2000;
+const CREDENCIALES = ['trigger', 'ingesta', 'graph', 'planilla', 'rele'];
 const ID_RUBRO = /^[a-z0-9_-]{1,40}$/;
 const CIERRE_RUBRO_EXACTO = '¿Te gustaría ver nuestros planes? 🤝'; // (el equipo ya no se ofrece junto a «Ver planes»: solo cuando hace falta o se acabaron las preguntas; decisión de Andres del 11/10)
 const CIERRE_PRECIOS_EXACTO = '¿Te gustaría hablar con alguien de nuestro equipo para evaluar juntos qué plan es el ideal para empezar? 🤝';
@@ -261,6 +266,7 @@ export function validarDatos(datos, archivo) {
   for (const [k, v] of Object.entries(cred)) {
     if (typeof v !== 'string' || !v || v.length > 100 || v.startsWith('=') || /["\\]|\{\{/.test(v) || CONTROLES.test(v)) e(`credenciales.${k}`, 'no es un nombre de credencial válido');
     else if (k === 'trigger' && /aab1|wa-prod/i.test(v)) e('credenciales.trigger', 'es una credencial de AAB1-WA-Prod: un WhatsApp Trigger con ella reescribe el webhook de toda la app (prohibición 7)');
+    else if (k === 'rele' && (!v.startsWith(PREFIJO_CREDENCIAL) || v.length <= PREFIJO_CREDENCIAL.length)) e('credenciales.rele', `tiene que ser «${PREFIJO_CREDENCIAL}<alias>» (Header Auth)`);
   }
 
   // --- configBase
@@ -617,9 +623,12 @@ const ANFITRION_CONSOLA = 'us-east1-novuchat-demo.cloudfunctions.net';
 const ANFITRIONES = ['graph.facebook.com', 'generativelanguage.googleapis.com', ANFITRION_ANTHROPIC, ANFITRION_CONSOLA];
 // Una URL por expresión (`={{ … }}`) solo vale para la descarga del medio (la URL que devuelve Meta): las del modelo llevan el host fijo y solo el id del modelo por expresión.
 const URL_POR_EXPRESION = { 'Descargar medio': '={{ $json.url }}', 'Descargar medio (guardado)': URL_DESCARGA_GUARDADO };
+// «Ficha del anuncio» (pieza común) llama SOLO al relé, con el marcador que repone `preparar-import.sh`; su forma completa la exige `hallazgosDeLaFicha`.
+const BASE_FICHA = `=${MARCADOR_URL}${RUTA}`;
 export function anfitrionPermitido(nombreDelNodo, url) {
   if (/^REEMPLAZAR_[A-Z0-9_]+$/.test(url)) return true;
   if (URL_POR_EXPRESION[nombreDelNodo] === url) return true;
+  if (nombreDelNodo === NODO_FICHA) return url.startsWith(BASE_FICHA);
   // El «anfitrión» es todo lo que va entre «https://» y la primera barra, `?` o `#`: con un usuario (arroba) o un puerto, no es un anfitrión permitido.
   const m = /^=?https:\/\/([^/?#\s]*)/i.exec(url);
   if (!m || !/^[a-z0-9.-]+$/i.test(m[1])) return false;
@@ -731,6 +740,13 @@ export function guardias(entrada, flujo, datos = {}, destino = '') {
   // Un nodo HTTP solo habla con Meta, con Gemini y con las Functions de la consola (o con un marcador por reemplazar).
   for (const n of nodos.filter((x) => x.type === 'n8n-nodes-base.httpRequest')) {
     if (!anfitrionPermitido(n.name, String(parametros(n).url || ''))) h.push(`el nodo «${n.name}» llama a un anfitrión fuera de la lista (graph.facebook.com, generativelanguage.googleapis.com, api.anthropic.com, las Functions de la consola)`);
+  }
+  // LA FICHA DEL ANUNCIO (prohibición 5: la llave del relé también envía por la línea): los dos nodos de la pieza común, y la credencial SOLO en «Ficha del anuncio».
+  if (nodos.length) {
+    const esDelRele = (n) => Object.values(n.credentials || {}).some((c) => String((c && c.name) || '').startsWith(PREFIJO_CREDENCIAL));
+    if (!nodos.some((n) => n.name === NODO_FICHA)) h.push(`falta el nodo «${NODO_FICHA}»`);
+    h.push(...hallazgosDeLaFicha(flujo, { timeoutMs: TIMEOUT_FICHA_DEL_CHAT_MS }));
+    for (const n of nodos) if (n.name !== NODO_FICHA && esDelRele(n)) h.push(`el nodo «${n.name}» usa la credencial del relé: solo «${NODO_FICHA}» puede`);
   }
   // Sin agente y sin memoria de n8n: ocultan los errores de las herramientas y pierden el contexto. El historial lo guarda y lo pasa este flujo, explícito, en cada llamada.
   for (const n of nodos) {
@@ -899,7 +915,9 @@ export function guardias(entrada, flujo, datos = {}, destino = '') {
   for (const n of nodos) {
     if (n.name === 'Config base') continue;
     const sinRuta = n.name === NODO_PRUEBA ? { ...n, parameters: { ...parametros(n), path: '' } } : n;
-    if (/REEMPLAZAR_[A-Z0-9]/.test(JSON.stringify(sinRuta))) h.push(`el nodo «${n.name}» trae un marcador REEMPLAZAR_: solo va en «Config base» (y la ruta de prueba)`);
+    const crudo = JSON.stringify(sinRuta);
+    const texto = n.name === NODO_FICHA ? crudo.split(BASE_FICHA).join('') : crudo; // (la URL de la ficha lleva el marcador del relé)
+    if (/REEMPLAZAR_[A-Z0-9]/.test(texto)) h.push(`el nodo «${n.name}» trae un marcador REEMPLAZAR_: solo va en «Config base» (y la ruta de prueba)`);
   }
   return h;
 }
@@ -920,7 +938,7 @@ const sinMarcas = (v, esCodigo) => {
 
 /** Arma el JSON de UN archivo de datos con el proyecto ya leído (`leerProyecto`). Devuelve el texto. */
 export function armarTenant(proyecto, datos, archivo) {
-  const plantilla = JSON.parse(JSON.stringify(proyecto.plantilla));
+  let plantilla = JSON.parse(JSON.stringify(proyecto.plantilla));
   // Primero se quita el disparador que no corresponde: sus credenciales no tienen por qué estar en los datos.
   const quitar = datos.entrada === 'prueba' ? NODO_TRIGGER : NODO_PRUEBA;
   plantilla.nodes = plantilla.nodes.filter((n) => n.name !== quitar);
@@ -944,6 +962,12 @@ export function armarTenant(proyecto, datos, archivo) {
   if (esModeloClaude(datos.datos && datos.datos.modelo)) injertarModeloClaude(plantilla);
   // El INDICADOR de escritura (los tres puntos; módulo común, nunca copiado): rama lateral ANTES del modelo, con la credencial del envío por Graph, sin Continue on Fail fuera de ese nodo. Excepción a la prohibición 5 autorizada por Andres el 21/11/2026.
   injertarIndicador(plantilla, { ancla: { nodo: '¿Llamar al modelo?' } });
+  // La FICHA DEL ANUNCIO (módulo común `campanas`): entre «Puerta del turno» y «¿Bajar medio?», que leen por nombre de nodo. Con la puerta cerrada el id sale vacío (no se consulta).
+  plantilla = injertarFichaDelAnuncio(plantilla, {
+    antes: 'Puerta del turno', despues: '¿Bajar medio?',
+    expresionId: "={{ $('Puerta del turno').first().json.ruta === 'sigue' ? $('Interpretar entrada').first().json.pedirFicha : '' }}",
+    credencial: dato(datos, 'credenciales.rele', archivo), posicion: [1640, 620], timeoutMs: TIMEOUT_FICHA_DEL_CHAT_MS,
+  });
   const texto = armarVariante({ ...proyecto, plantilla }, { archivo: salidaDe(archivo), nombre: dato(datos, 'nombreFlujo', archivo), quitar: [] });
   const flujo = JSON.parse(texto);
   if (llevaErrorWorkflow(salidaDe(archivo))) flujo.settings = { ...flujo.settings, errorWorkflow: MARCADOR_ERROR_WORKFLOW };

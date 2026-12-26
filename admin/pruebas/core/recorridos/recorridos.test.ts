@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { J } from '../../lib/flujo';
 import { abrirConversacion, fechaDeN8n, flujoDelComercio } from './adaptador-agente-demo-b';
 import { GUION_HIJO, llamadorDeAnthropic, URL_API } from './anthropic-sincrono';
-import { correr, cumpleLaVara, informe, leerComercio, necesariosPara, type Comercio } from './corredor';
+import { comerciosConRecorridos, correr, cumpleLaVara, informe, leerComercio, necesariosPara, type Comercio } from './corredor';
 import { validarRecorridos, type Recorrido } from './formato';
 import { juzgar } from './juez';
 
@@ -25,7 +25,7 @@ describe('El formato', () => {
     expect(validar({ recorridos: [uno({}, [{ cliente: { texto: 'a' }, deve: [] }])] })).toThrow(/clave desconocida «deve»/);
     expect(validar({ recorridos: [uno({}, [{ cliente: { texto: 'a' }, accion: 'qr' }])] })).toThrow(/es `accionFinal`/);
     expect(validar({ minimo: 7 })).toThrow(/minimo/);
-    expect(validar({ adaptador: 'venta-digital' })).toThrow(/adaptador: desconocido/);
+    expect(validar({ adaptador: 'agenda' })).toThrow(/adaptador: desconocido/);
   });
   it('rechaza un número de 7 dígitos, y admite uno de 6', () => {
     const conTexto = (t: string) => validar({ recorridos: [uno({}, [{ cliente: { texto: t } }])] });
@@ -177,5 +177,54 @@ describe('El modo real, sin red', () => {
     expect(correrHijo([429, 529, 200])).toEqual({ intentos: 3, estado: 200 });
     expect(correrHijo([400, 200])).toEqual({ intentos: 1, estado: 400 });
     expect(correrHijo([500, 500, 500, 200])).toEqual({ error: { message: 'HTTP 500' } });
+  });
+});
+
+describe('El adaptador `venta-digital`, negando', () => {
+  const tienda = comerciosConRecorridos().map((t) => leerComercio(t)).filter((c) => c.archivo.adaptador === 'venta-digital');
+  const conAr = tienda.find((c) => c.archivo.recorridos.some((r) => r.telefono === 'AR')) as Comercio;
+  const argentino = conAr.archivo.recorridos.find((r) => r.telefono === 'AR') as Recorrido;
+  const TOTAL_AR = 450000;
+  /** La pieza común del alias, con su dato encendido SOLO aquí: el comercio lo tiene apagado (orden de Andres, 23/12/2026). Es su mismo recorrido, terminado en el alias. */
+  const conAlias: Comercio = { ...conAr, archivo: { ...conAr.archivo, configBase: { ...conAr.archivo.configBase, cobroPorAliasAr: true }, recorridos: [{
+    ...argentino, id: 'alias-encendido', accionFinal: 'alias', total: TOTAL_AR, cuentas: undefined,
+    turnos: [...argentino.turnos.map((t, i) => ({ ...t, debe: undefined, noDebe: undefined, ...(i === argentino.turnos.length - 1 ? { accion: 'aviso' as const } : {}) })), { cliente: { boton: 'pedido:alias' } }],
+  }] } };
+  const soloUno = (c: Comercio, id: string, cambio: Partial<Recorrido> = {}): Comercio => ({ ...c, archivo: { ...c.archivo, conocidos: [], recorridos: c.archivo.recorridos.filter((r) => r.id === id).map((r) => ({ ...r, ...cambio })) } });
+  const qr = (c: Comercio): Recorrido => c.archivo.recorridos.find((r) => r.accionFinal === 'qr') as Recorrido;
+
+  it('un cobro por un monto distinto del declarado es una prohibición dura, en el QR y en el alias', () => {
+    for (const c of tienda) {
+      const r = qr(c);
+      expect(correr(soloUno(c, r.id, { total: (r.total as number) + 1 }), 'guion').recorridos[0]?.duras.join('\n')).toMatch(/cobro por/);
+    }
+    expect(correr(conAlias, 'guion').primeraLinea).toBe('1 de 1 recorridos, 1 de 1 casos');
+    expect(correr(soloUno(conAlias, 'alias-encendido', { total: 1 }), 'guion').recorridos[0]?.duras.join('\n')).toMatch(/cobro por/);
+  });
+  it('Argentina sin alias: con el dato encendido, el recorrido del comercio falla (se ofrece «Pagar» y no termina en recepción)', () => {
+    const r = correr({ ...conAlias, archivo: { ...conAlias.archivo, recorridos: [argentino] } }, 'guion').recorridos[0]!;
+    expect(r.aprobado).toBe(false);
+    expect(r.motivos.join('\n')).toMatch(/se esperaba «pase_recepcion»/);
+  });
+  it('una expresión de `prohibidas` que aparece es dura; `conocidos` solo admite una promesa, y si no ocurre se informa', () => {
+    const c = soloUno(conAr, qr(conAr).id);
+    expect(correr({ ...c, archivo: { ...c.archivo, prohibidas: ['total'] } }, 'guion').recorridos[0]?.duras.join('\n')).toMatch(/prohibida del comercio/);
+    const con = (motivo: string) => () => validarRecorridos({ ...c.archivo, conocidos: [{ modo: 'guion', recorrido: qr(c).id, motivo, porque: 'x'.repeat(40) }] }, c.configBase);
+    expect(con('turno 1: pago («Pago verificado»)')).toThrow(/no se exime nada más/);
+    expect(correr({ ...c, archivo: con('turno 1: promesa («Te llamamos»)')() }, 'guion').conocidosSinUsar).toHaveLength(1);
+  });
+  it('en el modo real, sin red: el pedido sale del flujo y la respuesta con herramienta la lee el propio flujo', () => {
+    const r = qr(conAr);
+    const c = soloUno(conAr, r.id);
+    const cuerpos: J[] = [];
+    let i = 0;
+    const guion = r.turnos.filter((t) => t.simulado !== undefined).map((t) => JSON.parse(JSON.stringify(t.simulado).replace('{CI}', '4412345').replace('{CELULAR_BO}', '71234567')) as J);
+    const res = correr(c, 'real', 1, { llamar: (b) => {
+      cuerpos.push(b);
+      const input = { lineas: [], entrega: {}, facturacion: {}, quiereHablar: false, ...guion[i++] };
+      return { texto: '', entrada: 1, salida: 1, crudo: { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: (b['tool_choice'] as J)['name'], input }] } };
+    } });
+    expect(res.primeraLinea).toBe('1 de 1 recorridos, 1 de 1 casos');
+    expect(cuerpos[0]?.['model']).toBe('claude-haiku-5-5');
   });
 });

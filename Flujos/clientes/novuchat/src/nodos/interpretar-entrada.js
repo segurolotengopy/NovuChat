@@ -132,6 +132,8 @@ if (Array.isArray(campanasAd)) {
 }
 const campana = laCampana ? { id: planoAd(laCampana.id, 60), texto: planoAd(laCampana.texto, 300), por: campanaPor } : null;
 const esAudio = tipo === 'audio' && mediaId !== '';
+const sesionOk = !!cfg.sesion && cfg.sesion.ok === true; // (la ficha del anuncio: una petición por anuncio y conversación, pieza común `faIdAPedir`; sin estado legible no se pide)
+const pedirFicha = faIdAPedir(ref, sesionOk, sesionOk ? (chFichaVigente(cfg.sesion.estado, Number(carga.ahoraMs) || Date.now()).fichaAnuncio || {}).id : '');
 const esVisual = (tipo === 'image' || tipo === 'document') && mediaId !== '';
 
 return [{ json: {
@@ -146,6 +148,7 @@ return [{ json: {
   pie: pie,
   evento: evento,
   anuncio: anuncio,
+  pedirFicha: pedirFicha,
   campana: campana,
   adId: idDelAnuncio,
   campanaId: campana ? campana.id : '',
