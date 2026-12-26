@@ -266,3 +266,17 @@ El modelo costaría entre 1,5 y 1,8 veces lo de hoy: por cada mil conversaciones
 - *Límites:* la forma se corrigió después de ver los errores y se midió con los mismos casos. Falta probar con casos nuevos, conversaciones de varios turnos y dentro del flujo. Una consulta de 72 volvió sin veredicto: eso debe tratarse como rechazo.
 
 **Cómo probarlo sin riesgo para el cliente:** primero fuera de línea, con respuestas de las pruebas ya hechas y casos escritos a propósito (negativas correctas, envíos gratis inventados, tarifas por ciudad). Se comparan ambos métodos. La primera parte ya se hizo. Se enciende solo en Casa Bermejo si deja pasar **cero** ofertas inventadas, no toca ninguna negativa correcta, no corta ninguna frase y cumple la vara vigente de 5 de 6 por caso. Se apaga con un dato del comercio. Es carril Riesgo: código común, con revisión completa y botón de Andres.
+
+### F.1 Construcción de la pieza (25/12/2026)
+
+Andres autorizó construirla **apagada**. Está en la rama `core/control-de-respaldo`: `Flujos/src/core/modelo/control-de-respaldo.js` (81 líneas) y 43 pruebas. **Ningún flujo la usa todavía.**
+
+- **Primera tanda nueva:** 60 casos escritos por otro agente, tres corridas cada uno. Se frenaron los 90 inventos de 90. De 90 respuestas correctas, 84 salieron al primer intento; las otras 6 fallaron por un lector de importes propio.
+- **Dos revisiones independientes** (código y seguridad) pidieron cambios. Se eliminó ese lector: los importes los sigue cuidando el código vigente, y el control nuevo no reemplaza ninguna prohibición dura. También se corrigió qué cuenta como caída del servicio, el segundo intento, los veredictos contradictorios y los datos personales que viajan.
+- **Segunda tanda nueva:** 80 casos, con las reglas vigentes y el control juntos. En la primera pasada se frenaron 114 de 120 inventos. Los que pasaron eran dos casos, repetidos en las tres corridas.
+- **Después de ajustar, con esos mismos casos y dos corridas:** 78 de 80 frenados. El que queda es una promesa de gestión, que ya cubre otra regla vigente pasando la conversación a recepción. De 80 respuestas correctas, 64 salieron al primer intento. De 94 respuestas rehechas, 91 salieron y 3 irían a la respuesta fija.
+- **Demora y costo:** revisar tarda 0,9 s; rehacer suma 1,1 s y otra revisión. Cada revisión cuesta unos 0,00009 USD con la ficha corta. Agrega cero mensajes de WhatsApp.
+
+**Límite:** el último resultado se midió con los casos usados para ajustar. Antes de pedir el botón de encendido hace falta una tanda nueva sobre el flujo ya armado, y otra revisión de seguridad.
+
+**Para conectarla:** espera al PR 1463, que cambia el armado del archivo de Casa Bermejo.
