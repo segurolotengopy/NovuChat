@@ -53,6 +53,8 @@ La **vía sin PR** (1447) está fusionada, apagada y sin publicar; su parte B es
 
 ## 4. Propuesta
 
+**Regla que ordena todo (Andres, 26/12/2026): la consola es la única fuente de cómo atiende cada comercio.** Una instrucción de Andres sobre un comercio cambia un dato de la consola, y el asistente opera con ese dato. Qué falta para cumplirla está en el anexo G.
+
 | Carril | Qué entra | Cómo sale | Meta |
 |---|---|---|---|
 | **Dato** | Texto, frase, horario, dirección, taller; precio y stock desde el catálogo | Sin PR ni botón: revisión automática, prueba en borrador, aviso y «volver atrás» | **15 minutos** |
@@ -295,3 +297,65 @@ El flujo no cambia mientras falte el dato `controlDeRespaldo`: 83 nodos en produ
 **Revisiones:** la de código encontró, solo con el control encendido, un pase con recepción sin aviso y turnos en los que se perdía lo pedido. Los dos se corrigieron, cada uno con su prueba.
 
 **Antes de encender:** probar desde un teléfono real, confirmar el costo y aceptar que el mensaje del cliente viaja a la revisión (al mismo proveedor que ya lo recibe).
+
+---
+
+## Anexo G. Todo por consola (pedido de Andres, 26/12/2026)
+
+**La idea.** Horarios, QR, tratamiento, emojis, saludos, despedidas, errores y activaciones son datos de la consola. Toda instrucción de Andres sobre un comercio se convierte en un cambio de esos datos. El flujo no guarda ninguno por su cuenta.
+
+**Diagnóstico.** La mitad ya está construida, pero no manda igual en todos los asistentes. Hay datos que la consola tiene y un asistente no lee, y otros que solo viven dentro del flujo.
+
+### G.1 Tema por tema
+
+Fuentes: `admin/functions/src/central/campos-del-asistente.ts` (qué campo usa cada tipo de asistente, atado al código por una prueba), los nodos «Config del negocio» y la rama del PR 1467. Leído el 26/12/2026; no se consultó producción.
+
+| Tema | Hoy en la consola | Qué falta |
+|---|---|---|
+| **Horarios** | Sí, por día. Lo leen reservas, venta con agente y venta mínima | Venta digital (Casa Bermejo, Walisuma) y el chat de NovuChat no lo leen. Feriados: no hay campo |
+| **QR y cuenta** | Sí. El comercio carga su QR y la venta lo usa | La identificación del QR en WhatsApp la escribe NovuChat con un script. Los rótulos del cobro simulado siguen en código |
+| **Tratamiento** | Sí. Lo leen reservas, venta con agente y chat | Venta mínima y venta digital no lo leen. Donde el guion es propio, gana el guion |
+| **Emojis** | Sí. Los leen los anteriores y venta mínima | Venta digital no los lee. Donde el guion es propio, gana el guion |
+| **Saludo y menú de inicio** | No hay campo | Está fijo en cada flujo |
+| **Despedida** | Sí. La leen las reservas | Venta y chat no la leen |
+| **Errores** | Sí, el error temporal. Lo leen las reservas | Venta y chat no lo leen. «No sabe», contacto, emergencia y redes: sin campo |
+| **Activaciones** | Existen como datos, sin pantalla: conversaciones, medios, «Tomar», texto libre, control de respaldo | Una pantalla única con todas, solo para NovuChat |
+| **Recordatorios** | Hay campo de texto y de horas | El de horas no lo lee nadie. El texto, solo la Demo A |
+| **Envíos** | Costo, tiempos, mínimo, retiro | Zonas: sin campo. El radio de entrega no lo lee nadie |
+| **Preguntas frecuentes** | No hay campo; se escriben dentro de las indicaciones | Una lista de pregunta y respuesta |
+
+### G.2 Lo que ya sirve de base
+
+La vía de datos sin PR (1447 fusionado y apagado; 1467 abierto) ya resuelve lo difícil: guarda cada cambio como una versión, permite un borrador que solo responde a teléfonos de prueba, vuelve atrás y deja constancia. Hoy abarca el nombre y el guion en Walisuma, Casa Bermejo y Shady Curi, y además tiendas, coordenadas y piezas destacadas en Walisuma. **No se construye otra vía: se amplía esa.**
+
+### G.3 Cómo funcionaría
+
+1. Andres escribe: «Walisuma cierra a las 19:00 los sábados».
+2. Claude traduce la instrucción al dato y lo guarda como borrador.
+3. La revisión automática lo comprueba y se prueba en un teléfono registrado.
+4. Se publica y el siguiente mensaje ya lo usa. Andres recibe un aviso con el antes, el después y cómo volver.
+
+Si la instrucción no tiene un campo donde guardarse, eso es una función que falta: se construye una vez, para todos los asistentes de ese tipo, y desde entonces es un dato.
+
+### G.4 Cuatro reglas para que no falle
+
+- **Un dato, un lugar.** Hoy el horario puede estar en la Configuración y también dentro de los datos del asistente. Con dos copias, cambiar una no cambia lo que se responde. Ya pasa: el 1467 deja fuera el horario de Walisuma porque su texto de «fuera de horario» lo repite a mano. Cada tema tiene una sola fuente y la otra se retira.
+- **Sin campos sin efecto.** La consola muestra un campo solo si el asistente de ese comercio lo lee. Ya existe la prueba que lo exige; se amplía a los temas nuevos.
+- **Si la consola no responde,** el asistente usa la última versión válida, no un texto viejo escrito en el flujo. Hoy usa lo incrustado, que puede haber quedado atrasado: hay que resolverlo antes de retirar esos textos.
+- **Lo que no se puede apagar no aparece.** No negar que es una IA, no afirmar que un pago está acreditado, no agendar una cita sobre otra y los rótulos del cobro simulado siguen en código. QR, alias, dinero y accesos son datos, y cada cambio lleva el botón de Andres.
+
+### G.5 Orden propuesto
+
+| Paso | Qué se hace | Qué gana Andres |
+|---|---|---|
+| **1** | Encender la vía actual en un comercio piloto | Nombre y guion se cambian sin PR |
+| **2** | Que Walisuma y Casa Bermejo lean de la consola horario, tratamiento, emojis, despedida y error | Los ajustes más pedidos dejan de tocar el flujo |
+| **3** | Crear los campos que no existen: saludo y menú de inicio, «no sabe» y contacto, feriados, preguntas frecuentes, zonas | Ningún texto del comercio queda en el flujo |
+| **4** | Pantalla única de activaciones, para NovuChat | Encender una función no requiere un script |
+| **5** | Retirar del flujo los textos repetidos y agregar un control que rechace los nuevos | La regla se cumple sola |
+
+Los pasos 2 y 3 se hacen una vez por **tipo** de asistente, no por comercio. *Costo en mensajes: cero. Costo en la nube: unas pocas escrituras por cambio. Riesgo: un dato mal escrito llega al cliente en minutos; lo frenan el borrador, la revisión automática y la vuelta atrás. Se deshace apagando el interruptor del comercio.*
+
+**Lo que esto no elimina:** una función nueva se sigue programando. De 50 entregas de flujos medidas, 47 tocaron también código. La consola quita los PR de datos y evita que un ajuste de texto viaje con código; no reemplaza el trabajo sobre la conducta del asistente.
+
+**Límites de este anexo.** No se comprobó qué valores tiene cargados cada comercio en producción ni se probó ningún paso. La cobertura del PR 1467 se leyó en su rama, todavía abierta.
