@@ -30,11 +30,12 @@
  * SOLO LO QUE EL FLUJO APLICA. La lista sale del propio flujo exportado (la constante de «Config del negocio» que existe en
  * «Config base», menos `clavesSinDatosEnVivo`) y queda en `datosAsistente.clavesDelFlujo`. `sembrar` omite lo demás;
  * `borrador`, `promover` y el `volver` que no es de emergencia frenan clave por clave, también si el valor no tiene la forma
- * que el flujo lee. Un «Config base» de otro comercio se rechaza; sin `tenantId` solo se avisa. LÍMITE: la lista guardada
+ * que el flujo lee: cada valor pasa por `datosEnVivo` contra «Config base» (la de `--flujo` o, sin él, los textos
+ * sembrados). Un «Config base» de otro comercio se rechaza; sin `tenantId` solo se avisa. LÍMITE: la lista guardada
  * envejece si se publica otro flujo: en ese caso repita con `--flujo`.
  *
  * AVISOS que no frenan, en texto nuevo del guion: un monto con moneda, un porcentaje de descuento o un destino de pago.
- * ADEMÁS se juzga el texto sin `*`, `_` ni `·` y sin homóglifos cirílicos ni griegos; una línea que sin marcas queda vacía
+ * ADEMÁS se juzga el texto sin `*`, `_`, `~`, comilla invertida, `·` ni `•` y sin homóglifos cirílicos ni griegos; una línea que sin marcas queda vacía
  * no separa a sus vecinas. `encender` frena también lo que el validador rechaza sin las marcas y lo que la revisión lee
  * como negar que es una IA. EXCEPCIÓN solo para esa etiqueta: si el texto de la clave es idéntico al de la siembra (la
  * versión con `accion: 'sembrar'`), sale como AVISO, porque encender no cambia lo que el cliente ya recibe. Vale para la
@@ -85,7 +86,6 @@
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
-import { clavesEnVivoDelCodigo } from '../../../Flujos/src/core/datos/datos-del-tenant.mjs';
 import { ID_TENANT, comprobarProyecto, comprobarRespaldo, guardarRespaldo } from './aplicar-consola-conversaciones.mjs';
 
 const INTERRUPTOR = ['encender', 'apagar', 'telefonos'];
@@ -96,14 +96,17 @@ export const ACCION_AUDITORIA = 'datos_asistente_cambiados';
 export const AVISO_INVALIDO = 'el teléfono de prueba recibiría lo INCRUSTADO en el flujo sin saberlo';
 
 export const USO = 'node scripts/plataforma/datos-asistente.mjs --proyecto <id> --tenant <id> --accion '
-  + `${ACCIONES.join('|')} [--flujo <json>] [--datos <json>] [--telefonos <json>] [--version <n>] [--respaldo <ruta>] [--aplicar] [--confirmo-produccion <tenant>]`;
+  + `${ACCIONES.join('|')} [--flujo <json>] [--datos <json>] [--telefonos <json>] [--version <n>] [--respaldo <ruta>] [--aprobado-por <quién>] [--pruebas <referencia>] [--aplicar] [--confirmo-produccion <tenant>]`;
 
 const FECHA_Y_HORA = /(?<!\d)(?:(?:19|20)\d\d[-/.](?:0[1-9]|1[0-2])[-/.](?:0[1-9]|[12]\d|3[01])|(?:0?[1-9]|[12]\d|3[01])[-/.](?:0?[1-9]|1[0-2])[-/.](?:19|20)\d\d)(?:[ T](?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)?(?!\d)/g;
 /** Un sha: hexadecimal de 7 o más con alguna letra. */
 const SHA = /(?<![\p{L}\p{N}])(?=\d*[a-f])[0-9a-f]{7,64}(?![\p{L}\p{N}])/giu;
-/** 8 cifras seguidas o más, ignorando espacios, guiones, puntos, barras, paréntesis y `_`, fuera de una fecha con hora y de un sha. */
-const traeTelefono = (texto) => /\d(?:[ ./()_-]*\d){7,}/.test(texto.normalize('NFKC').replace(/\p{Cf}/gu, '')
-  .replace(FECHA_Y_HORA, ',').replace(SHA, ','));
+/** Solo en `--pruebas`: un resultado de batería (`60/60`) y un número de PR (`#1466`) no son parte de un teléfono. */
+const FRACCION_O_PR = /(?<![\d/])\d{1,3}\/\d{1,3}(?![\d/])|#\d{1,6}(?!\d)/g;
+/** 8 cifras o más, con hasta 3 signos o espacios entre cada dos, fuera de una fecha con hora y de un sha. */
+const traeTelefono = (texto) => /\d(?:[^\p{L}\d]{0,3}\d){7,}/u.test(texto.normalize('NFKC').replace(/\p{Cf}/gu, '')
+  // Lo quitado deja una letra: así las cifras de los dos lados no se suman.
+  .replace(FECHA_Y_HORA, ' x ').replace(SHA, ' x '));
 
 export function analizarArgumentos(argv, env = process.env) {
   const valores = {};
@@ -118,7 +121,8 @@ export function analizarArgumentos(argv, env = process.env) {
     valores[nombre] = argv[++i];
   }
   for (const nombre of ['aprobado-por', 'pruebas']) {
-    if (traeTelefono(valores[nombre] ?? '')) return { ok: false, motivo: `--${nombre} trae un número con forma de teléfono: queda en la auditoría, quítelo` };
+    const texto = valores[nombre] ?? '';
+    if (traeTelefono(nombre === 'pruebas' ? texto.replace(FRACCION_O_PR, ' x ') : texto)) return { ok: false, motivo: `--${nombre} trae un número con forma de teléfono: queda en la auditoría, quítelo` };
   }
   const proyecto = comprobarProyecto(valores.proyecto, env);
   if (!proyecto.ok) return { ok: false, motivo: proyecto.motivo };
@@ -143,13 +147,22 @@ export function analizarArgumentos(argv, env = process.env) {
   return { ok: true, cfg: { ...valores, aplicar, entorno: proyecto.entorno } };
 }
 
-// La segunda barrera del flujo (reservadas, frases y formas), leída de su fuente: no se copia acá.
-const { DV_RESERVADAS, DV_DE_FRASES, DV_FORMAS } = runInNewContext(`${readFileSync(
-  new URL('../../../Flujos/src/core/datos/datos-en-vivo.js', import.meta.url), 'utf8')}\n;({ DV_RESERVADAS, DV_DE_FRASES, DV_FORMAS });`);
+/** Lo que se lee de `Flujos/`; vacío hasta `cargarDelFlujo`. */
+let delFlujo;
+/**
+ * Lee la segunda barrera del flujo (reservadas, frases y formas, de su fuente: no se copia acá) y el lector de la lista en
+ * vivo. Solo la llaman las acciones que los usan: `apagar`, el corte de emergencia, no depende de `Flujos/`.
+ */
+export async function cargarDelFlujo() {
+  if (delFlujo) return;
+  const { clavesEnVivoDelCodigo } = await import('../../../Flujos/src/core/datos/datos-del-tenant.mjs');
+  const fuente = readFileSync(new URL('../../../Flujos/src/core/datos/datos-en-vivo.js', import.meta.url), 'utf8');
+  delFlujo = { clavesEnVivoDelCodigo, ...runInNewContext(`${fuente}\n;({ DV_RESERVADAS, DV_DE_FRASES, DV_FORMAS, datosEnVivo });`) };
+}
 
 /**
  * Las claves que ESE flujo exportado aplica en vivo: la lista de «Config del negocio» que existe en «Config base», sin
- * `clavesSinDatosEnVivo`. Lanza si no se puede determinar o si el flujo es de otro comercio.
+ * `clavesSinDatosEnVivo`. Lanza si no se puede determinar o si el flujo es de otro comercio. Antes, `cargarDelFlujo`.
  */
 export function listaDelFlujo(flujo, tenant) {
   const nodos = flujo?.nodes ?? [];
@@ -162,6 +175,7 @@ export function listaDelFlujo(flujo, tenant) {
   }
   const codigo = String(nodos.find((n) => n?.name === 'Config del negocio')?.parameters?.jsCode ?? '');
   if (!codigo.includes('function datosEnVivo(')) throw new Error('«Config del negocio» no trae la vía en vivo: no se puede saber qué claves aplica');
+  const { clavesEnVivoDelCodigo, DV_RESERVADAS, DV_DE_FRASES } = delFlujo;
   const { claves, digital } = clavesEnVivoDelCodigo(codigo);
   if (digital && !propio) throw new Error('«Config base» no trae tenantId: este flujo no aplica nada en vivo');
   const excluidas = String(base.get('clavesSinDatosEnVivo') ?? '').split(',');
@@ -172,9 +186,31 @@ export function listaDelFlujo(flujo, tenant) {
 }
 
 /** ¿El flujo leería ese valor? Solo las claves con forma exacta (`DV_FORMAS`). */
-const conForma = (clave, v) => !Object.hasOwn(DV_FORMAS, clave) || (clave === 'piezasDestacadas'
-  ? Array.isArray(v) && v.length > 0 && DV_FORMAS[clave](v)
-  : typeof v === 'string' && DV_FORMAS[clave](v));
+const conForma = (clave, v) => !Object.hasOwn(delFlujo.DV_FORMAS, clave) || (clave === 'piezasDestacadas'
+  ? Array.isArray(v) && v.length > 0 && delFlujo.DV_FORMAS[clave](v)
+  : typeof v === 'string' && delFlujo.DV_FORMAS[clave](v));
+
+/** ¿`datosEnVivo` aplicaría ese valor sobre «Config base»? Si no cambia nada, solo vale que ya fuera el incrustado. */
+function entra(base, clave, v) {
+  const salida = delFlujo.datosEnVivo(base, { datosDelAsistente: { claves: { [clave]: v } } }, [clave]);
+  if (salida[clave] !== base[clave]) return true;
+  let fijo = base[clave];
+  if (typeof fijo === 'string' && typeof v === 'object') { try { fijo = JSON.parse(fijo); } catch { return false; } }
+  const vivo = clave.endsWith('Coordenadas') && typeof v === 'string' ? v.replace(/,\s+/, ',') : v;
+  return JSON.stringify(vivo) === JSON.stringify(fijo);
+}
+
+/** «Config base»: la del flujo indicado o, sin él, los textos sembrados (lo que la siembra omitió era vacío). */
+function baseDe(flujo, referencia, admitidas) {
+  if (flujo) {
+    const asignaciones = flujo.nodes.find((n) => n?.name === 'Config base').parameters.assignments.assignments;
+    return Object.fromEntries(asignaciones.map((a) => [a.name, a.value]));
+  }
+  return Object.fromEntries(admitidas.map((k) => {
+    const v = referencia[k];
+    return [k, v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : v];
+  }));
+}
 
 /** Los valores RESUELTOS de las claves que el flujo aplica en vivo. Un marcador o una expresión frenan la siembra. */
 export function clavesDesdeFlujo(flujo, validador, tenant) {
@@ -306,12 +342,12 @@ const HOMOGLIFOS = new Map(['аa', 'еe', 'оo', 'рp', 'сc', 'уy', 'хx', 'і
   'αa', 'οo', 'νv', 'ιi', 'ρp', 'κk', 'υu',
   'ΑA', 'ΒB', 'ΕE', 'ΖZ', 'ΗH', 'ΙI', 'ΚK', 'ΜM', 'ΝN', 'ΟO', 'ΡP', 'ΤT', 'ΥY', 'ΧX'].map((par) => [par[0], par[1]]));
 /** Lo que se juzga: sin las marcas de formato de WhatsApp ni el punto medio, y sin homóglifos. */
-const plano = (texto) => Array.from(texto.normalize('NFKC').replace(/\p{Cf}|[*_·]/gu, ''), (c) => HOMOGLIFOS.get(c) ?? c).join('');
+const plano = (texto) => Array.from(texto.normalize('NFKC').replace(/\p{Cf}|[*_·~`•]/gu, ''), (c) => HOMOGLIFOS.get(c) ?? c).join('');
 
 const NUMERO = String.raw`\d(?:[\d.,]*\d)?`;
 const MONEDA = String.raw`(?:bs|bob|bolivianos?|usd|us\$|u\$s|d[oó]lares|ars|pesos|eur|euros?|\$|€)`;
 const DESTINO = String.raw`(?<![\p{L}\p{N}])(?=[\p{N}_-]*\p{L})[\p{L}\p{N}_-]{2,}(?:\.[\p{L}\p{N}_-]{2,})+`;
-const PAGAR = String.raw`(?<!\p{L})(?:transf[ie]|dep[oó]sit|pag(?:a|á|ue))\p{L}*`;
+const PAGAR = String.raw`(?<!\p{L})(?:transf[ie]|dep[oó]s[ií]t|env[ií]|pag(?:a|á|ue))\p{L}*`;
 const cerca = (a, b) => new RegExp(`(?:${a})[^\\n]{0,60}?(?:${b})|(?:${b})[^\\n]{0,60}?(?:${a})`, 'iu');
 /** Lo que en el guion merece una mirada humana. AVISA y nunca frena. */
 const DE_DINERO = [
@@ -477,7 +513,7 @@ const NIEGA = 'negar que es una IA';
 const avisarDinero = (antes, despues, log) => {
   for (const a of avisosDeDinero(antes, despues)) log(`  AVISO, mire ${a.que} (${a.clave}): «${visible(a.texto)}»`);
 };
-const SECO = '\nSeco: no se escribió nada. Para escribir: --aplicar --respaldo <ruta>.';
+const SECO = '\nSeco: no se escribió nada. Para escribir: --aplicar --respaldo <ruta> --aprobado-por <quién>.';
 
 /** Encender, apagar y la lista de teléfonos de prueba: lo único que escribe `activo` y `telefonosDePrueba`. */
 async function cambiarInterruptor(cfg, contexto, estado) {
@@ -537,7 +573,7 @@ async function cambiarInterruptor(cfg, contexto, estado) {
   return 0;
 }
 
-export async function ejecutar(cfg, { db, FieldValue, validador, revision, leerTelefonos, log = console.log }) {
+export async function ejecutar(cfg, { db, FieldValue, validador, revision, leerTelefonos, log = console.log, cargar = cargarDelFlujo }) {
   const ficha = db.doc(`tenants/${cfg.tenant}`);
   const snap = await ficha.get();
   if (!snap.exists) { log(`✗ No existe el comercio «${cfg.tenant}».`); return 2; }
@@ -581,6 +617,7 @@ export async function ejecutar(cfg, { db, FieldValue, validador, revision, leerT
   let admitidas = interruptor.clavesDelFlujo;
   let flujo;
   if (cfg.flujo) {
+    await cargar();
     try {
       flujo = JSON.parse(readFileSync(cfg.flujo, 'utf8'));
       const r = listaDelFlujo(flujo, cfg.tenant);
@@ -623,14 +660,17 @@ export async function ejecutar(cfg, { db, FieldValue, validador, revision, leerT
   // Volver a lo que ya estuvo vigente es la salida de emergencia: avisa y no frena.
   const emergencia = cfg.accion === 'volver' && (await yaVigentes(ficha)).has(destino.n);
   if (!emergencia) {
+    await cargar();
     if (!Array.isArray(admitidas)) {
       log('✗ No se sabe qué claves aplica el flujo de este comercio: repita con --flujo <json del flujo vivo>.');
       return 2;
     }
     log(`  El flujo aplica en vivo: ${admitidas.join(', ')}.`);
+    const sembrada = [...versiones.values()].find((v) => v.accion === 'sembrar')?.claves;
+    const base = baseDe(flujo, sembrada ?? antes, admitidas);
     const fallas = Object.entries(claves).flatMap(([k, v]) => {
       if (!admitidas.includes(k)) return [`«${k}»: este comercio no la aplica en vivo (quítela con null)`];
-      return conForma(k, v) ? [] : [`«${k}»: no tiene la forma que el flujo lee`];
+      return conForma(k, v) && entra(base, k, v) ? [] : [`«${k}»: no tiene la forma que el flujo lee y lo descartaría`];
     });
     if (fallas.length) {
       for (const f of fallas) log(`✗ ${f}.`);

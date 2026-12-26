@@ -10,7 +10,7 @@ import * as validador from '../../functions/src/central/asistente/datosAsistente
 import { verificarPatrones } from '../../functions/src/central/asistente/comportamiento.js';
 import { leerTelefonosDePrueba } from '../../functions/src/core/conversacion/salidaCampana.js';
 // @ts-expect-error script sin tipos
-import { MARCAS_DEL_MOTOR, analizarArgumentos, clavesDesdeFlujo, ejecutar, listaDelFlujo, revisarTextos, revisarVentanas } from '../../scripts/plataforma/datos-asistente.mjs';
+import { MARCAS_DEL_MOTOR, analizarArgumentos, clavesDesdeFlujo, ejecutar, listaDelFlujo, revisarTextos, revisarVentanas, cargarDelFlujo } from '../../scripts/plataforma/datos-asistente.mjs';
 
 process.env['FIRESTORE_EMULATOR_HOST'] = `127.0.0.1:${process.env['FIRESTORE_EMULATOR_PORT'] ?? '8231'}`;
 // @ts-expect-error módulo .mjs sin tipos
@@ -47,7 +47,7 @@ const datos = (o: unknown) => { const r = join(dir, `d${n++}.json`); writeFileSy
 const ficha = async () => sinLista((await db.doc(`tenants/${T}`).get()).get('datosAsistente') as Record<string, unknown> | undefined);
 const versiones = async () => (await db.collection(`tenants/${T}/versionesAsistente`).get()).docs.map((d) => d.id).sort();
 
-beforeAll(async () => { await db.recursiveDelete(db.doc(`tenants/${T}`)); await db.doc(`tenants/${T}`).set({ nombre: 'x', estado: 'activo' }); });
+beforeAll(async () => { await cargarDelFlujo(); await db.recursiveDelete(db.doc(`tenants/${T}`)); await db.doc(`tenants/${T}`).set({ nombre: 'x', estado: 'activo' }); });
 afterAll(async () => { rmSync(dir, { recursive: true, force: true }); await db.recursiveDelete(db.doc(`tenants/${T}`)); });
 
 /** Un flujo mínimo de venta digital: «Config base» y la lista en vivo de «Config del negocio». */
@@ -452,6 +452,19 @@ describe('datos-asistente.mjs: lo que la siembra solo avisó no se publica sin p
     expect(salida.join('\n')).toContain('sin validar');
     expect((await interruptor())?.['activo']).toBe(false);
     expect((await auditorias()).find((x) => x['operacion'] === 'apagar')).toMatchObject({ aprobadoPor: 'quien-corta' });
+  });
+
+  it('apagar no depende de `Flujos/`: funciona aunque esa lectura falle', async () => {
+    const cargar = async () => { throw new Error('sin Flujos'); };
+    const contexto = { db, FieldValue, validador, revision: (t: string) => verificarPatrones(t), log: (l: string) => salida.push(l), cargar };
+    const cfg = { tenant: S, entorno: 'emulador', aplicar: true, 'aprobado-por': 'quien-corta' };
+    await doc().update({ 'datosAsistente.activo': true });
+    expect(await ejecutar({ ...cfg, accion: 'apagar', respaldo: join(dir, 'sin-flujos', 'r.json') }, contexto)).toBe(0);
+    expect((await interruptor())?.['activo']).toBe(false);
+    await expect(ejecutar({ ...cfg, accion: 'borrador', datos: datos({ nombreNegocio: 'Otra' }) }, contexto)).rejects.toThrow('sin Flujos');
+    const fuente = readFileSync(join(import.meta.dirname, '../../scripts/plataforma/datos-asistente.mjs'), 'utf8');
+    expect(fuente).not.toMatch(/^import .*Flujos\//m);
+    expect(fuente).not.toMatch(/^const .*datos-en-vivo/m);
   });
 
   it('una lista guardada con mal formato se dice inválida, no «hoy 0»', async () => {
@@ -913,6 +926,16 @@ describe('datos-asistente.mjs: solo lo que el flujo aplica en vivo', () => {
     expect(texto()).toContain('«horarioTiendas»: no tiene la forma que el flujo lee');
   });
 
+  it.each([
+    ['promptVoz', 'Un guion como texto suelto.'], ['tiendaLaPazCoordenadas', ''], ['tiendaLaPaz', ['Calle Uno']],
+  ])('NEGADO: un valor que el flujo descartaría callado no se guarda: %s', async (clave, valor) => {
+    expect(JSON.stringify(exportado('walisuma/walisuma.json'))).toContain(clave);
+    for (const extra of [{}, { flujo }]) {
+      expect(await enW('borrador', { datos: datos({ [clave]: valor }), aplicar: true, ...extra })).toBe(2);
+      expect(texto()).toContain(`«${clave}»: no tiene la forma que el flujo lee y lo descartaría`);
+    }
+  });
+
   it('NEGADO: el flujo de otro comercio se rechaza; sin tenantId solo se avisa', async () => {
     const ajeno = exportado('casa-bermejo/casa-bermejo.json');
     expect(() => clavesDesdeFlujo(ajeno, validador, W)).toThrow(/es del comercio «casa-bermejo»/);
@@ -939,11 +962,14 @@ describe('datos-asistente.mjs: aprobación y teléfonos en la auditoría', () =>
   });
 
   it('NEGADO: cifras separadas por puntos, barras, paréntesis o guion bajo', () => {
-    for (const sep of ['.', '/', '_', ') (']) {
+    for (const sep of ['.', '/', '_', ') (', ', ', ' – ', '*', ':']) {
       const valor = `Ana ${['7000', '0000'].join(sep)}`;
       expect(analizar('ver', '--aprobado-por', valor).ok, valor).toBe(false);
     }
-    for (const valor of ['26.12.2026 14:30', 'v0.46.0', 'batería (2 rondas)']) expect(analizar('ver', '--pruebas', valor).ok, valor).toBe(true);
+    for (const valor of ['26.12.2026 14:30', 'v0.46.0', 'batería (2 rondas)', '60/60, 203/203', 'PR #1466 y #1467, 60/60']) {
+      expect(analizar('ver', '--pruebas', valor).ok, valor).toBe(true);
+    }
+    expect(analizar('ver', '--pruebas', `${'7000'}/${'0000'}`).ok).toBe(false);
   });
 });
 
@@ -973,7 +999,8 @@ describe('datos-asistente.mjs: encender, avisos de dinero y formato', () => {
 
   it.each([
     ['El envío cuesta Bs 30.', 'un monto con moneda'], ['Son 20 USD.', 'un monto con moneda'], ['Hoy 15% de descuento.', 'un porcentaje de descuento'],
-    ['10 % OFF en mantas.', 'un porcentaje de descuento'], ['Transfiere a algo.mp hoy.', 'un destino de pago'], ['Paga en mi.tienda.alias', 'un destino de pago'],
+    ['10 % OFF en mantas.', 'un porcentaje de descuento'], ['Envíanos a algo.mp', 'un destino de pago'], ['Envía todo a algo.mp', 'un destino de pago'],
+    ['Deposítalo en algo.mp', 'un destino de pago'], ['Transfiere a algo.mp hoy.', 'un destino de pago'], ['Paga en mi.tienda.alias', 'un destino de pago'],
   ])('avisa sin frenar: %s', async (linea, que) => {
     await vigente(DOS);
     expect(await enF('borrador', { datos: datos(enA(linea)) })).toBe(1);
@@ -990,6 +1017,7 @@ describe('datos-asistente.mjs: encender, avisos de dinero y formato', () => {
   it.each([
     [['*No* soy un _bot_.']], [['No s·oy un bot.']], [['No soy un b\u043et.']], [['N\u03bf s\u043ey un bot.']],
     [['No soy un', '{PAIS}', 'bot.']], [['No soy un', '**', 'bot.']],
+    [['No ~soy~ un bot.']], [['No so`y un b•ot.']],
   ])('NEGADO: el formato, los homóglifos y las líneas vacías no esconden la frase %#', async (lineas) => {
     await vigente(DOS);
     expect(await enF('borrador', { datos: datos(enA(...lineas)) })).toBe(2);
