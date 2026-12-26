@@ -8,7 +8,7 @@
 > bitácora del mes. **Nunca contiene secretos**: solo estado, decisiones y
 > próximos pasos. (`Analisis/41` §5.5 y §9.4.)
 
-**Última actualización:** 2026-12-20 (solo la línea de la consola; cierre de la rearquitectura, del 2026-12-08; el resto, del 2026-11-07), armada desde git, `docs/versiones-por-cliente.md`
+**Última actualización:** 2026-12-25 (Casa Bermejo, CEAMI, chat de NovuChat y servidor; cierre de la rearquitectura, del 2026-12-08; el resto, del 2026-11-07), armada desde git, `docs/versiones-por-cliente.md`
 y la bitácora; `./scripts/estado-generado.sh` **no se corrió** (necesita nube, n8n
 y Firestore). Lo que no se pudo verificar dice «sin verificar». El detalle del día
 está en `bitacora/2026-12.md`.
@@ -17,9 +17,12 @@ está en `bitacora/2026-12.md`.
 
 - **Rearquitectura cerrada (08/12/2026):** los cinco puntos del cierre están en `main` (#1258, #1260, #1261, #1264, #1266, #1267). Bellido y el chat de NovuChat se republicaron desde `main` `27a5e025` (seco posterior: coinciden) y respondieron en una prueba real por WhatsApp. Fuera del cierre: B6/B7 (Principal, antes del 10/02/2027), D1 de los `.js`, C1 y C2.
 
-- **Casa Bermejo (10/12/2026):** EN PRODUCCIÓN con el catálogo de NovuTienda producción, vivo = `main` `e337f999` (PR #1277), publicado a las 22:0x. Pedido de prueba confirmado y anulado desde la consola, con el stock verificado por NovuTienda. Falta la prueba de Argentina con un +54 (reclamo del 01/12). Detalle en la bitácora del 10/12.
+- **Casa Bermejo (25/12/2026):** EN PRODUCCIÓN, vivo = `main` `d3124dbf` (PR #1464), 83 nodos. Recorrido de compra
+  probado desde Bolivia. Faltan un teléfono +54, el QR vencido y la entrada desde un anuncio. Silvana todavía no prueba.
 
-- **Chat de NovuChat:** publicado el 08/12/2026 desde `main` `27a5e025` (78 nodos).
+- **Chat de NovuChat (25/12/2026):** vivo = `main` `d3124dbf`, 84 nodos; conoce el anuncio de origen (sin probar con uno real).
+
+- **CEAMI, demostración (25/12/2026):** vivo = `main` `ceb60aa0`, 106 nodos, en la línea del Demo B.
 
 - **Walisuma (13/12/2026): EN PRODUCCIÓN con la nueva arquitectura** (registrado por orden
   de Andres). Vivo = `main` `d44d1212` (relectura «coincide», 76 nodos; el mismo flujo que se
@@ -33,14 +36,11 @@ está en `bitacora/2026-12.md`.
   flujo de salida del alias recargado, 21 nodos). Sin encender: «Retomar» (falta la plantilla). Sin probar: medios entrantes y la nota
   de voz grabada desde el micrófono de la consola. Detalle en la bitácora.
 
-- **Consola y Functions:** `v0.40.0`, en producción desde el 20/12/2026 (tarde): «Quitar» de
+- **Consola y Functions:** `v0.45.0`, en producción desde el 25/12/2026 (12:58). Fusionado sin
+  etiqueta: #1447, #1454, #1459 (apagado) y #1462. Antes, `v0.40.0`, del 20/12/2026 (tarde): «Quitar» de
   Contactos pide confirmación, «Guardar» dice por qué está deshabilitado, textos sin «acá» ni
   recortes, y el servidor rechaza que un administrador se quite a sí mismo (PR #1388; verificado
-  en staging, y en producción la versión desplegada). **Fusionado y en staging, sin publicar
-  (23/12):** PR #1419, #1420 y #1423 de la consola (nadie cambia su propio rol y una cuenta
-  quitada no invita ni quita; la Agenda exige su módulo; confirmación al quitar la foto y tipo de
-  la foto validado en las reglas); salen con la próxima etiqueta de servidor, junto al PR #1422,
-  cuando la Principal publique sus flujos. Antes, `v0.39.1` (20/12) y `v0.39.0` (18/12): en
+  en staging, y en producción la versión desplegada). Antes, `v0.39.1` (20/12) y `v0.39.0` (18/12): en
   Productos, «Agregar» va arriba con un botón que abre los campos y deja subir la foto; primera
   etiqueta con las Functions por tandas (3 tandas, sin error de cuota). `v0.39.1`: el área de un
   producto se guarda con la forma que el comercio ya usa (verificado en Ensayo el 20/12: alta con foto, edición
