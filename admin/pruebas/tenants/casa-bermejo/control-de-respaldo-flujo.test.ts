@@ -7,8 +7,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { armarCasaBermejo, cargarDatos, CONFIG, guardias, OPCIONES_DEL_CONTROL } from '../../../../Flujos/clientes/casa-bermejo/construir.mjs';
 import { hallazgosDelControl, injertarControlDeRespaldo, NODOS_DEL_CONTROL, sinControlDeRespaldo } from '../../../../Flujos/src/core/modelo/control-de-respaldo.mjs';
+import { WEBHOOK_DEL_CARRITO } from '../../../../Flujos/src/modulos/catalogo-web/carrito-del-catalogo.mjs';
 import { leerProyecto } from '../../../../Flujos/src/core/sin-agente/construir.mjs';
-import { ANA, CARPETA, crear, hablar, modelo, mTexto, PRODUCCION, PRUEBA, textos, type Opciones } from './mundo';
+import { ANA, CARPETA, crear, hablar, modelo, mTexto, mToque, PID, PRODUCCION, PRUEBA, textos, type Opciones } from './mundo';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = Record<string, any>;
@@ -135,6 +136,7 @@ describe('encendido: sin nada aprobado, el pase con recepción es un HECHO (avis
   const pasa = (r: ReturnType<typeof hablar>): void => {
     expect(textos(r).join('\n')).not.toMatch(/regal|soporte/i);
     expect(r.avisos.length).toBeGreaterThan(0);
+    expect(r.avisos.map((a) => a.cuerpo).join('\n')).not.toMatch(/inconveniente técnico/);   // el motivo es que no hay respuesta con respaldo, no que el modelo cayó
     expect(JSON.stringify(r.mensajes)).toMatch(/wa\.me/);
   };
   it('con el QR abierto; el pedido queda intacto', () => {
@@ -162,6 +164,59 @@ describe('encendido: sin nada aprobado, el pase con recepción es un HECHO (avis
     expect(textos(r).join('\n')).not.toMatch(/regalamos|te paso con|responde recepci/i);
     expect((m.sd['casabermejo'] as J)[ANA].carrito.length).toBe(1);
     expect(JSON.stringify((m.sd['casabermejo'] as J)[ANA])).toContain('¿Regalan un soporte?');
+  });
+});
+
+describe('encendido: sin nada aprobado, lo que el cliente pidió en el turno se cumple igual', () => {
+  const B: J = { id: 'billetera-cuero', cantidad: 1, detalle: '' };
+  const fichaDe = (m: ReturnType<typeof crear>): J => (m.sd['casabermejo'] as J)[ANA] as J;
+  const carrito = (m: ReturnType<typeof crear>): string => (fichaDe(m)['carrito'] as J[]).map((l) => `${l['cantidad']}x${l['id']}`).join(',');
+  /** El MISMO turno con la respuesta aprobada y con las dos rechazadas: la ficha (pedido, entrega, cierre) tiene que quedar igual. */
+  function comparar(opciones: Opciones, previos: J[], turnoFinal: J, lineas: J[], extra: J = {}) {
+    return [false, true].map((rechaza) => {
+      const est = { rechaza: false, lineas: [B] as J[], extra: {} as J };
+      const r = () => respuesta(est.rechaza ? 'Regalamos un soporte.' : 'Listo.', { lineas: est.lineas, ...est.extra });
+      const v = () => (est.rechaza ? NO_VALE : VALE);
+      const m = crear({ ...opciones, flujo: ENCENDIDO as never, base: CATALOGO_BASE, dobles: { 'Conversar con el modelo (Anthropic)': r, 'Rehacer respuesta (Anthropic)': r, 'Revisar respuesta (Anthropic)': v, 'Revisar segunda respuesta (Anthropic)': v, 'Conversar con el modelo': undefined } as never });
+      for (const p of previos) hablar(m, ANA, p as never);
+      Object.assign(est, { rechaza, lineas, extra });
+      const t = hablar(m, ANA, turnoFinal as never);
+      return { carrito: carrito(m), entrega: JSON.stringify(fichaDe(m)['entrega']), salio: textos(t).join('\n'), avisos: t.avisos.map((a) => a.cuerpo).join('\n'), mensajes: t.mensajes.length };
+    }) as [Res, Res];
+  }
+  type Res = { carrito: string; entrega: string; salio: string; avisos: string; mensajes: number };
+  const quiero = mTexto('quiero una billetera de cuero');
+  const LLAVERO: J = { id: 'llavero-llama', cantidad: 1, detalle: '' };
+  it.each<[string, Opciones, J[], J, J[], J]>([
+    ['agrega otra pieza', LISTO, [quiero], mTexto('agrega un llavero de llama'), [B, LLAVERO], {}],
+    ['sube la cantidad', LISTO, [quiero], mTexto('mejor que sean 3 billeteras'), [{ ...B, cantidad: 3 }], {}],
+    ['quita la pieza', LISTO, [quiero], mTexto('quita la billetera'), [], {}],
+    ['elige el recojo', {}, [quiero], mTexto('lo recojo en tienda'), [B], { entrega: { modo: 'Retiro en tienda', nombre: '', documento: '' } }],
+    ['da sus datos', {}, [quiero, mToque('entrega:retiro', 'Recojo en tienda')], mTexto('Ana Pérez 4412345 59170000001'), [B], { entrega: { modo: '', nombre: 'Ana Pérez', documento: '4412345' } }],
+    ['confirma', LISTO, [quiero], mTexto('confirmo'), [B], {}],
+    ['pega un carrito nuevo con nota', LISTO, [quiero], mTexto('Hola, quiero comprar estos productos:\n2 x Billetera de cuero (cód. billetera-cuero): Bs 450 c/u, subtotal Bs 900\nTotal referencial: Bs 900\nNota: ¿Regalan un soporte?'), [], {}],
+  ])('%s', (_n, opciones, previos, final, lineas, extra) => {
+    const [aprobada, rechazada] = comparar(opciones, previos, final, lineas, extra);
+    expect(rechazada.carrito).toBe(aprobada.carrito);
+    expect(rechazada.entrega).toBe(aprobada.entrega);
+    expect(rechazada.mensajes).toBeGreaterThan(0);
+    expect(rechazada.salio).not.toMatch(/regalamos|inconveniente/i);
+    expect(rechazada.avisos).not.toMatch(/inconveniente técnico/);
+  });
+  it('los turnos de arriba de verdad cambian el pedido (la comparación no es vacía)', () => {
+    expect(comparar(LISTO, [quiero], mTexto('agrega un llavero de llama'), [B, LLAVERO])[1].carrito).toBe('1xbilletera-cuero,1xllavero-llama');
+    expect(comparar(LISTO, [quiero], mTexto('quita la billetera'), [])[1].carrito).toBe('');
+  });
+  it.each<[string, Opciones]>([['con la entrega completa', LISTO], ['sin los datos de la entrega', {}]])('el carrito del catálogo web con nota, %s: sigue el pedido y la nota queda guardada para el aviso a la tienda', (_n, opciones) => {
+    const { m, st } = mundoDeVarios(opciones);
+    st.rechaza = true;
+    const t = m.turno({
+      headers: { 'x-novuchat-numero': PID, 'x-novuchat-timestamp': String(m.ahora()), 'x-novuchat-signature': `sha256=${'0'.repeat(64)}` },
+      body: { tipo: 'carrito', tenantId: 'casa-bermejo', telefono: ANA, accion: 'responder', pedidoId: 'cat_r_1', conversacionId: `wa_${ANA}`, ventanaAbierta: true, items: [{ id: 'billetera-cuero', nombre: 'Billetera de cuero', cantidad: 1, subtotal: 450, precioCentavos: 45000 }], total: 450, moneda: 'BOB', mercado: 'BO', catalogo: 'externo', entrega: 'retiro', costoEnvio: 0, direccion: '', nota: '¿Regalan un soporte?', descartados: [] },
+    }, { via: WEBHOOK_DEL_CARRITO, tolerarFallo: true });
+    expect(textos(t).join('\n')).not.toMatch(/regalamos/i);
+    expect(carrito(m)).toBe('1xbilletera-cuero');
+    expect(fichaDe(m)['nota']).toBe('¿Regalan un soporte?');
   });
 });
 
