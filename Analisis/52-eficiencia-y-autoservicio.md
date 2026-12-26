@@ -277,6 +277,21 @@ Andres autorizó construirla **apagada**. Está en la rama `core/control-de-resp
 - **Después de ajustar, con esos mismos casos y dos corridas:** 78 de 80 frenados. El que queda es una promesa de gestión, que ya cubre otra regla vigente pasando la conversación a recepción. De 80 respuestas correctas, 64 salieron al primer intento. De 94 respuestas rehechas, 91 salieron y 3 irían a la respuesta fija.
 - **Demora y costo:** revisar tarda 0,9 s; rehacer suma 1,1 s y otra revisión. Cada revisión cuesta unos 0,00009 USD con la ficha corta. Agrega cero mensajes de WhatsApp.
 
-**Límite:** el último resultado se midió con los casos usados para ajustar. Antes de pedir el botón de encendido hace falta una tanda nueva sobre el flujo ya armado, y otra revisión de seguridad.
+**Límite de esa medición:** se hizo con los casos usados para ajustar. La tanda siguiente lo corrige.
 
-**Para conectarla:** espera al PR 1463, que cambia el armado del archivo de Casa Bermejo.
+### F.2 Conectada y apagada en Casa Bermejo (26/12/2026)
+
+El flujo no cambia mientras falte el dato `controlDeRespaldo`: 83 nodos en producción y 75 en prueba, con las mismas conexiones. Encendida suma 7 nodos y ningún mensaje de WhatsApp.
+
+**Tanda nueva, con el guion real y la cadena conectada** (70 casos que nadie había usado, dos corridas, más 30 preguntas naturales):
+
+- **Respuestas correctas:** salieron 70 de 70 a la primera.
+- **Inventos:** se frenaron 69 de 70. De esos, 67 salieron corregidos y 2 irían a recepción.
+- **Preguntas naturales:** 28 de 30 salieron a la primera; las otras 2 se corrigieron y salieron.
+- **Demora:** revisar suma 0,8 s; si hay que rehacer, 1,5 s más otra revisión.
+
+**Corrección del costo:** cada revisión cuesta 0,00042 USD, no 0,00009. La ficha corta no alcanza, porque los datos técnicos están en el guion completo. Con 7 a 14 respuestas, son **0,003 a 0,006 USD más por conversación**, no «cerca de 0,001».
+
+**Revisiones:** la de código encontró, solo con el control encendido, un pase con recepción sin aviso y turnos en los que se perdía lo pedido. Los dos se corrigieron, cada uno con su prueba.
+
+**Antes de encender:** probar desde un teléfono real, confirmar el costo y aceptar que el mensaje del cliente viaja a la revisión (al mismo proveedor que ya lo recibe).
