@@ -126,6 +126,8 @@ const FORMAS_CONFIG = {
 
 const armador = crearArmadorDeVenta({
   tenant: 'walisuma',
+  // El texto «fuera de horario» repite el horario a mano y no se deriva de `horarioTiendas`: el horario no cambia en vivo en este comercio.
+  sinDatosEnVivo: ['horarioTiendas', 'horarioDias', 'horarioApertura', 'horarioCierre', 'horarioCierresPorTienda'],
   nombreComercio: 'Walisuma',
   carpeta: AQUI,
   archivoDeDatos: ARCHIVO_DE_DATOS,

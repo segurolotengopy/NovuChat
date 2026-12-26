@@ -65,7 +65,9 @@ if (puerta.ruta === 'suspendido') {
 
   // El texto del modelo, revisado: sin marcas, promesas, negación de ser IA, frases que prohíbe el comercio ni cifras ajenas a los ítems DE ESTE TURNO.
   const delTurno = catalogo.filter((p) => p.id === id || (av.ids || []).indexOf(p.id) >= 0);
-  const permitido = JSON.stringify(delTurno.length ? delTurno : catalogo) + ' ' + [].concat(cqDato('promptVoz')).join(' ');
+  // Las cifras que admite el guion son las del INCRUSTADO: un guion en vivo no agrega montos permitidos.
+  const guionIncrustado = [].concat(cqDato('promptVoz', cnNodo('Config base').first().json));
+  const permitido = JSON.stringify(delTurno.length ? delTurno : catalogo) + ' ' + guionIncrustado.join(' ');
   let redaccion = cmRedaccionConOpciones(cqMarcas(salida.texto, catalogo).texto, { nombreNegocio: cfg.nombreNegocio, permitirMontos: true, enlacesPermitidos: [], sinPromesasDeAviso: true, textoDelCliente: turno.textoCliente }, {
     promesasEnUsted: true, maxEmojis: 1, maxExclamaciones: 1, cobroAbierto: false, prohibidosNormalizados: (cqDatoOpcional('frasesProhibidasVoz') || []).map((x) => new RegExp(x)),
     montosPermitidos: cqMontos(permitido).filter((x) => x.indexOf('bs:') === 0).map((x) => Number(x.slice(3))),

@@ -209,6 +209,22 @@ export function aplicarDatosDelTenant(flujo, datos, nodo = NODO_CONFIG_BASE) {
 }
 
 /**
+ * Los datos de la vía EN VIVO, solo en un flujo cuyo «Config del negocio» la trae: el tenant propio (`tenantId`, el del manifiesto) y, si el comercio
+ * excluye claves (`sinDatosEnVivo` del manifiesto), `clavesSinDatosEnVivo`. Son valores del repositorio, sin marcadores: publicar no tiene que reponerlos.
+ */
+export function declararDatosEnVivo(flujo, { tenant, sinClaves = [] }) {
+  const cfg = flujo.nodes.find((n) => n.name === 'Config del negocio');
+  if (!String(cfg?.parameters?.jsCode || '').includes('function datosEnVivo(')) return flujo;
+  const lista = asignacionesDe(flujo, NODO_CONFIG_BASE);
+  for (const [name, value] of [['tenantId', tenant], ['clavesSinDatosEnVivo', sinClaves.join(',')]]) {
+    const i = lista.findIndex((x) => x && x.name === name);
+    if (i >= 0) lista.splice(i, 1);
+    if (value) lista.push({ id: `dv-${name}`, name, type: 'string', value });
+  }
+  return flujo;
+}
+
+/**
  * Lo que llama el armado: con `datosDelTenant` en el manifiesto, lee el archivo del `tenant` y lo escribe en «Config base»; sin esa clave no toca nada.
  * `tenant` sin `datosDelTenant` (o al revés) es un error: un manifiesto a medias no se arma.
  */

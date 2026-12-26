@@ -21,8 +21,13 @@ if (!cuerpo || typeof cuerpo !== 'object') cuerpo = {};
 const CLAVES_EN_VIVO_DE_VENTA_DIGITAL = ['nombreNegocio', 'promptVoz', 'promptVozB', 'tiendaLaPaz', 'tiendaSantaCruz',
   'tiendaLaPazCoordenadas', 'tiendaSantaCruzCoordenadas', 'horarioTiendas', 'horarioDias', 'horarioApertura',
   'horarioCierre', 'horarioCierresPorTienda', 'piezasDestacadas'];
-const base = typeof datosEnVivo === 'function' && codigo === 200 && typeof cuerpo.tenantId === 'string'
-  ? datosEnVivo(incrustada, cuerpo, CLAVES_EN_VIVO_DE_VENTA_DIGITAL)
+// Lo vivo se aplica SOLO si la respuesta es del tenant propio (dato del armado `tenantId`): sin ese dato o con otro tenant, manda lo incrustado.
+// `clavesSinDatosEnVivo` (dato del armado) deja fuera las claves que este comercio todavía no puede cambiar en vivo.
+const tenantPropio = typeof incrustada.tenantId === 'string' && incrustada.tenantId !== '' && cuerpo.tenantId === incrustada.tenantId;
+const excluidas = String(incrustada.clavesSinDatosEnVivo || '').split(',');
+const claves = CLAVES_EN_VIVO_DE_VENTA_DIGITAL.filter((k) => excluidas.indexOf(k) < 0);
+const base = typeof datosEnVivo === 'function' && codigo === 200 && tenantPropio
+  ? datosEnVivo(incrustada, cuerpo, claves)
   : incrustada;
 // Solo lo que cambió: los nodos siguientes lo leen encima de «Config base» (`cnPrimero`).
 const datosVivos = base === incrustada ? undefined : Object.fromEntries(

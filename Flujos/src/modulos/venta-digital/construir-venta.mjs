@@ -58,7 +58,7 @@ import { fuentesDeLaCadenaComun, hallazgosDelGuardadoSaliente, injertarGuardadoS
 import { hallazgosDeLaRafaga, injertarRafaga } from '../../core/rafaga/rafaga.mjs';
 import { textosDeHallazgos as hallazgosDeExpresionesN8n } from '../../core/sin-agente/expresiones.mjs';
 import { problemasDeReferencias } from '../../core/sin-agente/referencias.mjs';
-import { aplicarDatosDelManifiesto } from '../../core/datos/datos-del-tenant.mjs';
+import { aplicarDatosDelManifiesto, declararDatosEnVivo } from '../../core/datos/datos-del-tenant.mjs';
 import { cargaConCarrito, hallazgosDelCarrito, injertarCarrito, marcadorDeRuta, WEBHOOK_DEL_CARRITO } from '../catalogo-web/carrito-del-catalogo.mjs';
 import { hallazgosDelControl, injertarControlDeRespaldo, NODOS_DEL_CONTROL, sinControlDeRespaldo } from '../../core/modelo/control-de-respaldo.mjs';
 import { NODOS_HTTP_DEL_CONTROL, hallazgosDelModelo, ID_DE_MODELO_CLAUDE, injertarModeloClaude, LLAMADA_DE_VENTA, nombreAnthropic, nombrePreparar, TIPO_CREDENCIAL_ANTHROPIC, URL_ANTHROPIC } from '../../core/modelo/modelo.mjs';
@@ -908,6 +908,7 @@ export function crearArmadorDeVenta(manifiesto) {
     // D2 (Andres, 03/12/2026): el saludo de este módulo NO dice «con IA». El dato `identidad: { saludoConIA: false }` es OBLIGATORIO; con `true` (la variante todavía no existe) o sin el dato, el armado falla en voz alta.
     // INCONDICIONAL (E2 de Casa Bermejo, 15/12/2026; antes se omitía sin `datosDelTenant` mientras un tenant no tenía datos B0): todo tenant del armador común declara `datosDelTenant` con `identidad`.
     verificarIdentidad(manifiesto.datosDelTenant, flujo, donde);
+    declararDatosEnVivo(flujo, { tenant: TENANT, sinClaves: manifiesto.sinDatosEnVivo });
     // La RÁFAGA de textos (módulo común, nunca copiado): agrupa los textos seguidos del mismo teléfono para que responda UNA sola ejecución (quita n-1 mensajes por ráfaga de n, nunca agrega). Va DESPUÉS de «Reportar mensaje (entrante)» y de «Puerta del turno».
     // Se injerta sobre el flujo YA armado: la pieza valida por código que «Decidir turno» (el consumidor) lee `textoDelTurno`, y eso solo se ve con el código incluido (en la plantilla es una marca `@@`).
     if (RAFAGA) injertarRafaga(flujo, RAFAGA);

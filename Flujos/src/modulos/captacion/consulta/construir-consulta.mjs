@@ -15,7 +15,7 @@ import { hallazgosDelIndicador, injertarIndicador } from '../../../core/indicado
 import { hallazgosDeLaRafaga, injertarRafaga } from '../../../core/rafaga/rafaga.mjs';
 import { textosDeHallazgos as hallazgosDeExpresionesN8n } from '../../../core/sin-agente/expresiones.mjs';
 import { problemasDeReferencias } from '../../../core/sin-agente/referencias.mjs';
-import { aplicarDatosDelManifiesto } from '../../../core/datos/datos-del-tenant.mjs';
+import { aplicarDatosDelManifiesto, declararDatosEnVivo } from '../../../core/datos/datos-del-tenant.mjs';
 import { hallazgosDelModelo, injertarModeloClaude, LLAMADA_DE_VENTA } from '../../../core/modelo/modelo.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -277,6 +277,7 @@ export function crearArmadorDeConsulta(manifiesto) {
     injertarIndicador(flujo, { ...canal, ancla: { nodo: '¿Conversar con el modelo?' } });
     const listo = JSON.parse(armarVariante({ ...proyecto, plantilla: flujo }, { archivo, nombre: prueba ? datos.nombreFlujoPrueba : datos.nombreFlujo, quitar: [] }));
     aplicarDatosDelManifiesto(listo, { flujo: archivo, tenant: m.tenant, datosDelTenant: m.datosDelTenant }, raizDatos);
+    declararDatosEnVivo(listo, { tenant: m.tenant, sinClaves: m.sinDatosEnVivo });
     if (!prueba) {
       injertarReceptor(listo, opcionesDelReceptor(datos), origenReceptor ?? leerReceptorDeOrigen());
       listo.connections['Descartar repetidos'] = { main: [[{ node: 'Config base', type: 'main', index: 0 }]] };
