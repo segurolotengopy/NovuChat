@@ -380,6 +380,8 @@ function vxSinEnvioInventado(t) {
 }
 // Con el CONTROL DE RESPALDO encendido y la respuesta aprobada contra los datos del comercio, este recorte no hace falta (`core/modelo/control-de-respaldo.js`); apagado, sin aprobar o con el servicio caído, rige.
 function vxSinEnvioSinRespaldo(t, c) { return c && c.modeloResp && c.modeloResp.respaldo === 'respaldada' ? t : vxSinEnvioInventado(t); }
+// El control no aprobó ninguna respuesta (`respaldo: 'fija'`, texto vacío): el turno pasa con recepción por el HECHO, también con el QR abierto o en la ventana tras derivar. En un carrito con «Nota:» sigue el pedido, y la nota llega a la tienda en el aviso del pedido.
+function vxSinRespaldo(c) { return !!(c && c.modeloResp && c.modeloResp.respaldo === 'fija'); }
 // PEDIDO LISTO Y UN TURNO QUE NO LO CAMBIA (prueba real del 24/12/2026: «Gracias» o «¿qué colores tiene?» recibían el resumen entero en lugar de la respuesta del modelo, que era buena). Sale la respuesta del modelo, ya revisada por las redes
 // de siempre, sin las oraciones que dan por hecho un cambio que el código no hizo («cancelo tu pedido») ni un costo o plazo de envío inventado; «Armar mensajes» le suma UNA línea del pedido pendiente con sus botones. Quien va a confirmar o a pagar ve el resumen entero.
 const VX_AFIRMA_CAMBIO = /\b(?:cancel(?:o|e|amos|ado)|anul(?:o|e|amos|ado)|quit(?:o|e|amos|ado)|elimin(?:o|e|amos|ado)|actualic[ea]\w*|actualiz(?:o|amos|ado)|modific(?:o|amos|ado)|modifique|cambie|cambiado)\b|\bqueda (?:cancelad|anulad)\w*/;

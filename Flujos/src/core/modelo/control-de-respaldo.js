@@ -87,7 +87,7 @@ function rsCampos(respuesta) {
   try { const o = JSON.parse(respuesta.candidates[0].content.parts[0].text); return o && typeof o.texto === 'string' && o.texto.trim() !== '' ? o : null; } catch (e) { return null; }
 }
 function rsConTexto(campos, texto) { return { candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify(Object.assign({}, campos, { texto: texto })) }] } }] }; }
-// `reservados`: con qué empiezan las líneas del contexto del turno que llevan datos del CLIENTE (entrega, notas): no viajan.
+// `reservados`: con qué empiezan las líneas del contexto del turno que llevan datos del CLIENTE (entrega, notas): no viajan. El mensaje del cliente y el anterior del asistente SÍ viajan (sin correos ni números largos), al mismo proveedor que ya recibe la conversación.
 function rsDelTurno(cuerpo, reservados) {
   if (!Array.isArray(reservados) || reservados.length === 0) throw new Error('control de respaldo: falta la lista de líneas con datos del cliente');
   const contents = cuerpo.contents, ultimo = contents[contents.length - 1].parts, previo = contents.slice(0, -1).reverse().find((x) => x.role === 'model');
@@ -116,10 +116,10 @@ function rsSegunda(primera, respuesta, turno, modelo) {
   const juntos = nueva === null ? null : Object.assign({}, campos, { texto: nueva.texto });
   return { respuesta: juntos === null ? null : rsConTexto(campos, nueva.texto), pedidoModelo: rsRevision(turno, juntos, modelo) };
 }
-// Lo que lee el resto del flujo: la respuesta con la forma de siempre y `respaldo`: 'respaldada' (no se recorta), 'filtro' (rige el recorte vigente) o 'fija'.
-function rsFinal(primera, segunda, revision, fija) {
+// Lo que lee el resto del flujo: la respuesta con la forma de siempre y `respaldo`: 'respaldada' (no se recorta), 'filtro' (rige el recorte vigente) o 'fija' (nada se aprobó: el texto sale VACÍO y quien arma la respuesta pasa con recepción por este dato, nunca por una frase).
+function rsFinal(primera, segunda, revision) {
   if (segunda === null) return Object.assign({}, primera.respuesta, { respaldo: primera.decision === 'sale' ? 'respaldada' : 'filtro' });
   const v = segunda.pedidoModelo === null ? rsVeredicto(null) : rsVeredicto(revision);
   if (rsDecidir({ veredicto: v, intento: 2 }) === 'sale') return Object.assign({}, segunda.respuesta, { respaldo: 'respaldada' });
-  return Object.assign(rsConTexto(rsCampos(primera.respuesta), fija), { respaldo: 'fija' });
+  return Object.assign(rsConTexto(rsCampos(primera.respuesta), ''), { respaldo: 'fija' });
 }

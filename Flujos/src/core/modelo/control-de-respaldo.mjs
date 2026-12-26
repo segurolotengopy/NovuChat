@@ -16,12 +16,12 @@ const LLAMADA = nombreAnthropic(FINAL);
 const [REVISAR, REHACER, REVISAR_2] = NODOS_HTTP_DEL_CONTROL;
 const [RESPUESTA, DECIDIR, PREGUNTA, SEGUNDA] = ['Respuesta del modelo', 'Decidir revisión', '¿Rehacer respuesta?', 'Preparar segunda revisión'];
 export const NODOS_DEL_CONTROL = [RESPUESTA, REVISAR, DECIDIR, PREGUNTA, REHACER, SEGUNDA, REVISAR_2];
-/** Un turno no espera más de esto por cada revisión: pasado el tiempo rige el recorte vigente (o la respuesta fija, si ya hubo un rechazo). */
+/** Un turno no espera más de esto por cada revisión: pasado el tiempo rige el recorte vigente (o el pase con recepción, si ya hubo un rechazo). */
 const TIEMPO_DE_REVISION = 8000;
 
-/** `o`: { modelo, credencial, fija (el texto que pasa con recepción), reservados (con qué empiezan las líneas del contexto con datos del cliente) }. */
+/** `o`: { modelo, credencial, reservados (con qué empiezan las líneas del contexto con datos del cliente) }. */
 function nodosDelControl(flujo, o) {
-  if (typeof o.fija !== 'string' || o.fija.trim() === '' || !Array.isArray(o.reservados) || o.reservados.length === 0 || o.reservados.some((x) => typeof x !== 'string' || x.trim().length < 5)) throw new Error('control de respaldo: faltan «fija» o «reservados»');
+  if (!Array.isArray(o.reservados) || o.reservados.length === 0 || o.reservados.some((x) => typeof x !== 'string' || x.trim().length < 5)) throw new Error('control de respaldo: faltan «reservados»');
   const [x, y] = flujo.nodes.find((n) => n.name === FINAL).position;
   const j = JSON.stringify;
   const id = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -39,7 +39,7 @@ function nodosDelControl(flujo, o) {
       codigo(SEGUNDA, 300, [cuerpo, turno, `return [{ json: rsSegunda($('${RESPUESTA}').first().json, mdRespuesta($input.first().json), turno, ${j(o.modelo)}) }];`], 'La segunda respuesta (solo cambia el texto) y el pedido de su revisión.'),
       http(REVISAR_2, 360, TIEMPO_DE_REVISION),
     ],
-    final: [FUENTE_RESPALDO, 'const e = $input.first().json || {};', "const primera = typeof e.decision === 'string';", `return [{ json: rsFinal(primera ? e : $('${DECIDIR}').first().json, primera ? null : $('${SEGUNDA}').first().json, e, ${j(o.fija)}) }];`].join('\n'),
+    final: [FUENTE_RESPALDO, 'const e = $input.first().json || {};', "const primera = typeof e.decision === 'string';", `return [{ json: rsFinal(primera ? e : $('${DECIDIR}').first().json, primera ? null : $('${SEGUNDA}').first().json, e) }];`].join('\n'),
   };
 }
 const a = (...nombres) => ({ main: nombres.map((n) => [{ node: n, type: 'main', index: 0 }]) });

@@ -23,7 +23,7 @@
  *   local { clavesLocales, formas } | null: `--local --datos <archivo>.local.json [--salida <directorio>]` (datos locales de producción, nunca versionados) y un `--publicable` que además corre las guardias de lo armado.
  *   publicacion.declarado { clave, pendiente } (en vez de `umbralPositivo`): un dato de `configBase` que no puede quedar vacío; publicacion.exigirEnlaceDelCatalogo (true); publicacion.leyendaDeclarado (texto del mensaje de éxito).
  *
- * OPCIÓN `controlDeRespaldo` (25/12/2026; necesita `modelo`): { fija, reservados }. Declararla no cambia nada: el control se injerta (+7 nodos, 0 mensajes) solo si el dato del comercio `configBase.controlDeRespaldo` es "true" (`core/modelo/control-de-respaldo.mjs`).
+ * OPCIÓN `controlDeRespaldo` (25/12/2026; necesita `modelo`): { reservados }. Declararla no cambia nada: el control se injerta (+7 nodos, 0 mensajes) solo si el dato del comercio `configBase.controlDeRespaldo` es "true" (`core/modelo/control-de-respaldo.mjs`).
  * OPCIÓN `modelo` (17/12/2026; Andres eligió por botón Claude Haiku 5.5 para Casa Bermejo). APAGADA por omisión (ausente o `null`): «Conversar con el modelo» sigue siendo la llamada HTTP a Gemini y el armado es byte a byte el de antes.
  *   modelo: { proveedor: 'anthropic', id: 'claude-…', credencial: '<NOMBRE de la credencial anthropicApi de n8n>', credencialPrueba?: '<NOMBRE>' }
  *   Encendida, la llamada se cambia por la cadena común del core (`core/modelo/modelo.mjs`, `injertarModeloClaude`, la misma del chat de NovuChat): +2 NODOS por variante

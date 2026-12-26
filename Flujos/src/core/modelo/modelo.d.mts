@@ -31,3 +31,4 @@ export const TIPO_LM_ANTHROPIC: string;
 export const TIPO_AGENTE: string;
 export const VERSION_LM_ANTHROPIC: number;
 export function injertarModeloDelAgente(flujo: unknown, modelo?: string | null, opciones?: { credencial?: string }): number;
+export const NODOS_HTTP_DEL_CONTROL: string[];

@@ -49,9 +49,9 @@ export const OPCIONES_DE_LA_RAFAGA = {
   puerta: "$('Puerta del turno').first().json.ruta === 'sigue'",
   posicion: [1640, 760],
 };
-/** El control de respaldo: el texto que pasa con recepción cuando la segunda respuesta tampoco tiene respaldo. */
+/** El control de respaldo de lo que dice el modelo (apagado; ver `controlDeRespaldo` en FORMAS_CONFIG). */
 // `reservados`: las líneas del contexto del turno con datos del CLIENTE, que no viajan a la revisión (los rótulos `b.promptEntrega`, `b.promptNotas` y `b.promptNotaCarrito`; una prueba los compara).
-export const OPCIONES_DEL_CONTROL = { fija: 'Esa consulta la responde recepción. Te paso con recepción.', reservados: ['DATOS DE ENTREGA ya conocidos', 'NOTAS del cliente', 'NOTA DEL CARRITO DEL SITIO'] };
+export const OPCIONES_DEL_CONTROL = { reservados: ['DATOS DE ENTREGA ya conocidos', 'NOTAS del cliente', 'NOTA DEL CARRITO DEL SITIO'] };
 export const FLUJO_PRODUCCION = 'casa-bermejo.json';
 export const FLUJO_PRUEBA = 'casa-bermejo.prueba.json';
 export const FLUJO_PRODUCCION_LOCAL = nombreLocal(FLUJO_PRODUCCION);

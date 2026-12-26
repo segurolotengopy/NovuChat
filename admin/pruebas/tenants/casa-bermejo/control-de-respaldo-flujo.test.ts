@@ -5,8 +5,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { guardias, OPCIONES_DEL_CONTROL } from '../../../../Flujos/clientes/casa-bermejo/construir.mjs';
+import { armarCasaBermejo, cargarDatos, CONFIG, guardias, OPCIONES_DEL_CONTROL } from '../../../../Flujos/clientes/casa-bermejo/construir.mjs';
 import { hallazgosDelControl, injertarControlDeRespaldo, NODOS_DEL_CONTROL, sinControlDeRespaldo } from '../../../../Flujos/src/core/modelo/control-de-respaldo.mjs';
+import { leerProyecto } from '../../../../Flujos/src/core/sin-agente/construir.mjs';
 import { ANA, CARPETA, crear, hablar, modelo, mTexto, PRODUCCION, PRUEBA, textos, type Opciones } from './mundo';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -116,8 +117,67 @@ describe('encendido: qué recibe el cliente', () => {
   });
 });
 
+/** Un mundo de varios turnos con el control encendido: `rechaza` hace que ninguna respuesta se apruebe. */
+function mundoDeVarios(opciones: Opciones, crearCon: (o: Opciones) => ReturnType<typeof crear> = crear) {
+  const st = { rechaza: false, lineas: [] as J[] };
+  const m = crearCon({
+    ...opciones, flujo: ENCENDIDO as never, base: { ...CATALOGO_BASE, ...(opciones.base ?? {}) },
+    dobles: {
+      'Conversar con el modelo (Anthropic)': () => respuesta(st.rechaza ? 'Regalamos un soporte.' : 'Listo.', { lineas: st.lineas }), 'Rehacer respuesta (Anthropic)': () => respuesta('Regalamos otro soporte.', { lineas: st.lineas }),
+      'Revisar respuesta (Anthropic)': () => (st.rechaza ? NO_VALE : VALE), 'Revisar segunda respuesta (Anthropic)': () => (st.rechaza ? NO_VALE : VALE), 'Conversar con el modelo': undefined,
+    } as never,
+  });
+  return { m, st };
+}
+const LISTO: Opciones = { entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documento: '4412345', celular: '59170000001' } };
+describe('encendido: sin nada aprobado, el pase con recepción es un HECHO (aviso y botón), no una frase', () => {
+  const conPedido = () => { const { m, st } = mundoDeVarios(LISTO); st.lineas = [{ id: 'billetera-cuero', cantidad: 1, detalle: '' }]; hablar(m, ANA, mTexto('quiero una billetera de cuero')); return { m, st }; };
+  const pasa = (r: ReturnType<typeof hablar>): void => {
+    expect(textos(r).join('\n')).not.toMatch(/regal|soporte/i);
+    expect(r.avisos.length).toBeGreaterThan(0);
+    expect(JSON.stringify(r.mensajes)).toMatch(/wa\.me/);
+  };
+  it('con el QR abierto; el pedido queda intacto', () => {
+    const { m, st } = conPedido();
+    hablar(m, ANA, mTexto('confirmo'));
+    const antes = JSON.stringify((m.sd['casabermejo'] as J)[ANA].carrito);
+    st.rechaza = true;
+    pasa(hablar(m, ANA, mTexto('¿regalan algo con la compra?')));
+    expect(JSON.stringify((m.sd['casabermejo'] as J)[ANA].carrito)).toBe(antes);
+  });
+  it('con el pedido listo, antes de confirmar', () => { const { m, st } = conPedido(); st.rechaza = true; pasa(hablar(m, ANA, mTexto('¿regalan algo con la compra?'))); });
+  it('en la ventana de 2 h tras pedir una persona', () => {
+    const { m, st } = conPedido();
+    expect(hablar(m, ANA, mTexto('quiero hablar con una persona')).avisos.length).toBeGreaterThan(0);
+    st.rechaza = true;
+    const r = hablar(m, ANA, mTexto('¿regalan algo con la compra?'));
+    expect(textos(r).join('\n')).toMatch(/ya recibió tu aviso anterior/);   // el aviso ya salió: no se repite, y se dice
+    expect(textos(r).join('\n')).not.toMatch(/regal|soporte/i);
+    expect(JSON.stringify(r.mensajes)).toMatch(/wa\.me/);
+  });
+  it('carrito pegado con «Nota:»: sigue el pedido, no se promete nada y la nota queda guardada para la tienda', () => {
+    const { m, st } = mundoDeVarios(LISTO);
+    st.rechaza = true;
+    const r = hablar(m, ANA, mTexto('Hola, quiero comprar estos productos:\n1 x Billetera de cuero (cód. billetera-cuero): Bs 450 c/u, subtotal Bs 450\nTotal referencial: Bs 450\nNota: ¿Regalan un soporte?'));
+    expect(textos(r).join('\n')).not.toMatch(/regalamos|te paso con|responde recepci/i);
+    expect((m.sd['casabermejo'] as J)[ANA].carrito.length).toBe(1);
+    expect(JSON.stringify((m.sd['casabermejo'] as J)[ANA])).toContain('¿Regalan un soporte?');
+  });
+});
+
+describe('encendido por el DATO del comercio, por el armador', () => {
+  it.each([['true', 90, 82], ['false', 83, 75]])('controlDeRespaldo "%s" → %i y %i nodos', (valor, prod, prueba) => {
+    const datos = cargarDatos() as unknown as J;
+    datos['configBase'].controlDeRespaldo = valor;
+    const proyecto = leerProyecto(CARPETA, CONFIG as never) as unknown as { variantes: J[] };
+    const armados = proyecto.variantes.map((v) => JSON.parse(armarCasaBermejo(proyecto as never, datos as never, v as never) as string) as J);
+    expect(armados.map((f) => (f['nodes'] as J[]).length)).toEqual([prod, prueba]);
+    expect(guardias('produccion', armados[0], { mapaCrm: datos['crm'], credencialIngesta: datos['credenciales'].ingesta })).toEqual([]);
+  });
+});
+
 describe('encendido: qué viaja a la revisión', () => {
-  it('el guion y el catálogo del turno sí; el nombre, el documento y el teléfono del cliente no', () => {
+  it('el guion y el catálogo del turno sí; los datos de entrega guardados (nombre, documento, teléfono) no', () => {
     const t = turno({ primera: respuesta(BUENA), revision: VALE, opciones: { entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documento: '4412345' } } });
     const c = JSON.stringify(t.llamadas[1]!.cuerpo);
     expect(JSON.stringify(t.llamadas[0]!.cuerpo)).toContain('Ana Pérez');

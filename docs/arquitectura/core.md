@@ -830,3 +830,14 @@ La cola (`mensajes/{clave}` con `estadoEnvio`: pendiente, enviando, aceptado, re
 - **Imágenes, audio y comprobante siguen en Gemini** (no pasan por estos nodos).
 - **Pruebas:** `admin/pruebas/core/modelo-proveedor.test.ts` (conversión, esquema, errores, injerto, guardia, paridad de `chLeerModelo`, batería); la variante Claude de `chat-novuchat-flujo.test.ts` (los mismos mensajes que con Gemini). `bateria.mjs --anthropic [--modelo claude-…]` corre el mismo flujo armado con Claude contra `api.anthropic.com` (clave `ANTHROPIC_API_KEY`; con `--seco` no usa clave).
 - **Lo que falta (otros PR):** crear la credencial (script sin mostrar la clave), el piloto con el dato del tenant y los flujos con agente (sub-nodo `lmChatAnthropic` desde el manifiesto). Los validadores de Bermejo/Walisuma (venta digital) no se tocan: Bermejo está congelado.
+
+### Control de respaldo de lo que dice el modelo (25/12/2026), apagado
+
+`control-de-respaldo.js` (prefijo `rs`, puro) y `control-de-respaldo.mjs` (el injerto). Una segunda consulta al modelo compara la respuesta con los datos del comercio antes de que salga. Si algo no tiene respaldo, se vuelve a pedir **una** vez; si tampoco se aprueba, sale nada de lo que dijo el modelo y el turno pasa con recepción (aviso y botón) por el hecho, no por una frase. Con el QR abierto también, y el pedido queda intacto. En la ventana de 2 h tras derivar, el aviso no se repite y sale el botón. En un carrito con «Nota:» sigue el pedido, y la nota llega a la tienda en el aviso del pedido.
+
+- **Encendido:** solo con `configBase.controlDeRespaldo: "true"` y la opción `controlDeRespaldo` del armador de venta. Ausente, el flujo no cambia. Suma 7 nodos, 0 mensajes y de 1 a 3 consultas al modelo por turno conversado.
+- **«Conversar con el modelo» conserva su nombre y su forma**, con un campo más, `respaldo`: `respaldada`, `filtro` (el servicio cayó: rige el recorte de siempre) o `fija`.
+- **Qué deja de hacer falta:** solo el recorte de promesas de envío por frases (`vxSinEnvioInventado`), y solo si la respuesta fue aprobada. Las prohibiciones (acreditación de pagos, negar ser IA, moneda, promesas sin mecanismo) corren después, sobre el texto final, siempre.
+- **Qué no viaja:** las líneas del turno con la entrega y las notas guardadas del cliente (`reservados`). El mensaje del cliente y el anterior del asistente sí viajan, sin correos ni números largos, al mismo proveedor que ya recibe la conversación.
+- **Guardia:** `hallazgosDelControl` compara el control con uno recién injertado; un nodo, una credencial o una conexión distintos no pasan.
+- **Pruebas:** `pruebas/core/control-de-respaldo.test.ts` y `pruebas/tenants/casa-bermejo/control-de-respaldo-flujo.test.ts`.
