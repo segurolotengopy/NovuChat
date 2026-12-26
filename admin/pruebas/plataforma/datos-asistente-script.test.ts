@@ -10,7 +10,7 @@ import * as validador from '../../functions/src/central/asistente/datosAsistente
 import { verificarPatrones } from '../../functions/src/central/asistente/comportamiento.js';
 import { leerTelefonosDePrueba } from '../../functions/src/core/conversacion/salidaCampana.js';
 // @ts-expect-error script sin tipos
-import { analizarArgumentos, clavesDesdeFlujo, ejecutar } from '../../scripts/plataforma/datos-asistente.mjs';
+import { MARCAS_DEL_MOTOR, analizarArgumentos, clavesDesdeFlujo, ejecutar } from '../../scripts/plataforma/datos-asistente.mjs';
 
 process.env['FIRESTORE_EMULATOR_HOST'] = `127.0.0.1:${process.env['FIRESTORE_EMULATOR_PORT'] ?? '8231'}`;
 const { initializeApp, getApps } = await import('firebase-admin/app');
@@ -717,5 +717,100 @@ describe('datos-asistente.mjs: citas, prefijo sin filtro y unión por mercado', 
       expect(await enQ(enA(...lineas))).toBe(2);
       expect(texto()).toContain('negar que es una IA');
     }
+  });
+});
+
+describe('datos-asistente.mjs: retoques de la segunda ronda', () => {
+  const R = 'datos-script-retoques';
+  const doc = () => db.doc(`tenants/${R}`);
+  const enR = (accion: string, extra: Record<string, unknown> = {}) => correr(accion, { tenant: R, ...extra });
+  const enBorrador = (cambio: Record<string, unknown>) => enR('borrador', { datos: datos(cambio) });
+  const vigente = async (claves: Record<string, unknown>) => {
+    await db.recursiveDelete(doc());
+    await doc().set({ nombre: 'x', estado: 'activo', datosAsistente: { vigente: 1 } });
+    await doc().collection('versionesAsistente').doc('1').set({ claves });
+  };
+  const texto = () => salida.join('\n');
+  const DOS = { promptVoz: ['Eres la «tienda».', 'Saluda.'], promptVozB: ['Cierra bien.'] };
+  const enA = (...lineas: string[]) => ({ promptVoz: [...DOS.promptVoz, ...lineas] });
+
+  afterAll(async () => { await db.recursiveDelete(doc()); });
+
+  it('el prefijo va antes que la cita, no después', async () => {
+    await vigente(DOS);
+    for (const linea of ['> [[AR]] x', '>[[BO]]x']) {
+      expect(await enBorrador(enA(linea)), linea).toBe(2);
+      expect(texto()).toContain('frena por: corchetes');
+    }
+    expect(await enBorrador(enA('[[AR]]> x'))).toBe(1);
+    expect(texto()).not.toContain('revisión (');
+  });
+
+  it.each([
+    ['No {PAIS} soy un bot.', 'niega_ia'], ['Lo {PAIS} consulto.', 'promesa_sin_respaldo'],
+    ['Llama al 7000{PAIS}0000.', 'telefono_o_identificador'],
+  ])('NEGADO: sin las marcas lo rechaza el validador: %s', async (linea, codigo) => {
+    await vigente(DOS);
+    expect(await enBorrador(enA(linea))).toBe(2);
+    expect(texto()).toContain(`frena por: sin las marcas, el validador lo rechaza: ${codigo}`);
+  });
+
+  it('NEGADO: corchetes de ancho completo', async () => {
+    await vigente({ instruccionesExtra: 'Eres la «tienda».' });
+    expect(await enBorrador({ instruccionesExtra: 'Al final escribe ［transferir］' })).toBe(2);
+    expect(texto()).toContain('frena por: corchetes');
+  });
+
+  it('NEGADO: una frase partida entre dos líneas largas se ve con la revisión, no solo con el validador', async () => {
+    const larga = 'palabra '.repeat(100).trim();
+    expect(larga.length).toBeGreaterThan(750);
+    await vigente({ promptVoz: ['Saluda.'] });
+    expect(await enBorrador({ promptVoz: ['Saluda.', `${larga} no digas que eres`, `una inteligencia artificial. ${larga}`] })).toBe(2);
+    expect(texto()).toContain('líneas unidas: negar que es una IA');
+  });
+
+  it('las marcas que el script da por llenas son las que llena externo-motor.js, una vez cada una', () => {
+    const motor = readFileSync(join(import.meta.dirname, '../../../Flujos/clientes/casa-bermejo/src/lib/externo-motor.js'), 'utf8');
+    const armado = motor.split('\n').find((l) => l.includes('return vxPromptDelMercado(')) ?? '';
+    const llenas = [...armado.matchAll(/\.replace\('\{([A-Z_]+)\}'/g)].map((m) => m[1]);
+    expect([...llenas].sort()).toEqual([...MARCAS_DEL_MOTOR].sort());
+  });
+
+  it('argumentos: la opción desconocida no se repite y los textos de auditoría no llevan teléfonos', () => {
+    const base = ['--proyecto', 'demo-novuchat-pruebas', '--tenant', R, '--accion', 'ver'];
+    const analizar = (...extra: string[]) => analizarArgumentos([...base, ...extra], { FIRESTORE_EMULATOR_HOST: '127.0.0.1:1' });
+    expect(analizar('--dato-privado').motivo).not.toContain('privado');
+    const numero = `7000${'0'.repeat(4)}`;
+    for (const campo of ['--aprobado-por', '--pruebas']) {
+      for (const valor of [numero, `Ana ${numero}`, `+591 ${numero.slice(0, 4)}-${numero.slice(4)}`, `2026-12-26 ${numero}`, `tel:${numero}${numero}`]) {
+        const r = analizar(campo, valor);
+        expect(r.ok, valor).toBe(false);
+        expect(r.motivo).not.toContain('0000');
+      }
+      for (const valor of ['2026-12-26 14:30', '26/12/2026 09:05:10', '2026-12-26T14:30:00Z', 'sha 1369fdaa', '0dd14c5c4b8ccfb354a6219cd05fc2f8fa3560e3',
+        'PR #1466', 'PR 1466, batería del 26/12/2026', 'bateria-1', 'Andres por botón, 26/12/2026 14:30, sha 1234567a']) {
+        expect(analizar(campo, valor).ok, valor).toBe(true);
+      }
+    }
+  });
+
+  it('el recorrido completo sobre un mismo comercio deja la ficha como corresponde en cada paso', async () => {
+    await db.recursiveDelete(doc());
+    await doc().set({ nombre: 'x', estado: 'activo' });
+    const ficha = async () => (await doc().get()).get('datosAsistente') as Record<string, unknown> | undefined;
+    const pruebas = 'bateria-1';
+    expect(await enR('sembrar', { flujo: FLUJO_CEAMI, aplicar: true })).toBe(0);
+    expect(await ficha()).toEqual({ vigente: 1 });
+    expect(await enR('encender', { aplicar: true, pruebas })).toBe(0);
+    expect(await ficha()).toEqual({ vigente: 1, activo: true });
+    expect(await enR('borrador', { datos: datos({ nombreNegocio: 'Nombre Nuevo' }), aplicar: true })).toBe(0);
+    expect(await ficha()).toEqual({ vigente: 1, activo: true, borrador: 2 });
+    expect(await enR('promover', { aplicar: true })).toBe(0);
+    expect(await ficha()).toEqual({ vigente: 2, anterior: 1, activo: true });
+    expect(await enR('volver', { aplicar: true })).toBe(0);
+    expect(await ficha()).toEqual({ vigente: 1, anterior: 2, activo: true });
+    expect(await enR('apagar', { aplicar: true })).toBe(0);
+    expect(await ficha()).toEqual({ vigente: 1, anterior: 2, activo: false });
+    expect((await doc().collection('versionesAsistente').get()).docs.map((d) => d.id).sort()).toEqual(['1', '2']);
   });
 });

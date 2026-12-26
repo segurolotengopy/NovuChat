@@ -39,7 +39,8 @@
  * etiquetas están en la lista cerrada de HEREDABLES y ya salen al revisar los textos de esa misma clave en la vigente;
  * se muestra completo como AVISO. Cualquier otra etiqueta frena siempre en texto nuevo: negar que es una IA, cobro o
  * pago, la marca de transferencia, el control del asistente, «tope» y las fallas de forma: corchetes, llaves o ángulos
- * fuera de las marcas del código (en toda clave revisada) y salto de línea o tope de la consola (en las cortas).
+ * fuera de las marcas del código (en toda clave revisada), un texto que el validador rechaza una vez quitadas las marcas,
+ * y salto de línea o tope de la consola (en las cortas).
  * MARCAS PERMITIDAS, escritura exacta: {NEGOCIO}, {DIRECCION}, {HORARIO}, {ALIAS} y {MONTO} en toda clave revisada; solo
  * en `promptVoz` y `promptVozB`, además, {UBICACION}, {GRUPO_ENLACE}, {PAIS}, {PAGO}, {EMOJIS}, {TRATO} y UN `[[AR]]` o
  * `[[BO]]` al inicio de la línea. También en esas dos claves, UN solo `>` de cita al inicio (tras el prefijo, si lo hay) y
@@ -80,6 +81,13 @@ export const AVISO_INVALIDO = 'el teléfono de prueba recibiría lo INCRUSTADO e
 export const USO = 'node scripts/plataforma/datos-asistente.mjs --proyecto <id> --tenant <id> --accion '
   + `${ACCIONES.join('|')} [--flujo <json>] [--datos <json>] [--telefonos <json>] [--version <n>] [--respaldo <ruta>] [--aplicar] [--confirmo-produccion <tenant>]`;
 
+const FECHA_Y_HORA = /(?<!\d)(?:(?:19|20)\d\d[-/](?:0[1-9]|1[0-2])[-/](?:0[1-9]|[12]\d|3[01])|(?:0?[1-9]|[12]\d|3[01])[-/](?:0?[1-9]|1[0-2])[-/](?:19|20)\d\d)(?:[ T](?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)?(?!\d)/g;
+/** Un sha: hexadecimal de 7 o más con alguna letra. */
+const SHA = /(?<![\p{L}\p{N}])(?=\d*[a-f])[0-9a-f]{7,64}(?![\p{L}\p{N}])/giu;
+/** 8 cifras seguidas o más, ignorando espacios y guiones, fuera de una fecha con hora y de un sha. */
+const traeTelefono = (texto) => /\d(?:[ -]*\d){7,}/.test(texto.normalize('NFKC').replace(/\p{Cf}/gu, '')
+  .replace(FECHA_Y_HORA, ',').replace(SHA, ','));
+
 export function analizarArgumentos(argv, env = process.env) {
   const valores = {};
   let aplicar = false;
@@ -88,9 +96,12 @@ export function analizarArgumentos(argv, env = process.env) {
     if (argv[i] === '--aplicar') { aplicar = true; continue; }
     // Un argumento suelto puede ser un número o un dato: no se repite.
     if (!String(argv[i]).startsWith('--')) return { ok: false, motivo: 'hay un argumento suelto, sin su opción' };
-    if (!CON_VALOR.includes(nombre)) return { ok: false, motivo: `opción desconocida: --${nombre.split('=')[0].slice(0, 40).replace(/\d{5,}/g, '…')}` };
+    if (!CON_VALOR.includes(nombre)) return { ok: false, motivo: 'opción desconocida (no se repite: podría traer un dato)' };
     if (nombre in valores || argv[i + 1] === undefined) return { ok: false, motivo: `--${nombre} repetida o sin valor` };
     valores[nombre] = argv[++i];
+  }
+  for (const nombre of ['aprobado-por', 'pruebas']) {
+    if (traeTelefono(valores[nombre] ?? '')) return { ok: false, motivo: `--${nombre} trae un número con forma de teléfono: queda en la auditoría, quítelo` };
   }
   const proyecto = comprobarProyecto(valores.proyecto, env);
   if (!proyecto.ok) return { ok: false, motivo: proyecto.motivo };
@@ -175,12 +186,15 @@ const MARCAS_DEL_CODIGO = /\{(?:NEGOCIO|DIRECCION|HORARIO|ALIAS|MONTO)\}/g;
 
 /** Solo en el guion en listas: las marcas que llena su motor y el prefijo de mercado. */
 const LISTAS = ['promptVoz', 'promptVozB'];
+/** Las que el motor con `promptVozB` llena, una vez cada una (`vxPromptEstable`, `externo-motor.js`; la prueba las compara). */
+export const MARCAS_DEL_MOTOR = ['UBICACION', 'HORARIO', 'GRUPO_ENLACE', 'NEGOCIO', 'PAIS', 'PAGO', 'EMOJIS', 'TRATO'];
 const MARCAS_DEL_GUION = /\{(?:UBICACION|GRUPO_ENLACE|PAIS|PAGO|EMOJIS|TRATO)\}/g;
 const PREFIJO_DE_MERCADO = /^\s*\[\[(?:AR|BO)\]\]/;
 /** UN `>` de cita al inicio de la línea, tras el prefijo de mercado si lo hay. `>>` no es una cita. */
-const CITA = /^(\s*(?:\[\[(?:AR|BO)\]\]\s*)?)>(?![<>])/;
+const CITA = /^(\s*(?:\[\[(?:AR|BO)\]\]\s*)?)>/;
 const sinMarcas = (texto, clave) => (LISTAS.includes(clave)
-  ? texto.replace(CITA, '$1').replace(PREFIJO_DE_MERCADO, ' ').replace(MARCAS_DEL_GUION, ' ') : texto)
+  // Primero el prefijo y después la cita: `> [[AR]] x` no es un prefijo (el motor no lo filtra) y el corchete queda.
+  ? texto.replace(PREFIJO_DE_MERCADO, ' ').replace(CITA, '$1').replace(MARCAS_DEL_GUION, ' ') : texto)
   .replace(MARCAS_DEL_CODIGO, ' ');
 const mercadoDe = (texto) => /^\s*\[\[(AR|BO)\]\]/.exec(texto)?.[1] ?? null;
 
@@ -198,7 +212,7 @@ const guionDe = (claves) => LISTAS.flatMap((clave) => textosDe(claves[clave]).fl
  */
 function marcasDeMas(antes, despues) {
   const enDosPartes = despues.promptVozB !== undefined;
-  const llenas = new Set(enDosPartes ? ['UBICACION', 'HORARIO', 'GRUPO_ENLACE', 'NEGOCIO', 'PAIS', 'PAGO', 'EMOJIS', 'TRATO'] : ['NEGOCIO']);
+  const llenas = new Set(enDosPartes ? MARCAS_DEL_MOTOR : ['NEGOCIO']);
   const hallazgos = new Map();
   for (const mercado of enDosPartes ? ['AR', 'BO'] : [null]) {
     const nuevo = vistaDe(guionDe(despues), mercado);
@@ -239,7 +253,7 @@ const parrafos = (t) => t.split(/\n+/).map((p) => p.trim()).filter(Boolean);
  * la consola (`verificarPatrones`). Devuelve `{ clave, nivel, detalle, texto }`, más `etiquetas` en los hallazgos de las
  * reglas de comportamiento (los de forma no la traen); un texto limpio no aparece.
  */
-export function revisarTextos(antes = {}, despues = {}, revision) {
+export function revisarTextos(antes = {}, despues = {}, revision, validador) {
   const hallazgos = [];
   for (const clave of REVISADAS) {
     const corta = CORTAS.includes(clave);
@@ -261,6 +275,10 @@ export function revisarTextos(antes = {}, despues = {}, revision) {
     const juntos = new Map(grupos.filter((g) => g.length > 1)
       .map((g) => [g.map(([t]) => t).join(' '), g.map(([, l]) => l).join(' ')]).filter(([, l]) => l.length <= 1500));
     for (const [texto, limpio] of [...limpios, ...juntos]) {
+      // El servidor juzga el texto con las marcas puestas: sin ellas puede quedar «No soy un bot». No se hereda.
+      // Los párrafos juntos no: las líneas que de verdad llegan unidas las juzga `revisarVentanas`.
+      const motivo = juntos.has(texto) ? '' : validador.motivoDeRechazo({ datosQueNoTenemos: limpio }).split(':')[0];
+      if (motivo) hallazgos.push({ clave, nivel: 'rechazado', detalle: `sin las marcas, el validador lo rechaza: ${motivo}`, texto });
       const r = revision(limpio);
       if (r.nivel === 'limpio') continue;
       const detalle = r.coincidencias.includes('tope') ? 'tope: el resto del párrafo no se revisó' : r.coincidencias.join(', ');
@@ -390,7 +408,7 @@ async function cambiarInterruptor(cfg, contexto, estado) {
     if (interruptor.activo === activo) { log(`  Ya está ${activo ? 'encendido' : 'apagado'}: sin diferencias.`); return 0; }
     if (activo) {
       // La vigente puede venir de la siembra, que solo avisa: al publicarla se revisa entera, contra nada.
-      const hallazgos = revisarTextos({}, claves, revision);
+      const hallazgos = revisarTextos({}, claves, revision, validador);
       const ventanas = revisarVentanas({}, claves, revision, validador);
       for (const h of [...hallazgos, ...ventanas]) log(`  AVISO de revisión (${h.clave}, ${h.nivel}: ${h.detalle}): «${visible(h.texto)}»`);
       if (ventanas.some((h) => h.delValidador)) { log('✗ No se enciende: hay líneas que, unidas, el validador rechaza.'); return 2; }
@@ -479,12 +497,12 @@ export async function ejecutar(cfg, { db, FieldValue, validador, revision, leerT
   const antes = clavesDe(vigente) ?? {};
   // Volver a lo que ya estuvo vigente es la salida de emergencia: avisa y no frena.
   const emergencia = cfg.accion === 'volver' && (await yaVigentes(ficha)).has(destino.n);
-  const hallazgos = revisarTextos(antes, claves, revision);
+  const hallazgos = revisarTextos(antes, claves, revision, validador);
   // La primera siembra copia lo que trae el JSON indicado: sus hallazgos se avisan. Lo demás frena como siempre.
   const primeraSiembra = cfg.accion === 'sembrar' && vigente === undefined;
   if (primeraSiembra) log('  Origen: el JSON de --flujo. NO se comprueba que sea el publicado: verifíquelo antes de aplicar.');
   // Las etiquetas que la vigente ya trae, por clave.
-  const heredadas = new Set(revisarTextos({}, antes, revision)
+  const heredadas = new Set(revisarTextos({}, antes, revision, validador)
     .flatMap((h) => (h.etiquetas ?? []).filter((e) => HEREDABLES.has(e)).map((e) => `${h.clave}|${e}`)));
   let frena = false;
   for (const h of hallazgos) {
