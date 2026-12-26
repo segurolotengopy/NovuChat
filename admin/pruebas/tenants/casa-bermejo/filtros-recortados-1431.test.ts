@@ -33,7 +33,7 @@ const INTACTAS = [
   'No hacemos envíos a tu ciudad con pago contra entrega. El pago es total antes del despacho.',
   'No enviamos a tu ciudad con pago al recibir.',
   'La instalación en tu ciudad está fuera de la cobertura de la garantía.',
-  'No llegamos a tu ciudad en 24 horas.',   // sin el plazo de «3 a 5 días» que seguía: el comercio no lo ofrece (26/12/2026, `sin-respaldo-26-12`)
+  'No llegamos a tu ciudad en 24 horas, tarda de 3 a 5 días.',
   'No hay envíos a tu ciudad los feriados.',
   'No hay reparto en la ciudad de Bermejo, pero puedes recoger en tienda.',
   'No enviamos a la ciudad de Miami.',

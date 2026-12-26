@@ -61,9 +61,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 25/12/2026: re-fijadas al unir main en la rama del QR vencido, con el pedido nuevo con cobro en la ficha (externo-modelo.js): respecto de main solo cambian las líneas de ese PR.
   // 25/12/2026: re-fijadas porque cada nodo lleva solo el código que alcanza (tamaño del flujo): la pieza sigue incluida entera donde se usa; sin cambio de nodos ni de mensajes.
   // 25/12/2026: re-fijadas por el control de respaldo, APAGADO (Analisis/52): cambian solo «Armar mensajes» y «Armar avisos», por la librería común y la línea 193 de `externo-modelo.js`; sin cambio de nodos ni de mensajes.
-  // 26/12/2026: re-fijadas por las respuestas del modelo sin respaldo (promesa con el QR abierto o el pedido listo, dólares en palabras, envío gratis o con plazo); sin cambio de nodos ni de mensajes al cliente.
-  'casa-bermejo.json': 'b2cd7c92-6660b777-134c850a-4ced0f19-d3251978-97b3bb29-eefac215-41235be0'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '2d672a1d-754d1525-0fb90c40-8bec6ab2-27da5bcc-8408e896-5d0ceee2-704be044'.replace(/-/g, ''),
+  // 26/12/2026: re-fijadas por las respuestas del modelo sin respaldo (promesa con el QR abierto o el pedido listo, dólares en palabras); sin cambio de nodos ni de mensajes al cliente.
+  'casa-bermejo.json': 'c82208f4-34f1da72-4266989a-5bf5c327-6d2e8d40-9a9a352c-41f21213-a4124342'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '21005203-abc4ac93-398adf94-719476a7-23ceb510-b3468f0a-def7401f-dbd0189b'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

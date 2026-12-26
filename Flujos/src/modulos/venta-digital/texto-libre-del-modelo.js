@@ -188,7 +188,7 @@ function vxMencionaDolares(texto) {
   // Sin las marcas de formato de WhatsApp («*50* dólares») y con los espacios juntos (así ninguna expresión de abajo se demora con un texto lleno de espacios).
   const t = String(texto === undefined || texto === null ? '' : texto).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f*_~`]/g, '').replace(/[^\S\n]+/g, ' ').replace(/ ?\n[ \n]*/g, '\n');
   const mon = String.raw`(?:usd|us\s?\$|u\$s|u\$d|dolar(?:es)?)`;
-  if (new RegExp(String.raw`\d\s*(?:en\s)?` + mon + String.raw`(?![a-z])|(?<![a-z])` + mon + String.raw`\s*[:=-]?\s*\$?\s*\d`).test(t)) return true;
+  if (new RegExp(String.raw`\d(?:\s*| en )` + mon + String.raw`(?![a-z])|(?<![a-z])` + mon + String.raw`\s*[:=-]?\s*\$?\s*\d`).test(t)) return true;
   // También en PALABRAS (26/12/2026): «cincuenta dólares», «2 mil dólares», «50 (cincuenta) dólares», «USD cincuenta».
   const pal = String.raw`(?:una?|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieci[a-z]+|veint[a-z]+|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|(?:dos|tres|cuatro|seis|sete|ocho|nove)cient[oa]s|quinient[oa]s|mil|miles|millon|millones)`;
   if (new RegExp(String.raw`(?:(?<![a-z])` + pal + String.raw`|\d)[\s()]*(?:de\s+)?` + mon + String.raw`(?![a-z])|(?<![a-z])(?:usd|us\s?\$|u\$s|u\$d)\s*[:=-]?\s*` + pal + String.raw`(?![a-z])`).test(t)) return true;
@@ -210,10 +210,8 @@ function vxNumeroDeModelo(texto, x, vendibles) {
 // disponibles / en stock» se cambia por «disponible»; cualquier otra cuenta de existencias («quedan 3», «tenemos 5 unidades», «stock: 7») deja el texto al código.
 const VX_STOCK_DISPONIBLE = /\b\d+\s+(?:unidades|unidad)\s+(?:disponibles?|en stock|en existencia)\b/gi;
 const VX_STOCK_CUENTA = /\b(?:quedan?|hay|tenemos|contamos con|tengo)\s+(?:solo\s+|solamente\s+|apenas\s+)?\d+\s+(?:unidades|unidad)\b|\bquedan?\s+(?:solo\s+|solamente\s+|apenas\s+)?\d+\s*(?:[.,;:!)]|$|disponibles?\b)|\bstock\s*(?:de|:)?\s*\d+|\b\d+\s+en (?:stock|existencia)\b|\(\s*\d+\s+unidad/;
-// `enCierre`: ahí todo lo que hable del envío ya lo quita `vxRespuestaEnElCierre`, con la oración que se apoya en ello.
-function vxRedaccionLibre(texto, textoCliente, c, enCierre) {
-  const recorta = (x) => (enCierre === true ? x : vxSinEnvioPrometido(x, textoCliente, c));
-  const crudo = typeof texto === 'string' ? recorta(vxSinFugas(mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles).replace(VX_STOCK_DISPONIBLE, 'disponible'))) : '';
+function vxRedaccionLibre(texto, textoCliente, c) {
+  const crudo = typeof texto === 'string' ? vxSinFugas(mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles).replace(VX_STOCK_DISPONIBLE, 'disponible')) : '';
   if (VX_STOCK_CUENTA.test(crudo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return '';
   if (crudo === '' || crudo.length > 4000) return '';   // 4000: el tope del cuerpo de un mensaje de texto de WhatsApp (límite técnico de Meta)
   if (vxAfirmaPagoRecibido(crudo) || vxDatosDePagoInventados(crudo) || vxNiegaSerIA(crudo) || vxMencionaDolares(crudo)) return '';   // regla 6: orden de Andres del 19/12/2026, NUNCA en USD
@@ -390,63 +388,9 @@ function vxSinEnvioSinRespaldo(t, c) { return c && c.modeloResp && c.modeloResp.
 function vxSinRespaldo(c) { return !!(c && c.modeloResp && c.modeloResp.respaldo === 'fija'); }
 // RESPUESTAS SIN RESPALDO (botón de Andres, 26/12/2026). Con el método libre, en TODO estado del pedido:
 //  - `vxSinGestionSuelta`: una promesa de gestión en un turno que NO pasa con recepción (QR abierto, pedido listo, un cambio del pedido) se quita; si el turno es una consulta, quien llama lo pasa con recepción.
-//  - `vxSinEnvioPrometido`: el envío gratis o con plazo no es un dato del comercio: la oración que lo AFIRMA se quita. La que lo niega («no es gratis», «no tengo confirmado un plazo de 2 días») sale. Con el control de respaldo y la respuesta aprobada, no se recorta.
 function vxSinGestionSuelta(t) { const r = vxPrometeGestion(t) ? vxSinOraciones(t, vxPrometeGestion, VX_CORTE_DE_ORACION) : t; return vxPrometeGestion(r) ? '' : r; }
-const VX_ENVIO_GRATIS = /\b(?:gratis|gratuit\w*|sin (?:ningun )?(?:costo|cargo)|por nuestra cuenta|no tienen? (?:ningun )?costo(?! (?:fijo|definido|confirmado|unico))|no (?:te |le |se )?cobra(?:mos)?)\b/;
-const VX_ENVIO_PLAZO = /\b(?:\d+|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte|veinticuatro|cuarenta y ocho)(?: \w+)? (?:dias?|horas?|hs|hrs|h|semanas?)\b|\b\d+h\b|\bhoy mismo\b|(?<!\b(?:la|esta) )\bmanana\b|\b(?:en el|el mismo|al) dia(?: siguiente)?\b|\besta misma semana\b/;
-const VX_SOLO_AFIRMA = /^(?:(?:si|claro|por supuesto|asi es|correcto|exacto|efectivamente|claro que si) ?)+$/;   // «¡Sí!» suelto confirmaría lo que se quitó
-// Horas o días de otra cosa: la carga, la música, la garantía, el horario de la tienda («de 9 a 18 horas»).
-const VX_NO_ES_ENTREGA = /\b(?:bateria|autonomia|reproduccion|uso|carga\w*|musica|sonido|audio|rinde\w*|dura\w*|continu[oa]s?|falla\w*|garantia|avis\w+|reclam\w+|cambi\w+|devol\w+)\b|\bde \d+(?: \d+)? a \d+(?: \d+)? (?:horas?|hs|hrs|h)\b/;
-// «Gratis» de otra cosa: el recojo, un kit, el soporte. Un «gratis» sin sujeto propio («…a tu casa, totalmente gratis») es del envío que nombra la oración.
-const VX_ES_ENVIO = /\b(?:envi(?:o|os|a|an|as|amos|aremos|arte|arlo|arla)|despach\w*|encomiendas?|flete|delivery|courier|transportadoras?|domicilio|entrega|(?:a|en|hasta) (?:tu|su) (?:casa|puerta|ciudad))\b/;
-const VX_NO_ES_ENVIO = /\b(?:recoj\w*|recog\w*|retir\w*|kits?|garantia|soporte|instalacion|asesor\w*|regalo|obsequio|accesorios?|incluye)\b/;
-const VX_GRATIS_SIN_SUJETO = /^(?:(?:es|son|va|van|sale|y|todo|totalmente|completamente|adicional|alguno|para|ti|usted|gratis|gratuit\w*|sin|ningun|costo|cargo|por|nuestra|cuenta) ?)+$/;
-const VX_CORTE_DE_CLAUSULA = /[,;:()]|\bpero\b|\s(?:y|o)\s(?!(?:\d|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve)\b|\d)|\scon\s(?=(?:el |un )?(?:env[ií]o|delivery|despacho)\b)/gi;
-function vxNiegaLaClausula(n) { return /\b(?:no|nunca|tampoco|ningun|ninguna)\b/.test(n.replace(/\bno (?:mas|solo|hay problema|(?:te|se) preocupes?|(?:se )?(?:tarda|demora|pasa)|tienen? (?:ningun )?costo|(?:te |le |se )?cobra(?:mos)?)\b|\bsin ningun\b/g, ' ')); }
-// Dónde empieza la primera cláusula que AFIRMA un envío gratis o con plazo; -1 = ninguna.
-function vxAfirmaEnvioPrometido(o, delCliente) {
-  const tema = (n) => VX_CIERRE_ENVIO.test(n) || VX_CIERRE_ENTREGA.test(n.replace(/\bentregan? (?:hasta |unos )?\d+ ?(?:w|watts?|btu)\b/g, ' '));
-  const n = vcNorm(o), pregunta = /[?¿]/.test(o), corta = delCliente && n.split(' ').length <= 6;   // «En 48 horas.» contesta lo que el cliente preguntó del envío
-  if (/\bno es (?:asi|cierto|verdad)\b/.test(n) || !corta && !tema(n)) return -1;
-  const cortes = [...o.matchAll(VX_CORTE_DE_CLAUSULA)].map((m) => [m.index, m.index + m[0].length]);
-  let desde = 0, inicio = 0;
-  for (const [a, b] of [...cortes, [o.length, o.length]]) {
-    const x = vcNorm(o.slice(desde, a));
-    const gratis = VX_ENVIO_GRATIS.test(x) && (VX_ES_ENVIO.test(x) || !VX_NO_ES_ENVIO.test(x) && (corta || VX_GRATIS_SIN_SUJETO.test(x) && VX_ES_ENVIO.test(n)));
-    if (!vxNiegaLaClausula(x) && (gratis || !pregunta && VX_ENVIO_PLAZO.test(x) && (corta || tema(x)) && !VX_NO_ES_ENTREGA.test(x))) return inicio;
-    desde = b; inicio = a;
-  }
-  return -1;
-}
-const VX_SE_APOYA = /^(?:eso|esto|ese|esa|asi que|por eso|incluso) /;   // «Eso incluye el seguro.» no se entiende sin la oración que se quitó
 // Las oraciones de una línea, sin cortar en «Bs. 450» ni tras el número de una lista («2. …»).
 const VX_CORTE_DE_ORACION = /(?<=[.!?…])(?<!\bav\.)(?<!^\s*\d{1,2}\.)(?!(?<=\b(?:bs|ars|aprox)\.)\s+\d)\s+/i;
-function vxSinEnvioPrometido(t, textoCliente, c) {
-  if (typeof t !== 'string' || t === '' || c && c.modeloResp && c.modeloResp.respaldo === 'respaldada') return t;
-  const q = vcNorm(textoCliente), delCliente = VX_CIERRE_ENVIO.test(q) || VX_CIERRE_ENTREGA.test(q);
-  let quito = false;
-  const lineas = [];
-  for (const l of t.split('\n')) {
-    let deEsta = false, seFue = false;
-    const queda = l.split(VX_CORTE_DE_ORACION).map((o) => {
-      const i = vxAfirmaEnvioPrometido(o, delCliente);
-      if (i < 0) { const cuelga = seFue && VX_SE_APOYA.test(vcNorm(o)); seFue = cuelga; return cuelga ? '' : o; }
-      deEsta = true; seFue = true;
-      const antes = o.slice(0, i).trim();   // «La billetera cuesta Bs. 450 y llega en 48 horas»: el precio se queda
-      return rxImportesDelTexto(antes).length > 0 ? antes + (antes.split('(').length > antes.split(')').length ? ').' : '.') : '';
-    }).filter((o) => o !== '').join(' ');
-    if (!deEsta) { lineas.push(l); continue; }
-    quito = true;
-    if (/[\p{L}\p{N}]/u.test(queda.replace(/^\s*\d{1,2}[.)]\s*$/, ''))) { lineas.push(queda); continue; }
-    while (lineas.length > 0 && lineas[lineas.length - 1].trim() === '') lineas.pop();   // la línea se fue entera: también el título que la anunciaba
-    if (lineas.length > 0 && /:[*_\s]*$/.test(lineas[lineas.length - 1])) lineas.pop();
-  }
-  if (!quito) return t;
-  const r = vxSinOraciones(lineas.join('\n'), (o) => VX_SOLO_AFIRMA.test(vcNorm(o)), VX_CORTE_DE_ORACION);
-  return rxSinAnuncioColgado(r);
-}
-// ¿Lo único que contestó el modelo era un envío que el comercio no ofrece? Entonces nadie contestó la consulta: pasa con recepción.
-function vxSoloPrometeEnvio(texto, textoCliente, c) { const t = typeof texto === 'string' ? tmLimpiar(texto).trim() : ''; return t !== '' && vxSinEnvioPrometido(t, textoCliente, c) === ''; }
 // PEDIDO LISTO Y UN TURNO QUE NO LO CAMBIA (prueba real del 24/12/2026: «Gracias» o «¿qué colores tiene?» recibían el resumen entero en lugar de la respuesta del modelo, que era buena). Sale la respuesta del modelo, ya revisada por las redes
 // de siempre, sin las oraciones que dan por hecho un cambio que el código no hizo («cancelo tu pedido») ni un costo o plazo de envío inventado; «Armar mensajes» le suma UNA línea del pedido pendiente con sus botones. Quien va a confirmar o a pagar ve el resumen entero.
 const VX_AFIRMA_CAMBIO = /\b(?:cancel(?:o|e|amos|ado)|anul(?:o|e|amos|ado)|quit(?:o|e|amos|ado)|elimin(?:o|e|amos|ado)|actualic[ea]\w*|actualiz(?:o|amos|ado)|modific(?:o|amos|ado)|modifique|cambie|cambiado)\b|\bqueda (?:cancelad|anulad)\w*/;
@@ -483,7 +427,7 @@ function vxRespuestaConPendiente(textoModelo, textoCliente, c) {
 }
 function vxRespuestaEnElCierre(textoModelo, textoCliente, c, tope) {
   if (typeof textoModelo !== 'string') return '';
-  const red = !vxTextoLibreHabilitado(c) ? '' : vxMetodoLibre(c) ? vxRedaccionLibre(textoModelo, textoCliente, c, true) : vxRedaccionAmpliada(textoModelo, textoCliente, c);   // compuerta en la MISMA línea (prueba estática de «compuerta-entradas-extra»)
+  const red = !vxTextoLibreHabilitado(c) ? '' : vxMetodoLibre(c) ? vxRedaccionLibre(textoModelo, textoCliente, c) : vxRedaccionAmpliada(textoModelo, textoCliente, c);   // compuerta en la MISMA línea (prueba estática de «compuerta-entradas-extra»)
   if (red === '') return '';
   const lineas = red.split('\n').map((l) => { let quitada = false; return l.split(/(?<=[.!?…])(?<!\b[Aa]v\.)\s+/).filter((o) => { const n = vcNorm(o); if (o.trim() === '') return false;
     const fuera = /[¿?]/.test(o) || VX_CIERRE_HECHO.test(n) || vxCierreHablaDelEnvio(n) || quitada && VX_CIERRE_ARRASTRE.test(n) || vxDaPorHecho(o) || vxAfirmaAgregado(o, false) || rxAfirmaAccion(o, vcNorm); quitada = fuera; return !fuera; }); });
