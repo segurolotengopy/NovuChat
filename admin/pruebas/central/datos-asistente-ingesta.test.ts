@@ -129,3 +129,32 @@ describe('quién recibe qué', () => {
     expect('datosDelAsistente' in r.cuerpo).toBe(false);
   });
 });
+
+describe('datosDeConsola (`datosAsistente.consola`)', () => {
+  const consola = (soloPrueba: boolean) => ({ consola: { campos: ['tratamiento'], soloPrueba } });
+  const negocio = (extra: Record<string, unknown>) => db.doc(`tenants/${T}/config/negocio`)
+    .set({ nombreNegocio: 'Datos en vivo', zonaHoraria: 'America/La_Paz', moneda: 'BOB', ...extra });
+
+  it('NEGADO: sin el campo, el cuerpo es idéntico byte a byte aunque Configuración tenga el dato', async () => {
+    await negocio({ tratamiento: 'usted' });
+    await ficha();
+    const base = await configuracion(CLIENTE);
+    expect('datosDeConsola' in base.cuerpo).toBe(false);
+    for (const cfg of [null, ENCENDIDO.activo, { consola: null }, { consola: { campos: [] } }, consola(true)]) {
+      await ficha(cfg);
+      const r = (await configuracion(CLIENTE)).cuerpo;
+      expect('datosDeConsola' in r, JSON.stringify(cfg)).toBe(false);
+      expect(JSON.stringify(r), JSON.stringify(cfg)).toBe(base.texto);
+    }
+  });
+
+  it('encendido solo AGREGA la clave, sin depender de `activo`', async () => {
+    await negocio({ tratamiento: 'usted' });
+    await ficha();
+    const base = await configuracion(CLIENTE);
+    await ficha(consola(false));
+    const { datosDeConsola, ...resto } = (await configuracion(CLIENTE)).cuerpo;
+    expect(datosDeConsola).toEqual({ tratamiento: 'usted' });
+    expect(JSON.stringify(resto)).toBe(base.texto);
+  });
+});

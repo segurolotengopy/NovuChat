@@ -4314,6 +4314,8 @@ describe('H2-R: intervención de una persona, cerrada al navegador', () => {
         await assertFails(updateDoc(ficha, { 'datosAsistente.vigente': 2 }), `${nombre}: vigente`);
         await assertFails(updateDoc(ficha, { 'datosAsistente.telefonosDePrueba': ['59170000002'] }), `${nombre}: telefonosDePrueba`);
         await assertFails(setDoc(ficha, { datosAsistente: ENCENDIDO }, { merge: true }), `${nombre}: el interruptor entero`);
+        // Qué campos de Configuración lee el flujo (`datosAsistente.consola`): tampoco.
+        await assertFails(updateDoc(ficha, { 'datosAsistente.consola': { campos: ['horario'], soloPrueba: false } }), `${nombre}: consola`);
       }
       // Control: la escritura de arriba quedó como la dejó el servidor.
       await entorno.withSecurityRulesDisabled(async (ctx) => {

@@ -1,0 +1,109 @@
+/**
+ * DATOS DE CONFIGURACIÓN QUE EL FLUJO LEE EN CADA TURNO: cinco campos de `config/negocio` (26/12/2026).
+ *
+ * QUÉ ES. Con `tenants/{t}.datosAsistente.consola = { campos: [...], soloPrueba: bool }`, `configuracionFlujo` agrega
+ * `datosDeConsola` con lo que el comercio escribió en la consola. Ningún navegador escribe esa ficha. Sin el campo, la
+ * respuesta es la de siempre (`{}`). No depende de `datosAsistente.activo`.
+ *
+ * SOLO VIAJA lo encendido Y escrito explícitamente: el servidor completa `tu` y `pocos` cuando no hay dato, y ese
+ * relleno no debe pisar el guion del flujo. Lo que no se puede leer o no pasa el validador no viaja (se omite ese campo).
+ *
+ * Función pura: no lee la base y nunca lanza.
+ */
+import { logger } from 'firebase-functions';
+import { leerTelefonosDePrueba } from '../../core/conversacion/salidaCampana.js';
+import { horarioParaFlujos } from '../../core/prompt/horario-tramos.js';
+import { NIVELES_EMOJIS, horarioAtencion, type NivelEmojis } from '../../core/prompt/prompt.js';
+import { motivoDeRechazo } from './datosAsistente.js';
+
+export const CAMPOS_DE_CONSOLA = ['horario', 'tratamiento', 'estiloEmojis', 'mensajeCierre', 'mensajeErrorTemporal'] as const;
+export type CampoDeConsola = typeof CAMPOS_DE_CONSOLA[number];
+
+/** Tope de `horario.texto`: un horario que no cabe no viaja (cortado mentiría sobre algún día). */
+export const TOPE_TEXTO_HORARIO = 200;
+
+export interface DatosDeConsola {
+  horario?: { dias: Record<string, string>; texto: string };
+  tratamiento?: 'tu' | 'usted';
+  emojis?: NivelEmojis;
+  mensajeCierre?: string;
+  mensajeErrorTemporal?: string;
+}
+
+const DIAS = ['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom'] as const;
+const CERRADO = /^cerrad[oa]s?$/i;
+
+const tramos = (valor: string): string[][] => valor.split(',').map((t) => t.split('-'));
+const delDia = (valor: string): string => String(horarioParaFlujos({ lun: valor })['lun'] ?? '');
+
+/** ¿El día está escrito entero en forma legible? Ningún tramo puede perderse al normalizarlo. */
+function diaLegible(original: string, normalizado: string): boolean {
+  if (CERRADO.test(original)) return normalizado === 'cerrado';
+  if (normalizado === '' || normalizado === 'cerrado') return false;
+  const juntos = tramos(normalizado);
+  return original.split(/[,;]/).every((parte) => {
+    const solo = delDia(parte.trim());
+    if (solo === '' || solo === 'cerrado') return false;
+    const [abre = '', cierra = ''] = solo.split('-');
+    return juntos.some(([a = '', c = '']) => a <= abre && cierra <= c);
+  });
+}
+
+function horarioDe(horarios: unknown): DatosDeConsola['horario'] | undefined {
+  if (typeof horarios !== 'object' || horarios === null) return undefined;
+  const h = horarios as Record<string, unknown>;
+  const normalizados = horarioParaFlujos(h);
+  const dias: Record<string, string> = {};
+  for (const dia of DIAS) {
+    const original = h[dia];
+    const normalizado = normalizados[dia];
+    if (typeof original !== 'string' || typeof normalizado !== 'string') return undefined;
+    if (!diaLegible(original.trim(), normalizado)) return undefined;
+    dias[dia] = normalizado;
+  }
+  const texto = horarioAtencion(h);
+  return texto !== '' && texto.length <= TOPE_TEXTO_HORARIO ? { dias, texto } : undefined;
+}
+
+function mensajeDe(valor: unknown, campo: CampoDeConsola): string | undefined {
+  if (typeof valor !== 'string' || valor.trim() === '') return undefined;
+  const texto = valor.trim();
+  const motivo = motivoDeRechazo({ textos: { x: texto } });
+  if (!motivo) return texto;
+  logger.warn('configuracionFlujo: dato de consola no entregado', {
+    evento: 'configuracion_flujo', campo, codigo: motivo.split(':')[0],
+  });
+  return undefined;
+}
+
+export function datosDeConsolaParaElFlujo(
+  ficha: Record<string, unknown>, negocio: Record<string, unknown>, telefono: string | null,
+): { datosDeConsola?: DatosDeConsola } {
+  try {
+    const cfg = ficha['datosAsistente'] as Record<string, unknown> | null | undefined;
+    const consola = cfg?.['consola'] as Record<string, unknown> | null | undefined;
+    const campos = consola?.['campos'];
+    if (!Array.isArray(campos)) return {};
+    // Falla cerrado: solo `false` o la ausencia abren a todos los teléfonos.
+    const soloPrueba = consola?.['soloPrueba'] !== undefined && consola['soloPrueba'] !== false;
+    if (soloPrueba && (telefono === null || !leerTelefonosDePrueba(cfg).includes(telefono))) return {};
+    const encendido = (c: CampoDeConsola): boolean => campos.includes(c);
+    const datos: DatosDeConsola = {};
+    if (encendido('horario')) {
+      const horario = horarioDe(negocio['horarios']);
+      if (horario) datos.horario = horario;
+    }
+    const tratamiento = negocio['tratamiento'];
+    if (encendido('tratamiento') && (tratamiento === 'tu' || tratamiento === 'usted')) datos.tratamiento = tratamiento;
+    const emojis = negocio['estiloEmojis'];
+    if (encendido('estiloEmojis') && (NIVELES_EMOJIS as readonly unknown[]).includes(emojis)) datos.emojis = emojis as NivelEmojis;
+    for (const campo of ['mensajeCierre', 'mensajeErrorTemporal'] as const) {
+      const texto = encendido(campo) ? mensajeDe(negocio[campo], campo) : undefined;
+      if (texto !== undefined) datos[campo] = texto;
+    }
+    return Object.keys(datos).length ? { datosDeConsola: datos } : {};
+  } catch {
+    logger.warn('configuracionFlujo: datos de consola no entregados', { evento: 'configuracion_flujo', codigo: 'error' });
+    return {};
+  }
+}
