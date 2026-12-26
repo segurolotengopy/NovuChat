@@ -272,8 +272,19 @@ describe('injerto de los dos nodos', () => {
     expect(h.parameters.url.startsWith(`=${MARCADOR_URL}${RUTA}{{ `)).toBe(true);
     expect(h.parameters.url).toContain("$('Entrada').first().json.pedirFicha");
     expect(h.parameters.options.timeout).toBe(TIMEOUT_FICHA_MS);
+    expect(TIMEOUT_FICHA_MS).toBe(5000);
     expect(h.parameters.options.response.response).toEqual({ fullResponse: true, neverError: true });
     expect([h.alwaysOutputData, h.onError, h.retryOnFail]).toEqual([true, 'continueRegularOutput', false]);
+  });
+  it('`timeoutMs` baja el tope de ESE flujo, y la guardia solo lo acepta si recibe el mismo valor', () => {
+    const f = injertarFichaDelAnuncio(flujoDeMentira(), { ...OPCIONES, timeoutMs: 2000 });
+    expect(nodo(f, NODO_FICHA).parameters.options.timeout).toBe(2000);
+    expect(hallazgosDeLaFicha(f, { timeoutMs: 2000 })).toEqual([]);
+    expect(hallazgosDeLaFicha(f).join(' ')).toContain('parameters.options');
+    expect(hallazgosDeLaFicha(injertado(), { timeoutMs: 2000 }).join(' ')).toContain('parameters.options');
+    for (const timeoutMs of [0, 499, 5001, 2000.5, '2000', null]) {
+      expect(() => injertarFichaDelAnuncio(flujoDeMentira(), { ...OPCIONES, timeoutMs: timeoutMs as number }), String(timeoutMs)).toThrow(/timeoutMs/);
+    }
   });
   it('NIEGA: no se arma a medias ni dos veces', () => {
     const lanza = (cambio: Record<string, unknown>, mensaje: RegExp) => expect(() => injertarFichaDelAnuncio(flujoDeMentira(), { ...OPCIONES, ...cambio })).toThrow(mensaje);

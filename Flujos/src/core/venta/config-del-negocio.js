@@ -30,7 +30,7 @@
 // panel, con 409, con un cuerpo que no se entiende o con un cobro real a medio
 // configurar, el modo es SIMULADO y los rotulos vuelven. El sistema falla hacia
 // el rotulo, jamas hacia el silencio.
-const base = $('Config base').first().json;
+const baseIncrustada = $('Config base').first().json;
 
 // ---------------------------------------------------------------------------
 // EL 409 NO ES UN FALLO: ES LA RESPUESTA QUE CORTA EL SERVICIO.
@@ -62,6 +62,13 @@ const base = $('Config base').first().json;
 const respuesta = $input.first().json ?? {};
 const codigo = Number(respuesta.statusCode);
 const cuerpo = (respuesta.body ?? {});
+
+// DATOS EN VIVO: las claves que este flujo admite cambiar sin PR. Van sobre «Config base», DEBAJO de todo lo demás:
+// la consola, el cobro y los rótulos siguen mandando. Sin `datosDelAsistente` en la respuesta, `base` es lo incrustado.
+const CLAVES_EN_VIVO_DE_VENTA = ['nombreNegocio', 'horarioAtencion', 'direccion', 'datosQueNoTenemos', 'instruccionesExtra'];
+const base = typeof datosEnVivo === 'function'
+  ? datosEnVivo(baseIncrustada, codigo === 200 ? cuerpo : null, CLAVES_EN_VIVO_DE_VENTA)
+  : baseIncrustada;
 
 const util = (v) => (typeof v === 'string' && v.trim() !== '') ? v.trim() : undefined;
 const num = (v) => (typeof v === 'number' && Number.isFinite(v)) ? String(v) : undefined;

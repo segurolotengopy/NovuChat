@@ -25,6 +25,7 @@ import { GEMELOS_DE_CORE, textoConSembrado } from '../../lib/gemelos-de-core';
 import type { Flujo, J } from '../../lib/flujo';
 import { PRODUCCION, PRUEBA } from './mundo';
 import { RUTAS_RELATIVAS_E3 } from './librerias-comunes-e3';
+import { analizar, soloLoAlcanzable } from '../../../../Flujos/src/core/sin-agente/codigo-alcanzable.mjs';
 /** Los 2 nodos de la cadena de Claude Haiku 5.5 (opción `modelo`, 18/12/2026). */
 const NODOS_DE_CLAUDE = ['Preparar pedido (Conversar con el modelo)', 'Conversar con el modelo (Anthropic)'];
 
@@ -236,6 +237,11 @@ describe('prohibición 7 y rutas de webhook', () => {
 describe('lo incluido es byte a byte igual a su fuente', () => {
   const codigo = (f: Flujo, n: string): string => String((nodo(f, n)['parameters'] as J)['jsCode']);
   const fuente = (r: string): string => leer(join(FLUJOS, r)).trimEnd();
+  // Desde el 25/12/2026 cada nodo lleva SOLO lo que alcanza (`codigo-alcanzable.mjs`): el esperado es esa poda de las fuentes, y además cada sentencia del nodo tiene que estar, letra por letra, en una de ellas.
+  const armado = (delante: string[], propio: string): string => soloLoAlcanzable([...delante.map((c) => ({ codigo: c, raiz: false, entero: c === fuente('../src/core/conversacion/baja.js') })), { codigo: propio, raiz: true }]).join('\n\n') + '\n';
+  const sinEdicion = (js: string, fuentes: string[], n: string): void => {
+    for (const s of analizar(js).body) expect(fuentes.some((f) => f.includes(js.slice(s.start, s.end))), `${n}: ${js.slice(s.start, s.start + 80)}`).toBe(true);
+  };
   // Los cuatro nodos neutros viven en core (la copia de experimental se borró en la Etapa 1a); `resumen-del-turno` es del módulo.
   const CARPETA_NEUTRO: Record<string, string> = { 'carga-de-entrada': '../src/core/sin-agente/turno/', 'puerta-del-turno': '../src/core/sin-agente/turno/', 'config-del-negocio': '../src/core/sin-agente/venta-digital/', 'normalizar-entrada': '../src/core/sin-agente/venta-digital/' };
   const rutaNeutro = (a: string): string => `${CARPETA_NEUTRO[a] ?? '../src/modulos/venta-digital/nodos/'}${a}.js`;
@@ -252,18 +258,25 @@ describe('lo incluido es byte a byte igual a su fuente', () => {
     const pares: [string, string][] = [['Carga de entrada', 'carga-de-entrada'], ['Config del negocio', 'config-del-negocio'], ['Normalizar entrada', 'normalizar-entrada'], ['Puerta del turno', 'puerta-del-turno'], ['Resumen del turno', 'resumen-del-turno']];
     for (const f of [PRODUCCION, PRUEBA]) {
       // «Carga de entrada» lleva ANTEPUESTA la rama del carrito del catálogo web (módulo catalogo-web); el código común del core va después, sin una edición.
-      for (const [n, a] of pares) expect(codigo(f, n), n).toBe([...libs, comun, n === 'Carga de entrada' ? cargaConCarrito(fuente(rutaNeutro(a))) : fuente(rutaNeutro(a))].join('\n\n') + '\n');
+      for (const [n, a] of pares) {
+        const propio = n === 'Carga de entrada' ? cargaConCarrito(fuente(rutaNeutro(a))) : fuente(rutaNeutro(a));
+        expect(codigo(f, n), n).toBe(armado([...libs, comun], propio));
+        sinEdicion(codigo(f, n), [...libs, comun, propio], n);
+      }
     }
   });
   // El catálogo por código (B2): los párrafos del core y las piezas comunes del módulo Productos (lista y intención), incluidos y nunca copiados.
   const LISTA_CATALOGO = ['../src/core/texto/parrafos.js', '../src/modulos/productos/lista-de-catalogo.js', '../src/modulos/productos/intencion-de-catalogo.js', '../src/modulos/productos/campana-de-area.js'].map(fuente);
   it('«Armar mensajes»: librerías + _comun + los constructores de mensajes comunes + su código', () => {
     const libs = LIBS.map(fuente);
-    const esperado = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/sin-agente/mensajes.js'), fuente('../src/modulos/venta-digital/salida-limpia.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/core/texto/negativa-sin-respaldo.js'), fuente('../src/core/texto/promesa-diferida.js'), fuente('../src/core/texto/filtro-redaccion-opciones.js'), fuente('../src/modulos/venta-digital/texto-del-modelo.js'), fuente('../src/modulos/pedidos/qr-del-pedido.js'), fuente('../src/modulos/pedidos/contacto-del-pedido.js'), fuente('../src/core/conversacion/baja.js'), fuente('../src/core/texto/identidad.js'), ...LISTA_CATALOGO, fuente('../src/modulos/crm/prospecto-de-venta.js'), fuente('../src/modulos/crm/planilla-de-venta.js'), fuente('../clientes/casa-bermejo/src/nodos/armar-mensajes.js')].join('\n\n') + '\n';
-    expect(codigo(PRODUCCION, 'Armar mensajes')).toBe(esperado);
-    const avisos = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/core/texto/negativa-sin-respaldo.js'), fuente('../src/core/texto/promesa-diferida.js'), fuente('../src/core/texto/filtro-redaccion-opciones.js'), fuente('../src/modulos/venta-digital/texto-del-modelo.js'), fuente('../src/modulos/pedidos/aviso-plantilla.js'), fuente('../clientes/casa-bermejo/src/nodos/armar-avisos.js')].join('\n\n') + '\n';
-    expect(codigo(PRODUCCION, 'Armar avisos')).toBe(avisos);
-    for (const [n, a] of [['Decidir turno', 'decidir-turno'], ['Interpretar lectura', 'interpretar-lectura']]) expect(codigo(PRODUCCION, n), n).toBe([...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), ...(n === 'Decidir turno' ? [fuente('../src/core/conversacion/baja.js'), ...LISTA_CATALOGO, fuente('../src/modulos/campanas/ficha-del-anuncio.js')] : []), fuente(`../clientes/casa-bermejo/src/nodos/${a}.js`)].join('\n\n') + '\n');
+    const mensajes = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/sin-agente/mensajes.js'), fuente('../src/modulos/venta-digital/salida-limpia.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/core/texto/negativa-sin-respaldo.js'), fuente('../src/core/texto/promesa-diferida.js'), fuente('../src/core/texto/filtro-redaccion-opciones.js'), fuente('../src/modulos/venta-digital/texto-del-modelo.js'), fuente('../src/modulos/pedidos/qr-del-pedido.js'), fuente('../src/modulos/pedidos/contacto-del-pedido.js'), fuente('../src/core/conversacion/baja.js'), fuente('../src/core/texto/identidad.js'), ...LISTA_CATALOGO, fuente('../src/modulos/crm/prospecto-de-venta.js'), fuente('../src/modulos/crm/planilla-de-venta.js'), fuente('../clientes/casa-bermejo/src/nodos/armar-mensajes.js')];
+    const avisos = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/core/texto/negativa-sin-respaldo.js'), fuente('../src/core/texto/promesa-diferida.js'), fuente('../src/core/texto/filtro-redaccion-opciones.js'), fuente('../src/modulos/venta-digital/texto-del-modelo.js'), fuente('../src/modulos/pedidos/aviso-plantilla.js'), fuente('../clientes/casa-bermejo/src/nodos/armar-avisos.js')];
+    const deTurno = (n: string, a: string): string[] => [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), ...(n === 'Decidir turno' ? [fuente('../src/core/conversacion/baja.js'), ...LISTA_CATALOGO, fuente('../src/modulos/campanas/ficha-del-anuncio.js')] : []), fuente(`../clientes/casa-bermejo/src/nodos/${a}.js`)];
+    const casos: [string, string[]][] = [['Armar mensajes', mensajes], ['Armar avisos', avisos], ['Decidir turno', deTurno('Decidir turno', 'decidir-turno')], ['Interpretar lectura', deTurno('Interpretar lectura', 'interpretar-lectura')]];
+    for (const [n, piezas] of casos) {
+      expect(codigo(PRODUCCION, n), n).toBe(armado(piezas.slice(0, -1), piezas.at(-1)!));
+      sinEdicion(codigo(PRODUCCION, n), piezas, n);
+    }
   });
   it('«Guardar comprobante» es el de Antonio (commit 7188637c), tal cual: huella fijada del nodo entero', () => {
     // La plantilla lleva la credencial como `@@cred:ingesta`; el armado la sustituye por el nombre del dato. Se vuelve a la forma de la plantilla antes de la huella.

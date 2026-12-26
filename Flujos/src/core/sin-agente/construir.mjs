@@ -142,6 +142,17 @@ export function leerProyecto(carpeta, configEnMemoria = null, { tope = TOPE_POR_
 
 const MARCA = /^@@(?:(todo|comun|solo)((?:\+[a-z][a-z0-9-]*)*):)?(.+)$/;
 
+/**
+ * Pega el código de un nodo: lo de `delante` (librerías, comunes y paquetes) y, al final, el código propio. Con `p.podar` el nodo lleva solo las declaraciones de `delante`
+ * que su código propio alcanza, y entera toda pieza de `p.enteras`. La función es la de `./codigo-alcanzable.mjs` y la pasa el armador de cada flujo, nunca un dato local; sin ella, el nodo lleva todo.
+ */
+export function pegar(p, delante, propios, nodo) {
+  const partes = typeof p.podar === 'function'
+    ? p.podar([...delante.map((codigo) => ({ codigo, raiz: false, entero: (p.enteras ?? []).includes(codigo) })), ...propios.map((codigo) => ({ codigo, raiz: true }))], nodo)
+    : [...delante, ...propios];
+  return partes.join('\n\n') + '\n';
+}
+
 /** El código con que se reemplaza una marca `@@…`. Lanza si la marca o la ruta no son válidas. */
 export function codigoDe(p, marca, nodo) {
   // `@@medio:<paquete>`: un módulo común de medios (`Flujos/src/core/medios/`), declarado como paquete en el config,
@@ -165,7 +176,7 @@ export function codigoDe(p, marca, nodo) {
     if (nucleo[1] === 'todo') delante.push(...p.librerias);
     if (nucleo[1] !== 'solo') delante.push(...p.comun);
     for (const pk of pedidos) delante.push(...p.paquetes[pk]);
-    return [...delante, ...fuente].join('\n\n') + '\n';
+    return pegar(p, delante, fuente, nodo);
   }
   const m = MARCA.exec(marca);
   if (!m) throw new Error(`${nodo}: marca no válida: ${marca}`);
@@ -179,7 +190,7 @@ export function codigoDe(p, marca, nodo) {
   if (modo === 'todo') delante.push(...p.librerias);
   if (modo !== 'solo') delante.push(...p.comun);
   for (const pk of pedidos) delante.push(...p.paquetes[pk]);
-  return [...delante, p.leerNodo(ruta, nodo)].join('\n\n') + '\n';
+  return pegar(p, delante, [p.leerNodo(ruta, nodo)], nodo);
 }
 
 /** Arma UNA variante: devuelve el texto del JSON. */

@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { entornoDelEmulador } from './core/entorno-del-hijo.ts';
+import { ejecutar as ejecutarNodo } from './lib/flujo';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 const CARPETA = join(aqui, '../../Flujos/clientes/novuchat');
@@ -44,11 +45,11 @@ const CONSTRUIR = (await import(/* @vite-ignore */ join(CARPETA, 'construir.mjs'
   construir: (o?: J) => { resultado: J[]; huerfanos: string[] }; salidaDe: (a: string) => string;
 };
 
-// El modelo es un parámetro del dato: con `claude-*` la cadena de Anthropic suma 4 nodos a los 78 de la variante Gemini.
-const NODOS = String((CONSTRUIR.cargarDatos('novuchat.json') as J)['datos'].modelo).startsWith('claude-') ? 82 : 78;
+// El modelo es un parámetro del dato: con `claude-*` la cadena de Anthropic suma 4 nodos a los 80 de la variante Gemini.
+const NODOS = String((CONSTRUIR.cargarDatos('novuchat.json') as J)['datos'].modelo).startsWith('claude-') ? 84 : 80;
 
 describe('el armador: datos y salida del ensayo en el Demo A', () => {
-  it('arma tres salidas al día (78 nodos cada una con Gemini, 82 con Claude: 76 + los 2 del indicador de escritura, 21/11/2026, + los 4 del modelo), con la del ensayo con el miniCRM conectado y su Trigger', () => {
+  it('arma tres salidas al día (80 nodos cada una con Gemini, 84 con Claude: 76 + 2 de la ficha del anuncio (23/12/2026) + los 2 del indicador de escritura, 21/11/2026, + los 4 del modelo), con la del ensayo con el miniCRM conectado y su Trigger', () => {
     const r = CONSTRUIR.construir({ verificar: true });
     expect(r.resultado.map((x) => [x.archivo, x.alDia, x.versionado, x.nodos])).toEqual([
       ['chat-novuchat.ensayo-demo-a.json', true, [], NODOS],
@@ -337,6 +338,23 @@ describe('la herramienta con --conservar-crm (n8n de mentira)', () => {
     expect(JSON.stringify(b)).not.toMatch(/alias del número|Graph WhatsApp NovuChat|Google Sheets NovuChat/);
     // (el código de los nodos nombra `REEMPLAZAR_` para descartarlo: no cuenta; lo que cuenta es «Config base»)
     expect(Object.values(baseDe(b)).filter((v) => /^REEMPLAZAR_/.test(String(v)))).toEqual([]);
+  });
+
+  it('la ficha del anuncio queda SIMULADA: sin red, sin la llave del relé, con las mismas conexiones, y contesta una ficha válida para el id pedido', async () => {
+    nuevo();
+    const r = await sobreDemoA(['--aplicar']);
+    expect(r.codigo, r.salida).toBe(0);
+    expect(r.salida).toContain('Ficha del anuncio SIMULADA');
+    const b = puts[0]!;
+    const n = nodo(b, 'Ficha del anuncio');
+    expect(n.type).toBe('n8n-nodes-base.code');
+    expect(n.credentials).toBeUndefined();
+    expect(JSON.stringify(b)).not.toMatch(/AAB1|REEMPLAZAR_URL_INTERNA_DEL_RELE|envio\/anuncios/);
+    for (const k of ['¿Pedir la ficha del anuncio?', 'Ficha del anuncio']) expect(b.connections[k], k).toEqual(leerJson(ENSAYO).connections[k]);
+    const id = '12345678000000';
+    const turno = { ruta: 'sigue', pedirFicha: id };
+    const salida = ejecutarNodo(String(n.parameters.jsCode), [], { 'Puerta del turno': turno, 'Interpretar entrada': turno });
+    expect(salida[0]).toMatchObject({ statusCode: 200, body: { version: 1, anuncio: { id }, creativo: { titulo: 'Anuncio de ensayo' } } });
   });
 
   it('se NIEGA, sin ningún PUT: sin --autorizo-hoja-de-prueba en --aplicar', async () => {

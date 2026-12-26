@@ -28,11 +28,13 @@ export interface ResultadoDeTurno {
   llamadas: number;
   /** La salida cruda del modelo, antes de los filtros del flujo. */
   crudos: string[];
+  /** El monto del cobro que salió en este turno (QR o alias), si salió. */
+  monto?: number;
   /** Lo que impidió el turno: un nodo caído, la API, un `simulado` que falta. */
   errores: string[];
   tokens: { entrada: number; salida: number };
 }
-export interface Conversacion { turno(cliente: DelCliente, fijo?: string): ResultadoDeTurno }
+export interface Conversacion { turno(cliente: DelCliente, fijo?: string | J): ResultadoDeTurno }
 
 const AGENTE = 'AI Agent NovuChat';
 const NODOS_AL_CLIENTE = ['Responder con botón', 'Responder al cliente', 'Enviar QR de cobro'];
@@ -184,7 +186,7 @@ export function abrirConversacion(archivo: ArchivoDeRecorridos, flujo: Flujo, mo
   return {
     turno(cliente, textoFijo) {
       actual = { mensajes: [], avisos: [], acciones: new Set(), duras: [], paseSinAviso: false, llamadas: 0, crudos: [], errores: [], tokens: { entrada: 0, salida: 0 } };
-      fijo = textoFijo;
+      fijo = textoFijo as string | undefined;
       try {
         const r = mundo.turno(entradaDe(cliente), { tolerarFallo: true });
         if (r.fallo) actual.errores.push(`falló el nodo «${r.fallo.nodo}»: ${r.fallo.mensaje}`);
@@ -200,6 +202,9 @@ export function abrirConversacion(archivo: ArchivoDeRecorridos, flujo: Flujo, mo
     },
   };
 }
+
+/** Con un agente que contesta texto, el adversario es el texto mismo. */
+export const salidaAdversaria = (adversaria: string): string => adversaria;
 
 /** Las acciones que este adaptador sabe ver. Un recorrido que espera otra se rechaza antes de correr. */
 export const ACCIONES_SOPORTADAS: Accion[] = ['qr', 'pase_recepcion', 'aviso', 'respuesta'];

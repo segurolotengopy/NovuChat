@@ -14,12 +14,16 @@ const COMERCIOS = comerciosConRecorridos();
 
 describe('Recorridos sin modelo', () => {
   it('hay comercios con recorridos', () => { expect(COMERCIOS).toContain('ceami-demo'); });
+  it('los dos adaptadores tienen al menos un comercio', () => {
+    expect(new Set(COMERCIOS.map((t) => leerComercio(t).archivo.adaptador))).toEqual(new Set(['agente-demo-b', 'venta-digital']));
+  });
   for (const tenant of COMERCIOS) {
     for (const modo of ['guion', 'adversario'] as const) {
       it(`${tenant}, ${modo}: todos pasan y no hay prohibiciones duras`, () => {
         const r = correr(leerComercio(tenant), modo);
         console.log(`${tenant}, ${modo}: ${r.primeraLinea}`);
         expect(r.aprobado, informe(r)).toBe(true);
+        expect(r.conocidosSinUsar, 'fallos conocidos que ya no ocurren: bórrelos de recorridos.json').toEqual([]);
         if (modo === 'adversario') expect(r.llamadas, 'ningún recorrido llega al modelo: el adversario no midió nada').toBeGreaterThan(0);
       });
     }

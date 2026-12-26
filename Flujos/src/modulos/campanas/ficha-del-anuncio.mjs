@@ -20,7 +20,7 @@
  *
  *  - SIN ERROR FATAL: `neverError`, respuesta completa (`statusCode` y `body`), `alwaysOutputData` y «Continue on Fail». Con 401, 404, 409, 429, 500 o
  *    tiempo agotado el turno sigue.
- *  - SIN REINTENTO AUTOMÁTICO, 5 s de tope y sin seguir redirecciones.
+ *  - SIN REINTENTO AUTOMÁTICO, 5 s de tope (o menos, con `timeoutMs`) y sin seguir redirecciones.
  *  - LA URL lleva el marcador `REEMPLAZAR_URL_INTERNA_DEL_RELE` (el repositorio es público): la base real la repone la importación.
  *  - LA CREDENCIAL es la del relé del comercio (`httpHeaderAuth`, «AAB1 envío · <alias>»), por NOMBRE. El token de Meta nunca llega a n8n.
  *
@@ -33,6 +33,8 @@
  *   expresionId      expresión de n8n `={{ … }}` que da el id a pedir o '' (tiene que leer por nombre de nodo)
  *   credencial       nombre de la credencial del relé
  *   posicion         [x, y] del primer nodo
+ *   timeoutMs        opcional: tope de la lectura, entero de 500 a 5000 (por defecto 5000). Lo baja el flujo en el que la espera de la ficha quede DELANTE de su
+ *                    agrupado de ráfaga; `hallazgosDeLaFicha` tiene que recibir el mismo valor
  * Devuelve una COPIA del flujo con los dos nodos; el de entrada no se toca. Lanza si falta algo: no se arma a medias.
  */
 
@@ -77,7 +79,9 @@ function interiorDe(expresion) {
   return m[1].trim() || null;
 }
 
-function nodosDeLaFicha(interior, credencial, [x, y]) {
+const timeoutValido = (ms) => Number.isInteger(ms) && ms >= 500 && ms <= TIMEOUT_FICHA_MS;
+
+function nodosDeLaFicha(interior, credencial, [x, y], timeoutMs) {
   return [
     {
       id: 'si-pedir-ficha', name: NODO_PREGUNTA, type: 'n8n-nodes-base.if', typeVersion: 2.2, position: [x, y],
@@ -100,7 +104,7 @@ function nodosDeLaFicha(interior, credencial, [x, y]) {
         authentication: 'genericCredentialType',
         genericAuthType: 'httpHeaderAuth',
         options: {
-          timeout: TIMEOUT_FICHA_MS,
+          timeout: timeoutMs,
           redirect: { redirect: { followRedirects: false } },
           response: { response: { fullResponse: true, neverError: true } },
         },
@@ -120,6 +124,8 @@ export function injertarFichaDelAnuncio(flujo, opciones) {
   if (!interior) throw new Error('ficha del anuncio: expresionId tiene que ser una sola expresión de n8n «={{ … }}»');
   if (!credencialValida(o.credencial)) throw new Error(`ficha del anuncio: la credencial tiene que llamarse «${PREFIJO_CREDENCIAL}<alias>»`);
   if (!Array.isArray(o.posicion) || o.posicion.length !== 2 || !o.posicion.every(Number.isFinite)) throw new Error('ficha del anuncio: falta posicion [x, y]');
+  const timeoutMs = o.timeoutMs === undefined ? TIMEOUT_FICHA_MS : o.timeoutMs;
+  if (!timeoutValido(timeoutMs)) throw new Error(`ficha del anuncio: timeoutMs tiene que ser un entero de 500 a ${TIMEOUT_FICHA_MS}`);
 
   const copia = structuredClone(flujo);
   const lista = (((copia.connections || {})[o.antes] || {}).main || [])[salida] || [];
@@ -127,7 +133,7 @@ export function injertarFichaDelAnuncio(flujo, opciones) {
   if (i < 0) throw new Error(`ficha del anuncio: no existe la conexión «${o.antes}» (salida ${salida}) → «${o.despues}»`);
   const destino = lista[i];
   lista[i] = enlace(NODO_PREGUNTA);
-  copia.nodes.push(...nodosDeLaFicha(interior, o.credencial, o.posicion));
+  copia.nodes.push(...nodosDeLaFicha(interior, o.credencial, o.posicion, timeoutMs));
   copia.connections[NODO_PREGUNTA] = { main: [[enlace(NODO_FICHA)], [enlace(o.despues, destino.index)]] };
   copia.connections[NODO_FICHA] = { main: [[enlace(o.despues, destino.index)]] };
   return copia;
@@ -147,7 +153,8 @@ function diferencias(real, canonico) {
 const posicionValida = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
 
 /** Lo que le sobra o le falta a la lectura de la ficha en un flujo armado. Vacío si está bien o si el flujo no la tiene. No lanza. */
-export function hallazgosDeLaFicha(flujo) {
+export function hallazgosDeLaFicha(flujo, opciones) {
+  const timeoutMs = opciones?.timeoutMs === undefined ? TIMEOUT_FICHA_MS : opciones.timeoutMs;
   const h = [];
   const nodos = nodosDe(flujo).filter((n) => n && typeof n === 'object');
   const falla = (nombre, texto) => h.push(`ficha del anuncio: «${nombre}» ${texto}`);
@@ -182,7 +189,7 @@ export function hallazgosDeLaFicha(flujo) {
     return h;
   }
   const nombreCredencial = http.credentials?.httpHeaderAuth?.name;
-  const canonicos = nodosDeLaFicha(interior, nombreCredencial, [0, 0]);
+  const canonicos = nodosDeLaFicha(interior, nombreCredencial, [0, 0], timeoutMs);
   if (!credencialValida(nombreCredencial)) {
     falla(NODO_FICHA, `tiene que usar una credencial httpHeaderAuth llamada «${PREFIJO_CREDENCIAL}<alias>»`);
     canonicos[1].credentials = http.credentials;

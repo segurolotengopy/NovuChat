@@ -125,9 +125,9 @@ describe('las conexiones: el carrito entra solo a «Config base» y «Carga de e
     for (const f of [PRODUCCION, PRUEBA]) {
       const js = String(((nodo(f as J, 'Carga de entrada')['parameters']) as J)['jsCode']);
       expect(js).toContain('ccEntradaDelCarrito');
-      expect(js.indexOf('ccEntradaDelCarrito')).toBeLessThan(js.indexOf('Carrito del catálogo') + 1_000_000);
-      expect(js).toContain('pcDecision'); // la pieza común del pedido del carrito, incluida DESPUÉS de carrito.js para la lógica que viene
-      expect(js.indexOf('function vcLineas')).toBeLessThan(js.indexOf('function pcLineasDelCarrito'));
+      // ANTES del código común: su primera sentencia propia va después de la rama. (Desde el 25/12/2026 el nodo no carga piezas que no alcanza, como `pcDecision`.)
+      expect(js.indexOf('ccEntradaDelCarrito')).toBeLessThan(js.indexOf('const ahoraMs = Date.now()'));
+      expect(js.indexOf('const ahoraMs = Date.now()')).toBeGreaterThan(0);
     }
   });
   it('«Traer configuración» pide el catálogo completo y el carrito no se reporta como mensaje entrante', () => {

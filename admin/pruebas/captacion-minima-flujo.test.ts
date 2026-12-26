@@ -42,6 +42,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { sinValoresReales } from './lib/copia-de-flujos';
 import { entornoDelEmulador } from './core/entorno-del-hijo.ts';
 import type { Flujo, J } from './lib/flujo';
 import { crearMundo, type Doble, type Enviado, type LlamadaDoble, type Mundo, type ResultadoTurno } from './lib/n8n-de-mentira';
@@ -2190,7 +2191,7 @@ describe('construir.mjs: el flujo armado es el que sale de la plantilla y los da
       copiarModulosComunesAlTemporal(tmp);
       // El módulo crm (se INCLUYE al armar) y su adaptador de captación.
       mkdirSync(join(tmp, 'Flujos/src/modulos/captacion'), { recursive: true });
-      cpSync(join(CARPETA, '../../src/modulos/crm'), join(tmp, 'Flujos/src/modulos/crm'), { recursive: true });
+      cpSync(join(CARPETA, '../../src/modulos/crm'), join(tmp, 'Flujos/src/modulos/crm'), { recursive: true, filter: sinValoresReales });
       cpSync(join(CARPETA, '../../src/modulos/captacion/crm-captacion.js'), join(tmp, 'Flujos/src/modulos/captacion/crm-captacion.js'));
       cpSync(join(CARPETA, '../../src/core/texto/filtro-redaccion.js'), join(tmp, 'Flujos/src/core/texto/filtro-redaccion.js'));
       const sinLocal = (src: string): boolean => !src.endsWith('.local.json'); // un `.local.json` lleva valores reales: nunca a un temporal
