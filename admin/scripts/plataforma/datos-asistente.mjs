@@ -42,8 +42,10 @@
  * fuera de las marcas del código (en toda clave revisada) y salto de línea o tope de la consola (en las cortas).
  * MARCAS PERMITIDAS, escritura exacta: {NEGOCIO}, {DIRECCION}, {HORARIO}, {ALIAS} y {MONTO} en toda clave revisada; solo
  * en `promptVoz` y `promptVozB`, además, {UBICACION}, {GRUPO_ENLACE}, {PAIS}, {PAGO}, {EMOJIS}, {TRATO} y UN `[[AR]]` o
- * `[[BO]]` al inicio de la línea. Las líneas que describen el formato de salida (`<id…>`, `<entero>`, llaves de JSON) no
- * se editan por esta vía, a propósito.
+ * `[[BO]]` al inicio de la línea. También en esas dos claves, UN solo `>` de cita al inicio (tras el prefijo, si lo hay) y
+ * no seguido de `<` ni `>`; el texto citado se revisa igual, sin el `>`. Sin `promptVozB` el motor no filtra mercados:
+ * frena una línea `[[AR]]` o `[[BO]]` de más respecto de la vigente. Las líneas que describen el formato de salida
+ * (`<<<`, `<id…>`, `<entero>`, llaves de JSON) no se editan por esta vía, a propósito.
  * REPETIDAS: el motor llena solo la PRIMERA aparición de cada marca del guion. Con `promptVozB` (se une a `promptVoz` y
  * se quitan las líneas del otro mercado) llena una vez {UBICACION}, {HORARIO}, {GRUPO_ENLACE}, {NEGOCIO}, {PAIS},
  * {PAGO}, {EMOJIS} y {TRATO}; sin él, solo una vez {NEGOCIO}. Frena la que quede más veces de las que se llenan Y más
@@ -53,7 +55,7 @@
  * que ella abarca; queda la lectura de la diferencia. Una etiqueta débil no frena, así que puede entrar en una versión
  * y quedar heredada en las siguientes: la herencia se mide contra la vigente, no contra el guion original.
  * LÍNEAS UNIDAS (`promptVoz` seguido de `promptVozB`): además se juzgan las ventanas de 2 a 4 líneas seguidas que no
- * estaban en la vigente, tal cual y en la vista de cada mercado, unidas con y sin espacio, con la revisión y con el validador del servidor. Solo cuenta lo que ninguna de sus
+ * estaban en la vigente, sin el `>` de cita, tal cual y en la vista de cada mercado, unidas con y sin espacio, con la revisión y con el validador del servidor. Solo cuenta lo que ninguna de sus
  * líneas trae por sí sola. Frena en `borrador`, `promover` y `volver`, salvo que una ventana de la vigente con las mismas
  * líneas no cambiadas ya diera ese hallazgo; en `sembrar` avisa; en `encender` frena lo que rechaza el validador. El
  * servidor juzga línea por línea: esto lo mira solo este script.
@@ -175,8 +177,12 @@ const MARCAS_DEL_CODIGO = /\{(?:NEGOCIO|DIRECCION|HORARIO|ALIAS|MONTO)\}/g;
 const LISTAS = ['promptVoz', 'promptVozB'];
 const MARCAS_DEL_GUION = /\{(?:UBICACION|GRUPO_ENLACE|PAIS|PAGO|EMOJIS|TRATO)\}/g;
 const PREFIJO_DE_MERCADO = /^\s*\[\[(?:AR|BO)\]\]/;
-const sinMarcas = (texto, clave) => (LISTAS.includes(clave) ? texto.replace(PREFIJO_DE_MERCADO, ' ').replace(MARCAS_DEL_GUION, ' ') : texto)
+/** UN `>` de cita al inicio de la línea, tras el prefijo de mercado si lo hay. `>>` no es una cita. */
+const CITA = /^(\s*(?:\[\[(?:AR|BO)\]\]\s*)?)>(?![<>])/;
+const sinMarcas = (texto, clave) => (LISTAS.includes(clave)
+  ? texto.replace(CITA, '$1').replace(PREFIJO_DE_MERCADO, ' ').replace(MARCAS_DEL_GUION, ' ') : texto)
   .replace(MARCAS_DEL_CODIGO, ' ');
+const mercadoDe = (texto) => /^\s*\[\[(AR|BO)\]\]/.exec(texto)?.[1] ?? null;
 
 /** Lo que ve un mercado, como lo arma el motor (`vxPromptDelMercado`); `null`, el guion tal cual. */
 const vistaDe = (lineas, mercado) => (mercado === null ? lineas : lineas.flatMap((l) => {
@@ -210,6 +216,18 @@ function marcasDeMas(antes, despues) {
       });
     }
   }
+  if (!enDosPartes) {
+    // Sin `promptVozB` nadie filtra: el prefijo llegaría crudo al modelo. Lo que ya llegaba así no frena.
+    for (const mercado of ['AR', 'BO']) {
+      const deEse = (c) => guionDe(c).filter((l) => mercadoDe(l.texto) === mercado);
+      const nuevas = deEse(despues);
+      if (nuevas.length <= (antes.promptVozB === undefined ? deEse(antes).length : 0)) continue;
+      hallazgos.set(mercado, {
+        clave: 'promptVoz', nivel: 'rechazado', texto: nuevas.map((l) => l.texto).join(' ⏎ '),
+        detalle: `[[${mercado}]] llegaría crudo: sin promptVozB el código no filtra por mercado`,
+      });
+    }
+  }
   return [...hallazgos.values()];
 }
 
@@ -237,8 +255,12 @@ export function revisarTextos(antes = {}, despues = {}, revision) {
     }
     // Cada párrafo nuevo y, si caben en el tope de la revisión, todos juntos: una orden partida en líneas se ve.
     const limpios = nuevos.map((t) => [t, sinMarcas(t, clave)]);
-    const juntos = limpios.map(([, l]) => l).join(' ');
-    for (const [texto, limpio] of nuevos.length > 1 && juntos.length <= 1500 ? [...limpios, [nuevos.join(' '), juntos]] : limpios) {
+    // Si el motor filtra por mercado, solo se unen líneas que llegan juntas: las comunes van en los dos.
+    const grupos = LISTAS.includes(clave) && despues.promptVozB !== undefined
+      ? ['AR', 'BO'].map((m) => limpios.filter(([t]) => [null, m].includes(mercadoDe(t)))) : [limpios];
+    const juntos = new Map(grupos.filter((g) => g.length > 1)
+      .map((g) => [g.map(([t]) => t).join(' '), g.map(([, l]) => l).join(' ')]).filter(([, l]) => l.length <= 1500));
+    for (const [texto, limpio] of [...limpios, ...juntos]) {
       const r = revision(limpio);
       if (r.nivel === 'limpio') continue;
       const detalle = r.coincidencias.includes('tope') ? 'tope: el resto del párrafo no se revisó' : r.coincidencias.join(', ');
@@ -272,7 +294,8 @@ export function revisarVentanas(antes = {}, despues = {}, revision, validador) {
   };
   const [viejo, nuevo] = [antes, despues].map((c) => guionDe(c).map((l, n) => ({ ...l, n })));
   const mercados = [...viejo, ...nuevo].some((l) => PREFIJO_DE_MERCADO.test(l.texto)) ? [null, 'AR', 'BO'] : [null];
-  const preparar = (lineas, mercado) => vistaDe(lineas, mercado).map((l) => ({ ...l, texto: l.texto.replace(MARCAS_DEL_GUION, ' ') }));
+  const preparar = (lineas, mercado) => vistaDe(lineas, mercado)
+    .map((l) => ({ ...l, texto: l.texto.replace(CITA, '$1').replace(MARCAS_DEL_GUION, ' ') }));
   const vistas = mercados.map((mercado) => ({ mercado, viejas: preparar(viejo, mercado).map((l) => l.texto), lineas: preparar(nuevo, mercado) }));
   const hallazgos = [];
   const vistos = []; // lo ya informado, por las líneas originales que une
