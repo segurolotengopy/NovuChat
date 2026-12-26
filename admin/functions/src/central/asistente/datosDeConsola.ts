@@ -61,23 +61,27 @@ function horarioDe(horarios: unknown): DatosDeConsola['horario'] | undefined {
     if (!diaLegible(original.trim(), normalizado)) return undefined;
     dias[dia] = normalizado;
   }
-  const texto = horarioAtencion(h);
+  // De lo normalizado, no del original: `horarioAtencion` corta a 40 caracteres un turno partido escrito de otra forma.
+  const texto = horarioAtencion(dias);
   return texto !== '' && texto.length <= TOPE_TEXTO_HORARIO ? { dias, texto } : undefined;
 }
 
-function mensajeDe(valor: unknown, campo: CampoDeConsola): string | undefined {
+/** Expresión de n8n, marca del flujo o carácter que no se ve: en un mensaje del comercio no tiene uso legítimo. */
+const NO_ES_TEXTO = /^=|[{}[\]<>]|\p{Cc}(?<!\n)|[\u202A-\u202E\u2066-\u2069\u3164\u115F\u1160\uFFA0]/u;
+
+function mensajeDe(valor: unknown, campo: CampoDeConsola, tenantId: string): string | undefined {
   if (typeof valor !== 'string' || valor.trim() === '') return undefined;
   const texto = valor.trim();
-  const motivo = motivoDeRechazo({ textos: { x: texto } });
+  const motivo = NO_ES_TEXTO.test(texto) ? 'forma' : motivoDeRechazo({ textos: { x: texto } });
   if (!motivo) return texto;
   logger.warn('configuracionFlujo: dato de consola no entregado', {
-    evento: 'configuracion_flujo', campo, codigo: motivo.split(':')[0],
+    evento: 'configuracion_flujo', tenantId, campo, codigo: motivo.split(':')[0],
   });
   return undefined;
 }
 
 export function datosDeConsolaParaElFlujo(
-  ficha: Record<string, unknown>, negocio: Record<string, unknown>, telefono: string | null,
+  ficha: Record<string, unknown>, negocio: Record<string, unknown>, telefono: string | null, tenantId = '',
 ): { datosDeConsola?: DatosDeConsola } {
   try {
     const cfg = ficha['datosAsistente'] as Record<string, unknown> | null | undefined;
@@ -98,12 +102,12 @@ export function datosDeConsolaParaElFlujo(
     const emojis = negocio['estiloEmojis'];
     if (encendido('estiloEmojis') && (NIVELES_EMOJIS as readonly unknown[]).includes(emojis)) datos.emojis = emojis as NivelEmojis;
     for (const campo of ['mensajeCierre', 'mensajeErrorTemporal'] as const) {
-      const texto = encendido(campo) ? mensajeDe(negocio[campo], campo) : undefined;
+      const texto = encendido(campo) ? mensajeDe(negocio[campo], campo, tenantId) : undefined;
       if (texto !== undefined) datos[campo] = texto;
     }
     return Object.keys(datos).length ? { datosDeConsola: datos } : {};
   } catch {
-    logger.warn('configuracionFlujo: datos de consola no entregados', { evento: 'configuracion_flujo', codigo: 'error' });
+    logger.warn('configuracionFlujo: datos de consola no entregados', { evento: 'configuracion_flujo', tenantId, codigo: 'error' });
     return {};
   }
 }

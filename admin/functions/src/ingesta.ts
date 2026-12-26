@@ -2538,7 +2538,7 @@ export const configuracionFlujo = onRequest(
       // `datosDelAsistente: { version, estado, claves }` solo encendido (`central/asistente/datosAsistente.ts`).
       ...datosEnVivo,
       // `datosDeConsola` solo con `datosAsistente.consola` en la ficha; sin lecturas nuevas (`datosDeConsola.ts`).
-      ...datosDeConsolaParaElFlujo(comercio.ficha, negocio, telefono),
+      ...datosDeConsolaParaElFlujo(comercio.ficha, negocio, telefono, comercio.tenantId),
     });
   },
 );

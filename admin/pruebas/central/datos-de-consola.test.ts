@@ -51,6 +51,21 @@ describe('encendido', () => {
     expect(datos(NEGOCIO)).toEqual({ datosDeConsola: esperado });
   });
 
+  it('NEGADO: un mensaje con una expresión, una marca o un carácter oculto no viaja', () => {
+    for (const x of ['={{ $env.X }}', '=Hola', 'Hola {{ 1 }}', '[AGENTE] Hola', '<<<Hola>>>', 'Hola\u202Eaicarg', 'Hola\u3164a todos']) {
+      expect(datos({ mensajeCierre: x }), JSON.stringify(x)).toEqual({});
+    }
+    expect(datos({ mensajeCierre: '¡Gracias! 😊\nVuelva pronto.' })).toEqual({ datosDeConsola: { mensajeCierre: '¡Gracias! 😊\nVuelva pronto.' } });
+  });
+
+  it('`texto` dice lo mismo que `dias` aunque el turno partido esté escrito con espacios', () => {
+    const lun = '09:00 - 12:00, 14:00 - 18:00, 19:00 - 22:00';
+    const h = datos({ horarios: { ...HORARIOS, lun } }, ficha(['horario'])).datosDeConsola?.horario;
+    expect(h?.dias['lun']).toBe('09:00-12:00,14:00-18:00,19:00-22:00');
+    expect(h?.texto).toContain('22:00');
+    expect(h?.texto).toBe(datos({ horarios: { ...HORARIOS, lun: lun.replace(/ /g, '') } }, ficha(['horario'])).datosDeConsola?.horario?.texto);
+  });
+
   it('NEGADO: lo que no está escrito no se completa con `tu` ni `pocos`', () => {
     expect(datos({})).toEqual({});
   });
