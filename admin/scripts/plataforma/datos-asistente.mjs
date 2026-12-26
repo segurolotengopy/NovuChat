@@ -23,6 +23,12 @@
  * hallazgos de esa revisión salen completos como AVISO y no frenan; el validador del servidor sigue frenando.
  * LÍMITE: `--flujo` es un archivo que se pasa por ruta. El script NO comprueba que sea el publicado: quien aprueba la
  * siembra lee los avisos y la diferencia completa.
+ * LO QUE LA VIGENTE YA TRAE (`borrador`, `promover`, `volver`): un hallazgo en un texto nuevo no frena si TODAS sus
+ * etiquetas ya salen al revisar los textos de esa misma clave en la vigente; se muestra completo como AVISO. Basta una
+ * etiqueta nueva para frenar. No se heredan «tope» (con él no se revisa nada más) ni las fallas de forma de las claves
+ * cortas. LÍMITE: una etiqueta que ya existía deja de frenar en esa clave, con todo lo que ella abarca (con «» en el
+ * guion, «marcas de bloque» también cubre corchetes y llaves); lo que queda es la lectura de la diferencia por quien
+ * aprueba.
  *
  * USA EL VALIDADOR DEL SERVIDOR (`functions/lib`, hay que haber corrido `pnpm functions:build`). Una versión inválida no se guarda.
  *
@@ -130,7 +136,8 @@ const parrafos = (t) => t.split(/\n+/).map((p) => p.trim()).filter(Boolean);
 
 /**
  * Lo NUEVO de las cinco claves frente a la vigente: la forma (línea, corchetes, tope) y las reglas de comportamiento de
- * la consola (`verificarPatrones`). Devuelve `{ clave, nivel, detalle, texto }`; un texto limpio no aparece.
+ * la consola (`verificarPatrones`). Devuelve `{ clave, nivel, detalle, texto }`, más `etiquetas` en los hallazgos de las
+ * reglas de comportamiento (los de forma no la traen); un texto limpio no aparece.
  */
 export function revisarTextos(antes = {}, despues = {}, revision) {
   const hallazgos = [];
@@ -151,7 +158,7 @@ export function revisarTextos(antes = {}, despues = {}, revision) {
     const juntos = nuevos.join(' ');
     for (const texto of nuevos.length > 1 && juntos.length <= 1500 ? [...nuevos, juntos] : nuevos) {
       const r = revision(texto.replace(MARCAS_DEL_CODIGO, ' '));
-      if (r.nivel !== 'limpio') hallazgos.push({ clave, nivel: r.nivel, detalle: r.coincidencias.join(', '), texto });
+      if (r.nivel !== 'limpio') hallazgos.push({ clave, nivel: r.nivel, detalle: r.coincidencias.join(', '), etiquetas: r.coincidencias, texto });
     }
   }
   return hallazgos;
@@ -232,8 +239,19 @@ export async function ejecutar(cfg, { db, FieldValue, validador, revision, log =
   // La primera siembra copia lo que trae el JSON indicado: sus hallazgos se avisan. Lo demás frena como siempre.
   const primeraSiembra = cfg.accion === 'sembrar' && vigente === undefined;
   if (primeraSiembra) log('  Origen: el JSON de --flujo. NO se comprueba que sea el publicado: verifíquelo antes de aplicar.');
-  for (const h of hallazgos) log(`  ${primeraSiembra ? 'AVISO de ' : ''}revisión (${h.clave}, ${h.nivel}: ${h.detalle}): «${visible(h.texto)}»`);
-  if (!primeraSiembra && hallazgos.some((h) => h.nivel === 'rechazado')) {
+  // Las etiquetas que la vigente ya trae, por clave.
+  const heredadas = new Set(revisarTextos({}, antes, revision)
+    .flatMap((h) => (h.etiquetas ?? []).filter((e) => e !== 'tope').map((e) => `${h.clave}|${e}`)));
+  let frena = false;
+  for (const h of hallazgos) {
+    const nuevas = h.etiquetas?.filter((e) => !heredadas.has(`${h.clave}|${e}`)) ?? [h.detalle];
+    const rechazado = h.nivel === 'rechazado';
+    const esteFrena = rechazado && !primeraSiembra && nuevas.length > 0;
+    frena ||= esteFrena;
+    log(`  ${primeraSiembra || (rechazado && !esteFrena) ? 'AVISO de ' : ''}revisión (${h.clave}, ${h.nivel}: ${h.detalle}`
+      + `${esteFrena ? `; frena por: ${nuevas.join(', ')}` : ''}): «${visible(h.texto)}»`);
+  }
+  if (frena) {
     if (!emergencia) { log('✗ El texto no pasa la revisión: no se guarda ni se publica.'); return 2; }
     log('  ⚠ Esa versión ya estuvo vigente: se avisa y se permite volver.');
   }
