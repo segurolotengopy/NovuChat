@@ -141,9 +141,9 @@ Firestore por turno (el documento `config/respuestaLibre`, del PR del servidor).
   07/10/2026; `Analisis/50`). **Planes: USD 25 / 50 / 90 por 200 / 500 / 1.000
   conversaciones.** Instalación USD 65 estándar, a medida desde 125 (Andres, 09/10). Margen a uso
   pleno 72 % a 77 % con Gemini Flash-Lite (67 % a 70 % con Haiku 4.5, como
-  referencia). Con Haiku 5.5, que cuesta menos por conversación que Flash-Lite
-  (`Analisis/39` §2), no baja de ahí; su margen por plan está sin calcular en
-  `Analisis/50`.
+  referencia). Con Haiku 5.5, según la estimación, sin medir (`Analisis/39` §2),
+  la conversación cuesta menos que con Flash-Lite y el margen no bajaría de ahí;
+  su margen por plan está sin calcular en `Analisis/50`.
 - **Opción excepcional, con la mensajería de Meta incluida:** los mismos precios
   por **100 / 220 / 500** conversaciones, y la bolsa de **30 conversaciones por
   USD 10** (`Analisis/21`, `23`). Para el comercio que no tiene ni quiere una

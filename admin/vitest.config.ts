@@ -212,6 +212,7 @@ export const SUITES_PURAS = [
   'pruebas/calendario-fechas-en-el-nodo.test.ts',
   'pruebas/capacidades-comunes.test.ts',
   'pruebas/core/receptor.test.ts',
+  'pruebas/core/copias-de-flujos.test.ts',
   'pruebas/url-de-entrada.test.ts',
   'pruebas/modulos/captacion/captacion.test.ts',
   'pruebas/modulos/crm/crm.test.ts',
@@ -385,6 +386,8 @@ if (perdidas.length) {
 export default defineConfig({
   test: {
     testTimeout: 20000,
+    // Ninguna suite copia `Flujos/` a un temporal con sus `.local.json` (valores reales). Su prueba: `pruebas/core/copias-de-flujos.test.ts`.
+    setupFiles: ['pruebas/lib/guardia-copias-de-flujos.ts'],
     hookTimeout: 30000,
     // El emulador es un recurso compartido: las suites no corren en paralelo
     // porque cada una limpia Firestore entre pruebas. Se hereda en los dos

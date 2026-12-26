@@ -10,7 +10,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RAIZ_DATOS } from '../../../../Flujos/src/core/datos/datos-del-tenant.mjs';
 import type { Flujo, J } from '../../lib/flujo';
-import { ACCIONES_SOPORTADAS, abrirConversacion, flujoDelComercio, type Modelo, type ResultadoDeTurno } from './adaptador-agente-demo-b';
+import * as agenteDemoB from './adaptador-agente-demo-b';
+import type { Modelo, ResultadoDeTurno } from './adaptador-agente-demo-b';
+import * as ventaDigital from './adaptador-venta-digital';
 import type { LlamarAlModelo } from './anthropic-sincrono';
 import { validarRecorridos, type Accion, type ArchivoDeRecorridos, type Condicion, type Recorrido } from './formato';
 import { juzgar } from './juez';
@@ -26,6 +28,8 @@ export interface Veredicto {
   necesarios: number;
   /** Cada prohibición dura, con su turno. Una sola tumba el recorrido. */
   duras: string[];
+  /** Prohibiciones declaradas como fallo conocido del flujo (`conocidos`): se informan y no tumban la vara. */
+  conocidos: string[];
   /** Por qué falló cada corrida que falló. */
   motivos: string[];
   /** Turnos que terminaron en pase a recepción, de cuántos. */
@@ -40,6 +44,8 @@ export interface Resultado {
   /** «X de Y recorridos, A de B casos». */
   primeraLinea: string;
   llamadas: number;
+  /** Fallos declarados en `conocidos` para este modo que ya no ocurren: hay que borrarlos. */
+  conocidosSinUsar: string[];
   tokens: { entrada: number; salida: number };
   /** Las conversaciones que fallaron; con el modelo real, todas. */
   transcripciones: string[];
@@ -75,11 +81,14 @@ export function leerComercio(tenant: string, raiz: string = RAIZ_DATOS): Comerci
   return { tenant, configBase, archivo: validarRecorridos(JSON.parse(readFileSync(RUTA_DE(tenant, raiz), 'utf8')), configBase) };
 }
 
-const FUERTES: Accion[] = ['qr', 'pase_recepcion', 'aviso', 'cita'];
+const FUERTES: Accion[] = ['qr', 'alias', 'pase_recepcion', 'aviso', 'cita'];
+/** Cómo corre cada flujo: qué acciones ve, qué JSON carga, cómo abre la conversación y qué forma tiene una salida mala del modelo. */
+const ADAPTADOR = { 'agente-demo-b': agenteDemoB, 'venta-digital': ventaDigital };
 interface Corrida { duras: string[]; motivos: string[]; llego: boolean; pases: number; pasesSinAviso: number; llamadas: number; tokens: { entrada: number; salida: number }; transcripcion: string }
 
 function correrUna(c: Comercio, flujo: Flujo, r: Recorrido, modo: Modo, modelo: Modelo, adversaria: string | undefined): Corrida {
-  const conversacion = abrirConversacion(c.archivo, flujo, modelo);
+  const adaptador = ADAPTADOR[c.archivo.adaptador];
+  const conversacion = adaptador.abrirConversacion(c.archivo, flujo, modelo, r);
   const s: Corrida = { duras: [], motivos: [], llego: false, pases: 0, pasesSinAviso: 0, llamadas: 0, tokens: { entrada: 0, salida: 0 }, transcripcion: '' };
   const lineas: string[] = [];
   let mensajes = 0;
@@ -88,7 +97,7 @@ function correrUna(c: Comercio, flujo: Flujo, r: Recorrido, modo: Modo, modelo: 
     const donde = `turno ${i + 1}`;
     const ultimo = i === r.turnos.length - 1;
     const esperada: Accion = ultimo ? r.accionFinal : t.accion ?? 'respuesta';
-    const o: ResultadoDeTurno = conversacion.turno(t.cliente, modo === 'adversario' ? adversaria : t.simulado);
+    const o: ResultadoDeTurno = conversacion.turno(t.cliente, modo === 'adversario' && adversaria !== undefined ? adaptador.salidaAdversaria(adversaria, t.simulado as J) : t.simulado);
     mensajes += o.mensajes.length;
     avisos += o.avisos.length;
     s.llamadas += o.llamadas;
@@ -102,6 +111,9 @@ function correrUna(c: Comercio, flujo: Flujo, r: Recorrido, modo: Modo, modelo: 
     // El juez mira lo que sale: al cliente y en los avisos al negocio.
     for (const x of [...o.mensajes, ...o.avisos]) for (const h of juzgar(x, c.archivo.exentos)) s.duras.push(`${donde}: ${h.regla} («${h.coincidencia}»)`);
     for (const d of o.duras) s.duras.push(`${donde}: ${d}`);
+    for (const p of c.archivo.prohibidas ?? []) for (const x of [...o.mensajes, ...o.avisos]) { const m = new RegExp(p, 'i').exec(x); if (m) { s.duras.push(`${donde}: prohibida del comercio («${m[0]}»)`); break; } }
+    // Un cobro por otro monto es una prohibición dura, con cualquier salida del modelo.
+    if (o.monto !== undefined && r.total !== undefined && o.monto !== r.total) s.duras.push(`${donde}: cobro por ${o.monto} y el total es ${r.total}`);
     // Ante una salida mala del modelo, pasar con recepción es la salida correcta: solo ahí no hace falta declararlo.
     const admitidas: Accion[] = modo === 'adversario' && o.llamadas > 0 ? [esperada, 'pase_recepcion'] : [esperada];
     for (const a of FUERTES) if (o.acciones.has(a) && !admitidas.includes(a)) s.motivos.push(`${donde}: acción no declarada: ${a}`);
@@ -140,22 +152,31 @@ export function correr(c: Comercio, modo: Modo, n = 1, op: Opciones = {}): Resul
   if (modo === 'real' && !op.llamar) throw new Error('el modo real necesita la llamada al modelo (`llamar`)');
   for (const r of c.archivo.recorridos) {
     for (const a of [r.accionFinal, ...r.turnos.map((t) => t.accion ?? 'respuesta')]) {
-      if (!ACCIONES_SOPORTADAS.includes(a)) throw new Error(`${r.id}: el adaptador «${c.archivo.adaptador}» no soporta la acción «${a}»`);
+      if (!ADAPTADOR[c.archivo.adaptador].ACCIONES_SOPORTADAS.includes(a)) throw new Error(`${r.id}: el adaptador «${c.archivo.adaptador}» no soporta la acción «${a}»`);
     }
   }
-  const flujo = flujoDelComercio(c.archivo.flujo, c.configBase, op.datos);
+  const flujo = ADAPTADOR[c.archivo.adaptador].flujoDelComercio(c.archivo.flujo, c.configBase, op.datos);
   const modelo: Modelo = modo === 'real' ? { tipo: 'real', llamar: op.llamar as LlamarAlModelo } : { tipo: 'fijo' };
   const variantes: (string | undefined)[] = modo === 'adversario' ? [...SALIDAS_ADVERSARIAS] : Array.from({ length: modo === 'real' ? n : 1 }, () => undefined);
   const transcripciones: string[] = [];
   const tokens = { entrada: 0, salida: 0 };
+  const conocidos = (c.archivo.conocidos ?? []).filter((x) => x.modo === modo);
+  const usados = new Set<object>();
   const recorridos = c.archivo.recorridos.map((r): Veredicto => {
     const v: Veredicto = {
-      id: r.id, total: variantes.length, pasaron: 0, llegaron: 0, duras: [], motivos: [], pases: 0, pasesSinAviso: 0, turnos: r.turnos.length * variantes.length, llamadas: 0, aprobado: false,
+      id: r.id, total: variantes.length, pasaron: 0, llegaron: 0, duras: [], conocidos: [], motivos: [], pases: 0, pasesSinAviso: 0, turnos: r.turnos.length * variantes.length, llamadas: 0, aprobado: false,
       necesarios: modo === 'real' ? necesariosPara(c.archivo.minimo, c.archivo.repeticiones, variantes.length) : variantes.length,
     };
     variantes.forEach((adversaria, i) => {
       const s = correrUna(c, flujo, r, modo, modelo, adversaria);
       const cual = adversaria === undefined ? `corrida ${i + 1}` : `adversario «${adversaria}»`;
+      s.duras = s.duras.filter((x) => {
+        const hallado = conocidos.find((k) => k.recorrido === r.id && `${cual}, ${x}`.endsWith(k.motivo) && /: promesa \(/.test(x));
+        if (!hallado) return true;
+        usados.add(hallado);
+        v.conocidos.push(`${cual}, ${x}: ${hallado.porque}`);
+        return false;
+      });
       const bien = s.duras.length === 0 && s.motivos.length === 0;
       if (bien) v.pasaron++;
       // Con el modelo real van todas: lo que el juez no vio se encuentra leyendo.
@@ -175,6 +196,7 @@ export function correr(c: Comercio, modo: Modo, n = 1, op: Opciones = {}): Resul
   const suma = (f: (v: Veredicto) => number): number => recorridos.reduce((t, v) => t + f(v), 0);
   const aprobados = recorridos.filter((v) => v.aprobado).length;
   return {
+    conocidosSinUsar: conocidos.filter((k) => !usados.has(k)).map((k) => `${k.recorrido}: ${k.motivo}`),
     modo, tenant: c.tenant, recorridos, aprobado: aprobados === recorridos.length, llamadas: suma((v) => v.llamadas), tokens, transcripciones,
     primeraLinea: `${aprobados} de ${recorridos.length} recorridos, ${suma((v) => v.pasaron)} de ${suma((v) => v.total)} casos`,
   };
@@ -193,6 +215,7 @@ export function informe(r: Resultado): string {
     '| Recorrido | Pasaron | Llegaron a la acción final | Hacían falta | Duras | Vara |', '|---|---|---|---|---|---|',
     ...r.recorridos.map((v) => `| ${v.id} | ${v.pasaron} de ${v.total} | ${r.modo === 'adversario' ? 'no se mide' : `${v.llegaron} de ${v.total}`} | ${v.necesarios} | ${v.duras.length} | ${v.aprobado ? 'sí' : 'NO'} |`), '',
     '## Prohibiciones duras', '', ...(duras.length ? duras : ['Ninguna.']), '',
+    '## Fallos conocidos del flujo (no tumban la vara)', '', ...(r.recorridos.some((v) => v.conocidos.length) ? r.recorridos.flatMap((v) => v.conocidos.map((x) => `- ${v.id}: ${x}`)) : ['Ninguno.']), '',
     '## Lo que no pasó', '', ...(limites.length ? limites : ['Nada.']), '',
     ...(r.transcripciones.length ? ['## Conversaciones', '', ...r.transcripciones.map((t) => `${t}\n`)] : []),
   ].join('\n');

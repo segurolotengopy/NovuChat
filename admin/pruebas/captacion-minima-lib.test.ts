@@ -23,6 +23,7 @@ import { runInNewContext } from 'node:vm';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { sinValoresReales } from './lib/copia-de-flujos';
 import { ejecutar } from './lib/flujo';
 import { entornoDelEmulador } from './core/entorno-del-hijo.ts';
 
@@ -1672,7 +1673,7 @@ describe('el armado de punta a punta, con una plantilla de ejemplo', () => {
     // El módulo crm (se INCLUYE, no se copia al flujo) y su adaptador de captación.
     const repo = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/src/modulos');
     mkdirSync(join(dir, 'src/modulos/captacion'), { recursive: true });
-    cpSync(join(repo, 'crm'), join(dir, 'src/modulos/crm'), { recursive: true });
+    cpSync(join(repo, 'crm'), join(dir, 'src/modulos/crm'), { recursive: true, filter: sinValoresReales });
     cpSync(join(repo, 'captacion/crm-captacion.js'), join(dir, 'src/modulos/captacion/crm-captacion.js'));
     for (const a of ['novuchat.json', 'ensayo.json']) writeFileSync(join(datos, a), readFileSync(join(C.DATOS, a), 'utf8'));
     escribirPlantilla(plantillaDeEjemplo());

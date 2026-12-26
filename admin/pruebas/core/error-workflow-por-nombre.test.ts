@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { entornoDelEmulador } from './entorno-del-hijo.ts';
 import { type Flujo, leerFlujo } from '../lib/flujo';
 import { flujosDeProduccion } from '../lib/flujos-de-cliente';
+import { sinValoresReales } from '../lib/copia-de-flujos';
 import { atiendeCliente, llevaMarcadorDeErrorWorkflow } from './migracion/comprobaciones';
 import { problemasDeRegla } from './migracion/excepciones';
 
@@ -242,7 +243,8 @@ describe('errorWorkflow por nombre', () => {
     // Hasta el 29/11/2026 el caso corría sobre el armador de Emma (rroca-emma, dada de baja el 23/11); hoy, sobre el de Q'Taco (venta-minima), que aplica la misma guardia.
     it("NEGATIVA: el JSON versionado de Q'Taco con un id resuelto en vez del marcador exacto se rechaza", () => {
       const copia = join(dir, 'copia');
-      cpSync(join(REPO, 'Flujos'), join(copia, 'Flujos'), { recursive: true });
+      // Solo lo que lee el armador, y nunca un `.local.json`: `Flujos/` guarda respaldos con valores reales (25/12/2026).
+      for (const c of ['src', 'clientes/venta-minima']) cpSync(join(REPO, 'Flujos', c), join(copia, 'Flujos', c), { recursive: true, filter: sinValoresReales });
       cpSync(join(REPO, 'admin', 'scripts', 'datos', 'venta-minima'), join(copia, 'admin', 'scripts', 'datos', 'venta-minima'), { recursive: true });
       const armador = join(copia, 'Flujos', 'clientes', 'venta-minima', 'construir.mjs');
       const verificar = () => spawnSync(process.execPath, [armador, '--verificar'], { encoding: 'utf8', env: entornoDelEmulador(undefined) });
