@@ -64,6 +64,9 @@ describe('1 · los datos del comercio: la frase y la instrucción son DATO, no c
   });
 });
 
+// 26/12/2026: el guion llena TODOS sus «{NEGOCIO}»; el ANTES llenaba solo el primero. El nombre sale de la primera línea del propio prompt.
+const conTodoElNombre = (t: string): string => t.split('{NEGOCIO}').join(/atención y ventas de (.+?), casa/.exec(t)![1]!);
+
 describe('2 · el guion `qr-abierto-pide-envio`: ANTES y AHORA difieren SOLO en la frase fija y en la instrucción del prompt', () => {
   const antes = correrGuion(ANTES_F, guion);
   const ahora = correrGuion(PRODUCCION_GEMINI, guion);
@@ -80,9 +83,9 @@ describe('2 · el guion `qr-abierto-pide-envio`: ANTES y AHORA difieren SOLO en 
     for (const n of [1, 2]) expect(JSON.stringify(turnoDe(ahora, n)['mensajes'])).not.toContain(FRASE);
   });
   it('el prompt de AHORA es el de ANTES más la instrucción, solo con el cobro abierto', () => {
-    for (const n of [3, 4, 5]) expect(sinProductoBuscado(prompt(turnoDe(ahora, n))).replace(`${DATOS['promptCobroAbierto']}\n\n`, ''), `turno ${n}`).toBe(prompt(turnoDe(antes, n)));
+    for (const n of [3, 4, 5]) expect(sinProductoBuscado(prompt(turnoDe(ahora, n))).replace(`${DATOS['promptCobroAbierto']}\n\n`, ''), `turno ${n}`).toBe(conTodoElNombre(prompt(turnoDe(antes, n))));
     for (const n of [3, 4, 5]) expect(prompt(turnoDe(ahora, n)), `turno ${n}`).toContain(`\n\n${DATOS['promptCobroAbierto']}\n\n`);
-    for (const n of [1, 2]) expect(sinProductoBuscado(prompt(turnoDe(ahora, n))), `turno ${n}`).toBe(prompt(turnoDe(antes, n)));
+    for (const n of [1, 2]) expect(sinProductoBuscado(prompt(turnoDe(ahora, n))), `turno ${n}`).toBe(conTodoElNombre(prompt(turnoDe(antes, n))));
   });
   it('con nombre y teléfono se TOMAN los datos (sin el respaldo): el turno 4 pide solo la dirección', () => {
     expect(cuerpos(ahora, 4)[0]).toBe(`${FRASE} Gracias, Juan. ¿me indica la dirección exacta?`);

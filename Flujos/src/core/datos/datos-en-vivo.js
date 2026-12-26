@@ -17,6 +17,18 @@ const DV_RESERVADAS = ['phoneNumberId', 'numeroDueno', 'waGraphVersion', 'estado
 const DV_DE_FRASES = ['textos', 'frases', 'frasesSalida', 'derivacionIntros', 'motivosAviso', 'botonDerivacion', 'saludoBotonDerivacion'];
 const DV_MARCAS = ['{ALIAS}', '{MONTO}'];
 
+// FORMA de las claves que el código lee como dato exacto (la de `formasConfig` del armado). Un valor malo deja el incrustado; nada se corta.
+const DV_HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DV_FORMAS = {
+  horarioApertura: (v) => DV_HORA.test(v),
+  horarioCierre: (v) => DV_HORA.test(v),
+  horarioDias: (v) => /^[0-6](,[0-6]){0,6}$/.test(v),
+  horarioCierresPorTienda: (v) => /^[0-6]:[A-Za-z0-9]{1,40}:([01]\d|2[0-3]):[0-5]\d(,[0-6]:[A-Za-z0-9]{1,40}:([01]\d|2[0-3]):[0-5]\d){0,13}$/.test(v),
+  horarioTiendas: (v) => v.length <= 80,
+  piezasDestacadas: (v) => Array.isArray(v) && v.every((id) => typeof id === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(id)),
+};
+const dvConTexto = (lista) => lista.some((t) => typeof t === 'string' && t.trim() !== '');
+
 const dvObjeto = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const dvHas = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const dvJson = (s) => {
@@ -41,6 +53,8 @@ function dvValor(vivo, fijo, filtro, nivel) {
     if (!Array.isArray(fijo)) return undefined;
     // Una lista se cambia entera o no se cambia. Cada elemento tiene la forma de los incrustados.
     const lista = vivo.map((x) => dvElemento(x, fijo, filtro, nivel + 1));
+    // Un guion en blanco (ninguna línea con texto) no reemplaza a uno que sí la tiene.
+    if (dvConTexto(fijo) && !dvConTexto(lista)) return undefined;
     return vivo.length && lista.every((x) => x !== undefined) ? lista : undefined;
   }
   if (!dvObjeto(vivo) || !dvObjeto(fijo)) return undefined;
@@ -56,7 +70,8 @@ function dvValor(vivo, fijo, filtro, nivel) {
 /** Un elemento de lista: del tipo de los incrustados; si es un objeto, con los nombres comunes a todos y solo nombres conocidos. */
 function dvElemento(vivo, fijos, filtro, nivel) {
   if (!fijos.length) return undefined;
-  if (!dvObjeto(fijos[0])) return dvValor(vivo, fijos[0], filtro, nivel);
+  // Una línea vacía (un separador del guion) entra solo si la lista incrustada ya trae alguna.
+  if (!dvObjeto(fijos[0])) return dvValor(vivo, typeof vivo === 'string' && vivo.trim() === '' && fijos.includes('') ? '' : fijos[0], filtro, nivel);
   if (!dvObjeto(vivo) || !fijos.every(dvObjeto)) return undefined;
   const salida = {};
   for (const k of new Set(fijos.flatMap((f) => Object.keys(f)))) {
@@ -87,8 +102,10 @@ function datosEnVivo(base, cuerpo, claves, opciones) {
     try {
       // En «Config base» un objeto o una lista viven como TEXTO JSON: se comparan y se devuelven en esa forma.
       const estructura = dvJson(base[clave]);
-      const v = dvValor(vivas[clave], estructura !== undefined ? estructura : base[clave], filtro, 0);
-      if (v === undefined) continue;
+      let v = dvValor(vivas[clave], estructura !== undefined ? estructura : base[clave], filtro, 0);
+      if (v === undefined || (dvHas(DV_FORMAS, clave) && !DV_FORMAS[clave](v))) continue;
+      // El servidor acepta «lat, lng» con espacio; el flujo lee «lat,lng».
+      if (clave.endsWith('Coordenadas') && typeof v === 'string') v = v.replace(/,\s+/, ',');
       const final = typeof v === 'object' ? JSON.stringify(v) : v;
       if (final !== base[clave]) { salida[clave] = final; cambios++; }
     } catch { /* la clave queda como está incrustada */ }

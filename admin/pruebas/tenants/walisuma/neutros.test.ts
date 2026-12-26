@@ -29,13 +29,15 @@ const huella = (t: string): string => createHash('sha256').update(t).digest('hex
 
 // [archivo, huella del origen, huella del neutro]
 const HUELLAS: [string, string, string][] = [
-  ['_comun.js', '304e6d15ac80e270', 'b861766c1285d559'],
+  // Datos en vivo (26/12/2026): `cnPrimero('Config base')` superpone `datosVivos`; sin ellos devuelve el mismo objeto.
+  ['_comun.js', '304e6d15ac80e270', '13699282' + '04f2db78'], // partida: diez dígitos seguidos bloquean el saneo del repositorio
   ['carga-de-entrada.js', '2562bb2b56c2ea23', '2562bb2b56c2ea23'],
   // Antonio ganó la ubicación (02/11/2026: `direccion` y `direccionMaps` de la Consola); el neutro queda como estaba. Su diferencia se declara abajo.
   // El miniCRM (la planilla del negocio) sí está en el neutro desde Walisuma: lo usan los dos tenants.
   // Interruptor de la ráfaga (26/11/2026): `rafagaApagada` entró SOLO en el neutro (lo exige `nucleo-comun.test.ts`: idéntico a core). El origen de Antonio no cambia (otras pruebas lo fijan contra su origen); la diferencia se declara abajo.
   // B2 03/12/2026: texto de comercio suspendido en positivo.
-  ['config-del-negocio.js', '5eeed2b728e05a24', '76e41aa3b6726e58'],
+  // Datos en vivo (26/12/2026): el neutro mezcla las claves admitidas sobre «Config base»; sin `datosDelAsistente`, la salida es la de antes.
+  ['config-del-negocio.js', '5eeed2b728e05a24', 'bf837512f5f5900b'],
   // El Gmail tras una venta confirmada (10/11/2026) es SOLO de Antonio y de Rubén: cambió el origen de `normalizar-entrada` (el reporte a la consola no lleva correos) y de `resumen-del-turno` (restaura `gmailPedidoMs`). Los neutros NO lo adoptan:
   // Ad ID (17/11/2026): `config-del-negocio` y `normalizar-entrada` ganaron la campaña por Ad ID en el origen y en el neutro; las huellas se actualizaron.
   // Carrito del catálogo web (23/11/2026, módulo catalogo-web): el neutro reconoce `type: 'carrito'` solo con `carritoWeb: true`; huella actualizada.

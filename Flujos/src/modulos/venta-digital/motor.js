@@ -93,7 +93,7 @@ function vdPromptTurno(c) {
   const conocidos = [e.modo, e.ciudad, e.direccion, e.nombre, e.telefono ? 'teléfono de contacto anotado' : ''].filter((x) => x !== '');
   const tiendas = vdCiudadesDeTienda().map((ciudad) => (VD_TIENDAS.direccionTienda(c.base, ciudad) ? ciudad + ': ' + VD_TIENDAS.direccionTienda(c.base, ciudad) : '')).filter((x) => x !== '');
   const horario = pvHorarioTiendas(c.base);
-  return vdDato('promptVoz').join('\n').replace('{NEGOCIO}', vdNombreNegocio(c.cfg))
+  return vdDato('promptVoz').join('\n').split('{NEGOCIO}').join(vdNombreNegocio(c.cfg))
     + '\n\nAHORA: ' + fvFechaLaPaz(c.ahora) + '.'
     + (c.modos.length ? '\nMODOS DE ENTREGA que el negocio ofrece: ' + c.modos.join(', ') + '.' : '\nMODOS DE ENTREGA: están pendientes de definir; recibe lo que el cliente prefiera y deja toda promesa fuera hasta que estén definidos.')
     + '\n\nPEDIDO ACTUAL (lo calculó el sistema): ' + (carrito.length ? '\n' + vcResumen(carrito) : 'vacío')

@@ -15,7 +15,7 @@ import { hallazgosDelIndicador, injertarIndicador } from '../../../core/indicado
 import { hallazgosDeLaRafaga, injertarRafaga } from '../../../core/rafaga/rafaga.mjs';
 import { textosDeHallazgos as hallazgosDeExpresionesN8n } from '../../../core/sin-agente/expresiones.mjs';
 import { problemasDeReferencias } from '../../../core/sin-agente/referencias.mjs';
-import { aplicarDatosDelManifiesto } from '../../../core/datos/datos-del-tenant.mjs';
+import { aplicarDatosDelManifiesto, declararDatosEnVivo } from '../../../core/datos/datos-del-tenant.mjs';
 import { hallazgosDelModelo, injertarModeloClaude, LLAMADA_DE_VENTA } from '../../../core/modelo/modelo.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -39,7 +39,7 @@ const NODOS_DEL_MODULO = {
 };
 const NODOS_COMUNES = {
   'carga-de-entrada': 'core/sin-agente/turno/carga-de-entrada.js',
-  'config-del-negocio': 'core/sin-agente/venta-digital/config-del-negocio.js',
+  'config-del-negocio': ['core/datos/datos-en-vivo.js', 'core/sin-agente/venta-digital/config-del-negocio.js'],
   'normalizar-entrada': 'core/sin-agente/venta-digital/normalizar-entrada.js',
   'puerta-del-turno': 'core/sin-agente/turno/puerta-del-turno.js',
 };
@@ -196,7 +196,7 @@ export function crearArmadorDeConsulta(manifiesto) {
     let i = 0;
     while (i < partes.length && partes[i] === otras[i]) i += 1;
     const comunes = [].concat(m.comun).map((r) => resolve(carpeta, r));
-    const paquetes = { ...MEDIOS, ...Object.fromEntries(Object.entries(NODOS_COMUNES).map(([n, r]) => [`vd-${n}`, src(r)])) };
+    const paquetes = { ...MEDIOS, ...Object.fromEntries(Object.entries(NODOS_COMUNES).map(([n, r]) => [`vd-${n}`, src(...[].concat(r))])) };
     const crm = piezaCrm ? piezaCrm.rutasPaqueteCrmSenales() : {};
     for (const k of Object.keys(crm)) paquetes[k] = [].concat(crm[k]);
     return leerProyecto(carpeta, {
@@ -277,6 +277,7 @@ export function crearArmadorDeConsulta(manifiesto) {
     injertarIndicador(flujo, { ...canal, ancla: { nodo: '¿Conversar con el modelo?' } });
     const listo = JSON.parse(armarVariante({ ...proyecto, plantilla: flujo }, { archivo, nombre: prueba ? datos.nombreFlujoPrueba : datos.nombreFlujo, quitar: [] }));
     aplicarDatosDelManifiesto(listo, { flujo: archivo, tenant: m.tenant, datosDelTenant: m.datosDelTenant }, raizDatos);
+    declararDatosEnVivo(listo, { tenant: m.tenant, sinClaves: m.sinDatosEnVivo });
     if (!prueba) {
       injertarReceptor(listo, opcionesDelReceptor(datos), origenReceptor ?? leerReceptorDeOrigen());
       listo.connections['Descartar repetidos'] = { main: [[{ node: 'Config base', type: 'main', index: 0 }]] };
