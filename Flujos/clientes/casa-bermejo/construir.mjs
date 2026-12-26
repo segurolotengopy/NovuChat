@@ -187,6 +187,8 @@ const armador = crearArmadorDeVenta({
   archivoDeDatos: ARCHIVO_DE_DATOS,
   flujos: { produccion: FLUJO_PRODUCCION, prueba: FLUJO_PRUEBA },
   topeDeNodos: TOPE_DE_NODOS,
+  // Cada nodo lleva solo el código que usa (25/12/2026): el JSON repetía todas las librerías en nueve nodos. 0 mensajes por conversación.
+  soloLoQueUsa: true,
   // Claude Haiku 5.5 (orden de Andres, 18/12/2026). La credencial va por NOMBRE (la misma del chat de NovuChat y de CEAMI); el modelo de Gemini de «Config base» sigue para la lectura de imágenes y audio.
   modelo: { proveedor: 'anthropic', id: 'claude-haiku-5-5', credencial: 'Anthropic NovuChat' },
   config: CONFIG_BASE,
