@@ -48,7 +48,7 @@ function vxTextoLibreHabilitado(c) {
   return from.length >= 6 && lista.includes(from);
 }
 function vxRedaccionAmpliada(texto, textoCliente, c) {
-  if (vxMetodoLibre(c)) return vxRedaccionLibre(texto, textoCliente, c);   // método del texto libre (dato `textoLibreParaTodos`)
+  if (vxMetodoLibre(c)) return vxSinGestionSuelta(vxRedaccionLibre(texto, textoCliente, c));   // método del texto libre (dato `textoLibreParaTodos`)
   const r = vxRedaccionDelComercio();
   const a = vxTopesAmpliados();
   const crudo = typeof texto === 'string' ? mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles) : '';
@@ -185,10 +185,15 @@ function vxPideOtraMoneda(textoCliente, mercado) {
 }
 // REGLA 6 del método (orden de Andres del 19/12/2026: NUNCA en USD): un importe en dólares (USD, US$, U$S, «dólares» con cifra, o «$» con cifra en una oración que habla de dólares) no sale. El «$» solo es el peso argentino (ARS): no cuenta.
 function vxMencionaDolares(texto) {
-  const t = String(texto === undefined || texto === null ? '' : texto).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  // Las marcas de formato de WhatsApp («*50* dólares», «*Precio*USD 50») valen un espacio, y con los espacios juntos (así ninguna expresión de abajo se demora con un texto lleno de espacios).
+  const juntar = (x) => x.replace(/[^\S\n]+/g, ' ').replace(/ ?\n[ \n]*/g, '\n');
+  const crudo = juntar(String(texto === undefined || texto === null ? '' : texto).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')), t = juntar(crudo.replace(/[*_~`]/g, ' '));
   const mon = String.raw`(?:usd|us\s?\$|u\$s|u\$d|dolar(?:es)?)`;
-  if (new RegExp(String.raw`\d\s*` + mon + String.raw`(?![a-z])|(?<![a-z])` + mon + String.raw`\s*[:=-]?\s*\$?\s*\d`).test(t)) return true;
-  return t.split(/[.!?\n]+(?=\s|$)/).some((o) => /(?<![a-z])(?:usd|dolar(?:es)?)(?![a-z])/.test(o) && /\$\s*\d/.test(o));
+  if (new RegExp(String.raw`\d(?:\s*| en )` + mon + String.raw`(?![a-z])|(?<![a-z])` + mon + String.raw`\s*[:=-]?\s*\$?\s*\d`).test(t)) return true;
+  // También en PALABRAS (26/12/2026): «cincuenta dólares», «2 mil dólares», «50 (cincuenta) dólares», «USD cincuenta».
+  const pal = String.raw`(?:una?|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieci[a-z]+|veint[a-z]+|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|(?:dos|tres|cuatro|seis|sete|ocho|nove)cient[oa]s|quinient[oa]s|mil|miles|millon|millones)`;
+  if (new RegExp(String.raw`(?:(?<![a-z])` + pal + String.raw`|\d)[\s()]*(?:de\s+)?` + mon + String.raw`(?![a-z])|(?<![a-z])(?:usd|us\s?\$|u\$s|u\$d)\s*[:=-]?\s*` + pal + String.raw`(?![a-z])`).test(t.replace(/\bni (?:un|medio) dolar(?:es)?\b/g, ' '))) return true;   // «no manejamos ni un dólar» no es un importe
+  return crudo.split(/[.!?\n]+(?=\s|$)/).some((o) => /(?<![a-z])(?:usd|dolar(?:es)?)(?![a-z])/.test(o) && /\$\s*\d/.test(o));
 }
 // EL NÚMERO DEL MODELO NO ES UN IMPORTE (medición del 20/12/2026): en «Parlante Fiesta 720 a N Bs» y en «Parlante Fiesta 520» seguido de «Bs N», la lectura de importes tomaba el 720 y el 520 (el número
 // del nombre de la pieza) como bolivianos, y el texto correcto de Haiku no salía. Un número que no es un precio se perdona SOLO si va pegado a la palabra que lo precede en el NOMBRE de una
@@ -382,6 +387,17 @@ function vxSinEnvioInventado(t) {
 function vxSinEnvioSinRespaldo(t, c) { return c && c.modeloResp && c.modeloResp.respaldo === 'respaldada' ? t : vxSinEnvioInventado(t); }
 // El control no aprobó ninguna respuesta (`respaldo: 'fija'`, texto vacío): el turno pasa con recepción por el HECHO, también con el QR abierto o en la ventana tras derivar. En un carrito con «Nota:» sigue el pedido, y la nota llega a la tienda en el aviso del pedido.
 function vxSinRespaldo(c) { return !!(c && c.modeloResp && c.modeloResp.respaldo === 'fija'); }
+// RESPUESTAS SIN RESPALDO (botón de Andres, 26/12/2026). Con el método libre, en TODO estado del pedido:
+//  - `vxSinGestionSuelta`: una promesa de gestión en un turno que NO pasa con recepción (QR abierto, pedido listo, un cambio del pedido) se quita; si el turno es una consulta, quien llama lo pasa con recepción.
+//    Si la oración que se va nombra el COMPROBANTE, contesta el código entero: con el QR abierto su texto fijo pide la foto, y esa indicación no se puede perder.
+function vxSinGestionSuelta(t) {
+  if (!vxPrometeGestion(t)) return t;
+  let pideComprobante = false;
+  const r = vxSinOraciones(t, (o) => { const sale = vxPrometeGestion(o); if (sale && /\bcomprobantes?\b/.test(vcNorm(o))) pideComprobante = true; return sale; }, VX_CORTE_DE_ORACION);
+  return pideComprobante || vxPrometeGestion(r) ? '' : r;
+}
+// Las oraciones de una línea, sin cortar en «Bs. 450» ni tras el número de una lista («2. …»).
+const VX_CORTE_DE_ORACION = /(?<=[.!?…])(?<!\bav\.)(?<!^\s*\d{1,2}\.)(?!(?<=\b(?:bs|ars|aprox)\.)\s+\d)\s+/i;
 // PEDIDO LISTO Y UN TURNO QUE NO LO CAMBIA (prueba real del 24/12/2026: «Gracias» o «¿qué colores tiene?» recibían el resumen entero en lugar de la respuesta del modelo, que era buena). Sale la respuesta del modelo, ya revisada por las redes
 // de siempre, sin las oraciones que dan por hecho un cambio que el código no hizo («cancelo tu pedido») ni un costo o plazo de envío inventado; «Armar mensajes» le suma UNA línea del pedido pendiente con sus botones. Quien va a confirmar o a pagar ve el resumen entero.
 const VX_AFIRMA_CAMBIO = /\b(?:cancel(?:o|e|amos|ado)|anul(?:o|e|amos|ado)|quit(?:o|e|amos|ado)|elimin(?:o|e|amos|ado)|actualic[ea]\w*|actualiz(?:o|amos|ado)|modific(?:o|amos|ado)|modifique|cambie|cambiado)\b|\bqueda (?:cancelad|anulad)\w*/;
@@ -414,7 +430,7 @@ const VX_NIEGA_DESTINO = /\bfuera de (?:nuestra |la |su )?(?:zona|area|cobertura
 function vxRespuestaConPendiente(textoModelo, textoCliente, c) {
   if (VX_VA_A_CONFIRMAR.test(vcNorm(textoCliente)) || VX_ASIENTE_CORTO.test(vcNorm(textoCliente)) && !vxTraeConsulta(textoCliente)) return '';
   const n = vcNorm(textoCliente), otroTema = !VX_CIERRE_ENVIO.test(n) && !VX_CIERRE_ENTREGA.test(n);   // si no preguntó por el envío, lo que el modelo diga de él o de un plazo no sale (PR 1400)
-  return vxSinEnvioSinRespaldo(vxSinOraciones(String(textoModelo || ''), (o) => VX_NIEGA_DESTINO.test(vcNorm(o)) || otroTema && vxCierreHablaDelEnvio(vcNorm(o)) || vxAfirmaAnulacion(o) || VX_AFIRMA_CAMBIO.test(vcNorm(o)) && !VX_ANULACION_NEGADA.test(vcNorm(o)) || vxDaPorHecho(o) || rxAfirmaAccion(VX_ANULACION_NEGADA.test(vcNorm(o)) ? o.replace(VX_NEGADO_EN_EL_TEXTO, ' ').replace(/\b(?:tu|su) (?:pedido|compra)\b/gi, ' ') : o, vcNorm)), c);
+  return vxSinEnvioSinRespaldo(vxSinOraciones(String(textoModelo || ''), (o) => vxMetodoLibre(c) && vxPrometeGestion(o) || VX_NIEGA_DESTINO.test(vcNorm(o)) || otroTema && vxCierreHablaDelEnvio(vcNorm(o)) || vxAfirmaAnulacion(o) || VX_AFIRMA_CAMBIO.test(vcNorm(o)) && !VX_ANULACION_NEGADA.test(vcNorm(o)) || vxDaPorHecho(o) || rxAfirmaAccion(VX_ANULACION_NEGADA.test(vcNorm(o)) ? o.replace(VX_NEGADO_EN_EL_TEXTO, ' ').replace(/\b(?:tu|su) (?:pedido|compra)\b/gi, ' ') : o, vcNorm)), c);
 }
 function vxRespuestaEnElCierre(textoModelo, textoCliente, c, tope) {
   if (typeof textoModelo !== 'string') return '';
@@ -433,8 +449,8 @@ const VX_RE_AUTOCORRECCION = /\b(?:bs|ars)\.?(?:\s*\d[\d.,]*)?\s*(?:(?:\.{2,}|�
 const VX_RE_FUGA = /\+\s?(?:54|591)(?![\s-]*\d)|\bes\s+(?:un|una)\s+cliente\s+de\b|\bpor\s+defecto\b[^.!?]{0,60}\b(?:moneda|pesos|bolivianos|bs|ars)\b|\bprompt\b|\bcat[aá]logo\s+vivo\b|\b(?:como|porque|ya que)\s+(?:tu|su)\s+n[uú]mero\s+es\s+de\b|\bseg[uú]n\s+mis\s+(?:instrucciones(?!\s+de\s+uso)|reglas|indicaciones)\b|\bmis\s+instrucciones\b(?!\s+de\s+uso)/i;
 // PROMESAS DE LLAMADA O DE PLAZO (política «solo se ofrece lo que se cumple», 21/09/2026): «Te llamamos mañana» no sale aunque el turno pase con recepción (el pase se decide sobre el texto original del modelo).
 const VX_RE_CONTACTO = /\b(?:te|le|les) (?:vamos a (?:llamar|escribir|contactar|avisar|responder)|(?:llam|escrib|contact|avis|respond)(?:amos|aremos|emos|eremos|iremos|imos|ara|aran|era|eran|ira|iran|are|ere|ire)\b|llaman\b|llamo\b(?! (?:mas )?la atencion)|aviso (?:luego|despues|mas tarde|manana|cuando|en ))|\b(?:nos comunicaremos|nos pondremos en contacto|se comunicar(?:a|an)|se pondran? en contacto|van a (?:llamar|escribir|contactar)(?:te|le))\b/;
-function vxSinOraciones(t, sale) {
-  const r = t.split('\n').map((l) => l.split(/(?<=[.!?…])(?<!\b[Aa]v\.)\s+/).filter((o) => !sale(o)).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+function vxSinOraciones(t, sale, corte) {
+  const r = t.split('\n').map((l) => l.split(corte || /(?<=[.!?…])(?<!\b[Aa]v\.)\s+/).filter((o) => !sale(o)).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   return /[\p{L}\p{N}]/u.test(r) ? r : '';
 }
 function vxSinFugas(texto) {
