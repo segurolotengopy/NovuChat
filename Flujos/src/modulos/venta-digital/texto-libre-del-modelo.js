@@ -303,7 +303,7 @@ function vxSinPromesasDeEnvio(texto) {
 }
 function vxUtilSinGestion(texto, textoCliente, c, vacio, propuestas) {
   if (!vxTextoLibreHabilitado(c)) return '';
-  if (vxMetodoLibre(c)) return vxSinEnvioInventado(vxRedaccionLibre(texto, textoCliente, c));   // REGLA 5 del método: el texto de Haiku ENTERO, con sus datos; el pase le da el aviso y el botón (mismo mensaje, `rxConTextoUtil`)   // fuera de la lista de prueba no sale texto del modelo junto al pase (main)
+  if (vxMetodoLibre(c)) return vxSinEnvioSinRespaldo(vxRedaccionLibre(texto, textoCliente, c), c);   // REGLA 5 del método: el texto de Haiku ENTERO, con sus datos; el pase le da el aviso y el botón (mismo mensaje, `rxConTextoUtil`)   // fuera de la lista de prueba no sale texto del modelo junto al pase (main)
   const resto = rxSoloInforma(texto, vdDato('palabrasNoNombre'));
   if (resto === '') return '';
   return vxSinEnvioInventado(vacio ? vxTextoLibre(resto, textoCliente, c, propuestas) : vxRedaccionAmpliada(resto, textoCliente, c));
@@ -378,6 +378,8 @@ function vxSinEnvioInventado(t) {
   if (typeof t !== 'string' || t === '') return '';
   return t.split('\n').map((l) => l.split(/(?<=[.!?…])(?<!\b[Aa]v\.)\s+/).filter((o) => { const n = vcNorm(o); return !((VX_CIERRE_ENVIO.test(n) || VX_CIERRE_ENTREGA.test(n)) && VX_ENVIO_INVENTADO.test(n)); }).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
+// Con el CONTROL DE RESPALDO encendido y la respuesta aprobada contra los datos del comercio, este recorte no hace falta (`core/modelo/control-de-respaldo.js`); apagado, sin aprobar o con el servicio caído, rige.
+function vxSinEnvioSinRespaldo(t, c) { return c && c.modeloResp && c.modeloResp.respaldo === 'respaldada' ? t : vxSinEnvioInventado(t); }
 // PEDIDO LISTO Y UN TURNO QUE NO LO CAMBIA (prueba real del 24/12/2026: «Gracias» o «¿qué colores tiene?» recibían el resumen entero en lugar de la respuesta del modelo, que era buena). Sale la respuesta del modelo, ya revisada por las redes
 // de siempre, sin las oraciones que dan por hecho un cambio que el código no hizo («cancelo tu pedido») ni un costo o plazo de envío inventado; «Armar mensajes» le suma UNA línea del pedido pendiente con sus botones. Quien va a confirmar o a pagar ve el resumen entero.
 const VX_AFIRMA_CAMBIO = /\b(?:cancel(?:o|e|amos|ado)|anul(?:o|e|amos|ado)|quit(?:o|e|amos|ado)|elimin(?:o|e|amos|ado)|actualic[ea]\w*|actualiz(?:o|amos|ado)|modific(?:o|amos|ado)|modifique|cambie|cambiado)\b|\bqueda (?:cancelad|anulad)\w*/;
@@ -407,10 +409,10 @@ function vxSinAnulacionAfirmada(texto) {
 // «ok, ¿qué garantía tiene?»: un asiento corto con una consulta no es ir a confirmar.
 function vxAsienteConPregunta(crudo) { const n = vcNorm(crudo); return VX_ASIENTE_CORTO.test(n) && !VX_VA_A_CONFIRMAR.test(n) && vxTraeConsulta(crudo); }
 const VX_NIEGA_DESTINO = /\bfuera de (?:nuestra |la |su )?(?:zona|area|cobertura|alcance|ruta)\b|\bno (?:tenemos|hay|contamos con|hacemos|realizamos)\b[^.]{0,30}\b(?:envios?|cobertura)\b|\bno (?:enviamos|llegamos|despachamos) (?:a|hasta)\b/;
-function vxRespuestaConPendiente(textoModelo, textoCliente) {
+function vxRespuestaConPendiente(textoModelo, textoCliente, c) {
   if (VX_VA_A_CONFIRMAR.test(vcNorm(textoCliente)) || VX_ASIENTE_CORTO.test(vcNorm(textoCliente)) && !vxTraeConsulta(textoCliente)) return '';
   const n = vcNorm(textoCliente), otroTema = !VX_CIERRE_ENVIO.test(n) && !VX_CIERRE_ENTREGA.test(n);   // si no preguntó por el envío, lo que el modelo diga de él o de un plazo no sale (PR 1400)
-  return vxSinEnvioInventado(vxSinOraciones(String(textoModelo || ''), (o) => VX_NIEGA_DESTINO.test(vcNorm(o)) || otroTema && vxCierreHablaDelEnvio(vcNorm(o)) || vxAfirmaAnulacion(o) || VX_AFIRMA_CAMBIO.test(vcNorm(o)) && !VX_ANULACION_NEGADA.test(vcNorm(o)) || vxDaPorHecho(o) || rxAfirmaAccion(VX_ANULACION_NEGADA.test(vcNorm(o)) ? o.replace(VX_NEGADO_EN_EL_TEXTO, ' ').replace(/\b(?:tu|su) (?:pedido|compra)\b/gi, ' ') : o, vcNorm)));
+  return vxSinEnvioSinRespaldo(vxSinOraciones(String(textoModelo || ''), (o) => VX_NIEGA_DESTINO.test(vcNorm(o)) || otroTema && vxCierreHablaDelEnvio(vcNorm(o)) || vxAfirmaAnulacion(o) || VX_AFIRMA_CAMBIO.test(vcNorm(o)) && !VX_ANULACION_NEGADA.test(vcNorm(o)) || vxDaPorHecho(o) || rxAfirmaAccion(VX_ANULACION_NEGADA.test(vcNorm(o)) ? o.replace(VX_NEGADO_EN_EL_TEXTO, ' ').replace(/\b(?:tu|su) (?:pedido|compra)\b/gi, ' ') : o, vcNorm)), c);
 }
 function vxRespuestaEnElCierre(textoModelo, textoCliente, c, tope) {
   if (typeof textoModelo !== 'string') return '';

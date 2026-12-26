@@ -5,7 +5,7 @@ import { cargarFuente } from './fuente-vm';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = Record<string, any>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const V = cargarFuente<Record<string, (...a: any[]) => any>>(['Flujos/src/core/modelo/control-de-respaldo.js'], ['rsPedido', 'rsVeredicto', 'rsDeNuevo', 'rsDecidir']);
+const V = cargarFuente<Record<string, (...a: any[]) => any>>(['Flujos/src/core/modelo/control-de-respaldo.js'], ['rsPedido', 'rsVeredicto', 'rsDeNuevo', 'rsDecidir', 'rsDelTurno', 'rsPrimera', 'rsTrasPrimera', 'rsSegunda', 'rsFinal']);
 const f = (n: string) => V[n] as (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const BUENA = { fragmento: 'ninguno', veredicto: 'respaldada' };
 const uso = (input: unknown): J => ({ type: 'tool_use', name: 'responder', input });
@@ -63,15 +63,24 @@ describe('rsVeredicto: ante la duda, rechazo', () => {
 });
 
 describe('rsDecidir: sale entero, se vuelve a pedir una vez o sale la respuesta fija', () => {
-  const d = (e: string, intento: unknown, redes: unknown = true) => f('rsDecidir')({ veredicto: { estado: e }, intento, redes });
+  const d = (e: string, intento: unknown) => f('rsDecidir')({ veredicto: { estado: e }, intento });
   it('la tabla', () => {
     expect([d('respaldada', 1), d('sin_respaldo', 1), d('sin_respaldo', 2), d('respaldada', 2), d('falla', 1), d('falla', 2)]).toEqual(['sale', 'rehacer', 'fijo', 'sale', 'filtro', 'fijo']);
   });
-  it('NEGADO: si una red de código no pasó, o no se sabe, nada sale aunque el modelo apruebe o el servicio se caiga', () => {
-    for (const redes of [false, undefined, null, 'true', 1]) for (const e of ['respaldada', 'falla']) { const x = { veredicto: { estado: e }, redes }; expect([f('rsDecidir')({ ...x, intento: 1 }), f('rsDecidir')({ ...x, intento: 2 })]).toEqual(['rehacer', 'fijo']); }
-  });
-  it.each([undefined, null, {}, { redes: true }, { redes: true, veredicto: { estado: 'otra' }, intento: 3 }])('NEGADO: incompleto no sale ni lanza (%j)', (o) => { expect(f('rsDecidir')(o)).toBe('fijo'); });
+  it.each([undefined, null, {}, { veredicto: { estado: 'otra' }, intento: 3 }])('NEGADO: incompleto no sale ni lanza (%j)', (o) => { expect(f('rsDecidir')(o)).toBe('fijo'); });
   it('el intento puede llegar como texto', () => { expect(d('sin_respaldo', '1')).toBe('rehacer'); });
+});
+
+describe('rsDelTurno: lo que viaja a la revisión', () => {
+  const cuerpo = { systemInstruction: { parts: [{ text: 'GUION' }] }, contents: [
+    { role: 'user', parts: [{ text: 'antes' }] }, { role: 'model', parts: [{ text: JSON.stringify({ texto: 'Hola, ¿cuál?' }) }] },
+    { role: 'user', parts: [{ text: '<<<el parlante>>>' }, { text: 'AHORA: hoy\nENTREGA del cliente: <<<Ana, Calle 1>>>\nCATÁLOGO\np1|Parlante|2800 Bs' }] }] };
+  it('NEGADO: las líneas con datos del cliente no viajan; el guion, el catálogo, la pregunta y la última respuesta sí', () => {
+    const t = f('rsDelTurno')(cuerpo, ['ENTREGA del cliente']) as J;
+    expect(JSON.stringify(t)).not.toMatch(/Ana|Calle/);
+    expect(t).toEqual({ datos: 'GUION', turno: 'AHORA: hoy\nCATÁLOGO\np1|Parlante|2800 Bs', pregunta: '<<<el parlante>>>', ultimoMensaje: 'Hola, ¿cuál?' });
+  });
+  it('NEGADO: sin la lista de líneas reservadas falla en voz alta', () => { expect(() => f('rsDelTurno')(cuerpo, [])).toThrow(/datos del cliente/); });
 });
 
 describe('rsDeNuevo', () => {

@@ -49,6 +49,9 @@ export const OPCIONES_DE_LA_RAFAGA = {
   puerta: "$('Puerta del turno').first().json.ruta === 'sigue'",
   posicion: [1640, 760],
 };
+/** El control de respaldo: el texto que pasa con recepción cuando la segunda respuesta tampoco tiene respaldo. */
+// `reservados`: las líneas del contexto del turno con datos del CLIENTE, que no viajan a la revisión (los rótulos `b.promptEntrega`, `b.promptNotas` y `b.promptNotaCarrito`; una prueba los compara).
+export const OPCIONES_DEL_CONTROL = { fija: 'Esa consulta la responde recepción. Te paso con recepción.', reservados: ['DATOS DE ENTREGA ya conocidos', 'NOTAS del cliente', 'NOTA DEL CARRITO DEL SITIO'] };
 export const FLUJO_PRODUCCION = 'casa-bermejo.json';
 export const FLUJO_PRUEBA = 'casa-bermejo.prueba.json';
 export const FLUJO_PRODUCCION_LOCAL = nombreLocal(FLUJO_PRODUCCION);
@@ -123,6 +126,8 @@ const FORMAS_CONFIG = {
   telefonosDePrueba: /^(\d{6,20}(,\d{6,20})*|REEMPLAZAR_[A-Z0-9_]+)$/,
   // Método del texto libre de Haiku para TODO número (orden de Andres, 19/12/2026): `true` lo enciende; `false` o ausente, la compuerta de `telefonosDePrueba` como en main. Se apaga republicando el dato.
   textoLibreParaTodos: /^(true|false)$/,
+  // Control de respaldo de lo que dice el modelo (25/12/2026): solo "true" lo enciende; ausente = apagado y el flujo no cambia. Encenderlo lleva el botón de Andres (+7 nodos, 0 mensajes).
+  controlDeRespaldo: /^(true|false)$/,
   // El ÚNICO modelo de este flujo: gemini-3.5-flash-lite.
   modelo: /^gemini-3\.5-flash-lite$/,
   temperatura: /^(0|1|0\.\d{1,2})$/,
@@ -191,6 +196,7 @@ const armador = crearArmadorDeVenta({
   soloLoQueUsa: true,
   // Claude Haiku 5.5 (orden de Andres, 18/12/2026). La credencial va por NOMBRE (la misma del chat de NovuChat y de CEAMI); el modelo de Gemini de «Config base» sigue para la lectura de imágenes y audio.
   modelo: { proveedor: 'anthropic', id: 'claude-haiku-5-5', credencial: 'Anthropic NovuChat' },
+  controlDeRespaldo: OPCIONES_DEL_CONTROL,
   config: CONFIG_BASE,
   formasConfig: FORMAS_CONFIG,
   credenciales: ['ingesta', 'graph', 'graphPrueba', 'entradaPrueba', 'gemini', 'geminiPrueba', 'catalogo', 'catalogoPrueba'],
