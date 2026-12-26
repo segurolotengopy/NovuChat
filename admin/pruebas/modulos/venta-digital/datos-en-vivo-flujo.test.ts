@@ -337,3 +337,14 @@ describe('todo nodo que lee «Config base» con «cnPrimero» lleva la superposi
     expect(sin).toEqual([]);
   });
 });
+
+describe('walisuma: el nombre del negocio en el guion', () => {
+  const c = COMERCIOS[0]!;
+
+  it('NEGADO: al modelo no le llega ningún «{NEGOCIO}» sin llenar, aunque el guion lo traiga dos veces', () => {
+    expect(guion(c, 'promptVoz').join('\n').split('{NEGOCIO}').length - 1).toBe(2);
+    const [t] = c.turnos(c.flujo, c.panel, [PREGUNTA]);
+    expect(t!.modelo).toContain('Tienda de prueba');
+    expect(t!.modelo).not.toContain('{NEGOCIO}');
+  });
+});
