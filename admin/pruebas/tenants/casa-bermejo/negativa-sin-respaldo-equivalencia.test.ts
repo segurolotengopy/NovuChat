@@ -60,8 +60,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 25/12/2026: re-fijadas SOLO por el QR vencido con envío por enlace (defecto H2 de la revisión de seguridad del PR 1427): cambian el cobro común y el cobro del panel; JSON regenerados con `construir.mjs`.
   // 25/12/2026: re-fijadas al unir main en la rama del QR vencido, con el pedido nuevo con cobro en la ficha (externo-modelo.js): respecto de main solo cambian las líneas de ese PR.
   // 25/12/2026: re-fijadas porque cada nodo lleva solo el código que alcanza (tamaño del flujo): la pieza sigue incluida entera donde se usa; sin cambio de nodos ni de mensajes.
-  'casa-bermejo.json': '667d7310-a13c781b-6710aeb9-15493cab-d971aa2c-6795bf46-a6c5a29d-9ed22281'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '3ab7ba51-79dd823f-7741d850-c47d4a2d-1b83dc0a-6212b6ef-3ee1850d-2346b009'.replace(/-/g, ''),
+  // 25/12/2026: re-fijadas por el control de respaldo, APAGADO (Analisis/52): cambian solo «Armar mensajes» y «Armar avisos», por la librería común y la línea 193 de `externo-modelo.js`; sin cambio de nodos ni de mensajes.
+  'casa-bermejo.json': '6c92d8f1-ebeb6064-f5ae77ea-19b840b5-d43dc73d-48d45d67-61534b4f-cf817515'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': 'a8a97623-f0e68c0d-60887a5f-6da54c45-31be56f8-bce9053a-19c1e958-ed104137'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
