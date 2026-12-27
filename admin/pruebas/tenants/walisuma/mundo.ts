@@ -6,6 +6,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sinControlDeRespaldo } from '../../../../Flujos/src/core/modelo/control-de-respaldo.mjs';
+import { cargarFuente } from '../../core/fuente-vm';
 import type { Flujo, J } from '../../lib/flujo';
 import { doblesDelGuardado } from '../../lib/doble-guardado';
 import { crearMundo, type Doble, type LlamadaDoble, type Mundo, type ResultadoTurno } from '../../lib/n8n-de-mentira';
@@ -46,8 +48,29 @@ export const mDocumento = (op: J = {}): J => ({ type: 'document', document: { id
 export const mSticker = (): J => ({ type: 'sticker', sticker: { id: 'st-1' } });
 
 // ------------------------------------------------------------------------------ el mundo
+/** El flujo SIN el control de respaldo (la pieza común quita sus nodos) y sin sus dos datos de «Config base»: para comparar lo demás con `main`. */
+export const sinElControl = (f: Flujo): Flujo => {
+  const c = sinControlDeRespaldo(f as never) as unknown as Flujo;
+  const a = (c.nodes.find((n) => n.name === 'Config base')!.parameters as J)['assignments'] as J;
+  a['assignments'] = (a['assignments'] as J[]).filter((x) => !['controlDeRespaldo', 'coloresDelCatalogo'].includes(String(x['name'])));
+  return c;
+};
+
+/** Qué contesta el servicio de revisión del control de respaldo (27/12/2026): 'aprueba' (por omisión, así la suite prueba las redes de código sobre lo que dice el modelo), 'rechaza' las dos vueltas, o 'caida'. */
+export type Revision = 'aprueba' | 'rechaza' | 'caida';
+const rsFinal = cargarFuente<Record<string, (...a: unknown[]) => J>>(['Flujos/src/core/modelo/control-de-respaldo.js'], ['rsFinal'])['rsFinal']!;
+const revisionDice = (r: Revision): J => (r === 'caida' ? { error: { message: 'sobrecargado', httpCode: '529' } }
+  : { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'responder', input: r === 'aprueba' ? { fragmento: 'ninguno', veredicto: 'respaldada' } : { fragmento: 'lo rechazado', veredicto: 'sin_respaldo' } }] });
+/** La respuesta con forma de Gemini, como la entregaría Anthropic. */
+const comoAnthropic = (r: J): J => {
+  const t = (r['content'] as J | undefined)?.['parts']?.[0]?.['text'];
+  if (typeof t !== 'string') return r;
+  let input: unknown; try { input = JSON.parse(t); } catch { return { stop_reason: 'end_turn', content: [{ type: 'text', text: t }] }; }
+  return { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'responder', input }] };
+};
 export interface Opciones {
   flujo?: Flujo;
+  revision?: Revision;
   /** Lo que contesta la ingesta al entrante (puede traer `atencion`). */
   ingesta?: J;
   /** La consola: un código y un cuerpo, o 'cae'. */
@@ -195,6 +218,9 @@ export function crear(o: Opciones = {}): Mundo {
     'Consultar ráfaga': () => ({ rafaga: { v: 1, fragmentos: [] } }),
     // La ficha vigente del anuncio (23/12/2026): por omisión el relé no la tiene (404) y el turno sigue con el `referral`. `ficha-del-anuncio-flujo.test.ts` pone su propia respuesta.
     'Ficha del anuncio': () => ({ statusCode: 404, body: {} }),
+    // La cadena del control de respaldo (sus Code e IF corren de verdad).
+    'Revisar respuesta (Anthropic)': () => revisionDice(o.revision ?? 'aprueba'),
+    'Revisar segunda respuesta (Anthropic)': () => revisionDice(o.revision ?? 'aprueba'),
     ...(o.dobles ?? {}),
   };
   const flujo = o.modeloAnthropic ? conHaiku(o.flujo ?? CON_CONTRATOS) : (o.flujo ?? CON_CONTRATOS);
@@ -204,8 +230,15 @@ export function crear(o: Opciones = {}): Mundo {
     // forma de siempre (`systemInstruction`, `contents`, reconstruido desde el pedido de Anthropic) y guarda lo que contesta; el nodo final «Conversar con el modelo» entrega esa respuesta (el doble tiene prioridad sobre el Code).
     const gemini = dobles['Conversar con el modelo'] as (ll: LlamadaDoble) => J;
     let pendiente: J = {};
-    dobles[NODO_ANTHROPIC] = (ll) => { pendiente = gemini({ ...ll, cuerpo: ll.cuerpo ? deAnthropicAGemini(ll.cuerpo) : ll.cuerpo }); return {}; };
-    dobles['Conversar con el modelo'] = () => pendiente;
+    dobles[NODO_ANTHROPIC] = (ll) => { pendiente = gemini({ ...ll, cuerpo: ll.cuerpo ? deAnthropicAGemini(ll.cuerpo) : ll.cuerpo }); return comoAnthropic(pendiente); };
+    dobles['Rehacer respuesta (Anthropic)'] ??= () => comoAnthropic(pendiente);
+    // Con el control de respaldo la salida del nodo final la arma el `rsFinal` REAL (con su dato `respaldo`).
+    const conControl = flujo.nodes.some((n) => n.name === 'Revisar respuesta (Anthropic)');
+    dobles['Conversar con el modelo'] = (ll) => {
+      if (!conControl) return pendiente;
+      const it = (ll.item ?? {}) as J;
+      return typeof it['decision'] === 'string' ? rsFinal({ decision: it['decision'], respuesta: pendiente }, null) : rsFinal({ respuesta: pendiente }, { respuesta: pendiente, pedidoModelo: {} }, it);
+    };
   }
   return crearMundo({
     flujo,

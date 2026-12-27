@@ -11,6 +11,9 @@ Los archivos se pegan delante del código de un nodo Code de n8n (`librerias` de
 ## `detalle-del-modelo.js` (prefijo `dd`)
 El `detalle` de una línea que propone el modelo es texto libre que el cliente lee junto al producto: **solo variantes** (lista positiva). Pasan las etiquetas neutras (color, talla, medida…; solas no bastan), los colores y matices de una lista cerrada, los números con etiqueta o unidad, las tallas XS a XXXL y las unidades, siempre que los haya escrito el cliente (este turno o los que el modelo recuerda, nunca lo del asistente) o estén en el detalle que la línea ya tenía, y las palabras del nombre de ese producto (la descripción no cuenta). El detalle se corta en la primera palabra que no vale; con una negación o sin ningún valor queda vacío. El detalle que la línea ya tenía no se toca. Depende de `vcNorm` (`carrito.js`); los recuerdos se los pasa el armador (`kxRecientes`).
 
+## `respaldo-en-el-turno.js` (prefijo `re`)
+Envuelve `vdResolverModelo` cuando el flujo lleva el control de respaldo (va después de `motor.js` y de `detalle-del-modelo.js`; sin el control no cambia nada). Pasa el `detalle` por `ddDetallesDichos`, sumando los colores del dato `coloresDelCatalogo`, y con `respaldo: 'fija'` resuelve el pedido igual y responde con el pase a recepción (botón y aviso) en lugar del texto del modelo.
+
 ## `cobro.js` y `avisos.js`
 Cabecera neutra + el cuerpo de las copias actuales, idéntico byte a byte desde la primera línea en blanco. `admin/pruebas/venta-digital-base.test.ts` exige que cada copia sea «su cabecera + este cuerpo». Si el cuerpo cambia aquí, las copias migran.
 

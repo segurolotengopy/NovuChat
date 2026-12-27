@@ -9,12 +9,24 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RAIZ_REPO } from '../../core/fuente-vm';
+import type { J } from '../../lib/flujo';
+import { sinElControl } from './mundo';
 
 const leer = (r: string): string => readFileSync(join(RAIZ_REPO, r), 'utf8');
 const sha = (t: string): string => createHash('sha256').update(t).digest('hex');
 const esc = (t: string): string => JSON.stringify(t).slice(1, -1); // el texto como va dentro de una cadena del JSON
 const NUEVA = leer('Flujos/src/core/texto/negativa-sin-respaldo.js').trimEnd();
 const VIEJA = leer('admin/pruebas/fixtures/negativa-sin-respaldo.main-2026-12-10.js').trimEnd();
+// 27/12/2026: el control de respaldo se compara aparte (`control-de-respaldo.test.ts`). Sin sus nodos, sus dos datos y sus dos piezas de venta, los bytes son los de antes de encenderlo: las huellas no se tocan.
+const PIEZAS_DEL_CONTROL = ['detalle-del-modelo', 'respaldo-en-el-turno'].map((n) => leer(`Flujos/src/modulos/venta-digital/${n}.js`).trimEnd());
+const sinElControlEncendido = (json: string): string => {
+  const f = sinElControl(JSON.parse(json));
+  for (const n of f.nodes) {
+    const p = n.parameters as J;
+    if (typeof p['jsCode'] === 'string') for (const pieza of PIEZAS_DEL_CONTROL) p['jsCode'] = (p['jsCode'] as string).split(`${pieza}\n\n`).join('');
+  }
+  return JSON.stringify(f, null, 2) + '\n';
+};
 // Huellas de main tras el PR 1278 (cobroAbierto), en grupos de 8 con guiones: el saneo del repositorio público rechaza 10 o más dígitos seguidos.
 const HUELLAS_DE_MAIN: Record<string, string> = {
   // 14/12/2026: actualizadas por B3 bloque 2 (textos de instrucción al modelo de core en positivo; «Preparar imagen» y la configuración común); 14/12/2026, bloque 3: la línea «MODOS DE ENTREGA» de `venta-digital/motor.js` en positivo.
@@ -40,7 +52,7 @@ describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa si
     it(`${archivo}: con el texto viejo de la pieza vuelve a ser el de main (huella)`, () => {
       const hoy = leer(`Flujos/clientes/walisuma/${archivo}`);
       expect(hoy.split(esc(NUEVA)).length - 1, 'la pieza nueva está incluida').toBeGreaterThan(0);
-      const devuelto = hoy.split(esc(NUEVA)).join(esc(VIEJA));
+      const devuelto = sinElControlEncendido(hoy).split(esc(NUEVA)).join(esc(VIEJA));
       expect(sha(devuelto)).toBe(huella);
     });
     it(`NIEGA: ${archivo} ya no es el de main (la pieza cambió de texto) y no quedó el texto viejo`, () => {

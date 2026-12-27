@@ -61,6 +61,16 @@ Módulo `crm` (la rama `ramaCrm` la genera el módulo; no se copia). Cuelga de �
 - **Mensajes por conversación: sin cambio (0 agregados o quitados).** El tope de nodos 56 -> 64 (prueba 51 -> 59) lo aprobó Andres (D2, 10/11/2026): `docs/versiones-por-cliente.md`.
 - **Pruebas:** `crm.test.ts` (unidades y flujo), `armado.test.ts` (64 y 59, la rama entre «Armar mensajes» y «Resumen del turno») y Walisuma en `admin/pruebas/modulos/crm/crm-hallazgos-flujos.test.ts`.
 
+## Control de respaldo (27/12/2026)
+
+El control común de `Flujos/src/core/modelo/control-de-respaldo.{js,mjs}`, encendido con `configBase.controlDeRespaldo: "true"`: **89 nodos** en producción y **81** en la prueba (+7), **0 mensajes** y de 1 a 3 consultas más al modelo por turno conversado. Sin código propio.
+
+- **Opción `todoEnElSistema`** (`control-de-respaldo-sistema.js`): el motor de venta digital pone los datos del turno en la instrucción de sistema. La revisión recibe lo mismo que el modelo menos la línea «DATOS DE ENTREGA ya conocidos»; la ficha del anuncio viaja junto a la pregunta, nunca como dato del comercio.
+- **En el turno** (`Flujos/src/modulos/venta-digital/respaldo-en-el-turno.js`): sin respuesta aprobada, el pedido, la entrega y la ficha se resuelven igual y sale la frase `consultaSinDato` (o `fueraDeCatalogo`) con el botón y el aviso (uno cada 30 minutos). El `detalle` de las líneas pasa por `ddDetallesDichos`, con los colores del catálogo que la lista común no trae (dato `coloresDelCatalogo`).
+- **Límites:** el umbral y la política del envío no los recibe el modelo ni la revisión (los escribe el código). Los campos de la entrega (ciudad, dirección, nombre) no pasan por la revisión. Un color que el cliente no nombra («ese», «el primero») no se anota en la línea. Al pedir la ubicación sale el botón de WhatsApp sin el texto del modelo; recepción recibe el aviso, sin el botón para escribirle en ese mensaje.
+- **Si el revisor aprueba por error:** el código frena importes que no están en el catálogo y el costo o la gratuidad del envío; no frena un porcentaje de descuento, un regalo ni un plazo.
+- **Pruebas:** `admin/pruebas/tenants/walisuma/control-de-respaldo.test.ts`.
+
 ## Alcance contractual: catálogo y campañas
 
 - **Catálogo: solo Consola, sin Odoo.** El asistente vende lo que figura en el catálogo de la Consola; no hay conexión con Odoo.

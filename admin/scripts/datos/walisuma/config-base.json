@@ -458,5 +458,6 @@
   "identidad": { "saludoConIA": false },
   "piezasDestacadas": ["cartera-diora", "cartera-lou", "cartera-carolina"],
   "envioExterior": { "destinos": ["estados unidos", "eeuu", "ee uu", "usa", "u s a"] },
-  "fichaDelAnuncio": true
+  "fichaDelAnuncio": true,
+  "coloresDelCatalogo": ["arena", "camel", "chocolate", "cobre", "crudo", "grafito", "marfil", "marino", "perla", "piedra", "terracota", "tierra", "tonos", "topo", "vicuña"]
 }
