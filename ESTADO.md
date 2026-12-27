@@ -17,14 +17,14 @@ está en `bitacora/2026-12.md`.
 
 - **Rearquitectura cerrada (08/12/2026):** los cinco puntos del cierre están en `main` (#1258, #1260, #1261, #1264, #1266, #1267). Bellido y el chat de NovuChat se republicaron desde `main` `27a5e025` (seco posterior: coinciden) y respondieron en una prueba real por WhatsApp. Fuera del cierre: B6/B7 (Principal, antes del 10/02/2027), D1 de los `.js`, C1 y C2.
 
-- **Casa Bermejo (25/12/2026):** EN PRODUCCIÓN, vivo = `main` `d3124dbf` (PR #1464), 83 nodos. Recorrido de compra
+- **Casa Bermejo (27/12/2026):** EN PRODUCCIÓN, vivo = `main` `820d273c` (PR #1471), 90 nodos, con el control de respaldo encendido: sin respaldo en los datos, la respuesta no sale y pasa con recepción. Recorrido de compra
   probado desde Bolivia. Faltan un teléfono +54, el QR vencido y la entrada desde un anuncio. Silvana todavía no prueba.
 
 - **Chat de NovuChat (25/12/2026):** vivo = `main` `d3124dbf`, 84 nodos; conoce el anuncio de origen (sin probar con uno real).
 
 - **CEAMI, demostración (26/12/2026):** vivo = `main` `c847e7a1`, 106 nodos, en la línea del Demo B. **No se toca hasta nueva orden de Andres: la van a reformular.**
 
-- **Datos del asistente sin PR (26/12/2026):** probado en real en Centurion (cambiar, activar y volver atrás). Apagado en todos los comercios.
+- **Datos del asistente sin PR (26/12/2026):** probado en real en Centurion (cambiar, activar y volver atrás). **Encendido en Casa Bermejo desde las 20:05:** su nombre y su guion se leen de la base (versión 1), así que publicar el flujo ya no los cambia. Apagado en los demás.
 
 - **Walisuma (26/12/2026): EN PRODUCCIÓN**, vivo = `main` `82a29ea1`, 82 nodos, publicado a las 08:48. Responde catálogo y
   precios por WhatsApp. Sin probar: el QR vencido en vivo y la entrada desde un anuncio.
