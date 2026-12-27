@@ -257,26 +257,32 @@ function vdNegativaSinRespaldo(texto, consulta, vendibles) {
   return base.hay ? base : { hay: true, resto: conPiezas.resto, piezas: nombradas.piezas };
 }
 
-// Un IMPORTE en otra moneda, con cifras o en palabras. Con `montosDelCatalogo` todo importe es el precio de una pieza y el catálogo está en bolivianos: ninguno de estos puede serlo.
-// Se mira oración por oración (también se corta en los paréntesis), con la cifra JUNTO a su moneda. Nombrar la moneda sin un importe («los precios están en bolivianos, no en dólares») se permite.
-// Las marcas de formato, los emojis y los caracteres invisibles no separan la cifra de su moneda. «Pesos», «reales» y «soles» también son palabras comunes: valen desde dos cifras («3 pesos de lana» no es dinero).
-const VD_MONEDA = String.raw`(?:usdt?|eur|ars|clp|mxn|brl|pen|cop|pyg|gbp|dls|dollars?|u\$[sd]|\$us|us ?\$|\$|€|£|dolar(?:es)?|euros?|libras esterlinas)(?![a-z])`;
-const VD_MONEDA_COMUN = String.raw`(?:pesos|reales|soles|guaranies)(?![a-z])`;
-const VD_DECENA = String.raw`(?:diez|once|doce|trece|catorce|quince|dieci[a-z]+|veint[a-z]+|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|[a-z]+cient[oa]s|quinient[oa]s|mil|millon(?:es)?)`;
-const VD_NUMERO = String.raw`(?:una?|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|` + VD_DECENA + ')';
-const VD_JUNTO = String.raw`[ .:=/'"«»“”–—-]{0,4}(?:(?:unos|unas|solo|casi|como|aprox[a-z]*|en|de) )?`;
-const VD_IMPORTES_AJENOS = [
-  String.raw`\d${VD_JUNTO}${VD_MONEDA}`, String.raw`(?<![a-z])${VD_MONEDA}${VD_JUNTO}\d`,
-  String.raw`(?<![a-z])${VD_NUMERO} (?:de )?${VD_MONEDA}`, String.raw`(?<![a-z])${VD_MONEDA}[ :]{1,2}${VD_NUMERO}(?![a-z])`,
-  String.raw`\d[\d.,]*\d${VD_JUNTO}${VD_MONEDA_COMUN}`, String.raw`(?<![a-z])${VD_DECENA} (?:de )?${VD_MONEDA_COMUN}`,
-].map((x) => new RegExp(x));
-function vdImporteEnOtraMoneda(texto) {
-  const t = String(texto).normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f\p{Cf}\p{Extended_Pictographic}\p{Regional_Indicator}\u{1F3FB}-\u{1F3FF}\uFE0F\u20E3]/gu, '').toLowerCase()
-    .replace(/[*_~`]/g, ' ').replace(/[^\S\n]+/g, ' ')
-    .replace(/(?<![a-z])(?:catalogo|ano|coleccion|temporada) 20\d\d(?!\d)/g, ' , ')
-    .replace(/(?<![a-z])(?:no|ni|nunca|tampoco)(?: [a-z]+){0,3} en (?:dolares|euros|usd|pesos)(?![a-z]| ?:? ?\d)/g, ' , ').replace(/(?<![a-z])ni un (?:dolar|euro)(?![a-z])/g, ' , ')
-    .replace(new RegExp(String.raw`\( ?(${VD_MONEDA}) ?\)`, 'g'), ' $1 ').replace(/(\d) ?\([a-z ]{3,60}\)/g, '$1 ').replace(/((?<![a-z])(?:usd|eur)|\$|\$us|€)\. /g, '$1 ').replace(/ +/g, ' ');
-  return t.split(/\n|[.!?;](?= |$)|[()]/).some((o) => VD_IMPORTES_AJENOS.some((re) => re.test(o)));
+// IMPORTES EN OTRA MONEDA (27/12/2026, método elegido por Andres). Con `montosDelCatalogo` todo importe es el precio de una pieza, en bolivianos: la oración que nombra OTRA moneda y trae un número que no es un
+// importe en bolivianos se QUITA, y lo demás sale. No se mira dónde está el número: a veces se pierde una oración correcta, nunca sale un importe ajeno por estar escrito de otra forma. Sin número («no en
+// dólares») la oración se queda. «Pesos», «reales» y «soles» también son palabras comunes: cuentan como moneda solo junto a su cifra.
+const VD_MONEDA = /(?<![a-z])(?:usdt?|eur|ars|clp|mxn|brl|pen|cop|pyg|gbp|dls|dollars?|dolar(?:es)?|euros?|libras esterlinas)(?![a-z])|[$€£]|(?<![a-z])s\/ ?\d|\d ?sus(?= ?(?:[.,;:!?)]|$))|\d ?pesos(?= ?(?:[.,;:!?)]|$))|(?<![a-z])pesos (?:argentin|chilen|mexican|colombian|uruguay)|\d[\d.,]{0,15}\d ?(?:pesos|reales|soles|guaranies)(?![a-z])/;
+const VD_NUMERO = /\d|(?<![a-z])(?:dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieci[a-z]+|veint[a-z]+|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|[a-z]+cient[oa]s|quinient[oa]s|mil|millon(?:es)?)(?![a-z])|(?<!(?<![a-z])ni )(?<![a-z])un (?:dolar|euro)(?![a-z])/;
+const VD_EN_PALABRAS = /(?<![a-z])(?:diez|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|cientos|[a-z]+cientos|quinientos|mil) (?:pesos|reales|soles|guaranies)(?![a-z])/;
+const VD_EN_BOLIVIANOS = /(?<![a-z])(?:bs\.?|bob) ?\d[\d.,]{0,15}|\d[\d.,]{0,15} ?(?:bs|bob|bolivianos?)(?![a-z])\.?/g;
+function vdPlegado(o) {
+  return o.normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f\p{Cf}\p{Extended_Pictographic}\p{Regional_Indicator}\u{1F3FB}-\u{1F3FF}\uFE0F\u20E3]/gu, '').toLowerCase().replace(/[*_~`\s]+/g, ' ')
+    .replace(/(?<![a-z])tallas? \d[\d.,]{0,5} eur(?![a-z])/g, ' ');
+}
+function vdSinImportesAjenos(texto) {
+  // Las oraciones con su separador, para rearmar lo que queda tal cual. No cortan: el punto de una abreviatura de moneda, los dos puntos con salto de línea, ni una pregunta que nombra otra moneda («¿En dólares? Son 50.»).
+  const partes = [];
+  for (const o of String(texto).split(/(?<=\n)|(?<=[.!?…]\s)/)) {
+    const previa = partes.length > 0 ? partes[partes.length - 1] : '';
+    const sigue = /(?::|(?<![a-z])(?:bs|bob|usd|eur|sus|aprox)\.|[$€]\.)\s*$/i.test(previa) || (/\?\s*$/.test(previa) && VD_MONEDA.test(vdPlegado(previa)));
+    if (previa !== '' && (sigue || o.trim() === '')) partes[partes.length - 1] += o; else partes.push(o);
+  }
+  const quedan = partes.filter((o) => {
+    const t = vdPlegado(o);
+    return !(VD_EN_PALABRAS.test(t) || (VD_MONEDA.test(t) && VD_NUMERO.test(t.replace(VD_EN_BOLIVIANOS, ' '))));
+  });
+  if (quedan.length === partes.length) return texto;
+  const resto = quedan.join('').replace(/\n{3,}/g, '\n\n').trim();
+  return resto.length < 20 ? '' : resto;   // un «Con gusto.» suelto no responde nada: sale el texto fijo
 }
 
 // El filtro de la redacción del modelo: las reglas de montos, exclamaciones, costo del envío, promesas en usted y emojis son del complemento común `filtro-redaccion-opciones.js` (`cmRedaccionConOpciones`),
@@ -303,10 +309,9 @@ function vdRedaccion(texto, textoCliente, vendibles) {
     maxEmojis: f.unEmoji ? 1 : null,
     cobroAbierto: f.cobroAbierto,
   });
-  if (revisado !== '' && f.montosDelCatalogo && vdImporteEnOtraMoneda(revisado)) return '';
   // Cantidades de existencias en palabras (dato `redaccion.sinCantidadesEnPalabras`): el texto se rechaza y sale el fijo.
   if (revisado !== '' && vdHablaDeExistencias(revisado)) return '';
-  return revisado;
+  return f.montosDelCatalogo ? vdSinImportesAjenos(revisado) : revisado;
 }
 
 // Los motivos de un aviso de consulta, como los lee el comercio.

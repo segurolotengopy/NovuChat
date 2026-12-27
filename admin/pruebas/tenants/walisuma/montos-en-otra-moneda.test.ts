@@ -1,6 +1,6 @@
 /**
  * El modelo no dice un importe en otra moneda: con `montosDelCatalogo` todo importe es el precio de una pieza, en
- * bolivianos. Sobre el JSON ARMADO, con el n8n de mentira. Se escribe negando.
+ * bolivianos. La oración que lo trae se quita y lo demás sale. Sobre el JSON ARMADO, con el n8n de mentira. Se escribe negando.
  */
 import { describe, expect, it } from 'vitest';
 import * as w from './mundo';
@@ -17,6 +17,7 @@ describe('importe en otra moneda en el texto del modelo', () => {
     'dos mil dólares', 'USD: 50', '$💵 50', '$🇺🇸 50', '$\u200D50', '＄50', '50 euros', '€ 50', '350 pesos',
     'un dólar', 'un euro', 'treinta y un dólares', 'ciento uno dólares', 'cincuenta $us', 'cincuenta US$', '$ cincuenta', 'cincuenta EUR', 'dólares cincuenta', 'cien pesos',
     '50.- USD', '50 - USD', '50-dólares', 'USD/50', 'USD — 50', 'USD unos 50', '50 "dólares"', '50 dollars', '50 dls', '50 USDT', '5000 CLP', '50 MXN', '50 (USD)', '(USD) 50', 'USD. 50', '50 en dólares', 'en dólares: 50',
+    '130 en dólares', 'en dólares 130', '130 Sus', '130,- USD', 'USD (130)', 'USD aprox. 130', '50 US dollars', '5 pesos', 'R$ 50', 'S/ 50', '50, dólares', 'Bs 350 o 50 dólares',
   ])('NIEGA «cuesta %s»: sale el texto fijo, no el del modelo', (monto) => {
     const t = sale(`Con gusto, la marca de prueba cuesta ${monto}.`);
     expect(t).not.toContain('marca de prueba');
@@ -24,20 +25,37 @@ describe('importe en otra moneda en el texto del modelo', () => {
   });
 
   it.each([
+    'El precio en dólares es 130.', 'En dólares, 130.', 'En dólares cuesta 50.', '¿En dólares? Son 50.', 'Precio en dólares:\n- 50', 'No cobramos en dólares 50.', 'No cuesta cincuenta en dólares.',
+  ])('NIEGA «%s» y lo demás del mensaje sale', (oracion) => {
+    const t = sale(`Con gusto le muestro la marca de prueba. ${oracion}\nEs de baby alpaca muy suave.`);
+    expect(t).not.toMatch(/d[oó]lares|130|50|cincuenta/);
+    expect(t).toContain('marca de prueba. ');
+    expect(t).toContain('baby alpaca muy suave.');
+  });
+
+  it('si no queda nada útil, sale el texto fijo y nunca un «Con gusto.» suelto', () => {
+    expect(sale('Con gusto. Cuesta USD 50.')).not.toMatch(/Con gusto\."|USD/);
+  });
+
+  it.each([
     'nuestros precios están en bolivianos, no en dólares',
     'el anillo de plata tiene 5 g de peso',
     'atendemos de 10 a 19, y las piezas de euforia salen el lunes',
     'son 3 arsenales de color para combinar',
-    'trabajamos en bolivianos, no en dólares. 100 % baby alpaca',
-    'precios en Bs, no en dólares.\n10:00 a 19:00 es nuestro horario',
-    'precios en bolivianos (no en dólares) (100 % alpaca)',
-    'en el catálogo 2026 en dólares no figura ninguna pieza',
+    'trabajamos en bolivianos, no en dólares. Es 100 % baby alpaca',
+    'precios en Bs, no en dólares.\nDe 10:00 a 19:00 es nuestro horario',
     'está tejido con 3 pesos distintos de lana',
     'viene en dos pesos: ligero y medio',
-    'el precio está en bolivianos, no en dólares, y es 100 % alpaca',
     'un dije de sol y dos soles de plata para combinar',
     'fotos reales, talla 40, calle 21 número 8',
-  ])('deja pasar «%s»', (frase) => { expect(sale(`Con gusto, la marca de prueba: ${frase}.`)).toContain('marca de prueba'); });
+    'la chompa es talla 38 EUR',
+    'no cobramos ni un dólar más por el empaque',
+  ])('deja pasar entero «%s»', (frase) => {
+    const ultima = frase.split(/\n|\. /).pop()!;
+    const t = sale(`Con gusto, la marca de prueba: ${frase}.`);
+    expect(t).toContain('marca de prueba');
+    expect(t).toContain(ultima);
+  });
 
   it('NIEGA la demora: un texto largo de espacios, cifras y signos se revisa en menos de un segundo', () => {
     const t0 = Date.now();
