@@ -57,15 +57,17 @@ describe('NEGADO: lo aprobado no se recorta', () => {
   });
 });
 
-/**
- * CONDUCTA REAL, NO DESEADA (decisión pendiente de Andres, 26/12/2026): con el servicio de revisión CAÍDO rige el recorte de código de siempre, y ese recorte NO detiene ninguno de los cuatro inventos en un turno de texto libre.
- * Si alguno deja de salir, esta prueba falla y hay que actualizarla: es el registro de lo que hoy no está cubierto.
- */
-describe('con la revisión caída', () => {
-  it.each(INVENTOS)('HOY SÍ LLEGA al cliente: «%s», sin aviso a recepción', (invento) => {
-    const t = turno(invento, CAIDA);
-    expect(t.r.ejecutados.has('Rehacer respuesta (Anthropic)')).toBe(false);
-    expect(t.salio).toContain(invento);
-    expect(t.r.avisos).toHaveLength(0);
+/** Con la revisión CAÍDA (ya reintentada por el nodo) NADA del modelo sale sin revisar (Andres, 26/12/2026). */
+describe.each<[string, J]>([
+  ['429', { error: { message: 'límite', httpCode: '429' } }], ['500', { error: { message: 'error interno', httpCode: '500' } }], ['529', CAIDA],
+  ['tiempo agotado', { error: { message: 'timeout of 4000ms exceeded', code: 'ECONNABORTED' } }], ['respuesta sin forma', {}], ['texto suelto', { content: [{ type: 'text', text: 'respaldada' }] }],
+])('con la revisión caída: %s', (_n, falla) => {
+  it.each(INVENTOS)('NEGADO: «%s» no sale; un solo mensaje, con el botón de recepción, y un aviso', (invento) => {
+    const t = turno(invento, falla);
+    expect(t.salio).not.toMatch(/gratis|mañana|48 horas|descuento|20 ?%/i);
+    expect(t.salio).toMatch(/recepci[oó]n/i);
+    expect(t.r.mensajes).toHaveLength(1);
+    expect(t.r.avisos).toHaveLength(1);
+    expect(JSON.stringify(t.r.mensajes)).toMatch(/wa\.me/);
   });
 });

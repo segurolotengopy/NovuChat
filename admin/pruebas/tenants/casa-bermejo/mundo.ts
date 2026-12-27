@@ -71,7 +71,7 @@ export interface Opciones {
   enlaceCatalogo?: string;
   /** Lo que escribe el modelo de conversación: el JSON de salida, un texto crudo, null (sin texto), 'cae' (error de servicio) o una función. */
   modeloDice?: J | string | null | 'cae' | ((ll: LlamadaDoble) => J | string);
-  /** El control de respaldo (26/12/2026): qué contesta el servicio de revisión. Por omisión 'cae' (decisión 'filtro'): así la suite prueba las redes de código en su peor situación. 'rechaza' rechaza las dos vueltas. */
+  /** El control de respaldo (26/12/2026): qué contesta el servicio de revisión. Por omisión 'aprueba': así la suite prueba las redes de código sobre lo que dice el modelo (con 'caida' nada de eso sale). 'rechaza' rechaza las dos vueltas. */
   revision?: Revision;
   /** Lo que contesta `cotejarComprobanteVenta`, `guardarComprobante` y la ingesta al evento `cobro_cancelado`: un código y un cuerpo, o 'cae'. */
   cotejo?: { statusCode: number; body: J } | 'cae';
@@ -92,9 +92,9 @@ export interface Opciones {
   /** Lo que devuelven los medios. */
   medio?: { bytes?: number; url?: string; mime?: string; transcripcion?: string | null; clasificacion?: J | null };
 }
-export type Revision = 'cae' | 'aprueba' | 'rechaza';
+export type Revision = 'caida' | 'aprueba' | 'rechaza';
 const rsFinal = cargarFuente<Record<string, (...a: unknown[]) => J>>(['Flujos/src/core/modelo/control-de-respaldo.js'], ['rsFinal'])['rsFinal']!;
-const revisionDice = (r: Revision): J => (r === 'cae' ? { error: { message: 'sobrecargado', httpCode: '529' } }
+const revisionDice = (r: Revision): J => (r === 'caida' ? { error: { message: 'sobrecargado', httpCode: '529' } }
   : { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'responder', input: r === 'aprueba' ? { fragmento: 'ninguno', veredicto: 'respaldada' } : { fragmento: 'lo rechazado', veredicto: 'sin_respaldo' } }] });
 /** El catálogo de PRUEBA (no es el real): piezas con precio, una pieza sin precio (no se vende) y una apagada. */
 export const CATALOGO = [
@@ -162,7 +162,7 @@ export function crear(o: Opciones = {}): Mundo {
     return { messaging_product: 'whatsapp', messages: [{ id: `wamid.OUT${nodo.replace(/\W+/g, '')}${++nEnvios}${ll.n}` }] };
   };
   const gemini = (t: string): J => ({ content: { parts: [{ text: t }] } });
-  const revision: Revision = o.revision ?? 'cae';
+  const revision: Revision = o.revision ?? 'aprueba';
   // Lo que «dice el modelo» con la forma de Gemini; `ll.cuerpo` es el pedido del turno, también en esa forma.
   const dice = (ll: LlamadaDoble): J => {
     const d = o.modeloDice === undefined ? modelo('Con gusto. ¿Qué pieza te interesa?') : o.modeloDice;
@@ -171,7 +171,7 @@ export function crear(o: Opciones = {}): Mundo {
     const v = typeof d === 'function' ? d(ll) : d;
     return gemini(typeof v === 'string' ? v : JSON.stringify(v));
   };
-  // Con el control de respaldo, al nodo final ya no le llega el pedido: se guarda el del último llamado (y, si la revisión no está caída, su respuesta, para no preguntarle dos veces al doble).
+  // Con el control de respaldo, al nodo final ya no le llega el pedido: se guardan el del último llamado y su respuesta (para no preguntarle dos veces al doble).
   const conControl = (o.flujo ?? PRODUCCION).nodes.some((n) => n.name === 'Revisar respuesta (Anthropic)');
   let pedido: J | undefined;
   let dicho: J | undefined;
@@ -202,8 +202,7 @@ export function crear(o: Opciones = {}): Mundo {
     // y lo deja en forma de Gemini (lo que miran las suites: `systemInstruction` y `contents`) para el doble de abajo, que sigue diciendo el contenido de la respuesta.
     'Conversar con el modelo (Anthropic)': (ll) => {
       pedido = deAnthropicAGemini(ll.cuerpo);
-      dicho = undefined;
-      if (revision === 'cae') return { cuerpoGemini: pedido };
+      dicho = undefined; // si el doble lanza, no queda la respuesta de un turno anterior
       dicho = dice({ ...ll, cuerpo: pedido });
       return { cuerpoGemini: pedido, ...comoAnthropic(dicho) };
     },

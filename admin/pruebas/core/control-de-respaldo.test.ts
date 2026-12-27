@@ -65,7 +65,7 @@ describe('rsVeredicto: ante la duda, rechazo', () => {
 describe('rsDecidir: sale entero, se vuelve a pedir una vez o sale la respuesta fija', () => {
   const d = (e: string, intento: unknown) => f('rsDecidir')({ veredicto: { estado: e }, intento });
   it('la tabla', () => {
-    expect([d('respaldada', 1), d('sin_respaldo', 1), d('sin_respaldo', 2), d('respaldada', 2), d('falla', 1), d('falla', 2)]).toEqual(['sale', 'rehacer', 'fijo', 'sale', 'filtro', 'fijo']);
+    expect([d('respaldada', 1), d('sin_respaldo', 1), d('sin_respaldo', 2), d('respaldada', 2), d('falla', 1), d('falla', 2)]).toEqual(['sale', 'rehacer', 'fijo', 'sale', 'fijo', 'fijo']);
   });
   it.each([undefined, null, {}, { veredicto: { estado: 'otra' }, intento: 3 }])('NEGADO: incompleto no sale ni lanza (%j)', (o) => { expect(f('rsDecidir')(o)).toBe('fijo'); });
   it('el intento puede llegar como texto', () => { expect(d('sin_respaldo', '1')).toBe('rehacer'); });
@@ -99,5 +99,30 @@ describe('rsDeNuevo', () => {
   it('sin motivo no inventa una cita; sin conversación falla en voz alta', () => {
     expect(JSON.stringify(f('rsDeNuevo')(c, '{}', ''))).not.toContain('<<<');
     expect(() => f('rsDeNuevo')({}, '{}', 'x')).toThrow(/falta la conversación/);
+  });
+});
+
+describe('rsTrasPrimera y rsFinal: con la revisión caída nada del modelo sale', () => {
+  const comoGemini = (t: string): J => ({ candidates: [{ content: { parts: [{ text: t }] } }] });
+  const campos = JSON.stringify({ texto: 'El envío es gratis', lineas: [{ id: 'p1', cantidad: 2 }] });
+  const salida = (respuestaDelModelo: J, revision: unknown): { decision: string; json: J; texto: string } => {
+    const primera = { respuesta: respuestaDelModelo, pedidoModelo: {} };
+    const d = f('rsTrasPrimera')(primera, revision, {}) as J;
+    const json = f('rsFinal')(d, null) as J;
+    return { decision: String(d['decision']), json, texto: String(json['candidates']?.[0].content.parts[0].text ?? '') };
+  };
+  it.each([{ error: { httpCode: '429' } }, { error: { httpCode: '503' } }, { error: { message: 'timeout', code: 'ECONNABORTED' } }, undefined])('NEGADO: caída (%j) sale fija, sin texto y con el pedido intacto', (r) => {
+    const s = salida(comoGemini(campos), r);
+    expect([s.decision, s.json['respaldo']]).toEqual(['fijo', 'fija']);
+    expect(JSON.parse(s.texto)).toEqual({ texto: '', lineas: [{ id: 'p1', cantidad: 2 }] });
+  });
+  it.each(['```json\n' + campos + '\n```', 'Claro: ' + campos])('NEGADO: entre cercas o con texto alrededor se revisa igual (%s)', (t) => {
+    expect(salida(comoGemini(t), { error: { httpCode: '529' } }).json['respaldo']).toBe('fija');
+  });
+  it.each([{ error: { message: 'x' } }, comoGemini(''), comoGemini('hola'), comoGemini(JSON.stringify({ texto: ' ' }))])('sin un texto que revisar (%j) sigue como siempre: filtro', (r) => {
+    expect(salida(r, { error: { httpCode: '529' } }).json['respaldo']).toBe('filtro');
+  });
+  it('NEGADO: una decisión que no es «sale» ni «filtro» nunca deja salir el texto', () => {
+    expect((f('rsFinal')({ decision: 'rehacer', respuesta: comoGemini(campos) }, null) as J)['respaldo']).toBe('fija');
   });
 });

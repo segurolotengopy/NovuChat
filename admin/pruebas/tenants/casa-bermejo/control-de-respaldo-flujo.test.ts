@@ -101,10 +101,25 @@ describe('encendido: qué recibe el cliente', () => {
       expect(JSON.stringify(t.r.mensajes)).toMatch(/wa\.me|cta_url/);
       expect(JSON.stringify(t.r)).toContain('Enviar aviso');
     });
-  it('el servicio de revisión cayó: rige lo de hoy, sin rehacer', () => {
+  it('el servicio de revisión cayó: nada del modelo sale, sin rehacer: pasa con recepción', () => {
     const t = turno({ primera: respuesta(BUENA), revision: CAE });
-    expect(t.salio).toContain(BUENA);
+    expect(t.salio).not.toContain(BUENA);
+    expect(t.salio).toMatch(/recepci[oó]n/i);
     expect(t.pasos).toEqual(['primera', 'revision']);
+    expect(t.r.avisos).toHaveLength(1);
+  });
+  it('NEGADO: una respuesta entre cercas (el flujo la leería) también se revisa', () => {
+    const cercada = { stop_reason: 'end_turn', content: [{ type: 'text', text: '```json\n' + JSON.stringify(modelo('Regalamos un soporte.')) + '\n```' }] };
+    const t = turno({ primera: cercada, revision: CAE });
+    expect(t.salio).not.toMatch(/soporte/i);
+    expect(t.pasos).toEqual(['primera', 'revision']);
+  });
+  it('las consultas de revisión reintentan una vez y el peor tiempo de las consultas al modelo del turno no supera 40 s', () => {
+    const nodo = (n: string): J => (PRODUCCION.nodes as unknown as J[]).find((x) => x['name'] === n)!;
+    const peor = (n: string): number => { const x = nodo(n); const veces = x['retryOnFail'] ? Number(x['maxTries']) : 1; return veces * Number(x['parameters'].options.timeout) + (veces - 1) * Number(x['waitBetweenTries'] ?? 0); };
+    for (const n of ['Revisar respuesta (Anthropic)', 'Revisar segunda respuesta (Anthropic)']) expect(nodo(n)).toMatchObject({ retryOnFail: true, maxTries: 2, waitBetweenTries: 500 });
+    const total = ['Conversar con el modelo (Anthropic)', 'Revisar respuesta (Anthropic)', 'Rehacer respuesta (Anthropic)', 'Revisar segunda respuesta (Anthropic)'].reduce((s, n) => s + peor(n), 0);
+    expect(total).toBeLessThanOrEqual(40000);
   });
   it('el modelo cayó: el turno termina como hoy', () => {
     const hoy = textos(hablar(crear({ flujo: APAGADO as never, modeloDice: 'cae', base: CATALOGO_BASE }), ANA, mTexto('¿qué me puedes contar de la tienda?'))).join('\n');
@@ -177,12 +192,12 @@ describe('encendido: sin nada aprobado, lo que el cliente pidió en el turno se 
   const B: J = { id: 'billetera-cuero', cantidad: 1, detalle: '' };
   const fichaDe = (m: ReturnType<typeof crear>): J => (m.sd['casabermejo'] as J)[ANA] as J;
   const carrito = (m: ReturnType<typeof crear>): string => (fichaDe(m)['carrito'] as J[]).map((l) => `${l['cantidad']}x${l['id']}`).join(',');
-  /** El MISMO turno con la respuesta aprobada y con las dos rechazadas: la ficha (pedido, entrega, cierre) tiene que quedar igual. */
-  function comparar(opciones: Opciones, previos: J[], turnoFinal: J, lineas: J[], extra: J = {}) {
+  /** El MISMO turno con la respuesta aprobada y con las dos rechazadas (o la revisión caída): la ficha (pedido, entrega, cierre) tiene que quedar igual. */
+  function comparar(opciones: Opciones, previos: J[], turnoFinal: J, lineas: J[], extra: J = {}, noVale: J = NO_VALE) {
     return [false, true].map((rechaza) => {
       const est = { rechaza: false, lineas: [B] as J[], extra: {} as J };
       const r = () => respuesta(est.rechaza ? 'Regalamos un soporte.' : 'Listo.', { lineas: est.lineas, ...est.extra });
-      const v = () => (est.rechaza ? NO_VALE : VALE);
+      const v = () => (est.rechaza ? noVale : VALE);
       const m = crear({ ...opciones, flujo: ENCENDIDO as never, base: CATALOGO_BASE, dobles: { 'Conversar con el modelo (Anthropic)': r, 'Rehacer respuesta (Anthropic)': r, 'Revisar respuesta (Anthropic)': v, 'Revisar segunda respuesta (Anthropic)': v, 'Conversar con el modelo': undefined } as never });
       for (const p of previos) hablar(m, ANA, p as never);
       Object.assign(est, { rechaza, lineas, extra });
@@ -202,12 +217,14 @@ describe('encendido: sin nada aprobado, lo que el cliente pidió en el turno se 
     ['confirma', LISTO, [quiero], mTexto('confirmo'), [B], {}],
     ['pega un carrito nuevo con nota', LISTO, [quiero], mTexto('Hola, quiero comprar estos productos:\n2 x Billetera de cuero (cód. billetera-cuero): Bs 450 c/u, subtotal Bs 900\nTotal referencial: Bs 900\nNota: ¿Regalan un soporte?'), [], {}],
   ])('%s', (_n, opciones, previos, final, lineas, extra) => {
-    const [aprobada, rechazada] = comparar(opciones, previos, final, lineas, extra);
-    expect(rechazada.carrito).toBe(aprobada.carrito);
-    expect(rechazada.entrega).toBe(aprobada.entrega);
-    expect(rechazada.mensajes).toBeGreaterThan(0);
-    expect(rechazada.salio).not.toMatch(/regalamos|inconveniente/i);
-    expect(rechazada.avisos).not.toMatch(/inconveniente técnico/);
+    for (const noVale of [NO_VALE, CAE]) {
+      const [aprobada, rechazada] = comparar(opciones, previos, final, lineas, extra, noVale);
+      expect(rechazada.carrito).toBe(aprobada.carrito);
+      expect(rechazada.entrega).toBe(aprobada.entrega);
+      expect(rechazada.mensajes).toBeGreaterThan(0);
+      expect(rechazada.salio).not.toMatch(/regalamos|inconveniente/i);
+      expect(rechazada.avisos).not.toMatch(/inconveniente técnico/);
+    }
   });
   it('los turnos de arriba de verdad cambian el pedido (la comparación no es vacía)', () => {
     expect(comparar(LISTO, [quiero], mTexto('agrega un llavero de llama'), [B, LLAVERO])[1].carrito).toBe('1xbilletera-cuero,1xllavero-llama');
