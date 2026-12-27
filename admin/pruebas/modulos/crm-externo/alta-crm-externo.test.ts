@@ -28,7 +28,7 @@ const OTRO = 'alta-crm-b';
 const KEY = 'clave-de-prueba-01';
 
 describe('argumentos y lista blanca (puro)', () => {
-  const alta = ['--proyecto', DEMO, '--tenant', T, '--key-id', KEY, '--alias', 'crm01'];
+  const alta = ['--proyecto', DEMO, '--tenant', T, '--key-id', KEY];
   it('el emulador solo con demo-* y host local', () => {
     expect(comprobarProyecto(DEMO, ENV_EMU)).toEqual({ ok: true, entorno: 'emulador' });
     expect(comprobarProyecto(DEMO, {}).ok).toBe(false);
@@ -46,18 +46,19 @@ describe('argumentos y lista blanca (puro)', () => {
   it('un alta válida', () => {
     const r = analizarArgumentos(alta, ENV_EMU);
     expect(r.ok).toBe(true);
-    expect(r.cfg).toMatchObject({ modo: 'alta', tenant: T, keyId: KEY, alias: 'crm01', aplicar: false, entorno: 'emulador' });
+    expect(r.cfg).toMatchObject({ modo: 'alta', tenant: T, keyId: KEY, aplicar: false, entorno: 'emulador' });
   });
-  it('NIEGA: key-id, alias y tenant mal formados; opciones repetidas, sueltas y desconocidas', () => {
-    expect(analizarArgumentos(['--proyecto', DEMO, '--tenant', T, '--key-id', 'corta', '--alias', 'crm01'], ENV_EMU).ok).toBe(false);
+  it('NIEGA: key-id y tenant mal formados, `--alias` ya no existe; opciones repetidas, sueltas y desconocidas', () => {
+    expect(analizarArgumentos(['--proyecto', DEMO, '--tenant', T, '--key-id', 'corta'], ENV_EMU).ok).toBe(false);
     expect(analizarArgumentos(['--proyecto', DEMO, '--tenant', T, '--key-id', KEY, '--alias', 'crm00'], ENV_EMU).ok).toBe(false);
-    expect(analizarArgumentos(['--proyecto', DEMO, '--tenant', 'A,B', '--key-id', KEY, '--alias', 'crm01'], ENV_EMU).ok).toBe(false);
+    expect(analizarArgumentos([...alta, '--alias', 'crm01'], ENV_EMU).ok).toBe(false);
+    expect(analizarArgumentos(['--proyecto', DEMO, '--tenant', 'A,B', '--key-id', KEY], ENV_EMU).ok).toBe(false);
     expect(analizarArgumentos([...alta, '--tenant', OTRO], ENV_EMU).ok).toBe(false);
     expect(analizarArgumentos([...alta, 'suelto'], ENV_EMU).ok).toBe(false);
     expect(analizarArgumentos([...alta, '--inventada=x'], ENV_EMU).ok).toBe(false);
   });
   it('NIEGA: contra producción, --aplicar exige --confirmo-produccion igual al tenant', () => {
-    const base = ['--proyecto', PROD, '--tenant', T, '--key-id', KEY, '--alias', 'crm01'];
+    const base = ['--proyecto', PROD, '--tenant', T, '--key-id', KEY];
     expect(analizarArgumentos(base, ENV_REAL).ok).toBe(true);
     expect(analizarArgumentos([...base, '--aplicar'], ENV_REAL).ok).toBe(false);
     expect(analizarArgumentos([...base, '--aplicar', '--confirmo-produccion', OTRO], ENV_REAL).ok).toBe(false);
@@ -115,7 +116,7 @@ beforeEach(async () => {
 afterAll(limpiar);
 
 describe('contra el emulador', () => {
-  const ALTA = ['--tenant', T, '--key-id', KEY, '--alias', 'crm01'];
+  const ALTA = ['--tenant', T, '--key-id', KEY];
   it('el modo seco no escribe y sale con 1', async () => {
     const r = await correr(ALTA);
     expect(r.codigo).toBe(1);
@@ -125,7 +126,7 @@ describe('contra el emulador', () => {
   it('--aplicar escribe la clave y el destino; repetir da 0 sin cambios', async () => {
     expect((await correr([...ALTA, '--aplicar'])).codigo).toBe(0);
     expect((await db.doc(`crmClaves/${KEY}`).get()).data()).toMatchObject({ tenantId: T });
-    expect((await db.doc(`tenants/${T}/crmExterno/destino`).get()).data()).toMatchObject({ keyId: KEY, alias: 'crm01', activo: true });
+    expect((await db.doc(`tenants/${T}/crmExterno/destino`).get()).data()).toMatchObject({ keyId: KEY, activo: true });
     expect((await correr(ALTA)).codigo).toBe(0);
   });
   it('NIEGA: un keyId de otro tenant sale con 2 y no escribe', async () => {
@@ -141,7 +142,7 @@ describe('contra el emulador', () => {
     expect((await db.doc(`crmClaves/${KEY}`).get()).exists).toBe(false);
     expect((await db.doc(`tenants/${T}/crmExterno/destino`).get()).exists).toBe(false);
     await db.doc(`crmClaves/${KEY}`).set({ tenantId: OTRO });
-    await db.doc(`tenants/${T}/crmExterno/destino`).set({ keyId: KEY, alias: 'crm01', activo: true });
+    await db.doc(`tenants/${T}/crmExterno/destino`).set({ keyId: KEY, activo: true });
     await correr(['--revertir', '--tenant', T, '--aplicar']);
     expect((await db.doc(`crmClaves/${KEY}`).get()).exists).toBe(true);
     expect((await db.doc(`tenants/${T}/crmExterno/destino`).get()).exists).toBe(false);
@@ -149,19 +150,19 @@ describe('contra el emulador', () => {
   it('al cambiar la keyId se borra la clave anterior de ESE comercio y nunca la de otro', async () => {
     const NUEVA = 'clave-de-prueba-02';
     await correr([...ALTA, '--aplicar']);
-    expect((await correr(['--tenant', T, '--key-id', NUEVA, '--alias', 'crm01', '--aplicar'])).codigo).toBe(0);
+    expect((await correr(['--tenant', T, '--key-id', NUEVA, '--aplicar'])).codigo).toBe(0);
     expect((await db.doc(`crmClaves/${KEY}`).get()).exists).toBe(false);
     expect((await db.doc(`crmClaves/${NUEVA}`).get()).data()).toMatchObject({ tenantId: T });
     expect((await db.doc(`tenants/${T}/crmExterno/destino`).get()).data()).toMatchObject({ keyId: NUEVA });
     // La clave anterior pertenece a otro comercio: no se borra.
     await db.doc(`crmClaves/${KEY}`).set({ tenantId: OTRO });
-    await db.doc(`tenants/${T}/crmExterno/destino`).set({ keyId: KEY, alias: 'crm01', activo: true });
-    expect((await correr(['--tenant', T, '--key-id', NUEVA, '--alias', 'crm01', '--aplicar'])).codigo).toBe(0);
+    await db.doc(`tenants/${T}/crmExterno/destino`).set({ keyId: KEY, activo: true });
+    expect((await correr(['--tenant', T, '--key-id', NUEVA, '--aplicar'])).codigo).toBe(0);
     expect((await db.doc(`crmClaves/${KEY}`).get()).data()).toMatchObject({ tenantId: OTRO });
     await db.doc(`crmClaves/${NUEVA}`).delete();
   });
   it('un comercio inexistente sale con 2', async () => {
-    expect((await correr(['--tenant', 'no-existe-nunca', '--key-id', KEY, '--alias', 'crm01', '--aplicar'])).codigo).toBe(2);
+    expect((await correr(['--tenant', 'no-existe-nunca', '--key-id', KEY, '--aplicar'])).codigo).toBe(2);
   });
   it('--url-base escribe plataforma/crmExterno y la salida no imprime la dirección', async () => {
     const r1 = await correr(['--url-base', 'https://crm.ejemplo.com/']);
@@ -197,7 +198,7 @@ describe('planilla, excluidos y comercio fuera de la réplica', () => {
   const doc = async (n: string) => (await db.doc(`tenants/${T}/crmExterno/${n}`).get()).data();
   beforeEach(async () => {
     await db.doc(`tenants/${T}`).set({ estado: 'activo' });
-    for (const n of ['destino', 'planilla']) await db.doc(`tenants/${T}/crmExterno/${n}`).delete();
+    for (const n of ['destino', 'planilla', 'replica']) await db.doc(`tenants/${T}/crmExterno/${n}`).delete();
     await db.doc(`crmClaves/${KEY}`).delete();
   });
 
@@ -212,24 +213,26 @@ describe('planilla, excluidos y comercio fuera de la réplica', () => {
     expect(await correr(['--tenant', T, '--planilla', MAPA])).toBe(0);
   });
   it('los excluidos se guardan y un alta repetida sin el archivo los conserva; no se imprimen', async () => {
-    const alta = ['--tenant', T, '--key-id', KEY, '--alias', 'crm01', '--aplicar'];
+    const alta = ['--tenant', T, '--key-id', KEY, '--aplicar'];
     expect(await correr([...alta, '--excluidos', EXCLUIDOS])).toBe(0);
     expect((await doc('destino'))!['telefonosExcluidos']).toEqual(['59100000031', '59100000032']);
-    expect(await correr(['--tenant', T, '--key-id', KEY, '--alias', 'crm02', '--aplicar'])).toBe(0);
+    expect(await correr(['--tenant', T, '--key-id', KEY, '--aplicar'])).toBe(0);
     expect((await doc('destino'))!['telefonosExcluidos']).toEqual(['59100000031', '59100000032']);
     expect(salida.join('\n')).not.toContain('59100000031');
   });
-  it('revertir borra destino, clave y planilla', async () => {
+  it('revertir borra destino, clave, planilla y las marcas de la réplica', async () => {
     await correr(['--tenant', T, '--planilla', MAPA, '--aplicar']);
-    await correr(['--tenant', T, '--key-id', KEY, '--alias', 'crm01', '--aplicar']);
+    await correr(['--tenant', T, '--key-id', KEY, '--aplicar']);
+    await db.doc(`tenants/${T}/crmExterno/replica`).set({ datos: '{}' });
     expect(await correr(['--revertir', '--tenant', T, '--aplicar'])).toBe(0);
     expect(await doc('destino')).toBeUndefined();
     expect(await doc('planilla')).toBeUndefined();
+    expect(await doc('replica')).toBeUndefined();
   });
   it('NIEGA: CEAMI, un archivo ilegible y un mapa inválido', async () => {
     for (const t of ['ceami', 'ceami-demo']) {
       expect(analizarArgumentos(['--proyecto', DEMO, '--tenant', t, '--planilla', MAPA], ENV_EMU).ok).toBe(false);
-      expect(analizarArgumentos(['--proyecto', DEMO, '--tenant', t, '--key-id', KEY, '--alias', 'crm01'], ENV_EMU).ok).toBe(false);
+      expect(analizarArgumentos(['--proyecto', DEMO, '--tenant', t, '--key-id', KEY], ENV_EMU).ok).toBe(false);
     }
     expect(await correr(['--tenant', T, '--planilla', join(DIR, 'no-esta.json')])).toBe(2);
     expect(await correr(['--tenant', T, '--planilla', EXCLUIDOS])).toBe(2);

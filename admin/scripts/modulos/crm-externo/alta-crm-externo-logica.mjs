@@ -2,12 +2,12 @@
  * ALTA DEL CRM EXTERNO: la lógica del script (pura, o con la base inyectada). Seco por omisión.
  *
  * Cuatro modos (ver `alta-crm-externo.mjs`):
- *   · `--tenant <id> --key-id <k> --alias crm01 [--excluidos <archivo>]`   destino de un comercio + dueño de la clave
+ *   · `--tenant <id> --key-id <k> [--excluidos <archivo>]`   destino de un comercio + dueño de la clave
  *     (`--excluidos`: teléfonos de prueba, uno por línea, en un archivo FUERA del repositorio; sin él se conservan)
  *   · `--tenant <id> --planilla <datos.json> [--hoja <nombre>]`   mapa de columnas de su miniCRM para la réplica
  *     (nunca guarda `equipo.diagnostico`; sin este documento no hay réplica)
  *   · `--url-base <url>`                           dirección del CRM en `plataforma/crmExterno`
- *   · `--revertir --tenant <id>`                   borra el destino, la clave y la planilla de ese comercio
+ *   · `--revertir --tenant <id>`                   borra el destino, la clave, la planilla y las marcas de la réplica
  *
  * El CEAMI no se da de alta. La CLAVE de webhook no pasa por aquí: va al secreto con `scripts/nube-crm-claves.sh`.
  *
@@ -18,7 +18,7 @@
  * 2 (uso o salvaguarda), 3 (error de ejecución).
  */
 import { readFileSync } from 'node:fs';
-import { RE_ALIAS, RE_KEY_ID, urlBaseValida } from '../../../functions/src/modulos/crm-externo/contrato.ts';
+import { RE_KEY_ID, urlBaseValida } from '../../../functions/src/modulos/crm-externo/contrato.ts';
 import { COMERCIO_EXCLUIDO, configDePlanilla } from '../../../functions/src/modulos/crm-externo/planilla.ts';
 
 const ID_TENANT = /^[a-z0-9][a-z0-9-]{2,59}$/;
@@ -29,10 +29,10 @@ const VARIABLES_DE_EMULADOR = [
   'FIRESTORE_EMULATOR_HOST', 'FIREBASE_AUTH_EMULATOR_HOST', 'FIREBASE_STORAGE_EMULATOR_HOST',
   'STORAGE_EMULATOR_HOST', 'FIREBASE_EMULATOR_HUB',
 ];
-const CON_VALOR = ['proyecto', 'tenant', 'key-id', 'alias', 'url-base', 'confirmo-produccion', 'planilla', 'hoja', 'excluidos'];
+const CON_VALOR = ['proyecto', 'tenant', 'key-id', 'url-base', 'confirmo-produccion', 'planilla', 'hoja', 'excluidos'];
 const BANDERAS = ['aplicar', 'revertir'];
 
-export const USO = '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --tenant <id> --key-id <k> --alias crm01 [--excluidos <archivo>] [--aplicar] [--confirmo-produccion <tenant>]\n'
+export const USO = '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --tenant <id> --key-id <k> [--excluidos <archivo>] [--aplicar] [--confirmo-produccion <tenant>]\n'
   + '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --tenant <id> --planilla <datos.json> [--hoja <nombre>] [--aplicar] [--confirmo-produccion <tenant>]\n'
   + '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --url-base <url> [--aplicar] [--confirmo-produccion crm-externo-url]\n'
   + '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --revertir --tenant <id> [--aplicar] [--confirmo-produccion <tenant>]';
@@ -87,7 +87,6 @@ export function analizarArgumentos(argv, env = process.env) {
   const proyecto = valores['proyecto'];
   const tenant = valores['tenant'];
   const keyId = valores['key-id'];
-  const alias = valores['alias'];
   const urlBase = valores['url-base'];
   const confirmo = valores['confirmo-produccion'];
   const planilla = valores['planilla'];
@@ -102,23 +101,21 @@ export function analizarArgumentos(argv, env = process.env) {
   if (urlBase !== undefined) {
     modo = 'url';
     if (revertir) problemas.push('--revertir no se combina con --url-base');
-    if (tenant !== undefined || keyId !== undefined || alias !== undefined) problemas.push('--url-base no se combina con --tenant, --key-id ni --alias');
+    if (tenant !== undefined || keyId !== undefined) problemas.push('--url-base no se combina con --tenant ni --key-id');
     if (planilla !== undefined || hoja !== undefined || excluidos !== undefined) problemas.push('--url-base no se combina con --planilla, --hoja ni --excluidos');
     if (!urlBaseValida(urlBase).ok) problemas.push('--url-base inválida (https, sin IP literal, puerto, credenciales, ruta ni consulta)');
   } else if (revertir) {
     modo = 'revertir';
-    if (keyId !== undefined || alias !== undefined) problemas.push('--revertir no admite --key-id ni --alias');
+    if (keyId !== undefined) problemas.push('--revertir no admite --key-id');
     if (planilla !== undefined || hoja !== undefined || excluidos !== undefined) problemas.push('--revertir no admite --planilla, --hoja ni --excluidos');
   } else if (planilla !== undefined) {
     modo = 'planilla';
-    if (keyId !== undefined || alias !== undefined || excluidos !== undefined) problemas.push('--planilla no se combina con --key-id, --alias ni --excluidos');
+    if (keyId !== undefined || excluidos !== undefined) problemas.push('--planilla no se combina con --key-id ni --excluidos');
   } else {
     modo = 'alta';
     if (hoja !== undefined) problemas.push('--hoja solo va con --planilla');
     if (keyId === undefined) problemas.push('falta --key-id');
     else if (!RE_KEY_ID.test(keyId)) problemas.push('--key-id inválido (8 a 64 letras, dígitos, guion o guion bajo)');
-    if (alias === undefined) problemas.push('falta --alias');
-    else if (!RE_ALIAS.test(alias)) problemas.push('--alias inválido (crm01 a crm99)');
   }
   if (modo !== 'url') {
     if (tenant === undefined) problemas.push('falta --tenant');
@@ -139,7 +136,7 @@ export function analizarArgumentos(argv, env = process.env) {
       : 'contra producción, --aplicar exige --confirmo-produccion <tenant> (igual a --tenant)');
   }
   if (problemas.length) return { ok: false, problemas };
-  return { ok: true, cfg: { proyecto, entorno: proy.entorno, modo, tenant, keyId, alias, urlBase, planilla, hoja, excluidos, aplicar, revertir } };
+  return { ok: true, cfg: { proyecto, entorno: proy.entorno, modo, tenant, keyId, urlBase, planilla, hoja, excluidos, aplicar, revertir } };
 }
 
 /**
@@ -193,8 +190,10 @@ export async function ejecutar(cfg, deps) {
     const clave = claveRef ? (await claveRef.get()) : null;
     const claveEsDelTenant = Boolean(clave?.exists && clave.data()?.tenantId === cfg.tenant);
     const hayPlanilla = (await refPlanilla.get()).exists;
-    if (!destino && !claveEsDelTenant && !hayPlanilla) { log('  Nada que revertir: sin cambios.'); return 0; }
-    log(`  Se borraría el destino${claveEsDelTenant ? ' y la clave de este comercio' : ''}${hayPlanilla ? ', y la planilla' : ''}.`);
+    const refReplica = db.doc(`tenants/${cfg.tenant}/crmExterno/replica`);
+    const hayReplica = (await refReplica.get()).exists;
+    if (!destino && !claveEsDelTenant && !hayPlanilla && !hayReplica) { log('  Nada que revertir: sin cambios.'); return 0; }
+    log(`  Se borraría el destino${claveEsDelTenant ? ' y la clave de este comercio' : ''}${hayPlanilla ? ', y la planilla' : ''}${hayReplica ? ', y las marcas de la réplica' : ''}.`);
     if (!cfg.aplicar) return 1;
     await db.runTransaction(async (tx) => {
       if (claveRef && claveEsDelTenant) {
@@ -203,6 +202,7 @@ export async function ejecutar(cfg, deps) {
       }
       tx.delete(refDestino);
       tx.delete(refPlanilla);
+      tx.delete(refReplica);
     });
     log('  ✓ Revertido.');
     return 0;
@@ -225,7 +225,7 @@ export async function ejecutar(cfg, deps) {
     excluidos = [...new Set(lineas.map((l) => l.replace('+', '')))].sort();
   }
   const mismosExcluidos = canonico(excluidos) === canonico(destino?.telefonosExcluidos ?? []);
-  const igual = Boolean(clave) && destino?.keyId === cfg.keyId && destino?.alias === cfg.alias && destino?.activo === true && mismosExcluidos;
+  const igual = Boolean(clave) && destino?.keyId === cfg.keyId && destino?.activo === true && mismosExcluidos;
   log(`  Teléfonos excluidos (de prueba): ${excluidos.length}.`);
   log(igual ? '  El destino ya está así: sin cambios.' : '  Se escribiría la clave y el destino del comercio.');
   if (igual) return 0;
@@ -242,7 +242,7 @@ export async function ejecutar(cfg, deps) {
     }
     if (!c) tx.set(claveRef, { tenantId: cfg.tenant, creadoEn: FieldValue.serverTimestamp() });
     tx.set(refDestino, {
-      keyId: cfg.keyId, alias: cfg.alias, activo: true, actualizadoEn: FieldValue.serverTimestamp(),
+      keyId: cfg.keyId, activo: true, actualizadoEn: FieldValue.serverTimestamp(),
       ...(excluidos.length ? { telefonosExcluidos: excluidos } : {}),
     });
   });

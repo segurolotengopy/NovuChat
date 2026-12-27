@@ -16,11 +16,11 @@ const SEIS = [
 ];
 const leerDatos = (f: string) => JSON.parse(readFileSync(join(DATOS, f), 'utf8')) as Record<string, any>;
 const configDe = (f: string): ConfigPlanilla => {
-  const c = configDePlanilla(leerDatos(f));
+  const c = configDePlanilla(leerDatos(f), 'Leads_CRM');
   if (!c.ok) throw new Error(c.motivo);
   return c.config;
 };
-const NADA = { moneda: '', excluidos: new Set<string>(), enRiesgo: new Set<string>() };
+const NADA = { moneda: '', excluidos: new Set<string>(), enRiesgo: new Set<string>(), noContactar: new Set<string>() };
 const TEL = '59100000011';
 const BASE = { id: 'LEAD-1001', nombre: 'Persona de Prueba', telefono: TEL, resumen: 'Resumen inventado.' };
 
@@ -103,10 +103,12 @@ describe('reglas de la fila', () => {
   });
 
   it('omite las filas con marca de riesgo, las excluidas y las que no tienen ID o teléfono', () => {
-    expect(lista(chat, { ...BASE, campana_resultado: 'No enviado: marcado en riesgo' })).toEqual({ omitida: 'excluida' });
-    expect(lista(bellido, { ...BASE, estado: 'En riesgo' })).toEqual({ omitida: 'excluida' });
-    expect(lista(chat, BASE, { ...NADA, enRiesgo: new Set([TEL]) })).toEqual({ omitida: 'excluida' });
-    expect(lista(chat, BASE, { ...NADA, excluidos: new Set([TEL]) })).toEqual({ omitida: 'excluida' });
+    const riesgo = { omitida: 'riesgo', ref: expect.stringMatching(/^[0-9a-f]{64}$/) };
+    expect(lista(chat, { ...BASE, campana_resultado: 'No enviado: marcado en riesgo' })).toEqual(riesgo);
+    expect(lista(bellido, { ...BASE, estado: 'En riesgo' })).toEqual(riesgo);
+    expect(lista(chat, { ...BASE, proximaAccion: 'Riesgo: llamar hoy' })).toEqual(riesgo);
+    expect(lista(chat, BASE, { ...NADA, enRiesgo: new Set([TEL]) })).toEqual(riesgo);
+    expect(lista(chat, BASE, { ...NADA, excluidos: new Set([TEL]) })).toMatchObject({ omitida: 'excluida' });
     expect(lista(chat, { ...BASE, id: '' })).toEqual({ omitida: 'sin_id' });
     expect(lista(chat, { ...BASE, telefono: '70000000' })).toEqual({ omitida: 'sin_telefono' });
     expect(filaParaElCrm('comercio-a', chat, {}, NADA)).toEqual({ omitida: 'vacia' });
@@ -118,6 +120,15 @@ describe('reglas de la fila', () => {
       { A: 'LEAD-1001', E: TEL }, NADA) as FilaLista).row['external_ref']);
     expect(idSincronizado('comercio-a', a.ref, 1, a.huella)).toBe(JSON.parse(cuerpoSincronizado('comercio-a', a, 1, 5)).event_id);
     expect(idSincronizado('comercio-a', a.ref, 2, a.huella)).not.toBe(idSincronizado('comercio-a', a.ref, 1, a.huella));
+  });
+
+  it('sin el nombre de la hoja declarado, o con un marcador, se exige --hoja', () => {
+    for (const hoja of [undefined, 'REEMPLAZAR_HOJA']) {
+      const datos = { ...chat, configBase: { planillaProspectosHoja: hoja } };
+      expect(configDePlanilla(datos)).toMatchObject({ ok: false });
+      expect(configDePlanilla(datos, 'Mis_Leads')).toMatchObject({ ok: true, config: { hoja: 'Mis_Leads' } });
+    }
+    expect(configDePlanilla({ ...chat, configBase: { planillaProspectosHoja: 'Declarada' } })).toMatchObject({ ok: true, config: { hoja: 'Declarada' } });
   });
 
   it('fechas en hora de La Paz', () => {

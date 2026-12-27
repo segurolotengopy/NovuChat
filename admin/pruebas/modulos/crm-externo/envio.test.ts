@@ -51,12 +51,23 @@ describe('direcciones', () => {
 });
 
 describe('claves', () => {
-  const mapa = JSON.stringify({ crm01: 'clave-inventada-de-prueba-01' });
-  it('da la del alias y nada más', () => {
-    expect(claveDelMapa(mapa, 'crm01')).toBe('clave-inventada-de-prueba-01');
-    for (const [crudo, alias] of [[mapa, 'crm02'], [mapa, '__proto__'], ['no es json', 'crm01'], ['[]', 'crm01'], ['{"crm01":"corta"}', 'crm01'], ['{}', 'crm01']]) {
-      expect(claveDelMapa(crudo!, alias!)).toBeNull();
+  const KID = 'clave-de-prueba-01';
+  const mapa = JSON.stringify({ [KID]: 'clave-inventada-de-prueba-01' });
+  it('da la de la keyId y nada más', () => {
+    expect(claveDelMapa(mapa, KID)).toBe('clave-inventada-de-prueba-01');
+    for (const [crudo, kid] of [[mapa, 'clave-de-prueba-02'], [mapa, '__proto__'], [mapa, 'constructor'], ['no es json', KID], ['[]', KID], [`{"${KID}":"corta"}`, KID], ['{}', KID]]) {
+      expect(claveDelMapa(crudo!, kid!)).toBeNull();
     }
+  });
+});
+
+describe('DNS', () => {
+  it.each([
+    ['falla', async () => { throw new Error('dns'); }],
+    ['vuelve vacío', async () => []],
+  ])('si %s al conectar no es «dirección privada»', async (_n, resolver) => {
+    await expect(crearFetchFijado(resolver as () => Promise<string[]>)('https://crm.ejemplo.test/x', { method: 'POST', body: '{}' }))
+      .rejects.toMatchObject({ name: 'DnsSinRespuesta' });
   });
 });
 
@@ -81,5 +92,17 @@ describe('lectura de la hoja', () => {
     const e = await leer('archivo-inventado', ["'x'!A1:A1"]).then(() => null, (x: ErrorDeHoja) => x);
     expect(e!.codigo).toBe('hoja_403');
     expect(e!.message).toBe('hoja_403');
+  });
+  it('una respuesta más grande que el tope se corta mientras llega', async () => {
+    let entregados = 0;
+    const trozo = new Uint8Array(1024 * 1024).fill(32);
+    const grande = new ReadableStream<Uint8Array>({ pull(c) { entregados++; c.enqueue(trozo); if (entregados >= 200) c.close(); } });
+    const leer = crearLectorDeHoja({
+      cuentaServicio: 'c', tokenDeLaFunction: async () => 'p',
+      fetch: (async (url: unknown) => (String(url).includes('generateAccessToken')
+        ? new Response(JSON.stringify({ accessToken: 't-inventado' })) : new Response(grande))) as typeof fetch,
+    });
+    await expect(leer('archivo-inventado', ["'x'!A1:A1"])).rejects.toMatchObject({ codigo: 'hoja_demasiado_grande' });
+    expect(entregados).toBeLessThan(20);
   });
 });

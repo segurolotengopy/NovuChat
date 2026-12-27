@@ -29,7 +29,7 @@ async function borrar() {
 }
 beforeEach(async () => {
   await borrar();
-  await db.doc(`tenants/${T}/crmExterno/destino`).set({ keyId: KEY, alias: 'crm01', activo: true });
+  await db.doc(`tenants/${T}/crmExterno/destino`).set({ keyId: KEY, activo: true });
   await db.doc(`crmClaves/${KEY}`).set({ tenantId: T });
   await db.doc('plataforma/crmExterno').set({ urlBase: 'https://crm.ejemplo.test' });
   await ref().set({ tipo: 'contact.seen', ocurridoEn: Timestamp.fromMillis(AHORA), telefono: TEL });

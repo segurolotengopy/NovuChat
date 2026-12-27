@@ -14,6 +14,8 @@ const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '
 const PROD = 'prueba-crm-prd1';
 const NUMERO = '987654321';
 const CLAVE = 'clave-inventada-de-webhook-0001';
+const K1 = 'clave-de-prueba-01';
+const K2 = 'clave-de-prueba-02';
 const VIEJA = `resource.name.startsWith("projects/${NUMERO}/secrets/INGESTA_")`;
 
 const GCLOUD_FALSO = `#!/usr/bin/env bash
@@ -54,9 +56,9 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-function correr(args: string[], entrada = '') {
+function correr(args: string[], entrada = '', opciones: string[] = []) {
   // `entornoDelEmulador` cierra CLOUDSDK_CONFIG: la carpeta falsa va por `env`, como en la salida de persona.
-  const r = spawnSync('env', [`CLOUDSDK_CONFIG=${join(dir, 'gcloud')}`, 'bash', SCRIPT, ...args], {
+  const r = spawnSync('env', [`CLOUDSDK_CONFIG=${join(dir, 'gcloud')}`, 'bash', ...opciones, SCRIPT, ...args], {
     encoding: 'utf8', input: entrada,
     env: entornoDelEmulador(undefined, {
       PATH: `${join(dir, 'bin')}:/usr/bin:/bin`, FAKE_DIR: dir,
@@ -72,27 +74,34 @@ describe('nube-crm-claves.sh', () => {
     expect(correr([]).codigo).toBe(1);
     expect(escrituras()).toEqual([]);
   });
-  it('NIEGA sin --confirmo, con alias raro o con la clave como argumento: ninguna llamada', () => {
-    for (const args of [['--aplicar'], ['--agregar-alias', 'otro'], ['--agregar-alias', 'crm01', CLAVE]]) {
+  it('NIEGA sin --confirmo, con keyId rara, con las opciones viejas o con la clave como argumento: ninguna llamada', () => {
+    for (const args of [['--aplicar'], ['--agregar-clave', 'corta'], ['--agregar-alias', 'crm01'], ['--agregar-clave', K1, CLAVE]]) {
       expect(correr(args).codigo).toBe(2);
     }
     expect(llamadas()).toEqual([]);
   });
-  it('prepara, agrega y quita un alias sin mostrar la clave ni el proyecto', () => {
+  it('prepara, agrega la clave de dos comercios y quita una sin mostrar la clave ni el proyecto', () => {
     expect(correr(APLICAR).codigo).toBe(0);
     expect(leer('secreto')).toBe('{}');
     expect(JSON.parse(leer('proyecto.json')).bindings[0].condition.expression).toContain('secrets/CRM_SALIDA_');
-    const r = correr(['--agregar-alias', 'crm01', ...APLICAR], `${CLAVE}\n`);
+    const r = correr(['--agregar-clave', K1, ...APLICAR], `${CLAVE}\n`);
     expect(r.codigo, r.salida).toBe(0);
-    expect(JSON.parse(leer('secreto'))).toEqual({ crm01: CLAVE });
+    expect(JSON.parse(leer('secreto'))).toEqual({ [K1]: CLAVE });
     expect(r.salida).not.toContain(CLAVE);
     expect(r.salida).not.toContain(PROD);
     expect(leer('llamadas')).not.toContain(CLAVE);
-    expect(correr(['--agregar-alias', 'crm01', ...APLICAR], `${CLAVE}x\n`).codigo).toBe(3);
-    expect(correr(['--agregar-alias', 'crm02', ...APLICAR], `${CLAVE}\n`).codigo).toBe(2);
-    expect(correr(['--agregar-alias', 'crm02', ...APLICAR], 'corta\n').codigo).toBe(2);
-    expect(JSON.parse(leer('secreto'))).toEqual({ crm01: CLAVE });
-    expect(correr(['--quitar-alias', 'crm01', ...APLICAR]).codigo).toBe(0);
-    expect(leer('secreto')).toBe('{}');
+    expect(correr(['--agregar-clave', K1, ...APLICAR], `${CLAVE}x\n`).codigo).toBe(3);
+    expect(correr(['--agregar-clave', K2, ...APLICAR], `${CLAVE}\n`).codigo).toBe(2);
+    expect(correr(['--agregar-clave', K2, ...APLICAR], 'corta\n').codigo).toBe(2);
+    expect(correr(['--agregar-clave', K2, ...APLICAR], `${CLAVE}-2\n`).codigo).toBe(0);
+    expect(JSON.parse(leer('secreto'))).toEqual({ [K1]: CLAVE, [K2]: `${CLAVE}-2` });
+    expect(correr(['--quitar-clave', K1, ...APLICAR]).codigo).toBe(0);
+    expect(JSON.parse(leer('secreto'))).toEqual({ [K2]: `${CLAVE}-2` });
+  });
+  it('no traza la clave aunque se lo llame con `bash -x`', () => {
+    expect(correr(APLICAR).codigo).toBe(0);
+    const r = correr(['--agregar-clave', K1, ...APLICAR], `${CLAVE}\n`, ['-x']);
+    expect(r.codigo, r.salida).toBe(0);
+    expect(r.salida).not.toContain(CLAVE);
   });
 });

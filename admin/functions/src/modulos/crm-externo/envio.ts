@@ -13,8 +13,9 @@ import type { ClientRequest, IncomingMessage } from 'node:http';
 import { BlockList, isIP } from 'node:net';
 import { esDestinoPublico } from '../../central/servicios/pedidoSeguro.js';
 import {
-  RE_ALIAS, RE_KEY_ID, RUTA_WEBHOOK, TIEMPO_MAXIMO_MS, cabecerasCrm, firmarCrm, urlBaseValida,
+  RE_KEY_ID, RUTA_WEBHOOK, TIEMPO_MAXIMO_MS, cabecerasCrm, firmarCrm, urlBaseValida,
 } from './contrato.js';
+import { COMERCIO_EXCLUIDO } from './planilla.js';
 
 export const TOPE_CUERPO = 4096;
 
@@ -35,6 +36,8 @@ export function esDestinoDelCrm(ip: string): boolean {
 export const resolverDnsReal = async (host: string): Promise<string[]> => (await lookup(host, { all: true })).map((d) => d.address);
 
 const destinoPrivado = (): Error => Object.assign(new Error('destino_privado'), { name: 'DestinoPrivado' });
+/** El nombre no resolvió: es pasajero, no una dirección prohibida. */
+const dnsSinRespuesta = (): Error => Object.assign(new Error('dns_sin_respuesta'), { name: 'DnsSinRespuesta' });
 
 type Pedir = (url: URL, opciones: RequestOptions, alResponder: (r: IncomingMessage) => void) => ClientRequest;
 
@@ -50,10 +53,11 @@ export function crearFetchFijado(resolverDns: (host: string) => Promise<string[]
       ...(init.signal ? { signal: init.signal } : {}),
       lookup: ((host: string, o: { all?: boolean }, cb: (e: Error | null, a?: unknown, f?: number) => void) => {
         resolverDns(host).then((ips) => {
-          if (ips.length === 0 || !ips.every(esDestinoDelCrm)) { cb(destinoPrivado()); return; }
+          if (ips.length === 0) { cb(dnsSinRespuesta()); return; }
+          if (!ips.every(esDestinoDelCrm)) { cb(destinoPrivado()); return; }
           if (o.all) cb(null, ips.map((address) => ({ address, family: isIP(address) })));
           else cb(null, ips[0], isIP(ips[0]!));
-        }, () => cb(destinoPrivado()));
+        }, () => cb(dnsSinRespuesta()));
       }) as unknown as NonNullable<RequestOptions['lookup']>,
     };
     const pedido = pedir(url, opciones, (r) => {
@@ -85,20 +89,21 @@ export function crearFetchFijado(resolverDns: (host: string) => Promise<string[]
 export interface DepsDestino {
   db: Firestore;
   resolverDns: (host: string) => Promise<string[]>;
-  secretoDe: (alias: string) => string | null;
+  secretoDe: (keyId: string) => string | null;
 }
 
 export type Destino =
   | { ok: true; base: string; keyId: string; secreto: string; excluidos: Set<string> }
-  | { ok: false; estado: 'sin_destino' | 'clave_ajena' | 'sin_secreto' | 'rechazado'; motivo?: string };
+  | { ok: false; estado: 'sin_destino' | 'clave_ajena' | 'sin_secreto' | 'rechazado' | 'dns_sin_respuesta'; motivo?: string };
 
-/** Destino del comercio: su documento, la clave que es SUYA, la dirección, el DNS y el secreto del alias. */
+/** Destino del comercio: su documento, la clave que es SUYA, la dirección, el DNS y el secreto de SU `keyId`. */
 export async function destinoDelComercio(d: DepsDestino, tenantId: string): Promise<Destino> {
+  if (COMERCIO_EXCLUIDO.test(tenantId)) return { ok: false, estado: 'sin_destino', motivo: 'comercio_excluido' };
   const destino = (await d.db.doc(`tenants/${tenantId}/crmExterno/destino`).get()).data();
   const keyId = destino?.['keyId'];
-  const alias = destino?.['alias'];
-  if (!destino || destino['activo'] !== true || typeof keyId !== 'string' || !RE_KEY_ID.test(keyId)
-    || typeof alias !== 'string' || !RE_ALIAS.test(alias)) return { ok: false, estado: 'sin_destino' };
+  if (!destino || destino['activo'] !== true || typeof keyId !== 'string' || !RE_KEY_ID.test(keyId)) {
+    return { ok: false, estado: 'sin_destino' };
+  }
 
   const clave = (await d.db.doc(`crmClaves/${keyId}`).get()).data();
   if (!clave || clave['tenantId'] !== tenantId) return { ok: false, estado: 'clave_ajena' };
@@ -108,9 +113,10 @@ export async function destinoDelComercio(d: DepsDestino, tenantId: string): Prom
 
   let ips: string[];
   try { ips = await d.resolverDns(url.host); } catch { ips = []; }
-  if (ips.length === 0 || !ips.every(esDestinoDelCrm)) return { ok: false, estado: 'rechazado', motivo: 'destino_privado' };
+  if (ips.length === 0) return { ok: false, estado: 'dns_sin_respuesta' };
+  if (!ips.every(esDestinoDelCrm)) return { ok: false, estado: 'rechazado', motivo: 'destino_privado' };
 
-  const secreto = d.secretoDe(alias);
+  const secreto = d.secretoDe(keyId);
   if (secreto === null) return { ok: false, estado: 'sin_secreto' };
 
   const lista: unknown = destino['telefonosExcluidos'];

@@ -20,6 +20,7 @@ for (const nivel of ['debug', 'info', 'log', 'warn', 'error'] as const) {
   }) as typeof console.info;
 }
 const { procesarEventoCrm } = await import('../../../functions/src/modulos/crm-externo/emisor.ts');
+const { destinoDelComercio } = await import('../../../functions/src/modulos/crm-externo/envio.ts');
 const db = getFirestore();
 
 const T = 'emisor-a';
@@ -41,7 +42,7 @@ function falso(status: number, cuerpo = '{}', llamadas: Llamada[] = []) {
 }
 const dns = async () => [IP_PUBLICA];
 const deps = (f: typeof fetch, extra: Record<string, unknown> = {}) => ({
-  db, tenantId: T, eventId: EV, ahoraMs: AHORA + 1000, fetch: f, resolverDns: dns, secretoDe: (a: string) => (a === 'crm01' ? SECRETO : null), ...extra,
+  db, tenantId: T, eventId: EV, ahoraMs: AHORA + 1000, fetch: f, resolverDns: dns, secretoDe: (k: string) => (k === KEY ? SECRETO : null), ...extra,
 });
 
 async function sembrar(doc: Record<string, unknown> = {}) {
@@ -63,7 +64,7 @@ async function limpiar() {
 }
 beforeEach(async () => {
   await limpiar();
-  await db.doc(`tenants/${T}/crmExterno/destino`).set({ keyId: KEY, alias: 'crm01', activo: true });
+  await db.doc(`tenants/${T}/crmExterno/destino`).set({ keyId: KEY, activo: true });
   await db.doc(`crmClaves/${KEY}`).set({ tenantId: T });
   await db.doc('plataforma/crmExterno').set({ urlBase: 'https://crm.ejemplo.com' });
 });
@@ -139,9 +140,9 @@ describe('NIEGA', () => {
   it('un DNS que falla o no devuelve nada no llama a fetch', async () => {
     await sembrar();
     const { f, llamadas } = falso(202);
-    await procesarEventoCrm(deps(f, { resolverDns: async () => { throw new Error('x'); } }));
+    await expect(procesarEventoCrm(deps(f, { resolverDns: async () => { throw new Error('x'); } }))).rejects.toThrow();
     expect(llamadas).toHaveLength(0);
-    expect((await estado())['estado']).toBe('rechazado');
+    expect((await estado())['estado']).toBeUndefined();
   });
   it.each([[401, '{"reason":"signature_mismatch"}', 'signature_mismatch'], [400, '{}', 'http_400']])('%i: rechazado sin lanzar error', async (st, cuerpo, motivo) => {
     await sembrar();
@@ -196,19 +197,12 @@ describe('NIEGA', () => {
     expect(e['estado']).toBe('rechazado');
     expect(e['motivo']).toBe('redireccion');
   });
-  it('permiso true con una baja existente: superado y sin fetch', async () => {
+  it('un permiso pendiente en la bandeja queda retenido y no sale', async () => {
     await sembrar({ tipo: 'consent.updated', optInMarketing: true });
-    await db.doc(`tenants/${T}/bajas/wa_${TEL}`).set({ creadoEn: Timestamp.now() });
     const { f, llamadas } = falso(202);
     await procesarEventoCrm(deps(f));
     expect(llamadas).toHaveLength(0);
-    expect((await estado())['estado']).toBe('superado');
-  });
-  it('el permiso sin baja sí se envía', async () => {
-    await sembrar({ tipo: 'consent.updated', optInMarketing: true });
-    const { f, llamadas } = falso(202);
-    await procesarEventoCrm(deps(f));
-    expect(llamadas).toHaveLength(1);
+    expect((await estado())['estado']).toBe('retenido');
   });
   it('sin secreto: sin_secreto y sin fetch', async () => {
     await sembrar();
@@ -220,12 +214,12 @@ describe('NIEGA', () => {
   it('sin destino, destino inactivo o dirección inválida: sin_destino y sin fetch', async () => {
     const { f, llamadas } = falso(202);
     await sembrar();
-    await db.doc(`tenants/${T}/crmExterno/destino`).set({ keyId: KEY, alias: 'crm01', activo: false });
+    await db.doc(`tenants/${T}/crmExterno/destino`).set({ keyId: KEY, activo: false });
     await procesarEventoCrm(deps(f));
     expect((await estado())['estado']).toBe('sin_destino');
     await ref().delete();
     await sembrar();
-    await db.doc(`tenants/${T}/crmExterno/destino`).set({ keyId: KEY, alias: 'crm01', activo: true });
+    await db.doc(`tenants/${T}/crmExterno/destino`).set({ keyId: KEY, activo: true });
     await db.doc('plataforma/crmExterno').set({ urlBase: 'http://127.0.0.1' });
     await procesarEventoCrm(deps(f));
     expect((await estado())['estado']).toBe('sin_destino');
@@ -244,5 +238,78 @@ describe('NIEGA', () => {
     expect(texto).not.toContain(TEL);
     expect(texto).not.toContain('Persona de Prueba');
     expect(texto).not.toContain('crm.ejemplo.com');
+  });
+});
+
+const contador = async () => (await db.doc(`tenants/${T}/crmExterno/replica`).get()).data()?.['consentimientosSinEntregar'];
+const BAJA = { tipo: 'consent.updated', noContactar: true };
+
+describe('una baja no se pierde por una falla pasajera', () => {
+  beforeEach(async () => { await db.doc(`tenants/${T}/crmExterno/replica`).delete(); });
+
+  it.each([
+    ['el DNS no resuelve', { resolverDns: async () => { throw new Error('dns'); } }, 202, 'dns_sin_respuesta'],
+    ['el DNS vuelve vacío', { resolverDns: async () => [] }, 202, 'dns_sin_respuesta'],
+    ['falta el secreto', { secretoDe: () => null }, 202, 'sin_secreto'],
+    ['401', {}, 401, 'http_401'],
+    ['403', {}, 403, 'http_403'],
+  ])('si %s, se reintenta y no queda final', async (_n, extra, status, codigo) => {
+    await sembrar(BAJA);
+    await expect(procesarEventoCrm(deps(falso(status).f, extra))).rejects.toMatchObject({ codigo });
+    const e = await estado();
+    expect(e['estado']).toBeUndefined();
+    expect(e['porReintentar']).toBe(true);
+  });
+  it('dura más de 24 h y, si al fin caduca, se cuenta', async () => {
+    await sembrar(BAJA);
+    await procesarEventoCrm(deps(falso(202).f, { ahoraMs: AHORA + 3 * 86_400_000 }));
+    expect((await estado())['estado']).toBe('enviado');
+    await ref().delete();
+    await sembrar(BAJA);
+    await procesarEventoCrm(deps(falso(202).f, { ahoraMs: AHORA + 6 * 86_400_000 + 1 }));
+    expect((await estado())['estado']).toBe('caducado');
+    expect(await contador()).toBe(1);
+  });
+  it('un rechazo definitivo de una baja también se cuenta; el de un contacto no', async () => {
+    await sembrar(BAJA);
+    await procesarEventoCrm(deps(falso(422).f));
+    expect(await contador()).toBe(1);
+    await ref().delete();
+    await sembrar();
+    await procesarEventoCrm(deps(falso(422).f));
+    expect(await contador()).toBe(1);
+  });
+});
+
+describe('crisis y comercio excluido', () => {
+  const conRiesgo = () => db.doc(`tenants/${T}/conversaciones/wa_${TEL}`).set({ riesgoEn: Timestamp.now() });
+  afterAll(async () => { await db.doc(`tenants/${T}/conversaciones/wa_${TEL}`).delete(); });
+
+  it.each([['contact.seen', {}], ['handoff.requested', { tipo: 'handoff.requested', motivo: 'uso_extendido' }]])(
+    'con marca de riesgo no sale %s', async (_n, extra) => {
+      await conRiesgo();
+      await sembrar(extra);
+      const { f, llamadas } = falso(202);
+      await procesarEventoCrm(deps(f));
+      expect(llamadas).toHaveLength(0);
+      expect((await estado())['estado']).toBe('excluido');
+    });
+  it('con marca de riesgo la baja sí sale, sin motivo', async () => {
+    await conRiesgo();
+    await sembrar(BAJA);
+    const { f, llamadas } = falso(202);
+    await procesarEventoCrm(deps(f));
+    expect(llamadas).toHaveLength(1);
+    const c = JSON.parse(llamadas[0]!.init.body as string);
+    expect(c.contact.no_contactar).toBe(true);
+    expect(JSON.stringify(c)).not.toMatch(/riesgo|motivo/);
+  });
+  it('el CEAMI se rechaza también al resolver el destino, aunque tenga destino y clave', async () => {
+    const t = 'ceami-de-prueba';
+    await db.doc(`tenants/${t}/crmExterno/destino`).set({ keyId: KEY, activo: true });
+    await db.doc(`crmClaves/${KEY}`).set({ tenantId: t });
+    const r = await destinoDelComercio({ db, resolverDns: dns, secretoDe: () => SECRETO }, t);
+    expect(r).toMatchObject({ ok: false, motivo: 'comercio_excluido' });
+    await db.doc(`tenants/${t}/crmExterno/destino`).delete();
   });
 });

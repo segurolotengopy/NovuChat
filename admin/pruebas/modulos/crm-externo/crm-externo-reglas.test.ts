@@ -39,7 +39,7 @@ beforeEach(async () => {
     const fs = ctx.firestore();
     await setDoc(doc(fs, 'tenants', A), { nombre: A, estado: 'activo', plan: 'crecimiento', modulos: ['crm-externo'] });
     await setDoc(doc(fs, `tenants/${A}/salidaCrm/e1`), { tipo: 'contact.seen', telefono: '59100000001' });
-    await setDoc(doc(fs, `tenants/${A}/crmExterno/destino`), { keyId: 'clave-de-prueba-01', alias: 'crm01', activo: true });
+    await setDoc(doc(fs, `tenants/${A}/crmExterno/destino`), { keyId: 'clave-de-prueba-01', activo: true });
     await setDoc(doc(fs, 'crmClaves/clave-de-prueba-01'), { tenantId: A });
     await setDoc(doc(fs, `tenants/${A}/crmExterno/planilla`), { version: 1, hoja: 'Leads_CRM' });
     await setDoc(doc(fs, `tenants/${A}/crmExterno/replica`), { datos: '{}', fallasSeguidas: 0 });

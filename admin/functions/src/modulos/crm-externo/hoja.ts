@@ -6,6 +6,25 @@ const IAM = 'https://iamcredentials.googleapis.com/v1';
 const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
 export const ALCANCE_LECTURA = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 const TIEMPO_GOOGLE_MS = 10_000;
+/** Tope de cada respuesta de Google. Se mide mientras llega: nunca se carga entera antes de saber cuánto pesa. */
+export const TOPE_BYTES_DE_LA_HOJA = 8 * 1024 * 1024;
+
+async function jsonAcotado(r: Response): Promise<Record<string, unknown>> {
+  const partes: Uint8Array[] = [];
+  let total = 0;
+  const lector = r.body?.getReader();
+  while (lector) {
+    const { done, value } = await lector.read();
+    if (done || !value) break;
+    total += value.length;
+    if (total > TOPE_BYTES_DE_LA_HOJA) {
+      await lector.cancel().catch(() => {});
+      throw new ErrorDeHoja('hoja_demasiado_grande');
+    }
+    partes.push(value);
+  }
+  return JSON.parse(Buffer.concat(partes).toString('utf8')) as Record<string, unknown>;
+}
 
 export class ErrorDeHoja extends Error {
   constructor(public readonly codigo: string) { super(codigo); this.name = 'ErrorDeHoja'; }
@@ -25,7 +44,7 @@ export function crearLectorDeHoja(o: {
     try {
       r = await pedir(url, { ...init, redirect: 'manual', signal: AbortSignal.timeout(TIEMPO_GOOGLE_MS) });
       if (!r.ok) throw new ErrorDeHoja(`${paso}_${r.status}`);
-      return (await r.json()) as Record<string, unknown>;
+      return await jsonAcotado(r);
     } catch (e) {
       if (e instanceof ErrorDeHoja) throw e;
       throw new ErrorDeHoja(`${paso}_sin_respuesta`);

@@ -247,7 +247,7 @@ SECRETO_NOVUTIENDA_CATALOGO="NOVUTIENDA_CATALOGO"
 # Reinicio de un teléfono de prueba (Function reiniciarTelefono): prefijo EXACTO REINICIO_.
 PREFIJO_REINICIO="REINICIO_"
 SECRETOS_REINICIO=(REINICIO_N8N_API_KEY)
-# CRM externo: UN secreto con las claves de webhook por alias, prefijo EXACTO CRM_SALIDA_. Nace con `{}`: no se envía nada.
+# CRM externo: UN secreto con las claves de webhook por keyId, prefijo EXACTO CRM_SALIDA_. Nace con `{}`: no se envía nada.
 PREFIJO_CRM="CRM_SALIDA_"
 SECRETO_CRM="CRM_SALIDA_CLAVES"
 

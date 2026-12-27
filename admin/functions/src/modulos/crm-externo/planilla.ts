@@ -72,7 +72,8 @@ export function configDePlanilla(datos: unknown, hojaPedida?: string): { ok: tru
   const noEnviado = esObjeto(resultados['noEnviado']) ? resultados['noEnviado'] : {};
   const base = esObjeto(raiz['configBase']) ? raiz['configBase'] : {};
   const declarada = base['planillaProspectosHoja'];
-  const hoja = hojaPedida ?? (typeof declarada === 'string' && !declarada.startsWith('REEMPLAZAR') ? declarada : 'Leads_CRM');
+  const hoja = hojaPedida ?? (typeof declarada === 'string' && !declarada.startsWith('REEMPLAZAR') ? declarada : undefined);
+  if (hoja === undefined) return { ok: false, motivo: 'el archivo no declara el nombre de la hoja (o trae un marcador): falta --hoja' };
   const config = validarPlanilla({
     version: 1, hoja, filaEncabezados: mapa['filaEncabezados'], columnas,
     marcasDeRiesgo: typeof noEnviado['riesgo'] === 'string' ? [noEnviado['riesgo']] : [],
@@ -135,12 +136,14 @@ export function fechaDeCelda(texto: string): string | null {
   return new Date(ms - 4 * 3_600_000).getUTCDate() === d ? new Date(ms).toISOString() : null;
 }
 
-const CAMPOS_DE_MARCA = /^(etapaInicial|etapaSugerida|estado|clasificacion|calificacion|derivacion|campana_resultado|extra_.*)$/;
+const CAMPOS_DE_MARCA = /^(etapaInicial|etapaSugerida|estado|proximaAccion|clasificacion|calificacion|derivacion|campana_resultado|extra_.*)$/;
 
 export interface OpcionesDeFila {
   moneda: string;
   excluidos: ReadonlySet<string>;
   enRiesgo: ReadonlySet<string>;
+  /** Bajas y «no contactar» que constan en el servidor, aunque la hoja no lo diga. */
+  noContactar: ReadonlySet<string>;
 }
 
 export interface FilaLista {
@@ -151,7 +154,9 @@ export interface FilaLista {
   summary: string;
 }
 
-export type ResultadoDeFila = FilaLista | { omitida: 'vacia' | 'sin_id' | 'sin_telefono' | 'excluida' };
+export type ResultadoDeFila = FilaLista
+  | { omitida: 'vacia' | 'sin_id' | 'sin_telefono' }
+  | { omitida: 'excluida' | 'riesgo'; ref: string };
 
 export function filaParaElCrm(tenantId: string, config: ConfigPlanilla, fila: Record<string, unknown>, o: OpcionesDeFila): ResultadoDeFila {
   const crudo = (campo: string): unknown => {
@@ -164,14 +169,15 @@ export function filaParaElCrm(tenantId: string, config: ConfigPlanilla, fila: Re
   if (id === '') return { omitida: 'sin_id' };
   const telefono = de('telefono', 40).replace(/\D/g, '');
   if (!/^[1-9][0-9]{9,14}$/.test(telefono)) return { omitida: 'sin_telefono' };
-  if (o.excluidos.has(telefono) || o.enRiesgo.has(telefono)) return { omitida: 'excluida' };
+  const ref = sha256(`${tenantId}|${id}|${telefono}`);
+  if (o.excluidos.has(telefono)) return { omitida: 'excluida', ref };
+  if (o.enRiesgo.has(telefono)) return { omitida: 'riesgo', ref };
   for (const campo of Object.keys(config.columnas)) {
     if (!CAMPOS_DE_MARCA.test(campo)) continue;
     const t = de(campo);
-    if (/\briesgo\b/i.test(t) || config.marcasDeRiesgo.includes(t)) return { omitida: 'excluida' };
+    if (/\briesgo\b/i.test(t) || config.marcasDeRiesgo.includes(t)) return { omitida: 'riesgo', ref };
   }
 
-  const ref = sha256(`${tenantId}|${id}|${telefono}`);
   const contact: Record<string, unknown> = { phone_e164: `+${telefono}` };
   const nombre = de('nombre', 160);
   const empresa = de('empresa', 160);
@@ -179,7 +185,8 @@ export function filaParaElCrm(tenantId: string, config: ConfigPlanilla, fila: Re
   if (nombre !== '') contact['full_name'] = nombre;
   if (empresa !== '') contact['company'] = empresa;
   if (origen !== '') contact['source'] = origen;
-  if (!/^(|no|false|0)$/i.test(de('noContactar', 40))) contact['no_contactar'] = true;
+  // Va dentro de la huella: una baja posterior reenvía la fila.
+  if (o.noContactar.has(telefono) || !/^(|no|false|0)$/i.test(de('noContactar', 40))) contact['no_contactar'] = true;
 
   const row: Record<string, unknown> = { external_ref: ref };
   const fields: Record<string, string> = {};

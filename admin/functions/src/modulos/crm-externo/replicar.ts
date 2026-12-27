@@ -10,16 +10,16 @@
  * faltan, y el primero rota cada hora. Lo que no entra queda para la pasada siguiente: el estado se guarda por fila.
  */
 import type { Firestore } from 'firebase-admin/firestore';
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { tieneModulo, type FichaConCapacidades } from '../../registro.js';
-import { TIEMPO_MAXIMO_MS, decidirTrasRespuesta } from './contrato.js';
-import { procesarEventoCrm } from './emisor.js';
+import { TIEMPO_MAXIMO_MS, VIGENCIA_SALIDA_MS, decidirTrasRespuesta } from './contrato.js';
+import { ErrorDeReintento, procesarEventoCrm } from './emisor.js';
 import { destinoDelComercio, enviarFirmado, type Destino } from './envio.js';
 import { ErrorDeHoja, type LectorDeHoja } from './hoja.js';
 import {
   COMERCIO_EXCLUIDO, MAX_FILAS_DE_LA_HOJA, cuerpoSincronizado, encabezadosCorrectos, filaParaElCrm, filasPorLetra,
-  rangosDe, validarPlanilla, type ConfigPlanilla,
+  rangosDe, validarPlanilla, type ConfigPlanilla, type FilaLista,
 } from './planilla.js';
 
 export const TOPE_POR_PASADA = 150;
@@ -30,6 +30,10 @@ export const TOPE_DE_REINTENTOS = 20;
 export const RECHAZOS_SEGUIDOS_MAXIMOS = 5;
 export const REPETIR_RECHAZADA_MS = 86_400_000;
 export const FALLAS_PARA_AVISAR = 3;
+export const SEGUIDOS_5XX_MAXIMOS = 5;
+/** Un evento sin `estado` (el disparador no corrió o murió) se toma entre estos dos márgenes desde que se creó. */
+export const SIN_ESTADO_DESDE_MS = 5 * 60_000;
+export const SIN_ESTADO_HASTA_MS = 26 * 3_600_000;
 const GUARDAR_CADA = 10;
 
 export interface DepsReplica {
@@ -38,26 +42,43 @@ export interface DepsReplica {
   esperar: (ms: number) => Promise<void>;
   fetch: typeof fetch;
   resolverDns: (host: string) => Promise<string[]>;
-  secretoDe: (alias: string) => string | null;
+  secretoDe: (keyId: string) => string | null;
   /** El lector de la hoja de UN comercio (su cuenta `crm-<tenant>`), o `null` si no se puede armar. */
   lectorDe: (tenantId: string) => LectorDeHoja | null;
   /** El id del archivo a partir del enlace validado del comercio. */
   archivoDeEnlace: (enlace: unknown) => string | null;
 }
 
+/** Solo números y un código fijo. */
 export interface ResumenDeComercio {
   tenantId: string;
   enviadas: number;
   sinCambios: number;
-  omitidas: number;
+  sinId: number;
+  sinTelefono: number;
+  excluidas: number;
+  riesgo: number;
+  repetidas: number;
+  topeDeFilas: number;
   rechazadas: number;
+  /** Filas o eventos que no pasan (4xx o 5xx propios), aunque el resto avance. */
+  atascadas: number;
   pendientes: number;
   reintentados: number;
+  consentimientosPendientes: number;
   codigo?: string;
 }
 
-/** `[rev, huella, rechazadaEnMs?]` por fila. */
-type Marcas = Record<string, [number, string, number?]>;
+/** Lo que se sabe de cada fila ya intentada. */
+interface Marca {
+  r: number;           // revisión del último intento
+  h: string;           // huella de lo que se intentó
+  n?: 1;               // se envió (o pudo llegar) `no_contactar: true`
+  i?: 1;               // envío incierto: se reenvía con otra revisión
+  x?: number;          // rechazada (4xx): cuándo
+  f?: number;          // falló con 5xx: cuándo
+}
+type Marcas = Record<string, Marca>;
 
 const corto = (hex: string): string => hex.slice(0, 32);
 
@@ -69,28 +90,43 @@ function leerMarcas(crudo: unknown): Marcas {
   } catch { return {}; }
 }
 
-/** Teléfonos con marca de crisis en sus conversaciones (`riesgoEn`, solo la escribe el servidor). */
-async function telefonosEnRiesgo(db: Firestore, tenantId: string): Promise<Set<string>> {
-  const q = await db.collection(`tenants/${tenantId}/conversaciones`).orderBy('riesgoEn').select('riesgoEn').get();
-  return new Set(q.docs.map((x) => x.id.replace(/\D/g, '')));
+/** Los teléfonos de los documentos `wa_<teléfono>` de una consulta (no se trae ningún campo). */
+async function telefonos(q: FirebaseFirestore.Query): Promise<Set<string>> {
+  return new Set((await q.select().get()).docs.map((x) => x.id.replace(/\D/g, '')));
 }
 
-async function reintentarBandeja(d: DepsReplica, tenantId: string, plazo: number): Promise<number> {
-  const q = await d.db.collection(`tenants/${tenantId}/salidaCrm`).where('porReintentar', '==', true).limit(TOPE_DE_REINTENTOS).get();
-  let hechos = 0;
-  for (const doc of q.docs) {
+async function reintentarBandeja(d: DepsReplica, tenantId: string, plazo: number, r: ResumenDeComercio): Promise<void> {
+  const bandeja = d.db.collection(`tenants/${tenantId}/salidaCrm`);
+  const marcados = await bandeja.where('porReintentar', '==', true).limit(200).get();
+  // `vence` = creación + la vigencia: sirve de fecha de alta sin escribir nada más en la ingesta.
+  const ahora = d.ahora();
+  const recientes = await bandeja.where('vence', '>', Timestamp.fromMillis(ahora - SIN_ESTADO_HASTA_MS + VIGENCIA_SALIDA_MS)).limit(500).get();
+  const candidatos = new Map(marcados.docs.map((x) => [x.id, x.data()]));
+  for (const x of recientes.docs) {
+    const vence = x.get('vence') as Timestamp;
+    if (x.get('estado') === undefined && vence.toMillis() - VIGENCIA_SALIDA_MS <= ahora - SIN_ESTADO_DESDE_MS) candidatos.set(x.id, x.data());
+  }
+  r.consentimientosPendientes = [...candidatos.values()].filter((x) => x['tipo'] === 'consent.updated').length;
+  // Primero lo que menos veces falló: un evento que siempre da 500 no tapa a los de atrás.
+  const veces = (x: Record<string, unknown>): number => (typeof x['intentos'] === 'number' ? x['intentos'] : 0);
+  const enOrden = [...candidatos].sort(([, a], [, b]) => veces(a) - veces(b)).slice(0, TOPE_DE_REINTENTOS);
+  let seguidos = 0;
+  for (const [eventId, datos] of enOrden) {
     if (d.ahora() + ESPERA_ENTRE_ENVIOS_MS + TIEMPO_MAXIMO_MS > plazo) break;
     await d.esperar(ESPERA_ENTRE_ENVIOS_MS);
     try {
       await procesarEventoCrm({
-        db: d.db, tenantId, eventId: doc.id, ahoraMs: d.ahora(), fetch: d.fetch, resolverDns: d.resolverDns, secretoDe: d.secretoDe,
+        db: d.db, tenantId, eventId, ahoraMs: d.ahora(), fetch: d.fetch, resolverDns: d.resolverDns, secretoDe: d.secretoDe,
       });
-      hechos++;
-    } catch {
-      break; // el CRM no responde: el resto queda para la pasada siguiente
+      r.reintentados++;
+      seguidos = 0;
+      if (datos['tipo'] === 'consent.updated') r.consentimientosPendientes--;
+    } catch (e) {
+      r.atascadas++;
+      // Un 5xx es de ESE evento: se sigue, hasta varios seguidos. 429, red o DNS detienen al comercio.
+      if (!(e instanceof ErrorDeReintento) || !/^http_5/.test(e.codigo) || ++seguidos >= SEGUIDOS_5XX_MAXIMOS) break;
     }
   }
-  return hechos;
 }
 
 async function replicarPlanilla(
@@ -108,40 +144,70 @@ async function replicarPlanilla(
   const cabecera = filasPorLetra(config, await leer(archivo, rangosDe(config, fila, fila)))[0];
   if (!encabezadosCorrectos(config, cabecera)) { r.codigo = 'encabezado_cambiado'; return; }
   const filas = filasPorLetra(config, await leer(archivo, rangosDe(config, fila + 1, fila + MAX_FILAS_DE_LA_HOJA)));
+  const completa = filas.length < MAX_FILAS_DE_LA_HOJA;
+  if (!completa) {
+    r.topeDeFilas = 1;
+    logger.warn('crm-externo: la hoja llegó al tope de filas que se leen', { tenantId, codigo: 'tope_de_filas' });
+  }
 
   const cruda = typeof configCrm?.['moneda'] === 'string' ? configCrm['moneda'].trim() : '';
+  const comercio = d.db.collection(`tenants/${tenantId}/conversaciones`);
+  // Solo los documentos marcados, nunca todas las conversaciones.
+  const conBaja = await telefonos(d.db.collection(`tenants/${tenantId}/bajas`));
+  for (const t of await telefonos(comercio.where('noContactar', '==', true))) conBaja.add(t);
   const opciones = {
     moneda: cruda.length >= 1 && cruda.length <= 5 ? cruda : '',
     excluidos: destino.excluidos,
-    enRiesgo: await telefonosEnRiesgo(d.db, tenantId),
+    enRiesgo: await telefonos(comercio.orderBy('riesgoEn')),
+    noContactar: conBaja,
   };
   const refEstado = d.db.doc(`tenants/${tenantId}/crmExterno/replica`);
-  const marcas = leerMarcas((await refEstado.get()).data()?.['datos']);
+  const estado = (await refEstado.get()).data();
+  const marcas = leerMarcas(estado?.['datos']);
+  let revBase = typeof estado?.['revBase'] === 'number' ? estado['revBase'] : 0;
   let porGuardar = 0;
   const guardar = async (): Promise<void> => {
     if (porGuardar === 0) return;
-    await refEstado.set({ datos: JSON.stringify(marcas), actualizadoEn: FieldValue.serverTimestamp() }, { merge: true });
+    await refEstado.set({ datos: JSON.stringify(marcas), revBase, actualizadoEn: FieldValue.serverTimestamp() }, { merge: true });
     porGuardar = 0;
   };
 
   // Dos filas con el mismo ID y teléfono: vale la última de la hoja.
-  const listas = new Map<string, Exclude<ReturnType<typeof filaParaElCrm>, { omitida: string }>>();
+  const listas = new Map<string, FilaLista>();
+  const presentes = new Set<string>();
   for (const cruda_ of filas) {
     const f = filaParaElCrm(tenantId, config, cruda_, opciones);
-    if ('omitida' in f) { if (f.omitida !== 'vacia') r.omitidas++; continue; }
+    if ('omitida' in f) {
+      if ('ref' in f) presentes.add(corto(f.ref));
+      if (f.omitida === 'sin_id') r.sinId++;
+      else if (f.omitida === 'sin_telefono') r.sinTelefono++;
+      else if (f.omitida === 'excluida') r.excluidas++;
+      else if (f.omitida === 'riesgo') r.riesgo++;
+      continue;
+    }
+    if (listas.has(f.ref)) r.repetidas++;
     listas.set(f.ref, f);
+    presentes.add(corto(f.ref));
   }
+  const conteos = {
+    sin_id: r.sinId, sin_telefono: r.sinTelefono, excluidas: r.excluidas, riesgo: r.riesgo,
+    repetidas: r.repetidas, tope_de_filas: r.topeDeFilas,
+  };
+  const previos = (estado?.['conteos'] ?? {}) as Record<string, unknown>;
+  if (Object.entries(conteos).some(([k, v]) => previos[k] !== v)) await refEstado.set({ conteos }, { merge: true });
 
+  // Lo que ya falló con 5xx va al final: no tapa a las demás.
+  const enOrden = [...listas.values()].sort((a, b) => (marcas[corto(a.ref)]?.f ?? 0) - (marcas[corto(b.ref)]?.f ?? 0));
   let intentos = 0;
   let rechazosSeguidos = 0;
+  let fallosSeguidos = 0;
   try {
-    for (const f of listas.values()) {
+    for (const f of enOrden) {
       const clave = corto(f.ref);
       const huella = corto(f.huella);
       const previa = marcas[clave];
-      const rechazada = previa?.[2];
-      if (previa && previa[1] === huella && (rechazada === undefined || d.ahora() - rechazada < REPETIR_RECHAZADA_MS)) {
-        if (rechazada === undefined) r.sinCambios++;
+      if (previa && !previa.i && previa.h === huella && (previa.x === undefined || d.ahora() - previa.x < REPETIR_RECHAZADA_MS)) {
+        if (previa.x === undefined) r.sinCambios++;
         else r.rechazadas++;
         continue;
       }
@@ -149,25 +215,50 @@ async function replicarPlanilla(
         || d.ahora() + ESPERA_ENTRE_ENVIOS_MS + TIEMPO_MAXIMO_MS > plazo) { r.pendientes++; continue; }
       if (intentos > 0) await d.esperar(ESPERA_ENTRE_ENVIOS_MS);
       intentos++;
-      const rev = previa ? (previa[1] === huella ? previa[0] : previa[0] + 1) : 1;
-      const envio = await enviarFirmado(d.fetch, destino, cuerpoSincronizado(tenantId, f, rev, d.ahora()), d.ahora());
-      if ('codigo' in envio) { r.codigo = envio.codigo; r.pendientes++; continue; }
+      const rev = !previa ? revBase + 1 : previa.i || previa.h !== huella ? previa.r + 1 : previa.r;
+      const marcada = f.contact['no_contactar'] === true;
+      // La marca se quitó y antes se había enviado: se desdice una vez.
+      const envio_ = !marcada && previa?.n ? { ...f, contact: { ...f.contact, no_contactar: false } } : f;
+      const pudoLlegar = marcada || previa?.n === 1;
+      const envio = await enviarFirmado(d.fetch, destino, cuerpoSincronizado(tenantId, envio_, rev, d.ahora()), d.ahora());
+      const incierta: Marca = { r: rev, h: huella, i: 1, ...(pudoLlegar ? { n: 1 as const } : {}) };
+      if ('codigo' in envio) {
+        // Sin conexión por la dirección no salió nada; un corte o una espera agotada deja la duda.
+        if (envio.codigo !== 'DestinoPrivado' && envio.codigo !== 'DnsSinRespuesta') { marcas[clave] = incierta; porGuardar++; }
+        r.codigo = envio.codigo; r.pendientes++; continue;
+      }
       const decision = decidirTrasRespuesta(envio.status, envio.texto);
-      if ('reintentar' in decision) { r.codigo = decision.codigo; r.pendientes++; continue; }
-      if (decision.final === 'rechazado') {
+      if ('reintentar' in decision) {
+        r.pendientes++;
+        if (envio.status < 500) { r.codigo = decision.codigo; continue; }
+        marcas[clave] = { ...incierta, f: d.ahora() };
+        if (++fallosSeguidos >= SEGUIDOS_5XX_MAXIMOS) r.codigo = `seguidos_http_${envio.status}`;
+      } else if (decision.final === 'rechazado') {
         // La clave o la dirección no sirven: se detiene el comercio, sin marcar la fila.
         if (envio.status === 401 || envio.status === 403 || (envio.status >= 300 && envio.status < 400)) {
           r.codigo = `http_${envio.status}`; r.pendientes++; continue;
         }
-        marcas[clave] = [rev, huella, d.ahora()];
+        marcas[clave] = { r: rev, h: huella, x: d.ahora(), ...(previa?.n ? { n: 1 as const } : {}) };
         r.rechazadas++;
         if (++rechazosSeguidos >= RECHAZOS_SEGUIDOS_MAXIMOS) r.codigo = `rechazos_http_${envio.status}`;
       } else {
-        marcas[clave] = [rev, huella];
+        marcas[clave] = { r: rev, h: huella, ...(marcada ? { n: 1 as const } : {}) };
         r.enviadas++;
         rechazosSeguidos = 0;
+        fallosSeguidos = 0;
       }
       if (++porGuardar >= GUARDAR_CADA) await guardar();
+    }
+    r.atascadas += [...listas.values()].filter((f) => { const m = marcas[corto(f.ref)]; return m?.f !== undefined || m?.x !== undefined; }).length;
+    // Se olvida lo que ya no está en la hoja, solo tras una lectura completa y sin errores. Se conserva lo que tiene
+    // un «no contactar» enviado; la revisión de partida sube, así una fila que vuelve no repite un `event_id`.
+    if (completa && r.codigo === undefined) {
+      for (const [clave, m] of Object.entries(marcas)) {
+        if (presentes.has(clave) || m.n) continue;
+        revBase = Math.max(revBase, m.r);
+        delete marcas[clave];
+        porGuardar++;
+      }
     }
   } finally {
     await guardar();
@@ -179,24 +270,27 @@ async function anotarFallas(db: Firestore, r: ResumenDeComercio): Promise<void> 
   const ref = db.doc(`tenants/${r.tenantId}/crmExterno/replica`);
   const previas = (await ref.get()).data()?.['fallasSeguidas'];
   const antes = typeof previas === 'number' ? previas : 0;
-  const ahora = r.codigo !== undefined && r.enviadas === 0 ? antes + 1 : 0;
+  const ahora = (r.codigo !== undefined && r.enviadas === 0) || r.atascadas > 0 ? antes + 1 : 0;
   if (ahora !== antes) {
-    await ref.set({ fallasSeguidas: ahora, ultimoCodigo: r.codigo ?? '', actualizadoEn: FieldValue.serverTimestamp() }, { merge: true });
+    await ref.set({ fallasSeguidas: ahora, ultimoCodigo: r.codigo ?? (r.atascadas > 0 ? 'filas_atascadas' : ''), actualizadoEn: FieldValue.serverTimestamp() }, { merge: true });
   }
   if (ahora >= FALLAS_PARA_AVISAR) {
     logger.error('crm-externo: la réplica de un comercio lleva varias pasadas fallando', {
-      tenantId: r.tenantId, codigo: 'replica_fallando', ultimo: r.codigo, pasadas: ahora,
+      tenantId: r.tenantId, codigo: 'replica_fallando', ultimo: r.codigo ?? 'filas_atascadas', pasadas: ahora,
     });
   }
 }
 
 async function replicarComercio(d: DepsReplica, tenantId: string, plazo: number): Promise<ResumenDeComercio | null> {
-  const r: ResumenDeComercio = { tenantId, enviadas: 0, sinCambios: 0, omitidas: 0, rechazadas: 0, pendientes: 0, reintentados: 0 };
+  const r: ResumenDeComercio = {
+    tenantId, enviadas: 0, sinCambios: 0, sinId: 0, sinTelefono: 0, excluidas: 0, riesgo: 0, repetidas: 0, topeDeFilas: 0,
+    rechazadas: 0, atascadas: 0, pendientes: 0, reintentados: 0, consentimientosPendientes: 0,
+  };
   // Sin destino, no hay nada que hacer (ni reintentos ni hoja).
   const refDestino = await d.db.doc(`tenants/${tenantId}/crmExterno/destino`).get();
   if (refDestino.data()?.['activo'] !== true) return null;
   try {
-    r.reintentados = await reintentarBandeja(d, tenantId, plazo);
+    await reintentarBandeja(d, tenantId, plazo, r);
     const doc = await d.db.doc(`tenants/${tenantId}/crmExterno/planilla`).get();
     if (!doc.exists) return r;
     const config = validarPlanilla(doc.data());

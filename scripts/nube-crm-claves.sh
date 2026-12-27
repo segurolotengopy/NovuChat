@@ -2,26 +2,27 @@
 # Los pasos de NUBE de PRODUCCIÓN de las claves de WEBHOOK del CRM externo (módulo `crm-externo`), EN SECO por
 # omisión, sin que ningún valor pase por la pantalla, el historial, un argumento, un archivo del repositorio ni el modelo.
 #
-# El secreto es UNO: `CRM_SALIDA_CLAVES`, un JSON `{ "<alias>": "<clave>" }`. La clave es la de WEBHOOK que el CRM
+# El secreto es UNO: `CRM_SALIDA_CLAVES`, un JSON `{ "<keyId>": "<clave>" }`. La clave es la de WEBHOOK que el CRM
 # generó para ESE comercio (firma HMAC de NovuChat hacia el CRM). NO es la clave del ticket «Abrir CRM».
 # `emitirEventoCrm` y `reconciliarEditoresCrm` declaran el secreto: sin él, su despliegue falla.
 #
 #   ./scripts/nube-crm-claves.sh [--aplicar --confirmo produccion]
 #       ANTES de desplegar. 1) amplía la condición «secretos-de-las-functions» de la cuenta de despliegue con el
 #       prefijo EXACTO CRM_SALIDA_; 2) crea el secreto con `{}` si falta; 3) secretAccessor para sa-functions.
-#   ./scripts/nube-crm-claves.sh --agregar-alias <crmNN> [--aplicar --confirmo produccion] < archivo-con-la-clave
-#       Agrega la entrada de un comercio. La clave se PIDE: se lee de la entrada estándar si viene redirigida o por
-#       tubería, o se pregunta sin eco si es una terminal. Nunca es un argumento. Si el alias ya existe, se niega.
-#   ./scripts/nube-crm-claves.sh --quitar-alias <crmNN> [--aplicar --confirmo produccion]
+#   ./scripts/nube-crm-claves.sh --agregar-clave <keyId> [--aplicar --confirmo produccion] < archivo-con-la-clave
+#       Agrega la entrada de un comercio, con la MISMA `keyId` que se le da al alta. La clave se PIDE: se lee de la entrada estándar si viene redirigida o por
+#       tubería, o se pregunta sin eco si es una terminal. Nunca es un argumento. Si la `keyId` ya está, se niega.
+#   ./scripts/nube-crm-claves.sh --quitar-clave <keyId> [--aplicar --confirmo produccion]
 #
-# Las Functions fijan la VERSIÓN del secreto al desplegarse: tras agregar o quitar un alias hay que REDESPLEGAR.
-# Quitar un alias no destruye las versiones anteriores del secreto.
+# Las Functions fijan la VERSIÓN del secreto al desplegarse: tras agregar o quitar una clave hay que REDESPLEGAR.
+# Quitar una clave no destruye las versiones anteriores del secreto.
 #
 # El proyecto: el quota_project_id de las credenciales de gcloud (CLOUDSDK_CONFIG, por omisión
 # ~/.config/gcloud-novuchat-prod). Con --aplicar, GCP_PROJECT_ID_PROD tiene que estar y coincidir. No se imprime.
 #
 # Salida: 0 nada que hacer, o escrito y comprobado · 1 el seco encontró algo pendiente · 2 uso o salvaguarda
 # (nada escrito) · 3 error de ejecución · 4 otra corrida tiene el mapa tomado.
+set +x   # nunca trazar, aunque se lo llame con `bash -x`: por aquí pasa la clave
 set -euo pipefail
 ESTE="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$ESTE")/.." || exit 1
@@ -31,14 +32,14 @@ ayuda() { awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' 
 readonly SECRETO="CRM_SALIDA_CLAVES"
 readonly PREFIJO="CRM_SALIDA_"
 
-APLICAR=0; CONFIRMO=""; MODO="preparar"; ALIAS=""
-fijar_modo() { [[ "$MODO" == preparar ]] || { echo "✗ Un solo modo a la vez (--agregar-alias o --quitar-alias)" >&2; exit 2; }; MODO="$1"; }
+APLICAR=0; CONFIRMO=""; MODO="preparar"; KEY_ID=""
+fijar_modo() { [[ "$MODO" == preparar ]] || { echo "✗ Un solo modo a la vez (--agregar-clave o --quitar-clave)" >&2; exit 2; }; MODO="$1"; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --aplicar)       APLICAR=1; shift ;;
     --confirmo)      [[ $# -ge 2 ]] || { echo "✗ --confirmo necesita produccion" >&2; exit 2; }; CONFIRMO="$2"; shift 2 ;;
-    --agregar-alias) fijar_modo agregar; [[ $# -ge 2 ]] || { echo "✗ --agregar-alias necesita el alias" >&2; exit 2; }; ALIAS="$2"; shift 2 ;;
-    --quitar-alias)  fijar_modo quitar;  [[ $# -ge 2 ]] || { echo "✗ --quitar-alias necesita el alias" >&2; exit 2; }; ALIAS="$2"; shift 2 ;;
+    --agregar-clave) fijar_modo agregar; [[ $# -ge 2 ]] || { echo "✗ --agregar-clave necesita la keyId" >&2; exit 2; }; KEY_ID="$2"; shift 2 ;;
+    --quitar-clave)  fijar_modo quitar;  [[ $# -ge 2 ]] || { echo "✗ --quitar-clave necesita la keyId" >&2; exit 2; }; KEY_ID="$2"; shift 2 ;;
     -h|--help)       ayuda; exit 0 ;;
     *) echo "✗ Opción desconocida (ver --help). La clave NUNCA va como argumento." >&2; exit 2 ;;
   esac
@@ -47,7 +48,7 @@ if (( APLICAR )) && [[ "$CONFIRMO" != "produccion" ]]; then
   echo "✗ --aplicar exige --confirmo produccion (escrito a mano). No se escribió nada." >&2; exit 2
 fi
 if [[ "$MODO" != preparar ]]; then
-  [[ "$ALIAS" =~ ^crm(0[1-9]|[1-9][0-9])$ ]] || { echo "✗ alias inválido (crm01 a crm99)" >&2; exit 2; }
+  [[ "$KEY_ID" =~ ^[A-Za-z0-9_-]{8,64}$ ]] || { echo "✗ keyId inválida (8 a 64 letras, dígitos, guion o guion bajo)" >&2; exit 2; }
 fi
 if (( APLICAR )) && [[ "$MODO" != preparar ]]; then
   command -v flock >/dev/null 2>&1 || { echo "✗ Falta flock: no se escribió nada." >&2; exit 2; }
@@ -213,7 +214,7 @@ if [[ "$MODO" == preparar ]]; then
   if secreto_existe; then
     ok "existe (${SECRETO}: $(versiones_habilitadas) versión habilitada)"
   else
-    nota "no existe"; hacer "crear ${SECRETO} con el valor {} (ningún alias = no se envía nada)"; PENDIENTES=$((PENDIENTES + 1))
+    nota "no existe"; hacer "crear ${SECRETO} con el valor {} (ninguna clave = no se envía nada)"; PENDIENTES=$((PENDIENTES + 1))
     if (( APLICAR )); then
       printf '{}' | gc secrets create "$SECRETO" --replication-policy=automatic --data-file=- >/dev/null 2>"$ERR" \
         || { falla "no pude crear el secreto:"; sanear; exit 3; }
@@ -241,14 +242,14 @@ if [[ "$MODO" == preparar ]]; then
   exit 0
 fi
 
-# --- Agregar o quitar la entrada de un comercio ------------------------------------
+# --- Agregar o quitar la clave de un comercio ------------------------------------
 secreto_existe || { falla "${SECRETO} no existe: corra primero sin opciones"; exit 3; }
 leer_mapa() { gc secrets versions access latest --secret "$SECRETO" 2>"$ERR"; }
 
 # El mapa entra por la entrada estándar; la clave nueva, por el descriptor 3. Nunca por argumentos.
 PY_MAPA='
 import json, os, re, sys
-modo, alias = sys.argv[1:3]
+modo, kid = sys.argv[1:3]
 try:
     mapa = json.loads(sys.stdin.read())
 except Exception:
@@ -256,38 +257,38 @@ except Exception:
 if not isinstance(mapa, dict):
     sys.exit(5)
 if modo == "ver":
-    print(("presente" if alias in mapa else "ausente") + " " + str(len(mapa))); sys.exit(0)
+    print(("presente" if kid in mapa else "ausente") + " " + str(len(mapa))); sys.exit(0)
 if modo == "agregar":
     clave = os.fdopen(3).read().strip()
     if not re.fullmatch(r"[\x21-\x7e]{16,256}", clave):
         sys.exit(7)
-    if alias in mapa:
+    if kid in mapa:
         sys.exit(4)
     if clave in mapa.values():
         sys.exit(8)
-    mapa[alias] = clave
+    mapa[kid] = clave
 else:
-    if alias not in mapa:
+    if kid not in mapa:
         sys.exit(6)
-    del mapa[alias]
+    del mapa[kid]
 sys.stdout.write(json.dumps(mapa, separators=(",", ":")))
 '
 
-if ! VISTO="$(leer_mapa | python3 -I -c "$PY_MAPA" ver "$ALIAS")"; then
+if ! VISTO="$(leer_mapa | python3 -I -c "$PY_MAPA" ver "$KEY_ID")"; then
   falla "no pude leer o entender la versión vigente de ${SECRETO} (tiene que ser un objeto JSON)"; sanear; exit 3
 fi
 ESTA="${VISTO%% *}"; CUANTOS="${VISTO##* }"
-echo "El mapa vigente tiene ${CUANTOS} alias; el alias pedido está ${ESTA}."
+echo "El mapa vigente tiene ${CUANTOS} clave(s); la keyId pedida está ${ESTA}."
 
 if [[ "$MODO" == agregar && "$ESTA" == presente ]]; then
-  falla "el alias ya existe: no se cambia en silencio. Quítelo primero con --quitar-alias si es lo que quiere."; exit 3
+  falla "esa keyId ya está: no se cambia en silencio. Quítela primero con --quitar-clave si es lo que quiere."; exit 3
 fi
-if [[ "$MODO" == quitar && "$ESTA" == ausente ]]; then ok "el alias no está en el mapa: nada que quitar"; exit 0; fi
+if [[ "$MODO" == quitar && "$ESTA" == ausente ]]; then ok "la keyId no está en el mapa: nada que quitar"; exit 0; fi
 
 if [[ "$MODO" == agregar ]]; then
-  hacer "pedir la clave de webhook del comercio y escribir una versión nueva de ${SECRETO} con ese alias"
+  hacer "pedir la clave de webhook del comercio y escribir una versión nueva de ${SECRETO} con esa keyId"
 else
-  hacer "escribir una versión nueva de ${SECRETO} sin ese alias"
+  hacer "escribir una versión nueva de ${SECRETO} sin esa keyId"
 fi
 PENDIENTES=$((PENDIENTES + 1))
 if (( ! APLICAR )); then mensaje_final; exit 0; fi
@@ -300,12 +301,12 @@ if [[ "$MODO" == agregar ]]; then
     IFS= read -r CLAVE || true
   fi
 fi
-if NUEVO="$(leer_mapa | python3 -I -c "$PY_MAPA" "$MODO" "$ALIAS" 3< <(printf '%s' "$CLAVE"))"; then rc=0; else rc=$?; fi
+if NUEVO="$(leer_mapa | python3 -I -c "$PY_MAPA" "$MODO" "$KEY_ID" 3< <(printf '%s' "$CLAVE"))"; then rc=0; else rc=$?; fi
 CLAVE=""
 case "$rc" in
   0) ;;
   7) falla "la clave no tiene la forma esperada (16 a 256 caracteres visibles, sin espacios): no se escribió nada"; exit 2 ;;
-  8) falla "esa clave ya está en otro alias (cada comercio tiene la suya): no se escribió nada"; exit 2 ;;
+  8) falla "esa clave ya está en otra keyId (cada comercio tiene la suya): no se escribió nada"; exit 2 ;;
   *) falla "no se pudo preparar el mapa nuevo: no se escribió nada"; exit 3 ;;
 esac
 if ! printf '%s' "$NUEVO" | gc secrets versions add "$SECRETO" --data-file=- >/dev/null 2>"$ERR"; then
@@ -313,6 +314,6 @@ if ! printf '%s' "$NUEVO" | gc secrets versions add "$SECRETO" --data-file=- >/d
 fi
 NUEVO=""
 ESPERADO=presente; [[ "$MODO" == agregar ]] || ESPERADO=ausente
-leer_mapa | python3 -I -c "$PY_MAPA" ver "$ALIAS" | grep -q "^${ESPERADO} " || { falla "al releer, el mapa no quedó como se pidió"; exit 3; }
+leer_mapa | python3 -I -c "$PY_MAPA" ver "$KEY_ID" | grep -q "^${ESPERADO} " || { falla "al releer, el mapa no quedó como se pidió"; exit 3; }
 ok "versión nueva de ${SECRETO}; relectura confirmada"
 nota "hay que REDESPLEGAR las Functions que declaran el secreto: hasta entonces ven la versión anterior"
