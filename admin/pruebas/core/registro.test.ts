@@ -806,6 +806,19 @@ describe('7. Functions: el registro contra index.ts', () => {
         verificadas.add(nombre);
       }
     }
+    // Una Function de un módulo que arma `ganchos.ts` con la FÁBRICA del módulo (para colgarle lo de otro sin que
+    // los módulos se importen): el dueño es el del archivo del que viene la fábrica.
+    const ganchos = sinComentarios(leer('admin/functions/src/ganchos.ts'));
+    for (const m of ganchos.matchAll(/export const (\w+) = (crear\w+)\(/g)) {
+      const [, nombre, fabrica] = m as unknown as [string, string, string];
+      const origen = new RegExp(`import\\s*\\{[^}]*\\b${fabrica}\\b[^}]*\\}\\s*from\\s*'\\./(modulos/[\\w/-]+)\\.js'`).exec(ganchos);
+      if (!origen) continue;
+      const destino = zonaDeCodigo(`admin/functions/src/${origen[1]}.ts`);
+      const dueno = MANIFIESTOS.find((x) => (x.functions as readonly string[]).includes(nombre));
+      expect(destino?.zona, `${nombre}: la fábrica no es de un módulo`).toBe('modulo');
+      expect(dueno?.modulo, `${nombre}: lo declara ${dueno?.modulo}`).toBe(destino?.zona === 'modulo' ? destino.modulo : undefined);
+      verificadas.add(nombre);
+    }
     // Control de que no pasa en vacío: TODA Function de un manifiesto se verificó
     // contra el archivo del que index.ts la reexporta, esté donde esté.
     expect([...verificadas].sort()).toEqual(MANIFIESTOS.flatMap((x) => [...x.functions]).sort());

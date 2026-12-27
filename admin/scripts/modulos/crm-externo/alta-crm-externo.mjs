@@ -1,7 +1,7 @@
 /**
  * ALTA DEL CRM EXTERNO — punto de entrada. Seco por omisión; ver `alta-crm-externo-logica.mjs`.
  * Enciende el módulo con `aplicar-modulos-tenant.mjs --acepto-diferencias crm-externo`, y SOLO después de
- * desplegar el PR 1b (el disparador): antes, la bandeja acumularía eventos sin emisor.
+ * desplegar `emitirEventoCrm`, cargar la clave (`scripts/nube-crm-claves.sh`) y redesplegar.
  */
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

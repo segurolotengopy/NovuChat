@@ -41,6 +41,8 @@
 #                 desplegadorSecretos con REINICIO_ (Function `reiniciarTelefono`), crea
 #                 REINICIO_N8N_API_KEY con valor aleatorio (en staging la Function falla
 #                 cerrado: n8n responde 401) y su secretAccessor. Idempotente
+#     crm-salida  SOLO sobre un staging que ya existe: amplía la condición con CRM_SALIDA_,
+#                 crea CRM_SALIDA_CLAVES con `{}` y su secretAccessor. ANTES de fusionar
 #     sitio       el SEGUNDO sitio de Hosting de staging (T-37: la página pública del
 #                 catálogo, otro origen que la consola). Va ANTES de `github`
 #     storage     el rol del agente de Storage (DESPUÉS de crear el bucket a mano)
@@ -64,7 +66,7 @@ cd "$(dirname "$0")/.." || exit 1
 
 FASE="${1:-}"; shift || true
 if [[ "$FASE" == "-h" || "$FASE" == "--help" || -z "$FASE" ]]; then
-  sed -n '2,56p' "$0" | sed 's/^# \{0,1\}//'; exit 0
+  sed -n '2,58p' "$0" | sed 's/^# \{0,1\}//'; exit 0
 fi
 P=""; APLICAR=0; SIN_STORAGE=0; SITIO_CAT=""
 while [[ $# -gt 0 ]]; do
@@ -75,13 +77,13 @@ while [[ $# -gt 0 ]]; do
     --sin-storage) SIN_STORAGE=1; shift ;;
     --sitio-catalogo)   SITIO_CAT="${2:?--sitio-catalogo necesita el id}"; shift 2 ;;
     --sitio-catalogo=*) SITIO_CAT="${1#*=}"; shift ;;
-    -h|--help)     sed -n '2,56p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)     sed -n '2,58p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Opción desconocida: $1" >&2; exit 2 ;;
   esac
 done
 case "$FASE" in
-  apis|firestore|app|wif|cuentas|secretos|salida-persona|alertas|novutienda|reinicio|sitio|storage|invocadores|github|verificar) ;;
-  *) echo "Uso: $0 <apis|firestore|app|wif|cuentas|secretos|salida-persona|alertas|novutienda|reinicio|sitio|storage|invocadores|github|verificar> --proyecto <id> [--aplicar] [--sitio-catalogo <id>]" >&2; exit 2 ;;
+  apis|firestore|app|wif|cuentas|secretos|salida-persona|alertas|novutienda|reinicio|crm-salida|sitio|storage|invocadores|github|verificar) ;;
+  *) echo "Uso: $0 <apis|firestore|app|wif|cuentas|secretos|salida-persona|alertas|novutienda|reinicio|crm-salida|sitio|storage|invocadores|github|verificar> --proyecto <id> [--aplicar] [--sitio-catalogo <id>]" >&2; exit 2 ;;
 esac
 [[ "$P" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || { echo "✗ --proyecto: ID de proyecto de Google Cloud inválido" >&2; exit 2; }
 # T-37: la página pública del catálogo vive en un segundo sitio de Hosting. Su id
@@ -245,6 +247,9 @@ SECRETO_NOVUTIENDA_CATALOGO="NOVUTIENDA_CATALOGO"
 # Reinicio de un teléfono de prueba (Function reiniciarTelefono): prefijo EXACTO REINICIO_.
 PREFIJO_REINICIO="REINICIO_"
 SECRETOS_REINICIO=(REINICIO_N8N_API_KEY)
+# CRM externo: UN secreto con las claves de webhook por alias, prefijo EXACTO CRM_SALIDA_. Nace con `{}`: no se envía nada.
+PREFIJO_CRM="CRM_SALIDA_"
+SECRETO_CRM="CRM_SALIDA_CLAVES"
 
 # Solo lectura. 0 = sa-deploy-staging ya tiene el binding de desplegadorSecretos con la
 # condición «secretos-de-las-functions» · 1 = NO está (la política se leyó bien) ·
@@ -300,7 +305,7 @@ PY
 # timbres nace VACÍO: `{}` es un JSON válido, ningún alias = ningún timbre
 # (destinoDeTimbre devuelve null y no se toca nada). Los demás, 64 hex aleatorios.
 valor_inicial() {
-  if [[ "$1" == "$SECRETO_SALIDA_PERSONA" || "$1" == "$SECRETO_NOVUTIENDA_CATALOGO" ]]; then printf '{}'
+  if [[ "$1" == "$SECRETO_SALIDA_PERSONA" || "$1" == "$SECRETO_NOVUTIENDA_CATALOGO" || "$1" == "$SECRETO_CRM" ]]; then printf '{}'
   else openssl rand -hex 32 | tr -d '\n'; fi
 }
 
@@ -311,8 +316,9 @@ asegurar_secreto() { # <nombre>: lo crea si falta y da secretAccessor a sa-funct
     valor_inicial "$s" | gc secrets create "$s" --replication-policy=automatic --data-file=- >/dev/null
     if [[ "$s" == "$SECRETO_SALIDA_PERSONA" ]]; then hecho "$s creado (mapa vacío {}: ningún timbre)"
     elif [[ "$s" == "$SECRETO_NOVUTIENDA_CATALOGO" ]]; then hecho "$s creado (mapa vacío {}: ningún comercio, sin token)"
+    elif [[ "$s" == "$SECRETO_CRM" ]]; then hecho "$s creado (mapa vacío {}: ninguna clave)"
     else hecho "$s creado (valor aleatorio, no mostrado)"; fi
-  elif [[ "$s" == "$SECRETO_SALIDA_PERSONA" || "$s" == "$SECRETO_NOVUTIENDA_CATALOGO" ]]; then
+  elif [[ "$s" == "$SECRETO_SALIDA_PERSONA" || "$s" == "$SECRETO_NOVUTIENDA_CATALOGO" || "$s" == "$SECRETO_CRM" ]]; then
     nota "[seco] printf '{}' | gcloud secrets create $s --data-file=-"
   else
     nota "[seco] openssl rand -hex 32 | gcloud secrets create $s --data-file=-"
@@ -373,7 +379,7 @@ fase_cuentas() {
   if (( rc_b == 0 )); then
     nota "el binding con condición «secretos-de-las-functions» ya existe: no se toca (para ampliarlo, fases salida-persona y alertas)"
   else
-    local cond="expression=resource.name.startsWith(\"projects/${num}/secrets/INGESTA_\") || resource.name.startsWith(\"projects/${num}/secrets/GEMINI_API_KEY\") || resource.name.startsWith(\"projects/${num}/secrets/COBRADOR_\") || resource.name.startsWith(\"projects/${num}/secrets/SALIDA_PERSONA_\") || resource.name.startsWith(\"projects/${num}/secrets/ALERTAS_\") || resource.name.startsWith(\"projects/${num}/secrets/NOVUTIENDA_\") || resource.name.startsWith(\"projects/${num}/secrets/REINICIO_\"),title=secretos-de-las-functions"
+    local cond="expression=resource.name.startsWith(\"projects/${num}/secrets/INGESTA_\") || resource.name.startsWith(\"projects/${num}/secrets/GEMINI_API_KEY\") || resource.name.startsWith(\"projects/${num}/secrets/COBRADOR_\") || resource.name.startsWith(\"projects/${num}/secrets/SALIDA_PERSONA_\") || resource.name.startsWith(\"projects/${num}/secrets/ALERTAS_\") || resource.name.startsWith(\"projects/${num}/secrets/NOVUTIENDA_\") || resource.name.startsWith(\"projects/${num}/secrets/REINICIO_\") || resource.name.startsWith(\"projects/${num}/secrets/CRM_SALIDA_\"),title=secretos-de-las-functions"
     correr "sa-deploy-staging: desplegadorSecretos con condición" -- gc_mudo projects add-iam-policy-binding "$P" \
       --member="serviceAccount:$SA_DEPLOY" --role="projects/${P}/roles/desplegadorSecretos" --condition="$cond"
   fi
@@ -564,6 +570,42 @@ fase_reinicio() {
   esac
   if (( ! APLICAR )) || [[ "$rc" == 0 ]]; then rm -rf "$DIR_TRABAJO"; trap - EXIT; fi
   for s in "${SECRETOS_REINICIO[@]}"; do asegurar_secreto "$s"; done
+  nota "después de esta fase, el despliegue a staging ya encuentra los secretos y puede leer sus metadatos"
+}
+
+fase_crm_salida() {
+  titulo "CRM externo: CRM_SALIDA_CLAVES en $P, sobre un staging ya creado"
+  # Sin el prefijo CRM_SALIDA_ en la condición de desplegadorSecretos y sin el secreto, el despliegue de
+  # `emitirEventoCrm` y `reconciliarEditoresCrm` falla con 403. Se corre ANTES de fusionar. Idempotente; seco por
+  # omisión. Nace `{}` (ninguna clave: no se envía nada). En producción lo hace scripts/nube-crm-claves.sh.
+  local num tmp rc base s
+  num="$(numero_proyecto)"
+  base="${TMPDIR:-/tmp}"
+  if [[ -n "${XDG_RUNTIME_DIR:-}" && -d "$XDG_RUNTIME_DIR" && -O "$XDG_RUNTIME_DIR" && "$(stat -c '%a' "$XDG_RUNTIME_DIR" 2>/dev/null)" == "700" ]]; then base="$XDG_RUNTIME_DIR"; fi
+  DIR_TRABAJO="$(mktemp -d "$base/preparar-staging.XXXXXX")"; chmod 700 "$DIR_TRABAJO"
+  # shellcheck disable=SC2064
+  trap "rm -rf '$DIR_TRABAJO'" EXIT
+  tmp="$DIR_TRABAJO/politica.json"
+  gc projects get-iam-policy "$P" --format=json > "$tmp"
+  if ampliar_condicion_secretos "$tmp" "$num" "$PREFIJO_CRM"; then rc=0; else rc=$?; fi
+  case "$rc" in
+    0) ;;
+    10)
+      if (( APLICAR )); then
+        gc projects get-iam-policy "$P" --format=json > "$DIR_TRABAJO/respaldo-politica.json"
+        chmod 600 "$DIR_TRABAJO/respaldo-politica.json"
+      fi
+      correr "ampliar la condición de desplegadorSecretos con $PREFIJO_CRM" -- gc_mudo projects set-iam-policy "$P" "$tmp"
+      if (( APLICAR )); then
+        rm -f "$tmp"
+        trap - EXIT
+        nota "respaldo de la política anterior (identidades y roles, sin secretos; modo 600): $DIR_TRABAJO/respaldo-politica.json"
+        nota "bórrelo (rm -rf de ese directorio) cuando 'verificar' salga en ✓"
+      fi ;;
+    *) falla "no se pudo preparar el cambio de la condición (código $rc): no se escribió nada"; exit 1 ;;
+  esac
+  if (( ! APLICAR )) || [[ "$rc" == 0 ]]; then rm -rf "$DIR_TRABAJO"; trap - EXIT; fi
+  asegurar_secreto "$SECRETO_CRM"
   nota "después de esta fase, el despliegue a staging ya encuentra los secretos y puede leer sus metadatos"
 }
 

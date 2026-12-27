@@ -1,6 +1,8 @@
 /** CRM externo: el script de alta. Argumentos y lista blanca (puro) y las tres modalidades contra el emulador. */
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { entornoDelEmulador } from '../../core/entorno-del-hijo.ts';
@@ -178,5 +180,59 @@ describe('contra el emulador', () => {
     expect(seco.status).toBe(1);
     expect(seco.stdout + seco.stderr).not.toContain('crm.ejemplo.com');
     expect(seco.stdout).toContain('emulador');
+  });
+});
+
+describe('planilla, excluidos y comercio fuera de la réplica', () => {
+  const DIR = mkdtempSync(join(tmpdir(), 'alta-crm-'));
+  const MAPA = join(aqui, '..', '..', '..', 'scripts', 'datos', 'shady-curi', 'shady-curi.json');
+  const EXCLUIDOS = join(DIR, 'excluidos.txt');
+  writeFileSync(EXCLUIDOS, '+59100000031\n59100000032\n');
+  const salida: string[] = [];
+  const correr = async (args: string[]) => {
+    const r = analizarArgumentos(['--proyecto', DEMO, ...args], ENV_EMU);
+    if (!r.ok) return 2;
+    return ejecutar(r.cfg, { db, FieldValue, log: (t: string) => salida.push(t) });
+  };
+  const doc = async (n: string) => (await db.doc(`tenants/${T}/crmExterno/${n}`).get()).data();
+  beforeEach(async () => {
+    await db.doc(`tenants/${T}`).set({ estado: 'activo' });
+    for (const n of ['destino', 'planilla']) await db.doc(`tenants/${T}/crmExterno/${n}`).delete();
+    await db.doc(`crmClaves/${KEY}`).delete();
+  });
+
+  it('seco no escribe; aplicar guarda el mapa sin el diagnóstico; repetir no cambia', async () => {
+    expect(await correr(['--tenant', T, '--planilla', MAPA])).toBe(1);
+    expect(await doc('planilla')).toBeUndefined();
+    expect(await correr(['--tenant', T, '--planilla', MAPA, '--aplicar'])).toBe(0);
+    const p = (await doc('planilla'))!;
+    expect(p['hoja']).toBe('Leads_CRM');
+    expect(Object.keys(p['columnas'])).not.toContain('diagnostico');
+    expect(Object.values(p['columnas'] as Record<string, { letra: string }>).map((c) => c.letra)).not.toContain('V');
+    expect(await correr(['--tenant', T, '--planilla', MAPA])).toBe(0);
+  });
+  it('los excluidos se guardan y un alta repetida sin el archivo los conserva; no se imprimen', async () => {
+    const alta = ['--tenant', T, '--key-id', KEY, '--alias', 'crm01', '--aplicar'];
+    expect(await correr([...alta, '--excluidos', EXCLUIDOS])).toBe(0);
+    expect((await doc('destino'))!['telefonosExcluidos']).toEqual(['59100000031', '59100000032']);
+    expect(await correr(['--tenant', T, '--key-id', KEY, '--alias', 'crm02', '--aplicar'])).toBe(0);
+    expect((await doc('destino'))!['telefonosExcluidos']).toEqual(['59100000031', '59100000032']);
+    expect(salida.join('\n')).not.toContain('59100000031');
+  });
+  it('revertir borra destino, clave y planilla', async () => {
+    await correr(['--tenant', T, '--planilla', MAPA, '--aplicar']);
+    await correr(['--tenant', T, '--key-id', KEY, '--alias', 'crm01', '--aplicar']);
+    expect(await correr(['--revertir', '--tenant', T, '--aplicar'])).toBe(0);
+    expect(await doc('destino')).toBeUndefined();
+    expect(await doc('planilla')).toBeUndefined();
+  });
+  it('NIEGA: CEAMI, un archivo ilegible y un mapa inválido', async () => {
+    for (const t of ['ceami', 'ceami-demo']) {
+      expect(analizarArgumentos(['--proyecto', DEMO, '--tenant', t, '--planilla', MAPA], ENV_EMU).ok).toBe(false);
+      expect(analizarArgumentos(['--proyecto', DEMO, '--tenant', t, '--key-id', KEY, '--alias', 'crm01'], ENV_EMU).ok).toBe(false);
+    }
+    expect(await correr(['--tenant', T, '--planilla', join(DIR, 'no-esta.json')])).toBe(2);
+    expect(await correr(['--tenant', T, '--planilla', EXCLUIDOS])).toBe(2);
+    rmSync(DIR, { recursive: true, force: true });
   });
 });

@@ -22,7 +22,9 @@ export { ingesta, configuracionFlujo } from './ingesta.js';
 export { registrarCierre, aprobarTerminoProducto, quitarUsuario, bajaTenant, suspenderTenant } from './ganchos.js';
 // EDICIÓN DEL miniCRM POR GMAIL (03/11/2026): tres callables nuevos; ver `modulos/crm/editoresCrm.ts`. `quitarUsuario` sale de
 // `ganchos.ts` porque revoca además la edición de la hoja.
-export { registrarEditorCrm, quitarEditorCrm, consultarMiEdicionCrm, revocarEditoresAlApagarCrm, reconciliarEditoresCrm } from './modulos/crm/editoresCrm.js';
+export { registrarEditorCrm, quitarEditorCrm, consultarMiEdicionCrm, revocarEditoresAlApagarCrm } from './modulos/crm/editoresCrm.js';
+export { reconciliarEditoresCrm } from './ganchos.js';
+export { emitirEventoCrm } from './modulos/crm-externo/disparador.js';
 export { registrarQrDeCobro, imagenDeCobro } from './modulos/cobros/cobro.js';
 // COMPROBANTE DE PAGO DE VENTA, REGLA 2 (C1b, `cobros.md` §4duodecies.6): el
 // cotejo por plazo e intentos, la imagen guardada en Storage y la purga diaria.

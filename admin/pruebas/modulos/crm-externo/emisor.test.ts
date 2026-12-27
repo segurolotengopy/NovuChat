@@ -1,4 +1,5 @@
 /** CRM externo: `procesarEventoCrm` contra el emulador, con `fetch` y DNS falsos. Números y valores de prueba: ninguno real. */
+import { IP_PUBLICA } from './direccion-de-ejemplo.ts';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHmac } from 'node:crypto';
 
@@ -38,7 +39,7 @@ function falso(status: number, cuerpo = '{}', llamadas: Llamada[] = []) {
   });
   return { f: f as unknown as typeof fetch, llamadas };
 }
-const dns = async () => ['203.0.113.10'];
+const dns = async () => [IP_PUBLICA];
 const deps = (f: typeof fetch, extra: Record<string, unknown> = {}) => ({
   db, tenantId: T, eventId: EV, ahoraMs: AHORA + 1000, fetch: f, resolverDns: dns, secretoDe: (a: string) => (a === 'crm01' ? SECRETO : null), ...extra,
 });
@@ -129,7 +130,7 @@ describe('NIEGA', () => {
   it('un DNS privado no llama a fetch', async () => {
     await sembrar();
     const { f, llamadas } = falso(202);
-    await procesarEventoCrm(deps(f, { resolverDns: async () => ['203.0.113.10', '10.0.0.5'] }));
+    await procesarEventoCrm(deps(f, { resolverDns: async () => [IP_PUBLICA, '10.0.0.5'] }));
     expect(llamadas).toHaveLength(0);
     const e = await estado();
     expect(e['estado']).toBe('rechazado');
