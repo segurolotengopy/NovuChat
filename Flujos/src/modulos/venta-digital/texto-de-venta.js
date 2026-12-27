@@ -264,9 +264,9 @@ const VD_MONEDA = /(?<![a-z])(?:usdt?|eur|ars|clp|mxn|brl|pen|cop|pyg|gbp|dls|do
 const VD_NUMERO = /\d|(?<![a-z])(?:dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieci[a-z]+|veint[a-z]+|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|[a-z]+cient[oa]s|quinient[oa]s|mil|millon(?:es)?)(?![a-z])|(?<!(?<![a-z])ni )(?<![a-z])un (?:dolar|euro)(?![a-z])/;
 const VD_EN_PALABRAS = /(?<![a-z])(?:diez|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|cientos|[a-z]+cientos|quinientos|mil) (?:pesos|reales|soles|guaranies)(?![a-z])/;
 const VD_EN_BOLIVIANOS = /(?<![a-z])(?:bs\.?|bob) ?\d[\d.,]{0,15}|\d[\d.,]{0,15} ?(?:bs|bob|bolivianos?)(?![a-z])\.?/g;
-// La moneda en una oración y la cifra SIN moneda en otra («Precios en dólares:» y debajo «- Pieza: 130»): quitar solo la primera dejaría el 130 leyéndose como bolivianos. Entonces no sale nada del modelo.
+// La moneda en una oración y la cifra SIN moneda en otra («Precios en dólares:» y debajo «- Pieza: 130»): quitar solo la primera dejaría el 130 leyéndose como bolivianos.
+// Con otra moneda nombrada sin negarla, si queda CUALQUIER número que no sea en bolivianos (salvo el de una lista, «1.») no sale nada del modelo.
 const VD_MONEDA_NEGADA = new RegExp('(?<![a-z])(?:no|ni|nunca|tampoco)(?: [a-z]+){0,3} (?:' + VD_MONEDA.source + ')', 'g');
-const VD_PRECIO_SIN_MONEDA = /(?<![a-z])(?:cuestan?|valen?|salen?|son|es|seri?an?|quedan?|precios?|desde) ?:? ?(?:de |a |en |unos |solo )?\d|[:=–—-] ?\d[\d.,]{0,15} ?$/;
 function vdPlegado(o) {
   return o.normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f\p{Cf}\p{Extended_Pictographic}\p{Regional_Indicator}\u{1F3FB}-\u{1F3FF}\uFE0F\u20E3]/gu, '').toLowerCase().replace(/[*_~`\s]+/g, ' ')
     .replace(/(?<![a-z])tallas? \d[\d.,]{0,5} eur(?![a-z])/g, ' ');
@@ -283,7 +283,7 @@ function vdSinImportesAjenos(texto) {
     const t = vdPlegado(o);
     return !(VD_EN_PALABRAS.test(t) || (VD_MONEDA.test(t) && VD_NUMERO.test(t.replace(VD_EN_BOLIVIANOS, ' '))));
   });
-  if (partes.some((o) => VD_MONEDA.test(vdPlegado(o).replace(VD_MONEDA_NEGADA, ' '))) && quedan.some((o) => o.split('\n').some((l) => VD_PRECIO_SIN_MONEDA.test(vdPlegado(l).replace(VD_EN_BOLIVIANOS, ' ').trim())))) return '';
+  if (partes.some((o) => VD_MONEDA.test(vdPlegado(o).replace(VD_MONEDA_NEGADA, ' '))) && quedan.some((o) => VD_NUMERO.test(vdPlegado(o.replace(/^\s*\d{1,2}[.)]\s/gm, '')).replace(VD_EN_BOLIVIANOS, ' ')))) return '';
   if (quedan.length === partes.length) return texto;
   const resto = quedan.join('').replace(/\n{3,}/g, '\n\n').trim();
   return resto.length < 20 ? '' : resto;   // un «Con gusto.» suelto no responde nada: sale el texto fijo

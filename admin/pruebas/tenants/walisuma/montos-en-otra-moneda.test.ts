@@ -38,6 +38,10 @@ describe('importe en otra moneda en el texto del modelo', () => {
     'Le paso los precios en dólares.\n- Estola simple: 130\n- Chal telar premium: 200',
     'En dólares. La estola simple cuesta 130.',
     'La estola simple cuesta 130. El precio está en dólares.',
+    'Precios en dólares:\n- Estola simple a 130\n- Chal a 200',
+    'Precios en dólares:\n- Estola simple: 130 cada una\n- Chal: 200 cada una',
+    'Precios en dólares:\n- Estola simple (130)\n- Chal (200)',
+    'En dólares, claro. La estola simple está a 130.',
     'Precios en USD:\n1. Estola simple: 130\n2. Chal telar premium: 200',
   ])('NIEGA la moneda en una oración y la cifra en otra: «%s» no deja un número suelto', (texto) => {
     expect(sale(`Con gusto le muestro la marca de prueba. ${texto}`)).not.toMatch(/130|200|marca de prueba/);
