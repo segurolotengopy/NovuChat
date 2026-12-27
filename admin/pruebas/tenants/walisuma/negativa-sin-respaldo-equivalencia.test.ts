@@ -31,8 +31,8 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 24/12/2026: re-fijadas SOLO por la ficha del anuncio (el bloque va después del mensaje del cliente, con `faConBloque`, y el saneo quita las palabras de promoción): en cada JSON cambia únicamente «Decidir turno»; las conexiones son las mismas.
   // 25/12/2026: re-fijadas SOLO por el QR vencido con envío por enlace (defecto H2 de la revisión de seguridad del PR 1427): cambian el cobro común, el cobro del panel, el motor, el pedido y «Decidir turno»; 0 mensajes en el camino normal.
   // 26/12/2026: re-fijadas SOLO por conectar la vía de datos en vivo, apagada: la pieza `datos-en-vivo.js` en «Config del negocio» y la superposición de `datosVivos` en `cnPrimero`; y, tras la revisión, por el comercio propio (`tenantId`), las formas de los datos vivos y el guion en blanco; además, todos los «{NEGOCIO}» del guion se llenan (antes, solo el primero); sin cambio de nodos ni de mensajes por conversación.
-  'walisuma.json': 'a396e7a4-94db62f6-9aee7825-51994a89-d43f192f-98ce6718-ddeeac69-377e407e'.replace(/-/g, ''),
-  'walisuma.prueba.json': '030f716d-bd0a8b4b-672b3e2f-b7a6b1fc-d68ae7e3-bf7a77ba-4d21573f-57e6941a'.replace(/-/g, ''),
+  'walisuma.json': '8e8be417-350cdb24-17af27d9-7df020c1-38b3e37e-c3940f5e-d8d4850a-a0acf40d'.replace(/-/g, ''),
+  'walisuma.prueba.json': '8444cf60-9a811a85-5d1c8a02-9535bdd6-42dd2593-b27146c7-9cf18522-fa53d64d'.replace(/-/g, ''),
 };
 
 describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

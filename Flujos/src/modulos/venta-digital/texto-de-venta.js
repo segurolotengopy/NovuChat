@@ -266,7 +266,7 @@ const VD_EN_PALABRAS = /(?<![a-z])(?:diez|veinte|treinta|cuarenta|cincuenta|sese
 const VD_EN_BOLIVIANOS = /(?<![a-z])(?:bs\.?|bob) ?\d[\d.,]{0,15}|\d[\d.,]{0,15} ?(?:bs|bob|bolivianos?)(?![a-z])\.?/g;
 // La moneda en una oración y la cifra SIN moneda en otra («Precios en dólares:» y debajo «- Pieza: 130»): quitar solo la primera dejaría el 130 leyéndose como bolivianos.
 // Con otra moneda nombrada sin negarla, si queda CUALQUIER número que no sea en bolivianos (salvo el de una lista, «1.») no sale nada del modelo.
-const VD_MONEDA_NEGADA = new RegExp('(?<![a-z])(?:no|ni|nunca|tampoco)(?: [a-z]+){0,3} (?:' + VD_MONEDA.source + ')', 'g');
+const VD_MONEDA_NEGADA = new RegExp('(?<![a-z])(?:no|ni|nunca)(?: [a-z]+){0,3} (?:' + VD_MONEDA.source + ')', 'g');
 function vdPlegado(o) {
   return o.normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f\p{Cf}\p{Extended_Pictographic}\p{Regional_Indicator}\u{1F3FB}-\u{1F3FF}\uFE0F\u20E3]/gu, '').toLowerCase().replace(/[*_~`\s]+/g, ' ')
     .replace(/(?<![a-z])tallas? \d[\d.,]{0,5} eur(?![a-z])/g, ' ');
