@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import type { J } from '../../lib/flujo';
 import { abrirConversacion, fechaDeN8n, flujoDelComercio } from './adaptador-agente-demo-b';
+import * as ventaDigital from './adaptador-venta-digital';
 import { GUION_HIJO, llamadorDeAnthropic, URL_API } from './anthropic-sincrono';
 import { comerciosConRecorridos, correr, cumpleLaVara, informe, leerComercio, necesariosPara, type Comercio } from './corredor';
 import { validarRecorridos, type Recorrido } from './formato';
@@ -191,6 +192,7 @@ describe('El adaptador `venta-digital`, negando', () => {
     turnos: [...argentino.turnos.map((t, i) => ({ ...t, debe: undefined, noDebe: undefined, ...(i === argentino.turnos.length - 1 ? { accion: 'aviso' as const } : {}) })), { cliente: { boton: 'pedido:alias' } }],
   }] } };
   const soloUno = (c: Comercio, id: string, cambio: Partial<Recorrido> = {}): Comercio => ({ ...c, archivo: { ...c.archivo, conocidos: [], recorridos: c.archivo.recorridos.filter((r) => r.id === id).map((r) => ({ ...r, ...cambio })) } });
+  const flujoVenta = (c: Comercio) => ventaDigital.flujoDelComercio(c.archivo.flujo, c.configBase);
   const qr = (c: Comercio): Recorrido => c.archivo.recorridos.find((r) => r.accionFinal === 'qr') as Recorrido;
 
   it('un cobro por un monto distinto del declarado es una prohibición dura, en el QR y en el alias', () => {
@@ -219,12 +221,27 @@ describe('El adaptador `venta-digital`, negando', () => {
     const cuerpos: J[] = [];
     let i = 0;
     const guion = r.turnos.filter((t) => t.simulado !== undefined).map((t) => JSON.parse(JSON.stringify(t.simulado).replace('{CI}', '4412345').replace('{CELULAR_BO}', '71234567')) as J);
+    let revisiones = 0;
     const res = correr(c, 'real', 1, { llamar: (b) => {
+      // Las consultas de la revisión de respaldo (su herramienta pide un veredicto) se aprueban y no gastan el guion.
+      if (JSON.stringify(b['tools']).includes('veredicto')) { revisiones++; return { texto: '', entrada: 1, salida: 1, crudo: { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'responder', input: { fragmento: 'ninguno', veredicto: 'respaldada' } }] } }; }
       cuerpos.push(b);
       const input = { lineas: [], entrega: {}, facturacion: {}, quiereHablar: false, ...guion[i++] };
       return { texto: '', entrada: 1, salida: 1, crudo: { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: (b['tool_choice'] as J)['name'], input }] } };
     } });
     expect(res.primeraLinea).toBe('1 de 1 recorridos, 1 de 1 casos');
     expect(cuerpos[0]?.['model']).toBe('claude-haiku-5-5');
+    expect(revisiones > 0).toBe(JSON.stringify(flujoVenta(c)).includes('Revisar respuesta (Anthropic)'));
+  });
+  it('NEGADO: con la revisión que rechaza o caída, el texto del modelo del guion no llega al cliente', () => {
+    const c = soloUno(conAr, qr(conAr).id);
+    const f = flujoVenta(c);
+    if (!JSON.stringify(f).includes('Revisar respuesta (Anthropic)')) throw new Error('este comercio ya no lleva el control de respaldo');
+    const INVENTO = 'Somos la tienda más antigua de la frontera.';
+    const salida = (revision: 'aprueba' | 'rechaza' | 'caida'): string =>
+      ventaDigital.abrirConversacion(c.archivo, f, { tipo: 'fijo' }, qr(c), revision).turno({ texto: '¿qué me cuentas de la tienda?' }, { texto: INVENTO, lineas: [] } as J).mensajes.join('\n');
+    expect(salida('aprueba')).toContain(INVENTO);
+    expect(salida('rechaza')).not.toContain(INVENTO);
+    expect(salida('caida')).not.toContain(INVENTO);
   });
 });

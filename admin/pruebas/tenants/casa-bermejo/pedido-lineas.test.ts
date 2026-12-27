@@ -40,7 +40,7 @@ describe('Bolivia: `qr_enviado` lleva la línea completa', () => {
   });
   it('ids repetidos con distinto detalle se fusionan: UNA línea por id, con la cantidad sumada', () => {
     const m = crear({ entregaPrevia: ENTREGA, modeloDice: pide([{ id: BIL, cantidad: 1, detalle: 'azul' }, { id: BUF, cantidad: 1 }, { id: BIL, cantidad: 2, detalle: 'negra' }], {}) });
-    const l = evento(confirmar(m, ANA, 'quiero dos billeteras y una bufanda'), 'qr_enviado')?.['lineas'] as Rep[];
+    const l = evento(confirmar(m, ANA, 'quiero dos billeteras, azul y negra, y una bufanda'), 'qr_enviado')?.['lineas'] as Rep[];
     expect(l.map((x) => x['id'])).toEqual([BIL, BUF]);
     expect(l[0]).toMatchObject({ cantidad: 3, subtotalCentavos: 135000 });
     expect(l[0]?.['detalle']).toBe('1 azul · 2 negra');
