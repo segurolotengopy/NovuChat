@@ -103,7 +103,7 @@ describe('reglas de la fila', () => {
   });
 
   it('omite las filas con marca de riesgo, las excluidas y las que no tienen ID o teléfono', () => {
-    const riesgo = { omitida: 'riesgo', ref: expect.stringMatching(/^[0-9a-f]{64}$/) };
+    const riesgo = { omitida: 'riesgo', ref: expect.stringMatching(/^[0-9a-f]{64}$/), telefono: TEL, noContactar: false };
     expect(lista(chat, { ...BASE, campana_resultado: 'No enviado: marcado en riesgo' })).toEqual(riesgo);
     expect(lista(bellido, { ...BASE, estado: 'En riesgo' })).toEqual(riesgo);
     expect(lista(chat, { ...BASE, proximaAccion: 'Riesgo: llamar hoy' })).toEqual(riesgo);

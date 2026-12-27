@@ -7,7 +7,7 @@
  *   · `--tenant <id> --planilla <datos.json> [--hoja <nombre>]`   mapa de columnas de su miniCRM para la réplica
  *     (nunca guarda `equipo.diagnostico`; sin este documento no hay réplica)
  *   · `--url-base <url>`                           dirección del CRM en `plataforma/crmExterno`
- *   · `--revertir --tenant <id>`                   borra el destino, la clave, la planilla y las marcas de la réplica
+ *   · `--revertir --tenant <id>`                   borra el destino, la clave, la planilla y las marcas de la réplica (conserva `revBase`)
  *
  * El CEAMI no se da de alta. La CLAVE de webhook no pasa por aquí: va al secreto con `scripts/nube-crm-claves.sh`.
  *
@@ -191,18 +191,23 @@ export async function ejecutar(cfg, deps) {
     const claveEsDelTenant = Boolean(clave?.exists && clave.data()?.tenantId === cfg.tenant);
     const hayPlanilla = (await refPlanilla.get()).exists;
     const refReplica = db.doc(`tenants/${cfg.tenant}/crmExterno/replica`);
-    const hayReplica = (await refReplica.get()).exists;
+    // De la réplica solo sobrevive `revBase`: así un alta posterior no repite un `event_id` ya usado.
+    const replica = (await refReplica.get()).data();
+    const hayReplica = replica !== undefined && Object.keys(replica).some((k) => k !== 'revBase');
     if (!destino && !claveEsDelTenant && !hayPlanilla && !hayReplica) { log('  Nada que revertir: sin cambios.'); return 0; }
     log(`  Se borraría el destino${claveEsDelTenant ? ' y la clave de este comercio' : ''}${hayPlanilla ? ', y la planilla' : ''}${hayReplica ? ', y las marcas de la réplica' : ''}.`);
     if (!cfg.aplicar) return 1;
     await db.runTransaction(async (tx) => {
+      const previa = (await tx.get(refReplica)).data();
       if (claveRef && claveEsDelTenant) {
         const c = await tx.get(claveRef);
         if (c.exists && c.data()?.tenantId === cfg.tenant) tx.delete(claveRef);
       }
       tx.delete(refDestino);
       tx.delete(refPlanilla);
-      tx.delete(refReplica);
+      const revBase = revisionMasAlta(previa);
+      if (revBase > 0) tx.set(refReplica, { revBase });
+      else tx.delete(refReplica);
     });
     log('  ✓ Revertido.');
     return 0;
@@ -249,6 +254,13 @@ export async function ejecutar(cfg, deps) {
   if (ajena) { log('  ✗ esa clave ya pertenece a otro comercio: no se escribió nada.'); return 2; }
   log('  ✓ Clave y destino escritos.');
   return 0;
+}
+
+/** La mayor revisión usada: `revBase` o la de cualquier marca. */
+function revisionMasAlta(replica) {
+  let marcas = {};
+  try { marcas = JSON.parse(replica?.datos ?? '{}'); } catch { /* sin marcas legibles queda `revBase` */ }
+  return Math.max(Number(replica?.revBase) || 0, ...Object.values(marcas ?? {}).map((m) => Number(m?.r) || 0));
 }
 
 const sinMarca = ({ actualizadoEn: _, ...resto }) => resto;

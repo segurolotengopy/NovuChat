@@ -9,10 +9,10 @@
 #   ./scripts/nube-crm-claves.sh [--aplicar --confirmo produccion]
 #       ANTES de desplegar. 1) amplía la condición «secretos-de-las-functions» de la cuenta de despliegue con el
 #       prefijo EXACTO CRM_SALIDA_; 2) crea el secreto con `{}` si falta; 3) secretAccessor para sa-functions.
-#   ./scripts/nube-crm-claves.sh --agregar-clave <keyId> [--aplicar --confirmo produccion] < archivo-con-la-clave
+#   ./scripts/nube-crm-claves.sh --agregar-key-id <keyId> [--aplicar --confirmo produccion] < archivo-con-la-clave
 #       Agrega la entrada de un comercio, con la MISMA `keyId` que se le da al alta. La clave se PIDE: se lee de la entrada estándar si viene redirigida o por
 #       tubería, o se pregunta sin eco si es una terminal. Nunca es un argumento. Si la `keyId` ya está, se niega.
-#   ./scripts/nube-crm-claves.sh --quitar-clave <keyId> [--aplicar --confirmo produccion]
+#   ./scripts/nube-crm-claves.sh --quitar-key-id <keyId> [--aplicar --confirmo produccion]
 #
 # Las Functions fijan la VERSIÓN del secreto al desplegarse: tras agregar o quitar una clave hay que REDESPLEGAR.
 # Quitar una clave no destruye las versiones anteriores del secreto.
@@ -33,13 +33,13 @@ readonly SECRETO="CRM_SALIDA_CLAVES"
 readonly PREFIJO="CRM_SALIDA_"
 
 APLICAR=0; CONFIRMO=""; MODO="preparar"; KEY_ID=""
-fijar_modo() { [[ "$MODO" == preparar ]] || { echo "✗ Un solo modo a la vez (--agregar-clave o --quitar-clave)" >&2; exit 2; }; MODO="$1"; }
+fijar_modo() { [[ "$MODO" == preparar ]] || { echo "✗ Un solo modo a la vez (--agregar-key-id o --quitar-key-id)" >&2; exit 2; }; MODO="$1"; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --aplicar)       APLICAR=1; shift ;;
     --confirmo)      [[ $# -ge 2 ]] || { echo "✗ --confirmo necesita produccion" >&2; exit 2; }; CONFIRMO="$2"; shift 2 ;;
-    --agregar-clave) fijar_modo agregar; [[ $# -ge 2 ]] || { echo "✗ --agregar-clave necesita la keyId" >&2; exit 2; }; KEY_ID="$2"; shift 2 ;;
-    --quitar-clave)  fijar_modo quitar;  [[ $# -ge 2 ]] || { echo "✗ --quitar-clave necesita la keyId" >&2; exit 2; }; KEY_ID="$2"; shift 2 ;;
+    --agregar-key-id) fijar_modo agregar; [[ $# -ge 2 ]] || { echo "✗ --agregar-key-id necesita la keyId" >&2; exit 2; }; KEY_ID="$2"; shift 2 ;;
+    --quitar-key-id)  fijar_modo quitar;  [[ $# -ge 2 ]] || { echo "✗ --quitar-key-id necesita la keyId" >&2; exit 2; }; KEY_ID="$2"; shift 2 ;;
     -h|--help)       ayuda; exit 0 ;;
     *) echo "✗ Opción desconocida (ver --help). La clave NUNCA va como argumento." >&2; exit 2 ;;
   esac
@@ -264,6 +264,8 @@ if modo == "agregar":
         sys.exit(7)
     if kid in mapa:
         sys.exit(4)
+    if clave == kid:
+        sys.exit(9)
     if clave in mapa.values():
         sys.exit(8)
     mapa[kid] = clave
@@ -281,7 +283,7 @@ ESTA="${VISTO%% *}"; CUANTOS="${VISTO##* }"
 echo "El mapa vigente tiene ${CUANTOS} clave(s); la keyId pedida está ${ESTA}."
 
 if [[ "$MODO" == agregar && "$ESTA" == presente ]]; then
-  falla "esa keyId ya está: no se cambia en silencio. Quítela primero con --quitar-clave si es lo que quiere."; exit 3
+  falla "esa keyId ya está: no se cambia en silencio. Quítela primero con --quitar-key-id si es lo que quiere."; exit 3
 fi
 if [[ "$MODO" == quitar && "$ESTA" == ausente ]]; then ok "la keyId no está en el mapa: nada que quitar"; exit 0; fi
 
@@ -306,6 +308,7 @@ CLAVE=""
 case "$rc" in
   0) ;;
   7) falla "la clave no tiene la forma esperada (16 a 256 caracteres visibles, sin espacios): no se escribió nada"; exit 2 ;;
+  9) falla "la clave no puede ser igual a la keyId (la keyId no es secreta): no se escribió nada"; exit 2 ;;
   8) falla "esa clave ya está en otra keyId (cada comercio tiene la suya): no se escribió nada"; exit 2 ;;
   *) falla "no se pudo preparar el mapa nuevo: no se escribió nada"; exit 3 ;;
 esac

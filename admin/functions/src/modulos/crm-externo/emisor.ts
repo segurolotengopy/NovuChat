@@ -10,7 +10,8 @@
  *
  * CONSENTIMIENTO (`consent.updated`: baja o no contactar): insiste hasta 6 días; 401, 403 y la falta de secreto se
  * reintentan; y si termina sin entregarse se cuenta en `crmExterno/replica.consentimientosSinEntregar` y se registra.
- * El permiso (`optInMarketing: true`) queda `retenido`: enviarlo es una decisión pendiente de Andres.
+ * PERMISO (`optInMarketing: true`): caduca a las 24 h y, justo antes de enviarlo, se releen la baja y la conversación; con
+ * baja, «no contactar» o marca de crisis vigentes queda `superado` (no cuenta como perdido). `retenido` no se revive.
  * Una conversación con marca de crisis (`riesgoEn`) no emite nada salvo la baja, sin motivo.
  *
  * Registro: solo `tenantId`, `tipo`, el estado y el código. Nunca el teléfono,
@@ -36,9 +37,9 @@ export interface DepsEmisor {
 
 export const RESERVA_MS = 60_000;
 
-const ESTADOS_FINALES = ['enviado', 'duplicado', 'rechazado', 'caducado', 'sin_destino', 'clave_ajena', 'sin_secreto', 'excluido', 'retenido'];
+const ESTADOS_FINALES = ['enviado', 'duplicado', 'rechazado', 'caducado', 'sin_destino', 'clave_ajena', 'sin_secreto', 'excluido', 'retenido', 'superado'];
 /** Finales en los que no había nada que entregar: no cuentan como consentimiento perdido. */
-const SIN_PERDIDA = ['enviado', 'duplicado', 'excluido', 'retenido'];
+const SIN_PERDIDA = ['enviado', 'duplicado', 'excluido', 'superado'];
 
 /** Un fallo que se reintenta. El mensaje lleva solo un código fijo. */
 export class ErrorDeReintento extends Error {
@@ -82,11 +83,12 @@ export async function procesarEventoCrm(d: DepsEmisor): Promise<void> {
     await reintento(ref, tenantId, tipo, codigo);
     throw new ErrorDeReintento(codigo);
   };
-  if (doc['optInMarketing'] === true) return marcar('retenido');
+  const esBaja = doc['noContactar'] === true || doc['optInMarketing'] === false;
+  const esPermiso = !esBaja && doc['optInMarketing'] === true;
 
   const ocurridoEn = doc['ocurridoEn'];
   const ocurridoEnMs = ocurridoEn instanceof Timestamp ? ocurridoEn.toMillis() : NaN;
-  const vigencia = consentimiento ? CADUCIDAD_CONSENTIMIENTO_MS : CADUCIDAD_MS;
+  const vigencia = consentimiento && esBaja ? CADUCIDAD_CONSENTIMIENTO_MS : CADUCIDAD_MS;
   if (!Number.isFinite(ocurridoEnMs) || d.ahoraMs - ocurridoEnMs > vigencia) return marcar('caducado');
 
   const destino = await destinoDelComercio(d, tenantId);
@@ -97,8 +99,12 @@ export async function procesarEventoCrm(d: DepsEmisor): Promise<void> {
 
   const telefono = String(doc['telefono'] ?? '');
   if (destino.excluidos.has(telefono)) return marcar('excluido');
-  const esBaja = doc['noContactar'] === true || doc['optInMarketing'] === false;
-  if (!esBaja) {
+  if (esPermiso) {
+    // Se relee justo antes de enviar: pudo darse de baja entre el «sí» y este momento.
+    const [baja, conversacion] = await db.getAll(db.doc(`tenants/${tenantId}/bajas/wa_${telefono}`), db.doc(`tenants/${tenantId}/conversaciones/wa_${telefono}`));
+    const c = conversacion!.data();
+    if (baja!.exists || c?.['noContactar'] === true || Boolean(c?.['riesgoEn'])) return marcar('superado');
+  } else if (!esBaja) {
     const riesgo = (await db.doc(`tenants/${tenantId}/conversaciones/wa_${telefono}`).get()).data()?.['riesgoEn'];
     if (riesgo !== undefined && riesgo !== null && riesgo !== false) return marcar('excluido');
   }
@@ -130,6 +136,8 @@ async function reintento(ref: DocumentReference, tenantId: string, tipo: string,
   await ref.update({
     intentos: FieldValue.increment(1), ultimoCodigo: codigo, actualizadoEn: FieldValue.serverTimestamp(),
     reservadoHasta: FieldValue.delete(),
+    // La petición salió y pudo llegar (no es así si faltó el secreto o no resolvió el nombre).
+    ...(codigo === 'sin_secreto' || codigo === 'dns_sin_respuesta' || codigo === 'DnsSinRespuesta' ? {} : { pudoLlegar: true }),
   });
   logger.warn('crm-externo: reintento', { tenantId, tipo, estado: 'reintentar', codigo });
 }
