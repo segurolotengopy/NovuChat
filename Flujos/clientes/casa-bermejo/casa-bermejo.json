@@ -1434,7 +1434,7 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json.pedidoModelo) }}",
         "options": {
-          "timeout": 8000
+          "timeout": 20000
         }
       },
       "credentials": {

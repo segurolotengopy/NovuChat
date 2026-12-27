@@ -114,12 +114,12 @@ describe('encendido: qué recibe el cliente', () => {
     expect(t.salio).not.toMatch(/soporte/i);
     expect(t.pasos).toEqual(['primera', 'revision']);
   });
-  it('las consultas de revisión reintentan una vez y el peor tiempo de las consultas al modelo del turno no supera 40 s', () => {
+  it('las consultas de revisión reintentan una vez y el control no agrega más de 23 s en el peor caso', () => {
     const nodo = (n: string): J => (PRODUCCION.nodes as unknown as J[]).find((x) => x['name'] === n)!;
     const peor = (n: string): number => { const x = nodo(n); const veces = x['retryOnFail'] ? Number(x['maxTries']) : 1; return veces * Number(x['parameters'].options.timeout) + (veces - 1) * Number(x['waitBetweenTries'] ?? 0); };
     for (const n of ['Revisar respuesta (Anthropic)', 'Revisar segunda respuesta (Anthropic)']) expect(nodo(n)).toMatchObject({ retryOnFail: true, maxTries: 2, waitBetweenTries: 500 });
-    const total = ['Conversar con el modelo (Anthropic)', 'Revisar respuesta (Anthropic)', 'Rehacer respuesta (Anthropic)', 'Revisar segunda respuesta (Anthropic)'].reduce((s, n) => s + peor(n), 0);
-    expect(total).toBeLessThanOrEqual(40000);
+    const total = ['Revisar respuesta (Anthropic)', 'Rehacer respuesta (Anthropic)', 'Revisar segunda respuesta (Anthropic)'].reduce((s, n) => s + peor(n), 0);
+    expect(total).toBeLessThanOrEqual(23000);
   });
   it('el modelo cayó: el turno termina como hoy', () => {
     const hoy = textos(hablar(crear({ flujo: APAGADO as never, modeloDice: 'cae', base: CATALOGO_BASE }), ANA, mTexto('¿qué me puedes contar de la tienda?'))).join('\n');

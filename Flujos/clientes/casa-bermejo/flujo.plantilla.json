@@ -970,7 +970,7 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json.cuerpoModelo) }}",
         "options": {
-          "timeout": 8000
+          "timeout": 20000
         }
       },
       "notes": "generateContent de Gemini con el cuerpo que armó «Decidir turno» (salida JSON: texto, líneas del pedido, entrega, quiereHablar). El modelo (`modelo`, gemini-3.5-flash-lite) es un DATO de «Config base». Solo conversa y propone: el código valida los ids contra el catálogo, calcula el total y revisa la redacción en «Armar avisos» y «Armar mensajes»."
