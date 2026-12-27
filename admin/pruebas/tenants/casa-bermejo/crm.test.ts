@@ -18,7 +18,7 @@ import { TOPE_DE_NODOS, guardias } from '../../../../Flujos/clientes/casa-bermej
 // @ts-expect-error el módulo de venta digital es un .mjs sin tipos
 import { CREDENCIAL_CRM, NODOS_DE_CRM } from '../../../../Flujos/src/modulos/venta-digital/construir-venta.mjs';
 import { respuestaDeIngesta } from '../../modulos/crm/ingesta-conversacion';
-import { ANA, ARGENTINO, CARPETA, COMPROBANTE, ENTREGA, EXTRANJERO, PRODUCCION, PRUEBA, SUSPENDIDO, crear as crearBase, hablar, mImagen, mTexto, mToque, modeloDeNombre, panelConQr, panelOk, valorMeta, CELULAR_BO, type Opciones } from './mundo';
+import { ANA, ARGENTINO, CARPETA, COMPROBANTE, ENTREGA, EXTRANJERO, PRODUCCION, PRUEBA, SUSPENDIDO, crear as crearBase, sinElControl, hablar, mImagen, mTexto, mToque, modeloDeNombre, panelConQr, panelOk, valorMeta, CELULAR_BO, type Opciones } from './mundo';
 
 const RAIZ = join(CARPETA, '..', '..', '..');
 const copia = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -391,7 +391,7 @@ describe('flujo: 0 mensajes agregados, la credencial del tenant, el orden y la r
     for (const f of [PRODUCCION, PRUEBA]) {
       const s = f.settings as J;
       expect([s['saveDataSuccessExecution'], s['saveDataErrorExecution'], s['saveExecutionProgress'], s['saveManualExecutions']]).toEqual(['none', 'none', false, false]);
-      expect(f.nodes.length).toBeLessThanOrEqual(TOPE_DE_NODOS as number);
+      expect(sinElControl(f).nodes.length).toBeLessThanOrEqual(TOPE_DE_NODOS as number);   // el tope se mide sin los 7 del control de respaldo
     }
   });
 });

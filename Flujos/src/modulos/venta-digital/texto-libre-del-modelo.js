@@ -383,7 +383,7 @@ function vxSinEnvioInventado(t) {
   if (typeof t !== 'string' || t === '') return '';
   return t.split('\n').map((l) => l.split(/(?<=[.!?…])(?<!\b[Aa]v\.)\s+/).filter((o) => { const n = vcNorm(o); return !((VX_CIERRE_ENVIO.test(n) || VX_CIERRE_ENTREGA.test(n)) && VX_ENVIO_INVENTADO.test(n)); }).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
-// Con el CONTROL DE RESPALDO encendido y la respuesta aprobada contra los datos del comercio, este recorte no hace falta (`core/modelo/control-de-respaldo.js`); apagado, sin aprobar o con el servicio caído, rige.
+// Con el CONTROL DE RESPALDO encendido y la respuesta aprobada contra los datos del comercio, este recorte no hace falta (`core/modelo/control-de-respaldo.js`); apagado, o sin texto que revisar (`filtro`), rige. Encendido, lo no aprobado o con el servicio caído ya sale vacío (`fija`).
 function vxSinEnvioSinRespaldo(t, c) { return c && c.modeloResp && c.modeloResp.respaldo === 'respaldada' ? t : vxSinEnvioInventado(t); }
 // El control no aprobó ninguna respuesta (`respaldo: 'fija'`, texto vacío): el turno pasa con recepción por el HECHO, también con el QR abierto o en la ventana tras derivar. En un carrito con «Nota:» sigue el pedido, y la nota llega a la tienda en el aviso del pedido.
 function vxSinRespaldo(c) { return !!(c && c.modeloResp && c.modeloResp.respaldo === 'fija'); }
