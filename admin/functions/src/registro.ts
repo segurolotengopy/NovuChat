@@ -507,12 +507,12 @@ export const REGISTRO = [
   },
   {
     // CRM externo (21/12/2026): aviso firmado de NovuChat hacia el CRM propio. Interruptor: `tenants.modulos`.
-    // Destino en `crmExterno/destino` (fuera de config/: config lo lee todo miembro). Disparador en el PR 1b.
+    // Destino en `crmExterno/destino` (fuera de config/: config lo lee todo miembro). Disparador `emitirEventoCrm`; la planilla la replica la pasada horaria.
     modulo: 'crm-externo', nombre: 'CRM externo', version: 1, dependeDe: [],
     configuracion: [], camposEnNegocio: [],
     colecciones: ['salidaCrm', 'crmExterno'], coleccionesRaiz: ['crmClaves'],
     almacenamiento: [], limites: [], pestanas: [], tablero: [], herramientas: [],
-    functions: [], flujosProgramados: [], ganchos: ['despuesDelTurno'], mensajes: 0,
+    functions: ['emitirEventoCrm'], flujosProgramados: [], ganchos: ['despuesDelTurno'], mensajes: 0,
   },
 ] as const satisfies readonly Manifiesto[];
 

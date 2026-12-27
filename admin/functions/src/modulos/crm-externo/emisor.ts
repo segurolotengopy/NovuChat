@@ -1,21 +1,28 @@
 /**
  * CRM EXTERNO: el emisor, que lleva un evento de la bandeja al CRM propio (21/12/2026).
  *
- * Sin parámetros ni secretos declarados aquí: todo llega inyectado (`DepsEmisor`), así que se prueba en el emulador con
- * `fetch` y DNS falsos. El disparador que lo invoca y el secreto van en el PR 1b.
+ * Todo llega inyectado (`DepsEmisor`), así que se prueba en el emulador con `fetch` y DNS falsos. Lo invocan el
+ * disparador (`disparador.ts`) y, para lo que quedó por reintentar, la pasada del lector (`replicar.ts`).
+ *
+ * RESERVA: antes de enviar, una transacción deja `reservadoHasta` y `porReintentar`; dos entregas del mismo evento
+ * no envían dos veces. Un estado final borra ambas marcas; un fallo recuperable borra solo la reserva, así que la
+ * pasada horaria lo vuelve a tomar (el disparador NO usa `retry: true`: el despliegue exigiría `--force`).
+ *
+ * CONSENTIMIENTO (`consent.updated`: baja o no contactar): insiste hasta 6 días; 401, 403 y la falta de secreto se
+ * reintentan; y si termina sin entregarse se cuenta en `crmExterno/replica.consentimientosSinEntregar` y se registra.
+ * El permiso (`optInMarketing: true`) queda `retenido`: enviarlo es una decisión pendiente de Andres.
+ * Una conversación con marca de crisis (`riesgoEn`) no emite nada salvo la baja, sin motivo.
  *
  * Registro: solo `tenantId`, `tipo`, el estado y el código. Nunca el teléfono,
  * el nombre, el cuerpo ni la dirección.
  */
-import type { Firestore } from 'firebase-admin/firestore';
+import type { DocumentReference, Firestore } from 'firebase-admin/firestore';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
-import { esDestinoPublico } from '../../central/servicios/pedidoSeguro.js';
 import {
-  CADUCIDAD_MS, RE_ALIAS, RE_KEY_ID, RUTA_WEBHOOK, TIEMPO_MAXIMO_MS,
-  cabecerasCrm, cuerpoDelEvento, decidirTrasRespuesta, firmarCrm, urlBaseValida,
-  type DocumentoDeSalida,
+  CADUCIDAD_CONSENTIMIENTO_MS, CADUCIDAD_MS, cuerpoDelEvento, decidirTrasRespuesta, type DocumentoDeSalida,
 } from './contrato.js';
+import { destinoDelComercio, enviarFirmado } from './envio.js';
 
 export interface DepsEmisor {
   db: Firestore;
@@ -24,74 +31,77 @@ export interface DepsEmisor {
   ahoraMs: number;
   fetch: typeof fetch;
   resolverDns: (host: string) => Promise<string[]>;
-  secretoDe: (alias: string) => string | null;
+  secretoDe: (keyId: string) => string | null;
 }
 
-const TOPE_CUERPO = 4096;
+export const RESERVA_MS = 60_000;
 
-/** Lee como máximo `tope` bytes del cuerpo; el resto no se descarga. */
-async function leerHasta(r: Response, tope: number): Promise<string> {
-  if (!r.body) return '';
-  const lector = r.body.getReader();
-  const partes: Uint8Array[] = [];
-  let total = 0;
-  try {
-    while (total < tope) {
-      const { done, value } = await lector.read();
-      if (done || !value) break;
-      partes.push(value.subarray(0, tope - total));
-      total += Math.min(value.length, tope - total);
-    }
-  } catch { /* un cuerpo ilegible se trata como vacío */ } finally {
-    await lector.cancel().catch(() => {});
-  }
-  return Buffer.concat(partes).toString('utf8');
+const ESTADOS_FINALES = ['enviado', 'duplicado', 'rechazado', 'caducado', 'sin_destino', 'clave_ajena', 'sin_secreto', 'excluido', 'retenido'];
+/** Finales en los que no había nada que entregar: no cuentan como consentimiento perdido. */
+const SIN_PERDIDA = ['enviado', 'duplicado', 'excluido', 'retenido'];
+
+/** Un fallo que se reintenta. El mensaje lleva solo un código fijo. */
+export class ErrorDeReintento extends Error {
+  constructor(public readonly codigo: string) { super(`crm-externo: ${codigo}`); }
 }
 
-const ESTADOS_FINALES = ['enviado', 'duplicado', 'rechazado', 'caducado', 'sin_destino', 'clave_ajena', 'sin_secreto', 'superado'];
+/** Toma el evento para enviarlo. `null` si no existe, ya terminó u otra entrega lo tiene reservado. */
+async function reservar(db: Firestore, ref: DocumentReference, ahoraMs: number): Promise<Record<string, unknown> | null> {
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return null;
+    const doc = snap.data() ?? {};
+    if (typeof doc['estado'] === 'string' && ESTADOS_FINALES.includes(doc['estado'])) return null;
+    const hasta = doc['reservadoHasta'];
+    if (hasta instanceof Timestamp && hasta.toMillis() > ahoraMs) return null;
+    tx.update(ref, { reservadoHasta: Timestamp.fromMillis(ahoraMs + RESERVA_MS), porReintentar: true });
+    return doc;
+  });
+}
 
 export async function procesarEventoCrm(d: DepsEmisor): Promise<void> {
   const { db, tenantId, eventId } = d;
   const ref = db.doc(`tenants/${tenantId}/salidaCrm/${eventId}`);
-  const snap = await ref.get();
-  if (!snap.exists) return;
-  const doc = snap.data() ?? {};
-  if (typeof doc['estado'] === 'string' && ESTADOS_FINALES.includes(doc['estado'])) return;
+  const doc = await reservar(db, ref, d.ahoraMs);
+  if (doc === null) return;
   const tipo = String(doc['tipo'] ?? '');
+  const consentimiento = tipo === 'consent.updated';
 
   const marcar = async (estado: string, motivo?: string): Promise<void> => {
-    await ref.update({ estado, ...(motivo !== undefined ? { motivo } : {}), actualizadoEn: FieldValue.serverTimestamp() });
+    await ref.update({
+      estado, ...(motivo !== undefined ? { motivo } : {}), actualizadoEn: FieldValue.serverTimestamp(),
+      reservadoHasta: FieldValue.delete(), porReintentar: FieldValue.delete(),
+    });
     logger.info('crm-externo: evento procesado', { tenantId, tipo, estado, ...(motivo !== undefined ? { codigo: motivo } : {}) });
+    if (consentimiento && !SIN_PERDIDA.includes(estado)) {
+      await db.doc(`tenants/${tenantId}/crmExterno/replica`).set({ consentimientosSinEntregar: FieldValue.increment(1) }, { merge: true });
+      logger.error('crm-externo: un cambio de consentimiento quedó sin entregar', { tenantId, codigo: 'consentimiento_sin_entregar', estado });
+    }
   };
+  const reintentar = async (codigo: string): Promise<never> => {
+    await reintento(ref, tenantId, tipo, codigo);
+    throw new ErrorDeReintento(codigo);
+  };
+  if (doc['optInMarketing'] === true) return marcar('retenido');
 
   const ocurridoEn = doc['ocurridoEn'];
   const ocurridoEnMs = ocurridoEn instanceof Timestamp ? ocurridoEn.toMillis() : NaN;
-  if (!Number.isFinite(ocurridoEnMs) || d.ahoraMs - ocurridoEnMs > CADUCIDAD_MS) return marcar('caducado');
+  const vigencia = consentimiento ? CADUCIDAD_CONSENTIMIENTO_MS : CADUCIDAD_MS;
+  if (!Number.isFinite(ocurridoEnMs) || d.ahoraMs - ocurridoEnMs > vigencia) return marcar('caducado');
 
-  const destino = (await db.doc(`tenants/${tenantId}/crmExterno/destino`).get()).data();
-  const keyId = destino?.['keyId'];
-  const alias = destino?.['alias'];
-  if (!destino || destino['activo'] !== true || typeof keyId !== 'string' || !RE_KEY_ID.test(keyId)
-    || typeof alias !== 'string' || !RE_ALIAS.test(alias)) return marcar('sin_destino');
-
-  const clave = (await db.doc(`crmClaves/${keyId}`).get()).data();
-  if (!clave || clave['tenantId'] !== tenantId) return marcar('clave_ajena');
-
-  const url = urlBaseValida((await db.doc('plataforma/crmExterno').get()).data()?.['urlBase']);
-  if (!url.ok) return marcar('sin_destino');
-
-  let ips: string[];
-  try { ips = await d.resolverDns(url.host); } catch { ips = []; }
-  if (ips.length === 0 || !ips.every((ip) => esDestinoPublico(ip))) return marcar('rechazado', 'destino_privado');
-
-  const telefono = String(doc['telefono'] ?? '');
-  if (doc['optInMarketing'] === true) {
-    const baja = await db.doc(`tenants/${tenantId}/bajas/wa_${telefono}`).get();
-    if (baja.exists) return marcar('superado');
+  const destino = await destinoDelComercio(d, tenantId);
+  if (!destino.ok) {
+    if (destino.estado === 'dns_sin_respuesta' || (consentimiento && destino.estado === 'sin_secreto')) return reintentar(destino.estado);
+    return marcar(destino.estado, destino.motivo);
   }
 
-  const secreto = d.secretoDe(alias);
-  if (secreto === null) return marcar('sin_secreto');
+  const telefono = String(doc['telefono'] ?? '');
+  if (destino.excluidos.has(telefono)) return marcar('excluido');
+  const esBaja = doc['noContactar'] === true || doc['optInMarketing'] === false;
+  if (!esBaja) {
+    const riesgo = (await db.doc(`tenants/${tenantId}/conversaciones/wa_${telefono}`).get()).data()?.['riesgoEn'];
+    if (riesgo !== undefined && riesgo !== null && riesgo !== false) return marcar('excluido');
+  }
 
   const salida: DocumentoDeSalida = {
     tipo: tipo as DocumentoDeSalida['tipo'],
@@ -104,40 +114,22 @@ export async function procesarEventoCrm(d: DepsEmisor): Promise<void> {
     ...(typeof doc['optInMarketing'] === 'boolean' ? { optInMarketing: doc['optInMarketing'] } : {}),
     ...(doc['motivo'] === 'uso_extendido' ? { motivo: 'uso_extendido' as const } : {}),
   };
-  const raw = cuerpoDelEvento(salida, eventId);
-  const ts = String(Math.floor(d.ahoraMs / 1000));
-  const firma = firmarCrm(secreto, ts, raw);
-
-  let status: number;
-  let texto: string;
-  try {
-    const r = await d.fetch(url.base + RUTA_WEBHOOK, {
-      method: 'POST',
-      body: raw,
-      headers: cabecerasCrm(keyId, ts, firma),
-      redirect: 'manual',
-      signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
-    });
-    status = r.status;
-    texto = await leerHasta(r, TOPE_CUERPO);
-  } catch (e) {
-    // No se relanza el error crudo de `fetch` (podría llevar la dirección o los datos en su `cause`): solo un código fijo.
-    const codigo = String((e as { name?: unknown })?.name ?? 'error_de_red').replace(/[^A-Za-z0-9_]/g, '').slice(0, 40) || 'error_de_red';
-    await reintento(ref, tenantId, tipo, eventId, codigo);
-    throw new Error(`crm-externo: ${codigo}`);
+  const envio = await enviarFirmado(d.fetch, destino, cuerpoDelEvento(salida, eventId), d.ahoraMs);
+  if ('codigo' in envio) {
+    // La dirección cambió entre la validación y la conexión: no se reintenta.
+    if (envio.codigo === 'DestinoPrivado') return marcar('rechazado', 'destino_privado');
+    return reintentar(envio.codigo);
   }
-
-  const decision = decidirTrasRespuesta(status, texto);
-  if ('reintentar' in decision) {
-    await reintento(ref, tenantId, tipo, eventId, decision.codigo);
-    throw new Error(`crm-externo: ${decision.codigo}`);
-  }
+  const decision = decidirTrasRespuesta(envio.status, envio.texto);
+  if ('reintentar' in decision) return reintentar(decision.codigo);
+  if (consentimiento && (envio.status === 401 || envio.status === 403)) return reintentar(`http_${envio.status}`);
   await marcar(decision.final, decision.motivo);
 }
 
-async function reintento(
-  ref: FirebaseFirestore.DocumentReference, tenantId: string, tipo: string, eventId: string, codigo: string,
-): Promise<void> {
-  await ref.update({ intentos: FieldValue.increment(1), ultimoCodigo: codigo, actualizadoEn: FieldValue.serverTimestamp() });
+async function reintento(ref: DocumentReference, tenantId: string, tipo: string, codigo: string): Promise<void> {
+  await ref.update({
+    intentos: FieldValue.increment(1), ultimoCodigo: codigo, actualizadoEn: FieldValue.serverTimestamp(),
+    reservadoHasta: FieldValue.delete(),
+  });
   logger.warn('crm-externo: reintento', { tenantId, tipo, estado: 'reintentar', codigo });
 }

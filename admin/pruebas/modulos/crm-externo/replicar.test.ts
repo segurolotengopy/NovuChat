@@ -1,0 +1,425 @@
+/** CRM externo: la pasada de réplica contra el emulador, con hoja, CRM y DNS de mentira. Datos y teléfonos inventados. */
+import { IP_PUBLICA } from './direccion-de-ejemplo.ts';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { createHmac } from 'node:crypto';
+
+process.env['FIRESTORE_EMULATOR_HOST'] = `127.0.0.1:${process.env['FIRESTORE_EMULATOR_PORT'] ?? '8231'}`;
+process.env['GCLOUD_PROJECT'] = 'demo-novuchat-pruebas';
+const { initializeApp, getApps } = await import('firebase-admin/app');
+if (getApps().length === 0) initializeApp({ projectId: 'demo-novuchat-pruebas' });
+const { getFirestore, Timestamp } = await import('firebase-admin/firestore');
+const capturado: string[] = [];
+let capturando = false;
+for (const nivel of ['debug', 'info', 'log', 'warn', 'error'] as const) {
+  const previo = console[nivel].bind(console);
+  console[nivel] = ((...args: unknown[]) => {
+    if (capturando) { capturado.push(args.map((a) => String(a)).join(' ')); return; }
+    previo(...args);
+  }) as typeof console.info;
+}
+const { TOPE_POR_PASADA, replicarTodos } = await import('../../../functions/src/modulos/crm-externo/replicar.ts');
+const { configDePlanilla } = await import('../../../functions/src/modulos/crm-externo/planilla.ts');
+const { HojaDeMentira } = await import('./hoja-de-mentira.ts');
+const db = getFirestore();
+
+const A = 'replica-a';
+const B = 'replica-b';
+const AHORA = Date.UTC(2026, 11, 26, 15);
+const SECRETO = 'clave-inventada-de-prueba-01';
+const tel = (n: number) => `591000${String(n).padStart(5, '0')}`;
+
+const MAPA = {
+  filaEncabezados: 3,
+  columnas: {
+    id: { letra: 'A', titulo: 'ID' }, telefono: { letra: 'B', titulo: 'Teléfono' }, nombre: { letra: 'C', titulo: 'Nombre' },
+    resumen: { letra: 'D', titulo: 'Resumen' },
+  },
+  equipo: { valor: { letra: 'E', titulo: 'Valor' }, responsable: null, estado: { letra: 'F', titulo: 'Estado' }, proximaAccion: null, diagnostico: { letra: 'G', titulo: 'Diagnóstico' } },
+};
+const config = (() => { const c = configDePlanilla(MAPA, 'Leads_CRM'); if (!c.ok) throw new Error(c.motivo); return c.config; })();
+
+interface Recibido { tenant: string; cuerpo: any; firma: string; ts: string; raw: string }
+let recibidos: Recibido[];
+/** 'corte' = no llegó; 'sin_respuesta' = llegó y la respuesta se perdió. */
+let responder: (n: number, tenant: string, cuerpo: any) => number | 'corte' | 'sin_respuesta';
+let reloj: number;
+let hojas: Map<string, InstanceType<typeof HojaDeMentira>>;
+let lectores: string[];
+
+const deps = () => ({
+  db,
+  ahora: () => reloj,
+  esperar: async (ms: number) => { reloj += ms; },
+  fetch: (async (_url: unknown, init?: RequestInit) => {
+    const h = init!.headers as Record<string, string>;
+    const tenant = h['X-NovuChat-Key-Id']!.replace('clave-de-', '');
+    const raw = init!.body as string;
+    const status = responder(recibidos.length, tenant, JSON.parse(raw));
+    if (status === 'corte') throw Object.assign(new Error('corte'), { name: 'TimeoutError' });
+    recibidos.push({ tenant, cuerpo: JSON.parse(raw), raw, firma: h['X-NovuChat-Signature']!, ts: h['X-NovuChat-Timestamp']! });
+    reloj += 100;
+    if (status === 'sin_respuesta') throw Object.assign(new Error('corte'), { name: 'TimeoutError' });
+    return new Response('{}', { status });
+  }) as typeof fetch,
+  resolverDns: async () => [IP_PUBLICA],
+  secretoDe: (keyId: string) => (keyId.startsWith('clave-de-') ? `${SECRETO}-${keyId}` : null),
+  lectorDe: (t: string) => { lectores.push(t); return hojas.get(t)!.leer; },
+  archivoDeEnlace: (e: unknown) => (typeof e === 'string' ? 'archivo-inventado' : null),
+});
+const pasada = () => replicarTodos(deps(), reloj);
+
+async function borrar() {
+  for (const t of [A, B]) {
+    await db.recursiveDelete(db.doc(`tenants/${t}`));
+    await db.doc(`crmClaves/clave-de-${t}`).delete();
+  }
+  await db.doc('plataforma/crmExterno').delete();
+}
+
+async function sembrar(t: string, opciones: { filas?: number; modulos?: string[]; estado?: string } = {}) {
+  await db.doc(`tenants/${t}`).set({ estado: opciones.estado ?? 'activo', modulos: opciones.modulos ?? ['crm-externo'] });
+  await db.doc(`tenants/${t}/crmExterno/destino`).set({ keyId: `clave-de-${t}`, activo: true });
+  await db.doc(`tenants/${t}/crmExterno/planilla`).set(config);
+  await db.doc(`tenants/${t}/enlaces/minicrm`).set({ enlaceHoja: 'enlace-inventado' });
+  await db.doc(`crmClaves/clave-de-${t}`).set({ tenantId: t });
+  const hoja = new HojaDeMentira(config);
+  for (let i = 1; i <= (opciones.filas ?? 3); i++) {
+    hoja.agregar({ id: `LEAD-${i}`, telefono: tel(i), nombre: `Persona ${t} ${i}`, resumen: 'Inventado.', G: 'SECRETO-DIAGNOSTICO' });
+  }
+  hojas.set(t, hoja);
+}
+
+beforeEach(async () => {
+  // Restos de otras suites que dejaron un comercio con el módulo encendido: la pasada los recorrería.
+  for (const d of (await db.collection('tenants').where('modulos', 'array-contains', 'crm-externo').get()).docs) {
+    await db.recursiveDelete(d.ref);
+  }
+  await borrar();
+  recibidos = [];
+  lectores = [];
+  hojas = new Map();
+  responder = () => 202;
+  reloj = AHORA;
+  await db.doc('plataforma/crmExterno').set({ urlBase: 'https://crm.ejemplo.test' });
+});
+afterAll(borrar);
+
+const estadoDe = async (t: string) => (await db.doc(`tenants/${t}/crmExterno/replica`).get()).data();
+
+describe('apagado', () => {
+  it('sin el módulo: ni lee la hoja, ni envía, ni escribe', async () => {
+    await sembrar(A, { modulos: [] });
+    await sembrar(B, { estado: 'suspendido' });
+    expect(await pasada()).toEqual([]);
+    expect(recibidos).toHaveLength(0);
+    expect(lectores).toHaveLength(0);
+    expect(await estadoDe(A)).toBeUndefined();
+    expect(await estadoDe(B)).toBeUndefined();
+  });
+  it('con el módulo y sin destino: nada', async () => {
+    await sembrar(A);
+    await db.doc(`tenants/${A}/crmExterno/destino`).delete();
+    expect(await pasada()).toEqual([]);
+    expect(lectores).toHaveLength(0);
+    expect(await estadoDe(A)).toBeUndefined();
+  });
+});
+
+describe('réplica', () => {
+  it('envía cada fila una vez; la segunda pasada no envía ni escribe nada', async () => {
+    await sembrar(A);
+    const [r] = await pasada();
+    expect(r).toMatchObject({ enviadas: 3, sinCambios: 0, pendientes: 0 });
+    const escrito = (await db.doc(`tenants/${A}/crmExterno/replica`).get()).updateTime!.toMillis();
+    const [s] = await pasada();
+    expect(s).toMatchObject({ enviadas: 0, sinCambios: 3 });
+    expect(recibidos).toHaveLength(3);
+    expect((await db.doc(`tenants/${A}/crmExterno/replica`).get()).updateTime!.toMillis()).toBe(escrito);
+    expect(recibidos[0]!.cuerpo.event_type).toBe('lead.synced');
+    expect(JSON.stringify(recibidos)).not.toContain('SECRETO-DIAGNOSTICO');
+    expect(hojas.get(A)!.pidio('G')).toBe(false);
+  });
+
+  it('solo reenvía la fila cambiada, con otro event_id; A-B-A no repite identificador', async () => {
+    await sembrar(A);
+    await pasada();
+    const n = 4; // primera fila de datos
+    hojas.get(A)!.poner(n, 'estado', 'Ganado');
+    await pasada();
+    hojas.get(A)!.poner(n, 'estado', '');
+    await pasada();
+    expect(recibidos).toHaveLength(5);
+    const deLaFila = recibidos.filter((x) => x.cuerpo.row.external_ref === recibidos[0]!.cuerpo.row.external_ref);
+    expect(new Set(deLaFila.map((x) => x.cuerpo.event_id)).size).toBe(3);
+  });
+
+  it('dos comercios no se cruzan', async () => {
+    await sembrar(A);
+    await sembrar(B, { filas: 2 });
+    await pasada();
+    expect(recibidos.filter((x) => x.tenant === A)).toHaveLength(3);
+    expect(recibidos.filter((x) => x.tenant === B)).toHaveLength(2);
+    for (const x of recibidos) expect(x.cuerpo.contact.full_name).toContain(x.tenant);
+  });
+
+  it('un encabezado cambiado detiene solo a ese comercio y no lee sus datos; a la tercera pasada avisa', async () => {
+    await sembrar(A);
+    await sembrar(B);
+    hojas.get(A)!.filas.get(3)!['B'] = 'Otra columna';
+    capturado.length = 0;
+    capturando = true;
+    for (let i = 0; i < 3; i++) await pasada();
+    capturando = false;
+    expect(recibidos.every((x) => x.tenant === B)).toBe(true);
+    expect(recibidos).toHaveLength(3);
+    expect(hojas.get(A)!.pedidos.every((p) => p.endsWith('3'))).toBe(true);
+    expect(await estadoDe(A)).toMatchObject({ fallasSeguidas: 3, ultimoCodigo: 'encabezado_cambiado' });
+    expect(capturado.join('')).toContain('replica_fallando');
+    for (const dato of ['Persona', tel(1), 'Inventado.', 'crm.ejemplo.test', SECRETO]) expect(capturado.join('')).not.toContain(dato);
+  });
+
+  it('429: se detiene ese comercio sin marcar la fila, y la retoma después', async () => {
+    await sembrar(A);
+    responder = (n) => (n === 1 ? 429 : 202);
+    const [r] = await pasada();
+    expect(r).toMatchObject({ enviadas: 1, pendientes: 2, codigo: 'http_429' });
+    expect(recibidos).toHaveLength(2);
+    responder = () => 202;
+    const [s] = await pasada();
+    expect(s).toMatchObject({ enviadas: 2, sinCambios: 1 });
+    expect(recibidos[2]!.cuerpo.event_id).toBe(recibidos[1]!.cuerpo.event_id);
+  });
+
+  it('corte a mitad: lo ya enviado no se repite', async () => {
+    await sembrar(A);
+    responder = (n) => (n === 2 ? 'corte' : 202);
+    expect((await pasada())[0]).toMatchObject({ enviadas: 2, codigo: 'TimeoutError' });
+    responder = () => 202;
+    expect((await pasada())[0]).toMatchObject({ enviadas: 1, sinCambios: 2 });
+    expect(new Set(recibidos.map((x) => x.cuerpo.event_id)).size).toBe(3);
+    expect(recibidos).toHaveLength(3);
+  });
+
+  it('401 detiene el comercio; un 400 marca la fila y no la insiste hasta el día siguiente', async () => {
+    await sembrar(A);
+    responder = () => 401;
+    expect((await pasada())[0]).toMatchObject({ enviadas: 0, pendientes: 3, codigo: 'http_401' });
+    expect(recibidos).toHaveLength(1);
+    responder = (n) => (n === 1 ? 400 : 202);
+    expect((await pasada())[0]).toMatchObject({ enviadas: 2, rechazadas: 1 });
+    const antes = recibidos.length;
+    expect((await pasada())[0]).toMatchObject({ enviadas: 0, rechazadas: 1 });
+    expect(recibidos).toHaveLength(antes);
+    reloj += 86_400_001;
+    responder = () => 202;
+    expect((await pasada())[0]).toMatchObject({ enviadas: 1 });
+  });
+
+  it('un CRM que rechaza todo se corta a los cinco seguidos', async () => {
+    await sembrar(A, { filas: 20 });
+    responder = () => 400;
+    expect((await pasada())[0]).toMatchObject({ rechazadas: 5, pendientes: 15, codigo: 'rechazos_http_400' });
+  });
+
+  it('teléfonos de prueba y conversaciones con marca de riesgo no salen', async () => {
+    await sembrar(A);
+    await db.doc(`tenants/${A}/crmExterno/destino`).update({ telefonosExcluidos: [tel(1)] });
+    await db.doc(`tenants/${A}/conversaciones/wa_${tel(2)}`).set({ riesgoEn: Timestamp.now() });
+    expect((await pasada())[0]).toMatchObject({ enviadas: 1, excluidas: 1, riesgo: 1 });
+    expect(recibidos[0]!.cuerpo.contact.phone_e164).toBe(`+${tel(3)}`);
+  });
+
+  it('miniCRM apagado o sin hoja: no envía', async () => {
+    await sembrar(A);
+    await db.doc(`tenants/${A}/config/crm`).set({ activo: false });
+    await pasada();
+    expect(lectores).toHaveLength(0);
+    await db.doc(`tenants/${A}/config/crm`).set({ activo: true, moneda: 'Bs' });
+    await db.doc(`tenants/${A}/enlaces/minicrm`).delete();
+    expect((await pasada())[0]).toMatchObject({ codigo: 'sin_hoja' });
+    expect(recibidos).toHaveLength(0);
+  });
+
+  it('el fallo de un lector no toca al otro comercio', async () => {
+    await sembrar(A);
+    await sembrar(B);
+    hojas.get(A)!.leer = async () => { throw new Error('boom'); };
+    await pasada();
+    expect(recibidos.filter((x) => x.tenant === B)).toHaveLength(3);
+    expect(await estadoDe(A)).toMatchObject({ ultimoCodigo: 'error_interno' });
+  });
+
+  it('tope por pasada y tiempo: seis comercios caben bajo el máximo de la Function y lo que sobra queda pendiente', async () => {
+    const seis = [A, B, 'replica-c', 'replica-d', 'replica-e', 'replica-f'];
+    for (const t of seis) await sembrar(t, { filas: 200 });
+    const lento = deps();
+    const original = lento.fetch;
+    lento.fetch = (async (u: unknown, i?: RequestInit) => { reloj += 1_000; return original(u as string, i); }) as typeof fetch;
+    const inicio = reloj;
+    const r = await replicarTodos(lento, inicio);
+    expect(reloj - inicio).toBeLessThanOrEqual(300_000);
+    expect(r).toHaveLength(6);
+    for (const x of r) {
+      expect(x.enviadas).toBeGreaterThan(20);
+      expect(x.enviadas).toBeLessThanOrEqual(TOPE_POR_PASADA);
+      expect(x.enviadas + x.pendientes).toBe(200);
+    }
+    for (const t of seis.slice(2)) { await db.recursiveDelete(db.doc(`tenants/${t}`)); await db.doc(`crmClaves/clave-de-${t}`).delete(); }
+  }, 120_000);
+
+  it('reintenta la bandeja marcada `porReintentar`', async () => {
+    await sembrar(A, { filas: 0 });
+    await db.doc(`tenants/${A}/salidaCrm/ev1`).set({ tipo: 'contact.seen', ocurridoEn: Timestamp.fromMillis(AHORA), telefono: tel(9), porReintentar: true });
+    await db.doc(`tenants/${A}/salidaCrm/ev2`).set({ tipo: 'contact.seen', ocurridoEn: Timestamp.fromMillis(AHORA), telefono: tel(8), estado: 'enviado' });
+    expect((await pasada())[0]).toMatchObject({ reintentados: 1 });
+    expect(recibidos).toHaveLength(1);
+    expect((await db.doc(`tenants/${A}/salidaCrm/ev1`).get()).data()).toMatchObject({ estado: 'enviado' });
+  });
+});
+
+const marca = (r: Recibido) => r.cuerpo.contact.no_contactar;
+const deLaFila = (n: number) => recibidos.filter((x) => x.cuerpo.contact.phone_e164 === `+${tel(n)}`);
+
+describe('bajas y «no contactar»', () => {
+  it('una baja anterior al encendido y una marca de consola salen en el primer envío', async () => {
+    await sembrar(A);
+    await db.doc(`tenants/${A}/bajas/wa_${tel(1)}`).set({ canal: 'whatsapp', desde: Timestamp.now() });
+    await db.doc(`tenants/${A}/conversaciones/wa_${tel(2)}`).set({ noContactar: true });
+    await pasada();
+    expect(marca(deLaFila(1)[0]!)).toBe(true);
+    expect(marca(deLaFila(2)[0]!)).toBe(true);
+    expect(deLaFila(3)[0]!.cuerpo.contact).not.toHaveProperty('no_contactar');
+  });
+  it('una baja posterior reenvía la fila; si se quita la marca va `false` una sola vez', async () => {
+    await sembrar(A);
+    await pasada();
+    await db.doc(`tenants/${A}/conversaciones/wa_${tel(1)}`).set({ noContactar: true });
+    expect((await pasada())[0]).toMatchObject({ enviadas: 1, sinCambios: 2 });
+    expect(marca(deLaFila(1)[1]!)).toBe(true);
+    await db.doc(`tenants/${A}/conversaciones/wa_${tel(1)}`).set({ noContactar: false });
+    expect((await pasada())[0]).toMatchObject({ enviadas: 1 });
+    expect(marca(deLaFila(1)[2]!)).toBe(false);
+    expect((await pasada())[0]).toMatchObject({ enviadas: 0, sinCambios: 3 });
+    expect(recibidos).toHaveLength(5);
+    expect(new Set(deLaFila(1).map((x) => x.cuerpo.event_id)).size).toBe(3);
+  });
+});
+
+describe('claves', () => {
+  it('cada comercio firma con la clave de SU keyId, aunque su destino traiga restos de otro', async () => {
+    await sembrar(A);
+    await sembrar(B);
+    await db.doc(`tenants/${A}/crmExterno/destino`).update({ alias: `clave-de-${B}` });
+    await pasada();
+    expect(recibidos).toHaveLength(6);
+    for (const x of recibidos) {
+      const clave = `${SECRETO}-clave-de-${x.tenant}`;
+      expect(x.firma).toBe('sha256=' + createHmac('sha256', clave).update(`${x.ts}.${x.raw}`).digest('hex'));
+    }
+  });
+});
+
+describe('filas y eventos atascados', () => {
+  const laPrimera = (c: any) => c.contact.phone_e164 === `+${tel(1)}`;
+
+  it('un 500 fijo en una fila no frena a las demás y cuenta como falla en cada pasada', async () => {
+    await sembrar(A);
+    responder = (_n, _t, c) => (laPrimera(c) ? 500 : 202);
+    const [r] = await pasada();
+    expect(r).toMatchObject({ enviadas: 2, atascadas: 1, pendientes: 1 });
+    await pasada();
+    await pasada();
+    expect(await estadoDe(A)).toMatchObject({ fallasSeguidas: 3, ultimoCodigo: 'filas_atascadas' });
+  });
+  it('cinco 5xx seguidos detienen al comercio; las nuevas no quedan detrás de las que ya fallaron', async () => {
+    await sembrar(A, { filas: 8 });
+    responder = (_n, _t, c) => (Number(c.contact.phone_e164.slice(-2)) <= 5 ? 503 : 202);
+    expect((await pasada())[0]).toMatchObject({ enviadas: 0, pendientes: 8, codigo: 'seguidos_http_503' });
+    expect(recibidos).toHaveLength(5);
+    expect((await pasada())[0]).toMatchObject({ enviadas: 3 });
+  });
+  it('en la bandeja, un evento con 500 fijo no frena a los de atrás', async () => {
+    await sembrar(A, { filas: 0 });
+    const base = { tipo: 'contact.seen', ocurridoEn: Timestamp.fromMillis(AHORA), porReintentar: true };
+    await db.doc(`tenants/${A}/salidaCrm/ev1`).set({ ...base, telefono: tel(1) });
+    await db.doc(`tenants/${A}/salidaCrm/ev2`).set({ ...base, telefono: tel(2) });
+    responder = (_n, _t, c) => (laPrimera(c) ? 500 : 202);
+    expect((await pasada())[0]).toMatchObject({ reintentados: 1, atascadas: 1 });
+    expect((await db.doc(`tenants/${A}/salidaCrm/ev2`).get()).data()).toMatchObject({ estado: 'enviado' });
+  });
+  it('toma un evento sin estado de más de cinco minutos, no uno recién creado', async () => {
+    await sembrar(A, { filas: 0 });
+    const evento = (hace: number, n: number) => ({
+      tipo: 'consent.updated', noContactar: true, telefono: tel(n), ocurridoEn: Timestamp.fromMillis(AHORA - hace),
+      vence: Timestamp.fromMillis(AHORA - hace + 7 * 86_400_000),
+    });
+    await db.doc(`tenants/${A}/salidaCrm/viejo`).set(evento(10 * 60_000, 1));
+    await db.doc(`tenants/${A}/salidaCrm/nuevo`).set(evento(60_000, 2));
+    expect((await pasada())[0]).toMatchObject({ reintentados: 1 });
+    expect(recibidos).toHaveLength(1);
+    expect((await db.doc(`tenants/${A}/salidaCrm/nuevo`).get()).data()!['estado']).toBeUndefined();
+  });
+});
+
+describe('envío incierto, conteos y depuración', () => {
+  it('A, B con la respuesta perdida y otra vez A: se reenvía A con otra revisión', async () => {
+    await sembrar(A, { filas: 1 });
+    await pasada();
+    hojas.get(A)!.poner(4, 'estado', 'Ganado');
+    responder = () => 'sin_respuesta';
+    await pasada();
+    hojas.get(A)!.poner(4, 'estado', '');
+    responder = () => 202;
+    expect((await pasada())[0]).toMatchObject({ enviadas: 1 });
+    expect(recibidos).toHaveLength(3);
+    expect(new Set(recibidos.map((x) => x.cuerpo.event_id)).size).toBe(3);
+    expect(recibidos[2]!.cuerpo.row).toEqual(recibidos[0]!.cuerpo.row);
+  });
+  it('guarda los conteos, solo números', async () => {
+    await sembrar(A);
+    const hoja = hojas.get(A)!;
+    await db.doc(`tenants/${A}/crmExterno/destino`).update({ telefonosExcluidos: [tel(1)] });
+    await db.doc(`tenants/${A}/conversaciones/wa_${tel(2)}`).set({ riesgoEn: Timestamp.now() });
+    hoja.agregar({ telefono: tel(4) });
+    hoja.agregar({ id: 'LEAD-5', telefono: '12' });
+    hoja.agregar({ id: 'LEAD-3', telefono: tel(3), nombre: 'Repetida' });
+    await pasada();
+    expect((await estadoDe(A))!['conteos']).toEqual({ sin_id: 1, sin_telefono: 1, excluidas: 1, riesgo: 1, repetidas: 1, tope_de_filas: 0 });
+  });
+  it('avisa al llegar al tope de filas', async () => {
+    await sembrar(A, { filas: 0 });
+    for (let i = 0; i < 5000; i++) hojas.get(A)!.filas.set(4 + i, { B: tel(i + 1) });
+    capturado.length = 0;
+    capturando = true;
+    await pasada();
+    capturando = false;
+    expect((await estadoDe(A))!['conteos']).toMatchObject({ tope_de_filas: 1 });
+    expect(capturado.join('')).toContain('tope_de_filas');
+  });
+  it('olvida la marca de la fila que ya no está; si vuelve, la tarjeta es la misma y el event_id otro', async () => {
+    await sembrar(A, { filas: 2 });
+    await pasada();
+    const hoja = hojas.get(A)!;
+    const segunda = hoja.filas.get(5)!;
+    hoja.filas.delete(5);
+    await pasada();
+    expect(Object.keys(JSON.parse((await estadoDe(A))!['datos']))).toHaveLength(1);
+    hoja.filas.set(5, segunda);
+    expect((await pasada())[0]).toMatchObject({ enviadas: 1 });
+    const [antes, despues] = deLaFila(2);
+    expect(despues!.cuerpo.row.external_ref).toBe(antes!.cuerpo.row.external_ref);
+    expect(despues!.cuerpo.event_id).not.toBe(antes!.cuerpo.event_id);
+  });
+  it('con una pasada con errores o un encabezado cambiado no olvida nada', async () => {
+    await sembrar(A, { filas: 2 });
+    await pasada();
+    const hoja = hojas.get(A)!;
+    hoja.filas.delete(5);
+    hoja.poner(4, 'estado', 'Ganado');
+    responder = () => 429;
+    await pasada();
+    hoja.filas.get(3)!['B'] = 'Otra columna';
+    await pasada();
+    expect(Object.keys(JSON.parse((await estadoDe(A))!['datos']))).toHaveLength(2);
+  });
+});

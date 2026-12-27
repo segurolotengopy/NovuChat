@@ -189,6 +189,12 @@ la credencial llega como token `@@cred:`), `hallazgosCrm` (rango que llega a la 
 
 **PR-F2 (02/11/2026), Emma (`rroca-emma`).** Misma rama de 8 nodos y mismas reglas que Evy (53 y 48 nodos, DP1; mapa `crm` A..I y N..T del bot, J..M y U del equipo; `evProspectoCrm` en su `ev.js`; `guardarPlanilla` nunca con riesgo, baja, nada, suspendido, uso extendido, etapa de prueba ni id vacío; la prueba lleva el id vacío). Mensajes por conversación: 0. Pruebas: `admin/pruebas/tenants/rroca-emma/crm.test.ts` y Emma en `crm-hallazgos-flujos.test.ts`.
 
+## Quién más lee la hoja (26/12/2026)
+
+La réplica del módulo `crm-externo` (ver `crm-externo.md`) lee la hoja en solo lectura con la cuenta `crm-<tenant>`, desde
+la pasada horaria de editores, solo en los comercios con ese módulo. Nunca pide la columna de diagnóstico. Si se mueven o
+renombran columnas, la réplica de ese comercio se detiene hasta cargar el mapa nuevo (`alta-crm-externo.mjs --planilla`).
+
 ## Cuenta de servicio por cliente (PR-C)
 
 **Qué resuelve.** Cada subcuenta tiene su planilla del miniCRM. Compartirlas todas con una sola cuenta

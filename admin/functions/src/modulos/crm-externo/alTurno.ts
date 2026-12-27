@@ -80,11 +80,7 @@ export function eventosCrmDelTurno(e: EntradaCrmDelTurno): EventoCrmEnCola[] {
     agregar({ tipo: 'consent.updated', ocurridoEnMs: e.ahoraMs, telefono: e.telefono, optInMarketing: false },
       'no:' + anclaCampana);
   }
-  // 4. Permiso de campaña: solo en un turno contado.
-  if (contado && e.evento === 'campana_respuesta' && entrante && e.respuestaCampana === 'si' && e.resultadoDeCampana === 'respuesta' && anclaCampana !== null) {
-    agregar({ tipo: 'consent.updated', ocurridoEnMs: e.ahoraMs, telefono: e.telefono, optInMarketing: true },
-      'si:' + anclaCampana);
-  }
+  // 4. El permiso de campaña (un «sí») NO genera evento: enviar `opt_in_marketing: true` es una decisión pendiente de Andres.
   // 5. Uso extendido: pasar con recepción.
   if (contado && e.aviso === 'operador' && desdeFinito !== null) {
     agregar({ tipo: 'handoff.requested', ocurridoEnMs: e.ahoraMs, telefono: e.telefono, motivo: 'uso_extendido' },

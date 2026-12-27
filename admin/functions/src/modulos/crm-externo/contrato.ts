@@ -10,11 +10,12 @@ import { createHash, createHmac } from 'node:crypto';
 import { isIP } from 'node:net';
 
 export const CADUCIDAD_MS = 86_400_000; // 24 h desde ocurridoEn
+/** Un cambio de consentimiento insiste más: hasta 6 días, por debajo del TTL de la bandeja. */
+export const CADUCIDAD_CONSENTIMIENTO_MS = 6 * 86_400_000;
 export const TIEMPO_MAXIMO_MS = 5_000;
 export const VIGENCIA_SALIDA_MS = 7 * 86_400_000; // TTL de la bandeja
 export const TOPE_NOMBRE = 160;
 export const RE_KEY_ID = /^[A-Za-z0-9_-]{8,64}$/;
-export const RE_ALIAS = /^crm(0[1-9]|[1-9][0-9])$/;
 export const RUTA_WEBHOOK = '/v1/webhooks/novuchat';
 
 export type TipoCrm = 'contact.seen' | 'consent.updated' | 'handoff.requested';
@@ -51,7 +52,8 @@ export function cuerpoDelEvento(d: DocumentoDeSalida, eventId: string): string {
   if (d.nombre !== undefined) contacto['full_name'] = d.nombre;
   if (d.fuente !== undefined) contacto['source'] = d.fuente;
   if (d.adId !== undefined) contacto['referral_data'] = { ad_id: d.adId };
-  if (d.optInMarketing !== undefined) contacto['opt_in_marketing'] = d.optInMarketing;
+  // Solo la BAJA. El permiso (`true`) es una decisión pendiente de Andres: no se envía nunca.
+  if (d.optInMarketing === false) contacto['opt_in_marketing'] = false;
   if (d.noContactar === true) contacto['no_contactar'] = true;
   const cuerpo: Record<string, unknown> = {
     event_id: eventId,

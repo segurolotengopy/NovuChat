@@ -92,13 +92,12 @@ describe('con el módulo encendido', () => {
     await entrante(A, { texto: 'otra cosa' });
     expect(await bandeja(A)).toHaveLength(1);
   });
-  it('un «sí» de campaña aplicado crea un documento con optInMarketing true', async () => {
+  it('NIEGA: un «sí» de campaña aplicado no crea ningún permiso (decisión pendiente)', async () => {
     await sembrarEnviada(A);
     const r = await entrante(A, SI);
     expect(r.cuerpo['campanaSaliente']).toEqual({ resultado: 'respuesta' });
     const consent = (await bandeja(A)).filter((d) => d['tipo'] === 'consent.updated');
-    expect(consent).toHaveLength(1);
-    expect(consent[0]!['optInMarketing']).toBe(true);
+    expect(consent).toHaveLength(0);
   });
   it('un «no» crea un documento con optInMarketing false', async () => {
     await sembrarEnviada(A);
