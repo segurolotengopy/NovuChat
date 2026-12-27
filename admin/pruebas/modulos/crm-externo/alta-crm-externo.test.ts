@@ -224,10 +224,18 @@ describe('planilla, excluidos y comercio fuera de la réplica', () => {
     await correr(['--tenant', T, '--planilla', MAPA, '--aplicar']);
     await correr(['--tenant', T, '--key-id', KEY, '--aplicar']);
     await db.doc(`tenants/${T}/crmExterno/replica`).set({ datos: '{}' });
+    // (sin revisiones usadas, el documento se borra entero)
     expect(await correr(['--revertir', '--tenant', T, '--aplicar'])).toBe(0);
     expect(await doc('destino')).toBeUndefined();
     expect(await doc('planilla')).toBeUndefined();
     expect(await doc('replica')).toBeUndefined();
+  });
+  it('revertir conserva solo `revBase`, con la mayor revisión usada, y repetirlo no cambia nada', async () => {
+    await correr(['--tenant', T, '--key-id', KEY, '--aplicar']);
+    await db.doc(`tenants/${T}/crmExterno/replica`).set({ revBase: 3, datos: JSON.stringify({ a: { r: 7 }, b: { r: 2 } }), conteos: {} });
+    expect(await correr(['--revertir', '--tenant', T, '--aplicar'])).toBe(0);
+    expect(await doc('replica')).toEqual({ revBase: 7 });
+    expect(await correr(['--revertir', '--tenant', T])).toBe(0);
   });
   it('NIEGA: CEAMI, un archivo ilegible y un mapa inválido', async () => {
     for (const t of ['ceami', 'ceami-demo']) {

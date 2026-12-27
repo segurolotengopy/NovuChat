@@ -9,17 +9,19 @@
  * `LIMITE_DE_LA_FUNCTION_MS` desde el inicio de la invocación); el tiempo que queda se reparte entre los comercios que
  * faltan, y el primero rota cada hora. Lo que no entra queda para la pasada siguiente: el estado se guarda por fila.
  */
+import { randomUUID } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
-import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, type DocumentReference } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { tieneModulo, type FichaConCapacidades } from '../../registro.js';
-import { TIEMPO_MAXIMO_MS, VIGENCIA_SALIDA_MS, decidirTrasRespuesta } from './contrato.js';
+import { TIEMPO_MAXIMO_MS, VIGENCIA_SALIDA_MS, decidirTrasRespuesta, idDeEvento, nombreSaneado } from './contrato.js';
+import { documentoDeSalida } from './salida.js';
 import { ErrorDeReintento, procesarEventoCrm } from './emisor.js';
 import { destinoDelComercio, enviarFirmado, type Destino } from './envio.js';
 import { ErrorDeHoja, type LectorDeHoja } from './hoja.js';
 import {
   COMERCIO_EXCLUIDO, MAX_FILAS_DE_LA_HOJA, cuerpoSincronizado, encabezadosCorrectos, filaParaElCrm, filasPorLetra,
-  rangosDe, validarPlanilla, type ConfigPlanilla, type FilaLista,
+  conNoContactar, rangosDe, validarPlanilla, type ConfigPlanilla, type FilaLista,
 } from './planilla.js';
 
 export const TOPE_POR_PASADA = 150;
@@ -31,6 +33,8 @@ export const RECHAZOS_SEGUIDOS_MAXIMOS = 5;
 export const REPETIR_RECHAZADA_MS = 86_400_000;
 export const FALLAS_PARA_AVISAR = 3;
 export const SEGUIDOS_5XX_MAXIMOS = 5;
+/** Con menos fallas que estas, una baja conserva su prioridad. */
+export const FALLAS_CON_PRIORIDAD = 3;
 /** Un evento sin `estado` (el disparador no corrió o murió) se toma entre estos dos márgenes desde que se creó. */
 export const SIN_ESTADO_DESDE_MS = 5 * 60_000;
 export const SIN_ESTADO_HASTA_MS = 26 * 3_600_000;
@@ -75,8 +79,10 @@ interface Marca {
   h: string;           // huella de lo que se intentó
   n?: 1;               // se envió (o pudo llegar) `no_contactar: true`
   i?: 1;               // envío incierto: se reenvía con otra revisión
+  e?: 1;               // el CRM la aceptó, o pudo llegarle, alguna vez
   x?: number;          // rechazada (4xx): cuándo
-  f?: number;          // falló con 5xx: cuándo
+  f?: number;          // falló (5xx, corte o espera agotada): cuándo
+  k?: number;          // fallas seguidas
 }
 type Marcas = Record<string, Marca>;
 
@@ -98,18 +104,23 @@ async function telefonos(q: FirebaseFirestore.Query): Promise<Set<string>> {
 async function reintentarBandeja(d: DepsReplica, tenantId: string, plazo: number, r: ResumenDeComercio): Promise<void> {
   const bandeja = d.db.collection(`tenants/${tenantId}/salidaCrm`);
   const marcados = await bandeja.where('porReintentar', '==', true).limit(200).get();
+  // Los consentimientos pendientes se piden además aparte: el tope de arriba no los deja fuera.
+  const consentimientos = await bandeja.where('porReintentar', '==', true).where('tipo', '==', 'consent.updated').limit(200).get();
   // `vence` = creación + la vigencia: sirve de fecha de alta sin escribir nada más en la ingesta.
   const ahora = d.ahora();
   const recientes = await bandeja.where('vence', '>', Timestamp.fromMillis(ahora - SIN_ESTADO_HASTA_MS + VIGENCIA_SALIDA_MS)).limit(500).get();
-  const candidatos = new Map(marcados.docs.map((x) => [x.id, x.data()]));
+  const candidatos = new Map([...marcados.docs, ...consentimientos.docs].map((x) => [x.id, x.data()]));
   for (const x of recientes.docs) {
     const vence = x.get('vence') as Timestamp;
     if (x.get('estado') === undefined && vence.toMillis() - VIGENCIA_SALIDA_MS <= ahora - SIN_ESTADO_DESDE_MS) candidatos.set(x.id, x.data());
   }
   r.consentimientosPendientes = [...candidatos.values()].filter((x) => x['tipo'] === 'consent.updated').length;
-  // Primero lo que menos veces falló: un evento que siempre da 500 no tapa a los de atrás.
+  // Primero las bajas nuevas o con pocas fallas; el resto por intentos: una que siempre falla no deja sin salir a nadie.
+  const sinPermiso = (x: Record<string, unknown>): number => (x['tipo'] === 'consent.updated' && x['optInMarketing'] !== true ? 0 : 1);
   const veces = (x: Record<string, unknown>): number => (typeof x['intentos'] === 'number' ? x['intentos'] : 0);
-  const enOrden = [...candidatos].sort(([, a], [, b]) => veces(a) - veces(b)).slice(0, TOPE_DE_REINTENTOS);
+  const atras = (x: Record<string, unknown>): number => (sinPermiso(x) === 0 && veces(x) < FALLAS_CON_PRIORIDAD ? 0 : 1);
+  const enOrden = [...candidatos].sort(([, a], [, b]) => atras(a) - atras(b) || veces(a) - veces(b) || sinPermiso(a) - sinPermiso(b))
+    .slice(0, TOPE_DE_REINTENTOS);
   let seguidos = 0;
   for (const [eventId, datos] of enOrden) {
     if (d.ahora() + ESPERA_ENTRE_ENVIOS_MS + TIEMPO_MAXIMO_MS > plazo) break;
@@ -172,22 +183,39 @@ async function replicarPlanilla(
     porGuardar = 0;
   };
 
-  // Dos filas con el mismo ID y teléfono: vale la última de la hoja.
-  const listas = new Map<string, FilaLista>();
-  const presentes = new Set<string>();
+  // Dos filas con el mismo ID y teléfono: vale la última de la hoja, sea cual sea su estado.
+  const porRef = new Map<string, Record<string, unknown>>();
   for (const cruda_ of filas) {
     const f = filaParaElCrm(tenantId, config, cruda_, opciones);
-    if ('omitida' in f) {
-      if ('ref' in f) presentes.add(corto(f.ref));
-      if (f.omitida === 'sin_id') r.sinId++;
-      else if (f.omitida === 'sin_telefono') r.sinTelefono++;
-      else if (f.omitida === 'excluida') r.excluidas++;
-      else if (f.omitida === 'riesgo') r.riesgo++;
-      continue;
+    if ('ref' in f) {
+      if (porRef.has(f.ref)) r.repetidas++;
+      porRef.set(f.ref, cruda_);
+    } else if (f.omitida === 'sin_id') r.sinId++;
+    else if (f.omitida === 'sin_telefono') r.sinTelefono++;
+  }
+  // El riesgo y el «no contactar» valen por TELÉFONO: lo que diga una fila vale para todas las suyas.
+  const presentes = new Set<string>();
+  const enRiesgo = new Set(opciones.enRiesgo);
+  const refsDe = new Map<string, string[]>();
+  for (const [ref, cruda_] of porRef) {
+    presentes.add(corto(ref));
+    const f = filaParaElCrm(tenantId, config, cruda_, opciones);
+    if (!('omitida' in f)) {
+      const t = String(f.contact['phone_e164']).replace(/\D/g, '');
+      if (f.contact['no_contactar'] === true) conBaja.add(t);
+      refsDe.set(t, [...(refsDe.get(t) ?? []), ref]);
+    } else if (f.omitida === 'riesgo') {
+      enRiesgo.add(f.telefono);
+      if (f.noContactar) conBaja.add(f.telefono);
+      refsDe.set(f.telefono, [...(refsDe.get(f.telefono) ?? []), ref]);
     }
-    if (listas.has(f.ref)) r.repetidas++;
-    listas.set(f.ref, f);
-    presentes.add(corto(f.ref));
+  }
+  const listas = new Map<string, FilaLista>();
+  for (const [ref, cruda_] of porRef) {
+    const f = filaParaElCrm(tenantId, config, cruda_, { ...opciones, enRiesgo });
+    if (!('omitida' in f)) listas.set(ref, f);
+    else if (f.omitida === 'excluida') r.excluidas++;
+    else if (f.omitida === 'riesgo') r.riesgo++;
   }
   const conteos = {
     sin_id: r.sinId, sin_telefono: r.sinTelefono, excluidas: r.excluidas, riesgo: r.riesgo,
@@ -196,17 +224,71 @@ async function replicarPlanilla(
   const previos = (estado?.['conteos'] ?? {}) as Record<string, unknown>;
   if (Object.entries(conteos).some(([k, v]) => previos[k] !== v)) await refEstado.set({ conteos }, { merge: true });
 
-  // Lo que ya falló con 5xx va al final: no tapa a las demás.
-  const enOrden = [...listas.values()].sort((a, b) => (marcas[corto(a.ref)]?.f ?? 0) - (marcas[corto(b.ref)]?.f ?? 0));
+  // «No contactar» ya avisado por un evento de la bandeja: si la marca se quitó antes de que esta pasada la viera, hay
+  // que desdecirlo igual. Se anota `desdicho` en el evento (vive lo que su TTL), solo cuando ya terminó: uno pendiente
+  // todavía puede entregar su `true` después, y entonces hay que volver a decir `false`.
+  const bandeja = d.db.collection(`tenants/${tenantId}/salidaCrm`);
+  const avisados = new Map<string, DocumentReference[]>();
+  const entregados = new Set<string>();
+  const pendientes = new Set<string>();
+  for (const x of (await bandeja.where('noContactar', '==', true).get()).docs) {
+    const t = String(x.get('telefono'));
+    const estadoDelEvento = x.get('estado') as string | undefined;
+    const entregado = estadoDelEvento === 'enviado' || estadoDelEvento === 'duplicado';
+    if (entregado && x.get('desdicho') !== true) entregados.add(t);
+    // Pendiente es solo el que todavía se va a retomar (el mismo criterio de `reintentarBandeja`).
+    const vence = x.get('vence') as Timestamp | undefined;
+    const seRetoma = x.get('porReintentar') === true
+      || (vence !== undefined && vence.toMillis() - VIGENCIA_SALIDA_MS > d.ahora() - SIN_ESTADO_HASTA_MS);
+    if (estadoDelEvento === undefined && seRetoma) pendientes.add(t);
+    if ((!entregado && x.get('pudoLlegar') !== true) || x.get('desdicho') === true) continue;
+    avisados.set(t, [...(avisados.get(t) ?? []), ...(estadoDelEvento !== undefined ? [x.ref] : [])]);
+  }
+  // Una fila que no sale, pero cuyo contacto el CRM ya tiene: la baja viaja como un `consent.updated` común, una vez.
+  for (const [t, refs] of refsDe) {
+    if (!enRiesgo.has(t) || !conBaja.has(t) || pendientes.has(t)) continue;
+    const enviadas = refs.map((ref) => corto(ref)).filter((c) => marcas[c]?.e || marcas[c]?.i);
+    if (enviadas.length === 0 || enviadas.every((c) => marcas[c]!.n && !marcas[c]!.i)) continue;
+    if (!entregados.has(t)) {
+      const nombre = nombreSaneado((await comercio.doc(`wa_${t}`).get()).data()?.['nombreContacto']);
+      const ahora = d.ahora();
+      const eventId = idDeEvento(tenantId, 'consent.updated', t, `nc:${randomUUID()}`);
+      await bandeja.doc(eventId).create(documentoDeSalida({
+        eventId, tipo: 'consent.updated', ocurridoEnMs: ahora, venceMs: ahora + VIGENCIA_SALIDA_MS, telefono: t,
+        noContactar: true, ...(nombre !== undefined ? { nombre } : {}),
+      }));
+    }
+    // Queda anotado aunque el evento venza; al volver a salir, la fila va entera con otra revisión.
+    for (const c of enviadas) { marcas[c] = { r: marcas[c]!.r, h: '', e: 1, n: 1 }; porGuardar++; }
+  }
+  const telefonoDe = (f: FilaLista): string => String(f.contact['phone_e164']).replace(/\D/g, '');
+  const marcada = (f: FilaLista): boolean => f.contact['no_contactar'] === true;
+  /** Ya no está marcada, pero al CRM se le dijo (o pudo llegarle) que sí. */
+  const porDesdecir = (f: FilaLista): boolean => !marcada(f) && (marcas[corto(f.ref)]?.n === 1 || avisados.has(telefonoDe(f)));
+  const cambio = (f: FilaLista): boolean => {
+    const m = marcas[corto(f.ref)];
+    return porDesdecir(f) || (marcada(f) && (m?.n !== 1 || m.i === 1));
+  };
+  // Lo que ya falló va al final: no tapa a las demás. Delante, las filas cuyo «no contactar» cambió, y una así
+  // conserva su prioridad en sus primeras fallas.
+  const orden = (f: FilaLista): [number, number, number] => {
+    const m = marcas[corto(f.ref)];
+    const primero = cambio(f);
+    const atras = m?.f !== undefined && !(primero && (m.k ?? 1) < FALLAS_CON_PRIORIDAD);
+    return [atras ? 1 : 0, primero ? 0 : 1, m?.f ?? 0];
+  };
+  const enOrden = [...listas.values()].map((f) => [orden(f), f] as const)
+    .sort(([a], [b]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map(([, f]) => f);
   let intentos = 0;
   let rechazosSeguidos = 0;
   let fallosSeguidos = 0;
   try {
-    for (const f of enOrden) {
+    for (let f of enOrden) {
       const clave = corto(f.ref);
-      const huella = corto(f.huella);
+      let huella = corto(f.huella);
       const previa = marcas[clave];
-      if (previa && !previa.i && previa.h === huella && (previa.x === undefined || d.ahora() - previa.x < REPETIR_RECHAZADA_MS)) {
+      if (previa && !previa.i && previa.h === huella
+        && (previa.x === undefined ? !(porDesdecir(f) && avisados.has(telefonoDe(f))) : d.ahora() - previa.x < REPETIR_RECHAZADA_MS)) {
         if (previa.x === undefined) r.sinCambios++;
         else r.rechazadas++;
         continue;
@@ -214,35 +296,49 @@ async function replicarPlanilla(
       if (r.codigo !== undefined || intentos >= TOPE_POR_PASADA
         || d.ahora() + ESPERA_ENTRE_ENVIOS_MS + TIEMPO_MAXIMO_MS > plazo) { r.pendientes++; continue; }
       if (intentos > 0) await d.esperar(ESPERA_ENTRE_ENVIOS_MS);
+      // Justo antes de enviar se releen la conversación y la baja: pudo entrar en riesgo o darse de baja en la pasada.
+      const tel = telefonoDe(f);
+      const [baja, conversacion] = await d.db.getAll(d.db.doc(`tenants/${tenantId}/bajas/wa_${tel}`), comercio.doc(`wa_${tel}`));
+      if (conversacion!.data()?.['riesgoEn']) { r.pendientes++; continue; } // la próxima pasada la trata como tal
+      if (!marcada(f) && (baja!.exists || conversacion!.data()?.['noContactar'] === true)) {
+        f = conNoContactar(f, true);
+        huella = corto(f.huella);
+      }
       intentos++;
-      const rev = !previa ? revBase + 1 : previa.i || previa.h !== huella ? previa.r + 1 : previa.r;
-      const marcada = f.contact['no_contactar'] === true;
-      // La marca se quitó y antes se había enviado: se desdice una vez.
-      const envio_ = !marcada && previa?.n ? { ...f, contact: { ...f.contact, no_contactar: false } } : f;
-      const pudoLlegar = marcada || previa?.n === 1;
+      // Todo reenvío sube la revisión, también el de una rechazada a las 24 h.
+      const rev = previa ? previa.r + 1 : revBase + 1;
+      const desdecir = porDesdecir(f);
+      const salio = previa?.e === 1 || previa?.i === 1 ? { e: 1 as const } : {};
+      const envio_ = desdecir ? conNoContactar(f, false) : f;
+      const pudoLlegar = marcada(f) || previa?.n === 1 || desdecir;
+      const fallo = { f: d.ahora(), k: (previa?.k ?? 0) + 1 };
       const envio = await enviarFirmado(d.fetch, destino, cuerpoSincronizado(tenantId, envio_, rev, d.ahora()), d.ahora());
-      const incierta: Marca = { r: rev, h: huella, i: 1, ...(pudoLlegar ? { n: 1 as const } : {}) };
+      const incierta: Marca = { r: rev, h: huella, i: 1, e: 1, ...(pudoLlegar ? { n: 1 as const } : {}) };
       if ('codigo' in envio) {
         // Sin conexión por la dirección no salió nada; un corte o una espera agotada deja la duda.
-        if (envio.codigo !== 'DestinoPrivado' && envio.codigo !== 'DnsSinRespuesta') { marcas[clave] = incierta; porGuardar++; }
+        // Además, va al final en la pasada siguiente y cuenta como atascada.
+        if (envio.codigo !== 'DestinoPrivado' && envio.codigo !== 'DnsSinRespuesta') { marcas[clave] = { ...incierta, ...fallo }; porGuardar++; }
         r.codigo = envio.codigo; r.pendientes++; continue;
       }
       const decision = decidirTrasRespuesta(envio.status, envio.texto);
       if ('reintentar' in decision) {
         r.pendientes++;
         if (envio.status < 500) { r.codigo = decision.codigo; continue; }
-        marcas[clave] = { ...incierta, f: d.ahora() };
+        marcas[clave] = { ...incierta, ...fallo };
         if (++fallosSeguidos >= SEGUIDOS_5XX_MAXIMOS) r.codigo = `seguidos_http_${envio.status}`;
       } else if (decision.final === 'rechazado') {
         // La clave o la dirección no sirven: se detiene el comercio, sin marcar la fila.
         if (envio.status === 401 || envio.status === 403 || (envio.status >= 300 && envio.status < 400)) {
           r.codigo = `http_${envio.status}`; r.pendientes++; continue;
         }
-        marcas[clave] = { r: rev, h: huella, x: d.ahora(), ...(previa?.n ? { n: 1 as const } : {}) };
+        marcas[clave] = { r: rev, h: huella, x: d.ahora(), ...salio, ...(previa?.n || desdecir ? { n: 1 as const } : {}) };
         r.rechazadas++;
         if (++rechazosSeguidos >= RECHAZOS_SEGUIDOS_MAXIMOS) r.codigo = `rechazos_http_${envio.status}`;
       } else {
-        marcas[clave] = { r: rev, h: huella, ...(marcada ? { n: 1 as const } : {}) };
+        marcas[clave] = { r: rev, h: huella, e: 1, ...(marcada(f) ? { n: 1 as const } : {}) };
+        if (desdecir) {
+          await Promise.all((avisados.get(tel) ?? []).map((ref) => ref.update({ desdicho: true }).catch(() => {})));
+        }
         r.enviadas++;
         rechazosSeguidos = 0;
         fallosSeguidos = 0;

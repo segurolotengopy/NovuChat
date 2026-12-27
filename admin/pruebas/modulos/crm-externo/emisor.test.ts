@@ -197,12 +197,11 @@ describe('NIEGA', () => {
     expect(e['estado']).toBe('rechazado');
     expect(e['motivo']).toBe('redireccion');
   });
-  it('un permiso pendiente en la bandeja queda retenido y no sale', async () => {
+  it('el permiso sin baja se envía como opt_in_marketing true', async () => {
     await sembrar({ tipo: 'consent.updated', optInMarketing: true });
     const { f, llamadas } = falso(202);
     await procesarEventoCrm(deps(f));
-    expect(llamadas).toHaveLength(0);
-    expect((await estado())['estado']).toBe('retenido');
+    expect(JSON.parse(llamadas[0]!.init.body as string).contact.opt_in_marketing).toBe(true);
   });
   it('sin secreto: sin_secreto y sin fetch', async () => {
     await sembrar();
@@ -311,5 +310,55 @@ describe('crisis y comercio excluido', () => {
     const r = await destinoDelComercio({ db, resolverDns: dns, secretoDe: () => SECRETO }, t);
     expect(r).toMatchObject({ ok: false, motivo: 'comercio_excluido' });
     await db.doc(`tenants/${t}/crmExterno/destino`).delete();
+  });
+});
+
+describe('permiso de marketing', () => {
+  const PERMISO = { tipo: 'consent.updated', optInMarketing: true };
+  const conversacion = () => db.doc(`tenants/${T}/conversaciones/wa_${TEL}`);
+  beforeEach(async () => {
+    await conversacion().delete();
+    await db.doc(`tenants/${T}/crmExterno/replica`).delete();
+  });
+  afterAll(async () => { await conversacion().delete(); });
+
+  it.each([
+    ['una baja', () => db.doc(`tenants/${T}/bajas/wa_${TEL}`).set({ desde: Timestamp.now() })],
+    ['«no contactar»', () => conversacion().set({ noContactar: true })],
+    ['marca de riesgo', () => conversacion().set({ riesgoEn: Timestamp.now() })],
+  ])('NIEGA con %s vigente: superado, sin fetch y sin contarse como perdido', async (_n, marcar) => {
+    await marcar();
+    await sembrar(PERMISO);
+    const { f, llamadas } = falso(202);
+    await procesarEventoCrm(deps(f));
+    expect(llamadas).toHaveLength(0);
+    expect((await estado())['estado']).toBe('superado');
+    expect(await contador()).toBeUndefined();
+  });
+  it('caduca a las 24 h, no a los 6 días', async () => {
+    await sembrar(PERMISO);
+    const { f, llamadas } = falso(202);
+    await procesarEventoCrm(deps(f, { ahoraMs: AHORA + 86_400_001 }));
+    expect(llamadas).toHaveLength(0);
+    expect((await estado())['estado']).toBe('caducado');
+  });
+  it('un documento `retenido` antiguo no se revive', async () => {
+    await sembrar({ ...PERMISO, estado: 'retenido' });
+    const { f, llamadas } = falso(202);
+    await procesarEventoCrm(deps(f));
+    expect(llamadas).toHaveLength(0);
+    expect((await estado())['estado']).toBe('retenido');
+  });
+});
+
+describe('¿pudo llegar?', () => {
+  it.each([
+    ['un 503', {}, 503, true],
+    ['un DNS que no resuelve', { resolverDns: async () => [] }, 202, undefined],
+    ['sin secreto', { secretoDe: () => null }, 202, undefined],
+  ])('tras %s queda anotado solo si la petición salió', async (_n, extra, status, esperado) => {
+    await sembrar({ tipo: 'consent.updated', noContactar: true });
+    await expect(procesarEventoCrm(deps(falso(status).f, extra))).rejects.toThrow();
+    expect((await estado())['pudoLlegar']).toBe(esperado);
   });
 });

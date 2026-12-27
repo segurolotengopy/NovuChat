@@ -156,7 +156,8 @@ export interface FilaLista {
 
 export type ResultadoDeFila = FilaLista
   | { omitida: 'vacia' | 'sin_id' | 'sin_telefono' }
-  | { omitida: 'excluida' | 'riesgo'; ref: string };
+  | { omitida: 'excluida'; ref: string }
+  | { omitida: 'riesgo'; ref: string; telefono: string; noContactar: boolean };
 
 export function filaParaElCrm(tenantId: string, config: ConfigPlanilla, fila: Record<string, unknown>, o: OpcionesDeFila): ResultadoDeFila {
   const crudo = (campo: string): unknown => {
@@ -171,11 +172,13 @@ export function filaParaElCrm(tenantId: string, config: ConfigPlanilla, fila: Re
   if (!/^[1-9][0-9]{9,14}$/.test(telefono)) return { omitida: 'sin_telefono' };
   const ref = sha256(`${tenantId}|${id}|${telefono}`);
   if (o.excluidos.has(telefono)) return { omitida: 'excluida', ref };
-  if (o.enRiesgo.has(telefono)) return { omitida: 'riesgo', ref };
+  const noContactar = o.noContactar.has(telefono) || !/^(|no|false|0)$/i.test(de('noContactar', 40));
+  const enRiesgo = { omitida: 'riesgo' as const, ref, telefono, noContactar };
+  if (o.enRiesgo.has(telefono)) return enRiesgo;
   for (const campo of Object.keys(config.columnas)) {
     if (!CAMPOS_DE_MARCA.test(campo)) continue;
     const t = de(campo);
-    if (/\briesgo\b/i.test(t) || config.marcasDeRiesgo.includes(t)) return { omitida: 'riesgo', ref };
+    if (/\briesgo\b/i.test(t) || config.marcasDeRiesgo.includes(t)) return enRiesgo;
   }
 
   const contact: Record<string, unknown> = { phone_e164: `+${telefono}` };
@@ -186,7 +189,7 @@ export function filaParaElCrm(tenantId: string, config: ConfigPlanilla, fila: Re
   if (empresa !== '') contact['company'] = empresa;
   if (origen !== '') contact['source'] = origen;
   // Va dentro de la huella: una baja posterior reenvía la fila.
-  if (o.noContactar.has(telefono) || !/^(|no|false|0)$/i.test(de('noContactar', 40))) contact['no_contactar'] = true;
+  if (noContactar) contact['no_contactar'] = true;
 
   const row: Record<string, unknown> = { external_ref: ref };
   const fields: Record<string, string> = {};
@@ -217,6 +220,12 @@ export function filaParaElCrm(tenantId: string, config: ConfigPlanilla, fila: Re
   row['fields'] = Object.fromEntries(Object.entries(fields).sort(([a], [b]) => (a < b ? -1 : 1)));
   const summary = de('resumen', 2000);
   return { ref, contact, row, summary, huella: sha256(JSON.stringify([contact, row, summary])) };
+}
+
+/** La misma fila con otra marca de «no contactar» (última clave de `contact`): la huella, y con ella el `event_id`, la incluye. */
+export function conNoContactar(f: FilaLista, valor: boolean): FilaLista {
+  const contact = { ...f.contact, no_contactar: valor };
+  return { ...f, contact, huella: sha256(JSON.stringify([contact, f.row, f.summary])) };
 }
 
 export function idSincronizado(tenantId: string, ref: string, rev: number, huella: string): string {
