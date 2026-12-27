@@ -19,6 +19,7 @@ import { entornoDelEmulador } from '../../core/entorno-del-hijo.ts';
 // @ts-expect-error módulo .mjs sin tipos
 import { aplicarModeloDeVenta, CORTE_DEL_SISTEMA, crearArmadorDeVenta, NODOS_QUE_SUMA_EL_MODELO, opcionesDelModeloClaude } from '../../../../Flujos/src/modulos/venta-digital/construir-venta.mjs';
 import { codigoDePreparar, esNodoModeloAnthropic, hallazgosDelModelo, URL_ANTHROPIC } from '../../../../Flujos/src/core/modelo/modelo.mjs';
+import { sinControlDeRespaldo } from '../../../../Flujos/src/core/modelo/control-de-respaldo.mjs';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = Record<string, any>;
@@ -150,11 +151,12 @@ describe('Casa Bermejo con la opción encendida (18/12/2026): el JSON versionado
   for (const ruta of BERMEJO) {
     const f = leer(ruta);
     it(`${ruta}: Claude Haiku 5.5, +2 nodos sobre los 76 y 70 de antes (72 y 66 más los 4 de la ráfaga, tramo 3b), y la guardia común no halla nada`, () => {
-      expect((f['nodes'] as J[]).length).toBe(variante(ruta) === 'prueba' ? 75 : 83);   // +2 la ficha vigente del anuncio en producción (24/12/2026); +1 «Traer catálogo del otro mercado» (19/12/2026, excepción autorizada por Andres)
+      expect((f['nodes'] as J[]).length).toBe(variante(ruta) === 'prueba' ? 82 : 90);   // +7 el control de respaldo encendido (26/12/2026); +2 la ficha vigente del anuncio en producción (24/12/2026); +1 «Traer catálogo del otro mercado» (19/12/2026, excepción autorizada por Andres)
       expect(nodo(f, LLAMADA)['type']).toBe('n8n-nodes-base.code');
       expect(nodo(f, HTTP)['parameters'].url).toBe(URL_ANTHROPIC);
       expect(nodo(f, HTTP)['credentials']).toEqual({ anthropicApi: { id: '', name: 'Anthropic NovuChat' } });
-      expect(hallazgosDelModelo(f, opcionesDelModeloClaude(MODELO, variante(ruta)))).toEqual([]);
+      // La guardia de la cadena de Claude se mide sin el control (como en el armador); el control tiene la suya.
+      expect(hallazgosDelModelo(sinControlDeRespaldo(f as never), opcionesDelModeloClaude(MODELO, variante(ruta)))).toEqual([]);
       expect(String(nodo(f, PREPARAR)['parameters'].jsCode)).toContain('"claude-haiku-5-5"');
     });
     it(`${ruta}: NEGADO: con otra credencial la guardia lo rechaza`, () => {

@@ -19,10 +19,11 @@ import { RUTAS_RELATIVAS_E3 } from './librerias-comunes-e3';
 import { cargarFuenteConDatos } from './datos-del-comercio';
 import { ejecutar } from '../../lib/flujo';
 import { RAIZ_REPO } from '../../core/fuente-vm';
+import { sinElControl } from './mundo';
 
 const FLUJOS = join(__dirname, '../../../../Flujos/experimental');
 const RUTAS = [
-  '../src/core/texto/frase.js', '../src/modulos/venta-digital/datos-del-comercio.js', '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/voz-del-guion.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
+  '../src/core/texto/frase.js', '../src/modulos/venta-digital/datos-del-comercio.js', '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/voz-del-guion.js', '../src/modulos/venta-digital/detalle-del-modelo.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
   '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/negativa-sin-respaldo.js', '../src/core/texto/filtro-redaccion-opciones.js', '../src/modulos/venta-digital/texto-del-modelo.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/modulos/catalogo-web/boton-del-catalogo.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js', '../src/modulos/venta-digital/montos-del-texto.js', '../src/modulos/pedidos/paso-de-pedido.js', '../src/modulos/pedidos/pedido-con-qr-abierto.js', '../src/modulos/pedidos/destino-unico.js', '../src/modulos/catalogo-web/moneda-del-carrito.js', '../src/modulos/pedidos/envio.js', '../src/core/conversacion/respuesta-coherente.js', '../src/modulos/pedidos/consultas-del-cliente.js',
   ...RUTAS_RELATIVAS_E3,
   '../clientes/casa-bermejo/src/lib/externo-base.js', '../clientes/casa-bermejo/src/lib/externo-motor.js', '../clientes/casa-bermejo/src/lib/externo-pedido.js', '../clientes/casa-bermejo/src/lib/externo-resolver.js', '../clientes/casa-bermejo/src/lib/externo-modelo.js', '../src/modulos/venta-digital/nodos/_comun.js',
@@ -84,7 +85,8 @@ const MENSAJES = [
 ];
 
 describe('Casa Bermejo con Haiku 5.5: el cuerpo de la llamada (sin red, corre siempre)', () => {
-  const flujo = JSON.parse(readFileSync(join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/casa-bermejo.json'), 'utf8')) as { nodes: { name: string; parameters: J }[] };
+  // Sin el control de respaldo: aquí se mide la llamada de conversación y la lectura de su respuesta (el control tiene sus propias pruebas).
+  const flujo = sinElControl(JSON.parse(readFileSync(join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/casa-bermejo.json'), 'utf8'))) as unknown as { nodes: { name: string; parameters: J }[] };
   const codigo = (n: string) => String(flujo.nodes.find((x) => x.name === n)!.parameters['jsCode']);
   const pedidoDe = (texto: string, ficha: J = {}): J => (ejecutar(codigo('Preparar pedido (Conversar con el modelo)'), [{ cuerpoModelo: f('vxCuerpoModelo')(contexto(texto, ficha)) }])[0] as J)['pedidoModelo'] as J;
 
@@ -131,7 +133,8 @@ describe('Casa Bermejo con Haiku 5.5: el cuerpo de la llamada (sin red, corre si
 });
 
 describe.skipIf(!ACTIVA)('Casa Bermejo con Haiku 5.5: la API REAL con el cuerpo que arma el flujo', () => {
-  const flujo = JSON.parse(readFileSync(join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/casa-bermejo.json'), 'utf8')) as { nodes: { name: string; parameters: J }[] };
+  // Sin el control de respaldo: aquí se mide la llamada de conversación y la lectura de su respuesta (el control tiene sus propias pruebas).
+  const flujo = sinElControl(JSON.parse(readFileSync(join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/casa-bermejo.json'), 'utf8'))) as unknown as { nodes: { name: string; parameters: J }[] };
   const codigo = (n: string) => String(flujo.nodes.find((x) => x.name === n)!.parameters['jsCode']);
 
   it('5 mensajes típicos: el cuerpo parsea con el esquema, el bloque estable se cachea y la caché se lee', async () => {

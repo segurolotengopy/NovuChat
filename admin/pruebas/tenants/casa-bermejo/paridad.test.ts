@@ -17,7 +17,7 @@ import { hallazgosDeLaRafaga, NODOS_DE_LA_RAFAGA, quitarRafaga } from '../../../
 // @ts-expect-error — el armador es un módulo .mjs sin tipos
 import { OPCIONES_DE_LA_RAFAGA } from '../../../../Flujos/clientes/casa-bermejo/construir.mjs';
 import { sinViaEnlace } from '../../lib/via-enlace-del-guardado';
-import { PRODUCCION } from './mundo';
+import { PRODUCCION, sinElControl } from './mundo';
 import {
   DIFERENCIAS_ANTERIORES, DIFERENCIAS_AUDITORIA_2312, DIFERENCIAS_CUERPO_DEL_MODELO, DIFERENCIAS_DECLARADAS, DIFERENCIAS_HAIKU, DIFERENCIAS_SILVANA_CODIGO, DIFERENCIAS_SILVANA_RECIBE, GUIONES, QR_POR_ENLACE, GUIONES_PENDIENTES, canonico, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
   type DiferenciaDeclarada, type ResultadoGuion,
@@ -53,7 +53,8 @@ const sinFicha = (f: Flujo): Flujo => {
   for (const salidas of Object.values(conex)) for (const lista of salidas.main ?? []) for (const d of lista ?? []) if (d.node === PREGUNTA) d.node = destino.node;
   return c;
 };
-const sinRafaga = (f: Flujo): Flujo => sinFicha(sinOtroMercado(quitarRafaga(JSON.parse(JSON.stringify(f)) as Flujo) as Flujo));
+// El control de respaldo (encendido el 26/12/2026, +7 nodos) también se quita: su conducta se prueba aparte (`control-de-respaldo-flujo.test.ts`).
+const sinRafaga = (f: Flujo): Flujo => sinFicha(sinOtroMercado(quitarRafaga(sinElControl(f)) as Flujo));
 /** Orden de Andres del 23/12/2026 (quitar el alias de pagos en Argentina): deshace SOLO su cambio de DATOS (los textos de Argentina vuelven a los de antes y `cobroPorAliasAr` se enciende) para que la red siga midiendo el CÓDIGO.
  * La conducta con el dato apagado y los textos nuevos se prueba en `argentina-pago-con-recepcion-23-12.test.ts`. Cada texto nuevo tiene que estar en «Config base»: si cambia, esto falla. */
 const TEXTOS_DEL_23_12: [nuevo: string, antes: string][] = [
@@ -163,7 +164,9 @@ describe('1. la copia congelada es la que se dice', () => {
     const antesNombres = new Set(asignaciones(ANTES_F).map((x) => x['name']));
     const nuevas = asignaciones(ahoraF).map((x) => String(x['name'])).filter((n) => !antesNombres.has(n)).sort();
     // 26/12/2026: además, el comercio propio que declara la vía de datos en vivo.
-    expect(nuevas).toEqual([...DATOS_DEL_TENANT, 'tenantId'].sort());
+    // y el dato que enciende el control de respaldo.
+    expect(nuevas).toEqual([...DATOS_DEL_TENANT, 'tenantId', 'controlDeRespaldo'].sort());
+    expect(ahoraPorNombre.get('controlDeRespaldo')?.['value']).toBe('true');
     expect(ahoraPorNombre.get('tenantId')?.['value']).toBe('casa-bermejo');
     expect(disco.equals(BYTES_CONGELADOS)).toBe(false);
   });
@@ -322,7 +325,7 @@ describe('6. la ráfaga (tramo 3b, 18/12/2026) se declara aparte: es la única d
     // Con las mismas opciones con que lo arma `construir.mjs` (sin ellas la pieza común no termina: anotado para el revisor).
     expect(hallazgosDeLaRafaga(PRODUCCION, { exigir: true, campos: OPCIONES_DE_LA_RAFAGA.campos, fuente: OPCIONES_DE_LA_RAFAGA.fuente, consumidor: OPCIONES_DE_LA_RAFAGA.consumidor })).toEqual([]);
     expect(sinRafaga(PRODUCCION).nodes).toHaveLength(76);
-    expect(PRODUCCION.nodes).toHaveLength(83);   // + los dos de la ficha del anuncio (24/12/2026) y + «Traer catálogo del otro mercado» (19/12/2026), que `sinRafaga` también deshace
+    expect(PRODUCCION.nodes).toHaveLength(90);   // + los 7 del control de respaldo (26/12/2026), + los dos de la ficha del anuncio (24/12/2026) y + «Traer catálogo del otro mercado» (19/12/2026), que `sinRafaga` también deshace
   });
 });
 
