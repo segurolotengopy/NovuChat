@@ -105,6 +105,28 @@ describe('qué sale', () => {
   });
 });
 
+describe('pedir la ubicación sin texto aprobado: se transfiere con el botón de recepción', () => {
+  const B = { id: 'billetera-cuero', cantidad: 1, detalle: '' };
+  const extra = { lineas: [B], entrega: { modo: 'Envío en La Paz', ciudad: 'La Paz', nombre: 'Ana Pérez', direccion: 'Av. Arce 2345, Sopocachi', telefono: '71234567' } };
+  const PIDE = 'envíenlo a la Av. Arce 2345, Ana Pérez 71234567';
+  const tipo = (t: { r: ReturnType<typeof hablar> }): string => String((((t.r.mensajes[0] as J)['payload'] as J)['interactive'] as J | undefined)?.['type'] ?? '');
+  it.each([['rechazada dos veces', rechazo], ['la revisión caída', caida]] as const)('%s: un mensaje con el botón, sin el de ubicación; la ubicación se pide después', (_n, modo) => {
+    const w = mundo();
+    w.decir('quiero una billetera de cuero', { primera: respuesta('Con gusto.', { lineas: [B] }) });
+    const t = w.decir(PIDE, modo('Lleva un obsequio.', extra));
+    expect(t.r.mensajes).toHaveLength(1);
+    conBoton(t.r);
+    expect(tipo(t)).not.toBe('location_request_message');
+    expect(t.salio).toContain(PASE);
+    expect(t.r.avisos).toHaveLength(1);
+    expect(w.ficha()['cierre']).toBe(true);
+    expect((w.ficha()['entrega'] as J)['direccion']).toBe('Av. Arce 2345, Sopocachi');
+    const s = w.decir('ya', { primera: respuesta('Con gusto.', { lineas: [B] }), revision: VALE });
+    expect(tipo(s)).toBe('location_request_message');
+    expect(s.r.mensajes).toHaveLength(1);
+  });
+});
+
 describe('pedido, entrega y ficha se cumplen igual', () => {
   const B = { id: 'billetera-cuero', cantidad: 1, detalle: '' };
   const L = { id: 'llavero-llama', cantidad: 1, detalle: '' };

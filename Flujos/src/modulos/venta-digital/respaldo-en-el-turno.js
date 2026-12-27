@@ -2,7 +2,8 @@
 // Se pega DESPUÉS de `motor.js` y de `detalle-del-modelo.js`, y envuelve `vdResolverModelo`. Sin el control (no llega `respaldo`) la conducta es la del motor, sin cambios. Sin texto ni nombre de cliente.
 // 1. El `detalle` de cada línea es texto libre del modelo y la revisión no lo ve: pasa por `ddDetallesDichos` (solo variantes dichas por el cliente). Los colores del catálogo del comercio que la lista común no trae son su dato `coloresDelCatalogo`.
 // 2. `respaldo: 'fija'` (nada del modelo se aprobó): el pedido, la entrega y la ficha se resuelven igual, con los campos de la primera respuesta, y en lugar de su texto sale el pase con recepción (frase del comercio, botón y aviso).
-//    Los turnos en los que el código ya responde sin el texto del modelo (QR, pase, envío dentro del país) quedan como los deja el motor. Al pedir la ubicación el botón es el de WhatsApp: sale sin el texto del modelo y recepción recibe el aviso.
+//    Los turnos en los que el código ya responde sin el texto del modelo (QR, pase, envío dentro del país) quedan como los deja el motor. Al pedir la ubicación también se transfiere, así que sale con el botón de recepción y no con el de ubicación: pedido, entrega y cierre quedan
+//    anotados, y la ubicación se pide en el turno siguiente que se apruebe (el cierre sigue pendiente).
 const reResolverSinControl = vdResolverModelo;
 function reConColores() {
   const base = cnPrimero('Config base') || {};
@@ -24,8 +25,7 @@ vdResolverModelo = function (c) {
   const d = reResolverSinControl(con('Listo.'));
   if (d.tipo === 'derivar' || j.quiereHablar === true) return d;
   const aviso = d.aviso || vdAvisoConsulta(c, 'consulta_sin_dato');
-  if (d.tipo === 'pedir_ubicacion') return Object.assign({}, d, { texto: '', sinRedaccion: true, recepcion: true, aviso: aviso });
-  if (d.tipo !== 'modelo') return d;
+  if (d.tipo !== 'modelo' && d.tipo !== 'pedir_ubicacion') return d;
   const abierto = vdQrAbierto(c);
   const existe = vdRespuestaExistencias(c, d.lineas, false);
   const faltan = VD_ENTREGA.faltaEntrega(d.entrega);
@@ -33,5 +33,5 @@ vdResolverModelo = function (c) {
     + (existe === '' ? '' : existe + '\n\n')
     + vdFrase(aviso.clave === 'fuera_de_catalogo' ? 'fueraDeCatalogo' : 'consultaSinDato')
     + (d.lineas.length && faltan.length && !abierto ? '\n\n' + vdFrase('paraCompletar', { FALTAN: faltan.join(', ') }) : '');
-  return Object.assign({}, d, { texto: texto, textoMemoria: existe, sinRedaccion: false, recepcion: true, aviso: aviso });
+  return Object.assign({}, d, { tipo: 'modelo', texto: texto, textoMemoria: existe, sinRedaccion: false, recepcion: true, aviso: aviso });
 };
