@@ -6,6 +6,7 @@
  * El reloj está fijo (lunes 05/10/2026, 10:00 en La Paz) y los teléfonos son ficticios. Los datos del cliente que un archivo de recorridos no puede traer (7 dígitos o más) van como
  * `{CELULAR_BO}`, `{CELULAR_AR}`, `{CI}` y `{DNI}`, y se completan aquí.
  *
+ * LA REVISIÓN DE RESPALDO (si el flujo la lleva): sin modelo, el doble aprueba (o rechaza, o cae, con `revision`); en el modo real las consultas van de verdad a la API, como la conversación.
  * LO QUE NO MIDE: el texto de Meta y del servidor (alias, cotejo) lo dan los dobles; el monto del alias se calcula aquí con las líneas que reportó el flujo y los precios del catálogo del mercado.
  */
 import { doblesDelGuardado } from '../../lib/doble-guardado';
@@ -58,7 +59,9 @@ function visible(p: J, cuerpo: string): string {
     .filter((x) => typeof x === 'string' && x !== '').join('\n');
 }
 
-export function abrirConversacion(archivo: ArchivoDeRecorridos, flujo: Flujo, modelo: Modelo, recorrido?: Recorrido): Conversacion {
+/** Qué contesta el doble de la revisión de respaldo cuando no hay modelo. */
+export type Revision = 'aprueba' | 'rechaza' | 'caida';
+export function abrirConversacion(archivo: ArchivoDeRecorridos, flujo: Flujo, modelo: Modelo, recorrido?: Recorrido, revision: Revision = 'aprueba'): Conversacion {
   const mercado: Mercado = recorrido?.telefono ?? 'BO';
   const from = CLIENTE[mercado];
   const tienda = archivo.catalogoDeLaTienda;
@@ -99,6 +102,23 @@ export function abrirConversacion(archivo: ArchivoDeRecorridos, flujo: Flujo, mo
       throw e;
     }
   };
+  /** La revisión (primera y segunda): sin modelo, lo que diga `revision`; en el modo real, la API. */
+  const revisa: Doble = (l) => {
+    if (modelo.tipo === 'fijo') {
+      if (revision === 'caida') return { error: { message: 'sobrecargado', httpCode: '529' } };
+      const input = revision === 'aprueba' ? { fragmento: 'ninguno', veredicto: 'respaldada' } : { fragmento: 'lo rechazado', veredicto: 'sin_respaldo' };
+      return { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'responder', input }] };
+    }
+    try {
+      const r = modelo.llamar(l.cuerpo as J);
+      actual.tokens.entrada += r.entrada;
+      actual.tokens.salida += r.salida;
+      return r.crudo ?? { content: [{ type: 'text', text: r.texto }] };
+    } catch (e) {
+      actual.errores.push((e as Error).message);
+      throw e;
+    }
+  };
   const enviar: Doble = (l) => ({ messaging_product: 'whatsapp', messages: [{ id: `wamid.OUT${l.n}.${l.nodo.length}` }] });
   const reportar: Doble = (l) => {
     if (Array.isArray(l.cuerpo?.['lineas'])) lineas = l.cuerpo['lineas'] as J[];
@@ -134,6 +154,8 @@ export function abrirConversacion(archivo: ArchivoDeRecorridos, flujo: Flujo, mo
     'Enviar a WhatsApp': enviar,
     'Enviar respaldo': enviar,
     [NODO_MODELO]: delModelo,
+    // Con el control de respaldo encendido (Casa Bermejo): si la revisión rechaza, la respuesta se vuelve a pedir al mismo modelo y se revisa otra vez.
+    'Revisar respuesta (Anthropic)': revisa, 'Rehacer respuesta (Anthropic)': delModelo, 'Revisar segunda respuesta (Anthropic)': revisa,
   };
   if (!flujo.nodes.some((n) => n.name === NODO_MODELO)) throw new Error(`el adaptador venta-digital pide el flujo con «${NODO_MODELO}»`);
   const mundo = crearMundo({

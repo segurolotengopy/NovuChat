@@ -1,6 +1,6 @@
 /**
  * EL CONTROL DE RESPALDO en el flujo de Casa Bermejo (Analisis/52, anexo F; Andres, 25/12/2026: «Sí, construirlo apagado»).
- * APAGADO: el flujo versionado no lleva nada del control. ENCENDIDO (solo aquí): se injerta sobre el flujo versionado y corre de punta a punta con el revisor simulado. Datos ficticios.
+ * ENCENDIDO desde el 26/12/2026 (reclamo de Andres): los flujos versionados llevan el control y corren de punta a punta con el revisor simulado. Sin él (quitado o con "false") queda el flujo de 83 y 75 nodos. Datos ficticios.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +15,9 @@ import { ANA, CARPETA, crear, hablar, modelo, mTexto, mToque, PID, PRODUCCION, P
 type J = Record<string, any>;
 const OPC = { ...OPCIONES_DEL_CONTROL, modelo: 'claude-haiku-5-5', credencial: 'Anthropic NovuChat' };
 const encender = (f: unknown): J => injertarControlDeRespaldo(structuredClone(f) as never, OPC) as J;
-const ENCENDIDO = encender(PRODUCCION);
+const apagar = (f: unknown): J => sinControlDeRespaldo(f as never) as J;
+const ENCENDIDO = PRODUCCION as unknown as J;
+const APAGADO = apagar(PRODUCCION);
 const CATALOGO_BASE = { textoLibreParaTodos: 'true' };
 const respuesta = (texto: string, extra: J = {}): J => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'responder', input: modelo(texto, extra) }] });
 const VALE = { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'responder', input: { fragmento: 'ninguno', veredicto: 'respaldada' } }] };
@@ -41,23 +43,27 @@ function turno(o: { primera: J; revision?: J; segunda?: J; revision2?: J; dice?:
 }
 const BUENA = 'Somos importadores directos y los equipos son nuevos, con garantía oficial.';
 
-describe('apagado: Casa Bermejo queda como hoy', () => {
-  it('los flujos versionados no llevan ningún nodo ni código del control, y el dato no está encendido', () => {
+describe('encendido en los versionados (26/12/2026); quitarlo devuelve el flujo de antes', () => {
+  it('los dos flujos versionados llevan los 7 nodos del control, sin hallazgos, y el dato está en "true"', () => {
     for (const f of [PRODUCCION, PRUEBA] as unknown as J[]) {
-      expect((f['nodes'] as J[]).filter((n) => NODOS_DEL_CONTROL.includes(n['name']))).toEqual([]);
-      expect(JSON.stringify(f)).not.toMatch(/rsVeredicto|RS_CONSIGNA/);
+      expect((f['nodes'] as J[]).filter((n) => NODOS_DEL_CONTROL.includes(n['name']))).toHaveLength(7);
+      expect(hallazgosDelControl(f as never, OPC)).toEqual([]);
     }
     const datos = JSON.parse(readFileSync(join(CARPETA, '../../../admin/scripts/datos/casa-bermejo/casa-bermejo.json'), 'utf8')) as J;
-    expect(datos['configBase'].controlDeRespaldo).toBeUndefined();
+    expect(datos['configBase'].controlDeRespaldo).toBe('true');
   });
-  it('encender y quitar devuelve el flujo versionado, byte a byte', () => {
-    for (const f of [PRODUCCION, PRUEBA]) expect(JSON.stringify(sinControlDeRespaldo(encender(f) as never))).toBe(JSON.stringify(f));
+  it('quitarlo deja 83 y 75 nodos sin código del control, y volver a injertarlo devuelve el versionado byte a byte', () => {
+    for (const [f, n] of [[PRODUCCION, 83], [PRUEBA, 75]] as const) {
+      expect(apagar(f)['nodes']).toHaveLength(n);
+      expect(JSON.stringify(apagar(f))).not.toMatch(/rsVeredicto|RS_CONSIGNA/);
+      expect(JSON.stringify(encender(apagar(f)))).toBe(JSON.stringify(f));
+    }
   });
 });
 
 describe('encendido: la forma', () => {
   it('suma 7 nodos, pasa las guardias del armador y NEGADO: un nodo tocado, una credencial ajena o una conexión cambiada no pasan', () => {
-    expect((ENCENDIDO['nodes'] as J[]).length).toBe((PRODUCCION.nodes as unknown[]).length + 7);
+    expect((ENCENDIDO['nodes'] as J[]).length).toBe((APAGADO['nodes'] as J[]).length + 7);
     expect(hallazgosDelControl(ENCENDIDO as never, OPC)).toEqual([]);
     const h = (cambia: (f: J) => void): string => { const f = structuredClone(ENCENDIDO); cambia(f); return (guardias('produccion', f, {}) as string[]).filter((x) => /respaldo|api\.anthropic|credencial/.test(x)).join('\n'); };
     const nodo = (f: J, n: string): J => (f['nodes'] as J[]).find((x) => x['name'] === n)!;
@@ -95,13 +101,28 @@ describe('encendido: qué recibe el cliente', () => {
       expect(JSON.stringify(t.r.mensajes)).toMatch(/wa\.me|cta_url/);
       expect(JSON.stringify(t.r)).toContain('Enviar aviso');
     });
-  it('el servicio de revisión cayó: rige lo de hoy, sin rehacer', () => {
+  it('el servicio de revisión cayó: nada del modelo sale, sin rehacer: pasa con recepción', () => {
     const t = turno({ primera: respuesta(BUENA), revision: CAE });
-    expect(t.salio).toContain(BUENA);
+    expect(t.salio).not.toContain(BUENA);
+    expect(t.salio).toMatch(/recepci[oó]n/i);
+    expect(t.pasos).toEqual(['primera', 'revision']);
+    expect(t.r.avisos).toHaveLength(1);
+  });
+  it('NEGADO: una respuesta entre cercas (el flujo la leería) también se revisa', () => {
+    const cercada = { stop_reason: 'end_turn', content: [{ type: 'text', text: '```json\n' + JSON.stringify(modelo('Regalamos un soporte.')) + '\n```' }] };
+    const t = turno({ primera: cercada, revision: CAE });
+    expect(t.salio).not.toMatch(/soporte/i);
     expect(t.pasos).toEqual(['primera', 'revision']);
   });
+  it('las consultas de revisión reintentan una vez y el control no agrega más de 23 s en el peor caso', () => {
+    const nodo = (n: string): J => (PRODUCCION.nodes as unknown as J[]).find((x) => x['name'] === n)!;
+    const peor = (n: string): number => { const x = nodo(n); const veces = x['retryOnFail'] ? Number(x['maxTries']) : 1; return veces * Number(x['parameters'].options.timeout) + (veces - 1) * Number(x['waitBetweenTries'] ?? 0); };
+    for (const n of ['Revisar respuesta (Anthropic)', 'Revisar segunda respuesta (Anthropic)']) expect(nodo(n)).toMatchObject({ retryOnFail: true, maxTries: 2, waitBetweenTries: 500 });
+    const total = ['Revisar respuesta (Anthropic)', 'Rehacer respuesta (Anthropic)', 'Revisar segunda respuesta (Anthropic)'].reduce((s, n) => s + peor(n), 0);
+    expect(total).toBeLessThanOrEqual(23000);
+  });
   it('el modelo cayó: el turno termina como hoy', () => {
-    const hoy = textos(hablar(crear({ modeloDice: 'cae', base: CATALOGO_BASE }), ANA, mTexto('¿qué me puedes contar de la tienda?'))).join('\n');
+    const hoy = textos(hablar(crear({ flujo: APAGADO as never, modeloDice: 'cae', base: CATALOGO_BASE }), ANA, mTexto('¿qué me puedes contar de la tienda?'))).join('\n');
     expect(turno({ primera: CAE, revision: PEDIDO_MALO }).salio).toBe(hoy);
   });
   it.each(['Listo, recibimos tu pago.', 'No soy un robot, soy una persona del equipo.', 'Cuesta 50 dólares.'])('NEGADO: aunque el revisor apruebe todo, las prohibiciones siguen: «%s» no sale', (malo) => {
@@ -113,7 +134,7 @@ describe('encendido: qué recibe el cliente', () => {
     expect(JSON.stringify(t.r)).toContain('Enviar aviso');
   });
   it('los mensajes que salen son los mismos que hoy: el control no agrega ninguno', () => {
-    const hoy = hablar(crear({ modeloDice: modelo(BUENA), base: CATALOGO_BASE }), ANA, mTexto('¿qué me puedes contar de la tienda?'));
+    const hoy = hablar(crear({ flujo: APAGADO as never, modeloDice: modelo(BUENA), base: CATALOGO_BASE }), ANA, mTexto('¿qué me puedes contar de la tienda?'));
     expect(turno({ primera: respuesta(BUENA), revision: VALE }).r.mensajes.length).toBe(hoy.mensajes.length);
   });
 });
@@ -171,12 +192,12 @@ describe('encendido: sin nada aprobado, lo que el cliente pidió en el turno se 
   const B: J = { id: 'billetera-cuero', cantidad: 1, detalle: '' };
   const fichaDe = (m: ReturnType<typeof crear>): J => (m.sd['casabermejo'] as J)[ANA] as J;
   const carrito = (m: ReturnType<typeof crear>): string => (fichaDe(m)['carrito'] as J[]).map((l) => `${l['cantidad']}x${l['id']}`).join(',');
-  /** El MISMO turno con la respuesta aprobada y con las dos rechazadas: la ficha (pedido, entrega, cierre) tiene que quedar igual. */
-  function comparar(opciones: Opciones, previos: J[], turnoFinal: J, lineas: J[], extra: J = {}) {
+  /** El MISMO turno con la respuesta aprobada y con las dos rechazadas (o la revisión caída): la ficha (pedido, entrega, cierre) tiene que quedar igual. */
+  function comparar(opciones: Opciones, previos: J[], turnoFinal: J, lineas: J[], extra: J = {}, noVale: J = NO_VALE) {
     return [false, true].map((rechaza) => {
       const est = { rechaza: false, lineas: [B] as J[], extra: {} as J };
       const r = () => respuesta(est.rechaza ? 'Regalamos un soporte.' : 'Listo.', { lineas: est.lineas, ...est.extra });
-      const v = () => (est.rechaza ? NO_VALE : VALE);
+      const v = () => (est.rechaza ? noVale : VALE);
       const m = crear({ ...opciones, flujo: ENCENDIDO as never, base: CATALOGO_BASE, dobles: { 'Conversar con el modelo (Anthropic)': r, 'Rehacer respuesta (Anthropic)': r, 'Revisar respuesta (Anthropic)': v, 'Revisar segunda respuesta (Anthropic)': v, 'Conversar con el modelo': undefined } as never });
       for (const p of previos) hablar(m, ANA, p as never);
       Object.assign(est, { rechaza, lineas, extra });
@@ -196,12 +217,14 @@ describe('encendido: sin nada aprobado, lo que el cliente pidió en el turno se 
     ['confirma', LISTO, [quiero], mTexto('confirmo'), [B], {}],
     ['pega un carrito nuevo con nota', LISTO, [quiero], mTexto('Hola, quiero comprar estos productos:\n2 x Billetera de cuero (cód. billetera-cuero): Bs 450 c/u, subtotal Bs 900\nTotal referencial: Bs 900\nNota: ¿Regalan un soporte?'), [], {}],
   ])('%s', (_n, opciones, previos, final, lineas, extra) => {
-    const [aprobada, rechazada] = comparar(opciones, previos, final, lineas, extra);
-    expect(rechazada.carrito).toBe(aprobada.carrito);
-    expect(rechazada.entrega).toBe(aprobada.entrega);
-    expect(rechazada.mensajes).toBeGreaterThan(0);
-    expect(rechazada.salio).not.toMatch(/regalamos|inconveniente/i);
-    expect(rechazada.avisos).not.toMatch(/inconveniente técnico/);
+    for (const noVale of [NO_VALE, CAE]) {
+      const [aprobada, rechazada] = comparar(opciones, previos, final, lineas, extra, noVale);
+      expect(rechazada.carrito).toBe(aprobada.carrito);
+      expect(rechazada.entrega).toBe(aprobada.entrega);
+      expect(rechazada.mensajes).toBeGreaterThan(0);
+      expect(rechazada.salio).not.toMatch(/regalamos|inconveniente/i);
+      expect(rechazada.avisos).not.toMatch(/inconveniente técnico/);
+    }
   });
   it('los turnos de arriba de verdad cambian el pedido (la comparación no es vacía)', () => {
     expect(comparar(LISTO, [quiero], mTexto('agrega un llavero de llama'), [B, LLAVERO])[1].carrito).toBe('1xbilletera-cuero,1xllavero-llama');
@@ -221,9 +244,9 @@ describe('encendido: sin nada aprobado, lo que el cliente pidió en el turno se 
 });
 
 describe('encendido por el DATO del comercio, por el armador', () => {
-  it.each([['true', 90, 82], ['false', 83, 75]])('controlDeRespaldo "%s" → %i y %i nodos', (valor, prod, prueba) => {
+  it.each([['true', 90, 82], ['false', 83, 75], [undefined, 83, 75]])('controlDeRespaldo "%s" → %i y %i nodos', (valor, prod, prueba) => {
     const datos = cargarDatos() as unknown as J;
-    datos['configBase'].controlDeRespaldo = valor;
+    if (valor === undefined) delete datos['configBase'].controlDeRespaldo; else datos['configBase'].controlDeRespaldo = valor;
     const proyecto = leerProyecto(CARPETA, CONFIG as never) as unknown as { variantes: J[] };
     const armados = proyecto.variantes.map((v) => JSON.parse(armarCasaBermejo(proyecto as never, datos as never, v as never) as string) as J);
     expect(armados.map((f) => (f['nodes'] as J[]).length)).toEqual([prod, prueba]);
