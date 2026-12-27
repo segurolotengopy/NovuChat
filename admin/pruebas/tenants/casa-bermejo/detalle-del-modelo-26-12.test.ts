@@ -81,6 +81,53 @@ describe.each(REVISIONES)('con la revisión que %s', (_n, revision) => {
       expect(x.ficha()['carrito'][0]['cantidad']).toBe(n);
     }
   });
+  it('SANO: el color dicho dos turnos antes se anota cuando llega la cantidad', () => {
+    const x = mundo(revision, [], [], [linea('azul', 2)]);
+    x.dice('me gusta la azul');
+    x.dice('¿de qué material es la billetera?');
+    x.dice('quiero 2 billeteras');
+    expect(x.detalles()).toEqual(['azul']);
+  });
+  it.each<[string, string, string]>([
+    ['talle → talla', 'la quiero en talle 40', 'talla 40'], ['plural', 'me gustan las azules', 'azul'], ['género', 'las negras son lindas', 'negro'], ['plural de «gris»', 'me gustan las grises', 'gris'],
+  ])('SANO: género y número (%s)', (_n, antes, detalle) => {
+    const x = mundo(revision, [], [linea(detalle)]);
+    x.dice(antes);
+    x.dice('quiero una billetera');
+    expect(x.detalles()).toEqual([detalle]);
+  });
+  it('NEGADO: un número o una talla corta distintos no pasan', () => {
+    for (const [dicho, detalle] of [['talla 42', 'talla 43'], ['talla 42', 'talla 4'], ['talla XL', 'talla XXL']] as const) {
+      const x = mundo(revision, [linea(detalle)]);
+      x.dice(`quiero una billetera ${dicho}`);
+      expect(x.detalles(), detalle).toEqual(['']);
+    }
+  });
+  it('NEGADO: «envío gratis» preguntado un turno antes no aparece junto al producto', () => {
+    const x = mundo(revision, [linea('envío gratis')]);
+    x.dice('¿el envío es gratis?');
+    x.dice('quiero una billetera');
+    expect(x.detalles()).toEqual(['']);
+  });
+  it('NEGADO: un color que solo dijo el asistente no queda aunque el cliente responda «sí»; SANO: si la ficha del producto lo trae, queda', () => {
+    for (const [detalle, queda] of [['roja', ''], ['curtido', 'curtido']] as const) {
+      let lineas: J[] = [];
+      const responde = (): J => herramienta(modelo(turno === 1 ? `¿La quieres ${detalle}?` : 'Listo.', { lineas }));
+      let turno = 0;
+      const m = crear({
+        base: { textoLibreParaTodos: 'true' },
+        dobles: {
+          'Conversar con el modelo (Anthropic)': () => { lineas = [linea(turno++ === 0 ? '' : detalle)]; return responde(); },
+          'Revisar respuesta (Anthropic)': () => revision, 'Rehacer respuesta (Anthropic)': responde, 'Revisar segunda respuesta (Anthropic)': () => revision,
+          'Conversar con el modelo': undefined,
+        } as never,
+      });
+      hablar(m, ANA, mTexto('quiero una billetera'));
+      hablar(m, ANA, mTexto('sí'));
+      const carrito = ((m.sd['casabermejo'] ?? {}) as Record<string, J>)[ANA]!['carrito'] as J[];
+      expect(carrito.map((l) => l['detalle']), detalle).toEqual([queda]);
+    }
+  });
   it('SANO: el carrito del catálogo web conserva su detalle y su nota, y el turno siguiente del chat no los borra', () => {
     const x = mundo(revision, [linea('para regalo')]);
     const cabeceras = { 'x-novuchat-numero': PID, 'x-novuchat-timestamp': String(x.m.ahora()), 'x-novuchat-signature': `sha256=${'0'.repeat(64)}` };
