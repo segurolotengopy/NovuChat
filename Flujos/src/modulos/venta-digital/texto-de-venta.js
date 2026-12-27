@@ -257,6 +257,38 @@ function vdNegativaSinRespaldo(texto, consulta, vendibles) {
   return base.hay ? base : { hay: true, resto: conPiezas.resto, piezas: nombradas.piezas };
 }
 
+// IMPORTES EN OTRA MONEDA (27/12/2026, método elegido por Andres). Con `montosDelCatalogo` todo importe es el precio de una pieza, en bolivianos: la oración que nombra OTRA moneda y trae un número que no es un
+// importe en bolivianos se QUITA, y lo demás sale. No se mira dónde está el número: a veces se pierde una oración correcta, nunca sale un importe ajeno por estar escrito de otra forma. Sin número («no en
+// dólares») la oración se queda. «Pesos», «reales» y «soles» también son palabras comunes: cuentan como moneda solo junto a su cifra.
+const VD_MONEDA = /(?<![a-z])(?:usdt?|eur|ars|clp|mxn|brl|pen|cop|pyg|gbp|dls|dollars?|dolar(?:es)?|euros?|libras esterlinas)(?![a-z])|[$€£]|(?<![a-z])s\/ ?\d|\d ?sus(?= ?(?:[.,;:!?)]|$))|\d ?pesos(?= ?(?:[.,;:!?)]|$))|(?<![a-z])pesos (?:argentin|chilen|mexican|colombian|uruguay)|\d[\d.,]{0,15}\d ?(?:pesos|reales|soles|guaranies)(?![a-z])/;
+const VD_NUMERO = /\d|(?<![a-z])(?:dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieci[a-z]+|veint[a-z]+|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|[a-z]+cient[oa]s|quinient[oa]s|mil|millon(?:es)?)(?![a-z])|(?<!(?<![a-z])ni )(?<![a-z])un (?:dolar|euro)(?![a-z])/;
+const VD_EN_PALABRAS = /(?<![a-z])(?:diez|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|cientos|[a-z]+cientos|quinientos|mil) (?:pesos|reales|soles|guaranies)(?![a-z])/;
+const VD_EN_BOLIVIANOS = /(?<![a-z])(?:bs\.?|bob) ?\d[\d.,]{0,15}|\d[\d.,]{0,15} ?(?:bs|bob|bolivianos?)(?![a-z])\.?/g;
+// La moneda en una oración y la cifra SIN moneda en otra («Precios en dólares:» y debajo «- Pieza: 130»): quitar solo la primera dejaría el 130 leyéndose como bolivianos.
+// Con otra moneda nombrada sin negarla, si queda CUALQUIER número que no sea en bolivianos (salvo el de una lista, «1.») no sale nada del modelo.
+const VD_MONEDA_NEGADA = new RegExp('(?<![a-z])(?:no|ni|nunca)(?: [a-z]+){0,3} (?:' + VD_MONEDA.source + ')', 'g');
+function vdPlegado(o) {
+  return o.normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f\p{Cf}\p{Extended_Pictographic}\p{Regional_Indicator}\u{1F3FB}-\u{1F3FF}\uFE0F\u20E3]/gu, '').toLowerCase().replace(/[*_~`\s]+/g, ' ')
+    .replace(/(?<![a-z])tallas? \d[\d.,]{0,5} eur(?![a-z])/g, ' ');
+}
+function vdSinImportesAjenos(texto) {
+  // Las oraciones con su separador, para rearmar lo que queda tal cual. No cortan: el punto de una abreviatura de moneda, los dos puntos con salto de línea, ni una pregunta que nombra otra moneda («¿En dólares? Son 50.»).
+  const partes = [];
+  for (const o of String(texto).split(/(?<=\n)|(?<=[.!?…]\s)/)) {
+    const previa = partes.length > 0 ? partes[partes.length - 1] : '';
+    const sigue = /(?::|(?<![a-z])(?:bs|bob|usd|eur|sus|aprox)\.|[$€]\.|^\s*\d{1,2}\.)\s*$/i.test(previa) || (/\?\s*$/.test(previa) && VD_MONEDA.test(vdPlegado(previa)));
+    if (previa !== '' && (sigue || o.trim() === '')) partes[partes.length - 1] += o; else partes.push(o);
+  }
+  const quedan = partes.filter((o) => {
+    const t = vdPlegado(o);
+    return !(VD_EN_PALABRAS.test(t) || (VD_MONEDA.test(t) && VD_NUMERO.test(t.replace(VD_EN_BOLIVIANOS, ' '))));
+  });
+  if (partes.some((o) => VD_MONEDA.test(vdPlegado(o).replace(VD_MONEDA_NEGADA, ' '))) && quedan.some((o) => VD_NUMERO.test(vdPlegado(o.replace(/^\s*\d{1,2}[.)]\s/gm, '')).replace(VD_EN_BOLIVIANOS, ' ')))) return '';
+  if (quedan.length === partes.length) return texto;
+  const resto = quedan.join('').replace(/\n{3,}/g, '\n\n').trim();
+  return resto.length < 20 ? '' : resto;   // un «Con gusto.» suelto no responde nada: sale el texto fijo
+}
+
 // El filtro de la redacción del modelo: las reglas de montos, exclamaciones, costo del envío, promesas en usted y emojis son del complemento común `filtro-redaccion-opciones.js` (`cmRedaccionConOpciones`),
 // y aquí se encienden por dato (`opcionesComunes.filtroDeRedaccion` de «Config base»). Apagada, cada opción deja el filtro común tal cual.
 // El texto del modelo, revisado: devuelve el texto listo o '' (entonces sale el fijo). Las promesas de aviso NUNCA se permiten aquí: el aviso a recepción lo anuncia el código, no el modelo.
@@ -286,7 +318,7 @@ function vdRedaccion(texto, textoCliente, vendibles) {
   });
   // Cantidades de existencias en palabras (dato `redaccion.sinCantidadesEnPalabras`): el texto se rechaza y sale el fijo.
   if (revisado !== '' && vdHablaDeExistencias(revisado)) return '';
-  return revisado;
+  return f.montosDelCatalogo ? vdSinImportesAjenos(revisado) : revisado;
 }
 
 // Los motivos de un aviso de consulta, como los lee el comercio.
