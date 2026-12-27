@@ -65,8 +65,8 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 26/12/2026: re-fijadas SOLO por conectar la vía de datos en vivo, apagada: la pieza `datos-en-vivo.js` en «Config del negocio» y la superposición de `datosVivos` en `cnPrimero`; y, tras la revisión, por el comercio propio (`tenantId`), las formas de los datos vivos y el guion en blanco; sin cambio de nodos ni de mensajes por conversación.
   // 26/12/2026: re-fijadas por las respuestas del modelo sin respaldo (promesa con el QR abierto o el pedido listo, dólares en palabras); sin cambio de nodos ni de mensajes al cliente.
   // 26/12/2026: re-fijadas por el filtro del `detalle` de las líneas que propone el modelo (`detalle-del-modelo.js`) y un comentario del recorte de envío; sin cambio de nodos ni de mensajes.
-  'casa-bermejo.json': '08b6d7ef-ce063849-e0131156-1097c61f-7aeeba66-20e5f205-c7ce8bb2-a87816c5'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': 'c6288e16-2b600354-47c4fc63-c132c614-4a0e4e20-d8d43bf7-fa6c15c5-54ade125'.replace(/-/g, ''),
+  'casa-bermejo.json': 'bc4230be-52b7dd83-6717b5ae-c15d89a3-688e55ae-72295c68-4a6d59ba-d61e1a82'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': 'f21d60a1-79fbf62e-346c3617-44ba414b-8d907183-3542af6b-e872bfed-82b4e1f1'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

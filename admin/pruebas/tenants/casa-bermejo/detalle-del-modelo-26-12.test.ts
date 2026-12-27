@@ -155,6 +155,24 @@ describe.each(REVISIONES)('con la revisión que %s', (_n, revision) => {
     const carrito = (x.ficha()['carrito'] ?? []) as J[];
     expect(carrito.map((l) => l['detalle'])).toEqual([queda]);
   });
+  it.each<[string, string, string]>([
+    ['quiero una billetera, nada de rojo', 'nada de rojo', ''],
+    ['quiero una billetera, evita el rojo', 'evitar rojo', ''],
+    ['quiero una billetera sin rojo', 'sin rojo', ''],
+    ['quiero una billetera azul en vez de rojo', 'azul en vez de rojo', 'azul'],
+  ])('NEGADO: cortar el detalle no da vuelta el sentido: «%s» con «%s» queda «%s»', (mensaje, propuesta, queda) => {
+    const x = mundo(revision, [linea(propuesta)]);
+    x.dice(mensaje);
+    expect(x.detalles()).toEqual([queda]);
+  });
+  it('SANO: el color ya anotado en la línea sigue al agregar la talla, aunque el chat ya no lo recuerde', () => {
+    const x = mundo(revision, [linea('color negro')], [linea('color negro, talla 40')]);
+    x.dice('quiero una billetera de color negro');
+    expect(x.ficha()['hist'].length).toBeGreaterThan(0);
+    x.ficha()['hist'] = [];
+    x.dice('la billetera, en talla 40');
+    expect(x.detalles()).toEqual(['color negro, talla 40']);
+  });
   it('SANO: el carrito del catálogo web conserva su detalle y su nota, y el turno siguiente del chat no los borra', () => {
     const x = mundo(revision, [linea('para regalo')]);
     const cabeceras = { 'x-novuchat-numero': PID, 'x-novuchat-timestamp': String(x.m.ahora()), 'x-novuchat-signature': `sha256=${'0'.repeat(64)}` };
