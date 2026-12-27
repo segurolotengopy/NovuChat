@@ -24,7 +24,7 @@ está en `bitacora/2026-12.md`.
 
 - **CEAMI, demostración (26/12/2026):** vivo = `main` `c847e7a1`, 106 nodos, en la línea del Demo B. **No se toca hasta nueva orden de Andres: la van a reformular.**
 
-- **Datos del asistente sin PR (26/12/2026):** probado en real en Centurion (cambiar, activar y volver atrás). Apagado en todos los comercios.
+- **Datos del asistente sin PR (26/12/2026):** probado en real en Centurion (cambiar, activar y volver atrás). **Encendido en Casa Bermejo desde las 20:05:** su nombre y su guion se leen de la base (versión 1), así que publicar el flujo ya no los cambia. Apagado en los demás.
 
 - **Walisuma (26/12/2026): EN PRODUCCIÓN**, vivo = `main` `82a29ea1`, 82 nodos, publicado a las 08:48. Responde catálogo y
   precios por WhatsApp. Sin probar: el QR vencido en vivo y la entrada desde un anuncio.
