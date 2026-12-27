@@ -257,6 +257,28 @@ function vdNegativaSinRespaldo(texto, consulta, vendibles) {
   return base.hay ? base : { hay: true, resto: conPiezas.resto, piezas: nombradas.piezas };
 }
 
+// Un IMPORTE en otra moneda, con cifras o en palabras. Con `montosDelCatalogo` todo importe es el precio de una pieza y el catálogo está en bolivianos: ninguno de estos puede serlo.
+// Se mira oración por oración (también se corta en los paréntesis), con la cifra JUNTO a su moneda. Nombrar la moneda sin un importe («los precios están en bolivianos, no en dólares») se permite.
+// Las marcas de formato, los emojis y los caracteres invisibles no separan la cifra de su moneda. «Pesos», «reales» y «soles» también son palabras comunes: valen desde dos cifras («3 pesos de lana» no es dinero).
+const VD_MONEDA = String.raw`(?:usdt?|eur|ars|clp|mxn|brl|pen|cop|pyg|gbp|dls|dollars?|u\$[sd]|\$us|us ?\$|\$|€|£|dolar(?:es)?|euros?|libras esterlinas)(?![a-z])`;
+const VD_MONEDA_COMUN = String.raw`(?:pesos|reales|soles|guaranies)(?![a-z])`;
+const VD_DECENA = String.raw`(?:diez|once|doce|trece|catorce|quince|dieci[a-z]+|veint[a-z]+|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|[a-z]+cient[oa]s|quinient[oa]s|mil|millon(?:es)?)`;
+const VD_NUMERO = String.raw`(?:una?|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|` + VD_DECENA + ')';
+const VD_JUNTO = String.raw`[ .:=/'"«»“”–—-]{0,4}(?:(?:unos|unas|solo|casi|como|aprox[a-z]*|en|de) )?`;
+const VD_IMPORTES_AJENOS = [
+  String.raw`\d${VD_JUNTO}${VD_MONEDA}`, String.raw`(?<![a-z])${VD_MONEDA}${VD_JUNTO}\d`,
+  String.raw`(?<![a-z])${VD_NUMERO} (?:de )?${VD_MONEDA}`, String.raw`(?<![a-z])${VD_MONEDA}[ :]{1,2}${VD_NUMERO}(?![a-z])`,
+  String.raw`\d[\d.,]*\d${VD_JUNTO}${VD_MONEDA_COMUN}`, String.raw`(?<![a-z])${VD_DECENA} (?:de )?${VD_MONEDA_COMUN}`,
+].map((x) => new RegExp(x));
+function vdImporteEnOtraMoneda(texto) {
+  const t = String(texto).normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f\p{Cf}\p{Extended_Pictographic}\p{Regional_Indicator}\u{1F3FB}-\u{1F3FF}\uFE0F\u20E3]/gu, '').toLowerCase()
+    .replace(/[*_~`]/g, ' ').replace(/[^\S\n]+/g, ' ')
+    .replace(/(?<![a-z])(?:catalogo|ano|coleccion|temporada) 20\d\d(?!\d)/g, ' , ')
+    .replace(/(?<![a-z])(?:no|ni|nunca|tampoco)(?: [a-z]+){0,3} en (?:dolares|euros|usd|pesos)(?![a-z]| ?:? ?\d)/g, ' , ').replace(/(?<![a-z])ni un (?:dolar|euro)(?![a-z])/g, ' , ')
+    .replace(new RegExp(String.raw`\( ?(${VD_MONEDA}) ?\)`, 'g'), ' $1 ').replace(/(\d) ?\([a-z ]{3,60}\)/g, '$1 ').replace(/((?<![a-z])(?:usd|eur)|\$|\$us|€)\. /g, '$1 ').replace(/ +/g, ' ');
+  return t.split(/\n|[.!?;](?= |$)|[()]/).some((o) => VD_IMPORTES_AJENOS.some((re) => re.test(o)));
+}
+
 // El filtro de la redacción del modelo: las reglas de montos, exclamaciones, costo del envío, promesas en usted y emojis son del complemento común `filtro-redaccion-opciones.js` (`cmRedaccionConOpciones`),
 // y aquí se encienden por dato (`opcionesComunes.filtroDeRedaccion` de «Config base»). Apagada, cada opción deja el filtro común tal cual.
 // El texto del modelo, revisado: devuelve el texto listo o '' (entonces sale el fijo). Las promesas de aviso NUNCA se permiten aquí: el aviso a recepción lo anuncia el código, no el modelo.
@@ -281,6 +303,7 @@ function vdRedaccion(texto, textoCliente, vendibles) {
     maxEmojis: f.unEmoji ? 1 : null,
     cobroAbierto: f.cobroAbierto,
   });
+  if (revisado !== '' && f.montosDelCatalogo && vdImporteEnOtraMoneda(revisado)) return '';
   // Cantidades de existencias en palabras (dato `redaccion.sinCantidadesEnPalabras`): el texto se rechaza y sale el fijo.
   if (revisado !== '' && vdHablaDeExistencias(revisado)) return '';
   return revisado;
