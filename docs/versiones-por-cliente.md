@@ -727,7 +727,7 @@ Publicaciones hechas por la sesión «Retomar», cada una con botón de Andres. 
 
 | Flujo | Qué cambia en el versionado | Con el interruptor apagado |
 |---|---|---|
-| `casa-bermejo.json` | Lee `datosDeConsola` (horario, trato, emojis, despedida y aviso de error); el guion lleva `{TRATO}` y `{EMOJIS}` con la frase de siempre en `vozDeConsola`. 83 nodos (sin cambio). | Mismos mensajes y mismo prompt que la versión anterior. |
+| `casa-bermejo.json` | Lee `datosDeConsola` (horario, trato, emojis, despedida y aviso de error); el guion lleva `{TRATO}` y `{EMOJIS}` con la frase de siempre en `vozDeConsola`. 90 nodos con el control de respaldo (este cambio no agrega ninguno). | Mismos mensajes y mismo prompt que la versión anterior. |
 | `walisuma.json` | Igual, sin despedida ni trato; `{EMOJIS}` en el guion y plantilla de «fuera de horario». 82 nodos (sin cambio). | Mismos mensajes y mismo prompt que la versión anterior. |
 | `shady-curi.json` | Solo el código común de «Config del negocio»; no lee `datosDeConsola`. | Sin cambio de conducta. |
 

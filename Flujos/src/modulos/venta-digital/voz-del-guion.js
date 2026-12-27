@@ -20,7 +20,7 @@ function vdVozDelGuion(texto, base) {
 
 // Con «ninguno» en Configuración, NINGÚN mensaje lleva emojis, tampoco los textos fijos. Un texto hecho solo de emojis se conserva (vacío no
 // se podría enviar). Sin esa señal devuelve LA MISMA lista.
-const VD_EMOJI = '(?:(?![©®™])[\\p{Extended_Pictographic}\\p{Regional_Indicator}\\u{1F3FB}-\\u{1F3FF}\\uFE0F\\u200D\\u20E3])+';
+const VD_EMOJI = '(?:(?![©®™])[\\p{Extended_Pictographic}\\p{Regional_Indicator}\\u{1F3FB}-\\u{1F3FF}\\uFE0F\\u200D\\u20E3\\u{E0020}-\\u{E007F}])+';
 function vdSinEmojis(mensajes, base) {
   if (!base || base.emojisDeConsola !== 'ninguno') return mensajes;
   const alInicio = new RegExp('(^|\\n)' + VD_EMOJI + ' *', 'gu');

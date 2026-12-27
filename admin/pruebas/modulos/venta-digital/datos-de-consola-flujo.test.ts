@@ -115,9 +115,9 @@ describe.each(COMERCIOS)('$nombre: datos de Configuración', (c) => {
 
   it('«ninguno»: un importe partido con un emoji se revisa como si el emoji no estuviera', () => {
     const panel = conConsola(c.panel, { estiloEmojis: 'ninguno' });
-    for (const dice of ['$💵 50', 'USD 💵 50', '$🇧🇴 50', 'US🇧🇴D 50', '$👍🏽 50', '$\u200D 50'].map((x) => `Con gusto, cuesta ${x}.`)) {
+    for (const dice of ['$💵 50', 'USD 💵 50', '$🇧🇴 50', 'US🇧🇴D 50', '$🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F} 50', '$👍🏽 50', '$\u200D 50'].map((x) => `Con gusto, cuesta ${x}.`)) {
       const [t] = c.turnos(c.flujo, panel, [PREGUNTA], dice);
-      const [limpio] = c.turnos(c.flujo, panel, [PREGUNTA], dice.replace(/ ?(💵|🇧🇴|👍🏽|\u200D)/u, ''));
+      const [limpio] = c.turnos(c.flujo, panel, [PREGUNTA], dice.replace(/ ?(💵|🇧🇴|🏴[\u{E0020}-\u{E007F}]+|👍🏽|\u200D)/u, ''));
       expect(t!.mensajes, dice).toEqual(limpio!.mensajes);
       if (c.nombre === 'casa-bermejo') expect(JSON.stringify(t!.mensajes), dice).not.toMatch(/(\$|USD) ?50/);
     }
