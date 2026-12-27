@@ -1,23 +1,45 @@
 // EL DETALLE DE UNA LÍNEA QUE PROPONE EL MODELO (26/12/2026, reclamo de Andres sobre lo que el asistente inventa). El `detalle` es texto libre del modelo, la revisión de respaldo no lo ve y el cliente lo lee junto al producto en el resumen (y va a la ficha y al pedido).
-// Se acepta solo si TODAS sus palabras con contenido están en lo que escribió el cliente (este turno o los que el modelo recuerda, nunca lo que dijo el asistente), en el nombre o la descripción de ESE producto o en el detalle que la línea ya tenía; y aun así queda vacío si habla de envío, regalo, rebaja, plazo o garantía: junto al producto se leería como una confirmación.
-// Un detalle idéntico al que la línea ya tenía no se toca (así pasan las líneas que arma el código: carrito del sitio, botones y ficha). La línea y la cantidad se conservan siempre.
+// SOLO VARIANTES (botón de Andres, 26/12/2026): lista POSITIVA, no de palabras prohibidas. Cada palabra con contenido es una etiqueta neutra («color», «talla»: sola no basta); un color o matiz, un número con etiqueta o unidad, una talla XS a XXXL o una unidad, DICHOS POR EL CLIENTE
+// (este turno o los que el modelo recuerda, nunca lo del asistente); o una palabra del NOMBRE de ese producto. La descripción NO cuenta: es texto libre del catálogo («incluida», «envío») y con sus palabras se arma una promesa. Lo demás se quita palabra por palabra (nunca se arma una frase);
+// si no queda ningún valor, o hay una negación que daría vuelta el sentido, queda vacío. Un detalle idéntico al que la línea ya tenía no se toca (así pasan las líneas que arma el código). La línea y la cantidad se conservan siempre.
 const DD_VACIAS = new Set('a al con de del e el en la las los o para por que sin u un una unas unos y'.split(' '));
-const DD_PROMESA = /\b(?:envi|flete|delivery|gratis|gratuit|sin costo|sin cargo|regal|obsequi|descuent|rebaj|promo|porcent|por ciento|plazo|llega|entreg|demor|manana|hoy\b|horas?\b|dias?\b|garant)/;
+const DD_ETIQUETAS = new Set('color talla talle tamano medida numero modelo variante version'.split(' '));
+const DD_UNIDADES = new Set('cm m pulgada pulgadas litro litros l kg w btu gb'.split(' '));
+const DD_TALLAS = new Set('xs s m l xl xxl xxxl'.split(' '));
 // Raíz corta para género y número (talla/talle, negro/negras, azul/azules). Los números y las palabras de hasta tres letras («42», «XL») se comparan exactos.
 const ddRaiz = (w) => (w.length < 4 || /\d/.test(w) ? w : w.replace(/s$/, '').replace(/[aeo]$/, ''));
+const ddConRaiz = (lista) => new Set(lista.flatMap((w) => [w, ddRaiz(w)]));
+const DD_COLORES = ddConRaiz('rojo azul verde negro blanco gris plomo amarillo naranja anaranjado morado violeta lila rosa rosado fucsia guindo bordo celeste turquesa marron cafe beige crema dorado plateado claro oscuro mate brillante'.split(' '));
 // `recuerdos` = la memoria que ve el modelo (`kxRecientes`): de ella SOLO cuentan los turnos del cliente (`r: 'u'`).
 function ddDetallesDichos(lineas, textoCliente, vendibles, antes, recuerdos) {
-  const delCliente = [textoCliente].concat((Array.isArray(recuerdos) ? recuerdos : []).filter((h) => h && h.r === 'u').map((h) => h.t));
   if (!Array.isArray(lineas)) return lineas;
+  const delCliente = [textoCliente].concat((Array.isArray(recuerdos) ? recuerdos : []).filter((h) => h && h.r === 'u').map((h) => h.t));
+  // «40cm» del cliente cuenta también como «40» y «cm».
+  const dichas = ddConRaiz(vcNorm(delCliente.join(' ')).split(' ').flatMap((w) => [w].concat(/^(\d+)([a-z]+)$/.exec(w)?.slice(1) || [])));
+  const dicha = (w) => dichas.has(w) || dichas.has(ddRaiz(w));
   return lineas.map((l) => {
     if (!l || typeof l !== 'object' || typeof l.detalle !== 'string' || l.detalle === '') return l;
     const d = vcNorm(l.detalle);
-    const previos = antes.filter((x) => x.id === l.id && x.detalle).map((x) => x.detalle);
-    if (d !== '' && previos.some((x) => vcNorm(x) === d)) return l;
-    const v = vendibles.find((x) => x.id === l.id) || {};
-    const dichas = new Set(vcNorm(delCliente.concat([v.nombre, v.descripcion], previos).join(' ')).split(' ').flatMap((w) => [w, ddRaiz(w)]));
-    const palabras = d.split(' ').filter((w) => w !== '' && !DD_VACIAS.has(w));
-    const vale = palabras.length > 0 && palabras.every((w) => dichas.has(w) || dichas.has(ddRaiz(w))) && !DD_PROMESA.test(d) && !/[%\p{Extended_Pictographic}]/u.test(l.detalle.normalize('NFKC'));
-    return vale ? l : Object.assign({}, l, { detalle: '' });
+    if (d !== '' && antes.some((x) => x.id === l.id && x.detalle && vcNorm(x.detalle) === d)) return l;
+    const nombre = ddConRaiz(vcNorm((vendibles.find((x) => x.id === l.id) || {}).nombre || '').split(' '));
+    const todas = d.split(' ');
+    const conMedida = todas.some((w) => DD_ETIQUETAS.has(w) || (DD_UNIDADES.has(w) && dicha(w)));
+    const valor = (w) => {
+      if (DD_VACIAS.has(w) || DD_ETIQUETAS.has(w)) return false;
+      if (nombre.has(w) || nombre.has(ddRaiz(w))) return true;
+      const medida = /^(\d+)([a-z]+)$/.exec(w);
+      if (medida) return DD_UNIDADES.has(medida[2]) && dicha(medida[1]);
+      if (/^\d+$/.test(w)) return conMedida && dicha(w);   // un número suelto (cantidad o precio) no es variante
+      return (DD_COLORES.has(w) || DD_COLORES.has(ddRaiz(w)) || DD_TALLAS.has(w)) && dicha(w);
+    };
+    const vale = (w) => valor(w) || DD_VACIAS.has(w) || DD_ETIQUETAS.has(w) || (DD_UNIDADES.has(w) && dicha(w) && todas.some((n) => /^\d+$/.test(n)));
+    const fichas = l.detalle.normalize('NFKC').split(/\s+/).filter((t) => t !== '');
+    const quedan = fichas.filter((t) => !/[%$\p{Extended_Pictographic}]/u.test(t) && vcNorm(t).split(' ').every((w) => w === '' || vale(w)));
+    const suelta = (t, tambien) => vcNorm(t).split(' ').every((w) => w === '' || DD_VACIAS.has(w) || tambien.has(w));
+    while (quedan.length && suelta(quedan[0], DD_VACIAS)) quedan.shift();
+    while (quedan.length && suelta(quedan[quedan.length - 1], DD_ETIQUETAS)) quedan.pop();
+    const hayValor = quedan.some((t) => vcNorm(t).split(' ').some(valor)) && !todas.some((w) => /^(?:no|ni|menos|excepto|salvo)$/.test(w));
+    if (hayValor && quedan.length === fichas.length) return l;
+    return Object.assign({}, l, { detalle: hayValor ? quedan.join(' ').replace(/[()\[\]]/g, '').replace(/[\s,;:.\/-]+$/, '') : '' });
   });
 }

@@ -40,7 +40,7 @@ describe.each(REVISIONES)('con la revisión que %s', (_n, revision) => {
     ['«llega mañana», aunque el cliente lo haya preguntado', 'quiero 2 billeteras, ¿llega mañana?', linea('llega mañana', 2)],
     ['un regalo escrito por el cliente', 'quiero 2 billeteras y un llavero de regalo', linea('llavero de regalo', 2)],
     ['un emoji', 'quiero 2 billeteras 🎁', linea('🎁', 2)],
-    ['algo que nadie dijo', 'quiero 2 billeteras', linea('cuero italiano legítimo', 2)],
+    ['algo que nadie dijo', 'quiero 2 billeteras', linea('piel italiana legítima', 2)],
   ])('NEGADO: %s no queda junto al producto', (_c, mensaje, propuesta) => {
     const x = mundo(revision, [propuesta]);
     const t = x.dice(mensaje);
@@ -62,13 +62,13 @@ describe.each(REVISIONES)('con la revisión que %s', (_n, revision) => {
     expect(x.dice('quiero una billetera color rojo en talla 40').salio).toContain('(color rojo, talla 40)');
     expect(x.detalles()).toEqual(['color rojo, talla 40']);
   });
-  it('SANO: la variante que está en el nombre o en la descripción de ESE producto se conserva', () => {
-    const x = mundo(revision, [linea('cuero curtido'), linea('punto diagonal de vicuña', 1, 'bufanda-vicuna')]);
+  it('SANO: la variante que está en el nombre de ESE producto se conserva', () => {
+    const x = mundo(revision, [linea('de cuero'), linea('vicuña', 1, 'bufanda-vicuna')]);
     x.dice('quiero una billetera y una bufanda');
-    expect(x.detalles()).toEqual(['cuero curtido', 'punto diagonal de vicuña']);
+    expect(x.detalles()).toEqual(['cuero', 'vicuña']);
   });
-  it('NEGADO: la descripción de OTRO producto no respalda el detalle', () => {
-    const x = mundo(revision, [linea('punto diagonal')]);
+  it('NEGADO: ni la descripción de ESE producto ni el nombre de OTRO respaldan el detalle', () => {
+    const x = mundo(revision, [linea('tres compartimentos de vicuña')]);
     x.dice('quiero una billetera');
     expect(x.detalles()).toEqual(['']);
   });
@@ -109,8 +109,8 @@ describe.each(REVISIONES)('con la revisión que %s', (_n, revision) => {
     x.dice('quiero una billetera');
     expect(x.detalles()).toEqual(['']);
   });
-  it('NEGADO: un color que solo dijo el asistente no queda aunque el cliente responda «sí»; SANO: si la ficha del producto lo trae, queda', () => {
-    for (const [detalle, queda] of [['roja', ''], ['curtido', 'curtido']] as const) {
+  it('NEGADO: un color que solo dijo el asistente no queda aunque el cliente responda «sí»; SANO: si el nombre del producto lo trae, queda', () => {
+    for (const [detalle, queda] of [['roja', ''], ['cuero', 'cuero']] as const) {
       let lineas: J[] = [];
       const responde = (): J => herramienta(modelo(turno === 1 ? `¿La quieres ${detalle}?` : 'Listo.', { lineas }));
       let turno = 0;
@@ -127,6 +127,33 @@ describe.each(REVISIONES)('con la revisión que %s', (_n, revision) => {
       const carrito = ((m.sd['casabermejo'] ?? {}) as Record<string, J>)[ANA]!['carrito'] as J[];
       expect(carrito.map((l) => l['detalle']), detalle).toEqual([queda]);
     }
+  });
+  it.each<[string, string, string]>([
+    ['color sin la palabra «color» del cliente', 'quiero una billetera roja', 'color rojo'],
+    ['talla sin la palabra «talla»', 'la quiero en 40, una billetera', 'talla 40'],
+    ['medida con unidad', 'quiero una billetera de 12 cm', '12 cm'],
+    ['talla en letras', 'quiero una billetera XL', 'talla XL'],
+    ['colores de uso y matiz', 'quiero una billetera plomo oscuro', 'plomo oscuro'],
+  ])('SANO: variante (%s)', (_n, mensaje, detalle) => {
+    const x = mundo(revision, [linea(detalle)]);
+    x.dice(mensaje);
+    expect(x.detalles()).toEqual([detalle]);
+  });
+  it.each([
+    'a domicilio esta semana', 'llavero de yapa', 'instalación incluida', '2x1 a mitad de precio', 'a 100', 'color', 'no rojo',
+  ])('NEGADO: «%s» no queda aunque el cliente lo escriba', (dicho) => {
+    const x = mundo(revision, [linea(dicho)]);
+    x.dice(`quiero una billetera ${dicho}`);
+    const carrito = (x.ficha()['carrito'] ?? []) as J[];
+    expect(carrito.map((l) => l['detalle'])).toEqual(['']);
+  });
+  it.each<[string, string]>([
+    ['color negro, para regalo', 'color negro'], ['negro con envío gratis', 'negro'], ['color rojo a domicilio esta semana', 'color rojo'], ['talla 40 de yapa', 'talla 40'],
+  ])('SANO y NEGADO: de «%s» queda solo la variante', (dicho, queda) => {
+    const x = mundo(revision, [linea(dicho)]);
+    x.dice(`quiero una billetera ${dicho}`);
+    const carrito = (x.ficha()['carrito'] ?? []) as J[];
+    expect(carrito.map((l) => l['detalle'])).toEqual([queda]);
   });
   it('SANO: el carrito del catálogo web conserva su detalle y su nota, y el turno siguiente del chat no los borra', () => {
     const x = mundo(revision, [linea('para regalo')]);
