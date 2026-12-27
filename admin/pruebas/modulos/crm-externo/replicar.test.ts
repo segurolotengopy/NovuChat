@@ -771,3 +771,144 @@ describe('una baja que falla', () => {
     expect(marca(recibidos[0]!)).toBe(true);
   });
 });
+
+describe('después de intentar un `false`', () => {
+  const replica = () => db.doc(`tenants/${A}/crmExterno/replica`);
+  const marcarYRiesgo = async () => { await conversacion(A, 1).set({ noContactar: true, riesgoEn: Timestamp.now() }); };
+  const quitarTodo = async () => { await conversacion(A, 1).set({}); };
+  const ultimoDicho = () => marca(deLaFila(1).filter((x) => marca(x) !== undefined).at(-1)!);
+  const eventosDeBaja = async () => (await db.collection(`tenants/${A}/salidaCrm`).where('noContactar', '==', true).get()).docs;
+  /** Una pasada que muere al enviar: queda solo lo que ya estaba guardado en ese instante. */
+  const pasadaQueMuere = async (llega: boolean) => {
+    const d = deps();
+    let guardado: Record<string, unknown> | undefined;
+    let murio = false;
+    await replicarTodos({ ...d, fetch: (async (url: unknown, init?: RequestInit) => {
+      if (!murio) { murio = true; guardado = (await replica().get()).data(); }
+      if (llega) await d.fetch(url as string, init);
+      throw Object.assign(new Error('corte'), { name: 'TimeoutError' });
+    }) as typeof fetch }, reloj);
+    await (guardado ? replica().set(guardado) : replica().delete());
+    reloj += 10 * 60_000;
+  };
+
+  it('llegó y se perdió la respuesta: al volver la marca y el riesgo, sale `true`', async () => {
+    await sembrar(A, { filas: 1 });
+    await pasada();
+    await marcarYRiesgo();
+    await dosPasadas();
+    expect(ultimoDicho()).toBe(true);
+    await quitarTodo();
+    responder = () => 'sin_respuesta';
+    await pasada();
+    expect(ultimoDicho()).toBe(false);
+    responder = () => 202;
+    await marcarYRiesgo();
+    await dosPasadas();
+    expect(ultimoDicho()).toBe(true);
+  });
+
+  it('un evento anterior que termina `duplicado` después no cuenta: sale `true`', async () => {
+    await sembrar(A, { filas: 1 });
+    await pasada();
+    await marcarYRiesgo();
+    await pasada();
+    reloj += 10 * 60_000;
+    responder = () => 'sin_respuesta';
+    await pasada();
+    await quitarTodo();
+    responder = (_n, _t, c) => (c.event_type === 'consent.updated' ? 'corte' : 202);
+    reloj += 10 * 60_000;
+    await pasada();
+    expect(ultimoDicho()).toBe(false);
+    for (const x of await eventosDeBaja()) await x.ref.update({ estado: 'duplicado' });
+    responder = () => 202;
+    await marcarYRiesgo();
+    await dosPasadas();
+    expect(ultimoDicho()).toBe(true);
+  });
+
+  it('muerte antes de enviar el `false`: si la marca vuelve con riesgo, se dice `true`', async () => {
+    await sembrar(A, { filas: 1 });
+    await conversacion(A, 1).set({ noContactar: true });
+    await pasada();
+    await quitarTodo();
+    await pasadaQueMuere(false);
+    await marcarYRiesgo();
+    await dosPasadas();
+    expect(recibidos).toHaveLength(2);
+    expect(ultimoDicho()).toBe(true);
+  });
+
+  it('muerte antes de enviar el `false`: si la marca sigue quitada, el `false` sale igual', async () => {
+    await sembrar(A, { filas: 1 });
+    await conversacion(A, 1).set({ noContactar: true });
+    await pasada();
+    await quitarTodo();
+    await pasadaQueMuere(false);
+    await pasada();
+    expect(ultimoDicho()).toBe(false);
+  });
+
+  it('el `false` llegó sin que ninguna marca se guardara: con baja y riesgo se dice `true`', async () => {
+    await sembrar(A, { filas: 1 });
+    await conversacion(A, 1).set({ riesgoEn: Timestamp.now() });
+    await db.doc(`tenants/${A}/salidaCrm/nc`).set({
+      tipo: 'consent.updated', noContactar: true, telefono: tel(1), ocurridoEn: Timestamp.fromMillis(AHORA), estado: 'enviado',
+    });
+    await pasada();
+    await quitarTodo();
+    await pasadaQueMuere(true);
+    expect(ultimoDicho()).toBe(false);
+    await marcarYRiesgo();
+    await dosPasadas();
+    expect(ultimoDicho()).toBe(true);
+  });
+
+  it('un `true` que el CRM descarta por repetido no prueba nada: sale otro', async () => {
+    await sembrar(A, { filas: 1 });
+    const marcarSola = () => conversacion(A, 1).set({ noContactar: true });
+    await marcarSola();
+    await pasada();
+    await quitarTodo();
+    await pasadaQueMuere(true); // `false`
+    await marcarSola();
+    await pasadaQueMuere(true); // `true` que no quedó anotado
+    await quitarTodo();
+    await pasadaQueMuere(true); // otro `false`
+    await marcarSola();
+    const repetido = recibidos[2]!.cuerpo.event_id as string;
+    const d = deps();
+    await replicarTodos({ ...d, fetch: (async (url: unknown, init?: RequestInit) => {
+      await d.fetch(url as string, init);
+      return new Response('{"status":"duplicate_ignored"}', { status: 200 });
+    }) as typeof fetch }, reloj);
+    expect(recibidos.at(-1)!.cuerpo.event_id).toBe(repetido);
+    await pasada();
+    expect(recibidos.at(-1)!.cuerpo.event_id).not.toBe(repetido);
+    expect(ultimoDicho()).toBe(true);
+  });
+
+  it('un evento de baja que aún no llegó no deja la fila como sabida: si se abandona, sale otro', async () => {
+    await sembrar(A, { filas: 1 });
+    await pasada();
+    await marcarYRiesgo();
+    await pasada();
+    reloj += 27 * 3_600_000;
+    await dosPasadas();
+    expect(ultimoDicho()).toBe(true);
+  });
+
+  it('un evento de más de 26 h que aún se reintenta no se duplica', async () => {
+    await sembrar(A, { filas: 1 });
+    await pasada();
+    await marcarYRiesgo();
+    await db.doc(`tenants/${A}/salidaCrm/viejo`).set({
+      tipo: 'consent.updated', noContactar: true, telefono: tel(1), porReintentar: true,
+      ocurridoEn: Timestamp.fromMillis(AHORA - 30 * 3_600_000),
+    });
+    responder = () => 'corte';
+    await dosPasadas();
+    expect((await eventosDeBaja()).map((x) => x.id)).toEqual(['viejo']);
+  });
+});

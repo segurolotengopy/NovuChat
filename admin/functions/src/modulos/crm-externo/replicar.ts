@@ -9,7 +9,7 @@
  * `LIMITE_DE_LA_FUNCTION_MS` desde el inicio de la invocación); el tiempo que queda se reparte entre los comercios que
  * faltan, y el primero rota cada hora. Lo que no entra queda para la pasada siguiente: el estado se guarda por fila.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 import { FieldValue, Timestamp, type DocumentReference } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
@@ -77,7 +77,8 @@ export interface ResumenDeComercio {
 interface Marca {
   r: number;           // revisión del último intento
   h: string;           // huella de lo que se intentó
-  n?: 1;               // se envió (o pudo llegar) `no_contactar: true`
+  n?: number;          // cuándo se envió (o pudo llegar) `no_contactar: true`
+  p?: string;          // huella del teléfono, mientras haya `n`
   i?: 1;               // envío incierto: se reenvía con otra revisión
   e?: 1;               // el CRM la aceptó, o pudo llegarle, alguna vez
   x?: number;          // rechazada (4xx): cuándo
@@ -224,51 +225,66 @@ async function replicarPlanilla(
   const previos = (estado?.['conteos'] ?? {}) as Record<string, unknown>;
   if (Object.entries(conteos).some(([k, v]) => previos[k] !== v)) await refEstado.set({ conteos }, { merge: true });
 
-  // «No contactar» ya avisado por un evento de la bandeja: si la marca se quitó antes de que esta pasada la viera, hay
-  // que desdecirlo igual. Se anota `desdicho` en el evento (vive lo que su TTL), solo cuando ya terminó: uno pendiente
-  // todavía puede entregar su `true` después, y entonces hay que volver a decir `false`.
+  // `falsoEn[teléfono]` = cuándo se intentó decir `no_contactar: false`. Todo lo anterior a ese instante (una marca de
+  // fila o un evento de la bandeja) deja de probar que el CRM sabe de la baja: ante la duda se vuelve a decir `true`.
+  const falsoEn: Record<string, number> = { ...(estado?.['falsoEn'] as Record<string, number> | undefined) };
+  const huellaTel = (t: string): string => corto(createHash('sha256').update(`${tenantId}|${t}`).digest('hex'));
+  const desde = (t: string): number => falsoEn[huellaTel(t)] ?? 0;
+  const guardarFalsos = (): Promise<unknown> => refEstado.set({ falsoEn }, { mergeFields: ['falsoEn'] });
+  /** La fila prueba que el CRM sabe: un `true` confirmado y posterior a todo `false`. */
+  const sabe = (m: Marca | undefined, t: string): boolean => m !== undefined && !m.i && (m.n ?? 0) > desde(t);
+
+  // Eventos `noContactar` de la bandeja. `avisados`: pudieron llegar y todavía no se desdijeron (`desdicho` se anota solo
+  // cuando ya terminaron: uno pendiente puede entregar su `true` después). `cubiertos`: llevan la baja actual.
   const bandeja = d.db.collection(`tenants/${tenantId}/salidaCrm`);
   const avisados = new Map<string, DocumentReference[]>();
-  const entregados = new Set<string>();
-  const pendientes = new Set<string>();
+  const conEvento = new Set<string>();
+  const cubiertos = new Map<string, number>();
+  const llegados = new Set<string>(); // con un evento que ya llegó y lleva la baja actual
   for (const x of (await bandeja.where('noContactar', '==', true).get()).docs) {
     const t = String(x.get('telefono'));
+    conEvento.add(huellaTel(t));
     const estadoDelEvento = x.get('estado') as string | undefined;
     const entregado = estadoDelEvento === 'enviado' || estadoDelEvento === 'duplicado';
-    if (entregado && x.get('desdicho') !== true) entregados.add(t);
-    // Pendiente es solo el que todavía se va a retomar (el mismo criterio de `reintentarBandeja`).
-    const vence = x.get('vence') as Timestamp | undefined;
-    const seRetoma = x.get('porReintentar') === true
-      || (vence !== undefined && vence.toMillis() - VIGENCIA_SALIDA_MS > d.ahora() - SIN_ESTADO_HASTA_MS);
-    if (estadoDelEvento === undefined && seRetoma) pendientes.add(t);
+    const ocurrido = (x.get('ocurridoEn') as Timestamp | undefined)?.toMillis() ?? 0;
+    const enCamino = estadoDelEvento === undefined
+      && (x.get('porReintentar') === true || ocurrido > d.ahora() - SIN_ESTADO_HASTA_MS);
+    if ((entregado || enCamino) && ocurrido > desde(t)) cubiertos.set(t, ocurrido);
+    if (entregado && ocurrido > desde(t)) llegados.add(t);
     if ((!entregado && x.get('pudoLlegar') !== true) || x.get('desdicho') === true) continue;
     avisados.set(t, [...(avisados.get(t) ?? []), ...(estadoDelEvento !== undefined ? [x.ref] : [])]);
   }
-  // Una fila que no sale, pero cuyo contacto el CRM ya tiene: la baja viaja como un `consent.updated` común, una vez.
+  // Una fila que no sale, pero cuyo contacto el CRM ya tiene: la baja viaja como un `consent.updated` común.
   for (const [t, refs] of refsDe) {
-    if (!enRiesgo.has(t) || !conBaja.has(t) || pendientes.has(t)) continue;
-    const enviadas = refs.map((ref) => corto(ref)).filter((c) => marcas[c]?.e || marcas[c]?.i);
-    if (enviadas.length === 0 || enviadas.every((c) => marcas[c]!.n && !marcas[c]!.i)) continue;
-    if (!entregados.has(t)) {
+    if (!enRiesgo.has(t) || !conBaja.has(t)) continue;
+    const claves = refs.map((ref) => corto(ref));
+    const conMarca = claves.filter((c) => marcas[c]?.e || marcas[c]?.i);
+    // Tras intentar un `false`, el CRM pudo recibirlo aunque ninguna marca llegara a guardarse.
+    const enviadas = conMarca.length > 0 || !desde(t) ? conMarca : claves;
+    if (enviadas.length === 0 || enviadas.some((c) => sabe(marcas[c], t))) continue;
+    const cuando = cubiertos.get(t) ?? d.ahora();
+    if (!cubiertos.has(t)) {
       const nombre = nombreSaneado((await comercio.doc(`wa_${t}`).get()).data()?.['nombreContacto']);
-      const ahora = d.ahora();
       const eventId = idDeEvento(tenantId, 'consent.updated', t, `nc:${randomUUID()}`);
       await bandeja.doc(eventId).create(documentoDeSalida({
-        eventId, tipo: 'consent.updated', ocurridoEnMs: ahora, venceMs: ahora + VIGENCIA_SALIDA_MS, telefono: t,
+        eventId, tipo: 'consent.updated', ocurridoEnMs: cuando, venceMs: cuando + VIGENCIA_SALIDA_MS, telefono: t,
         noContactar: true, ...(nombre !== undefined ? { nombre } : {}),
       }));
     }
-    // Queda anotado aunque el evento venza; al volver a salir, la fila va entera con otra revisión.
-    for (const c of enviadas) { marcas[c] = { r: marcas[c]!.r, h: '', e: 1, n: 1 }; porGuardar++; }
+    // Queda anotado aunque el evento venza; al volver a salir, la fila va entera con otra revisión. Cierta solo si
+    // el evento ya llegó: mientras tanto da fe el propio evento, y si se abandona se vuelve a decir.
+    const i = llegados.has(t) ? undefined : 1;
+    for (const c of enviadas) {
+      if (marcas[c]?.n === cuando && marcas[c]?.i === i) continue;
+      marcas[c] = { r: marcas[c]?.r ?? revBase, h: '', e: 1, n: cuando, p: huellaTel(t), ...(i ? { i } : {}) };
+      porGuardar++;
+    }
   }
   const telefonoDe = (f: FilaLista): string => String(f.contact['phone_e164']).replace(/\D/g, '');
   const marcada = (f: FilaLista): boolean => f.contact['no_contactar'] === true;
   /** Ya no está marcada, pero al CRM se le dijo (o pudo llegarle) que sí. */
-  const porDesdecir = (f: FilaLista): boolean => !marcada(f) && (marcas[corto(f.ref)]?.n === 1 || avisados.has(telefonoDe(f)));
-  const cambio = (f: FilaLista): boolean => {
-    const m = marcas[corto(f.ref)];
-    return porDesdecir(f) || (marcada(f) && (m?.n !== 1 || m.i === 1));
-  };
+  const porDesdecir = (f: FilaLista): boolean => !marcada(f) && (Boolean(marcas[corto(f.ref)]?.n) || avisados.has(telefonoDe(f)));
+  const cambio = (f: FilaLista): boolean => porDesdecir(f) || (marcada(f) && !sabe(marcas[corto(f.ref)], telefonoDe(f)));
   // Lo que ya falló va al final: no tapa a las demás. Delante, las filas cuyo «no contactar» cambió, y una así
   // conserva su prioridad en sus primeras fallas.
   const orden = (f: FilaLista): [number, number, number] => {
@@ -288,7 +304,8 @@ async function replicarPlanilla(
       let huella = corto(f.huella);
       const previa = marcas[clave];
       if (previa && !previa.i && previa.h === huella
-        && (previa.x === undefined ? !(porDesdecir(f) && avisados.has(telefonoDe(f))) : d.ahora() - previa.x < REPETIR_RECHAZADA_MS)) {
+        && (previa.x !== undefined ? d.ahora() - previa.x < REPETIR_RECHAZADA_MS
+          : marcada(f) ? sabe(previa, telefonoDe(f)) : !avisados.has(telefonoDe(f)))) {
         if (previa.x === undefined) r.sinCambios++;
         else r.rechazadas++;
         continue;
@@ -310,10 +327,15 @@ async function replicarPlanilla(
       const desdecir = porDesdecir(f);
       const salio = previa?.e === 1 || previa?.i === 1 ? { e: 1 as const } : {};
       const envio_ = desdecir ? conNoContactar(f, false) : f;
-      const pudoLlegar = marcada(f) || previa?.n === 1 || desdecir;
       const fallo = { f: d.ahora(), k: (previa?.k ?? 0) + 1 };
-      const envio = await enviarFirmado(d.fetch, destino, cuerpoSincronizado(tenantId, envio_, rev, d.ahora()), d.ahora());
-      const incierta: Marca = { r: rev, h: huella, i: 1, e: 1, ...(pudoLlegar ? { n: 1 as const } : {}) };
+      const cuando = d.ahora();
+      // Se anota ANTES de enviar: si el proceso muere o la respuesta se pierde, ya consta que pudo llegar un `false`.
+      if (desdecir) { falsoEn[huellaTel(tel)] = cuando; await guardarFalsos(); }
+      const envio = await enviarFirmado(d.fetch, destino, cuerpoSincronizado(tenantId, envio_, rev, cuando), cuando);
+      // La marca de un `true` lleva su instante; la de un `false` conserva el anterior: hay que seguir desdiciendo.
+      const n = marcada(f) ? cuando : previa?.n ?? (desdecir ? 1 : 0);
+      const conN = n ? { n, p: huellaTel(tel) } : {};
+      const incierta: Marca = { r: rev, h: huella, i: 1, e: 1, ...conN };
       if ('codigo' in envio) {
         // Sin conexión por la dirección no salió nada; un corte o una espera agotada deja la duda.
         // Además, va al final en la pasada siguiente y cuenta como atascada.
@@ -331,11 +353,14 @@ async function replicarPlanilla(
         if (envio.status === 401 || envio.status === 403 || (envio.status >= 300 && envio.status < 400)) {
           r.codigo = `http_${envio.status}`; r.pendientes++; continue;
         }
-        marcas[clave] = { r: rev, h: huella, x: d.ahora(), ...salio, ...(previa?.n || desdecir ? { n: 1 as const } : {}) };
+        const antes = previa?.n ?? (desdecir ? 1 : 0);
+        marcas[clave] = { r: rev, h: huella, x: d.ahora(), ...salio, ...(antes ? { n: antes, p: huellaTel(tel) } : {}) };
         r.rechazadas++;
         if (++rechazosSeguidos >= RECHAZOS_SEGUIDOS_MAXIMOS) r.codigo = `rechazos_http_${envio.status}`;
       } else {
-        marcas[clave] = { r: rev, h: huella, e: 1, ...(marcada(f) ? { n: 1 as const } : {}) };
+        // `duplicado` no dice cuándo se aplicó: tras un `false`, ese `true` no prueba nada y sale con otra revisión.
+        const vieja = decision.final === 'duplicado' && desde(tel) > 0;
+        marcas[clave] = { r: rev, h: huella, e: 1, ...(marcada(f) ? { ...conN, ...(vieja ? { i: 1 as const } : {}) } : {}) };
         if (desdecir) {
           await Promise.all((avisados.get(tel) ?? []).map((ref) => ref.update({ desdicho: true }).catch(() => {})));
         }
@@ -355,6 +380,14 @@ async function replicarPlanilla(
         delete marcas[clave];
         porGuardar++;
       }
+      // `falsoEn` se borra cuando ni un evento de la bandeja ni las filas del teléfono lo necesitan.
+      const sinConstancia = new Set([...refsDe]
+        .filter(([, refs]) => !refs.some((ref) => marcas[corto(ref)]?.e || marcas[corto(ref)]?.i)).map(([t]) => huellaTel(t)));
+      const sobran = Object.entries(falsoEn).filter(([h, ms]) => !conEvento.has(h) && !sinConstancia.has(h)
+        && !Object.values(marcas).some((m) => m.p === h && (m.n ?? 0) < ms));
+      for (const [h] of sobran) delete falsoEn[h];
+      // Primero las marcas: si el proceso muere en medio, sobra un `falsoEn`, no una marca vieja sin él.
+      if (sobran.length > 0) { await guardar(); await guardarFalsos(); }
     }
   } finally {
     await guardar();

@@ -51,7 +51,7 @@ HMAC-SHA256 hexadecimal con prefijo `sha256=` sobre `${timestamp}.${cuerpo}`. Ca
 - `plataforma/crmExterno`: `{ urlBase }`, la dirección del CRM. Nunca en el repositorio. La escribe el script de alta (`--url-base`; contra producción exige `--confirmo-produccion crm-externo-url`).
 - `tenants/{t}/crmExterno/destino` admite además `telefonosExcluidos` (teléfonos de prueba: nunca salen).
 - `tenants/{t}/crmExterno/planilla`: el mapa de columnas para la réplica. Sin la columna `equipo.diagnostico`.
-- `tenants/{t}/crmExterno/replica`: `{ datos, revBase, conteos, fallasSeguidas, ultimoCodigo, consentimientosSinEntregar }`. `datos` es un texto JSON `ref -> { r, h, n?, i?, e?, x?, f?, k? }` (revisión, huella, «no contactar» enviado, envío incierto, alguna vez enviada, rechazada, falló, fallas seguidas); `conteos` son solo números (`sin_id`, `sin_telefono`, `excluidas`, `riesgo`, `repetidas`, `tope_de_filas`). Sin datos personales. Cerrados como el resto.
+- `tenants/{t}/crmExterno/replica`: `{ datos, revBase, falsoEn, conteos, fallasSeguidas, ultimoCodigo, consentimientosSinEntregar }`. `datos` es un texto JSON `ref -> { r, h, n?, p?, i?, e?, x?, f?, k? }` (revisión, huella, cuándo se envió «no contactar», huella del teléfono, envío incierto, alguna vez enviada, rechazada, falló, fallas seguidas); `conteos` son solo números (`sin_id`, `sin_telefono`, `excluidas`, `riesgo`, `repetidas`, `tope_de_filas`). Sin datos personales. Cerrados como el resto.
 - El script es `scripts/modulos/crm-externo/alta-crm-externo.mjs` (seco por omisión; modos destino, `--planilla`, `--url-base`, `--revertir`). CEAMI se rechaza en el alta y también al resolver el destino. `--revertir` borra destino, clave, planilla y `replica`, de la que solo conserva `revBase`. Nunca escribe `salidaCrm`. Al cambiar la `keyId` de un comercio borra, en la misma transacción, la clave anterior de ESE comercio.
 - Secreto único `CRM_SALIDA_CLAVES`: JSON `keyId -> clave de webhook` (la misma `keyId` del alta: no hay alias que pueda cruzar las claves de dos comercios). Lo carga `scripts/nube-crm-claves.sh` (la clave se pide por entrada estándar o sin eco; nunca como argumento). No es la clave del ticket «Abrir CRM».
 
@@ -85,9 +85,12 @@ coincide letra por letra, las filas. Envía `lead.synced` por cada fila nueva o 
   esos documentos). Va dentro de la huella: una baja posterior reenvía la fila.
 - **Riesgo, por teléfono:** si cualquier fila de un teléfono está marcada, o su conversación lo está, ninguna fila suya sale
   y nunca sale un `false`. Antes de cada envío se releen la conversación y la baja.
-- **Bajas que la fila no puede llevar:** si el CRM ya tenía el contacto y todavía no sabe de la baja, sale una sola vez un
-  `consent.updated` común, por la bandeja. Si ese evento termina rechazado o caducado, se suma a
-  `consentimientosSinEntregar` y se registra `consentimiento_sin_entregar`; la réplica no lo reintenta por su cuenta.
+- **Cuándo el CRM «ya sabe» de una baja:** antes de todo `no_contactar: false` se guarda `falsoEn[huella del teléfono]`
+  con el instante del envío. El CRM «ya sabe» solo por un evento `enviado` o `duplicado`, o por un `true` de fila
+  confirmado y no descartado por repetido, posteriores a ese instante; ante la duda se vuelve a decir `true`.
+- **Bajas que la fila no puede llevar:** si el CRM pudo recibir el contacto y todavía no sabe de la baja, sale un
+  `consent.updated` común, por la bandeja. Si ese evento termina rechazado o caducado, o se abandona, se suma a
+  `consentimientosSinEntregar` cuando corresponde y la pasada siguiente lo vuelve a decir con otro evento.
 - **Fila repetida** (mismo ID y teléfono): vale solo la última.
 - **Orden:** delante las filas cuyo «no contactar» cambió, que conservan la prioridad en sus dos primeras fallas; al final
   las demás que fallaron (5xx, corte o espera agotada). En la bandeja, primero las bajas con menos de tres intentos y
@@ -118,7 +121,8 @@ coincide letra por letra, las filas. Envía `lead.synced` por cada fila nueva o 
   quitada entre dos pasadas no se desdice; borrar una fila de la hoja (o marcarla en riesgo después de enviada) no borra la tarjeta en el CRM;
   una fila excluida no lleva su baja en la réplica (solo por el evento `consent.updated`); si la pasada se corta
   a mitad se pueden repetir o perder las marcas de las últimas diez filas; un evento sin `estado` de más de 26 horas no se
-  retoma.
+  retoma; una fila quitada de la hoja (y por eso olvidada) que vuelve y ya no puede salir antes de reenviarse no lleva
+  la baja.
 
 ## Costo
 
