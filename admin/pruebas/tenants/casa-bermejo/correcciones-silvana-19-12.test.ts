@@ -80,8 +80,8 @@ describe('config-base.json entero: ni Vía Cargo, ni Mercado Pago, ni Aguas Blan
       else if (Array.isArray(v)) v.forEach((x, i) => ir(x, ruta + '[' + i + ']'));
       else if (v !== null && typeof v === 'object') for (const [k, x] of Object.entries(v as Rep)) ir(x, ruta ? ruta + '.' + k : k);
     };
-    // Quedan fuera el prompt del modelo (promptVoz*, que es de otro frente y SOLO describe reglas), la lista de exclusión del catálogo y los lugares de envío (datos de búsqueda, no texto al cliente).
-    for (const [k, v] of Object.entries(DATOS)) if (!/^promptVoz/.test(k) && k !== 'catalogoExterno') ir(v, k);
+    // Quedan fuera el prompt del modelo (promptVoz* y `vozDeConsola`, las frases que llenan sus marcas; son de otro frente y SOLO describen reglas), la lista de exclusión del catálogo y los lugares de envío (datos de búsqueda, no texto al cliente).
+    for (const [k, v] of Object.entries(DATOS)) if (!/^promptVoz/.test(k) && k !== 'vozDeConsola' && k !== 'catalogoExterno') ir(v, k);
     return r.filter(([ruta]) => !/catalogoExcluir/.test(ruta));
   };
   it('NEGADA: ningún texto visible nombra Vía Cargo, Mercado Pago ni Aguas Blancas', () => {

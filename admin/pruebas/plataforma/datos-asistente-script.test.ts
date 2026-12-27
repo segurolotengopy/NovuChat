@@ -810,7 +810,7 @@ describe('datos-asistente.mjs: retoques de la segunda ronda', () => {
 
   it('las marcas que el script da por llenas son las que llena externo-motor.js, una vez cada una', () => {
     const motor = readFileSync(join(import.meta.dirname, '../../../Flujos/clientes/casa-bermejo/src/lib/externo-motor.js'), 'utf8');
-    const armado = motor.split('\n').find((l) => l.includes('return vxPromptDelMercado(')) ?? '';
+    const armado = motor.split('\n').find((l) => l.includes('vxPromptDelMercado(vxPromptVoz()')) ?? '';
     const llenas = [...armado.matchAll(/\.replace\('\{([A-Z_]+)\}'/g)].map((m) => m[1]);
     expect([...llenas].sort()).toEqual([...MARCAS_DEL_MOTOR].sort());
   });

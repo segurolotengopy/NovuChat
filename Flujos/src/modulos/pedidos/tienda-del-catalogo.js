@@ -115,7 +115,7 @@ function tiCrear(d) {
     const k = tiendaDelCatalogo(respCatalogo);
     const direccion = k.direccion !== '' ? k.direccion : textoDeTienda(b.ubicacionTienda);
     const mapa = k.mapa !== '' ? k.mapa : mapaTienda(b);
-    const horario = k.horario !== '' ? k.horario : (textoDeTienda(b.horarioTienda) !== '' ? textoDeTienda(b.horarioTienda) : textoDeTienda(tiObjeto(cfg) ? cfg.horarioAtencion : ''));
+    const horario = textoDeTienda(b.horarioDeConsola) !== '' ? textoDeTienda(b.horarioDeConsola) : k.horario !== '' ? k.horario : (textoDeTienda(b.horarioTienda) !== '' ? textoDeTienda(b.horarioTienda) : textoDeTienda(tiObjeto(cfg) ? cfg.horarioAtencion : ''));
     return { direccion: direccion, mapa: mapa, horario: horario, hayDato: direccion !== '' || mapa !== '' };
   };
   // Lo que el comercio declaró de su tienda, para el PROMPT del modelo. Lo que falta NO se inventa.

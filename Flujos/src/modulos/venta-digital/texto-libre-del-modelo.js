@@ -212,7 +212,9 @@ function vxNumeroDeModelo(texto, x, vendibles) {
 const VX_STOCK_DISPONIBLE = /\b\d+\s+(?:unidades|unidad)\s+(?:disponibles?|en stock|en existencia)\b/gi;
 const VX_STOCK_CUENTA = /\b(?:quedan?|hay|tenemos|contamos con|tengo)\s+(?:solo\s+|solamente\s+|apenas\s+)?\d+\s+(?:unidades|unidad)\b|\bquedan?\s+(?:solo\s+|solamente\s+|apenas\s+)?\d+\s*(?:[.,;:!)]|$|disponibles?\b)|\bstock\s*(?:de|:)?\s*\d+|\b\d+\s+en (?:stock|existencia)\b|\(\s*\d+\s+unidad/;
 function vxRedaccionLibre(texto, textoCliente, c) {
-  const crudo = typeof texto === 'string' ? vxSinFugas(mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles).replace(VX_STOCK_DISPONIBLE, 'disponible')) : '';
+  // Los emojis se limitan ANTES de las reglas: quitados después, «$💵 50» quedaría como un importe que nadie revisó.
+  const dicho = typeof texto === 'string' && c.base && c.base.emojisDeConsola ? utLimitarEmojis(vdSinEmojis(texto, c.base), vxTopeEmojis(c.base)) : texto;
+  const crudo = typeof dicho === 'string' ? vxSinFugas(mtNombrarIds(tmLimpiar(dicho).trim(), c.vendibles).replace(VX_STOCK_DISPONIBLE, 'disponible')) : '';
   if (VX_STOCK_CUENTA.test(crudo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return '';
   if (crudo === '' || crudo.length > 4000) return '';   // 4000: el tope del cuerpo de un mensaje de texto de WhatsApp (límite técnico de Meta)
   if (vxAfirmaPagoRecibido(crudo) || vxDatosDePagoInventados(crudo) || vxNiegaSerIA(crudo) || vxMencionaDolares(crudo)) return '';   // regla 6: orden de Andres del 19/12/2026, NUNCA en USD
