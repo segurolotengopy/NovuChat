@@ -57,6 +57,7 @@ export { sigueVigente };
 // va al prompt contiene «prompt»; el sistema los cita entre « » y revalida lo ya aprobado.
 import { citarTerminos } from './central/asistente/terminos.js';
 import { datosDelAsistenteParaElFlujo } from './central/asistente/datosAsistente.js';
+import { datosDeConsolaParaElFlujo } from './central/asistente/datosDeConsola.js';
 import {
   aplicarRespuestaDeCampana, campanaIdValido, contextoIdValido, hechosDeCampana, normalizarRespuestaDeCampana, respuestaPorValida,
 } from './core/conversacion/bajas.js';
@@ -2536,6 +2537,8 @@ export const configuracionFlujo = onRequest(
       ...respuestaLibreParaElFlujo(configRespuestaLibre.exists ? configRespuestaLibre.data() : undefined),
       // `datosDelAsistente: { version, estado, claves }` solo encendido (`central/asistente/datosAsistente.ts`).
       ...datosEnVivo,
+      // `datosDeConsola` solo con `datosAsistente.consola` en la ficha; sin lecturas nuevas (`datosDeConsola.ts`).
+      ...datosDeConsolaParaElFlujo(comercio.ficha, negocio, telefono, comercio.tenantId),
     });
   },
 );
