@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RAIZ_REPO } from '../../core/fuente-vm';
+import { sinElControl } from './mundo';
 
 const leer = (r: string): string => readFileSync(join(RAIZ_REPO, r), 'utf8');
 const sha = (t: string): string => createHash('sha256').update(t).digest('hex');
@@ -72,7 +73,9 @@ describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativ
     it(`${archivo}: con el texto viejo de la pieza vuelve a ser el de main (huella)`, () => {
       const hoy = leer(`Flujos/clientes/casa-bermejo/${archivo}`);
       expect(hoy.split(esc(NUEVA)).length - 1, 'la pieza nueva está incluida').toBeGreaterThan(0);
-      const devuelto = hoy.split(esc(NUEVA)).join(esc(VIEJA));
+      // 26/12/2026: el control de respaldo se compara aparte (`control-de-respaldo-flujo.test.ts`); sin él, los bytes son los de antes de encenderlo.
+      const sinControl = JSON.stringify(sinElControl(JSON.parse(hoy)), null, 2) + '\n';
+      const devuelto = sinControl.split(esc(NUEVA)).join(esc(VIEJA));
       expect(sha(devuelto)).toBe(huella);
     });
     it(`NIEGA: ${archivo} ya no es el de main (la pieza cambió de texto) y no quedó el texto viejo`, () => {

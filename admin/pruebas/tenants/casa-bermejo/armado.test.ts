@@ -23,7 +23,8 @@ const INDICADOR = ['¿Indicador de escritura activo?', 'Indicador de escritura']
 const NODOS_DE_LA_FICHA = ['¿Pedir la ficha del anuncio?', 'Ficha del anuncio']; // la ficha vigente del anuncio (24/12/2026), solo en producción: +2 nodos
 import { GEMELOS_DE_CORE, textoConSembrado } from '../../lib/gemelos-de-core';
 import type { Flujo, J } from '../../lib/flujo';
-import { PRODUCCION, PRUEBA } from './mundo';
+import { PRODUCCION, PRUEBA, sinElControl } from './mundo';
+import { NODOS_DEL_CONTROL } from '../../../../Flujos/src/core/modelo/control-de-respaldo.mjs';
 import { RUTAS_RELATIVAS_E3 } from './librerias-comunes-e3';
 import { analizar, soloLoAlcanzable } from '../../../../Flujos/src/core/sin-agente/codigo-alcanzable.mjs';
 /** Los 2 nodos de la cadena de Claude Haiku 5.5 (opción `modelo`, 18/12/2026). */
@@ -42,9 +43,9 @@ const corrida = (...args: string[]) => spawnSync(process.execPath, [join(CARPETA
 
 describe('tamaño y composición', () => {
   it('como máximo 83 nodos (+2 la ficha vigente del anuncio, 24/12/2026, solo producción; 2 del indicador de escritura, 21/11/2026; 47 + 9 del guardado de medios + el nodo que trae el catálogo + 4 del guardado de la imagen saliente + 1 el webhook del carrito, excepción D9-a de Andres, 24/11/2026): producción 64 exactos, prueba 58; +8 la rama del miniCRM (módulo `crm`, 14/12/2026, reclamo de Andres; mismo caso que Walisuma): producción 72 exactos, prueba 66; +4 la ráfaga (pieza común del core, E5/E6 tramo 3b, 18/12/2026, «Sí, en E6» de Andres): producción 76 exactos, prueba 70; +2 la llamada a Claude Haiku 5.5 (18/12/2026): producción 78 exactos, prueba 72', () => {
-    // +2 la vía «enlace» del guardado de la imagen saliente (QR por enlace, 22/12/2026, plan PR-2): producción 81, prueba 75; +2 la ficha del anuncio (24/12/2026): producción 83.
-    expect(PRODUCCION.nodes.length).toBe(83);   // +1 «Traer catálogo del otro mercado» (19/12/2026, autorizado por Andres)
-    expect(PRUEBA.nodes.length).toBe(75);
+    // +2 la vía «enlace» del guardado de la imagen saliente (QR por enlace, 22/12/2026, plan PR-2): producción 81, prueba 75; +2 la ficha del anuncio (24/12/2026): producción 83; +7 el control de respaldo encendido (26/12/2026): producción 90, prueba 82 (el tope de 83 se mide sin él).
+    expect(PRODUCCION.nodes.length).toBe(90);   // +1 «Traer catálogo del otro mercado» (19/12/2026, autorizado por Andres)
+    expect(PRUEBA.nodes.length).toBe(82);
     expect(C.TOPE_DE_NODOS).toBe(83);
   });
   it('los 11 nodos del PR-3 están (el esqueleto de 36 más 11), sin repetirse', () => {
@@ -54,7 +55,7 @@ describe('tamaño y composición', () => {
   it('NEGADO: un flujo con más de 83 nodos viola la guardia', () => {
     const f = clonar(PRODUCCION);
     for (let i = 0; i < 1; i++) f.nodes.push({ id: `extra-${i}`, name: `Extra ${i}`, type: 'n8n-nodes-base.noOp', typeVersion: 1, position: [0, 0], parameters: {} } as never);
-    expect(C.guardias('produccion', f).join(' ')).toMatch(/tiene 84 nodos y el tope es 83/);
+    expect(C.guardias('produccion', f).join(' ')).toMatch(/tiene 91 nodos y el tope es 90/);   // con el control, la guardia suma sus 7 al tope de 83
   });
   it('los id de nodo son nombres cortos (nunca UUID) y los nombres y los id no se repiten', () => {
     for (const f of [PRODUCCION, PRUEBA]) {
@@ -69,13 +70,13 @@ describe('tamaño y composición', () => {
     expect(nombres(PRUEBA)).toContain('Entrada de prueba');
     for (const n of C.NODOS_DEL_RECEPTOR as string[]) { expect(nombres(PRODUCCION)).toContain(n); expect(nombres(PRUEBA)).not.toContain(n); }
   });
-  it('las medidas: 2 del indicador de escritura, 6 del receptor, 9 de entrada (con los dos catálogos), 1 de puerta, 13 de medios, 9 de salida, 11 de la venta, 9 del guardado, 4 del guardado de la imagen saliente y 1 del webhook del carrito (solo producción), más los 8 de la rama del miniCRM', () => {
+  it('las medidas: 2 del indicador de escritura, 6 del receptor, 9 de entrada (con los dos catálogos), 1 de puerta, 13 de medios, 9 de salida, 11 de la venta, 9 del guardado, 4 del guardado de la imagen saliente y 1 del webhook del carrito (solo producción), más los 8 de la rama del miniCRM (y los 7 del control de respaldo)', () => {
     const MEDIOS = ['¿Bajar medio?', 'Obtener URL del medio (general)', '¿Tamaño aceptable?', 'Descargar medio', '¿Es audio?', 'Transcribir audio', 'Preparar transcripción', 'Guardar comprobante', '¿Es un documento?', 'Describir documento', 'Describir imagen', 'Preparar imagen', 'Medio no aceptado'];
     const ENTRADA = ['Config base', 'Carga de entrada', 'Traer configuración', 'Traer catálogo', 'Traer catálogo del otro mercado', 'Config del negocio', 'Normalizar entrada', '¿Reportar? (entrante)', 'Reportar mensaje (entrante)'];
     const SALIDA = ['Armar mensajes', '¿Meta aceptó?', '¿Enviar de verdad?', 'Enviar a WhatsApp', '¿Falló el envío?', 'Enviar respaldo', '¿Reportar? (saliente)', 'Reportar mensaje (saliente)', 'Resumen del turno'];
     const todos = [...C.NODOS_DEL_RECEPTOR, ...ENTRADA, 'Puerta del turno', ...MEDIOS, ...SALIDA, ...C.NODOS_DEL_PR3, ...GUARDADO, ...SALIENTE, ...INDICADOR];
     expect(new Set(todos).size).toBe(66);
-    expect([...nombres(PRODUCCION)].sort()).toEqual([...todos, ...NODOS_DE_CRM, ...NODOS_DE_LA_RAFAGA, WEBHOOK_DEL_CARRITO, ...NODOS_DE_CLAUDE, ...NODOS_DE_LA_FICHA].sort());   // + los 2 de la ficha del anuncio (24/12/2026) y + los 2 de la cadena de Claude Haiku 5.5 (18/12/2026)
+    expect([...nombres(PRODUCCION)].sort()).toEqual([...todos, ...NODOS_DE_CRM, ...NODOS_DE_LA_RAFAGA, WEBHOOK_DEL_CARRITO, ...NODOS_DE_CLAUDE, ...NODOS_DE_LA_FICHA, ...NODOS_DEL_CONTROL].sort());   // + los 7 del control de respaldo (26/12/2026),  + los 2 de la ficha del anuncio (24/12/2026) y + los 2 de la cadena de Claude Haiku 5.5 (18/12/2026)
     expect([...nombres(PRUEBA)]).not.toContain(WEBHOOK_DEL_CARRITO);
     expect([...nombres(PRUEBA)].filter((n) => (NODOS_DE_CRM as string[]).includes(n)).length).toBe(8);
     expect([...nombres(PRUEBA)].filter((n) => (NODOS_DE_LA_RAFAGA as string[]).includes(n)).length).toBe(4);
@@ -311,8 +312,8 @@ describe('versionado, no publicable y datos', () => {
   it('`--verificar` sale 0: los dos JSON versionados son lo que arma la plantilla', () => {
     const r = corrida('--verificar');
     expect(r.status, r.stderr).toBe(0);
-    expect(r.stdout).toMatch(/casa-bermejo\.json al día \(83 nodos\)/);
-    expect(r.stdout).toMatch(/casa-bermejo\.prueba\.json al día \(75 nodos\)/);
+    expect(r.stdout).toMatch(/casa-bermejo\.json al día \(90 nodos\)/);
+    expect(r.stdout).toMatch(/casa-bermejo\.prueba\.json al día \(82 nodos\)/);
   });
   it('`--publicable` FALLA hoy, con un mensaje claro: quedan marcadores REEMPLAZAR_* (entre ellos el estado de la plantilla de 10 variables) y el costo de entrega sin declarar; el respaldo de 4 variables ya está aprobado', () => {
     const r = corrida('--publicable');

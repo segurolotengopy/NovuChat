@@ -6,6 +6,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sinControlDeRespaldo } from '../../../../Flujos/src/core/modelo/control-de-respaldo.mjs';
+import { cargarFuente } from '../../core/fuente-vm';
 import type { Flujo, J } from '../../lib/flujo';
 import { doblesDelGuardado } from '../../lib/doble-guardado';
 import { crearMundo, type Doble, type LlamadaDoble, type Mundo, type ResultadoTurno } from '../../lib/n8n-de-mentira';
@@ -15,6 +17,13 @@ export const CARPETA = join(AQUI, '../../../../Flujos/clientes/casa-bermejo');
 export const leerFlujo = (a: string): Flujo => JSON.parse(readFileSync(join(CARPETA, a), 'utf8')) as Flujo;
 export const PRODUCCION = leerFlujo('casa-bermejo.json');
 export const PRUEBA = leerFlujo('casa-bermejo.prueba.json');
+/** El mismo flujo SIN el control de respaldo (26/12/2026) ni su dato en «Config base»: lo que comparan las pruebas de equivalencia con la versión anterior. */
+export const sinElControl = (f: Flujo): Flujo => {
+  const c = sinControlDeRespaldo(f as never) as unknown as Flujo;
+  const a = (c.nodes.find((n) => n.name === 'Config base')!.parameters as J)['assignments'] as J;
+  a['assignments'] = (a['assignments'] as J[]).filter((x) => x['name'] !== 'controlDeRespaldo');
+  return c;
+};
 
 export const PID = '59100000042'; // phone_number_id del número del negocio
 export const ANA = '59100000011';
@@ -62,6 +71,8 @@ export interface Opciones {
   enlaceCatalogo?: string;
   /** Lo que escribe el modelo de conversación: el JSON de salida, un texto crudo, null (sin texto), 'cae' (error de servicio) o una función. */
   modeloDice?: J | string | null | 'cae' | ((ll: LlamadaDoble) => J | string);
+  /** El control de respaldo (26/12/2026): qué contesta el servicio de revisión. Por omisión 'cae' (decisión 'filtro'): así la suite prueba las redes de código en su peor situación. 'rechaza' rechaza las dos vueltas. */
+  revision?: Revision;
   /** Lo que contesta `cotejarComprobanteVenta`, `guardarComprobante` y la ingesta al evento `cobro_cancelado`: un código y un cuerpo, o 'cae'. */
   cotejo?: { statusCode: number; body: J } | 'cae';
   guardado?: { statusCode: number; body: J } | 'cae';
@@ -81,6 +92,10 @@ export interface Opciones {
   /** Lo que devuelven los medios. */
   medio?: { bytes?: number; url?: string; mime?: string; transcripcion?: string | null; clasificacion?: J | null };
 }
+export type Revision = 'cae' | 'aprueba' | 'rechaza';
+const rsFinal = cargarFuente<Record<string, (...a: unknown[]) => J>>(['Flujos/src/core/modelo/control-de-respaldo.js'], ['rsFinal'])['rsFinal']!;
+const revisionDice = (r: Revision): J => (r === 'cae' ? { error: { message: 'sobrecargado', httpCode: '529' } }
+  : { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'responder', input: r === 'aprueba' ? { fragmento: 'ninguno', veredicto: 'respaldada' } : { fragmento: 'lo rechazado', veredicto: 'sin_respaldo' } }] });
 /** El catálogo de PRUEBA (no es el real): piezas con precio, una pieza sin precio (no se vende) y una apagada. */
 export const CATALOGO = [
   { id: 'bufanda-vicuna', nombre: 'Bufanda de vicuña', descripcion: 'Punto diagonal, 100 % vicuña.', area: 'Accesorios · Bufandas y chales', precio: 7795, moneda: 'BOB', activo: true },
@@ -147,6 +162,25 @@ export function crear(o: Opciones = {}): Mundo {
     return { messaging_product: 'whatsapp', messages: [{ id: `wamid.OUT${nodo.replace(/\W+/g, '')}${++nEnvios}${ll.n}` }] };
   };
   const gemini = (t: string): J => ({ content: { parts: [{ text: t }] } });
+  const revision: Revision = o.revision ?? 'cae';
+  // Lo que «dice el modelo» con la forma de Gemini; `ll.cuerpo` es el pedido del turno, también en esa forma.
+  const dice = (ll: LlamadaDoble): J => {
+    const d = o.modeloDice === undefined ? modelo('Con gusto. ¿Qué pieza te interesa?') : o.modeloDice;
+    if (d === 'cae') return { error: { message: 'servicio no disponible', code: 503 } };
+    if (d === null) return {};
+    const v = typeof d === 'function' ? d(ll) : d;
+    return gemini(typeof v === 'string' ? v : JSON.stringify(v));
+  };
+  // Con el control de respaldo, al nodo final ya no le llega el pedido: se guarda el del último llamado (y, si la revisión no está caída, su respuesta, para no preguntarle dos veces al doble).
+  const conControl = (o.flujo ?? PRODUCCION).nodes.some((n) => n.name === 'Revisar respuesta (Anthropic)');
+  let pedido: J | undefined;
+  let dicho: J | undefined;
+  const comoAnthropic = (r: J): J => {
+    const t = (r['content'] as J | undefined)?.['parts']?.[0]?.['text'];
+    if (typeof t !== 'string') return r;
+    let input: unknown; try { input = JSON.parse(t); } catch { return { stop_reason: 'end_turn', content: [{ type: 'text', text: t }] }; }
+    return { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'responder', input }] };
+  };
   const clasificar = (): J => (m.clasificacion === null ? { error: { message: 'no se pudo describir' } } : gemini(JSON.stringify(m.clasificacion ?? { categoria: 'otro', texto: '' })));
   const dobles: Record<string, Doble> = {
     // La rama común del GUARDADO de medios: el doble del servidor responde «guardado_apagado» (la bandera por defecto), sin mensajes de más.
@@ -166,14 +200,24 @@ export function crear(o: Opciones = {}): Mundo {
     'Avisar al servidor': () => (o.cancelar === 'cae' ? { statusCode: 503, body: {} } : (o.cancelar ?? { statusCode: 200, body: { atencion: { estado: 'normal' } } })),
     // Haiku 5.5 (18/12/2026): la llamada de red es «Conversar con el modelo (Anthropic)» (HTTP) y «Conversar con el modelo» pasó a ser el Code que la lee. «Preparar pedido (Conversar con el modelo)» corre de verdad; este doble recibe el pedido de Anthropic
     // y lo deja en forma de Gemini (lo que miran las suites: `systemInstruction` y `contents`) para el doble de abajo, que sigue diciendo el contenido de la respuesta.
-    'Conversar con el modelo (Anthropic)': (ll) => ({ cuerpoGemini: deAnthropicAGemini(ll.cuerpo) }),
+    'Conversar con el modelo (Anthropic)': (ll) => {
+      pedido = deAnthropicAGemini(ll.cuerpo);
+      dicho = undefined;
+      if (revision === 'cae') return { cuerpoGemini: pedido };
+      dicho = dice({ ...ll, cuerpo: pedido });
+      return { cuerpoGemini: pedido, ...comoAnthropic(dicho) };
+    },
+    // La cadena del control de respaldo (Code e IF corren de verdad). 'rechaza': la segunda respuesta repite la primera y tampoco se aprueba.
+    'Revisar respuesta (Anthropic)': () => revisionDice(revision),
+    'Rehacer respuesta (Anthropic)': () => comoAnthropic(dicho ?? {}),
+    'Revisar segunda respuesta (Anthropic)': () => revisionDice(revision),
+    // El nodo final sigue siendo un doble (las suites lo envuelven y lo reemplazan); con el control, su salida la arma el `rsFinal` REAL.
     'Conversar con el modelo': (ll0) => {
-      const ll: LlamadaDoble = { ...ll0, cuerpo: ((ll0.item as J | undefined)?.['cuerpoGemini'] as J | undefined) ?? ll0.cuerpo };
-      const d = o.modeloDice === undefined ? modelo('Con gusto. ¿Qué pieza te interesa?') : o.modeloDice;
-      if (d === 'cae') return { error: { message: 'servicio no disponible', code: 503 } };
-      if (d === null) return {};
-      const v = typeof d === 'function' ? d(ll) : d;
-      return gemini(typeof v === 'string' ? v : JSON.stringify(v));
+      const it = (ll0.item ?? {}) as J;
+      const ll: LlamadaDoble = { ...ll0, cuerpo: (it['cuerpoGemini'] as J | undefined) ?? pedido ?? ll0.cuerpo };
+      const respuesta = dicho ?? dice(ll);
+      if (!conControl) return respuesta;
+      return typeof it['decision'] === 'string' ? rsFinal({ decision: it['decision'], respuesta }, null) : rsFinal({ respuesta }, { respuesta, pedidoModelo: {} }, it);
     },
     'Enviar aviso': (ll) => {
       if (o.aviso === 'lanza') throw new Error('fetch failed: red caída');

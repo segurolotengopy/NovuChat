@@ -19,6 +19,7 @@ import { RUTAS_RELATIVAS_E3 } from './librerias-comunes-e3';
 import { cargarFuenteConDatos } from './datos-del-comercio';
 import { ejecutar } from '../../lib/flujo';
 import { RAIZ_REPO } from '../../core/fuente-vm';
+import { sinElControl } from './mundo';
 
 const FLUJOS = join(__dirname, '../../../../Flujos/experimental');
 const RUTAS = [
@@ -84,7 +85,8 @@ const MENSAJES = [
 ];
 
 describe('Casa Bermejo con Haiku 5.5: el cuerpo de la llamada (sin red, corre siempre)', () => {
-  const flujo = JSON.parse(readFileSync(join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/casa-bermejo.json'), 'utf8')) as { nodes: { name: string; parameters: J }[] };
+  // Sin el control de respaldo: aquí se mide la llamada de conversación y la lectura de su respuesta (el control tiene sus propias pruebas).
+  const flujo = sinElControl(JSON.parse(readFileSync(join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/casa-bermejo.json'), 'utf8'))) as unknown as { nodes: { name: string; parameters: J }[] };
   const codigo = (n: string) => String(flujo.nodes.find((x) => x.name === n)!.parameters['jsCode']);
   const pedidoDe = (texto: string, ficha: J = {}): J => (ejecutar(codigo('Preparar pedido (Conversar con el modelo)'), [{ cuerpoModelo: f('vxCuerpoModelo')(contexto(texto, ficha)) }])[0] as J)['pedidoModelo'] as J;
 
@@ -131,7 +133,8 @@ describe('Casa Bermejo con Haiku 5.5: el cuerpo de la llamada (sin red, corre si
 });
 
 describe.skipIf(!ACTIVA)('Casa Bermejo con Haiku 5.5: la API REAL con el cuerpo que arma el flujo', () => {
-  const flujo = JSON.parse(readFileSync(join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/casa-bermejo.json'), 'utf8')) as { nodes: { name: string; parameters: J }[] };
+  // Sin el control de respaldo: aquí se mide la llamada de conversación y la lectura de su respuesta (el control tiene sus propias pruebas).
+  const flujo = sinElControl(JSON.parse(readFileSync(join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/casa-bermejo.json'), 'utf8'))) as unknown as { nodes: { name: string; parameters: J }[] };
   const codigo = (n: string) => String(flujo.nodes.find((x) => x.name === n)!.parameters['jsCode']);
 
   it('5 mensajes típicos: el cuerpo parsea con el esquema, el bloque estable se cachea y la caché se lee', async () => {
