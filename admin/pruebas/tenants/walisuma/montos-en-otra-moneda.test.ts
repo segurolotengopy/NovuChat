@@ -33,6 +33,28 @@ describe('importe en otra moneda en el texto del modelo', () => {
     expect(t).toContain('baby alpaca muy suave.');
   });
 
+  it.each([
+    'Precios en dólares:\n- Estola simple: 130\n- Chal telar premium: 200',
+    'Le paso los precios en dólares.\n- Estola simple: 130\n- Chal telar premium: 200',
+    'En dólares. La estola simple cuesta 130.',
+    'La estola simple cuesta 130. El precio está en dólares.',
+    'Precios en USD:\n1. Estola simple: 130\n2. Chal telar premium: 200',
+  ])('NIEGA la moneda en una oración y la cifra en otra: «%s» no deja un número suelto', (texto) => {
+    expect(sale(`Con gusto le muestro la marca de prueba. ${texto}`)).not.toMatch(/130|200|marca de prueba/);
+  });
+
+  it('una lista numerada no queda con números sueltos', () => {
+    const t = sale('Con gusto le muestro la marca de prueba:\n1. Estola simple\n2. Chal por USD 200\n3. Gorro de alpaca');
+    expect(t).not.toMatch(/200|2\. ?(\\n)?3\./);
+    expect(t).toContain('3. Gorro de alpaca');
+  });
+
+  it('con la otra moneda negada, la lista en bolivianos y el horario salen', () => {
+    const t = sale('Con gusto, la marca de prueba tiene precios en bolivianos, no en dólares.\nNuestro horario es de 10:00 a 19:00.');
+    expect(t).toContain('no en dólares');
+    expect(t).toContain('10:00 a 19:00');
+  });
+
   it('si no queda nada útil, sale el texto fijo y nunca un «Con gusto.» suelto', () => {
     expect(sale('Con gusto. Cuesta USD 50.')).not.toMatch(/Con gusto\."|USD/);
   });
