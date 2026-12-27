@@ -94,7 +94,8 @@ function rsDelTurno(cuerpo, reservados) {
   const ultima = previo ? rsCampos({ candidates: [{ content: previo }] }) : null;
   return {
     datos: cuerpo.systemInstruction.parts[0].text,
-    turno: String((ultimo[1] || {}).text || '').split('\n').filter((l) => !reservados.some((r) => l.startsWith(r))).join('\n'),
+    // La ÚLTIMA parte es el contexto del turno: la ficha del anuncio se inserta antes (`ficha-del-anuncio.js`) y su texto no es un dato del comercio.
+    turno: String((ultimo.length > 1 ? ultimo[ultimo.length - 1] : {}).text || '').split('\n').filter((l) => !reservados.some((r) => l.startsWith(r))).join('\n'),
     pregunta: String(ultimo[0].text || ''), ultimoMensaje: ultima ? ultima.texto : '',
   };
 }

@@ -126,3 +126,15 @@ describe('rsTrasPrimera y rsFinal: con la revisión caída nada del modelo sale'
     expect((f('rsFinal')({ decision: 'rehacer', respuesta: comoGemini(campos) }, null) as J)['respaldo']).toBe('fija');
   });
 });
+
+describe('rsDelTurno con la ficha del anuncio insertada en el turno', () => {
+  const cuerpo = (partes: string[]): J => ({ systemInstruction: { parts: [{ text: 'GUION' }] }, contents: [{ role: 'user', parts: partes.map((text) => ({ text })) }] });
+  const turnoDe = (partes: string[]): J => f('rsDelTurno')(cuerpo(partes), ['DATOS DE ENTREGA']) as J;
+  it('el contexto del turno es la ÚLTIMA parte; NEGADO: lo del anuncio no viaja como dato del comercio', () => {
+    const t = turnoDe(['<<<hola>>>', '<<<ANUNCIO\n"envío gratis"\nANUNCIO>>>', 'CATÁLOGO VIVO']);
+    expect(t['turno']).toBe('CATÁLOGO VIVO');
+    expect(t['pregunta']).toBe('<<<hola>>>');
+    expect(turnoDe(['<<<hola>>>', 'CATÁLOGO VIVO'])['turno']).toBe('CATÁLOGO VIVO');
+  });
+  it('NEGADO: con una sola parte, el mensaje del cliente nunca se toma por contexto', () => { expect(turnoDe(['envío gratis'])['turno']).toBe(''); });
+});

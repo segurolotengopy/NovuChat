@@ -8,6 +8,9 @@ Módulos que comparten los flujos de venta digital de productos por WhatsApp. Aq
 
 Los archivos se pegan delante del código de un nodo Code de n8n (`librerias` del armador): sin `import`/`export`, `require`, `URL`, `Buffer` ni `crypto`. Los nombres globales llevan prefijo (`cb`, `av`, `vd`). Orden: `cobro.js`, `avisos.js`, `conversacion.js`; `carrito.js` no depende de ninguno y va donde haga falta.
 
+## `detalle-del-modelo.js` (prefijo `dd`)
+El `detalle` de una línea que propone el modelo es texto libre que el cliente lee junto al producto: queda solo si sus palabras están en el mensaje del turno, en el nombre o la descripción del producto o en el detalle que la línea ya tenía, y nunca si habla de envío, regalo, rebaja, plazo o garantía. Depende de `vcNorm` (`carrito.js`).
+
 ## `cobro.js` y `avisos.js`
 Cabecera neutra + el cuerpo de las copias actuales, idéntico byte a byte desde la primera línea en blanco. `admin/pruebas/venta-digital-base.test.ts` exige que cada copia sea «su cabecera + este cuerpo». Si el cuerpo cambia aquí, las copias migran.
 
