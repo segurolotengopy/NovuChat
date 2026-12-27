@@ -264,7 +264,7 @@ function vdRedaccion(texto, textoCliente, vendibles) {
   // Con emojis elegidos en Configuración se limitan ANTES de revisar: quitados después, «$💵 50» quedaría como un importe que nadie revisó.
   const elegido = cnPrimero('Config base') || {};
   const dicho = typeof texto === 'string' ? texto.trim() : '';
-  const crudo = elegido.emojisDeConsola ? cmLimitarEmojis(dicho, elegido.topeEmojis) : dicho;
+  const crudo = elegido.emojisDeConsola ? cmLimitarEmojis(vdSinEmojis(dicho, elegido), elegido.topeEmojis) : dicho;
   if (crudo === '') return '';
   const f = vdOpciones('filtroDeRedaccion');
   const r = vdRedaccionDelComercio();
