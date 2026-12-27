@@ -17,7 +17,9 @@ export { enlaceDeLaCartaDelTurno } from './modulos/catalogo-web/alTurno.js';
 export { catalogoDelTurno as catalogoParaElModelo } from './modulos/productos/alTurno.js';
 export { sigueVigente, vigentesParaElPrompt } from './modulos/campanas/vigentes.js';
 export { anotarEventosCrmDelTurno } from './modulos/crm-externo/salida.js';
-import { revocarEditorAlQuitarUsuario, revocarEditoresAlCerrarTenant } from './modulos/crm/editoresCrm.js';
+import { crearReconciliarEditoresCrm, revocarEditorAlQuitarUsuario, revocarEditoresAlCerrarTenant } from './modulos/crm/editoresCrm.js';
+import { archivoDeEnlace, correoCuentaCrm, tokenDeLaFunctionReal } from './modulos/crm/editores-crm.js';
+import { CLAVES_CRM, crearPasadaDeReplica } from './modulos/crm-externo/pasada.js';
 
 /**
  * =============================================================================
@@ -76,3 +78,13 @@ export const quitarUsuario = crearQuitarUsuario(revocarEditorAlQuitarUsuario());
  */
 export const bajaTenant = crearBajaTenant(revocarEditoresAlCerrarTenant());
 export const suspenderTenant = crearSuspenderTenant(revocarEditoresAlCerrarTenant());
+
+/**
+ * RÉPLICA DEL miniCRM HACIA EL CRM EXTERNO (26/12/2026): la pasada horaria de los editores suma, DESPUÉS, el lector de
+ * la planilla del módulo `crm-externo`. Los dos módulos no se importan entre sí: este archivo le entrega al lector las
+ * piezas del miniCRM (la cuenta `crm-<tenant>` y el enlace de la hoja).
+ */
+export const reconciliarEditoresCrm = crearReconciliarEditoresCrm({
+  secretos: [CLAVES_CRM],
+  despues: crearPasadaDeReplica({ correoCuentaCrm, tokenDeLaFunction: tokenDeLaFunctionReal, archivoDeEnlace }),
+});

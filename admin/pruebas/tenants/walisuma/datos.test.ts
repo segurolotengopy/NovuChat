@@ -54,13 +54,14 @@ const NUEVOS_DE_R2 = new Set<string>(textosDe((DATOS['redaccion'] as J)['existen
 const LINEAS_DE_VOZ = DATOS['promptVoz'] as string[];
 const iBloque = LINEAS_DE_VOZ.findIndex((l) => l.startsWith('CONSULTAS FUERA DEL CATÁLOGO Y PRECISIÓN'));
 const NUEVOS_DE_LA_VOZ = new Set<string>((iBloque >= 0 ? LINEAS_DE_VOZ.slice(iBloque, iBloque + 5) : []).map((l) => textosDe(l)[0] ?? ''));
-const TEXTOS = textosDe(Object.fromEntries(Object.entries(DATOS).filter(([k]) => k !== 'frases' && k !== 'escenasDeCampana' && k !== 'piezasDestacadas' && k !== 'envioExterior'))).filter((t) => !NUEVOS_DE_CAMPANA.has(t) && !NUEVOS_DE_TANDA2.has(t) && !NUEVOS_DE_LA_VOZ.has(t) && !NUEVOS_DE_R2.has(t) && !NUEVOS_DE_TANDA5.has(t));
+// `vozDeConsola` (26/12/2026): las frases de voz por valor de Configuración; datos NUEVOS que nunca estuvieron en el código congelado; su prueba es `datos-de-consola-flujo.test.ts`.
+const TEXTOS = textosDe(Object.fromEntries(Object.entries(DATOS).filter(([k]) => k !== 'vozDeConsola' && k !== 'frases' && k !== 'escenasDeCampana' && k !== 'piezasDestacadas' && k !== 'envioExterior'))).filter((t) => !NUEVOS_DE_CAMPANA.has(t) && !NUEVOS_DE_TANDA2.has(t) && !NUEVOS_DE_LA_VOZ.has(t) && !NUEVOS_DE_R2.has(t) && !NUEVOS_DE_TANDA5.has(t));
 /** Cómo se ve un texto dentro de un literal de comillas simples del código: barra invertida y comilla simple, escapadas. Solo se usa para BUSCAR. */
 const comoLiteralSimple = (t: string): string => t.replace(/[\\']/g, (m) => `\\${m}`);
 
 describe('Etapa 2 · los datos del comercio de Walisuma', () => {
   it('el manifiesto declara las claves y el archivo trae exactamente esas (el lector común las valida: sin teléfonos, sin marcadores, sin claves reservadas)', () => {
-    expect(CLAVES).toHaveLength(25); // +1 `coloresDelCatalogo` (27/12/2026, control de respaldo)
+    expect(CLAVES).toHaveLength(26); // +1 `coloresDelCatalogo` (control de respaldo) y +1 `vozDeConsola` (consola), 27/12/2026
     expect(Object.keys(DATOS)).toEqual(CLAVES);
   });
   it('«Config base» de los dos flujos lleva cada clave, como texto JSON del dato', () => {

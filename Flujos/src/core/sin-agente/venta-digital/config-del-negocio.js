@@ -33,6 +33,10 @@ const base = typeof datosEnVivo === 'function' && codigo === 200 && tenantPropio
 const datosVivos = base === incrustada ? undefined : Object.fromEntries(
   CLAVES_EN_VIVO_DE_VENTA_DIGITAL.filter((k) => base[k] !== incrustada[k]).map((k) => [k, base[k]]));
 
+// DATOS DE CONFIGURACIÓN (`datosDeConsola`): van encima de los datos en vivo y solo con la respuesta 200 del comercio propio.
+const deConfiguracion = codigo === 200 && tenantPropio && typeof datosDeConsola === 'function' ? datosDeConsola(base, cuerpo.datosDeConsola) : {};
+const vivos = Object.keys(deConfiguracion).length ? { ...datosVivos, ...deConfiguracion } : datosVivos;
+
 const util = (v) => (typeof v === 'string' && v.trim() !== '') ? v.trim() : undefined;
 const soloLlenos = (o) => Object.fromEntries(Object.entries(o).filter((par) => par[1] !== undefined));
 // Un marcador sin llenar (`REEMPLAZAR_…`) no es un valor.
@@ -137,5 +141,5 @@ return [{ json: {
   modoPrueba: prueba !== null,
   telefonoDePrueba: prueba && telefonoPermitido ? telefonoDePrueba : '',
   enviarDeVerdad: prueba ? prueba.enviarDeVerdad === true && telefonoPermitido : true,
-  ...(datosVivos ? { datosVivos } : {}),
+  ...(vivos ? { datosVivos: vivos } : {}),
 } }];

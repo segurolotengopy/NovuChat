@@ -38,7 +38,8 @@ describe('cuerpo', () => {
   it('la lista de claves es exactamente la esperada por tipo', () => {
     const k = (d: DocumentoDeSalida) => Object.keys(JSON.parse(cuerpoDelEvento(d, ID)).contact);
     expect(k({ tipo: 'contact.seen', ocurridoEnMs: MS, telefono: '59100000001', fuente: 'whatsapp' })).toEqual(['phone_e164', 'source']);
-    expect(k({ tipo: 'consent.updated', ocurridoEnMs: MS, telefono: '59100000001', optInMarketing: true })).toEqual(['phone_e164', 'opt_in_marketing']);
+    expect(k({ tipo: 'consent.updated', ocurridoEnMs: MS, telefono: '59100000001', optInMarketing: true })).toEqual(['phone_e164']);
+    expect(k({ tipo: 'consent.updated', ocurridoEnMs: MS, telefono: '59100000001', optInMarketing: false })).toEqual(['phone_e164', 'opt_in_marketing']);
     expect(k({ tipo: 'consent.updated', ocurridoEnMs: MS, telefono: '59100000001', noContactar: true })).toEqual(['phone_e164', 'no_contactar']);
     const h = JSON.parse(cuerpoDelEvento({ tipo: 'handoff.requested', ocurridoEnMs: MS, telefono: '59100000001', motivo: 'uso_extendido' }, ID));
     expect(Object.keys(h.contact)).toEqual(['phone_e164']);

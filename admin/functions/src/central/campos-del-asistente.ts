@@ -88,9 +88,26 @@ export const CAMPOS_SIN_EFECTO: ReadonlySet<IdCampo> = new Set(
 export const esIdVariante = (v: unknown): v is IdVariante =>
   typeof v === 'string' && (IDS_VARIANTES as readonly string[]).includes(v);
 
+/**
+ * Campos que una variante lee SOLO si el interruptor de la ficha (`datosAsistente.consola`) los enciende
+ * (`datosDeConsola.ts`): la consola los muestra únicamente entonces, y no mientras estén solo en prueba.
+ */
+export const CAMPOS_CON_INTERRUPTOR: Partial<Record<IdVariante, readonly IdCampo[]>> = {
+  'venta-digital': ['horario', 'tratamiento', 'estiloEmojis', 'mensajeCierre', 'mensajeErrorTemporal'],
+};
+
+/** Los campos encendidos para todos los teléfonos. Misma regla que el servidor: solo `false` o la ausencia de `soloPrueba`. */
+function encendidosEnLaFicha(ficha: FichaConVariantes | null | undefined): readonly unknown[] {
+  const cfg = ficha?.datosAsistente as { consola?: { campos?: unknown; soloPrueba?: unknown } } | null | undefined;
+  const consola = cfg?.consola;
+  if (!Array.isArray(consola?.campos)) return [];
+  return consola.soloPrueba === undefined || consola.soloPrueba === false ? consola.campos : [];
+}
+
 /** Lo que de una ficha de `tenants/{id}` importa para saber la variante. */
 export interface FichaConVariantes {
   readonly variantesAsistente?: unknown;
+  readonly datosAsistente?: unknown;
 }
 
 /**
@@ -110,10 +127,16 @@ export function variantesDeFicha(ficha: FichaConVariantes | null | undefined): I
  * Los campos que la consola pinta. Con `null` (sin dato): todo menos
  * `CAMPOS_SIN_EFECTO`. Con variantes: la unión de lo que usa cada una.
  */
-export function camposVisibles(variantes: readonly IdVariante[] | null): ReadonlySet<IdCampo> {
+export function camposVisibles(
+  variantes: readonly IdVariante[] | null, ficha?: FichaConVariantes | null,
+): ReadonlySet<IdCampo> {
   if (variantes === null) return new Set(IDS_CAMPOS.filter((c) => !CAMPOS_SIN_EFECTO.has(c)));
   const s = new Set<IdCampo>();
-  for (const v of variantes) for (const c of CAMPOS_POR_VARIANTE[v] ?? []) s.add(c);
+  const encendidos = encendidosEnLaFicha(ficha);
+  for (const v of variantes) {
+    for (const c of CAMPOS_POR_VARIANTE[v] ?? []) s.add(c);
+    for (const c of CAMPOS_CON_INTERRUPTOR[v] ?? []) if (encendidos.includes(c)) s.add(c);
+  }
   return s;
 }
 

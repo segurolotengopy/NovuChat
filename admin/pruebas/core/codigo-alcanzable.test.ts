@@ -134,9 +134,10 @@ describe('el analizador de la prueba ve lo que falta', () => {
 /** Los flujos que se arman con la poda. Un flujo nuevo que la encienda se agrega aquí. */
 const PODADOS = ['clientes/casa-bermejo/casa-bermejo.json', 'clientes/casa-bermejo/casa-bermejo.prueba.json'];
 /** Tope de peso (bytes del código) por nodo: lo que mide hoy más un margen. Si un nodo lo pasa porque de verdad usa más, se sube aquí con su porqué. */
+// 26/12/2026: «Config del negocio» sube de 20.000 a 25.000: incluye `core/datos/datos-de-consola.js` (datos de Configuración en cada turno, apagados), que el nodo usa de verdad.
 const TOPE_POR_NODO: Record<string, number> = {
   'Armar mensajes': 960_000, 'Armar avisos': 830_000, 'Decidir turno': 500_000, 'Interpretar lectura': 210_000,
-  'Normalizar entrada': 210_000, 'Resumen del turno': 200_000, 'Carga de entrada': 30_000, 'Config del negocio': 20_000, 'Puerta del turno': 10_000,
+  'Normalizar entrada': 210_000, 'Resumen del turno': 200_000, 'Carga de entrada': 30_000, 'Config del negocio': 25_000, 'Puerta del turno': 10_000,
 };
 const TOPE_DE_LOS_DEMAS = 60_000;
 const TOPE_DEL_FLUJO = 3_400_000;

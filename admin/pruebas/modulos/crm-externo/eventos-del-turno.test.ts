@@ -38,16 +38,10 @@ describe('afirmativas', () => {
       expect(r[0]!.eventId).toBe(idDeEvento('comercio-a', 'consent.updated', '59100000001', 'no:env1'));
     }
   });
-  it('permiso: un «sí» aplicado da exactamente un opt-in true, y el reintento el mismo id', () => {
-    const e = base({ evento: 'campana_respuesta', respuestaCampana: 'si', resultadoDeCampana: 'respuesta', campanaEnvioId: 'env1' });
-    const r = eventosCrmDelTurno(e);
-    expect(r).toHaveLength(1);
-    expect(r[0]).toMatchObject({ tipo: 'consent.updated', optInMarketing: true });
-    expect(eventosCrmDelTurno({ ...e, ahoraMs: AHORA + 5000 })[0]!.eventId).toBe(r[0]!.eventId);
-  });
-  it('sin campanaEnvioId, el ancla usa idMeta', () => {
-    const e = base({ evento: 'campana_respuesta', respuestaCampana: 'si', resultadoDeCampana: 'respuesta', idMeta: 'wamid.9' });
-    expect(eventosCrmDelTurno(e)[0]!.eventId).toBe(idDeEvento('comercio-a', 'consent.updated', '59100000001', 'si:wamid.9'));
+  it('NIEGA el permiso: un «sí» aplicado no da ningún evento (enviar `true` es decisión pendiente)', () => {
+    for (const extra of [{ campanaEnvioId: 'env1' }, { idMeta: 'wamid.9' }]) {
+      expect(eventosCrmDelTurno(base({ evento: 'campana_respuesta', respuestaCampana: 'si', resultadoDeCampana: 'respuesta', ...extra }))).toEqual([]);
+    }
   });
   it('handoff.requested por uso extendido', () => {
     const r = eventosCrmDelTurno(base({ aviso: 'operador' }));
@@ -84,7 +78,7 @@ describe('anclas y valores no finitos', () => {
     const b = eventosCrmDelTurno({ ...e, ahoraMs: AHORA + 7000 });
     expect(a).toHaveLength(1);
     expect(b[0]!.eventId).toBe(a[0]!.eventId);
-    const c = base({ evento: 'campana_respuesta', respuestaCampana: 'si', resultadoDeCampana: 'respuesta' });
+    const c = base({ evento: 'campana_respuesta', respuestaCampana: 'no', resultadoDeCampana: 'baja' });
     expect(eventosCrmDelTurno({ ...c, ahoraMs: AHORA + 9000 })[0]!.eventId).toBe(eventosCrmDelTurno(c)[0]!.eventId);
   });
   it('sin idMeta, sin campaña y sin inicio de conversación no se emite (nunca se ancla a la hora del turno)', () => {

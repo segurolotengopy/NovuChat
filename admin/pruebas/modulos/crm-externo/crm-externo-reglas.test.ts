@@ -39,19 +39,21 @@ beforeEach(async () => {
     const fs = ctx.firestore();
     await setDoc(doc(fs, 'tenants', A), { nombre: A, estado: 'activo', plan: 'crecimiento', modulos: ['crm-externo'] });
     await setDoc(doc(fs, `tenants/${A}/salidaCrm/e1`), { tipo: 'contact.seen', telefono: '59100000001' });
-    await setDoc(doc(fs, `tenants/${A}/crmExterno/destino`), { keyId: 'clave-de-prueba-01', alias: 'crm01', activo: true });
+    await setDoc(doc(fs, `tenants/${A}/crmExterno/destino`), { keyId: 'clave-de-prueba-01', activo: true });
     await setDoc(doc(fs, 'crmClaves/clave-de-prueba-01'), { tenantId: A });
+    await setDoc(doc(fs, `tenants/${A}/crmExterno/planilla`), { version: 1, hoja: 'Leads_CRM' });
+    await setDoc(doc(fs, `tenants/${A}/crmExterno/replica`), { datos: '{}', fallasSeguidas: 0 });
   });
 });
 
-const RUTAS = [`tenants/${A}/salidaCrm/e1`, `tenants/${A}/crmExterno/destino`, 'crmClaves/clave-de-prueba-01'];
+const RUTAS = [`tenants/${A}/salidaCrm/e1`, `tenants/${A}/crmExterno/destino`, `tenants/${A}/crmExterno/planilla`, `tenants/${A}/crmExterno/replica`, 'crmClaves/clave-de-prueba-01'];
 const COLECCIONES = [`tenants/${A}/salidaCrm`, `tenants/${A}/crmExterno`, 'crmClaves'];
 const quienes: [string, () => ReturnType<typeof adminA>][] = [
   ['el admin del comercio', adminA], ['el operador', operA], ['el propietario de NovuChat', propietario],
   ['un anónimo', sinSesion], ['el miembro de otro comercio', adminB],
 ];
 
-describe('NIEGA: las tres rutas del CRM externo están cerradas', () => {
+describe('NIEGA: las rutas del CRM externo están cerradas', () => {
   for (const [nombre, ctx] of quienes) {
     for (const ruta of RUTAS) {
       it(`${nombre}: get, update y delete de ${ruta.split('/').slice(-2).join('/')}`, async () => {
