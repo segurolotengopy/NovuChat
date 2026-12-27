@@ -9,7 +9,7 @@
 
 const DC_DIAS = ['dom', 'lun', 'mar', 'mie', 'jue', 'vie', 'sab']; // el índice es el día de JavaScript (0 = domingo)
 const DC_NOMBRES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-const DC_TOPE_HORARIO = 300; // el mismo corte de `pvHorarioTiendas`: un horario más largo no entra (cortado mentiría)
+const DC_TOPE_HORARIO = 300; // el corte de `pvHorarioTiendas`: más largo no entra
 const DC_TRAMO = '([01]\\d|2[0-3]):[0-5]\\d-([01]\\d|2[0-3]):[0-5]\\d';
 const DC_DIA = new RegExp('^(?:cerrado|' + DC_TRAMO + '(?:,' + DC_TRAMO + ')*)$');
 const DC_TOPE_EMOJIS = { ninguno: 0, pocos: 1, muchos: 3 };
@@ -33,12 +33,12 @@ function dcHorario(base, horario, salida) {
   }
   let texto = horario.texto;
   let cierres;
-  // El cierre por tienda de un día rige solo si el cierre de la consola coincide con el más tardío de sus excepciones.
+  // El cierre por tienda rige si el de la consola coincide con el más tardío de sus excepciones y la tienda alcanza a abrir.
   if (typeof base.horarioCierresPorTienda === 'string') {
     const entradas = base.horarioCierresPorTienda.split(',').map((e) => e.trim()).filter((e) => /^[0-6]:[^:]+:\d\d:\d\d$/.test(e));
     const tardio = {};
     for (const e of entradas) { const hora = e.slice(-5); if (!(tardio[e[0]] >= hora)) tardio[e[0]] = hora; }
-    const rigen = entradas.filter((e) => dcCierre(porDia[e[0]]) === tardio[e[0]]);
+    const rigen = entradas.filter((e) => dcCierre(porDia[e[0]]) === tardio[e[0]] && e.slice(-5) > porDia[e[0]].slice(0, 5));
     cierres = rigen.join(',');
     // Lo que el reloj aplica, el texto lo dice: la tienda que cierra antes que el horario general de ese día.
     const lista = dcDe(base.tiendas).ciudades;

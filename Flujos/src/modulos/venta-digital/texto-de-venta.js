@@ -261,7 +261,10 @@ function vdNegativaSinRespaldo(texto, consulta, vendibles) {
 // y aquí se encienden por dato (`opcionesComunes.filtroDeRedaccion` de «Config base»). Apagada, cada opción deja el filtro común tal cual.
 // El texto del modelo, revisado: devuelve el texto listo o '' (entonces sale el fijo). Las promesas de aviso NUNCA se permiten aquí: el aviso a recepción lo anuncia el código, no el modelo.
 function vdRedaccion(texto, textoCliente, vendibles) {
-  const crudo = typeof texto === 'string' ? texto.trim() : '';
+  // Con emojis elegidos en Configuración se limitan ANTES de revisar: quitados después, «$💵 50» quedaría como un importe que nadie revisó.
+  const elegido = cnPrimero('Config base') || {};
+  const dicho = typeof texto === 'string' ? texto.trim() : '';
+  const crudo = elegido.emojisDeConsola ? cmLimitarEmojis(dicho, elegido.topeEmojis) : dicho;
   if (crudo === '') return '';
   const f = vdOpciones('filtroDeRedaccion');
   const r = vdRedaccionDelComercio();
@@ -278,7 +281,7 @@ function vdRedaccion(texto, textoCliente, vendibles) {
     maxExclamaciones: f.unaExclamacion ? 1 : null,
     sinCostoDeEnvio: f.sinCostoDeEnvio,
     promesasEnUsted: f.promesasEnUsted,
-    maxEmojis: (cnPrimero('Config base') || {}).emojisDeConsola ? cnPrimero('Config base').topeEmojis : f.unEmoji ? 1 : null,
+    maxEmojis: elegido.emojisDeConsola ? elegido.topeEmojis : f.unEmoji ? 1 : null,
     cobroAbierto: f.cobroAbierto,
   });
   // Cantidades de existencias en palabras (dato `redaccion.sinCantidadesEnPalabras`): el texto se rechaza y sale el fijo.

@@ -64,8 +64,8 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 26/12/2026: re-fijadas SOLO por conectar la vía de datos en vivo, apagada: la pieza `datos-en-vivo.js` en «Config del negocio» y la superposición de `datosVivos` en `cnPrimero`; y, tras la revisión, por el comercio propio (`tenantId`), las formas de los datos vivos y el guion en blanco; sin cambio de nodos ni de mensajes por conversación.
   // 26/12/2026: re-fijadas por las respuestas del modelo sin respaldo (promesa con el QR abierto o el pedido listo, dólares en palabras); sin cambio de nodos ni de mensajes al cliente.
   // 26/12/2026: re-fijadas SOLO por los datos de Configuración en cada turno, apagados (`datos-de-consola.js`, `voz-del-guion.js`, las marcas del guion y `vozDeConsola`); con el interruptor apagado, mensajes y prompt iguales (`datos-de-consola-flujo.test.ts`); sin cambio de nodos ni de mensajes por conversación.
-  'casa-bermejo.json': 'c2174ac0-a465361c-d74d3ff4-0c296453-6d8f0f46-6aa927cf-754568ee-ebe347fb'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '0276bbab-d083b54e-b7436caa-230a3c1f-73c53fa5-0186eada-62e745cb-2820cabe'.replace(/-/g, ''),
+  'casa-bermejo.json': 'd8ee2aa3-3f7fbd1a-3e05c5d9-f4d25936-d278aa90-8f722c62-87a715f5-b495a198'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': 'e566ee2b-9421f032-518aa1bf-bf9d2b2f-700b2ca1-5b516a8c-42bddf24-3b65f83e'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

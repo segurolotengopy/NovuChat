@@ -35,7 +35,7 @@ function pvFueraDeHorario(ahoraMs, base, claveTienda) {
   return dias.indexOf(d.getUTCDay()) < 0 || min < desde || min >= cierre;
 }
 // El horario de Configuración (`horarioPorDia`: { "0": "cerrado", "1": "09:00-13:00,14:00-19:00", … }, 0 = domingo): dentro de alguno de los tramos del día
-// está abierto; el cierre por tienda recorta el último. Sin ese dato, o ilegible, `null` y rige lo de siempre.
+// está abierto; el cierre por tienda recorta todos sus tramos. Sin ese dato, o ilegible, `null` y rige lo de siempre.
 function pvFueraDelDia(ahoraMs, b, claveTienda) {
   if (typeof b.horarioPorDia !== 'string' || !Number.isFinite(Number(ahoraMs))) return null;
   const d = new Date(Number(ahoraMs) - 4 * 60 * 60 * 1000);
@@ -46,15 +46,15 @@ function pvFueraDelDia(ahoraMs, b, claveTienda) {
   const hm = (v) => { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(v); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
   const tramos = dia.split(',').map((t) => t.split('-').map(hm));
   if (tramos.some((t) => t.length !== 2 || t[0] === null || t[1] === null)) return null;
-  const ultimo = tramos[tramos.length - 1];
   const clave = typeof claveTienda === 'string' ? claveTienda : '';
+  let cierre = null;
   for (const e of clave !== '' && typeof b.horarioCierresPorTienda === 'string' ? b.horarioCierresPorTienda.split(',') : []) {
     const m = /^\s*([0-6]):([A-Za-z0-9]{1,40}):(\d\d:\d\d)\s*$/.exec(e);
     const h = m ? hm(m[3]) : null;
-    if (m && m[2] === clave && Number(m[1]) === d.getUTCDay() && h !== null && h > ultimo[0]) ultimo[1] = h;
+    if (m && m[2] === clave && Number(m[1]) === d.getUTCDay() && h !== null) cierre = h;
   }
   const min = d.getUTCHours() * 60 + d.getUTCMinutes();
-  return !tramos.some((t) => min >= t[0] && min < t[1]);
+  return (cierre !== null && min >= cierre) || !tramos.some((t) => min >= t[0] && min < t[1]);
 }
 // El horario de las tiendas que lee el cliente (dato); '' si no hay o es un marcador.
 function pvHorarioTiendas(base) {

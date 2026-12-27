@@ -113,6 +113,16 @@ describe.each(COMERCIOS)('$nombre: datos de Configuración', (c) => {
     expect(sin.map((t) => t.mensajes.length)).toEqual(normal.map((t) => t.mensajes.length));
   });
 
+  it('«ninguno»: un importe partido con un emoji se revisa como si el emoji no estuviera', () => {
+    const panel = conConsola(c.panel, { estiloEmojis: 'ninguno' });
+    for (const dice of ['Con gusto, cuesta $💵 50.', 'Con gusto, cuesta USD 💵 50.']) {
+      const [t] = c.turnos(c.flujo, panel, [PREGUNTA], dice);
+      const [limpio] = c.turnos(c.flujo, panel, [PREGUNTA], dice.replace('💵', ''));
+      expect(t!.mensajes, dice).toEqual(limpio!.mensajes);
+      if (c.nombre === 'casa-bermejo') expect(JSON.stringify(t!.mensajes), dice).not.toMatch(/(\$|USD) ?50/);
+    }
+  });
+
   it('«ninguno»: un mensaje hecho solo de emojis no queda vacío', () => {
     const { vdSinEmojis } = vm.runInNewContext(`${fuente('modulos/venta-digital/voz-del-guion.js')};({ vdSinEmojis });`) as { vdSinEmojis: (m: unknown, b: J) => unknown };
     expect(JSON.stringify(vdSinEmojis(['👍', 'Listo 👍'], { emojisDeConsola: 'ninguno' }))).toBe('["👍","Listo"]');
@@ -195,6 +205,16 @@ describe('el horario de Configuración en el reloj', () => {
     expect(b['horarioCierresPorTienda']).toBe('6:LaPaz:17:00,6:SantaCruz:15:00');
     expect(pvFueraDeHorario(enLaPaz('sab', 15, 30), b, 'SantaCruz')).toBe(true);
     expect(pvFueraDeHorario(enLaPaz('sab', 15, 30), b, 'LaPaz')).toBe(false);
+  });
+  it.each([
+    ['10:00-13:00,15:00-17:00', [[12, 59, false], [14, 0, true], [15, 15, true], [16, 45, true]], true],
+    ['10:00-13:00,14:00-17:00', [[14, 30, false], [15, 0, true]], true],
+    ['16:00-17:00', [[16, 30, false], [15, 30, true]], false],
+  ] as [string, [number, number, boolean][], boolean][])('sábado partido %s: el reloj de la tienda que cierra antes dice lo mismo que el texto', (sab, horas, nombra) => {
+    const b = con({ ...SEMANA, sab });
+    for (const [h, m, fuera] of horas) expect(pvFueraDeHorario(enLaPaz('sab', h, m), b, 'SantaCruz'), `${h}:${m}`).toBe(fuera);
+    expect(pvFueraDeHorario(enLaPaz('sab', 16, 45), b, 'LaPaz')).toBe(false);
+    expect(String(b['horarioTiendas']).includes('Santa Cruz')).toBe(nombra);
   });
   it('el sábado cambiado a 19:00 vale para todas las tiendas', () => {
     const b = con({ ...SEMANA, sab: '10:00-19:00' });
