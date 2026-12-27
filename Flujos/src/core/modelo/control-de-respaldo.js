@@ -1,9 +1,10 @@
 // CONTROL DE RESPALDO (módulo común, prefijo `rs`): ¿todo lo que el modelo quiere decirle al cliente está en los datos del comercio? Sin listas de frases y sin globales de Node.
-// Autorizado por Andres el 25/12/2026 (Analisis/52, anexo F), APAGADO: lo injerta `control-de-respaldo.mjs` solo si el comercio trae el dato `controlDeRespaldo: "true"`. El texto NUNCA se recorta: sale entero, se vuelve a pedir UNA vez o lo reemplaza una respuesta fija.
+// Autorizado por Andres el 25/12/2026 (Analisis/52, anexo F), apagado por omisión: lo injerta `control-de-respaldo.mjs` solo si el comercio trae el dato `controlDeRespaldo: "true"`. El texto NUNCA se recorta: sale entero, se vuelve a pedir UNA vez o lo reemplaza una respuesta fija.
+// Con el servicio de revisión caído, NADA del modelo sale sin revisar (Andres, 26/12/2026: inventar es inaceptable): respuesta fija, sin volver a pedirla.
 //   rsPedido(o)        → el cuerpo de POST /v1/messages de la revisión: { datos, turno?, ultimoMensaje?, pregunta, texto, propuesta?, modelo }; null si el texto no se puede revisar (vacío o demasiado largo).
 //   rsVeredicto(json)  → { estado: 'respaldada' | 'sin_respaldo' | 'falla', fragmento }.
 //   rsDeNuevo(cuerpo, respuesta, motivo) → el mismo cuerpo del turno (forma de Gemini) con la respuesta rechazada y qué no vale.
-//   rsDecidir(o)       → 'sale' | 'rehacer' | 'fijo' | 'filtro' (el filtro vigente, si el servicio de revisión se cayó).
+//   rsDecidir(o)       → 'sale' | 'rehacer' | 'fijo'.
 // NO reemplaza las redes de código: los importes contra el catálogo, el pago acreditado, negar ser una IA y las promesas sin respaldo siguen corriendo sobre el texto final de TODA salida.
 // Corren DESPUÉS, en el código de siempre; este control no lee importes ni sabe sumar.
 //   rsDelTurno(cuerpo, reservados) → los datos de la revisión, sacados del cuerpo del turno (guion del comercio, contexto del turno sin las líneas `reservados`, última respuesta y pregunta).
@@ -74,17 +75,16 @@ function rsDeNuevo(cuerpo, respuesta, motivo) {
     { role: 'user', parts: [{ text: 'AVISO DEL SISTEMA: tu respuesta anterior no se envió porque ' + cual + '. Escribe de nuevo la respuesta completa, con el mismo formato, sin eso y sin comentar la corrección.' }] },
   ]) });
 }
-// `intento`: 1 la primera respuesta, 2 la que se volvió a pedir. Tras un rechazo, nada sale sin aprobación. 'filtro' = el servicio cayó: rige el recorte vigente.
+// `intento`: 1 la primera respuesta, 2 la que se volvió a pedir. Nada sale sin aprobación: un rechazo se vuelve a pedir una vez y una caída ('falla', ya reintentada por el nodo) sale fija.
 function rsDecidir(o) {
   const d = o && typeof o === 'object' ? o : {};
   const v = d.veredicto && typeof d.veredicto === 'object' ? d.veredicto.estado : 'sin_respaldo';
-  const primero = Number(d.intento) === 1;
   if (v === 'respaldada') return 'sale';
-  return !primero ? 'fijo' : v === 'falla' ? 'filtro' : 'rehacer';
+  return Number(d.intento) === 1 && v !== 'falla' ? 'rehacer' : 'fijo';
 }
-// Los campos de la respuesta del modelo (forma de Gemini); null si no hay un `texto` que revisar.
+// Los campos de la respuesta del modelo (forma de Gemini); null si no hay un `texto` que revisar. Se toma el objeto aunque venga entre cercas o con texto alrededor, como lo lee el flujo: lo que él leería se revisa.
 function rsCampos(respuesta) {
-  try { const o = JSON.parse(respuesta.candidates[0].content.parts[0].text); return o && typeof o.texto === 'string' && o.texto.trim() !== '' ? o : null; } catch (e) { return null; }
+  try { const t = respuesta.candidates[0].content.parts[0].text; const o = JSON.parse((/\{[\s\S]*\}/.exec(t) || [t])[0]); return o && typeof o.texto === 'string' && o.texto.trim() !== '' ? o : null; } catch (e) { return null; }
 }
 function rsConTexto(campos, texto) { return { candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify(Object.assign({}, campos, { texto: texto })) }] } }] }; }
 // `reservados`: con qué empiezan las líneas del contexto del turno que llevan datos del CLIENTE (entrega, notas): no viajan. El mensaje del cliente y el anterior del asistente SÍ viajan (sin correos ni números largos), al mismo proveedor que ya recibe la conversación.
@@ -94,7 +94,8 @@ function rsDelTurno(cuerpo, reservados) {
   const ultima = previo ? rsCampos({ candidates: [{ content: previo }] }) : null;
   return {
     datos: cuerpo.systemInstruction.parts[0].text,
-    turno: String((ultimo[1] || {}).text || '').split('\n').filter((l) => !reservados.some((r) => l.startsWith(r))).join('\n'),
+    // La ÚLTIMA parte es el contexto del turno: la ficha del anuncio se inserta antes (`ficha-del-anuncio.js`) y su texto no es un dato del comercio.
+    turno: String((ultimo.length > 1 ? ultimo[ultimo.length - 1] : {}).text || '').split('\n').filter((l) => !reservados.some((r) => l.startsWith(r))).join('\n'),
     pregunta: String(ultimo[0].text || ''), ultimoMensaje: ultima ? ultima.texto : '',
   };
 }
@@ -103,7 +104,7 @@ function rsRevision(turno, campos, modelo) {
   return campos ? rsPedido(Object.assign({}, turno, { texto: campos.texto, propuesta: lineas, modelo: modelo })) : null;
 }
 function rsPrimera(respuesta, turno, modelo) { return { respuesta: respuesta, pedidoModelo: rsRevision(turno, rsCampos(respuesta), modelo) }; }
-// Sin un texto que revisar (el modelo falló o no contestó bien) el turno sigue como siempre: `filtro`.
+// Sin un texto que revisar (el modelo falló o no contestó bien) el turno sigue como siempre: `filtro`. Es el único caso de `filtro`.
 function rsTrasPrimera(primera, revision, cuerpo) {
   const campos = rsCampos(primera.respuesta);
   const v = primera.pedidoModelo === null ? rsVeredicto(null) : rsVeredicto(revision);
@@ -116,10 +117,9 @@ function rsSegunda(primera, respuesta, turno, modelo) {
   const juntos = nueva === null ? null : Object.assign({}, campos, { texto: nueva.texto });
   return { respuesta: juntos === null ? null : rsConTexto(campos, nueva.texto), pedidoModelo: rsRevision(turno, juntos, modelo) };
 }
-// Lo que lee el resto del flujo: la respuesta con la forma de siempre y `respaldo`: 'respaldada' (no se recorta), 'filtro' (rige el recorte vigente) o 'fija' (nada se aprobó: el texto sale VACÍO y quien arma la respuesta pasa con recepción por este dato, nunca por una frase).
+// Lo que lee el resto del flujo: la respuesta con la forma de siempre y `respaldo`: 'respaldada' (no se recorta), 'filtro' (no había texto que revisar) o 'fija' (nada se aprobó: el texto sale VACÍO y quien arma la respuesta pasa con recepción por este dato, nunca por una frase).
 function rsFinal(primera, segunda, revision) {
-  if (segunda === null) return Object.assign({}, primera.respuesta, { respaldo: primera.decision === 'sale' ? 'respaldada' : 'filtro' });
-  const v = segunda.pedidoModelo === null ? rsVeredicto(null) : rsVeredicto(revision);
-  if (rsDecidir({ veredicto: v, intento: 2 }) === 'sale') return Object.assign({}, segunda.respuesta, { respaldo: 'respaldada' });
+  if (segunda === null && (primera.decision === 'sale' || primera.decision === 'filtro')) return Object.assign({}, primera.respuesta, { respaldo: primera.decision === 'sale' ? 'respaldada' : 'filtro' });
+  if (segunda !== null && rsDecidir({ veredicto: segunda.pedidoModelo === null ? rsVeredicto(null) : rsVeredicto(revision), intento: 2 }) === 'sale') return Object.assign({}, segunda.respuesta, { respaldo: 'respaldada' });
   return Object.assign(rsConTexto(rsCampos(primera.respuesta), ''), { respaldo: 'fija' });
 }

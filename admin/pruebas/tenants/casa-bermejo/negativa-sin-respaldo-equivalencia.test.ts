@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RAIZ_REPO } from '../../core/fuente-vm';
+import { sinElControl } from './mundo';
 
 const leer = (r: string): string => readFileSync(join(RAIZ_REPO, r), 'utf8');
 const sha = (t: string): string => createHash('sha256').update(t).digest('hex');
@@ -63,8 +64,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 25/12/2026: re-fijadas por el control de respaldo, APAGADO (Analisis/52): cambian solo «Armar mensajes» y «Armar avisos», por la librería común y la línea 193 de `externo-modelo.js`; sin cambio de nodos ni de mensajes.
   // 26/12/2026: re-fijadas SOLO por conectar la vía de datos en vivo, apagada: la pieza `datos-en-vivo.js` en «Config del negocio» y la superposición de `datosVivos` en `cnPrimero`; y, tras la revisión, por el comercio propio (`tenantId`), las formas de los datos vivos y el guion en blanco; sin cambio de nodos ni de mensajes por conversación.
   // 26/12/2026: re-fijadas por las respuestas del modelo sin respaldo (promesa con el QR abierto o el pedido listo, dólares en palabras); sin cambio de nodos ni de mensajes al cliente.
-  'casa-bermejo.json': '2a0ce31a-267a139d-1d45a716-63b9bb0e-239469d5-430289ac-c5082261-e0e6b415'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': 'f0e397c4-a837692b-49843e8d-45e1b77f-ba675569-ffb62bdb-55603449-a305a761'.replace(/-/g, ''),
+  // 26/12/2026: re-fijadas por el filtro del `detalle` de las líneas que propone el modelo (`detalle-del-modelo.js`) y un comentario del recorte de envío; sin cambio de nodos ni de mensajes.
+  'casa-bermejo.json': 'bc4230be-52b7dd83-6717b5ae-c15d89a3-688e55ae-72295c68-4a6d59ba-d61e1a82'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': 'f21d60a1-79fbf62e-346c3617-44ba414b-8d907183-3542af6b-e872bfed-82b4e1f1'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
@@ -72,7 +74,9 @@ describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativ
     it(`${archivo}: con el texto viejo de la pieza vuelve a ser el de main (huella)`, () => {
       const hoy = leer(`Flujos/clientes/casa-bermejo/${archivo}`);
       expect(hoy.split(esc(NUEVA)).length - 1, 'la pieza nueva está incluida').toBeGreaterThan(0);
-      const devuelto = hoy.split(esc(NUEVA)).join(esc(VIEJA));
+      // 26/12/2026: el control de respaldo se compara aparte (`control-de-respaldo-flujo.test.ts`); sin él, los bytes son los de antes de encenderlo.
+      const sinControl = JSON.stringify(sinElControl(JSON.parse(hoy)), null, 2) + '\n';
+      const devuelto = sinControl.split(esc(NUEVA)).join(esc(VIEJA));
       expect(sha(devuelto)).toBe(huella);
     });
     it(`NIEGA: ${archivo} ya no es el de main (la pieza cambió de texto) y no quedó el texto viejo`, () => {
