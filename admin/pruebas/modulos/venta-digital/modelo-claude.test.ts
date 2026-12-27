@@ -170,11 +170,12 @@ describe('Casa Bermejo con la opción encendida (18/12/2026): el JSON versionado
 describe('Walisuma con la opción encendida (20/12/2026, orden de Andres): el JSON versionado lleva Claude Haiku 5.5 con reintento y la credencial por nombre', () => {
   for (const ruta of WALISUMA) {
     const f = leer(ruta);
-    it(`${ruta}: ${variante(ruta) === 'prueba' ? 74 : 82} nodos (con los 2 de la cadena de Claude), Claude Haiku 5.5 y la guardia común no halla nada`, () => {
-      expect((f['nodes'] as J[]).length).toBe(variante(ruta) === 'prueba' ? 74 : 82); // producción: +2 la ficha vigente del anuncio (23/12/2026)
+    it(`${ruta}: ${variante(ruta) === 'prueba' ? 81 : 89} nodos (con los 2 de la cadena de Claude), Claude Haiku 5.5 y la guardia común no halla nada`, () => {
+      expect((f['nodes'] as J[]).length).toBe(variante(ruta) === 'prueba' ? 81 : 89); // producción: +2 la ficha vigente del anuncio (23/12/2026); +7 el control de respaldo encendido (27/12/2026)
       expect(nodo(f, LLAMADA)['type']).toBe('n8n-nodes-base.code');
       expect(nodo(f, HTTP)['parameters'].url).toBe(URL_ANTHROPIC);
-      expect(hallazgosDelModelo(f, opcionesDelModeloClaude(MODELO, variante(ruta)))).toEqual([]);
+      // La guardia de la cadena de Claude se mide sin el control (como en el armador); el control tiene la suya.
+      expect(hallazgosDelModelo(sinControlDeRespaldo(f as never), opcionesDelModeloClaude(MODELO, variante(ruta)))).toEqual([]);
       expect(String(nodo(f, PREPARAR)['parameters'].jsCode)).toContain('"claude-haiku-5-5"');
     });
     it(`${ruta}: el nodo de Anthropic reintenta 2 veces con 1000 ms y la credencial va por NOMBRE con id vacío`, () => {
@@ -237,7 +238,8 @@ const delModelo = (h: string[]) => h.filter((x) => DEL_MODELO.test(x));
 describe('la guardia del armador', () => {
   const con = crearArmadorDeVenta(manifiesto({ modelo: MODELO }));
   const sin = crearArmadorDeVenta(manifiesto());
-  const gemini = aGemini(leer(FLUJOS[0]!));
+  // El manifiesto de mentira no pide el control de respaldo: el flujo de partida va sin él.
+  const gemini = aGemini(sinControlDeRespaldo(leer(FLUJOS[0]!) as never) as never);
   const claude = aplicarModeloDeVenta(clonar(gemini), MODELO) as J;
 
   it('con la opción: el flujo con Claude pasa; sin la opción: el de Gemini pasa', () => {
