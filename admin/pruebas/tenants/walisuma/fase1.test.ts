@@ -112,7 +112,9 @@ describe('B1 · usted siempre, primera persona del plural y nuestra encargada', 
     expect(LIB['wlTextoDerivacion']('quiere_hablar', false)).toMatch(/No pudimos avisar a nuestra encargada/);
   });
   it('el prompt: usted siempre, 2 a 4 oraciones, a lo más 1 emoji, los 4 mensajes madre, las comunidades, «al mejor precio» y la nota del cliente como dato', () => {
-    const p = (LIB['wlDato']('promptVoz') as string[]).join('\n');
+    // {EMOJIS} se llena, sin dato de Configuración, con la frase `base` de `vozDeConsola`.
+    const voz = LIB['wlDato']('vozDeConsola') as { emojis: { base: string } };
+    const p = (LIB['wlDato']('promptVoz') as string[]).join('\n').split('{EMOJIS}').join(voz.emojis.base);
     expect(p).toMatch(/de usted, siempre/);
     expect(p).toMatch(/de 2 a 4 oraciones/);
     expect(p).toMatch(/a lo más 1 emoji/);

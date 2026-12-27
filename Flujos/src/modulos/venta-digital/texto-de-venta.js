@@ -278,7 +278,7 @@ function vdRedaccion(texto, textoCliente, vendibles) {
     maxExclamaciones: f.unaExclamacion ? 1 : null,
     sinCostoDeEnvio: f.sinCostoDeEnvio,
     promesasEnUsted: f.promesasEnUsted,
-    maxEmojis: f.unEmoji ? 1 : null,
+    maxEmojis: (cnPrimero('Config base') || {}).emojisDeConsola ? cnPrimero('Config base').topeEmojis : f.unEmoji ? 1 : null,
     cobroAbierto: f.cobroAbierto,
   });
   // Cantidades de existencias en palabras (dato `redaccion.sinCantidadesEnPalabras`): el texto se rechaza y sale el fijo.

@@ -227,7 +227,7 @@ function vxRedaccionLibre(texto, textoCliente, c) {
   // El «$» solo es el peso argentino: se pasa a «ARS» si el contexto del turno es argentino (mercado AR, o el texto dice ARS o pesos argentinos); nunca se vuelve boliviano ni queda suelto (podría leerse como dólares).
   const esAR = c.mercado === 'AR' || /\bars\b|\bpesos\s+argentinos\b/i.test(corregido);
   const formateado = rxFormatearImportes(sinRangos, precios, (cent, mon) => vcMonto(cent, mon), esAR);   // formato del sistema sin tocar la puntuación ni el resto del texto
-  return rxHayDolarSuelto(formateado) ? '' : formateado;
+  return rxHayDolarSuelto(formateado) ? '' : c.base && c.base.emojisDeConsola ? utLimitarEmojis(formateado, vxTopeEmojis(c.base)) : formateado;
 }
 // Negación IMPLÍCITA de ser una IA (prohibición 4): la expresión de la marca y la firma con nombre propio, con los datos del comercio. Sin esos datos, falla en voz alta (no pasa nada sin revisar).
 let VX_NIEGA_IA_IMPLICITA = null;

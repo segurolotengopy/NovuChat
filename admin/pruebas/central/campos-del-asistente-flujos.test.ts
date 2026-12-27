@@ -19,7 +19,7 @@ import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  CAMPOS_DEL_GUION, CAMPOS_POR_VARIANTE, IDS_CAMPOS, IDS_VARIANTES,
+  CAMPOS_CON_INTERRUPTOR, CAMPOS_DEL_GUION, CAMPOS_POR_VARIANTE, IDS_CAMPOS, IDS_VARIANTES,
 } from '../../functions/src/central/campos-del-asistente';
 import type { IdCampo, IdVariante } from '../../functions/src/central/campos-del-asistente';
 
@@ -296,5 +296,25 @@ describe('campos del asistente × código de Flujos (huellas)', () => {
       .toContain('solo-redireccion: el código lee «direccion» y el manifiesto no lo declara');
     expect(comprobarHuellas({ ...entrada, excepciones: [{ variante: 'solo-redireccion', campo: 'direccion' }] })
       .filter((x) => x.startsWith('solo-redireccion'))).toEqual([]);
+  });
+});
+
+describe('campos con interruptor: la huella está en la pieza que lee `datosDeConsola`', () => {
+  /** La clave del bloque del servidor para cada campo. */
+  const EN_EL_BLOQUE: Partial<Record<IdCampo, string>> = { estiloEmojis: 'emojis' };
+  const pieza = readFileSync(join(FLUJOS, 'src/core/datos/datos-de-consola.js'), 'utf8');
+
+  it('cada campo declarado se lee, y la variante llama a la pieza', () => {
+    for (const [variante, campos] of Object.entries(CAMPOS_CON_INTERRUPTOR)) {
+      for (const c of campos) expect(pieza, c).toMatch(new RegExp(`consola\\.${EN_EL_BLOQUE[c] ?? c}\\b`));
+      const fuentes = FUENTES_POR_VARIANTE[variante as IdVariante].flatMap(archivos).map(texto);
+      expect(fuentes.some((t) => /datosDeConsola\(base, cuerpo\.datosDeConsola\)/.test(t)), variante).toBe(true);
+    }
+  });
+
+  it('NEGADO: ningún campo con interruptor está ya declarado sin él', () => {
+    for (const [variante, campos] of Object.entries(CAMPOS_CON_INTERRUPTOR)) {
+      for (const c of campos) expect(CAMPOS_POR_VARIANTE[variante as IdVariante]).not.toContain(c);
+    }
   });
 });

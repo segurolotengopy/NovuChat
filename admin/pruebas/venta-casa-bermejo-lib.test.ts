@@ -5,6 +5,7 @@
  * y ningún texto dice «acreditado», «verificado» ni «recibimos tu pago», ni promete un aviso sin respaldo, ni niega ser una IA.
  * Los fixtures son mínimos y ficticios (ningún dato es de un negocio ni un teléfono real).
  */
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +16,7 @@ import { cargarFuenteConDatos } from './tenants/casa-bermejo/datos-del-comercio'
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const FLUJOS = join(AQUI, '../../Flujos/experimental');
 const RUTAS = [
-  '../src/core/texto/frase.js', '../src/modulos/venta-digital/datos-del-comercio.js', '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
+  '../src/core/texto/frase.js', '../src/modulos/venta-digital/datos-del-comercio.js', '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/voz-del-guion.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
   '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/negativa-sin-respaldo.js', '../src/core/texto/promesa-diferida.js','../src/core/texto/filtro-redaccion-opciones.js', '../src/modulos/venta-digital/texto-del-modelo.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/modulos/catalogo-web/boton-del-catalogo.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js','../src/modulos/venta-digital/redaccion-ampliada.js', '../src/core/texto/niega-ia-implicita.js', '../src/modulos/pedidos/paso-de-pedido.js', '../src/modulos/pedidos/pedido-con-qr-abierto.js', '../src/modulos/pedidos/destino-unico.js', '../src/modulos/catalogo-web/moneda-del-carrito.js', '../src/modulos/pedidos/envio.js', '../src/core/conversacion/respuesta-coherente.js', '../src/modulos/pedidos/consultas-del-cliente.js', ...RUTAS_RELATIVAS_E3, '../clientes/casa-bermejo/src/lib/externo-base.js', '../clientes/casa-bermejo/src/lib/externo-motor.js', '../clientes/casa-bermejo/src/lib/externo-pedido.js', '../clientes/casa-bermejo/src/lib/externo-resolver.js', '../clientes/casa-bermejo/src/lib/externo-modelo.js', '../src/modulos/venta-digital/nodos/_comun.js',
 ].map((r) => join(FLUJOS, r));
 const NOMBRES = [
@@ -322,7 +323,9 @@ describe('los textos fijos: nada de «acreditado», promesas sin respaldo ni neg
     expect(b('vxSeguro')('Tu pedido tiene dos piezas.')).toBe('Tu pedido tiene dos piezas.');
   });
   it('el prompt no tiene voz de marca ajena, no pide documentos y marca los datos del catálogo como datos', () => {
-    const p: string = B['VX_PROMPT_VOZ'];
+    // {TRATO} se llena, sin dato de Configuración, con la frase `base` de `vozDeConsola` (26/12/2026).
+    const voz = JSON.parse(readFileSync(join(AQUI, '../scripts/datos/casa-bermejo/config-base.json'), 'utf8')) as { vozDeConsola: { trato: { base: string } } };
+    const p: string = String(B['VX_PROMPT_VOZ']).split('{TRATO}').join(voz.vozDeConsola.trato.base);
     expect(p).not.toMatch(/walisuma|vicu|tapiz|alpaca/i);
     expect(p).not.toMatch(/Nunca pidas el documento de identidad/);
     // Prompt nuevo de Silvana (E6, 17/12/2026): el CÓDIGO pide los datos por pasos; el prompt ya no recita el orden y solo le dice al modelo que no los repita ni los pida otra vez.

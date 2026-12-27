@@ -349,7 +349,7 @@ if (prueba) numero = telPrueba;
 const sale = msgs.length > 0 && numero !== '';
 resumen.mensajes = sale ? msgs.length : 0;
 if (!sale) return sinSalida(resumen);
-const salida = msgs.map((m, i) => {
+const salida = vdSinEmojis(msgs, base).map((m, i) => {
   m.payload.to = numero;
   const item = {
     para: numero, destino: m.para, payload: m.payload, texto: m.texto, respaldo: m.respaldo,
