@@ -1,4 +1,4 @@
-/** CRM externo: las tres rutas están cerradas a todo cliente (get, list, create, update, delete), contra el emulador. */
+/** CRM externo: las rutas están cerradas a todo cliente (get, list, create, update, delete), contra el emulador. */
 import { assertFails, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
 import { readFileSync } from 'node:fs';
@@ -40,14 +40,18 @@ beforeEach(async () => {
     await setDoc(doc(fs, 'tenants', A), { nombre: A, estado: 'activo', plan: 'crecimiento', modulos: ['crm-externo'] });
     await setDoc(doc(fs, `tenants/${A}/salidaCrm/e1`), { tipo: 'contact.seen', telefono: '59100000001' });
     await setDoc(doc(fs, `tenants/${A}/crmExterno/destino`), { keyId: 'clave-de-prueba-01', activo: true });
+    await setDoc(doc(fs, `tenants/${A}/crmExterno/copiados`), { datos: '' });
+    await setDoc(doc(fs, `tenants/${A}/retirosCrm/r1`), { estado: 'pendiente', eventId: 'x', telefono: '59100000001', intentos: 0 });
+    await setDoc(doc(fs, 'plataforma/crmExterno'), { retiroActivo: false });
     await setDoc(doc(fs, 'crmClaves/clave-de-prueba-01'), { tenantId: A });
     await setDoc(doc(fs, `tenants/${A}/crmExterno/planilla`), { version: 1, hoja: 'Leads_CRM' });
     await setDoc(doc(fs, `tenants/${A}/crmExterno/replica`), { datos: '{}', fallasSeguidas: 0 });
   });
 });
 
-const RUTAS = [`tenants/${A}/salidaCrm/e1`, `tenants/${A}/crmExterno/destino`, `tenants/${A}/crmExterno/planilla`, `tenants/${A}/crmExterno/replica`, 'crmClaves/clave-de-prueba-01'];
-const COLECCIONES = [`tenants/${A}/salidaCrm`, `tenants/${A}/crmExterno`, 'crmClaves'];
+const RUTAS = [`tenants/${A}/salidaCrm/e1`, `tenants/${A}/crmExterno/destino`, `tenants/${A}/crmExterno/planilla`, `tenants/${A}/crmExterno/replica`,
+  `tenants/${A}/crmExterno/copiados`, `tenants/${A}/retirosCrm/r1`, 'crmClaves/clave-de-prueba-01'];
+const COLECCIONES = [`tenants/${A}/salidaCrm`, `tenants/${A}/crmExterno`, `tenants/${A}/retirosCrm`, 'crmClaves'];
 const quienes: [string, () => ReturnType<typeof adminA>][] = [
   ['el admin del comercio', adminA], ['el operador', operA], ['el propietario de NovuChat', propietario],
   ['un anónimo', sinSesion], ['el miembro de otro comercio', adminB],
@@ -65,8 +69,16 @@ describe('NIEGA: las rutas del CRM externo están cerradas', () => {
         await assertFails(setDoc(doc(ctx(), `${ruta}-nuevo`), { tenantId: A, keyId: 'clave-de-prueba-02' }));
       });
     }
-    it(`${nombre}: list de las tres colecciones`, async () => {
+    it(`${nombre}: list de las colecciones`, async () => {
       for (const c of COLECCIONES) await assertFails(getDocs(collection(ctx(), c)));
+    });
+  }
+  for (const [nombre, ctx] of quienes) {
+    it(`${nombre}: el interruptor del retiro no se escribe desde un cliente`, async () => {
+      const ref = doc(ctx(), 'plataforma/crmExterno');
+      await assertFails(updateDoc(ref, { retiroActivo: true }));
+      await assertFails(setDoc(ref, { retiroActivo: true }));
+      await assertFails(deleteDoc(ref));
     });
   }
 });

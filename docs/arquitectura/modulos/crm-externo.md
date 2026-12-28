@@ -79,10 +79,12 @@ HMAC-SHA256 hexadecimal con prefijo `sha256=` sobre `${timestamp}.${cuerpo}`. Ca
 - `tenants/{t}/salidaCrm/{eventId}`: la bandeja (teléfono y nombre; TTL de 7 días en `vence`). La escribe la ingesta, en su transacción. No lleva `estado` al nacer: lo agrega el emisor al procesarla. Cerrada a todo cliente.
 - `tenants/{t}/crmExterno/destino`: `{ keyId, activo }`. Fuera de `config/` (que lee todo miembro). Cerrado. Lo escribe el script de alta.
 - `crmClaves/{keyId}`: quién es dueño de cada clave. Cerrada. La escribe el script de alta.
-- `plataforma/crmExterno`: `{ urlBase }`, la dirección del CRM. Nunca en el repositorio. La escribe el script de alta (`--url-base`; contra producción exige `--confirmo-produccion crm-externo-url`).
+- `plataforma/crmExterno`: `{ urlBase, retiroActivo }`, la dirección del CRM y el interruptor del retiro. Nunca en el repositorio. La escribe el script de alta (`--url-base`; contra producción exige `--confirmo-produccion crm-externo-url`).
 - `tenants/{t}/crmExterno/destino` admite además `telefonosExcluidos` (teléfonos de prueba: nunca salen).
+- `tenants/{t}/retirosCrm/{huella}`: un pedido de retiro, `{ eventId, estado, pedidoEn, telefono?, intentos?, ultimoCodigo? }`. El teléfono está solo mientras sigue pendiente; el resto queda para siempre: es lo que impide volver a copiarlo. Cerrada a todo cliente, también al propietario.
+- `tenants/{t}/crmExterno/copiados`: `{ datos, hasta }`, huellas cortas de los contactos que pudieron llegar al CRM. Cerrado.
 - `tenants/{t}/crmExterno/planilla`: el mapa de columnas para la réplica. Sin la columna `equipo.diagnostico`.
-- `tenants/{t}/crmExterno/replica`: `{ datos, revBase, falsoEn, conteos, fallasSeguidas, ultimoCodigo, consentimientosSinEntregar }`. `datos` es un texto JSON `ref -> { r, h, n?, p?, i?, e?, x?, f?, k? }` (revisión, huella, cuándo se envió «no contactar», huella del teléfono, envío incierto, alguna vez enviada, rechazada, falló, fallas seguidas); `conteos` son solo números (`sin_id`, `sin_telefono`, `excluidas`, `riesgo`, `repetidas`, `tope_de_filas`). Sin datos personales. Cerrados como el resto.
+- `tenants/{t}/crmExterno/replica`: `{ datos, revBase, falsoEn, conteos, fallasSeguidas, ultimoCodigo, consentimientosSinEntregar, retirosPorCodigo, retirosSinBorrar }`. `datos` es un texto JSON `ref -> { r, h, n?, p?, i?, e?, x?, f?, k?, s? }` (revisión, huella, cuándo se envió «no contactar», huella del teléfono, envío incierto, alguna vez enviada, rechazada, falló, fallas seguidas, el CRM ya no la guarda); `conteos` son solo números (`sin_id`, `sin_telefono`, `excluidas`, `riesgo`, `repetidas`, `tope_de_filas`). Sin datos personales. Cerrados como el resto.
 - El script es `scripts/modulos/crm-externo/alta-crm-externo.mjs` (seco por omisión; modos destino, `--planilla`, `--url-base`, `--revertir`). CEAMI se rechaza en el alta y también al resolver el destino. `--revertir` borra destino, clave, planilla y `replica`, de la que solo conserva `revBase`. Nunca escribe `salidaCrm`. Al cambiar la `keyId` de un comercio borra, en la misma transacción, la clave anterior de ESE comercio.
 - Secreto único `CRM_SALIDA_CLAVES`: JSON `keyId -> clave de webhook` (la misma `keyId` del alta: no hay alias que pueda cruzar las claves de dos comercios). Lo carga `scripts/nube-crm-claves.sh` (la clave se pide por entrada estándar o sin eco; nunca como argumento). No es la clave del ticket «Abrir CRM».
 
@@ -181,6 +183,44 @@ esquema del receptor (`esquema-receptor.ts`).
   retoma; una fila quitada de la hoja (y por eso olvidada) que vuelve y ya no puede salir antes de reenviarse no lleva
   la baja.
 
+## Retiro de contactos (`retiros.ts`, 28/12/2026)
+
+**Apagado por omisión** (`plataforma/crmExterno.retiroActivo`). **Orden de encendido: primero el CRM completo y publicado,
+después este interruptor** (`alta-crm-externo.mjs --retiro encender`; contra producción, `--confirmo-produccion
+crm-externo-retiro`). Apagado no se envía, no se anota y no se junta nada; lo ya retirado se sigue respetando.
+
+Evento `contact.withdrawn` por el mismo webhook y la misma firma: `{ event_id, event_type, occurred_at, contact: { phone_e164 } }`,
+sin motivo ni nombre. `occurred_at` es la hora del pedido. El CRM borra el contacto y desde entonces ignora lo que llegue de él.
+
+- **De dónde sale un pedido:** la protección de la conversación (`riesgoEn`, que solo escribe el servidor), si el contacto pudo
+  haberse copiado; o el script de abajo. Los dos dejan el mismo documento, y no dice cuál de los dos fue.
+- **Si nunca se copió, no se envía nada**, tampoco su baja: con el interruptor encendido, ningún evento de una conversación
+  protegida sale por la bandeja.
+- **Qué cuenta como copiado:** una fila o un evento que llegó o pudo llegar. Las huellas se guardan en `crmExterno/copiados`,
+  porque la bandeja vence a los 7 días. Una fila marcada solo en la hoja no se retira: deja de salir, como siempre.
+- **Desde que se pide, el contacto no vuelve a salir**, ni por filas ni por eventos, aunque la marca se quite. No hay vuelta atrás.
+- **El teléfono es el mismo que se copió.** En un móvil de Argentina la hoja puede traerlo sin el 9 y la conversación con él: se
+  retira cada forma que se haya copiado, y ninguna de las dos vuelve a salir.
+- **`event_id`:** lleva el tipo de evento y una parte al azar, se guarda antes de enviar y todo reintento lo repite.
+- **Hecho** es solo un 200 con `withdrawn` o `duplicate_ignored`; ahí se borra el teléfono del pedido. Todo lo demás, también un
+  400 (el CRM aún no entiende el evento), deja el pedido pendiente para la pasada siguiente y se cuenta por código en
+  `crmExterno/replica.retirosPorCodigo`. Si el CRM responde `deleted: false`, se suma aparte en `retirosSinBorrar`.
+- Van delante de la bandeja y de la hoja, hasta 40 por comercio y pasada, primero los que menos fallaron. Un fallo no frena a los
+  demás ni a las filas; tras cinco seguidos, o un 401, 403, 429 o 3xx, los retiros esperan a la pasada siguiente. A la tercera
+  pasada con fallas se registra `replica_fallando`.
+- **`suppressed_ignored`** (200 a una fila o un evento de un contacto que el CRM ya no guarda): atendido, no se reintenta. Se
+  cuenta en `suprimidas`; en la bandeja queda `enviado` con ese motivo.
+
+**A pedido:** `scripts/modulos/crm-externo/retirar-contacto.mjs --proyecto <id> --tenant <id>`. Simula por omisión; escribir exige
+`--aplicar --confirmo-comercio <tenant>`. El teléfono nunca es un argumento: se pide dos veces sin eco, o se da con
+`--archivo-telefono` (archivo propio, permisos 600, fuera del repositorio). No lo imprime. No llama al CRM: deja el pedido y lo
+envía la pasada horaria, así que «anotado» no es «retirado».
+
+**Límites:** un contacto copiado antes de encender el interruptor se reconoce por su fila en la hoja o por la bandeja de los
+últimos 7 días; si no está en ninguna, se retira con el script. `copiados` admite 50 000 contactos por comercio (al tope registra
+`copiados_al_tope`). Si el comercio se desconecta con pedidos pendientes, quedan con su teléfono hasta que se reconecte;
+`--revertir` conserva los retiros y `copiados`.
+
 ## Costo
 
 Mensajes de WhatsApp: 0. Comercios sin el módulo: 0; la pasada horaria suma **una consulta** (`tenants` con el módulo),
@@ -190,6 +230,12 @@ transacción (1 lectura, 1 escritura), 3 lecturas (una más, la conversación, s
 hora: unas 10 lecturas de documentos, más las conversaciones con `riesgoEn` o con `noContactar` escrito (`true` o `false`), las bajas y los eventos de la
 bandeja de las últimas 26 horas y marcados (hasta 500 y 200), 2 lecturas de Sheets y 1 token; escribe solo si envió algo o
 cambiaron los conteos o la cuenta de fallas. Trabajos programados nuevos: 0.
+
+El retiro, apagado: +1 lectura por pasada (el interruptor), +1 por comercio y pasada (contactos retirados, vacía) y +1 por
+evento (+2 en un móvil de Argentina). Encendido, además, por comercio y pasada: 1 lectura por contacto ya retirado, 1 de
+`copiados`, 1 por evento procesado desde la pasada anterior (y se relee el último) y, si había baja, la conversación (1 por evento
+de baja); 1 escritura de `copiados` solo si cambió. Por retiro: 2 escrituras (1 más por intento fallido) y, por pasada con
+pendientes, 3 lecturas del destino. Con fallos, 1 escritura de los conteos.
 
 ## Lo que no hace
 

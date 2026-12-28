@@ -12,7 +12,8 @@
  * reintentan; y si termina sin entregarse se cuenta en `crmExterno/replica.consentimientosSinEntregar` y se registra.
  * PERMISO (`optInMarketing: true`): caduca a las 24 h y, justo antes de enviarlo, se releen la baja y la conversación; con
  * baja, «no contactar» o marca de crisis vigentes queda `superado` (no cuenta como perdido). `retenido` no se revive.
- * Una conversación con marca de crisis (`riesgoEn`) no emite nada salvo la baja, sin motivo.
+ * Una conversación con marca de crisis (`riesgoEn`) no emite nada salvo la baja, sin motivo; con el retiro encendido
+ * (`retiros.ts`), tampoco la baja. Un contacto con un retiro pedido no emite nada, nunca.
  *
  * Registro: solo `tenantId`, `tipo`, el estado y el código. Nunca el teléfono,
  * el nombre, el cuerpo ni la dirección.
@@ -21,7 +22,8 @@ import type { DocumentReference, Firestore } from 'firebase-admin/firestore';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import {
-  CADUCIDAD_CONSENTIMIENTO_MS, CADUCIDAD_MS, cuerpoDelEvento, decidirTrasRespuesta, type DocumentoDeSalida,
+  CADUCIDAD_CONSENTIMIENTO_MS, CADUCIDAD_MS, cuerpoDelEvento, decidirTrasRespuesta, formasDelTelefono, huellaDeTelefono,
+  type DocumentoDeSalida,
 } from './contrato.js';
 import { destinoDelComercio, enviarFirmado } from './envio.js';
 
@@ -99,12 +101,14 @@ export async function procesarEventoCrm(d: DepsEmisor): Promise<void> {
 
   const telefono = String(doc['telefono'] ?? '');
   if (destino.excluidos.has(telefono)) return marcar('excluido');
+  const retiros = formasDelTelefono(telefono).map((t) => db.doc(`tenants/${tenantId}/retirosCrm/${huellaDeTelefono(tenantId, t)}`));
+  if ((await db.getAll(...retiros)).some((x) => x.exists)) return marcar('excluido');
   if (esPermiso) {
     // Se relee justo antes de enviar: pudo darse de baja entre el «sí» y este momento.
     const [baja, conversacion] = await db.getAll(db.doc(`tenants/${tenantId}/bajas/wa_${telefono}`), db.doc(`tenants/${tenantId}/conversaciones/wa_${telefono}`));
     const c = conversacion!.data();
     if (baja!.exists || c?.['noContactar'] === true || Boolean(c?.['riesgoEn'])) return marcar('superado');
-  } else if (!esBaja) {
+  } else if (!esBaja || destino.retiroActivo) {
     const riesgo = (await db.doc(`tenants/${tenantId}/conversaciones/wa_${telefono}`).get()).data()?.['riesgoEn'];
     if (riesgo !== undefined && riesgo !== null && riesgo !== false) return marcar('excluido');
   }

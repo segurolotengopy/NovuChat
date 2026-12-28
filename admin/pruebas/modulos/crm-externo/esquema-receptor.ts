@@ -1,11 +1,11 @@
 /**
  * COPIA MÍNIMA del esquema `WebhookEventSchema` / `LeadSyncedRowSchema` del receptor del CRM (proyecto aparte,
- * `api/src/routes/webhooks.ts`), tomada el 27/12/2026 y escrita a mano porque aquí no está `zod`. Solo sirve para
+ * `api/src/routes/webhooks.ts`), tomada el 27/12/2026 (`contact.withdrawn`, el 28/12) y escrita a mano porque aquí no está `zod`. Solo sirve para
  * validar lo que NovuChat arma: si el receptor cambia su esquema, esta copia se actualiza.
  * Como `z.object`, ignora las claves desconocidas; ningún opcional admite `null`; `max` cuenta `length` (UTF-16).
  */
 const TIPOS = [
-  'contact.seen', 'conversation.summary', 'lead.captured', 'lead.synced', 'appointment.scheduled',
+  'contact.seen', 'contact.withdrawn', 'conversation.summary', 'lead.captured', 'lead.synced', 'appointment.scheduled',
   'request.pending', 'order.created', 'payment.receipt_received', 'handoff.requested', 'consent.updated',
 ];
 const FECHA = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$/; // z.string().datetime()

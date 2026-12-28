@@ -174,6 +174,26 @@ describe('contra el emulador', () => {
     expect(r1.texto + r2.texto).not.toContain('crm.ejemplo.com');
     expect((await correr(['--url-base', 'https://crm.ejemplo.com'])).codigo).toBe(0);
   });
+  it('--retiro: seco, encender, sin cambios, apagar; no toca la dirección, ni la dirección al interruptor', async () => {
+    const doc = async () => (await db.doc('plataforma/crmExterno').get()).data();
+    await correr(['--url-base', 'https://crm.ejemplo.com', '--aplicar']);
+    expect((await correr(['--retiro', 'apagar'])).codigo).toBe(0); // nace apagado
+    expect((await correr(['--retiro', 'encender'])).codigo).toBe(1);
+    expect((await doc())?.['retiroActivo']).toBeUndefined();
+    expect((await correr(['--retiro', 'encender', '--aplicar'])).codigo).toBe(0);
+    await correr(['--url-base', 'https://otro.ejemplo.com', '--aplicar']);
+    expect(await doc()).toMatchObject({ urlBase: 'https://otro.ejemplo.com', retiroActivo: true });
+    expect((await correr(['--retiro', 'apagar', '--aplicar'])).codigo).toBe(0);
+    expect((await doc())?.['retiroActivo']).toBe(false);
+  });
+  it('NIEGA: --retiro con otro valor, combinado, o contra producción sin su literal', () => {
+    expect(analizarArgumentos(['--proyecto', DEMO, '--retiro', 'si'], ENV_EMU).ok).toBe(false);
+    expect(analizarArgumentos(['--proyecto', DEMO, '--retiro', 'encender', '--tenant', T], ENV_EMU).ok).toBe(false);
+    const prod = ['--proyecto', PROD, '--retiro', 'encender', '--aplicar'];
+    expect(analizarArgumentos(prod, ENV_REAL).ok).toBe(false);
+    expect(analizarArgumentos([...prod, '--confirmo-produccion', 'crm-externo-url'], ENV_REAL).ok).toBe(false);
+    expect(analizarArgumentos([...prod, '--confirmo-produccion', 'crm-externo-retiro'], ENV_REAL).ok).toBe(true);
+  });
   it('el programa real: sin argumentos sale con 2; en seco contra el emulador sale con 1 y no imprime la dirección', () => {
     const sin = spawnSync(process.execPath, [SCRIPT], { env: entornoDelEmulador(EMU), encoding: 'utf8' });
     expect(sin.status).toBe(2);

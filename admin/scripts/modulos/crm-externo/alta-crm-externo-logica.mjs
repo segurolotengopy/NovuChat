@@ -1,13 +1,15 @@
 /**
  * ALTA DEL CRM EXTERNO: la lógica del script (pura, o con la base inyectada). Seco por omisión.
  *
- * Cuatro modos (ver `alta-crm-externo.mjs`):
+ * Cinco modos (ver `alta-crm-externo.mjs`):
  *   · `--tenant <id> --key-id <k> [--excluidos <archivo>]`   destino de un comercio + dueño de la clave
  *     (`--excluidos`: teléfonos de prueba, uno por línea, en un archivo FUERA del repositorio; sin él se conservan)
  *   · `--tenant <id> --planilla <datos.json> [--hoja <nombre>]`   mapa de columnas de su miniCRM para la réplica
  *     (nunca guarda `equipo.diagnostico`; sin este documento no hay réplica)
  *   · `--url-base <url>`                           dirección del CRM en `plataforma/crmExterno`
- *   · `--revertir --tenant <id>`                   borra el destino, la clave, la planilla y las marcas de la réplica (conserva `revBase`)
+ *   · `--retiro <encender|apagar>`               interruptor del retiro de contactos (`plataforma/crmExterno.retiroActivo`)
+ *   · `--revertir --tenant <id>`                   borra el destino, la clave, la planilla y las marcas de la réplica (conserva `revBase`,
+ *     la constancia de contactos copiados y los contactos retirados)
  *
  * El CEAMI no se da de alta. La CLAVE de webhook no pasa por aquí: va al secreto con `scripts/nube-crm-claves.sh`.
  *
@@ -29,12 +31,13 @@ const VARIABLES_DE_EMULADOR = [
   'FIRESTORE_EMULATOR_HOST', 'FIREBASE_AUTH_EMULATOR_HOST', 'FIREBASE_STORAGE_EMULATOR_HOST',
   'STORAGE_EMULATOR_HOST', 'FIREBASE_EMULATOR_HUB',
 ];
-const CON_VALOR = ['proyecto', 'tenant', 'key-id', 'url-base', 'confirmo-produccion', 'planilla', 'hoja', 'excluidos'];
+const CON_VALOR = ['proyecto', 'tenant', 'key-id', 'url-base', 'confirmo-produccion', 'planilla', 'hoja', 'excluidos', 'retiro'];
 const BANDERAS = ['aplicar', 'revertir'];
 
 export const USO = '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --tenant <id> --key-id <k> [--excluidos <archivo>] [--aplicar] [--confirmo-produccion <tenant>]\n'
   + '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --tenant <id> --planilla <datos.json> [--hoja <nombre>] [--aplicar] [--confirmo-produccion <tenant>]\n'
   + '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --url-base <url> [--aplicar] [--confirmo-produccion crm-externo-url]\n'
+  + '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --retiro <encender|apagar> [--aplicar] [--confirmo-produccion crm-externo-retiro]\n'
   + '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --revertir --tenant <id> [--aplicar] [--confirmo-produccion <tenant>]';
 
 /** Devuelve `{ ok, entorno, motivo }`; `entorno` es `staging`, `produccion` o `emulador`. Nunca imprime el id. */
@@ -92,13 +95,18 @@ export function analizarArgumentos(argv, env = process.env) {
   const planilla = valores['planilla'];
   const hoja = valores['hoja'];
   const excluidos = valores['excluidos'];
+  const retiro = valores['retiro'];
 
   const proy = proyecto === undefined ? { ok: false } : comprobarProyecto(proyecto, env);
   if (proyecto === undefined) problemas.push('falta --proyecto');
   else if (!proy.ok) problemas.push(proy.motivo);
 
   let modo;
-  if (urlBase !== undefined) {
+  if (retiro !== undefined) {
+    modo = 'retiro';
+    if (retiro !== 'encender' && retiro !== 'apagar') problemas.push('--retiro solo admite encender o apagar');
+    if (revertir || [tenant, keyId, urlBase, planilla, hoja, excluidos].some((v) => v !== undefined)) problemas.push('--retiro va solo: es de toda la plataforma');
+  } else if (urlBase !== undefined) {
     modo = 'url';
     if (revertir) problemas.push('--revertir no se combina con --url-base');
     if (tenant !== undefined || keyId !== undefined) problemas.push('--url-base no se combina con --tenant ni --key-id');
@@ -117,26 +125,27 @@ export function analizarArgumentos(argv, env = process.env) {
     if (keyId === undefined) problemas.push('falta --key-id');
     else if (!RE_KEY_ID.test(keyId)) problemas.push('--key-id inválido (8 a 64 letras, dígitos, guion o guion bajo)');
   }
-  if (modo !== 'url') {
+  const global = { url: 'crm-externo-url', retiro: 'crm-externo-retiro' }[modo];
+  if (global === undefined) {
     if (tenant === undefined) problemas.push('falta --tenant');
     else if (tenant.includes(',')) problemas.push('--tenant admite UN solo comercio por corrida');
     else if (!ID_TENANT.test(tenant)) problemas.push('--tenant inválido');
     else if (!revertir && COMERCIO_EXCLUIDO.test(tenant)) problemas.push('ese comercio está excluido de la réplica hacia el CRM');
   }
-  // Con `--url-base` no hay comercio: contra producción se exige el literal `crm-externo-url`, y cualquier otro valor se rechaza.
-  const confirmoEsperado = modo === 'url' ? 'crm-externo-url' : tenant;
+  // Con `--url-base` y `--retiro` no hay comercio: contra producción se exige un literal, y cualquier otro valor se rechaza.
+  const confirmoEsperado = global ?? tenant;
   if (confirmo !== undefined) {
     if (proy.ok && proy.entorno !== 'produccion') problemas.push('--confirmo-produccion solo se usa contra producción');
     else if (proy.ok && confirmo !== confirmoEsperado) {
-      problemas.push(modo === 'url' ? '--confirmo-produccion debe ser exactamente crm-externo-url' : '--confirmo-produccion no coincide con --tenant');
+      problemas.push(global ? `--confirmo-produccion debe ser exactamente ${global}` : '--confirmo-produccion no coincide con --tenant');
     }
   } else if (proy.ok && proy.entorno === 'produccion' && aplicar) {
-    problemas.push(modo === 'url'
-      ? 'contra producción, --aplicar exige --confirmo-produccion crm-externo-url'
+    problemas.push(global
+      ? `contra producción, --aplicar exige --confirmo-produccion ${global}`
       : 'contra producción, --aplicar exige --confirmo-produccion <tenant> (igual a --tenant)');
   }
   if (problemas.length) return { ok: false, problemas };
-  return { ok: true, cfg: { proyecto, entorno: proy.entorno, modo, tenant, keyId, urlBase, planilla, hoja, excluidos, aplicar, revertir } };
+  return { ok: true, cfg: { proyecto, entorno: proy.entorno, modo, tenant, keyId, urlBase, planilla, hoja, excluidos, retiro, aplicar, revertir } };
 }
 
 /**
@@ -157,8 +166,20 @@ export async function ejecutar(cfg, deps) {
     log(igual ? '  La dirección del CRM ya es esa: sin cambios.' : '  Se escribiría la dirección del CRM (no se muestra).');
     if (igual) return 0;
     if (!cfg.aplicar) return 1;
-    await ref.set({ urlBase: v.base, actualizadoEn: FieldValue.serverTimestamp() });
+    await ref.set({ urlBase: v.base, actualizadoEn: FieldValue.serverTimestamp() }, { merge: true });
     log('  ✓ Dirección del CRM escrita.');
+    return 0;
+  }
+
+  if (cfg.modo === 'retiro') {
+    const ref = db.doc('plataforma/crmExterno');
+    const encender = cfg.retiro === 'encender';
+    const igual = ((await ref.get()).data()?.retiroActivo === true) === encender;
+    log(igual ? '  El interruptor ya está así: sin cambios.' : `  Se ${encender ? 'encendería' : 'apagaría'} el retiro de contactos, para todos los comercios.`);
+    if (igual) return 0;
+    if (!cfg.aplicar) return 1;
+    await ref.set({ retiroActivo: encender, actualizadoEn: FieldValue.serverTimestamp() }, { merge: true });
+    log('  ✓ Interruptor escrito.');
     return 0;
   }
 

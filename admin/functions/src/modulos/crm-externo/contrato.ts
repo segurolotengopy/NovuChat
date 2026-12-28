@@ -6,7 +6,7 @@
  * con el servidor las mismas expresiones y la misma validación de la dirección. Aquí no hay red, ni Firestore,
  * ni secretos: el cuerpo, la firma, las cabeceras y la decisión son funciones de sus argumentos.
  */
-import { createHash, createHmac } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { isIP } from 'node:net';
 
 export const CADUCIDAD_MS = 86_400_000; // 24 h desde ocurridoEn
@@ -24,6 +24,55 @@ export type TipoCrm = 'contact.seen' | 'consent.updated' | 'handoff.requested';
 export function idDeEvento(tenantId: string, tipo: TipoCrm, telefono: string, ancla: string): string {
   return createHash('sha256').update(`${tenantId}|${tipo}|${telefono}|${ancla}`).digest('hex');
 }
+
+/** El mismo teléfono en el estado del módulo, sin escribirlo. Es un seudónimo, no una protección (como `idDeEvento`). */
+export function huellaDeTelefono(tenantId: string, telefono: string): string {
+  return createHash('sha256').update(`${tenantId}|${telefono}`).digest('hex').slice(0, 32);
+}
+
+/**
+ * Las formas en que el mismo teléfono pudo viajar: la dada y, en un móvil de Argentina, con y sin el 9 (WhatsApp lo da con 9;
+ * la hoja puede traerlo sin él). El CRM guarda cada forma tal como llegó: se retira exactamente la que se copió.
+ */
+export function formasDelTelefono(telefono: string): string[] {
+  const m = /^54(9?)([1-9]\d{9})$/.exec(telefono);
+  return m ? [telefono, m[1] ? `54${m[2]}` : `549${m[2]}`] : [telefono];
+}
+
+export const TIPO_RETIRO = 'contact.withdrawn';
+export const RE_TELEFONO_RETIRO = /^[1-9][0-9]{6,14}$/;
+
+/**
+ * Un pedido de retiro (`tenants/{t}/retirosCrm/{huella}`), del servidor o del script: los dos nacen idénticos.
+ * El id lleva el tipo (uno ya usado por `lead.synced` se descartaría por repetido, sin retirar) y una parte al azar: no se
+ * puede recalcular desde el teléfono. Se guarda ANTES de enviar, y todo reintento lleva el mismo.
+ */
+export function nuevoRetiro(tenantId: string, telefono: string, ahoraMs: number): { eventId: string; estado: 'pendiente'; pedidoEn: Date; telefono: string } {
+  const eventId = createHash('sha256').update(`${tenantId}|${TIPO_RETIRO}|${randomBytes(32).toString('hex')}`).digest('hex');
+  return { eventId, estado: 'pendiente', pedidoEn: new Date(ahoraMs), telefono };
+}
+
+/** El cuerpo exacto del retiro: solo el teléfono, nunca un motivo ni un nombre. */
+export function cuerpoDeRetiro(eventId: string, pedidoEnMs: number, telefono: string): string {
+  return JSON.stringify({
+    event_id: eventId, event_type: TIPO_RETIRO, occurred_at: new Date(pedidoEnMs).toISOString(), contact: { phone_e164: `+${telefono}` },
+  });
+}
+
+/**
+ * Solo cuenta como retirado lo que el CRM confirma con todas las letras; todo lo demás sigue pendiente, también un 400 (el
+ * CRM todavía no entiende el evento) y un 200 cualquiera. `sinBorrar`: confirmó, pero dijo que no tenía nada que borrar.
+ */
+export function leerRetiro(status: number, texto: string): { confirmado: boolean; sinBorrar: boolean } {
+  type Cuerpo = { status?: unknown; deleted?: unknown } | null;
+  let c = null as Cuerpo;
+  try { c = JSON.parse(texto) as Cuerpo; } catch { /* no es del CRM */ }
+  const confirmado = status === 200 && (c?.status === 'withdrawn' || c?.status === 'duplicate_ignored');
+  return { confirmado, sinBorrar: confirmado && c?.deleted === false };
+}
+
+/** El CRM ya no guarda ese contacto y no aplicó el evento: está atendido, no se reintenta. */
+export const MOTIVO_SUPRIMIDO = 'suppressed_ignored';
 
 /** Nombre de perfil listo para viajar: sin caracteres de control, espacios colapsados, hasta 160. */
 export function nombreSaneado(crudo: unknown): string | undefined {
@@ -103,6 +152,7 @@ export function decidirTrasRespuesta(status: number, cuerpoTexto: string): Decis
   } catch { /* un cuerpo que no es JSON se trata como {} */ }
   if (status === 202) return { final: 'enviado' };
   if (status === 200 && cuerpo['status'] === 'duplicate_ignored') return { final: 'duplicado' };
+  if (status === 200 && cuerpo['status'] === MOTIVO_SUPRIMIDO) return { final: 'enviado', motivo: MOTIVO_SUPRIMIDO };
   if (status >= 200 && status < 300) return { final: 'enviado' };
   if (status >= 300 && status < 400) return { final: 'rechazado', motivo: 'redireccion' };
   if (status === 401) {
