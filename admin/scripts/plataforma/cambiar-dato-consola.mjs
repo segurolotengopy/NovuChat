@@ -17,7 +17,7 @@
  * DICE SI SIRVE: con el manifiesto `campos-del-asistente.ts` informa si el asistente de ese comercio LEE el campo. Si no lo
  * lee, `--aplicar` se niega salvo `--aunque-no-lo-lea`.
  *
- * TEXTOS QUE ESPERAN APROBACIÓN (`mensajeSaludo`, `mensajeCierre`, `mensajeErrorTemporal`): si el interruptor de la ficha
+ * TEXTOS QUE ESPERAN APROBACIÓN (`mensajeSaludo`, `mensajeCierre`, `mensajeErrorTemporal` y las respuestas `mensajes.<id>`): si el interruptor de la ficha
  * tiene encendido el campo, el botón que aprueba el cambio aprueba ESE texto, y la misma transacción guarda su huella en
  * `datosAsistente.consola.aprobados`; sin ella el asistente seguiría con el suyo. `volver` repone la huella que había. No
  * enciende ni apaga campos: eso es `datos-asistente.mjs --accion consola`.
@@ -33,7 +33,7 @@ import {
 } from './aplicar-consola-conversaciones.mjs';
 import { DIAS, esObjeto, validarNegocio } from './contrato-negocio.mjs';
 import { traeTelefono } from './datos-asistente.mjs';
-import { CAMPOS_CON_INTERRUPTOR, IDS_CAMPOS, camposVisibles, variantesDeFicha } from '../../functions/src/central/campos-del-asistente.ts';
+import { CAMPOS_CON_INTERRUPTOR, IDS_CAMPOS, IDS_RESPUESTAS, camposVisibles, variantesDeFicha } from '../../functions/src/central/campos-del-asistente.ts';
 
 export const SCRIPT = 'cambiar-dato-consola';
 export const ACCION_AUDITORIA = 'cambiar_dato_consola';
@@ -41,21 +41,26 @@ const ACCIONES = ['ver', 'cambiar', 'volver'];
 const CON_VALOR = ['proyecto', 'tenant', 'accion', 'campo', 'valor', 'valor-archivo', 'dia', 'desde', 'respaldo', 'aprobado-por', 'confirmo-produccion'];
 const BANDERAS = ['aplicar', 'aunque-no-lo-lea', 'forzar-volver'];
 
+/** Las respuestas fijas viven en el mapa `mensajes`: `mensajes.<id>`. Se cambia una sola; las demás no se tocan. */
+const RESPUESTAS = IDS_RESPUESTAS.map((id) => `mensajes.${id}`);
 /** LISTA CERRADA. Dinero, QR, alias, teléfonos, calendarios, accesos y prefijos NO van por esta vía. */
 export const CAMPOS = Object.freeze([
   'nombreNegocio', 'descripcion', 'direccion', 'direccionMaps', 'horarios', 'politicaCancelacion', 'datosQueNoTenemos',
   'tratamiento', 'estiloEmojis', 'nombreAsistente', 'mensajeSaludo', 'mensajeCierre', 'mensajeErrorTemporal',
-  'mensajeReservaNoConfirmada', 'mensajeComercioSuspendido',
+  'mensajeReservaNoConfirmada', 'mensajeComercioSuspendido', ...RESPUESTAS,
 ]);
 /** Los que lee una persona como prosa: pasan además por el juez del servidor. */
 const TEXTOS_LIBRES = new Set([
   'nombreNegocio', 'descripcion', 'direccion', 'politicaCancelacion', 'datosQueNoTenemos', 'nombreAsistente',
-  'mensajeSaludo', 'mensajeCierre', 'mensajeErrorTemporal', 'mensajeReservaNoConfirmada', 'mensajeComercioSuspendido',
+  'mensajeSaludo', 'mensajeCierre', 'mensajeErrorTemporal', 'mensajeReservaNoConfirmada', 'mensajeComercioSuspendido', ...RESPUESTAS,
 ]);
 /** Los que viajan solo con su huella aprobada: `CAMPOS_DE_TEXTO` de `datosDeConsola.ts` (la prueba las compara). */
-export const CON_APROBACION = ['mensajeSaludo', 'mensajeCierre', 'mensajeErrorTemporal'];
+export const CON_APROBACION = ['mensajeSaludo', 'mensajeCierre', 'mensajeErrorTemporal', ...RESPUESTAS];
 /** En el manifiesto del asistente, el campo de la base `horarios` se llama `horario`. */
 const ID_EN_MANIFIESTO = { horarios: 'horario' };
+const idDe = (campo) => (RESPUESTAS.includes(campo) ? 'mensajes' : ID_EN_MANIFIESTO[campo] ?? campo);
+/** Su clave en `aprobados`: la de una respuesta va sin `mensajes.`. */
+const claveAprobada = (campo) => campo.replace(/^mensajes\./, '');
 
 /** Orden de Andres del 26/12/2026. La constante y su rechazo se quitan cuando él la levante. */
 export const TENANT_QUE_NO_SE_TOCA = 'ceami-demo';
@@ -70,7 +75,10 @@ const tiene = (o, k) => o !== undefined && o !== null && Object.prototype.hasOwn
 /** Sin depender del orden de las claves: Firestore no lo conserva. */
 const canonico = (v) => JSON.stringify(v, (_, x) => (esObjeto(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
 /** El estado de un campo: `{ presente, valor }`. */
-const estadoDe = (doc, campo) => (tiene(doc, campo) ? { presente: true, valor: doc[campo] } : { presente: false, valor: null });
+const estadoDe = (doc, campo) => {
+  const [donde, k] = RESPUESTAS.includes(campo) ? [esObjeto(doc.mensajes) ? doc.mensajes : {}, claveAprobada(campo)] : [doc, campo];
+  return tiene(donde, k) ? { presente: true, valor: donde[k] } : { presente: false, valor: null };
+};
 const iguales = (a, b) => a.presente === b.presente && (!a.presente || canonico(a.valor) === canonico(b.valor));
 
 function motivoDeCampo(campo) {
@@ -84,7 +92,7 @@ export function problemasDelValor(campo, valor, dia) {
   const p = [];
   const n = dia
     ? { horarios: { ...Object.fromEntries(DIAS.map((d) => [d, 'cerrado'])), [dia]: valor } }
-    : { [campo]: valor };
+    : RESPUESTAS.includes(campo) ? { mensajes: { [claveAprobada(campo)]: valor } } : { [campo]: valor };
   validarNegocio(n, p);
   return p;
 }
@@ -121,7 +129,7 @@ function motivoDeMensajeEnPalabras(campo, valor, validador) {
 
 /** ¿El asistente de esa ficha lee el campo? `lee`: true, false o null (no se sabe). */
 export function lecturaDelCampo(campo, ficha) {
-  const id = ID_EN_MANIFIESTO[campo] ?? campo;
+  const id = idDe(campo);
   if (!IDS_CAMPOS.includes(id)) return { lee: null, texto: 'el manifiesto no dice si se lee' };
   const variantes = variantesDeFicha(ficha);
   if (variantes?.some((v) => CAMPOS_CON_INTERRUPTOR[v]?.includes(id)) && !camposVisibles(variantes, ficha).has(id)) {
@@ -284,8 +292,8 @@ export async function ejecutar(cfg, deps) {
   } else despues = { presente: true, valor: cfg.valor };
 
   // La huella aprobada, solo si el campo ya está encendido. Un texto vacío no aprueba nada.
-  const aprueba = CON_APROBACION.includes(campo) && encendido(hoy.ficha, campo);
-  const aprobadoAntes = consolaDe(hoy.ficha).aprobados?.[campo] ?? null;
+  const aprueba = CON_APROBACION.includes(campo) && encendido(hoy.ficha, idDe(campo));
+  const aprobadoAntes = consolaDe(hoy.ficha).aprobados?.[claveAprobada(campo)] ?? null;
   let aprobado = aprobadoAntes;
   if (aprueba && cfg.accion === 'volver') aprobado = cfg.desde.aprobadoPrevio ?? null;
   else if (aprueba) {
@@ -335,7 +343,7 @@ export async function ejecutar(cfg, deps) {
         [campo]: despues.presente ? despues.valor : FieldValue.delete(),
         actualizadoPor: SCRIPT, actualizadoEn: FieldValue.serverTimestamp(),
       });
-      if (aprobado !== aprobadoAntes) tx.update(refs.ficha, { [`datosAsistente.consola.aprobados.${campo}`]: aprobado ?? FieldValue.delete() });
+      if (aprobado !== aprobadoAntes) tx.update(refs.ficha, { [`datosAsistente.consola.aprobados.${claveAprobada(campo)}`]: aprobado ?? FieldValue.delete() });
       tx.create(db.collection(`tenants/${cfg.tenant}/auditoria`).doc(), {
         accion: ACCION_AUDITORIA, uid: SCRIPT, script: SCRIPT, en: FieldValue.serverTimestamp(), origen: 'script',
         entorno: cfg.entorno, operacion: cfg.accion, campo, dia: cfg.dia ?? null, apruebaTexto: quedaAprobado, aprobadoPor: cfg.aprobadoPor,

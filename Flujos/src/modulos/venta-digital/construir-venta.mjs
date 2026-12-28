@@ -23,6 +23,7 @@
  *   local { clavesLocales, formas } | null: `--local --datos <archivo>.local.json [--salida <directorio>]` (datos locales de producción, nunca versionados) y un `--publicable` que además corre las guardias de lo armado.
  *   publicacion.declarado { clave, pendiente } (en vez de `umbralPositivo`): un dato de `configBase` que no puede quedar vacío; publicacion.exigirEnlaceDelCatalogo (true); publicacion.leyendaDeclarado (texto del mensaje de éxito).
  *
+ * OPCIÓN `errorWorkflow` (28/12/2026; `true`, apagada por omisión): la variante de PRODUCCIÓN lleva `settings.errorWorkflow` con el marcador `REEMPLAZAR_ID_ERROR_WORKFLOW` (la alerta de «envío incierto»), que `publicar-flujo.sh` y `preparar-import.sh` resuelven por NOMBRE o abortan. Un ajuste: 0 nodos, 0 mensajes. La de prueba nunca lo lleva.
  * OPCIÓN `controlDeRespaldo` (25/12/2026; necesita `modelo`): { reservados }. Declararla no cambia nada: el control se injerta (+7 nodos, 0 mensajes) solo si el dato del comercio `configBase.controlDeRespaldo` es "true" (`core/modelo/control-de-respaldo.mjs`).
  * OPCIÓN `modelo` (17/12/2026; Andres eligió por botón Claude Haiku 5.5 para Casa Bermejo). APAGADA por omisión (ausente o `null`): «Conversar con el modelo» sigue siendo la llamada HTTP a Gemini y el armado es byte a byte el de antes.
  *   modelo: { proveedor: 'anthropic', id: 'claude-…', credencial: '<NOMBRE de la credencial anthropicApi de n8n>', credencialPrueba?: '<NOMBRE>' }
@@ -97,6 +98,8 @@ export const EMPALMES_DEL_PR3 = [
 
 /** Los nodos que los módulos comunes de medios leen por contrato. */
 export const NODOS_CONTRATO_MEDIOS = ['Normalizar entrada', 'Config del negocio', 'Obtener URL del medio (general)', 'Preparar transcripción', 'Preparar imagen', 'Medio no aceptado'];
+/** Opción `errorWorkflow`: el marcador EXACTO de `settings.errorWorkflow`, el mismo de los demás constructores. */
+export const MARCADOR_ERROR_WORKFLOW = 'REEMPLAZAR_ID_ERROR_WORKFLOW';
 const NODO_PRUEBA = 'Entrada de prueba';
 const NODO_RECEPTOR = 'Entrega del receptor';
 export const NODOS_DEL_RECEPTOR = [NODO_RECEPTOR, 'Verificar firma con el receptor', '¿Firma válida?', 'Aceptar (200)', 'Rechazar (401)', 'Descartar repetidos'];
@@ -246,7 +249,7 @@ function validarManifiesto(m) {
   // Las opciones de la etapa E1: ausentes, `null` o `false` = apagadas.
   const ce = m.catalogoExterno;
   if (ce != null && (!esObjeto(ce) || !Array.isArray(ce.anfitriones) || !ce.anfitriones.length || !ce.anfitriones.every((h) => /^[a-z0-9.-]+$/.test(h)) || !esTexto(ce.expresionMercado))) throw new Error('manifiesto incompleto: «catalogoExterno» tiene que ser null o { anfitriones (lista de dominios exactos), expresionMercado }');
-  for (const c of ['destinosDelAlias', 'carritoEstricto']) if (m[c] != null && typeof m[c] !== 'boolean') throw new Error(`manifiesto incompleto: «${c}» tiene que ser verdadero, falso o null`);
+  for (const c of ['destinosDelAlias', 'carritoEstricto', 'errorWorkflow']) if (m[c] != null && typeof m[c] !== 'boolean') throw new Error(`manifiesto incompleto: «${c}» tiene que ser verdadero, falso o null`);
   if (m.verificadorInterno != null && (!esTexto(m.verificadorInterno) || !/^http:\/\/[a-z0-9.-]+(:\d+)?\/\S*$/.test(m.verificadorInterno))) throw new Error('manifiesto incompleto: «verificadorInterno» tiene que ser null o la URL interna (http) del verificador');
   if (m.exigirEnCodigo != null && (!Array.isArray(m.exigirEnCodigo) || !m.exigirEnCodigo.every((e) => esObjeto(e) && esTexto(e.cuando) && Array.isArray(e.exige) && e.exige.length && e.exige.every(esTexto) && esTexto(e.texto)))) throw new Error('manifiesto incompleto: «exigirEnCodigo» tiene que ser null o una lista de { cuando, exige: [..], texto }');
   if (m.local != null) {
@@ -299,6 +302,7 @@ export function crearArmadorDeVenta(manifiesto) {
   const CONTROL = MODELO && manifiesto.controlDeRespaldo ? manifiesto.controlDeRespaldo : null;
   const opcionesDelControl = (variante) => ({ ...CONTROL, modelo: MODELO.id, credencial: opcionesDelModeloClaude(MODELO, variante).credencial });
   const FICHA = manifiesto.fichaDelAnuncio || null;
+  const ALERTA = manifiesto.errorWorkflow === true;
   const NODO_ANTHROPIC = nombreAnthropic(LLAMADA_DE_VENTA.nodo);
   const EXIGIDO = PUBLICACION.umbralPositivo || PUBLICACION.declarado;
   const FLUJO_PRODUCCION = manifiesto.flujos.produccion;
@@ -732,7 +736,9 @@ export function crearArmadorDeVenta(manifiesto) {
     // Retención de ejecuciones, orden y zona horaria.
     const st = (flujo && flujo.settings) || {};
     if (st.saveDataSuccessExecution !== 'none' || st.saveDataErrorExecution !== 'none' || st.saveExecutionProgress !== false) h.push('los ajustes de retención deben ser saveDataSuccessExecution «none», saveDataErrorExecution «none» y saveExecutionProgress false (con la rama del guardado de medios el binario quedaría en la ejecución: decisión de Andres del 30/10, contrato v2 §8.1)');
-    if (st.errorWorkflow !== undefined) h.push('no lleva `errorWorkflow`');
+    // Con `errorWorkflowResuelto` (solo `--publicable`, que mira un flujo YA preparado) se acepta además un id con la forma de los de n8n: lo puso `preparar-import.sh` y `publicar-flujo.sh` lo vuelve a comprobar por nombre.
+    if (!(ALERTA && variante === 'produccion')) { if (st.errorWorkflow !== undefined) h.push('no lleva `errorWorkflow`'); }
+    else if (st.errorWorkflow !== MARCADOR_ERROR_WORKFLOW && !(opciones.errorWorkflowResuelto === true && typeof st.errorWorkflow === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(st.errorWorkflow))) h.push(`settings.errorWorkflow tiene que ser ${MARCADOR_ERROR_WORKFLOW} (la alerta de envío incierto se resuelve por nombre al publicar)`);
     if (st.executionOrder !== 'v1') h.push('executionOrder tiene que ser «v1» (el orden de las ramas es el del lienzo)');
     if (st.timezone !== 'America/La_Paz') h.push('timezone tiene que ser «America/La_Paz»');
     // `REEMPLAZAR_` solo en «Config base», en el receptor, en la ruta de la entrada de prueba y en los NOMBRES de credencial (`credentials`).
@@ -902,6 +908,7 @@ export function crearArmadorDeVenta(manifiesto) {
     injertarIndicador(plantilla, { ancla: { nodo: '¿Conversar con el modelo?' } });
     const texto = armarVariante({ ...conPoda, plantilla }, { archivo: v.archivo, nombre: dato(datos, prueba ? 'nombreFlujoPrueba' : 'nombreFlujo', donde), quitar: [] });
     let flujo = JSON.parse(texto);
+    if (ALERTA && !prueba) flujo.settings = { ...flujo.settings, errorWorkflow: MARCADOR_ERROR_WORKFLOW };
     // Los DATOS del comercio (B0, `admin/scripts/datos/<tenant>/config-base.json`): opción del manifiesto (`datosDelTenant`: lista de claves). Sin ella, «Config base» queda como estaba.
     // Los lee y escribe la pieza común `core/datos/datos-del-tenant.mjs`, igual para todo tenant; este armador no tiene lector propio.
     if (manifiesto.datosDelTenant !== undefined) aplicarDatosDelManifiesto(flujo, { flujo: v.archivo, tenant: TENANT, datosDelTenant: manifiesto.datosDelTenant });
@@ -1037,7 +1044,7 @@ export function crearArmadorDeVenta(manifiesto) {
         const hallazgos = guardiaDePublicacion({ flujo: flujoJson, datos });
         if (LOCAL) {
           const variante = Array.isArray(flujoJson && flujoJson.nodes) && flujoJson.nodes.some((n) => n && n.name === NODO_PRUEBA) ? 'prueba' : 'produccion';
-          hallazgos.push(...guardias(variante, conFichaCanonica(flujoJson, String(process.env.RELE_BASES_PERMITIDAS || '').split(',')), { mapaCrm: datos.crm, credencialIngesta: datos.credenciales.ingesta, rutaCarritoSustituida: true }));
+          hallazgos.push(...guardias(variante, conFichaCanonica(flujoJson, String(process.env.RELE_BASES_PERMITIDAS || '').split(',')), { mapaCrm: datos.crm, credencialIngesta: datos.credenciales.ingesta, rutaCarritoSustituida: true, errorWorkflowResuelto: true }));
           if (variante === 'produccion' && (datosLocales || !opcion('--flujo'))) hallazgos.push(...hallazgosDelReceptor(flujoJson, datos));
         }
         if (hallazgos.length) {

@@ -346,10 +346,11 @@ jobs:
           # ensamblador, fronteras), los scripts de la raiz
           # (estado-de-versiones.test.ts) y docs/base-comercial.md
           # (planes.test.ts) y docs/versiones-por-cliente.md (el registro real,
-          # estado-de-versiones.test.ts: baja de un cliente). Hasta el 27/09 un PR que solo tocaba Flujos/
+          # estado-de-versiones.test.ts: baja de un cliente) y los topes de
+          # docs/arquitectura/funciones-comunes.json. Hasta el 27/09 un PR que solo tocaba Flujos/
           # salteaba `calidad` y entraba sin correr sus propias pruebas. Una
           # suite que empiece a leer otra ruta fuera de admin/ la agrega aca.
-          if grep -qE "^(${RUTA}/|\.github/workflows/|Flujos/|scripts/|docs/base-comercial\.md$|docs/versiones-por-cliente\.md$)" <<< "$archivos"; then
+          if grep -qE "^(${RUTA}/|\.github/workflows/|Flujos/|scripts/|docs/base-comercial\.md$|docs/versiones-por-cliente\.md$|docs/arquitectura/funciones-comunes\.json$)" <<< "$archivos"; then
             echo "pruebas_cambio=true" >> "$GITHUB_OUTPUT"
             echo "Algo que leen las pruebas cambio: corre calidad."
           else
@@ -438,6 +439,9 @@ jobs:
           # El token del checkout no queda en .git/config (portado de
           # despliegue-admin.yml, retirado).
           persist-credentials: false
+          # Dos niveles: HEAD (la fusion) y HEAD^1 (la base exacta), que lee
+          # pruebas/core/funciones-comunes.test.ts para saber que cambio.
+          fetch-depth: 2
           # En workflow_dispatch se analiza/despliega el tag aprobado (D3)
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
 
