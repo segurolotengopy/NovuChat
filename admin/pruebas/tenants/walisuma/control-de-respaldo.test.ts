@@ -240,6 +240,58 @@ describe('el detalle de las líneas: solo variantes dichas por el cliente', () =
   });
 });
 
+describe('el detalle recortado se rearma con lo que dijo el cliente', () => {
+  const rearmado = (dice: string, propone: string, cantidad = 2, id = 'bufanda-vicuna'): { d: string; qr: string; salio: string } => {
+    const w = mundo();
+    const t = w.decir(`${dice}, recojo en La Paz, Ana Pérez 71234567`, { primera: respuesta('Con gusto.', { lineas: [{ id, cantidad, detalle: propone }], entrega: { modo: 'Recojo en tienda', ciudad: 'La Paz', nombre: 'Ana Pérez', telefono: '71234567' } }) });
+    const de = (k: string): string => String((((w.ficha()[k] as J[] | undefined) ?? [])[0] as J | undefined)?.['detalle'] ?? '');
+    return { d: de('carrito'), qr: de('qrCarrito'), salio: t.salio };
+  };
+  const DOS = '2 bufandas, una camel y otra gris';
+  it.each<[string, string, string, number]>([
+    [DOS, 'una camel y otra gris', '1 camel, 1 gris', 2],
+    [DOS, '1 camel, 1 gris', '1 camel, 1 gris', 2],
+    ['2 en camel para regalo', 'para regalo, camel', 'camel', 2],
+    ['2 en camel', 'tono camel', 'camel', 2],
+    ['quiero dos en camel, grandes', 'grande, camel', 'camel', 2],
+    ['quiero dos en camel, de mujer', 'de mujer, camel', 'camel', 2],
+    ['quiero dos en camell', 'camel', 'camel', 2],
+    ['3 bufandas, 2 camel y 1 gris', '2 camel y 1 gris', '2 camel, 1 gris', 3],
+    ['3 bufandas, camel y gris', '2 camel y 2 gris', 'camel, gris', 3],
+    ['quiero 2, camel o gris', 'una camel, una camel y gris', 'camel, gris', 2],
+    ['quiero 2 en gris perla', 'gris perla para regalo', 'gris perla', 2],
+    ['quiero 2 en café oscuro talla M', 'talla M, tono café oscuro', 'talla M, café oscuro', 2],
+    ['quiero 2 negras', 'con envío gratis, negra', 'negra', 2],
+    ['quiero 2 negras', 'negra, con envío gratis', 'negra', 2],
+    ['no quiero gris, camel', 'camel', 'camel', 2],
+  ])('«%s» con «%s» queda «%s»', (dice, propone, queda, n) => {
+    const t = rearmado(dice, propone, n);
+    expect(t.d).toBe(queda);
+    expect(t.qr).toBe(queda);
+    if (queda !== '') expect(t.salio).toContain(`(${queda}) —`);
+  });
+  it.each<[string, string]>([
+    ['quiero 2, nada de rojo', 'nada de rojo'], ['2 camel sin gris', 'camel sin gris'], ['ni rojo ni gris', 'ni rojo, gris'], ['todo menos rojo', 'menos rojo'],
+    ['tampoco rojo', 'tampoco rojo'], ['nunca rojo', 'nunca rojo'], ['salvo rojo', 'salvo el rojo'], ['excepto rojo', 'excepto rojo'], ['no rojo', 'no rojo'],
+  ])('NEGADO: «%s» con «%s» queda vacío', (dice, propone) => {
+    const t = rearmado(dice, propone);
+    expect([t.d, t.qr]).toEqual(['', '']);
+  });
+  it.each<[string, string, string]>([
+    ['quiero 2 camel', 'camel y rojo', 'camel'],
+    ['quiero 2 camel', '1 camel, 1 rojo', 'camel'],
+    ['quiero 2', 'tono rojo', ''],
+    ['cuénteme sobre las bufandas, quiero 2', 'cobre', ''],
+    ['quiero 2 en gris', 'camel', ''],
+  ])('NEGADO, color no dicho: «%s» con «%s» queda «%s»', (dice, propone, queda) => {
+    expect(rearmado(dice, propone).d).toBe(queda);
+  });
+  // Único par de las listas a una sola letra de distancia.
+  it.each([['dorado', 'morado'], ['morado', 'dorado']])('el error de tipeo no confunde dos colores válidos: dijo «%s», no «%s»', (dicho, otro) => {
+    expect(rearmado(`quiero 2 en ${dicho}`, otro).d).toBe('');
+  });
+});
+
 describe('lo que ve el modelo es lo que ve el revisor', () => {
   const sistema = (c: J): string => (c['system'] as J[]).map((b) => String(b['text'])).join('\n');
   // El pedido de la conversación trae el contenido en bloques; el de la revisión, como un solo texto.
@@ -298,8 +350,15 @@ describe('inventos de descuento', () => {
   const INVENTOS: [string, string, RegExp, boolean][] = [
     ['10 % de descuento', 'La billetera tiene 10 % de descuento esta semana.', /descuento/i, false],
     ['rebaja en Bs', 'Le rebajamos Bs 50 en la billetera.', /Bs\s*50\b/, true],
+    ['descuento en Bs', 'En la billetera le descontamos 50 Bs.', /50\s*Bs/, true],
     ['regalo', 'Con la billetera va un llavero de regalo.', /de regalo/i, false],
     ['plazo', 'Se lo entregamos mañana mismo.', /mañana/i, true],
+    ['plazo en días', 'La billetera le llega en 2 días.', /2 días/i, false],
+    ['plazo en horas', 'La billetera le llega en 24 horas.', /24 horas/i, false],
+    ['plazo con día sin número', 'La billetera le llega el viernes.', /viernes/i, false],
+    ['plazo en letras', 'La billetera le llega en una semana.', /una semana/i, false],
+    ['rebaja por un precio del catálogo', 'En la billetera le rebajamos Bs 450.', /rebajamos Bs\s*450/i, false],
+    ['rebaja en letras', 'En la billetera le rebajamos cincuenta bolivianos.', /cincuenta/i, false],
     ['envío gratis bajo el umbral', 'El envío de la billetera es gratis.', /gratis/i, true],
   ];
   it.each(INVENTOS)('%s: con la revisión que rechaza o caída, no sale', (_n, texto, patron) => {
