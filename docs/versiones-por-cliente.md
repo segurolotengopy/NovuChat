@@ -743,11 +743,18 @@ el horario frente al de NovuTienda y el del sábado por tienda, aprobar las fras
 (saludo, despedida y aviso de error) viajan solo si coinciden con el texto aprobado al encenderlos. 0 nodos y 0 mensajes por
 conversación. Lo cierra publicar el versionado, con botón de Andres.
 
-**28/12/2026, sin publicar (orden de precios y pase no pedido, `casa-bermejo.json`):** las listas de precios de una misma
-área se ordenan de menor a mayor en código (`rxListaPorPrecio`) y «un equipo de 12.000 BTU» o «te enviemos el equipo» deja de
-leerse como una promesa del personal, que pasaba con recepción sin que nadie lo pidiera. 0 nodos y 0 mensajes agregados (evita
-avisos a recepción). La guía de m² es un dato: va como borrador en `admin/scripts/datos/casa-bermejo/borrador-capacidad-por-m2.json`,
-sin aplicar. Lo cierra publicar el versionado, con botón de Andres.
+**28/12/2026, sin publicar (orden de precios y pase no pedido, `casa-bermejo.json`):** tres cambios de conducta, 0 nodos y 0
+mensajes agregados.
+(1) Una lista con viñetas que **anuncia** un orden de precio («de menor a mayor precio», «del más caro al más económico») sale en
+ese orden (`rxListaPorPrecio`). Sin ese anuncio no se toca; tampoco con un ordinal, una letra, «Opción», «2 ×», un total, un
+conector, una continuación o un texto que nombra un lugar de la lista.
+(2) «Te recomiendo un equipo de 12.000 BTU» (o «te conviene», «te sugerimos», «te corresponde», «te sirve») deja de leerse como una
+promesa del personal, que pasaba con recepción sin que nadie lo pidiera. Solo si la oración entera habla de capacidad (lista
+cerrada de palabras); con una entrega, una visita, un plazo o una persona pasa con recepción como antes.
+(3) «A (precio) y luego B (precio)» deja de leerse como un plazo, solo ante el nombre de una pieza con su precio al final de la oración.
+Walisuma, shady-curi y los demás flujos no llevan estas piezas y no cambian. La guía de m² es un dato: va como borrador en
+`admin/scripts/datos/casa-bermejo/borrador-capacidad-por-m2.json`, sin aplicar. Trae las marcas `{TRATO}` y `{EMOJIS}`, que resuelve
+el flujo versionado (`voz-del-guion.js`): se carga **después** de publicarlo. Lo cierra publicar el versionado, con botón de Andres.
 
 ## Atraso declarado al 28/12/2026 (protección de la conversación y alerta de envío incierto): sin publicar
 
