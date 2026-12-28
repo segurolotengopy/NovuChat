@@ -25,7 +25,7 @@ function vdSaludo(propio, base, nombre, conNombre) {
   if (typeof suyo !== 'string' || suyo === '') return propio;
   if (!nombre) return suyo;
   if (propio.indexOf(conNombre) !== 0) return propio;
-  const resto = suyo.replace(/^¡?hola[\s,.!]*/i, '');
+  const resto = suyo.replace(/^¡?hola(?![\p{L}\p{N}])[\s,.!]*/iu, '');
   return '¡Hola, ' + nombre + '! ' + resto.charAt(0).toUpperCase() + resto.slice(1) + propio.slice(conNombre.length);
 }
 

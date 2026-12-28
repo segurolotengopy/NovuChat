@@ -89,6 +89,13 @@ const asientos = () => [...docs.entries()].filter(([k]) => k.includes('/auditori
 const negocio = (cambios: Doc) => docs.set(`tenants/${T}/config/negocio`, { ...NEGOCIO, ...cambios });
 beforeEach(() => { docs = new Map([[`tenants/${T}`, { estado: 'activo' }]]); negocio({}); });
 
+/** Como se opera: el seco muestra la huella de los textos y esa huella va en `--aplicar`. */
+const encender = async (campos: string, extra: Record<string, unknown> = {}): Promise<number> => {
+  await consola(campos);
+  const textos = /se aprueban: ([0-9a-f]{32})/.exec(texto())?.[1];
+  return consola(campos, { aplicar: true, 'aprobado-por': 'prueba', textos, ...extra });
+};
+
 const TODOS = CAMPOS_DE_CONSOLA.join(',');
 
 describe('consola', () => {
@@ -105,7 +112,7 @@ describe('consola', () => {
 
   it('aplicar escribe solo `consola`, con los nombres en la auditoría y sin valores', async () => {
     docs.set(`tenants/${T}`, { datosAsistente: { activo: false, telefonosDePrueba: ['59170000001'] } });
-    expect(await consola(TODOS, { aplicar: true, soloPrueba: true, 'aprobado-por': 'prueba' })).toBe(0);
+    expect(await encender(TODOS, { soloPrueba: true })).toBe(0);
     expect(interruptor()).toEqual({ activo: false, telefonosDePrueba: ['59170000001'], consola: { campos: [...CAMPOS_DE_CONSOLA], soloPrueba: true, aprobados: APROBADOS } });
     expect(asientos()).toHaveLength(1);
     expect(asientos()[0]).toMatchObject({ operacion: 'consola', campos: [...CAMPOS_DE_CONSOLA], soloPrueba: true });
@@ -132,14 +139,23 @@ describe('consola', () => {
   });
 
   it('un texto editado después de encender se aprueba repitiendo la acción', async () => {
-    const op = { aplicar: true, 'aprobado-por': 'prueba' };
-    expect(await consola('mensajeSaludo', op)).toBe(0);
-    expect(await consola('mensajeSaludo', op)).toBe(0);
+    expect(await encender('mensajeSaludo')).toBe(0);
+    expect(await encender('mensajeSaludo')).toBe(0);
     expect(texto()).toContain('Sin diferencias');
     negocio({ mensajeSaludo: 'Buenas, soy el asistente nuevo.' });
-    expect(await consola('mensajeSaludo', op)).toBe(0);
+    expect(await encender('mensajeSaludo')).toBe(0);
     expect((interruptor()!['consola'] as Doc)['aprobados']).toEqual({ mensajeSaludo: huellaDeTexto('Buenas, soy el asistente nuevo.') });
     expect(asientos()).toHaveLength(2);
+  });
+
+  it('NEGADO: aplicar un texto sin su huella, o cambiado después del seco', async () => {
+    const op = { aplicar: true, 'aprobado-por': 'prueba' };
+    expect(await consola('mensajeSaludo', op)).toBe(2);
+    expect(await consola('mensajeSaludo')).toBe(1);
+    const textos = /se aprueban: ([0-9a-f]{32})/.exec(texto())![1];
+    negocio({ mensajeSaludo: 'Hola, soy el asistente cambiado.' });
+    expect(await consola('mensajeSaludo', { ...op, textos })).toBe(2);
+    expect(interruptor()).toBeUndefined();
   });
 
   it('NEGADO: el saludo, en un flujo que todavía no lo usa', async () => {

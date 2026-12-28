@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  CAMPOS_POR_VARIANTE, CAMPOS_SIN_EFECTO, IDS_CAMPOS, IDS_VARIANTES, camposVisibles,
+  CAMPOS_POR_VARIANTE, CAMPOS_SIN_EFECTO, IDS_CAMPOS, IDS_VARIANTES, camposVisibles, mensajesConAprobacion,
   validarListaVariantes, variantesDeFicha,
 } from '../../functions/src/central/campos-del-asistente';
 
@@ -80,6 +80,10 @@ describe('campos con interruptor (`datosAsistente.consola`)', () => {
     ['soloPrueba ilegible', { campos: [...conInterruptor], soloPrueba: 'no' }], ['campos que no son lista', { campos: 'horario' }],
     ['un campo ajeno', { campos: ['calendarioId'] }],
   ])('NEGADO: %s no agrega nada', (_n, consola) => expect(extra(consola)).toEqual([]));
+  it('los mensajes fijos esperan aprobación solo donde hay interruptor', () => {
+    expect(mensajesConAprobacion(['venta-digital'])).toBe(true);
+    for (const v of [null, [], ['reservas-con-agente'], ['agenda-minima']] as const) expect(mensajesConAprobacion(v)).toBe(false);
+  });
   it('NEGADO: otra variante no gana campos con el interruptor', () => {
     expect([...camposVisibles(['solo-redireccion'], ficha({ campos: [...conInterruptor] }))]).toEqual([]);
   });

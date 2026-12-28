@@ -327,7 +327,7 @@ if (puerta.ruta === 'sigue') {
       nuevos.catalogoOfrecido = true;
       // El saludo de la primera vez (Silvana, 01/12/2026): presentación y marcas del comercio (dato), rubros del catálogo vivo SIN conteos, invitación al catálogo; después, solo los rubros y la pregunta.
       const rubros = categoriasVivas().map((ct) => ct.nombre);
-      msgs = [(fichaAntes.catalogoOfrecido === true ? texto : textoConEnlace)(antepone(ttSaludo({ nombre: nombreSaludo, negocio: negocio, presentacion: base.presentacionTienda, rubros: rubros, saludado: fichaAntes.saludado === true, pregunta: dTexto })))];
+      msgs = [(fichaAntes.catalogoOfrecido === true ? texto : textoConEnlace)(antepone(ttSaludo({ saludo: base.saludoDeConsola && saludo, nombre: nombreSaludo, negocio: negocio, presentacion: base.presentacionTienda, rubros: rubros, saludado: fichaAntes.saludado === true, pregunta: dTexto })))];
     } else if (!slTextoLibre(d) && d.remiteCatalogo === true && categoriasVivas().length > 0 && mensajeCategorias(cuerpoModelo, 0, areaConsultada()) !== null) {
       // «Hay más modelos relacionados con su consulta» se COMPLETA con la lista del ÁREA consultada (o, si no es una sola, la de categorías) y, solo si es la primera lista de la conversación, el botón «Ver catálogo» ("Una vez", +1 como máximo).
       nuevos.catalogoOfrecido = enlaceCat !== '' ? true : fichaAntes.catalogoOfrecido;

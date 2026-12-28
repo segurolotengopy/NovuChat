@@ -81,12 +81,14 @@ const NO_ES_TEXTO = /^=|[{}[\]<>]|\p{Cc}(?<!\n)|[\u202A-\u202E\u2066-\u2069\u316
 
 /** El saludo presenta al asistente: sin esa palabra, el cliente creería que le escribe una persona. */
 const SE_PRESENTA = /(?<!\p{L})asistente(?!\p{L})/iu;
+/** «No soy un asistente», «soy Carla, una persona»: lo niega aunque traiga la palabra. */
+const LO_NIEGA = /(?<!\p{L})(?:(?:no|ni|nunca|tampoco|sin)(?!\p{L})[^.!?\n]{0,40}(?<!\p{L})asistente|(?:soy|somos|habla|atiende|escribe|saluda)(?!\p{L})[^.!?\n]{0,40}(?<!\p{L})(?:personas?|human[oa]s?))(?!\p{L})/iu;
 
 function mensajeDe(valor: unknown, campo: CampoDeConsola, aprobado: unknown, tenantId: string): string | undefined {
   if (typeof valor !== 'string' || valor.trim() === '') return undefined;
   const texto = valor.trim();
   const motivo = NO_ES_TEXTO.test(texto) ? 'forma'
-    : campo === 'mensajeSaludo' && !SE_PRESENTA.test(texto) ? 'sin_presentacion'
+    : campo === 'mensajeSaludo' && (!SE_PRESENTA.test(texto) || LO_NIEGA.test(texto)) ? 'sin_presentacion'
       : motivoDeRechazo({ textos: { x: texto } }) || (aprobado === huellaDeTexto(texto) ? '' : 'sin_aprobar');
   if (!motivo) return texto;
   logger.warn('configuracionFlujo: dato de consola no entregado', {

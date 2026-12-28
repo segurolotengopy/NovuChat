@@ -104,6 +104,10 @@ function encendidosEnLaFicha(ficha: FichaConVariantes | null | undefined): reado
   return consola.soloPrueba === undefined || consola.soloPrueba === false ? consola.campos : [];
 }
 
+/** ¿Los mensajes fijos de este asistente esperan la aprobación de NovuChat? Solo donde se leen con interruptor. */
+export const mensajesConAprobacion = (variantes: readonly IdVariante[] | null): boolean =>
+  variantes !== null && variantes.some((v) => CAMPOS_CON_INTERRUPTOR[v] !== undefined);
+
 /** Lo que de una ficha de `tenants/{id}` importa para saber la variante. */
 export interface FichaConVariantes {
   readonly variantesAsistente?: unknown;

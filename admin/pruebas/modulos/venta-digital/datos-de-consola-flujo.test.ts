@@ -300,6 +300,16 @@ describe('el saludo de Configuración con el nombre del cliente (Casa Bermejo)',
     for (const b of [{}, { saludoDeConsola: '' }, { saludoDeConsola: 1 }]) expect(vdSaludo('Propio', b, 'Ana', conNombre)).toBe('Propio');
     expect(vdSaludo('Propio', base, 'Ana', conNombre)).toBe('Propio');
   });
+  it('NEGADO: «Holanda» no es un saludo', () => {
+    expect(vdSaludo(conNombre, { saludoDeConsola: 'Holanda Muebles: soy su asistente.' }, 'Ana', conNombre)).toBe('¡Hola, Ana! Holanda Muebles: soy su asistente.');
+  });
+  it('también abre la bienvenida del código, cuando el modelo no aporta texto', () => {
+    const dice = (panel: Panel) => JSON.stringify(BERMEJO.turnos(BERMEJO.flujo, panel, ['Hola'], '', { enlaceCatalogo: 'https://tienda.ejemplo.test/catalogo' })[0]!.mensajes);
+    expect(dice(BERMEJO.panel)).toContain('soy tu asistente virtual');
+    const con = dice(conConsola(BERMEJO.panel, { mensajeSaludo: TODO.mensajeSaludo }));
+    expect(con).toContain(TODO.mensajeSaludo);
+    expect(con).not.toContain('soy tu asistente virtual');
+  });
   it('en la conversación', () => {
     const dice = (panel: Panel) => JSON.stringify(BERMEJO.turnos(BERMEJO.flujo, panel, ['Hola, soy Oscar'])[0]!.mensajes);
     expect(dice(BERMEJO.panel)).toContain('¡Hola, Oscar!');

@@ -23,13 +23,14 @@
  *                                  archivo, nunca en la línea de comandos; la salida y la auditoría muestran cuántos y los
  *                                  últimos 4 dígitos. El respaldo local SÍ los guarda completos.
  *
- *     consola --campos <a,b|ninguno> [--solo-prueba]
+ *     consola --campos <a,b|ninguno> [--solo-prueba] [--textos <huella>]
  *                                  qué campos de Configuración lee el flujo en cada turno (`datosAsistente.consola`;
  *                                  `central/asistente/datosDeConsola.ts`). Muestra por campo lo guardado, lo que viajaría
  *                                  y lo que hoy usa el flujo de `--flujo` (obligatorio salvo con `ninguno`). Se niega si
  *                                  el campo falta o es inválido, o si el flujo no lo soporta. De los textos libres guarda la
  *                                  huella del que se muestra (`aprobados`): si después cambia, deja de viajar hasta repetir
- *                                  esta acción. `ninguno` apaga todo:
+ *                                  esta acción. `--aplicar` con textos libres exige `--textos`, la huella que mostró el
+ *                                  seco: se aprueba lo leído, no lo que haya quedado escrito después. `ninguno` apaga todo:
  *                                  como `apagar`, no depende del validador ni de `Flujos/` y `--aprobado-por` solo avisa.
  *
  * ESCRIBIR exige `--aplicar` y `--respaldo <ruta absoluta>`; contra producción, además `--confirmo-produccion <tenant>`.
@@ -100,7 +101,7 @@ import { ID_TENANT, comprobarProyecto, comprobarRespaldo, guardarRespaldo } from
 const INTERRUPTOR = ['encender', 'apagar', 'telefonos'];
 const ACCIONES = ['ver', 'sembrar', 'borrador', 'promover', 'volver', 'respaldar', ...INTERRUPTOR, 'consola'];
 const ESCRIBEN = ['sembrar', 'borrador', 'promover', 'volver', ...INTERRUPTOR, 'consola'];
-const CON_VALOR = ['proyecto', 'tenant', 'accion', 'flujo', 'datos', 'version', 'aprobado-por', 'pruebas', 'respaldo', 'confirmo-produccion', 'telefonos', 'campos'];
+const CON_VALOR = ['proyecto', 'tenant', 'accion', 'flujo', 'datos', 'version', 'aprobado-por', 'pruebas', 'respaldo', 'confirmo-produccion', 'telefonos', 'campos', 'textos'];
 /** La misma lista de `datosDeConsola.ts`; la prueba las compara. */
 export const CAMPOS_DE_CONSOLA = ['horario', 'tratamiento', 'estiloEmojis', 'mensajeCierre', 'mensajeErrorTemporal', 'mensajeSaludo'];
 /** ¿Apaga todo? El corte: no depende de `functions/lib` ni de `Flujos/`. */
@@ -109,7 +110,7 @@ export const ACCION_AUDITORIA = 'datos_asistente_cambiados';
 export const AVISO_INVALIDO = 'el teléfono de prueba recibiría lo INCRUSTADO en el flujo sin saberlo';
 
 export const USO = 'node scripts/plataforma/datos-asistente.mjs --proyecto <id> --tenant <id> --accion '
-  + `${ACCIONES.join('|')} [--flujo <json>] [--datos <json>] [--telefonos <json>] [--campos <a,b|ninguno>] [--solo-prueba] [--version <n>] [--respaldo <ruta>] [--aprobado-por <quién>] [--pruebas <referencia>] [--aplicar] [--confirmo-produccion <tenant>]`;
+  + `${ACCIONES.join('|')} [--flujo <json>] [--datos <json>] [--telefonos <json>] [--campos <a,b|ninguno>] [--textos <huella>] [--solo-prueba] [--version <n>] [--respaldo <ruta>] [--aprobado-por <quién>] [--pruebas <referencia>] [--aplicar] [--confirmo-produccion <tenant>]`;
 
 const FECHA_Y_HORA = /(?<!\d)(?:(?:19|20)\d\d[-/.](?:0[1-9]|1[0-2])[-/.](?:0[1-9]|[12]\d|3[01])|(?:0?[1-9]|[12]\d|3[01])[-/.](?:0?[1-9]|1[0-2])[-/.](?:19|20)\d\d)(?:[ T](?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)?(?!\d)/g;
 /** Un sha: hexadecimal de 7 o más con alguna letra. */
@@ -155,8 +156,8 @@ export function analizarArgumentos(argv, env = process.env) {
     }
     if (valores.campos !== 'ninguno' && !valores.flujo) return { ok: false, motivo: 'consola exige --flujo <json del flujo vivo>' };
     if (valores.campos === 'ninguno' && soloPrueba) return { ok: false, motivo: '--solo-prueba no va con ninguno' };
-  } else if (soloPrueba || valores.campos !== undefined) {
-    return { ok: false, motivo: '--campos y --solo-prueba son solo de «consola»' };
+  } else if (soloPrueba || valores.campos !== undefined || valores.textos !== undefined) {
+    return { ok: false, motivo: '--campos, --textos y --solo-prueba son solo de «consola»' };
   }
   if (aplicar && !ESCRIBEN.includes(accion)) return { ok: false, motivo: `«${accion}» no escribe en la base: quite --aplicar` };
   if (aplicar && !esCorte(valores) && !String(valores['aprobado-por'] ?? '').trim()) {
@@ -693,6 +694,14 @@ async function cambiarConsola(cfg, contexto, estado) {
       }
     }
     if (frena) { log('✗ No se enciende ningún campo.'); return 2; }
+    if (Object.keys(aprobados).length) {
+      const huella = huellaDeTexto(JSON.stringify(aprobados));
+      log(`  Huella de los textos que se aprueban: ${huella}`);
+      if (cfg.aplicar && cfg.textos !== huella) {
+        log('✗ `--textos` no es la huella de estos textos: falta, o cambiaron después del seco. Repita el seco y vuelva a leerlos.');
+        return 2;
+      }
+    }
     if (soloPrueba && !telefonos.length) log('  ⚠ No hay teléfonos de prueba: con --solo-prueba nadie recibirá estos datos.');
   }
 

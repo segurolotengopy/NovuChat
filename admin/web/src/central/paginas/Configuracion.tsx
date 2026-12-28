@@ -259,8 +259,10 @@ export function Configuracion() {
   // `visibles` es `null` mientras carga: mientras tanto NO se pinta el formulario
   // ni se deja guardar, porque lo que se manda depende de lo que se ve. Sin el dato
   // por comercio, es lo de siempre menos los campos que ningún asistente lee.
-  const { visibles, ocultosPorVariante } = useCamposDelAsistente(tenantId);
+  const { visibles, ocultosPorVariante, conAprobacion } = useCamposDelAsistente(tenantId);
   const ve = (id: IdCampo) => visibles?.has(id) === true;
+  const esperaAprobacion = conAprobacion
+    ? <>Un cambio se usa cuando NovuChat lo aprueba. Mientras tanto, su asistente usa el texto que ya trae.</> : undefined;
   const conHorario = esVisible(ocultos, 'horario') && ve('horario');
   const conAgenda = flujos.includes('agendamiento');
   const conVenta = flujos.includes('venta');
@@ -803,10 +805,9 @@ export function Configuracion() {
         </div>}
 
         {(ve('mensajeSaludo') || ve('mensajeCierre') || ve('mensajeErrorTemporal') || ve('mensajeReservaNoConfirmada') || ve('mensajeComercioSuspendido')) && <h3>Mensajes fijos</h3>}
-        {ve('mensajeSaludo') && campo('mensajeSaludo', 'Al saludar',
-          <>Un cambio se usa cuando NovuChat lo aprueba. Mientras tanto, sigue el saludo de su asistente.</>, true)}
-        {ve('mensajeCierre') && campo('mensajeCierre', 'Al cerrar la conversación', undefined, true)}
-        {ve('mensajeErrorTemporal') && campo('mensajeErrorTemporal', 'Si algo falla temporalmente', undefined, true)}
+        {ve('mensajeSaludo') && campo('mensajeSaludo', 'Al saludar', esperaAprobacion, true)}
+        {ve('mensajeCierre') && campo('mensajeCierre', 'Al cerrar la conversación', esperaAprobacion, true)}
+        {ve('mensajeErrorTemporal') && campo('mensajeErrorTemporal', 'Si algo falla temporalmente', esperaAprobacion, true)}
         {ve('mensajeReservaNoConfirmada') && campo('mensajeReservaNoConfirmada', 'Si no se pudo confirmar una reserva', undefined, true)}
         {ve('mensajeComercioSuspendido') && campo('mensajeComercioSuspendido', 'Si el servicio está suspendido',
           <>Solo se puede escribir mientras el servicio está activo. Conviene

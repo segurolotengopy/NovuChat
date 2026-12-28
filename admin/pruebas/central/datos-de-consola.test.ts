@@ -123,7 +123,8 @@ describe('textos libres: solo viaja el aprobado', () => {
   });
 
   it('NEGADO: un saludo que no dice «asistente», aunque esté aprobado', () => {
-    for (const x of ['Hola, soy Carla.', 'Hola, le atienden los asistentes.', 'Buenas tardes.']) expect(datos({ mensajeSaludo: x }), x).toEqual({});
+    for (const x of ['Hola, soy Carla.', 'Hola, le atienden los asistentes.', 'Buenas tardes.',
+      'No soy un asistente, soy Carla.', 'Hola, soy Carla, una persona, no el asistente.', 'Soy una persona del equipo y mi asistente.']) expect(datos({ mensajeSaludo: x }), x).toEqual({});
     expect(datos({ mensajeSaludo: 'Buenas, le habla el Asistente virtual.' })).toEqual({ datosDeConsola: { mensajeSaludo: 'Buenas, le habla el Asistente virtual.' } });
   });
 });

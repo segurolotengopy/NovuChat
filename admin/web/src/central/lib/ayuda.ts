@@ -208,7 +208,7 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
       { nombre: 'Cómo trata al cliente', que: 'El trato del asistente hacia el cliente: formal, informal o impersonal. Es lo que su cliente nota en el primer mensaje.', campo: 'tratamiento' },
       { nombre: 'Emojis', que: 'Ninguno, pocos o varios.', campo: 'estiloEmojis' },
       { nombre: 'Indicaciones para el asistente (opcional)', que: 'Hasta 1500 caracteres con lo que el asistente debe saber hoy, como la campaña vigente. Se revisan automáticamente antes de usarse; si algo no corresponde, la pantalla lo dice y el asistente sigue con la versión anterior.', campo: 'instruccionesExtra' },
-      { nombre: 'Al saludar', que: 'Lo primero que el asistente le dice a un cliente nuevo. Tiene que presentarse como asistente. Un cambio se usa cuando NovuChat lo aprueba; mientras tanto, sigue el saludo anterior de su asistente.', campo: 'mensajeSaludo' },
+      { nombre: 'Al saludar', que: 'Lo primero que el asistente le dice a un cliente nuevo. Tiene que presentarse como asistente. Un cambio se usa cuando NovuChat lo aprueba; mientras tanto, su asistente usa el que ya trae.', campo: 'mensajeSaludo' },
       { nombre: 'Al cerrar la conversación', que: 'El texto que el asistente usa al despedirse.', campo: 'mensajeCierre' },
       { nombre: 'Si algo falla temporalmente', que: 'El texto que el asistente envía cuando tiene un problema pasajero.', campo: 'mensajeErrorTemporal' },
       { nombre: 'Si no se pudo confirmar una reserva', que: 'El texto que el asistente envía cuando una reserva no quedó confirmada.', campo: 'mensajeReservaNoConfirmada' },
