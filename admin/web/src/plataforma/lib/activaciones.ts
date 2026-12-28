@@ -93,7 +93,7 @@ const CAMPOS_EN_CADA_TURNO: readonly IdCampo[] = CAMPOS_CON_INTERRUPTOR['venta-d
 const CON_APROBACION: readonly IdCampo[] = ['mensajeSaludo', 'mensajeCierre', 'mensajeErrorTemporal'];
 const TITULO_CAMPO: Partial<Record<IdCampo, string>> = {
   horario: 'Horario de atención',
-  tratamiento: 'Trato (tú o usted)',
+  tratamiento: 'Cómo trata al cliente',
   estiloEmojis: 'Uso de emojis',
   mensajeSaludo: 'Mensaje de saludo',
   mensajeCierre: 'Mensaje de despedida',
