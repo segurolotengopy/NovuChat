@@ -372,7 +372,8 @@ Corregido en la ronda 3:
   consola, core `sin-aviso-afirmado.js`; si no queda nada, «Comunícate AHORA con recepción tocando el botón.»).
   Sin número del doctor, además, el aviso va a recepción marcado EMERGENCIA.
 - **Envío que no sale:** la ejecución termina en error (lo levanta `settings.errorWorkflow`); no se agrega ningún
-  mensaje ni aviso adicional a recepción. Las ejecuciones no se guardan (`saveDataErrorExecution: none`).
+  mensaje ni aviso adicional a recepción. En una emergencia el error es solo el código `ENTREGA_URGENTE_FALLIDA`, que el flujo de
+  errores alerta como urgente. Las ejecuciones no se guardan (`saveDataErrorExecution: none`).
 - **Deshacer cita:** tres intentos; un 404 o 410 de Google cuenta como ya borrado; si falla y no hay recepción,
   el aviso va al doctor.
 - **Perfil y teléfono:** el nombre de perfil pierde `<`, `>`, `&` y saltos de línea; la línea «Telefono:» solo se
