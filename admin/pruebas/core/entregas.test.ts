@@ -656,7 +656,7 @@ export interface Excepcion { porque: string; vence: string }
  * La fecha de alta del mapa: ninguna excepción vence más de 90 días después (2026-10-03 + 90 = 2027-01-01). */
 export const ALTA_DE_EXCEPCIONES = '2026-10-03';
 /** ATENCIÓN: cambiar este tope exige pasar por el agente `seguridad`. Cuántas excepciones hay hoy. SOLO BAJA: una excepción nueva exige bajar otra, o un PR que cambie este tope y lo justifique. */
-export const TOPE_DE_EXCEPCIONES = 33; // 49 menos las 2 de Venta mínima (PR-7) y las 2 del Demo B (PR-4, #391), menos las 12 de Platinum, baja del 11/11/2026
+export const TOPE_DE_EXCEPCIONES = 26; // 49 menos las 2 de Venta mínima (PR-7) y las 2 del Demo B (PR-4, #391), las 12 de Platinum (baja del 11/11/2026) y las 7 de Bellido B (28/12/2026)
 
 /**
  * `archivo#regla#nodo` → { por qué; qué PR la cierra, y hasta cuándo vale }. EMPIEZA con cada
@@ -761,34 +761,6 @@ export const EXCEPCIONES: Record<string, Excepcion> = {
   },
   'clientes/demo-a/demo-a-agendamiento.json#6#AI Agent (Sofía)::se-lo-mandas-de-nuevo': {
     porque: 'el prompt promete un mecanismo (QR, contacto, aviso) sin respaldo de entrega; la cierra PR-5 (Demo A)',
-    vence: '2027-01-01',
-  },
-  'clientes/agenda-minima/agenda-minima.v0.json#1#Enviar a WhatsApp': {
-    porque: 'Bellido B (agenda mínima): ¿Falló el envío? mira solo $json.error, el respaldo no tiene último recurso (error visible) y el reporte saliente no verifica el id; la cierra PR-6 (Bellido B, ventana 2 a 3)',
-    vence: '2027-01-01',
-  },
-  'clientes/agenda-minima/agenda-minima.v0.json#1#Enviar respaldo': {
-    porque: 'Bellido B (agenda mínima): ¿Falló el envío? mira solo $json.error, el respaldo no tiene último recurso (error visible) y el reporte saliente no verifica el id; la cierra PR-6 (Bellido B, ventana 2 a 3)',
-    vence: '2027-01-01',
-  },
-  'clientes/agenda-minima/agenda-minima.v0.json#2#Enviar respaldo': {
-    porque: 'Bellido B (agenda mínima): ¿Falló el envío? mira solo $json.error, el respaldo no tiene último recurso (error visible) y el reporte saliente no verifica el id; la cierra PR-6 (Bellido B, ventana 2 a 3)',
-    vence: '2027-01-01',
-  },
-  'clientes/agenda-minima/agenda-minima.v0.json#3#Reportar mensaje (saliente)::Enviar respaldo': {
-    porque: 'Bellido B (agenda mínima): ¿Falló el envío? mira solo $json.error, el respaldo no tiene último recurso (error visible) y el reporte saliente no verifica el id; la cierra PR-6 (Bellido B, ventana 2 a 3)',
-    vence: '2027-01-01',
-  },
-  'clientes/agenda-minima/agenda-minima.v0.json#3#Reportar mensaje (saliente)::Enviar a WhatsApp': {
-    porque: 'Bellido B (agenda mínima): ¿Falló el envío? mira solo $json.error, el respaldo no tiene último recurso (error visible) y el reporte saliente no verifica el id; la cierra PR-6 (Bellido B, ventana 2 a 3)',
-    vence: '2027-01-01',
-  },
-  'clientes/agenda-minima/agenda-minima.v0.json#5#Config del negocio::aviso': {
-    porque: 'Bellido B: «Ya le avisé al doctor» sale en la misma tanda que la plantilla de emergencia y no depende de que salga (gravedad alta, emergencia clínica); D4 con el doctor; la cierra PR-6 (Bellido B, ventana 2 a 3)',
-    vence: '2027-01-01',
-  },
-  'clientes/agenda-minima/agenda-minima.v0.json#5#Armar mensajes::aviso': {
-    porque: 'Bellido B: «Ya le avisé al doctor» sale en la misma tanda que la plantilla de emergencia y no depende de que salga (gravedad alta, emergencia clínica); D4 con el doctor; la cierra PR-6 (Bellido B, ventana 2 a 3)',
     vence: '2027-01-01',
   },
   'novuchat-onboarding.json#5#Traspaso a un asesor::aviso': {

@@ -86,7 +86,13 @@ describe('el armador genérico produce los JSON de Agenda mínima, byte por byte
     const avisoRecepcion = readFileSync(join(aqui, '../../Flujos/src/core/conversacion/aviso-recepcion.js'), 'utf8').trimEnd();
     // La negativa sin respaldo (`core/texto/negativa-sin-respaldo.js`, 10/12/2026) va incluida byte a byte DESPUÉS del aviso a recepción y DELANTE de la regla de identidad.
     const negativa = readFileSync(join(aqui, '../../Flujos/src/core/texto/negativa-sin-respaldo.js'), 'utf8').trimEnd();
-    conBaja('Armar mensajes', 'src/nodos/armar-mensajes.js', `${avisoRecepcion}\n\n${negativa}\n\n${reglaDeIdentidadDelCore() as string}\n\n`);
+    // «Sin aviso afirmado» (`core/texto/sin-aviso-afirmado.js`, 28/12/2026) va DESPUÉS de la negativa y DELANTE de la regla de identidad; la exigencia de entrega, delante del código de «Resumen del turno».
+    const sinAviso = readFileSync(join(aqui, '../../Flujos/src/core/texto/sin-aviso-afirmado.js'), 'utf8').trimEnd();
+    conBaja('Armar mensajes', 'src/nodos/armar-mensajes.js', `${avisoRecepcion}\n\n${negativa}\n\n${sinAviso}\n\n${reglaDeIdentidadDelCore() as string}\n\n`);
+    const entrega = readFileSync(join(COMUN, 'agenda/exigir-entrega.js'), 'utf8').trimEnd();
+    const resumen = flujo.nodes.find((n: { name: string }) => n.name === 'Resumen del turno') as { parameters: { jsCode: string } };
+    const propioDelResumen = readFileSync(join(AGENDA, 'src/nodos/resumen-del-turno.js'), 'utf8').trimEnd();
+    resumen.parameters.jsCode = `${resumen.parameters.jsCode.slice(0, resumen.parameters.jsCode.length - propioDelResumen.length - 1)}${entrega}\n\n${propioDelResumen}\n`;
     const expresion = /^const BJ_BAJA = (\/.+\/i);$/m.exec(baja)![1]!;
     const plegado = /^function bjPlegar\(texto\) \{\n {2}return String\(texto === undefined \|\| texto === null \? '' : texto\)(\..+);\n\}$/m.exec(baja)![1]!;
     const reporte = flujo.nodes.find((n: { name: string }) => n.name === 'Reportar mensaje (entrante)') as { parameters: { jsonBody: string } };

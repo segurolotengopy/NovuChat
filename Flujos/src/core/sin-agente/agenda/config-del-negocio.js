@@ -30,7 +30,7 @@ const RESPALDO = {
   mensajeComercioSuspendido: 'En este momento no podemos atenderte por este medio. Gracias por escribirnos.',
   mensajeContactoRecepcion: 'Eso lo coordina recepción. Tócale el botón y le escribes directo.',
   mensajeContactoDoctor: 'Eso lo coordina directamente el doctor. Tócale el botón y le escribes directo.',
-  mensajeEmergencia: 'Comunícate AHORA con recepción tocando el botón. Ya le avisé al doctor.',
+  mensajeEmergencia: 'Comunícate AHORA con recepción tocando el botón.',
   mensajeRedes: '',
   reglasAgenda: '',
   numeroDoctor: '',

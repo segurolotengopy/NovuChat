@@ -125,6 +125,16 @@ function conNegativa(codigo, marca) {
   return `${codigo.slice(0, codigo.length - propio.length - 1)}${NEGATIVA_CORE}\n\n${propio}\n`;
 }
 
+// SIN AVISO AFIRMADO (`Flujos/src/core/texto/sin-aviso-afirmado.js`, 28/12/2026): `txSinAvisoAlDoctor` delante del código propio de «Armar mensajes». Y la EXIGENCIA DE ENTREGA
+// (`Flujos/src/core/sin-agente/agenda/exigir-entrega.js`): `cnExigirEntrega` delante del código de «Resumen del turno». Se incluyen byte a byte; nunca se copian.
+const SIN_AVISO_CORE = leer('../../src/core/texto/sin-aviso-afirmado.js').trimEnd();
+const ENTREGA_CORE = leer('../../src/core/sin-agente/agenda/exigir-entrega.js').trimEnd();
+function conPiezaDelante(codigo, marca, pieza) {
+  const propio = leer(`src/${marca.slice(marca.indexOf(':') > 0 ? marca.indexOf(':') + 1 : '@@'.length)}`).trimEnd();
+  if (!codigo.endsWith(`${propio}\n`)) throw new Error('pieza de core: el código armado ya no termina en el código propio del nodo');
+  return `${codigo.slice(0, codigo.length - propio.length - 1)}${pieza}\n\n${propio}\n`;
+}
+
 // El TRATO de los textos fijos (`Flujos/src/core/texto/utilidades-de-texto.js`, `utAUsted`): los textos del flujo están en tuteo y, con `voz.tratamientoClave === 'usted'`, `agmT` los convierte. La pieza se INCLUYE byte a byte
 // delante del código propio de los nodos que dicen un texto fijo al paciente (y de «Config del negocio», que convierte los textos de respaldo); nunca se copia.
 const UTILIDADES_DE_TEXTO_CORE = leer('../../src/core/texto/utilidades-de-texto.js').trimEnd();
@@ -176,7 +186,8 @@ function armar(v) {
       let armado = codigoDe(js, n.name);
       if (NODOS_CON_TRATO.has(n.name)) armado = conUtilidadesDeTexto(armado, js);
       if (NODOS_CON_BAJA.has(n.name)) armado = conBaja(armado, js);
-      if (n.name === 'Armar mensajes') armado = conNegativa(conAvisoRecepcion(armado, js), js);
+      if (n.name === 'Armar mensajes') armado = conPiezaDelante(conNegativa(conAvisoRecepcion(armado, js), js), js, SIN_AVISO_CORE);
+      if (n.name === 'Resumen del turno') armado = conPiezaDelante(armado, js, ENTREGA_CORE);
       n.parameters.jsCode = n.name === 'Armar mensajes' ? conReglaDeIdentidad(armado, js) : armado;
     }
     if (n.name === 'Reportar mensaje (entrante)') {

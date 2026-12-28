@@ -319,7 +319,7 @@
               "id": "b_mensajeEmergencia",
               "name": "mensajeEmergencia",
               "type": "string",
-              "value": "Comunícate AHORA con María René, la asistente del doctor Bellido, tocando el botón. Ya le avisé al doctor."
+              "value": "Comunícate AHORA con María René, la asistente del doctor Bellido, tocando el botón."
             },
             {
               "id": "b_mensajeRedes",
@@ -1504,7 +1504,7 @@
           "conditions": [
             {
               "id": "c1",
-              "leftValue": "={{ $('Armar mensajes').item.json.reportar === true }}",
+              "leftValue": "={{ $('Armar mensajes').item.json.reportar === true && !!((($json || {}).messages || [])[0] || {}).id }}",
               "rightValue": true,
               "operator": {
                 "type": "boolean",
@@ -1566,15 +1566,15 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        10520,
-        300
+        1400,
+        720
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
         "jsCode": "@@comun:nodos/resumen-del-turno.js"
       },
-      "notes": "Ultimo nodo. En la variante de prueba, «Entrada de prueba» responde con esto: mensajes salientes y resumen del turno."
+      "notes": "Ultimo nodo: cuelga de «Normalizar entrada» por debajo de la rama que responde (executionOrder v1). Termina en error si algun mensaje del turno no salio. En la variante de prueba, «Entrada de prueba» responde con esto."
     },
     {
       "id": "normalizar-entrada",
@@ -2398,24 +2398,12 @@
             "index": 0
           }
         ],
-        [
-          {
-            "node": "Resumen del turno",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        []
       ]
     },
     "Reportar mensaje (saliente)": {
       "main": [
-        [
-          {
-            "node": "Resumen del turno",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        []
       ]
     },
     "Normalizar entrada": {
@@ -2423,6 +2411,11 @@
         [
           {
             "node": "¿Reportar? (entrante)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Resumen del turno",
             "type": "main",
             "index": 0
           }
