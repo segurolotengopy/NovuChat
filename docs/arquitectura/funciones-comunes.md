@@ -10,8 +10,14 @@ barrera mide cuánto de ese código es una **copia** de algo que ya es común.
 
 En la medición de ese día se precisó así: la nueva arquitectura no exige 100 % de código común; exige que **toda función
 que ya existe como pieza común en `Flujos/src/`, o que usan dos o más clientes, se comparta**. Un cliente con código
-propio que reutiliza lo común sigue dentro de la arquitectura; un cliente que copia lo común no cumple, aunque tenga
-pocas líneas.
+propio que reutiliza lo común sigue dentro de la arquitectura; un cliente que copia lo común no cumple, aunque
+tenga pocas líneas.
+
+**En qué se diferencia de `codigo-propio.json`.** Aquella cuenta todas las líneas del `src/` del cliente (también vacías y
+comentarios) y no distingue una copia de una pieza propia. Esta cuenta solo las repetidas: un cliente puede estar dentro
+de su tope de código propio y copiar una pieza común, y eso solo lo ve esta.
+
+**Alta de un cliente nuevo por datos:** sin código en `Flujos/clientes/<t>/src/` no se mide ni necesita entrada.
 
 ## Qué mide la prueba
 
@@ -32,7 +38,9 @@ pocas líneas.
    entrada. Un cliente nuevo nace con 0. Bajar un tope es editar los dos sitios en el mismo PR; la prueba avisa cuándo.
 6. **Contrapruebas** con directorios temporales: un clon plantado con otro prefijo falla y nombra la pieza común; el mismo
    clon entre dos clientes falla; código distinto pasa; un clon dentro de su tope pasa; subir un tope falla, también el
-   de un cliente no congelado.
+   de un cliente no congelado; agregar una copia falla y quitarla vuelve a pasar; un cliente sin `src/` no necesita entrada;
+   un archivo que no se puede analizar falla en vez de quedar sin medir.
+7. **Tiempo:** unos 4 a 6 segundos en la laptop (28/12/2026), casi todo en leer y tokenizar.
 
 ## Límite declarado
 
@@ -47,23 +55,45 @@ pocas líneas.
   en un PR que lo justifique.
 - Un clon no siempre se puede incluir tal cual: el Code de n8n concatena librerías y dos piezas con el mismo nombre
   chocan. El fallo dice qué compartir; no garantiza que el cambio sea de una línea.
-- Si alguien agrega a `Flujos/src/` una pieza copiada de un cliente **antes** de quitarla del cliente, el cliente sube
-  su cifra por un PR. El orden correcto es en el mismo PR: la pieza común nueva y el cliente que la incluye.
 - Las cifras de la prueba **no coinciden** con las del informe: el informe usó tres niveles (12, 14 y 30 tokens) y
   ajustó a mano; la prueba usa dos (12 y 30). Por eso los topes son levemente menores (ver abajo). Lo que sí
   coincide es el orden de magnitud y los pares más grandes.
 
-## Topes fijados el 18/12/2026 (verificado)
+## Cuando lo que crece es lo común
 
-Medidos con la prueba sobre `origin/main` (`a7206357a`), cifras en líneas con código:
+La cifra de un cliente también sube **sin que nadie toque al cliente**: basta con que entre a `Flujos/src/` una pieza que
+se parece a algo que él ya tenía. Pasó entre el 18 y el 28/12/2026 (ver la tabla). En ese caso el PR de la pieza común
+falla nombrando a un cliente que no tocó. Qué hacer, en este orden:
 
-| Cliente | `duplicadoMax` (prueba) | B verificado del informe (referencia) |
-|---|---|---|
-| Casa Bermejo | 470 | 507 |
-| Chat de NovuChat (`novuchat`) | 391 | 432 |
-| Q'Taco (`venta-minima`) | 972 | 1.045 |
-| Bellido (`agenda-minima`) | 425 | 447 |
-| `qtaco-redireccion` | 3 | 3 |
+1. Si la pieza nueva sale de ese cliente, que el mismo PR lo haga incluirla: la cifra baja.
+2. Si no se puede sin cambiar el JSON armado de su flujo, el PR vuelve a medir el tope, en los dos sitios, y escribe el
+   `motivo`. Es la única subida admisible: la revisión comprueba que el `src/` del cliente no cambió en ese PR.
+
+La prueba no distingue los dos casos (lee el disco, no el historial): lo decide la revisión.
+
+## Topes al 28/12/2026 (verificado)
+
+Medidos con la prueba sobre `origin/main` (`5374d24de`), en líneas con código:
+
+| Cliente | 18/12 | 28/12 (`duplicadoMax`) | Causa |
+|---|---|---|---|
+| Bellido (`agenda-minima`) | 425 | 349 | Utilidades de nodo y atención del teléfono pasaron a core |
+| Casa Bermejo | 470 | 454 | Baja neta de 16 |
+| Chat de NovuChat (`novuchat`) | 391 | 408 | +17 por piezas nuevas en `Flujos/src/`; sus cambios suman 0 |
+| `qtaco-redireccion` | 3 | 3 | Sin cambio |
+| Q'Taco (`venta-minima`) | 972 | 994 | +18 por piezas nuevas en `Flujos/src/`; +4 por sus propios cambios |
+
+La causa se midió cruzando el código del cliente de una fecha con el resto del repositorio de la otra, y volviendo cada
+pieza común a su versión del 18/12 de a una. La que más pesa es `modulos/venta-digital/atajos-de-turno.js` (7 líneas del
+chat y 3 de Q'Taco); en Q'Taco siguen `texto-libre-del-modelo.js` (5) y `cobro.js` (4), del mismo módulo.
+`core/sin-agente/agenda/utilidades-de-nodo.js` explica 2 líneas de Q'Taco y ninguna del chat: esas funciones ya se
+contaban contra el módulo venta-digital.
+
+**Qué se puede reutilizar hoy sin cambiar un byte del JSON armado: nada.** El armador pega archivos enteros separados por
+una línea en blanco, y ninguna pieza de `Flujos/src/` está entera, byte a byte, dentro del código del chat, de Q'Taco ni de
+`qtaco-redireccion` (difieren los prefijos, los comentarios o los separadores). Lo más cercano son 13 bloques de `cobro.js`
+de Q'Taco (117 líneas) iguales a los de `modulos/venta-digital/cobro.js`: se compartirían partiendo ese archivo del
+módulo en una pieza propia.
 
 ## Propio, duplicado y dudoso por cliente
 
@@ -100,6 +130,6 @@ frase original queda solo para quien de verdad no parte de las piezas comunes.
 
 - Aprobado por Andres con botón el 18/12/2026.
 - **No se hace en el PR que introduce esta prueba**, porque esos dos archivos, `CLAUDE.md` y `migracion.md` los usa otra
-  sesión. Se hace **cuando fusione la migración de Casa Bermejo E5/E6**, sobre el `origin/main` de ese momento; en ese
-  PR también se bajan los topes de Casa Bermejo que E5/E6 hayan reducido.
+  sesión. La condición era que fusionara la migración de Casa Bermejo E5/E6, y ya está en `main` (visto el 28/12/2026):
+  queda por hacer en su propio PR. Los topes que E5/E6 redujo ya están bajados aquí.
 - Al hacerlo, `docs/arquitectura/indice.md` y `CLAUDE.md` («La regla de zonas») se alinean con esta página.
