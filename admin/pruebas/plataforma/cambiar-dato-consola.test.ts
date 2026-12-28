@@ -7,11 +7,13 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import * as validador from '../../functions/src/central/asistente/datosAsistente.js';
+import { motivoDeRechazo } from '../../functions/src/central/asistente/datosAsistente.js';
+import { CAMPOS_DE_TEXTO, datosDeConsolaParaElFlujo, huellaDeTexto, motivoDeMensaje } from '../../functions/src/central/asistente/datosDeConsola.js';
 import { entornoDelEmulador } from '../core/entorno-del-hijo.ts';
 // @ts-expect-error script sin tipos
-import { CAMPOS, analizarArgumentos, ejecutar, lecturaDelCampo } from '../../scripts/plataforma/cambiar-dato-consola.mjs';
+import { CAMPOS, CON_APROBACION, analizarArgumentos, ejecutar, lecturaDelCampo } from '../../scripts/plataforma/cambiar-dato-consola.mjs';
 
+const validador = { motivoDeRechazo, huellaDeTexto, motivoDeMensaje };
 const ENV = { FIRESTORE_EMULATOR_HOST: '127.0.0.1:1' };
 const PRODUCCION = { GCP_PROJECT_ID_STAGING: 'proyecto-de-ensayo', GCP_PROJECT_ID_PROD: 'proyecto-de-produccion' };
 const T = 'comercio-inventado';
@@ -43,14 +45,20 @@ function baseFalsa({ ficha = {}, negocio = {} }: { ficha?: Doc | null; negocio?:
         get: async (ref: { ruta: string }) => foto(ref.ruta),
         update: (ref: { ruta: string }, cambios: Doc) => pendientes.push(() => {
           const d = docs.get(ref.ruta)!;
-          for (const [k, v] of Object.entries(cambios)) if (v === BORRAR) delete d[k]; else d[k] = v;
+          for (const [k, v] of Object.entries(cambios)) {
+            // Como `update` de Firestore: un punto es un camino.
+            const camino = k.split('.');
+            const hoja = camino.pop()!;
+            const en = camino.reduce((o, c) => (o[c] ??= {}) as Doc, d);
+            if (v === BORRAR) delete en[hoja]; else en[hoja] = v;
+          }
         }),
         create: (_: unknown, dato: Doc) => pendientes.push(() => auditoria.push(dato)),
       });
       pendientes.forEach((p) => p());
     },
   };
-  return { db, auditoria, negocio: () => docs.get(`tenants/${T}/config/negocio`)!, lecturas: () => lecturas };
+  return { db, auditoria, ficha: () => docs.get(`tenants/${T}`)!, negocio: () => docs.get(`tenants/${T}/config/negocio`)!, lecturas: () => lecturas };
 }
 
 const args = (accion: string, extra: Record<string, string | true> = {}, proyecto = 'demo-pruebas', tenant = T) => [
@@ -255,5 +263,85 @@ describe('cambiar-dato-consola: volver', () => {
     const a = analizarArgumentos(args('volver', { desde }, 'demo-pruebas', 'otro-comercio'), ENV);
     expect(a.ok).toBe(false);
     expect(a.motivo).toMatch(/otro comercio/);
+  });
+});
+
+describe('cambiar-dato-consola: los textos que esperan aprobación', () => {
+  const VIEJO = 'Hola, soy el asistente de siempre.';
+  const NUEVO = 'Hola, soy su asistente virtual. ¿En qué le ayudo?';
+  const conConsola = (consola: Doc | null, negocio: Doc = { mensajeSaludo: VIEJO }) => baseFalsa({
+    ficha: { variantesAsistente: ['venta-digital'], datosAsistente: { activo: true, ...(consola ? { consola } : {}) } }, negocio,
+  });
+  const encendida = () => conConsola({ campos: ['mensajeSaludo'], soloPrueba: false, aprobados: { mensajeSaludo: huellaDeTexto(VIEJO) } });
+  const viaja = (b: ReturnType<typeof baseFalsa>) => datosDeConsolaParaElFlujo(b.ficha(), b.negocio(), null).datosDeConsola?.mensajeSaludo;
+
+  it('la lista es la del servidor', () => { expect([...CON_APROBACION].sort()).toEqual([...CAMPOS_DE_TEXTO].sort()); });
+
+  it('encendido: el texto nuevo viaja al aplicar y el anterior al volver', async () => {
+    const base = encendida();
+    const extra = aplicar();
+    expect(await correr(base, 'cambiar', { campo: 'mensajeSaludo', valor: NUEVO })).toBe(1);
+    expect(viaja(base)).toBe(VIEJO);
+    expect(await correr(base, 'cambiar', { campo: 'mensajeSaludo', valor: NUEVO, ...extra })).toBe(0);
+    expect(viaja(base)).toBe(NUEVO);
+    expect((base.ficha()['datosAsistente'] as Doc)['activo']).toBe(true);
+    expect(base.auditoria.at(-1)).toMatchObject({ apruebaTexto: true, aprobadoPor: 'Andres' });
+    expect(await correr(base, 'volver', { desde: extra.respaldo, ...aplicar() })).toBe(0);
+    expect(viaja(base)).toBe(VIEJO);
+  });
+
+  it('volver a un texto que nadie había aprobado no lo aprueba', async () => {
+    const base = conConsola({ campos: ['mensajeSaludo'], soloPrueba: false, aprobados: {} });
+    const extra = aplicar();
+    expect(await correr(base, 'cambiar', { campo: 'mensajeSaludo', valor: NUEVO, ...extra })).toBe(0);
+    expect(await correr(base, 'volver', { desde: extra.respaldo, ...aplicar() })).toBe(0);
+    expect(base.negocio()['mensajeSaludo']).toBe(VIEJO);
+    expect(viaja(base)).toBeUndefined();
+  });
+
+  it('el mismo texto, editado por el comercio y sin aprobar, se aprueba', async () => {
+    const base = encendida();
+    base.negocio()['mensajeSaludo'] = NUEVO;
+    expect(viaja(base)).toBeUndefined();
+    expect(await correr(base, 'cambiar', { campo: 'mensajeSaludo', valor: NUEVO, ...aplicar() })).toBe(0);
+    expect(viaja(base)).toBe(NUEVO);
+  });
+
+  it('un texto vacío retira la aprobación', async () => {
+    const base = encendida();
+    expect(await correr(base, 'cambiar', { campo: 'mensajeSaludo', valor: '', ...aplicar() })).toBe(0);
+    expect(((base.ficha()['datosAsistente'] as Doc)['consola'] as Doc)['aprobados']).toEqual({});
+  });
+
+  it('NEGADO: apagado no aprueba nada, lo dice y exige --aunque-no-lo-lea', async () => {
+    for (const consola of [null, { campos: ['horario'], soloPrueba: false }]) {
+      const base = conConsola(consola);
+      const antes = structuredClone(base.ficha());
+      expect(await correr(base, 'cambiar', { campo: 'mensajeSaludo', valor: NUEVO, ...aplicar() })).toBe(2);
+      expect(salida.join('\n')).toMatch(/APAGADO/);
+      expect(await correr(base, 'cambiar', { campo: 'mensajeSaludo', valor: NUEVO, 'aunque-no-lo-lea': true, ...aplicar() })).toBe(0);
+      expect(base.negocio()['mensajeSaludo']).toBe(NUEVO);
+      expect(base.ficha()).toEqual(antes);
+    }
+  });
+
+  it('solo en prueba se puede cambiar y lo dice', async () => {
+    const base = conConsola({ campos: ['mensajeSaludo'], soloPrueba: true, aprobados: {} });
+    expect(await correr(base, 'cambiar', { campo: 'mensajeSaludo', valor: NUEVO, ...aplicar() })).toBe(0);
+    expect(salida.join('\n')).toMatch(/teléfonos de prueba/);
+  });
+
+  it.each(['Hola, bienvenido.', 'No soy un asistente, soy Carla.', 'Hola {nombre}, soy su asistente.'])('NEGADO con el motivo en palabras: %s', async (valor) => {
+    const base = encendida();
+    expect(await correr(base, 'cambiar', { campo: 'mensajeSaludo', valor, ...aplicar() })).toBe(2);
+    expect(salida.join('\n')).toMatch(/tiene que decir que es un «asistente»|no admite/);
+    expect(viaja(base)).toBe(VIEJO);
+  });
+
+  it('NEGADO: si el interruptor cambia después de leerlo, no escribe', async () => {
+    const base = encendida();
+    base.db.antesDeLaTransaccion = () => { ((base.ficha()['datosAsistente'] as Doc)['consola'] as Doc)['campos'] = []; };
+    expect(await correr(base, 'cambiar', { campo: 'mensajeSaludo', valor: NUEVO, ...aplicar() })).toBe(2);
+    expect(base.negocio()['mensajeSaludo']).toBe(VIEJO);
   });
 });

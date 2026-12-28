@@ -17,8 +17,13 @@
  * DICE SI SIRVE: con el manifiesto `campos-del-asistente.ts` informa si el asistente de ese comercio LEE el campo. Si no lo
  * lee, `--aplicar` se niega salvo `--aunque-no-lo-lea`.
  *
+ * TEXTOS QUE ESPERAN APROBACIÓN (`mensajeSaludo`, `mensajeCierre`, `mensajeErrorTemporal`): si el interruptor de la ficha
+ * tiene encendido el campo, el botón que aprueba el cambio aprueba ESE texto, y la misma transacción guarda su huella en
+ * `datosAsistente.consola.aprobados`; sin ella el asistente seguiría con el suyo. `volver` repone la huella que había. No
+ * enciende ni apaga campos: eso es `datos-asistente.mjs --accion consola`.
+ *
  * SALIDA. 0: hecho o sin diferencias. 1: seco con diferencias. 2: uso o rechazo (nada escrito). 3: error.
- * COSTO. Seco: dos lecturas. `--aplicar`: cuatro lecturas y dos escrituras (campo y auditoría). Cero mensajes por
+ * COSTO. Seco: dos lecturas. `--aplicar`: cuatro lecturas y dos escrituras (campo y auditoría), más una si aprueba un texto. Cero mensajes por
  * conversación.
  */
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
@@ -28,7 +33,7 @@ import {
 } from './aplicar-consola-conversaciones.mjs';
 import { DIAS, esObjeto, validarNegocio } from './contrato-negocio.mjs';
 import { traeTelefono } from './datos-asistente.mjs';
-import { IDS_CAMPOS, camposVisibles, variantesDeFicha } from '../../functions/src/central/campos-del-asistente.ts';
+import { CAMPOS_CON_INTERRUPTOR, IDS_CAMPOS, camposVisibles, variantesDeFicha } from '../../functions/src/central/campos-del-asistente.ts';
 
 export const SCRIPT = 'cambiar-dato-consola';
 export const ACCION_AUDITORIA = 'cambiar_dato_consola';
@@ -39,14 +44,16 @@ const BANDERAS = ['aplicar', 'aunque-no-lo-lea', 'forzar-volver'];
 /** LISTA CERRADA. Dinero, QR, alias, teléfonos, calendarios, accesos y prefijos NO van por esta vía. */
 export const CAMPOS = Object.freeze([
   'nombreNegocio', 'descripcion', 'direccion', 'direccionMaps', 'horarios', 'politicaCancelacion', 'datosQueNoTenemos',
-  'tratamiento', 'estiloEmojis', 'nombreAsistente', 'mensajeCierre', 'mensajeErrorTemporal',
+  'tratamiento', 'estiloEmojis', 'nombreAsistente', 'mensajeSaludo', 'mensajeCierre', 'mensajeErrorTemporal',
   'mensajeReservaNoConfirmada', 'mensajeComercioSuspendido',
 ]);
 /** Los que lee una persona como prosa: pasan además por el juez del servidor. */
 const TEXTOS_LIBRES = new Set([
   'nombreNegocio', 'descripcion', 'direccion', 'politicaCancelacion', 'datosQueNoTenemos', 'nombreAsistente',
-  'mensajeCierre', 'mensajeErrorTemporal', 'mensajeReservaNoConfirmada', 'mensajeComercioSuspendido',
+  'mensajeSaludo', 'mensajeCierre', 'mensajeErrorTemporal', 'mensajeReservaNoConfirmada', 'mensajeComercioSuspendido',
 ]);
+/** Los que viajan solo con su huella aprobada: `CAMPOS_DE_TEXTO` de `datosDeConsola.ts` (la prueba las compara). */
+export const CON_APROBACION = ['mensajeSaludo', 'mensajeCierre', 'mensajeErrorTemporal'];
 /** En el manifiesto del asistente, el campo de la base `horarios` se llama `horario`. */
 const ID_EN_MANIFIESTO = { horarios: 'horario' };
 
@@ -93,11 +100,29 @@ export function motivoDelServidor(campo, valor, validador) {
   return '';
 }
 
+const consolaDe = (ficha) => (esObjeto(ficha?.datosAsistente?.consola) ? ficha.datosAsistente.consola : {});
+const encendido = (ficha, id) => Array.isArray(consolaDe(ficha).campos) && consolaDe(ficha).campos.includes(id);
+
+/** El motivo por el que un texto que espera aprobación no llegaría al cliente, en palabras; vacío si ninguno. */
+function motivoDeMensajeEnPalabras(campo, valor, validador) {
+  if (typeof valor !== 'string' || valor.trim() === '') return '';
+  const codigo = validador.motivoDeMensaje(valor.trim(), campo).split(':')[0];
+  if (codigo === 'sin_presentacion') {
+    return 'el saludo tiene que decir que es un «asistente» y no puede sonar a que lo niega: quite «no», «ni» o «sin» antes de «asistente» y «persona» o «humano» después de «soy»';
+  }
+  return codigo === 'forma' ? 'el texto trae signos que un mensaje no admite: llaves, corchetes, < >, un = al inicio o caracteres invisibles' : codigo;
+}
+
 /** ¿El asistente de esa ficha lee el campo? `lee`: true, false o null (no se sabe). */
 export function lecturaDelCampo(campo, ficha) {
   const id = ID_EN_MANIFIESTO[campo] ?? campo;
   if (!IDS_CAMPOS.includes(id)) return { lee: null, texto: 'el manifiesto no dice si se lee' };
   const variantes = variantesDeFicha(ficha);
+  if (variantes?.some((v) => CAMPOS_CON_INTERRUPTOR[v]?.includes(id)) && !camposVisibles(variantes, ficha).has(id)) {
+    return encendido(ficha, id)
+      ? { lee: true, texto: 'lo lee solo con los teléfonos de prueba' }
+      : { lee: false, texto: 'está APAGADO en este comercio: se guarda, pero el asistente no lo usa hasta encenderlo' };
+  }
   if (!camposVisibles(variantes, ficha).has(id)) return { lee: false, texto: 'el asistente de este comercio NO LO LEE: cambiarlo no tiene efecto' };
   if (variantes === null) return { lee: null, texto: 'la ficha no declara la variante del asistente: no se puede asegurar que lo lea' };
   return { lee: true, texto: 'el asistente de este comercio lo lee' };
@@ -223,6 +248,8 @@ export async function ejecutar(cfg, deps) {
   if (cfg.accion === 'cambiar') {
     const motivo = motivoDelServidor(cfg.campo, cfg.valor, validador);
     if (motivo) return rechazar(`el servidor rechaza ese texto (${motivo})`);
+    const saludo = cfg.campo === 'mensajeSaludo' ? motivoDeMensajeEnPalabras(cfg.campo, cfg.valor, validador) : '';
+    if (saludo) return rechazar(saludo);
   }
 
   const refs = { ficha: db.doc(`tenants/${cfg.tenant}`), negocio: db.doc(`tenants/${cfg.tenant}/config/negocio`) };
@@ -248,13 +275,25 @@ export async function ejecutar(cfg, deps) {
     despues = { presente: true, valor: { ...antes.valor, [cfg.dia]: cfg.valor } };
   } else despues = { presente: true, valor: cfg.valor };
 
+  // La huella aprobada, solo si el campo ya está encendido. Un texto vacío no aprueba nada.
+  const aprueba = CON_APROBACION.includes(campo) && encendido(hoy.ficha, campo);
+  const aprobadoAntes = consolaDe(hoy.ficha).aprobados?.[campo] ?? null;
+  let aprobado = aprobadoAntes;
+  if (aprueba && cfg.accion === 'volver') aprobado = cfg.desde.aprobadoPrevio ?? null;
+  else if (aprueba) {
+    const motivo = motivoDeMensajeEnPalabras(campo, cfg.valor, validador);
+    if (motivo) return rechazar(motivo);
+    aprobado = cfg.valor.trim() === '' ? null : validador.huellaDeTexto(cfg.valor);
+  }
+
   const lectura = lecturaDelCampo(campo, hoy.ficha);
   log(`\n  ${cfg.aplicar ? 'APLICAR' : 'SECO'} · ${cfg.accion} · ${rotulo}\n`);
   log(`  «${campo}» hoy     : ${mostrar(campo, antes)}`);
   log(`  «${campo}» después : ${mostrar(campo, despues)}`);
   log(`  Lectura: ${lectura.texto}.`);
+  if (aprobado !== aprobadoAntes) log(aprobado === null ? '  Aprobación: el asistente vuelve a su propio texto.' : '  Aprobación: al aplicar, este texto queda aprobado y el asistente lo usa.');
 
-  if (iguales(antes, despues)) { log('\n  Sin diferencias: nada que hacer.\n'); return 0; }
+  if (iguales(antes, despues) && aprobado === aprobadoAntes) { log('\n  Sin diferencias: nada que hacer.\n'); return 0; }
   if (cfg.accion === 'volver' && !iguales(antes, cfg.desde.escrito) && !cfg.forzarVolver) {
     return rechazar('el valor actual ya no es el que dejó ese cambio: volver lo pisaría (para hacerlo igual, --forzar-volver)');
   }
@@ -270,6 +309,7 @@ export async function ejecutar(cfg, deps) {
     guardarRespaldo(cfg.respaldo, {
       version: 1, script: SCRIPT, entorno: cfg.entorno, tenant: cfg.tenant, campo, operacion: cfg.accion,
       creadoEn: new Date().toISOString(), previo: antes, escrito: despues,
+      aprobadoPrevio: aprobadoAntes,
     });
   } catch (e) {
     if (e?.code === 'EEXIST') return rechazar('ya existe un archivo en esa ruta de respaldo: un respaldo nunca se pisa');
@@ -280,13 +320,15 @@ export async function ejecutar(cfg, deps) {
       const ahora = await leerComercio(refs, (ref) => tx.get(ref));
       if (ahora.motivo) throw new Rechazo(ahora.motivo);
       if (!iguales(estadoDe(ahora.negocio, campo), antes)) throw new Rechazo('el valor cambió mientras tanto: vuelva a mirar el seco');
+      if (canonico(consolaDe(ahora.ficha)) !== canonico(consolaDe(hoy.ficha))) throw new Rechazo('el interruptor de la consola cambió mientras tanto: vuelva a mirar el seco');
       tx.update(refs.negocio, {
         [campo]: despues.presente ? despues.valor : FieldValue.delete(),
         actualizadoPor: SCRIPT, actualizadoEn: FieldValue.serverTimestamp(),
       });
+      if (aprobado !== aprobadoAntes) tx.update(refs.ficha, { [`datosAsistente.consola.aprobados.${campo}`]: aprobado ?? FieldValue.delete() });
       tx.create(db.collection(`tenants/${cfg.tenant}/auditoria`).doc(), {
         accion: ACCION_AUDITORIA, uid: SCRIPT, script: SCRIPT, en: FieldValue.serverTimestamp(), origen: 'script',
-        entorno: cfg.entorno, operacion: cfg.accion, campo, dia: cfg.dia ?? null, aprobadoPor: cfg.aprobadoPor,
+        entorno: cfg.entorno, operacion: cfg.accion, campo, dia: cfg.dia ?? null, apruebaTexto: aprobado !== aprobadoAntes && aprobado !== null, aprobadoPor: cfg.aprobadoPor,
       });
     });
   } catch (e) {
@@ -297,14 +339,16 @@ export async function ejecutar(cfg, deps) {
   return 0;
 }
 
-/** El juez COMPILADO del servidor (`datosAsistente.ts` importa `.js`). Se niega si falta o es más viejo que el fuente. */
+/** Los jueces COMPILADOS del servidor (los fuentes importan `.js`). Se niega si falta alguno o es más viejo que su fuente. */
 async function cargarValidador() {
-  const viejo = (lib, fuente) => !existsSync(lib) || statSync(lib).mtimeMs < statSync(fuente).mtimeMs;
-  if (viejo(new URL('../../functions/lib/central/asistente/datosAsistente.js', import.meta.url), new URL('../../functions/src/central/asistente/datosAsistente.ts', import.meta.url))
-    || viejo(new URL('../../functions/lib/central/asistente/comportamiento.js', import.meta.url), new URL('../../functions/src/central/asistente/comportamiento.ts', import.meta.url))) {
-    throw new Error('falta compilar el validador: corra pnpm functions:build');
-  }
-  return import('../../functions/lib/central/asistente/datosAsistente.js');
+  const viejo = (m) => {
+    const lib = new URL(`../../functions/lib/central/asistente/${m}.js`, import.meta.url);
+    return !existsSync(lib) || statSync(lib).mtimeMs < statSync(new URL(`../../functions/src/central/asistente/${m}.ts`, import.meta.url)).mtimeMs;
+  };
+  if (['datosAsistente', 'comportamiento', 'datosDeConsola'].some(viejo)) throw new Error('falta compilar el validador: corra pnpm functions:build');
+  const { motivoDeRechazo } = await import('../../functions/lib/central/asistente/datosAsistente.js');
+  const { huellaDeTexto, motivoDeMensaje } = await import('../../functions/lib/central/asistente/datosDeConsola.js');
+  return { motivoDeRechazo, huellaDeTexto, motivoDeMensaje };
 }
 
 async function principal() {

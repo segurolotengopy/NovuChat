@@ -27,7 +27,7 @@ export const CLAVES_NEGOCIO = new Set([
   'zonaHoraria', 'moneda', 'calendarioId', 'calendarioMarcador',
   'horarios', 'politicaCancelacion', 'prefijosPermitidos', 'datosQueNoTenemos',
   'tratamiento', 'estiloEmojis', 'nombreAsistente',
-  'mensajes', 'mensajeCierre', 'mensajeErrorTemporal', 'mensajeReservaNoConfirmada',
+  'mensajes', 'mensajeSaludo', 'mensajeCierre', 'mensajeErrorTemporal', 'mensajeReservaNoConfirmada',
   'mensajeComercioSuspendido', 'instruccionesExtra', 'catalogoWebActivo', 'paleta',
 ]);
 
@@ -134,7 +134,7 @@ export function validarNegocio(n, p) {
   if ('mensajes' in n && !(esObjeto(n.mensajes) && Object.values(n.mensajes).every((x) => esTexto(x, 300)))) {
     p.push('negocio.mensajes: objeto de textos de hasta 300 caracteres');
   }
-  for (const k of ['mensajeCierre', 'mensajeErrorTemporal', 'mensajeReservaNoConfirmada', 'mensajeComercioSuspendido']) texto(n, k, 300, 'negocio');
+  for (const k of ['mensajeSaludo', 'mensajeCierre', 'mensajeErrorTemporal', 'mensajeReservaNoConfirmada', 'mensajeComercioSuspendido']) texto(n, k, 300, 'negocio');
   texto(n, 'instruccionesExtra', 1500, 'negocio');
   if (typeof n.instruccionesExtra === 'string') {
     const patrones = verificarPatrones(n.instruccionesExtra);
