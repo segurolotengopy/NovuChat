@@ -219,7 +219,7 @@ describe('«no contactar»: pedido del cliente o pase a una persona', () => {
     await db.doc(`tenants/${A.id}/conversaciones/wa_${TEL}`).set({ telefono: TEL, noContactar: true });
     await entrante(A, { texto: 'quiero hablar con alguien' });
     await saliente(A, { ...PASE, ...id() });
-    await comprobar(A, true, 0);
+    await comprobar(A, true, 1);
   });
   it('una nota de voz en el turno, o la confirmación de una baja: no se puede saber y se conserva', async () => {
     await entrante(A, { tipo: 'audio', texto: '(audio) el cliente envió una nota de voz' });
@@ -230,11 +230,58 @@ describe('«no contactar»: pedido del cliente o pase a una persona', () => {
     await saliente(A, { ...PASE, ...id(), tipo: 'text', texto: 'Entendido, tomé nota de que no quieres recibir más mensajes.' });
     await comprobar(A, true, 1);
   });
+  it('un pedido con otras palabras, o contenido que no se reporta, seguido de una derivación: se conserva', async () => {
+    for (const m of [{ texto: 'eliminen mi número de su lista' }, { tipo: 'image', texto: '(imagen) el cliente envió una foto' }, { tipo: 'document', texto: '(documento) el cliente envió un archivo' }]) {
+      await limpiar(A);
+      await entrante(A, m);
+      await saliente(A, { ...PASE, ...id() });
+      await comprobar(A, true, 1);
+    }
+  });
+  it('un pedido con otras palabras DESPUÉS de la derivación, sin que el flujo lo marque: quita la marca', async () => {
+    await entrante(A, { texto: 'quiero hablar con alguien' });
+    await saliente(A, { ...PASE, ...id() });
+    await entrante(A, { texto: 'gracias' });
+    await comprobar(A, false, 0);
+    await entrante(A, { texto: 'ya no quiero publicidad' });
+    await comprobar(A, true, 0);
+  });
+  it('una marca a mano seguida de una derivación se sigue avisando; con un entrante cuyo texto no lo pide, no', async () => {
+    const ref = db.doc(`tenants/${A.id}/conversaciones/wa_${TEL}`);
+    await entrante(A, { texto: 'quiero hablar con alguien' });
+    await ref.update({ noContactar: true });
+    await entrante(A, { ...PASE, ...id(), texto: 'texto inventado sin ningún pedido' });
+    await comprobar(A, true, 0);
+    await saliente(A, { ...PASE, ...id() });
+    await comprobar(A, true, 1);
+  });
+  it('contacto bloqueado o servicio cortado: un pedido quita la marca y nada la pone', async () => {
+    const ref = db.doc(`tenants/${A.id}/conversaciones/wa_${TEL}`);
+    const poner: Array<() => Promise<unknown>> = [
+      () => ref.set({ telefono: TEL, bloqueada: true }, { merge: true }),
+      () => db.doc(`tenants/${A.id}/cuenta/estado`).set({
+        modalidad: 'prepago', plan: 'crecimiento', limites: { conversaciones: 100 }, periodoPagado: '2025-01', corteActivo: true,
+      }),
+    ];
+    for (const [i, corte] of poner.entries()) {
+      await limpiar(A);
+      await corte();
+      const r = await entrante(A, { ...PASE, ...id(), texto: 'texto inventado sin ningún pedido' });
+      if (i === 1) expect(r.cuerpo['servicio']).toMatchObject({ estado: 'cortado' });
+      expect(await conv(A), String(i)).not.toHaveProperty('noContactarSinPedido');
+      expect(await conv(A), String(i)).not.toHaveProperty('noContactar');
+      await ref.set({ noContactar: true, noContactarSinPedido: true }, { merge: true });
+      await entrante(A, { texto: 'gracias' });
+      expect((await conv(A))['noContactarSinPedido'], String(i)).toBe(true);
+      await entrante(A, { ...BAJA, ...id() });
+      await comprobar(A, true, 0);
+    }
+  });
   it('una derivación sin ningún mensaje del cliente a la vista se conserva', async () => {
     await saliente(A, { ...PASE, ...id() });
     await comprobar(A, true, 1);
   });
-  it('la señal protegida no sale al CRM, con el dato `riesgo` o sin él; con un pedido escrito sale solo el pedido', async () => {
+  it('un entrante marcado cuyo texto no lo pide no sale al CRM, con `riesgo` o sin él; con un pedido escrito sale solo el pedido', async () => {
     for (const extra of [{ riesgo: true }, {}]) {
       await limpiar(A);
       await entrante(A, { ...PASE, ...extra, ...id(), texto: 'texto inventado sin ningún pedido' });
@@ -280,7 +327,7 @@ describe('«no contactar»: pedido del cliente o pase a una persona', () => {
     await ejecutar({ entorno: 'emulador', tenants: [A.id] }, { db, imprimir: (t: string) => salida.push(t) });
     expect(salida.join('\n')).not.toMatch(new RegExp(`${TEL}|Persona de Prueba|recepción\\.|hablar con alguien|wamid`));
     await entrante(A, { tipo: 'audio', texto: '(audio) el cliente envió una nota de voz' });
-    expect(await caso()).toEqual(['nota_de_voz']);
+    expect(await caso()).toEqual(['sin_contenido']);
     await entrante(A, { texto: 'dame de baja' });
     expect(await caso()).toEqual(['pedido_escrito']);
     await db.doc(`tenants/${A.id}/bajas/wa_${TEL}`).set({ canal: 'whatsapp' });

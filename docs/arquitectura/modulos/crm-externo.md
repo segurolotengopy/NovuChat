@@ -46,20 +46,26 @@ Ningún flujo manda el motivo; lo deduce el servidor, sin republicar nada:
 
 | Reporte con `no_contactar` | Qué se decide |
 |---|---|
-| Entrante de texto | Es un pedido si el texto coincide con la expresión de baja de los flujos (copia literal, igualdad exigida por prueba) o con la amplia de los flujos anteriores. Si no, el flujo marcó por otra señal: no es un pedido y no sale nada |
-| Entrante de otro tipo (el pie de una foto no se reporta) | No se puede saber: se conserva |
-| Saliente | Es un pase a una persona solo si en los últimos 10 minutos se ve algún mensaje del cliente, ninguno es una nota de voz ni un pedido, y el texto no confirma una baja. En otro caso se conserva: la baja por voz viaja en el saliente y su transcripción no llega al servidor |
+| Entrante de texto | Es un pedido si el texto coincide con la expresión de baja de los flujos (copia literal, igualdad exigida por prueba) o con la amplia de los flujos anteriores. Si el texto no lo trae, no sale nada |
+| Entrante de otro tipo (su contenido no se reporta) | No se puede saber: se conserva |
+| Saliente | Es un pase a una persona solo si en los últimos 10 minutos se ve algún mensaje del cliente, todos traen su contenido (texto o una opción elegida), ninguno de los últimos 20 mensajes pudo ser un pedido (la red amplia) y el saliente no confirma una baja. En otro caso se conserva |
 
 - Un pase nunca tapa un pedido anterior ni una marca puesta a mano. Un pedido posterior quita `noContactarSinPedido`.
-- Si una persona apaga «No contactar», la marca se olvida con el mensaje siguiente o en la pasada horaria.
-- **Límite conocido:** apagar y volver a encender la casilla en menos de una hora, sin ningún mensaje ni pasada en medio, no
-  se distingue de no haberla tocado, y el CRM no la recibe. Además, tras un pase la casilla ya aparece encendida: la persona
-  no tiene cómo decir «además lo pidió». Cerrarlo exige que la consola pueda quitar la marca (`firestore.rules`).
-- **Lo marcado antes del 28/12/2026** no tiene la marca, así que el CRM lo sigue viendo. `contar-no-contactar.mjs` (solo
-  lectura, solo números) dice cuántas conversaciones caen en cada caso. Al separar una que ya se envió, la réplica manda UN
-  `no_contactar: false` por fila y nada más; las que no tienen fila en la hoja no se desdicen.
-- El campo no está en la lista de `conversacionValida()` de `firestore.rules`. La ingesta usa el SDK Admin y no pasa por ahí;
-  falta sumarlo por coherencia con los demás campos del servidor.
+- **La red amplia (`pudoPedirBaja`)** reconoce pedidos con otras palabras y se usa solo para conservar. Se mide con
+  `corpus-de-pedidos.ts`: ve los 120 pedidos inventados, con y sin tildes, y de 80 mensajes corrientes conserva 6 de más.
+  Antes de ajustarla, de frases que no conocía vio 68 de 70, 21 de 30 y 14 de 20: una redacción nueva puede escaparse.
+- Con la marca ya puesta, un texto del cliente que la red reconoce la quita, aunque el flujo no lo haya marcado.
+- **La persona del comercio** ve en Conversaciones que la casilla se encendió por un pase a recepción y tiene el botón «El
+  cliente lo pidió». Ese botón, y todo cambio de la casilla, quitan `noContactarSinPedido` en la misma escritura. Las reglas
+  solo le dejan quitarla: no puede crearla ni ponerla en `true`. El CRM se entera en la pasada horaria, si tiene fila.
+- **Límites conocidos:** la red amplia no es exhaustiva; un pedido hecho en un contenido que no se reporta DESPUÉS del pase no
+  se ve (la persona que lo atiende tiene el botón); y un entrante de texto que ya llega marcado se decide solo con la
+  expresión de baja, sin la red amplia.
+- **Lo que pasó a una persona ANTES de separar las causas (28/12/2026), o antes de encender el módulo, se ve como baja en el
+  CRM.** Con el módulo apagado la ingesta no anota la causa, y la duda conserva: al encenderlo, la primera pasada manda
+  `no_contactar: true` de todas las conversaciones ya marcadas. Antes de encenderlo conviene correr `contar-no-contactar.mjs`
+  (solo lectura, solo números, la misma red amplia), que dice cuántas caen en cada caso, y avisarlo al comercio. Al separar una
+  que ya se envió, la réplica manda UN `no_contactar: false` por fila y nada más; las que no tienen fila no se desdicen.
 
 ## Cuerpo y firma (`contrato.ts`)
 

@@ -1320,6 +1320,8 @@ export const ingesta = onRequest(
           ultimoEn: FieldValue.serverTimestamp(),
           ...(mensaje.nombreContacto ? { nombreContacto: mensaje.nombreContacto } : {}),
           ...derivadosDeConversacion(),
+          // Aquí no se enciende `noContactar`: solo se acepta quitar `noContactarSinPedido` ante un pedido.
+          ...(pidioNoContactar ? camposDelPedido : {}),
         }, { merge: true });
         escribirMensaje();
         const sinConteo = {
@@ -1355,6 +1357,7 @@ export const ingesta = onRequest(
           ...derivadosDeConversacion(),
           ...renovacionDeRetomada,
           ...camposDelPase,
+          ...(pidioNoContactar ? camposDelPedido : {}), // como en la rama de contacto bloqueado
         }, { merge: true });
         escribirMensaje();
         // CRM externo: el aviso a la bandeja de salida, en esta misma transacción (solo escribe; con el módulo apagado no hace nada).

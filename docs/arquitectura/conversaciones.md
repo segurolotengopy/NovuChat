@@ -241,7 +241,8 @@ permiso **sobre el comercio pedido**, nunca «el primero del token»:
 - **La persona solo marca leída** (`firestore.rules:1851-1877`, con
   `marcaLeidaValida`, `:1872`): puede tocar `etiquetas`, `notaInterna`,
   `noContactar`, `noLeidos` y `sinLeer`, y estos dos solo hacia `0` y `false`
-  (borrar el campo o cualquier otro valor se niega). `atendidaPor` salió de lo que
+  (borrar el campo o cualquier otro valor se niega). De `noContactarSinPedido`
+  solo puede QUITARLO («El cliente lo pidió»; ver `modulos/crm-externo.md`). `atendidaPor` salió de lo que
   la persona escribe: nadie lo leía y era editable sin efecto. Tampoco puede
   escribir `turno`: no está en esa lista ni en `conversacionValida()`.
 - **Los mensajes siguen inmutables** (`firestore.rules:1949`); ninguna regla de

@@ -104,13 +104,18 @@ async function telefonos(q: FirebaseFirestore.Query): Promise<Set<string>> {
 }
 
 /**
- * Una persona apagó «No contactar» desde la consola, que no puede tocar `noContactarSinPedido`: se quita aquí, para que si
- * la vuelve a encender cuente como pedido. (La ingesta hace lo mismo con el mensaje siguiente.)
+ * Red de respaldo: la consola quita `noContactarSinPedido` al tocar la casilla, pero una pestaña con la versión anterior no.
+ * Con «No contactar» apagado, el campo sobra. Si el documento cambió después de leerlo, o falla, lo ve la próxima pasada.
  */
-async function olvidarApagadas(conversaciones: FirebaseFirestore.CollectionReference): Promise<void> {
+async function olvidarApagadas(tenantId: string, conversaciones: FirebaseFirestore.CollectionReference): Promise<void> {
   const apagadas = await conversaciones.where('noContactar', '==', false).select(CAMPO_SIN_PEDIDO).get();
   for (const x of apagadas.docs) {
-    if (x.get(CAMPO_SIN_PEDIDO) !== undefined) await x.ref.update({ [CAMPO_SIN_PEDIDO]: FieldValue.delete() });
+    if (x.get(CAMPO_SIN_PEDIDO) === undefined) continue;
+    try {
+      await x.ref.update({ [CAMPO_SIN_PEDIDO]: FieldValue.delete() }, { lastUpdateTime: x.updateTime });
+    } catch {
+      logger.warn('crm-externo: una marca apagada queda para la próxima pasada', { tenantId, codigo: 'marca_sin_quitar' });
+    }
   }
 }
 
@@ -182,7 +187,7 @@ async function replicarPlanilla(
   for (const x of (await comercio.where('noContactar', '==', true).select('noContactar', CAMPO_SIN_PEDIDO).get()).docs) {
     if (pidioNoContactar(x.data())) conBaja.add(x.id.replace(/\D/g, ''));
   }
-  await olvidarApagadas(comercio);
+  await olvidarApagadas(tenantId, comercio);
   const opciones = {
     moneda: cruda.length >= 1 && cruda.length <= 5 ? cruda : '',
     excluidos: destino.excluidos,

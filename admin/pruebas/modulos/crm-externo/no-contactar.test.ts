@@ -2,8 +2,9 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  MENSAJES_DEL_TURNO, VENTANA_DEL_TURNO_MS, cambioDeMarca, confirmaBaja, esPedido, pideBaja, pidioNoContactar, type MensajeVisto,
+  MENSAJES_DEL_TURNO, VENTANA_DEL_TURNO_MS, cambioDeMarca, confirmaBaja, esPedido, pideBaja, pidioNoContactar, pudoPedirBaja, type MensajeVisto,
 } from '../../../functions/src/modulos/crm-externo/pedidoDeBaja.ts';
+import { COMUNES, PEDIDOS } from './corpus-de-pedidos.ts';
 import { analizarArgumentos } from '../../../scripts/modulos/crm-externo/contar-no-contactar-logica.mjs';
 
 const leer = (r: string) => readFileSync(new URL(`../../../../${r}`, import.meta.url), 'utf8');
@@ -34,8 +35,33 @@ describe('la expresión es la de los flujos', () => {
   });
 });
 
+describe('la red amplia, solo para conservar', () => {
+  const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  it(`ve los ${PEDIDOS.length} pedidos con otras palabras, también sin tildes y en mayúsculas`, () => {
+    expect(PEDIDOS.length).toBeGreaterThanOrEqual(48);
+    expect(PEDIDOS.flatMap((t) => [t, sinTildes(t), t.toUpperCase(), sinTildes(t).toUpperCase()]).filter((t) => !pudoPedirBaja(t))).toEqual([]);
+  });
+  it('de los mensajes corrientes conserva de más solo estos 6 (de 80)', () => {
+    expect(COMUNES).toHaveLength(80);
+    expect(COMUNES.filter(pudoPedirBaja)).toEqual([
+      'no me llegó el mensaje de confirmación', 'no quiero hablar con un robot, páseme con alguien', 'nadie me llamó',
+      'no sé si mandaron la dirección', 'no recibí el comprobante', 'está en la planta baja',
+    ]);
+  });
+  it('no enciende nada: un entrante de texto que ya llega marcado sigue decidiéndose con la expresión de los flujos', () => {
+    expect(esPedido({ direccion: 'entrante', tipo: 'text', texto: 'no quiero hablar con un robot' }, [], AHORA)).toBe(false);
+  });
+  it('responde rápido con un texto largo repetido', () => {
+    for (const x of ['no a ', 'no ', 'mensaje ', 'numero x ', 'n o ', 'dej a ']) {
+      const desde = performance.now();
+      pudoPedirBaja(x.repeat(5_000).slice(0, 4_096));
+      expect(performance.now() - desde, x).toBeLessThan(500);
+    }
+  });
+});
+
 describe('esPedido', () => {
-  it('entrante: decide el texto; un tipo sin texto conserva, salvo la señal protegida', () => {
+  it('entrante: decide el texto; un tipo sin texto conserva, salvo con `riesgo`', () => {
     const e = (tipo: string, texto: string, riesgo?: true) => esPedido({ direccion: 'entrante', tipo, texto, ...(riesgo ? { riesgo } : {}) }, [], AHORA);
     expect(e('text', 'no me escriban más')).toBe(true);
     expect(e('text', 'texto inventado sin pedido')).toBe(false);
@@ -47,9 +73,16 @@ describe('esPedido', () => {
     const hola = m('entrante', 'text', 'quiero hablar con alguien');
     expect(pase([hola])).toBe(false);
     expect(pase([m('saliente', 'text', 'otro mensaje del mismo turno'), hola])).toBe(false);
-    expect(pase([m('entrante', 'image', '(imagen) el cliente envió una foto')])).toBe(false);
+    expect(pase([m('entrante', 'interactive', 'El cliente seleccionó la opción del menú: Hablar con recepción (id: recepcion)')])).toBe(false);
     expect(pase([m('entrante', 'audio', '(audio)', VENTANA_DEL_TURNO_MS + 1), hola])).toBe(false);
-    // Se conserva:
+    // Se conserva: contenido que no se reporta, de cualquier tipo, aunque haya además un texto.
+    for (const tipo of ['audio', 'image', 'document', 'video', 'sticker', 'location', 'order', 'otro', undefined]) {
+      expect(pase([hola, { ...m('entrante', 'text', '(un rótulo)', 60_000), tipo }]), String(tipo)).toBe(true);
+    }
+    expect(pase([hola, m('entrante', 'text', ' ')])).toBe(true);
+    // Un pedido con otras palabras, en el turno o en cualquiera de los mensajes leídos.
+    expect(pase([hola, m('entrante', 'text', 'eliminen mi número de su lista', 60_000)])).toBe(true);
+    expect(pase([hola, m('entrante', 'text', 'ya no quiero publicidad', 5 * 3_600_000)])).toBe(true);
     expect(pase([])).toBe(true);
     expect(pase([m('entrante', 'text', 'hola', VENTANA_DEL_TURNO_MS + 1)])).toBe(true);
     expect(pase([hola, m('entrante', 'audio', '(audio)', 60_000)])).toBe(true);

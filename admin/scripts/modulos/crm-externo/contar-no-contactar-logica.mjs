@@ -8,7 +8,7 @@
  * Una marca puesta a mano desde la consola no deja rastro. Por eso ni `derivacion_probada` la descarta del todo.
  */
 import { idDeEvento } from '../../../functions/src/modulos/crm-externo/contrato.ts';
-import { CAMPO_SIN_PEDIDO, confirmaBaja, pideBaja } from '../../../functions/src/modulos/crm-externo/pedidoDeBaja.ts';
+import { CAMPO_SIN_PEDIDO, confirmaBaja, pudoPedirBaja, seReporta } from '../../../functions/src/modulos/crm-externo/pedidoDeBaja.ts';
 import { comprobarProyecto } from './alta-crm-externo-logica.mjs';
 
 export const TOPE_DE_MENSAJES = 500;
@@ -18,8 +18,8 @@ export const USO = '  node scripts/modulos/crm-externo/contar-no-contactar.mjs -
 export const CASOS = {
   ya_separada: ['ya no sale', 'consta que el cliente no lo pidió'],
   baja_registrada: ['se conserva', 'tiene una baja de campaña'],
-  pedido_escrito: ['se conserva', 'el cliente lo escribió, o recibió la confirmación de su baja'],
-  nota_de_voz: ['se conserva', 'mandó alguna nota de voz: no se puede saber qué dijo'],
+  pedido_escrito: ['se conserva', 'el cliente pudo escribirlo, o recibió la confirmación de su baja'],
+  sin_contenido: ['se conserva', 'mandó algo cuyo contenido no se reporta (voz, foto, archivo…)'],
   sin_saber: ['se conserva', 'faltan mensajes o hay un dato que no permite decidir'],
   sin_rastro: ['se conserva', 'no hay pedido ni derivación: pudo marcarse a mano'],
   derivacion_probable: ['se podría quitar', 'ningún pedido y un pase a una persona, sin el evento que lo prueba'],
@@ -48,8 +48,8 @@ export function clasificar({ tenant, telefono, conv, conBaja, mensajes, eventos 
   if (conBaja) return 'baja_registrada';
   const entrantes = mensajes.filter((m) => m.direccion === 'entrante');
   const salientes = mensajes.filter((m) => m.direccion === 'saliente');
-  if (entrantes.some((m) => pideBaja(m.texto)) || salientes.some((m) => confirmaBaja(m.texto))) return 'pedido_escrito';
-  if (entrantes.some((m) => m.tipo === 'audio')) return 'nota_de_voz';
+  if (entrantes.some((m) => pudoPedirBaja(m.texto)) || salientes.some((m) => confirmaBaja(m.texto))) return 'pedido_escrito';
+  if (entrantes.some((m) => !seReporta(m))) return 'sin_contenido';
   const conEvento = (m) => typeof m.idMeta === 'string' && m.idMeta !== ''
     && eventos.has(idDeEvento(tenant, 'consent.updated', telefono, `nc:${m.idMeta}`));
   if (entrantes.length === 0 || mensajes.length >= TOPE_DE_MENSAJES || conv.riesgoEn || entrantes.some(conEvento)) return 'sin_saber';

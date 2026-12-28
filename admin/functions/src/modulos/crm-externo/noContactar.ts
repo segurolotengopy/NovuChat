@@ -8,7 +8,9 @@
 import { FieldValue, Timestamp, type DocumentReference, type Transaction } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { tieneModulo, type FichaConCapacidades } from '../../registro.js';
-import { CAMPO_SIN_PEDIDO, MENSAJES_DEL_TURNO, cambioDeMarca, esPedido, type MensajeVisto } from './pedidoDeBaja.js';
+import {
+  CAMPO_SIN_PEDIDO, MENSAJES_DEL_TURNO, cambioDeMarca, esPedido, pidioNoContactar, pudoPedirBaja, type MensajeVisto,
+} from './pedidoDeBaja.js';
 
 export interface TurnoConMarca {
   tenantId: string;
@@ -41,9 +43,14 @@ export async function separarNoContactar(
       logger.warn('crm-externo: no se pudo saber si fue un pedido; se conserva', { tenantId: t.tenantId, codigo: 'pedido_sin_saber' });
     }
   }
+  // Con la marca ya puesta, un texto que pudo ser un pedido la quita, aunque el flujo no lo haya reconocido.
+  if (t.evento !== 'no_contactar' && t.direccion === 'entrante' && t.conversacion?.[CAMPO_SIN_PEDIDO] === true
+    && t.conversacion['noContactar'] === true && pudoPedirBaja(t.texto)) pedido = true;
   const cambio = cambioDeMarca(t.conversacion, pedido);
   return {
-    pedido: pedido === true,
+    // Una marca anterior que ya valía (a mano o por un pedido) se sigue avisando con la derivación. Con un entrante, no: ahí
+    // solo se avisa si ese mensaje trae el pedido.
+    pedido: pedido === true || (t.direccion === 'saliente' && t.riesgo !== true && pidioNoContactar(t.conversacion)),
     campos: cambio === null ? {} : { [CAMPO_SIN_PEDIDO]: cambio === 'poner' ? true : FieldValue.delete() },
   };
 }

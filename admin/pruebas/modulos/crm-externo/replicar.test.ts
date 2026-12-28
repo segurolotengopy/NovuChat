@@ -1,13 +1,13 @@
 /** CRM externo: la pasada de réplica contra el emulador, con hoja, CRM y DNS de mentira. Datos y teléfonos inventados. */
 import { IP_PUBLICA } from './direccion-de-ejemplo.ts';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHash, createHmac } from 'node:crypto';
 
 process.env['FIRESTORE_EMULATOR_HOST'] = `127.0.0.1:${process.env['FIRESTORE_EMULATOR_PORT'] ?? '8231'}`;
 process.env['GCLOUD_PROJECT'] = 'demo-novuchat-pruebas';
 const { initializeApp, getApps } = await import('firebase-admin/app');
 if (getApps().length === 0) initializeApp({ projectId: 'demo-novuchat-pruebas' });
-const { getFirestore, Timestamp } = await import('firebase-admin/firestore');
+const { DocumentReference, getFirestore, Timestamp } = await import('firebase-admin/firestore');
 const capturado: string[] = [];
 let capturando = false;
 for (const nivel of ['debug', 'info', 'log', 'warn', 'error'] as const) {
@@ -342,6 +342,19 @@ describe('una marca que el cliente no pidió', () => {
     await conv(A, 1).update({ noContactar: true });
     await pasada();
     expect(deLaFila(1).map(marca)).toEqual([undefined, true]);
+  });
+  it('apagada a mano y vuelta a encender justo en medio: no se pisa; y un fallo en una no corta la pasada', async () => {
+    await sembrar(A);
+    for (const i of [1, 2]) await conv(A, i).set({ ...PASE, noContactar: false });
+    const original = DocumentReference.prototype.update;
+    const espia = vi.spyOn(DocumentReference.prototype, 'update').mockImplementation(async function (this: any, ...args: any[]) {
+      // Entre la lectura y la escritura, el documento 1 cambia (vuelve a pasar a una persona).
+      if (this.path === conv(A, 1).path) await conv(A, 1).set(PASE);
+      return (original as any).apply(this, args);
+    } as any);
+    try { expect((await pasada())[0]).toMatchObject({ enviadas: 3 }); } finally { espia.mockRestore(); }
+    expect((await conv(A, 1).get()).data()).toEqual(PASE);
+    expect((await conv(A, 2).get()).data()).toEqual({ noContactar: false });
   });
 });
 
