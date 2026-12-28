@@ -61,7 +61,7 @@ const comoLiteralSimple = (t: string): string => t.replace(/[\\']/g, (m) => `\\$
 
 describe('Etapa 2 · los datos del comercio de Walisuma', () => {
   it('el manifiesto declara las claves y el archivo trae exactamente esas (el lector común las valida: sin teléfonos, sin marcadores, sin claves reservadas)', () => {
-    expect(CLAVES).toHaveLength(26); // +1 `coloresDelCatalogo` (control de respaldo) y +1 `vozDeConsola` (consola), 27/12/2026
+    expect(CLAVES).toHaveLength(25);
     expect(Object.keys(DATOS)).toEqual(CLAVES);
   });
   it('«Config base» de los dos flujos lleva cada clave, como texto JSON del dato', () => {

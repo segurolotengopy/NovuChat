@@ -205,173 +205,31 @@ describe('las reglas propias siguen', () => {
   });
 });
 
-describe('el detalle de las líneas: entero si lo dijo el cliente, sin promesas ni dinero', () => {
-  const detalle = (dice: string, propone: string, id = 'bufanda-vicuna'): { d: string; salio: string } => {
-    const w = mundo();
-    const t = w.decir(dice, { primera: respuesta('Con gusto.', { lineas: [{ id, cantidad: 1, detalle: propone }] }) });
-    return { d: String(((w.ficha()['carrito'] as J[])[0] as J)['detalle'] ?? ''), salio: t.salio };
-  };
-  it.each(['negro', 'azul marino', 'camel', 'crudo', 'terracota', 'vicuña claro', 'gris perla', 'gris topo', 'café oscuro', 'marfil', 'grafito', 'cobre', 'arena', 'chocolate', 'talla M', 'color beige'])('«%s» dicho por el cliente se conserva', (v) => {
-    expect(detalle(`quiero una bufanda de vicuña en ${v}`, v).d).toBe(v);
-  });
-  it('todos los colores del catálogo del comercio se conservan', () => {
-    const cat = readFileSync(join(DATOS, 'catalogo.json'), 'utf8');
-    const colores = [...new Set([...cat.matchAll(/Colores del catálogo 2026:([^.]*)\./g)].flatMap((m) => m[1]!.split(/,| y /)).map((x) => x.trim()).filter(Boolean))];
-    expect(colores.length).toBeGreaterThan(20);
-    for (const v of colores) expect(detalle(`quiero una bufanda en ${v}`, v).d, v).toBe(v);
-  });
-  it.each<[string, string, string]>([
-    ['quiero una bufanda negra', 'negra, con envío gratis', 'negra'],
-    ['quiero una bufanda', '10 % de descuento', ''],
-    ['quiero una bufanda', 'obsequio incluido', ''],
-    ['quiero una bufanda', 'rojo', ''],
-    ['quiero una bufanda negra', 'negra, entrega mañana', 'negra'],
-  ])('NEGADO: «%s» con «%s» queda «%s»', (dice, propone, queda) => {
-    const t = detalle(dice, propone);
-    expect(t.d).toBe(queda);
-    expect(t.salio).not.toMatch(/gratis|descuento|obsequio|mañana/i);
-  });
-  it('el color que la línea ya tenía no se pierde en el turno siguiente, tampoco sin respuesta aprobada', () => {
-    const w = mundo();
-    const l = [{ id: 'bufanda-vicuna', cantidad: 1, detalle: 'camel' }];
-    w.decir('quiero una bufanda camel', { primera: respuesta('Con gusto.', { lineas: l }) });
-    w.decir('mi nombre es Ana Pérez', rechazo('Lleva un obsequio.', { lineas: l }));
-    expect(((w.ficha()['carrito'] as J[])[0] as J)['detalle']).toBe('camel');
-  });
-});
-
-describe('el método del detalle (27/12/2026)', () => {
+describe('el detalle de las líneas: la revisión no lo mira y queda como lo propone el modelo', () => {
   const RECOJO = { modo: 'Recojo en tienda', ciudad: 'La Paz', nombre: 'Ana Pérez', telefono: '71234567' };
   const DATOS_DE_RECOJO = 'recojo en La Paz, Ana Pérez 71234567';
-  const de = (w: ReturnType<typeof mundo>, k: string): string => String((((w.ficha()[k] as J[] | undefined) ?? [])[0] as J | undefined)?.['detalle'] ?? '');
   const linea = (detalle: string, cantidad: number): J[] => [{ id: 'bufanda-vicuna', cantidad, detalle }];
-  /** El mismo turno trae el pedido y la entrega: se mira lo que viaja con el QR. */
-  const enUnTurno = (dice: string, propone: string, cantidad = 2): string => {
-    const w = mundo();
-    w.decir(`${dice}, ${DATOS_DE_RECOJO}`, { primera: respuesta('Con gusto.', { lineas: linea(propone, cantidad), entrega: RECOJO }) });
-    expect(de(w, 'carrito')).toBe(de(w, 'qrCarrito'));
-    return de(w, 'qrCarrito');
-  };
-  const TRES = '3 bufandas, 2 en camel y 1 en gris';
-  const FORMAS = ['2 en camel y 1 en gris', '2 camel y 1 gris', '2 camel, 1 gris', 'camel (2), gris (1)', '2x camel, 1x gris', 'camel x2, gris x1', 'dos en camel y una en gris', 'dos camel y uno gris', '2 de color camel y 1 de color gris', 'camel: 2, gris: 1', '2 camel + 1 gris', 'dos en camel, una gris', '2 en tono camel y 1 en tono gris'];
-  it.each(FORMAS)('tres bufandas, «%s»: entero, en el mismo turno y con la entrega en el siguiente', (forma) => {
-    expect(enUnTurno(TRES, forma, 3)).toBe(forma);
-    const w = mundo();
-    w.decir(TRES, { primera: respuesta('Con gusto.', { lineas: linea(forma, 3) }) });
-    w.decir(DATOS_DE_RECOJO, { primera: respuesta('Con gusto.', { lineas: linea(forma, 3), entrega: RECOJO }) });
-    expect(de(w, 'qrCarrito')).toBe(forma);
-  });
-  it.each(FORMAS)('con una promesa agregada, «%s»: se rearma con la cantidad de cada color', (forma) => {
-    expect(enUnTurno(TRES, `${forma}, envío gratis`, 3)).toBe('2 camel, 1 gris');
-  });
-  it.each<[string, string, number?]>([
-    ['5 bufandas, 2 camel y el resto gris', '2 camel y el resto gris', 5],
-    ['2, mejor camel en vez de gris', 'camel'],
-    ['2 en café con forro negro', 'café con forro negro'],
-    ['2 en azul eléctrico', 'azul eléctrico'],
-    ['2 de 180 x 60 cm', '180 x 60 cm'],
-    ['2 en camel, no gris', 'camel, no gris'],
-    ['2 en camel sin flecos', 'camel sin flecos'],
-    ['2 en caramelo', 'caramelo'],
-    ['2 en color natural', 'color natural'],
-    ['2 en camel para regalo', 'para regalo, camel'],
-    ['2 en camel, grandes', 'grande, camel'],
-    ['2 en camel, de mujer', 'de mujer, camel'],
-    ['nada de rojo, quiero 2', 'nada de rojo'],
-  ])('«%s» con «%s»: entero', (dice, propone, n) => {
-    expect(enUnTurno(dice, propone, n)).toBe(propone);
-  });
-  it('con «gris» en el carrito y «mejor camel en vez de gris» queda «camel»', () => {
-    const w = mundo();
-    w.decir('2 bufandas en gris', { primera: respuesta('Con gusto.', { lineas: linea('gris', 2) }) });
-    w.decir(`mejor camel en vez de gris, ${DATOS_DE_RECOJO}`, { primera: respuesta('Con gusto.', { lineas: linea('camel', 2), entrega: RECOJO }) });
-    expect(de(w, 'qrCarrito')).toBe('camel');
-  });
-  it.each<[string, string, string, number?]>([
-    // Color o palabra no dichos.
-    ['quiero 2 en gris', 'camel', ''],
-    ['quiero 2', 'tono rojo', ''],
-    ['cuénteme sobre las bufandas, quiero 2', 'cobre', ''],
-    ['2 bufandas, 2 camel', '1 camel, 1 rojo', 'camel'],
-    ['quiero 2 camel', 'camel y rojo', 'camel'],
-    ['quiero 2 en camel', 'camel con forro negro', 'camel'],
-    ['3 bufandas, camel y gris', '2 camel y 2 gris', 'camel, gris', 3],
-    // Promesas antes, después y en medio, aunque el cliente haya usado la palabra.
-    ['quiero 2 negras', 'con envío gratis, negra', 'negra'],
-    ['quiero 2 negras', 'negra, con envío gratis', 'negra'],
-    ['quiero 2 en camel y gris', 'camel, envío gratis, gris', 'camel, gris'],
-    ['¿el envío es gratis? quiero 2 en camel', 'camel, envío gratis', 'camel'],
-    ['¿tienen descuento? quiero 2 en camel', 'camel, 10 % de descuento', 'camel'],
-    ['¿son Bs 50? quiero 2 en camel', 'camel Bs 50', 'camel'],
-    ['¿llega en 2 días? quiero 2 en camel', 'camel, llega en 2 días', 'camel'],
-    ['quiero 2 en camel', 'camel, mañana', 'camel'],
-    ['quiero 2 en camel', 'camel 🎁', 'camel'],
-    // «Regalo»: solo «para regalo» dicho por el cliente.
-    ['quiero 2 en camel', 'con regalo, camel', 'camel'],
-    ['quiero 2 en camel con regalo', 'camel de regalo', 'camel'],
-    ['quiero 2 en camel', 'camel más un regalo', 'camel'],
-    ['quiero 2 en camel', 'para regalo, camel', 'camel'],
-    // Negación o sustitución que agrega el modelo, o junto a algo que se filtra.
-    ['quiero 2 en camel', 'camel sin gris', ''],
-    ['quiero 2 en gris', 'camel en vez de gris', ''],
-    ['quiero 2 en camel y gris', 'en lugar de gris, camel', ''],
-    ['quiero 2 en camel y gris', 'cambiar gris por camel', ''],
-    ['quiero 2 en camel', 'no gris, camel', ''],
-    ['2 en camel, no gris', 'camel, no gris, envío gratis', ''],
-  ])('NEGADO: «%s» con «%s» queda «%s»', (dice, propone, queda, n) => {
-    expect(enUnTurno(dice, propone, n)).toBe(queda);
-  });
-  it.each<[string, string, number?]>([
-    // Lo que el cliente dijo y el modelo abrevia sigue siendo válido.
-    ['2 bufandas, una camel y otra gris', '1 camel, 1 gris'],
-    ['2 bufandas, una camel y otra gris', 'una camel y otra gris'],
-    ['quiero 2 en café oscuro talla M', 'talla M, tono café oscuro'],
-    ['quiero dos en camell', 'camel'],
-    ['quiero 2 en grsi', 'gris'],
-    ['quiero 2 negor', 'negro'],
-    ['no quiero gris, camel, 2', 'camel'],
-  ])('«%s» con «%s»: entero', (dice, propone, n) => {
-    expect(enUnTurno(dice, propone, n)).toBe(propone);
-  });
-  // Una promesa con «sin» no borra el color; y las promesas salen fuera aunque el cliente use la palabra.
-  const PROMESAS = ['con yapa', 'con ñapa', 'sin cargo', 'sin costo', 'sin recargo', '2x1', '3x2', 'con cupón', 'con cupones', 'con bono', 'con bonos', 'diez por ciento', 'a ¥', '٪', '‰', 'con ya\u200Bpa'];
-  it.each<[string, string, string]>([
-    ['2 en camel', 'camel, envío sin costo', 'camel'],
-    ['2 en camel', 'camel sin costo adicional', 'camel'],
-    ['2 en camel', 'camel sin cargo', 'camel'],
-    ['2 en camel', 'envío sin recargo alguno, camel', 'camel'],
-    ['2 en gris sin etiqueta de precio', 'gris sin etiqueta de precio', 'gris'],
-    ['¿2x1? quiero 2 en camel', '2x1, camel', 'camel'],
-    ['quiero 2 en camel de 2x1,5 m', 'camel de 2x1,5 m', 'camel de 2x1,5 m'],
-    ...PROMESAS.map((x): [string, string, string] => [`¿${x}? quiero 2 en camel`, `camel ${x}`, 'camel']),
-  ])('«%s» con «%s» queda «%s»', (dice, propone, queda) => {
-    expect(enUnTurno(dice, propone)).toBe(queda);
-  });
+  const de = (w: ReturnType<typeof mundo>, k: string): string => String((((w.ficha()[k] as J[] | undefined) ?? [])[0] as J | undefined)?.['detalle'] ?? '');
   it.each<[string, string, string, number]>([
-    // Sin respaldo del cliente: fuera todas las cantidades de la línea.
-    ['3 bufandas en camel y gris', '2 camel, 1 gris', 'camel, gris', 3],
-    ['3 bufandas en camel y gris', '3 camel, gris', 'camel, gris', 3],
-    ['5 bufandas, 2 camel y el resto gris', '4 camel, 1 gris', 'camel, gris', 5],
-    ['talla 2, quiero 3 en camel y gris', '2 camel, 1 gris', 'camel, gris', 3],
-    ['quiero 3 en camel y gris, y 2 billeteras', '2 camel, 1 gris', 'camel, gris', 3],
-    ['3 bufandas en camel y gris', 'camel 2, gris 1', 'camel, gris', 3],
-    ['3 bufandas en camel y gris', 'una camel y otra gris', 'camel, gris', 3],
-    // Con respaldo: junto al color, por resta o por reparto exacto.
-    ['5 bufandas, 2 camel y el resto gris', '2 camel, 3 gris', '2 camel, 3 gris', 5],
-    ['3 bufandas, una gris y las demás camel', '2 camel, 1 gris', '2 camel, 1 gris', 3],
-    ['2 bufandas camel y 1 bufanda gris', '2 camel, 1 gris', '2 camel, 1 gris', 3],
-    ['4 bufandas, mitad camel y mitad gris', '2 camel, 2 gris', '2 camel, 2 gris', 4],
-    ['camel y gris, una de cada', '1 camel, 1 gris', '1 camel, 1 gris', 2],
-    ['4 bufandas camel y gris, dos de cada color', '2 camel, 2 gris', '2 camel, 2 gris', 4],
-    ['camel y gris, uno de cada color', '1 camel, 1 gris', '1 camel, 1 gris', 2],
-    ['3 bufandas, 2 en camel y 1 en gris', '2 unidades camel, 1 unidad gris', '2 unidades camel, 1 unidad gris', 3],
-    ['3 bufandas, 2 en camel y 1 en gris', '2 unidades camel, 1 unidad gris, envío gratis', '2 camel, 1 gris', 3],
-  ])('cantidades: «%s» con «%s» queda «%s»', (dice, propone, queda, n) => {
-    expect(enUnTurno(dice, propone, n)).toBe(queda);
+    ['2 en camel y 1 en gris', '2 camel, 1 gris', '2 camel, 1 gris', 3],
+    ['camel y gris', '2 camel, 1 gris', '2 camel, 1 gris', 3],
+    ['quiero 2 en camel', 'camel, envío sin costo', 'camel, envío sin costo', 2],
+    ['quiero 2', 'tono rojo', 'tono rojo', 2],
+    ['quiero 2 en camel', '  camel   para\u200B regalo ', 'camel para regalo', 2],
+  ])('con texto aprobado, «%s» con «%s» guarda «%s», en el carrito y en lo que viaja con el QR', (dice, propone, queda, n) => {
+    const w = mundo();
+    const t = w.decir(`${dice}, ${DATOS_DE_RECOJO}`, { primera: respuesta('Con gusto.', { lineas: linea(propone, n), entrega: RECOJO }) });
+    expect(t.pasos).toEqual(['primera', 'revision']);
+    expect(de(w, 'carrito')).toBe(queda);
+    expect(de(w, 'qrCarrito')).toBe(queda);
   });
-  // Único par de las listas a una sola letra de distancia.
-  it.each([['dorado', 'morado'], ['morado', 'dorado']])('el error de tipeo no confunde dos colores válidos: dijo «%s», no «%s»', (dicho, otro) => {
-    expect(enUnTurno(`quiero 2 en ${dicho}`, otro)).toBe('');
+  it('«2 camel, 1 gris» y después «agregue otra gris»: queda «2 camel, 2 gris»', () => {
+    const w = mundo();
+    w.decir('3 bufandas, 2 camel y 1 gris', { primera: respuesta('Con gusto.', { lineas: linea('2 camel, 1 gris', 3) }) });
+    expect(de(w, 'carrito')).toBe('2 camel, 1 gris');
+    w.decir(`agregue otra gris, ${DATOS_DE_RECOJO}`, { primera: respuesta('Con gusto.', { lineas: linea('2 camel, 2 gris', 4), entrega: RECOJO }) });
+    expect(de(w, 'carrito')).toBe('2 camel, 2 gris');
+    expect(de(w, 'qrCarrito')).toBe('2 camel, 2 gris');
   });
 });
 

@@ -36,9 +36,9 @@ export function conGemini(conClaude: Flujo): Flujo {
   // El control de respaldo (27/12/2026) se quita primero, con la pieza común (lo prueba `control-de-respaldo.test.ts`).
   const f = (conClaude.nodes.some((n) => NODOS_DEL_CONTROL.includes(n.name)) ? sinControlDeRespaldo(conClaude as never) : JSON.parse(JSON.stringify(conClaude))) as Flujo;
   sinFicha(f);
-  // Con el control van sus dos datos de «Config base»: el interruptor y los colores del catálogo.
+  // Con el control va su dato de «Config base»: el interruptor.
   const asignaciones = (f.nodes.find((n) => n.name === 'Config base')!.parameters as J)['assignments'] as J;
-  asignaciones['assignments'] = (asignaciones['assignments'] as J[]).filter((x) => !['controlDeRespaldo', 'coloresDelCatalogo'].includes(String(x['name'])));
+  asignaciones['assignments'] = (asignaciones['assignments'] as J[]).filter((x) => x['name'] !== 'controlDeRespaldo');
   if (!f.nodes.some((n) => n.name === HTTP)) return f;
   const http = JSON.parse(JSON.stringify(PLANTILLA.nodes.find((n) => n.name === LLAMADA))) as J;
   http['credentials'] = { googlePalmApi: { id: '', name: 'REEMPLAZAR_CREDENCIAL_GEMINI' } };

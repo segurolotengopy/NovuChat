@@ -17,13 +17,13 @@ const sha = (t: string): string => createHash('sha256').update(t).digest('hex');
 const esc = (t: string): string => JSON.stringify(t).slice(1, -1); // el texto como va dentro de una cadena del JSON
 const NUEVA = leer('Flujos/src/core/texto/negativa-sin-respaldo.js').trimEnd();
 const VIEJA = leer('admin/pruebas/fixtures/negativa-sin-respaldo.main-2026-12-10.js').trimEnd();
-// 27/12/2026: el control de respaldo se compara aparte (`control-de-respaldo.test.ts`). Sin sus nodos, sus dos datos y sus dos piezas de venta, los bytes son los de antes de encenderlo: las huellas no se tocan.
-const PIEZAS_DEL_CONTROL = ['detalle-del-modelo', 'respaldo-en-el-turno'].map((n) => leer(`Flujos/src/modulos/venta-digital/${n}.js`).trimEnd());
+// 27/12/2026: el control de respaldo se compara aparte (`control-de-respaldo.test.ts`). Sin sus nodos, su dato y su pieza de venta, los bytes son los de antes de encenderlo: las huellas no se tocan.
+const PIEZA_DEL_CONTROL = leer('Flujos/src/modulos/venta-digital/respaldo-en-el-turno.js').trimEnd();
 const sinElControlEncendido = (json: string): string => {
   const f = sinElControl(JSON.parse(json));
   for (const n of f.nodes) {
     const p = n.parameters as J;
-    if (typeof p['jsCode'] === 'string') for (const pieza of PIEZAS_DEL_CONTROL) p['jsCode'] = (p['jsCode'] as string).split(`${pieza}\n\n`).join('');
+    if (typeof p['jsCode'] === 'string') p['jsCode'] = (p['jsCode'] as string).split(`${PIEZA_DEL_CONTROL}\n\n`).join('');
   }
   return JSON.stringify(f, null, 2) + '\n';
 };

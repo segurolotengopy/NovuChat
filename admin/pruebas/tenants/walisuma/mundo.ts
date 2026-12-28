@@ -48,11 +48,11 @@ export const mDocumento = (op: J = {}): J => ({ type: 'document', document: { id
 export const mSticker = (): J => ({ type: 'sticker', sticker: { id: 'st-1' } });
 
 // ------------------------------------------------------------------------------ el mundo
-/** El flujo SIN el control de respaldo (la pieza común quita sus nodos) y sin sus dos datos de «Config base»: para comparar lo demás con `main`. */
+/** El flujo SIN el control de respaldo (la pieza común quita sus nodos) y sin su dato de «Config base»: para comparar lo demás con `main`. */
 export const sinElControl = (f: Flujo): Flujo => {
   const c = sinControlDeRespaldo(f as never) as unknown as Flujo;
   const a = (c.nodes.find((n) => n.name === 'Config base')!.parameters as J)['assignments'] as J;
-  a['assignments'] = (a['assignments'] as J[]).filter((x) => !['controlDeRespaldo', 'coloresDelCatalogo'].includes(String(x['name'])));
+  a['assignments'] = (a['assignments'] as J[]).filter((x) => x['name'] !== 'controlDeRespaldo');
   return c;
 };
 

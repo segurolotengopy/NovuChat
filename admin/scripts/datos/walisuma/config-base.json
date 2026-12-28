@@ -459,7 +459,6 @@
   "piezasDestacadas": ["cartera-diora", "cartera-lou", "cartera-carolina"],
   "envioExterior": { "destinos": ["estados unidos", "eeuu", "ee uu", "usa", "u s a"] },
   "fichaDelAnuncio": true,
-  "coloresDelCatalogo": ["arena", "camel", "chocolate", "cobre", "crudo", "grafito", "marfil", "marino", "perla", "piedra", "terracota", "tierra", "tonos", "topo", "vicuña"],
   "vozDeConsola": {
     "emojis": {
       "base": "Usas a lo más 1 emoji sobrio por mensaje, o ninguno.",
