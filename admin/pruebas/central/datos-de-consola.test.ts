@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CAMPOS_DE_CONSOLA, CAMPOS_DE_TEXTO, TOPE_TEXTO_HORARIO, datosDeConsolaParaElFlujo, huellaDeTexto,
 } from '../../functions/src/central/asistente/datosDeConsola.ts';
+import { IDS_RESPUESTAS } from '../../functions/src/central/campos-del-asistente.ts';
 
 const DE_PRUEBA = '59170000001';
 const CLIENTE = '59170000002';
@@ -15,7 +16,7 @@ const HORARIOS = {
 const NEGOCIO = {
   horarios: HORARIOS, tratamiento: 'usted', estiloEmojis: 'ninguno',
   mensajeCierre: '  Gracias por escribirnos.  ', mensajeErrorTemporal: 'Tuvimos un inconveniente.',
-  mensajeSaludo: 'Hola, soy el asistente de la tienda.',
+  mensajeSaludo: 'Hola, soy el asistente de la tienda.', mensajes: { imagen: '  Cuénteme por escrito.  ', otra: 'No viaja.' },
 };
 const ficha = (campos: unknown = [...CAMPOS_DE_CONSOLA], extra: Record<string, unknown> = {}) =>
   ({ datosAsistente: { consola: { campos, ...extra }, telefonosDePrueba: [DE_PRUEBA] } });
@@ -23,7 +24,8 @@ const ficha = (campos: unknown = [...CAMPOS_DE_CONSOLA], extra: Record<string, u
 const aprobada = (f: Record<string, unknown>, negocio: Record<string, unknown>): Record<string, unknown> => {
   const cfg = f['datosAsistente'] as { consola?: Record<string, unknown> } | null | undefined;
   if (!cfg?.consola) return f;
-  const aprobados = Object.fromEntries(CAMPOS_DE_TEXTO.filter((c) => typeof negocio[c] === 'string').map((c) => [c, huellaDeTexto(negocio[c] as string)]));
+  const aprobados = Object.fromEntries(CAMPOS_DE_TEXTO.filter((c) => typeof negocio[c] === 'string').map((c) => [c, huellaDeTexto(negocio[c] as string)])
+    .concat(Object.entries((negocio['mensajes'] ?? {}) as Record<string, string>).map(([id, x]) => [id, huellaDeTexto(x)])));
   return { datosAsistente: { ...cfg, consola: { aprobados, ...cfg.consola } } };
 };
 const datos = (negocio: Record<string, unknown>, f: Record<string, unknown> = ficha(), telefono: string | null = CLIENTE) =>
@@ -52,6 +54,7 @@ describe('encendido', () => {
       tratamiento: 'usted', emojis: 'ninguno',
       mensajeCierre: 'Gracias por escribirnos.', mensajeErrorTemporal: 'Tuvimos un inconveniente.',
       mensajeSaludo: 'Hola, soy el asistente de la tienda.',
+      mensajes: { imagen: 'Cuénteme por escrito.' },
     };
     const clave = (c: string) => (c === 'estiloEmojis' ? 'emojis' : c) as keyof typeof esperado;
     for (const campo of CAMPOS_DE_CONSOLA) {
@@ -141,5 +144,30 @@ describe('soloPrueba', () => {
   it('el teléfono de prueba los recibe; con `false`, cualquiera', () => {
     expect(datos(NEGOCIO, ficha(['tratamiento'], { soloPrueba: true }), DE_PRUEBA)).toEqual({ datosDeConsola: { tratamiento: 'usted' } });
     expect(datos(NEGOCIO, ficha(['tratamiento'], { soloPrueba: false }))).toEqual({ datosDeConsola: { tratamiento: 'usted' } });
+  });
+});
+
+describe('respuestas fijas (`mensajes`)', () => {
+  const RESPUESTAS = Object.fromEntries(IDS_RESPUESTAS.map((id) => [id, `Texto de prueba de ${id}.`]));
+  const con = (mensajes: unknown, aprobados: Record<string, unknown>, campos: unknown = ['mensajes']) =>
+    datosDeConsolaParaElFlujo({ datosAsistente: { consola: { campos, aprobados } } }, { mensajes }, null);
+  const huellas = Object.fromEntries(Object.entries(RESPUESTAS).map(([k, v]) => [k, huellaDeTexto(v)]));
+
+  it('viajan las aprobadas, cada una por su cuenta', () => {
+    expect(con(RESPUESTAS, huellas)).toEqual({ datosDeConsola: { mensajes: RESPUESTAS } });
+    expect(con({ ...RESPUESTAS, imagen: 'Editado sin aprobar.' }, { imagen: huellas['imagen'], documento: huellas['documento'] }))
+      .toEqual({ datosDeConsola: { mensajes: { documento: RESPUESTAS['documento'] } } });
+  });
+  it('NEGADO: más de 300 caracteres no viaja, aunque esté aprobado', () => {
+    const de = (n: number) => con({ imagen: 'a'.repeat(n) }, { imagen: huellaDeTexto('a'.repeat(n)) });
+    expect(de(301)).toEqual({});
+    expect(de(300).datosDeConsola?.mensajes?.imagen).toHaveLength(300);
+  });
+  it('NEGADO: apagado, sin aprobar, fuera de la lista, con otra forma o con una expresión', () => {
+    expect(con(RESPUESTAS, huellas, ['mensajeCierre'])).toEqual({});
+    expect(con(RESPUESTAS, {})).toEqual({});
+    expect(con({ otra: 'Hola.' }, { otra: huellaDeTexto('Hola.') })).toEqual({});
+    for (const malo of [null, 'texto', [], { imagen: 1 }, { imagen: '' }]) expect(con(malo, huellas)).toEqual({});
+    expect(con({ imagen: '={{ $env.X }}' }, { imagen: huellaDeTexto('={{ $env.X }}') })).toEqual({});
   });
 });

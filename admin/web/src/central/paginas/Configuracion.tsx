@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { funciones } from '../../core/lib/firebase';
@@ -7,9 +7,10 @@ import { auth, db } from '../../core/lib/firebase';
 import { useFlujos } from '../lib/flujos';
 import { useConsolaOculta } from '../componentes/ConsolaOculta';
 import { esVisible } from '../../../../functions/src/central/consola-oculta';
-import { datosDeNegocio, payloadNegocio, clavesAOmitir, errorDatosObligatorios, errorQuienAtiende, TOPE_QUIEN_ATIENDE } from '../lib/payloadNegocio';
+import { claveDeRespuesta, datosDeNegocio, payloadNegocio, clavesAOmitir, errorDatosObligatorios, errorQuienAtiende, TOPE_QUIEN_ATIENDE } from '../lib/payloadNegocio';
 import { useCamposDelAsistente } from '../lib/camposDelAsistente';
-import type { IdCampo } from '../../../../functions/src/central/campos-del-asistente';
+import { IDS_RESPUESTAS } from '../../../../functions/src/central/campos-del-asistente';
+import type { IdCampo, IdRespuesta } from '../../../../functions/src/central/campos-del-asistente';
 import { TextoSeguro } from '../componentes/TextoSeguro';
 import { PALETAS, PALETA_POR_DEFECTO, type PaletaId } from '../lib/paletas';
 import { ErrorDeImagen, mensajeDeErrorDeLogo } from '../lib/errorLogo';
@@ -73,11 +74,20 @@ const ROTULOS_OCULTABLES: Partial<Record<IdCampo, string>> = {
   nombreQuienAtiende: 'Nombre de quien atiende', tratamiento: 'Cómo trata al cliente',
   estiloEmojis: 'Emojis', instruccionesExtra: 'Indicaciones para el asistente',
   mensajeSaludo: 'Al saludar', mensajeCierre: 'Al cerrar la conversación', mensajeErrorTemporal: 'Si algo falla temporalmente',
-  mensajeReservaNoConfirmada: 'Si no se pudo confirmar una reserva',
+  mensajes: 'Otras respuestas fijas', mensajeReservaNoConfirmada: 'Si no se pudo confirmar una reserva',
   mensajeComercioSuspendido: 'Si el servicio está suspendido', catalogoWeb: 'Catálogo web',
 };
 
+/** Los rótulos de las respuestas fijas (`config/negocio.mensajes`), en el orden en que se muestran. */
+const RESPUESTAS: Record<IdRespuesta, string> = {
+  hablarConPersona: 'Si pide hablar con una persona', audioNoEntendido: 'Si no se entiende una nota de voz',
+  audioLargo: 'Si una nota de voz es muy larga', archivoNoAbierto: 'Si un archivo no se abre',
+  archivoPesado: 'Si un archivo es muy pesado', imagen: 'Si llega una imagen que no reconoce',
+  documento: 'Si llega un documento que no puede leer', noReconocido: 'Si llega otro tipo de mensaje',
+};
+
 const TOPES: Record<string, number> = {
+  ...Object.fromEntries(Object.keys(RESPUESTAS).map((id) => [claveDeRespuesta(id), 300])),
   nombreNegocio: 80, descripcion: 400, direccion: 200, direccionMaps: 200, numeroRecepcion: 15,
   calendarioId: 120, politicaCancelacion: 600, instruccionesExtra: 1500,
   mensajeSaludo: 300, mensajeCierre: 300, mensajeErrorTemporal: 300,
@@ -804,10 +814,15 @@ export function Configuracion() {
           })()}
         </div>}
 
-        {(ve('mensajeSaludo') || ve('mensajeCierre') || ve('mensajeErrorTemporal') || ve('mensajeReservaNoConfirmada') || ve('mensajeComercioSuspendido')) && <h3>Mensajes fijos</h3>}
+        {(ve('mensajeSaludo') || ve('mensajeCierre') || ve('mensajeErrorTemporal') || ve('mensajes') || ve('mensajeReservaNoConfirmada') || ve('mensajeComercioSuspendido')) && <h3>Mensajes fijos</h3>}
         {ve('mensajeSaludo') && campo('mensajeSaludo', 'Al saludar', esperaAprobacion, true)}
         {ve('mensajeCierre') && campo('mensajeCierre', 'Al cerrar la conversación', esperaAprobacion, true)}
         {ve('mensajeErrorTemporal') && campo('mensajeErrorTemporal', 'Si algo falla temporalmente', esperaAprobacion, true)}
+        {ve('mensajes') && <>
+          <h4>Otras respuestas fijas</h4>
+          <p className="ayuda">Si deja una vacía, su asistente usa la que ya trae.{esperaAprobacion && <> {esperaAprobacion}</>}</p>
+          {IDS_RESPUESTAS.map((id) => <Fragment key={id}>{campo(claveDeRespuesta(id), RESPUESTAS[id], undefined, true)}</Fragment>)}
+        </>}
         {ve('mensajeReservaNoConfirmada') && campo('mensajeReservaNoConfirmada', 'Si no se pudo confirmar una reserva', undefined, true)}
         {ve('mensajeComercioSuspendido') && campo('mensajeComercioSuspendido', 'Si el servicio está suspendido',
           <>Solo se puede escribir mientras el servicio está activo. Conviene

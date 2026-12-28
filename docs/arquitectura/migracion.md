@@ -26,12 +26,12 @@ estado `mudado`. Una mudanza **nunca publica**: mueve la carpeta con `git mv` y 
 | qtaco-redireccion.qtaco-ruta-nueva.json | clientes/qtaco-redireccion | sin publicar | construir.mjs | M4 (excepción declarada) | Rearquitectura | mudado | f3765615-bf165adb-f4a40bf9-dd4a6f3b-e95d6594-45ddfb9d-7aad41ae-9699709a |
 | agenda-minima.v0.json | clientes/agenda-minima | vivo | construir.mjs | ninguno (M4 por variantes declaradas de esqueleto, B4) | Rearquitectura | mudado | 8bdfad1a-07f40e56-6bb56e0c-fb8a6b75-e0e12402-722075d9-912bbb95-b4c1d08e |
 | captacion-minima.novuchat.json | experimental/captacion-minima | congelado | construir.mjs | M1 M4 M5 M6 | por asignar (Principal) | pendiente | 943146c5-3f26ee81-c42da43d-36a7b608-481957b7-f738d0ab-f5395aa3-fad98b38 |
-| casa-bermejo.json | clientes/casa-bermejo | sin publicar | construir.mjs | M4 M5 (excepción declarada) | por asignar (Principal) | mudado | f009df42-0162ab3b-78ff89b0-bac98b8c-9de9f2f8-fa753b56-9c8cd828-0a232871 |
+| casa-bermejo.json | clientes/casa-bermejo | sin publicar | construir.mjs | M4 M5 (excepción declarada) | por asignar (Principal) | mudado | 152e0e04-fd4d78e8-029508f9-12656c1d-e2291807-71b991e2-2f7e7376-c458aea3 |
 | chat-novuchat.novuchat.json | clientes/novuchat | vivo | construir.mjs | M6 (excepción declarada: medios); M4 por variantes declaradas de esqueleto (B4) | Rearquitectura | mudado | 279a34ab-9955be73-1fdddf79-f2997e06-ba6f740c-6197b607-9554faf2-5cbd707d |
 | recordatorio-bellido.v1.json | experimental/recordatorio-bellido | demo | ninguno | M1 M2 M7 | por asignar (Principal) | pendiente | 64289535-4c20a3b1-19b0ab05-b8f97460-a209e62a-b87b132a-ae0d06ff-3c9bb15a |
 | venta-minima.qtaco-3727.json | clientes/venta-minima | sin publicar | construir.mjs | M6 (excepción declarada: medios); M4 por variantes declaradas de esqueleto (B4) | Rearquitectura | mudado | 6574e659-df98dea6-540ec16e-7c045dd7-d11e26b2-44ab28dc-f5ce7d85-81800226 |
 | venta-minima.qtaco.json | clientes/venta-minima | vivo | construir.mjs | M6 (excepción declarada: medios); M4 por variantes declaradas de esqueleto (B4) | Rearquitectura | mudado | d439f4cc-ed8b47ad-85abbb14-3281c52d-63a97316-7880f2db-0c686e3b-2252cd9e |
-| walisuma.json | clientes/walisuma | vivo | construir.mjs | M4 M5 (excepción declarada) | Rearquitectura | mudado | cc4676b4-380e639e-906a9e2b-df0f723f-286e5c16-5db3f1c3-d8c6bdb4-61205c88 |
+| walisuma.json | clientes/walisuma | vivo | construir.mjs | M4 M5 (excepción declarada) | Rearquitectura | mudado | 391a7fce-95ab20f7-7c75c68a-1c08b6a9-7ac09212-f0743f1a-b07cc59b-ea1a7bcb |
 
 ## Cómo se lee
 
