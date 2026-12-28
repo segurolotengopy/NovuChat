@@ -101,6 +101,9 @@ esquema del receptor (`esquema-receptor.ts`).
   volver a correr el alta con `--planilla`.
 - **Moneda:** `Bs` o `BOB` viajan como `BOB`; `$us`, `US$` o `USD`, como `USD`. Con cualquier otra declarada, el valor va en
   `fields.valor` como texto seguido de la moneda, sin convertir.
+- **Valor del comercio interno de NovuChat:** la columna se titula «Valor Estimado ($)» y no hay moneda declarada, así que el
+  valor viaja como texto en `fields.valor`. El signo `$` del título no dice si son dólares o bolivianos: no se declara
+  `config/crm.moneda` mientras el equipo no lo confirme.
 - **Longitudes:** el receptor cuenta unidades UTF-16; los textos se recortan así, sin partir un emoji.
 - **Celdas vaciadas:** un campo vacío se omite del evento, y el CRM conserva el valor anterior.
 

@@ -22,9 +22,8 @@ const configDe = (f: string): ConfigPlanilla => {
 const BASE_CLAVES = ['origen', 'calificacion', 'responsable', 'estado', 'proxima_accion', 'valor', 'id'];
 const AGENDA = ['clasificacion', 'que_pidio', 'dia_preferido', 'horario_preferido', 'derivacion', 'ventana24h'];
 const SEIS: Array<[string, string[]]> = [
-  // `extra_notas_del_equipo` no está acordada: el mapa de NovuChat declara esa columna y el CRM la guarda sin rótulo.
   ['chat-novuchat/novuchat.json', [...BASE_CLAVES, 'interes', 'campana_fecha_envio', 'campana_resultado',
-    'campana_fecha_respuesta', 'campana_nombre', 'extra_notas_del_equipo']],
+    'campana_fecha_respuesta', 'campana_nombre']],
   ['shady-curi/shady-curi.json', [...BASE_CLAVES, 'clasificacion', 'dia_preferido', 'horario_preferido', 'derivacion',
     'ventana24h', 'interes', 'etapa_inicial']],
   ['venta-minima/qtaco-3727.json', [...BASE_CLAVES, ...AGENDA]],
