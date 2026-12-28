@@ -77,9 +77,35 @@ coincide letra por letra, las filas. Envía `lead.synced` por cada fila nueva o 
 | Campo | Contenido |
 |---|---|
 | `event_id` | sha256(tenant, `lead.synced`, `external_ref`, rev, huella) |
-| `contact` | `phone_e164`, `full_name`, `company`, `source`, `no_contactar` (`true`; `false` una sola vez si se quitó la marca después de enviada). Nunca un permiso de marketing (ese viaja solo en `consent.updated`) |
-| `row` | `external_ref` (sha256 de tenant, ID y teléfono), `stage`, `amount` y `currency` (solo con `config/crm.moneda`; si no, `fields.valor` como texto), `created_at`, `last_interaction_at`, `fields.*` |
+| `contact` | `phone_e164`, `full_name`, `company`, `source` (cerrado, ver abajo), `no_contactar` (`true`; `false` una sola vez si se quitó la marca después de enviada). Nunca un permiso de marketing (ese viaja solo en `consent.updated`) |
+| `row` | `external_ref` (sha256 de tenant, ID y teléfono), `stage`, `amount` y `currency` (solo `BOB` o `USD`; si no, `fields.valor` como texto), `created_at`, `last_interaction_at`, `fields.*` (claves en `snake_case`) |
 | `summary` | el resumen de la hoja |
+
+### Reglas que exige el receptor (27/12/2026)
+
+La prueba `contrato-receptor.test.ts` valida los eventos armados desde los seis mapas versionados contra una copia mínima del
+esquema del receptor (`esquema-receptor.ts`).
+
+- **Origen:** el receptor solo admite `whatsapp`, `meta_ad`, `referral`, `manual` o `import`. NovuChat manda `meta_ad` si el
+  texto de la hoja habla de un anuncio de Meta, `whatsapp` si habla de WhatsApp o del chatbot, y **ningún `source`** en otro
+  caso. El texto original va siempre en `fields.origen`.
+- **Claves de `fields`:** el nombre interno pasa a `snake_case` solo al armar el evento (`quePidio` es `que_pidio`,
+  `campana_fechaEnvio` es `campana_fecha_envio`). La configuración guardada no cambia; dos columnas que darían la misma
+  clave invalidan la planilla.
+- **Fecha ilegible:** la celda no se pierde; viaja como `fields.fecha` o `fields.ultima_interaccion`. Son claves de reserva:
+  el alta del CRM no las declara, así que se guardan sin rótulo.
+- **Etapa vigente en otra columna:** el archivo de datos puede declarar, FUERA del bloque `crm` (que se inyecta en el flujo),
+  `crmExterno.campoDeEtapa` con el nombre de una columna del mapa. `row.stage` sale de ella (vacía: no se manda etapa), la de
+  ingreso va en `fields.etapa_inicial` y la columna elegida no se repite en `fields`.
+  Un nombre que no es una columna, o una clave desconocida en `crmExterno`, hace fallar el alta. Cambiar la declaración exige
+  volver a correr el alta con `--planilla`.
+- **Moneda:** `Bs` o `BOB` viajan como `BOB`; `$us`, `US$` o `USD`, como `USD`. Con cualquier otra declarada, el valor va en
+  `fields.valor` como texto seguido de la moneda, sin convertir.
+- **Valor del comercio interno de NovuChat:** la columna se titula «Valor Estimado ($)» y no hay moneda declarada, así que el
+  valor viaja como texto en `fields.valor`. El signo `$` del título no dice si son dólares o bolivianos: no se declara
+  `config/crm.moneda` mientras el equipo no lo confirme.
+- **Longitudes:** el receptor cuenta unidades UTF-16. El recorte, sin partir un emoji, se aplica solo a lo que viaja en el evento.
+- **Celdas vaciadas:** un campo vacío se omite del evento, y el CRM conserva el valor anterior.
 
 - **Bajas:** `no_contactar` sale si lo dice la hoja, `tenants/{t}/bajas` o `conversaciones.noContactar == true` (se leen solo
   esos documentos). Va dentro de la huella: una baja posterior reenvía la fila.

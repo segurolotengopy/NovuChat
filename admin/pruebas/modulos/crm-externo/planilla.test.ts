@@ -1,4 +1,5 @@
 /** CRM externo: la fila de la planilla convertida en evento. Puro. Los seis mapas son los versionados; los datos, inventados. */
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -73,7 +74,7 @@ describe('reglas de la fila', () => {
 
   it('Bellido va completo: nombre del niño, servicio, cita y resumen', () => {
     const e = lista(bellido, { ...BASE, quePidio: 'Nombre Inventado', servicioElegido: 'Emergencia', fechaCita: '2026-12-28 10:00' }) as FilaLista;
-    expect(e.row['fields']).toMatchObject({ quePidio: 'Nombre Inventado', servicioElegido: 'Emergencia', fechaCita: '2026-12-28 10:00' });
+    expect(e.row['fields']).toMatchObject({ que_pidio: 'Nombre Inventado', servicio_elegido: 'Emergencia', fecha_cita: '2026-12-28 10:00' });
     expect(e.summary).toBe('Resumen inventado.');
   });
 
@@ -85,7 +86,7 @@ describe('reglas de la fila', () => {
     expect(bellidoSin.row['currency']).toBeUndefined();
     expect((bellidoSin.row['fields'] as Record<string, string>)['valor']).toBe('150');
     const con = lista(bellido, { ...BASE, valor: 150 }, { ...NADA, moneda: 'Bs' }) as FilaLista;
-    expect(con.row).toMatchObject({ amount: 150, currency: 'Bs' });
+    expect(con.row).toMatchObject({ amount: 150, currency: 'BOB' });
     const texto = lista(bellido, { ...BASE, valor: 'unos 200' }, { ...NADA, moneda: 'Bs' }) as FilaLista;
     expect(texto.row['amount']).toBeUndefined();
     expect((texto.row['fields'] as Record<string, string>)['valor']).toBe('unos 200');
@@ -145,5 +146,42 @@ describe('reglas de la fila', () => {
     expect(validarPlanilla({ ...chat, columnas: { id: chat.columnas['id'] } })).toBeNull();
     expect(validarPlanilla({ ...chat, hoja: "x'!A1" })).toBeNull();
     expect(configDePlanilla({}).ok).toBe(false);
+  });
+});
+
+describe('el recorte no cambia qué filas se omiten', () => {
+  const c = configDe('bellido/crm.json');
+  const largo = (n: number) => '😀'.repeat(n);
+  const CON_PREFIJO = `${largo(15)}${TEL}`;
+  const omitida = (valores: Record<string, unknown>, o = NADA) => (lista(c, { ...BASE, ...valores }, o) as { omitida?: string }).omitida;
+
+  it.each([
+    ['nota larga con emojis', 'proximaAccion', `nota ${largo(260)} riesgo`],
+    ['celda de muchos emojis', 'estado', `${largo(400)} riesgo`],
+    ['texto de más de 500 caracteres', 'clasificacion', `${'a'.repeat(600)} riesgo`],
+  ])('%s', (_caso, campo, valor) => {
+    expect(omitida({ [campo]: valor })).toBe('riesgo');
+  });
+
+  it('el teléfono con texto delante es el mismo número', () => {
+    expect(omitida({ telefono: CON_PREFIJO }, { ...NADA, excluidos: new Set([TEL]) })).toBe('excluida');
+    expect(omitida({ telefono: CON_PREFIJO }, { ...NADA, enRiesgo: new Set([TEL]) })).toBe('riesgo');
+    expect((lista(c, { ...BASE, telefono: CON_PREFIJO }) as FilaLista).contact['phone_e164']).toBe(`+${TEL}`);
+  });
+
+  it('un teléfono que no vale entero no se convierte en otro', () => {
+    for (const telefono of [`${TEL} ${'-'.repeat(40)} 59100000022`, `${'x'.repeat(35)}${TEL}`]) {
+      expect(omitida({ telefono }), telefono).toBe('sin_telefono');
+    }
+  });
+
+  it('el identificador de fila no cambia; lo que viaja respeta su tope', () => {
+    const e = lista(c, { ...BASE, origen: 'x'.repeat(200) }) as FilaLista;
+    expect(e.row['external_ref']).toBe(createHash('sha256').update(`comercio-a|${BASE.id}|${TEL}`).digest('hex'));
+    expect((e.row['fields'] as Record<string, string>)['origen']).toHaveLength(80);
+    const conEmojis = lista(c, { ...BASE, id: largo(100), nombre: largo(200), resumen: largo(2000) }) as FilaLista;
+    expect((conEmojis.row['fields'] as Record<string, string>)['id']).toHaveLength(80);
+    expect(String(conEmojis.contact['full_name'])).toHaveLength(160);
+    expect(conEmojis.summary).toHaveLength(2000);
   });
 });

@@ -210,6 +210,7 @@ describe('planilla, excluidos y comercio fuera de la réplica', () => {
     expect(p['hoja']).toBe('Leads_CRM');
     expect(Object.keys(p['columnas'])).not.toContain('diagnostico');
     expect(Object.values(p['columnas'] as Record<string, { letra: string }>).map((c) => c.letra)).not.toContain('V');
+    expect(p['campoDeEtapa']).toBe('quePidio');
     expect(await correr(['--tenant', T, '--planilla', MAPA])).toBe(0);
   });
   it('los excluidos se guardan y un alta repetida sin el archivo los conserva; no se imprimen', async () => {
