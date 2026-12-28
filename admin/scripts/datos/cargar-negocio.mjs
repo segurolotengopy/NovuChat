@@ -106,6 +106,10 @@ import { fileURLToPath } from 'node:url';
 // QUÉ SECCIONES ADMITE UN COMERCIO LO DECIDE EL REGISTRO (`tieneModulo`, H2b-4e), no
 // una lista propia de flujos. `registro.ts` no tiene `import`: Node lo carga quitando los tipos.
 import { flujosDeFicha, tieneModulo } from '../../functions/src/registro.ts';
+// El contrato de la sección `negocio`, compartido con `cambiar-dato-consola.mjs`.
+import {
+  DIAS, MONEDAS, TELEFONO, MARCADOR, calendarioValido, esObjeto, esTexto, comprobadores, validarNegocio,
+} from '../plataforma/contrato-negocio.mjs';
 
 const args = process.argv.slice(2);
 const opcion = (n) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : null; };
@@ -114,7 +118,7 @@ const VACIAR_AJENOS = args.includes('--vaciar-ajenos');
 
 // El mismo filtro y el mismo hash que la Function `verificarComportamiento`: el
 // módulo es puro y Node 22.18+ lo carga sin compilar, como `planes.ts`.
-const { hashCorto, verificarPatrones } = await import('../../functions/src/central/asistente/comportamiento.ts');
+const { hashCorto } = await import('../../functions/src/central/asistente/comportamiento.ts');
 // H2b-9: el contador de agendas lo deja este script (el SDK Admin se salta las reglas).
 const { contarAgendas } = await import('../../functions/src/modulos/agenda/agendasContadas.ts');
 
@@ -133,40 +137,14 @@ const cola = (v) => (v ? `…${String(v).slice(-4)}` : '—');
 // Mismo formato que `ID_TENANT` en functions/src/index.ts.
 const ID_TENANT = /^[a-z0-9][a-z0-9-]{2,59}$/;
 const ID_DOC = /^[a-z0-9][a-z0-9-]{0,59}$/;
-const MARCADOR = /^REEMPLAZAR_[A-Z0-9_]+$/;
 
 // --- EL CONTRATO -------------------------------------------------------------
-// El mismo que las funciones de validación de firestore.rules. Si cambia allá,
-// cambia acá: `pruebas/cargar-negocio.test.ts` lo ejercita.
-const DIAS = ['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom'];
-const TRATAMIENTOS = new Set(['usted', 'tu', 'vos', 'neutro']);
-const EMOJIS = new Set(['ninguno', 'pocos', 'muchos']);
-const ZONAS = new Set(['America/La_Paz']);
-const MONEDAS = new Set(['BOB', 'USD']);
-const PALETAS = new Set(['terracota', 'bosque', 'indigo', 'vino', 'oceano']);
-const TELEFONO = /^[0-9]{8,15}$/;
-// `horarioDiaValido`: «cerrado» o HH:MM-HH:MM con desde < hasta (mismo largo,
-// se compara como texto, igual que en las reglas).
-const RANGO_HORA = /^([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]$/;
+// El de la sección `negocio` está en `plataforma/contrato-negocio.mjs`.
 // `urlImagenValida`: https y nada más.
 const URL_HTTPS = /^https:\/\/[A-Za-z0-9.-]+(\/[A-Za-z0-9._~/?#=&%-]*)?$/;
-// `enlaceDeMapaValido`: la MISMA lista cerrada de dominios de mapas de Google
-// que las reglas y que `prompt.ts`. El asistente reenvía este enlace tal cual
-// al cliente, por eso no es texto libre (Analisis/34 §2).
-const ENLACE_MAPA = /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|www\.google\.com\/maps|google\.com\/maps|maps\.google\.com)([/?][A-Za-z0-9._~:/?#@!$&()*+,;=%-]*)?$/;
-
 // Claves que este script acepta en cada sección. Las de marcador se resuelven
 // al campo real antes de escribir; el sello lo pone el script y por eso NO se
 // acepta en el archivo.
-const CLAVES_NEGOCIO = new Set([
-  'nombreNegocio', 'descripcion', 'direccion', 'direccionMaps', 'ubicacion',
-  'numeroRecepcion', 'numeroRecepcionMarcador',
-  'zonaHoraria', 'moneda', 'calendarioId', 'calendarioMarcador',
-  'horarios', 'politicaCancelacion', 'prefijosPermitidos', 'datosQueNoTenemos',
-  'tratamiento', 'estiloEmojis', 'nombreAsistente',
-  'mensajes', 'mensajeCierre', 'mensajeErrorTemporal', 'mensajeReservaNoConfirmada',
-  'mensajeComercioSuspendido', 'instruccionesExtra', 'catalogoWebActivo', 'paleta',
-]);
 const CLAVES_AGENDAMIENTO = new Set([
   'duracionPorDefectoMin', 'anticipacionMinimaMin', 'anticipacionMaximaDias',
   'permitirCancelacion', 'horasRecordatorio', 'mensajeRecordatorio',
@@ -179,24 +157,11 @@ const CLAVES_ITEM = new Set(['nombre', 'descripcion', 'area', 'precio', 'moneda'
 const CLAVES_FUNCIONARIO = new Set(['id', 'nombre', 'especialidad', 'calendarioId', 'calendarioMarcador', 'servicios', 'activo']);
 const SECCIONES = new Set(['negocio', 'agendamiento', 'catalogo', 'funcionarios']);
 
-/**
- * `calendarioValido` de las reglas, con sus dos trampas: 64 hexadecimales
- * EXACTOS, y lo que termina en `@group.calendar.google.com` se juzga solo con
- * la regla estricta, sin caer en la forma de correo.
- */
-const calendarioValido = (v) => typeof v === 'string'
-  && (/^[0-9a-fA-F]{64}@group\.calendar\.google\.com$/.test(v)
-    || (!/@group\.calendar\.google\.com$/.test(v)
-      && /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,24}$/.test(v)));
-
 /** Misma `idDe` que `sembrar-demos.mjs`: el identificador del ítem sale del nombre. */
 const idDe = (nombre) => nombre.toLowerCase()
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-const esObjeto = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-const esTexto = (v, max, { vacio = true } = {}) =>
-  typeof v === 'string' && v.length <= max && (vacio || v.trim().length > 0);
 const esEntero = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 
 /** Devuelve la lista de problemas del JSON; vacía si cumple el contrato. */
@@ -206,102 +171,10 @@ function validar(d) {
   for (const k of Object.keys(d)) {
     if (!k.startsWith('_') && !SECCIONES.has(k)) p.push(`sección desconocida: «${k}» (no está en el contrato; no se escribe nada)`);
   }
-  const soloClaves = (obj, permitidas, donde) => {
-    for (const k of Object.keys(obj)) {
-      if (k.startsWith('_')) continue;
-      if (!permitidas.has(k)) p.push(`${donde}: clave desconocida «${k}»`);
-    }
-  };
-  const texto = (obj, k, max, donde, opts) => {
-    if (k in obj && !esTexto(obj[k], max, opts)) {
-      p.push(`${donde}.${k}: texto de ${opts?.vacio === false ? '1 a' : 'hasta'} ${max} caracteres (tiene ${String(obj[k] ?? '').length})`);
-    }
-  };
-  const marcador = (obj, k, donde) => {
-    if (k in obj && !(typeof obj[k] === 'string' && MARCADOR.test(obj[k]))) p.push(`${donde}.${k}: un marcador REEMPLAZAR_… de CONFIGURACION.local.md`);
-  };
+  const { soloClaves, texto, marcador } = comprobadores(p);
 
-  // --- negocio (configNegocioValida) ---
-  if ('negocio' in d) {
-    const n = d.negocio;
-    if (!esObjeto(n)) p.push('negocio: tiene que ser un objeto');
-    else {
-      soloClaves(n, CLAVES_NEGOCIO, 'negocio');
-      if (!Object.keys(n).some((k) => !k.startsWith('_'))) p.push('negocio: no trae ningún campo');
-      texto(n, 'nombreNegocio', 80, 'negocio', { vacio: false });
-      texto(n, 'descripcion', 400, 'negocio');
-      texto(n, 'direccion', 200, 'negocio');
-      // `enlaceDeMapaValido`: vacío, o https:// de un dominio de mapas de Google.
-      if ('direccionMaps' in n && !(typeof n.direccionMaps === 'string' && n.direccionMaps.length <= 200
-          && (n.direccionMaps === '' || ENLACE_MAPA.test(n.direccionMaps)))) {
-        p.push('negocio.direccionMaps: vacío o un enlace https:// de Google Maps (maps.app.goo.gl, goo.gl/maps, google.com/maps, maps.google.com), hasta 200 caracteres');
-      }
-      // `ubicacionValida`: exactamente lat y lng, números en rango. Las notas
-      // (`_…`) se toleran y no se escriben, como en `horarios`.
-      if ('ubicacion' in n) {
-        const u = n.ubicacion;
-        const claves = esObjeto(u) ? Object.keys(u).filter((k) => !k.startsWith('_')).sort() : null;
-        const coordenada = (v, max) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
-        if (!(claves && claves.join(',') === 'lat,lng' && coordenada(u.lat, 90) && coordenada(u.lng, 180))) {
-          p.push('negocio.ubicacion: objeto con exactamente lat (-90 a 90) y lng (-180 a 180), como números');
-        }
-      }
-      if ('numeroRecepcion' in n && 'numeroRecepcionMarcador' in n) p.push('negocio: numeroRecepcion y numeroRecepcionMarcador a la vez; uno solo');
-      if ('numeroRecepcion' in n && !(typeof n.numeroRecepcion === 'string' && TELEFONO.test(n.numeroRecepcion))) p.push('negocio.numeroRecepcion: solo dígitos, 8 a 15, sin «+»');
-      marcador(n, 'numeroRecepcionMarcador', 'negocio');
-      if ('calendarioId' in n && 'calendarioMarcador' in n) p.push('negocio: calendarioId y calendarioMarcador a la vez; uno solo');
-      if ('calendarioId' in n && n.calendarioId !== '' && !calendarioValido(n.calendarioId)) p.push('negocio.calendarioId: 64 hexadecimales + @group.calendar.google.com, o un correo');
-      marcador(n, 'calendarioMarcador', 'negocio');
-      if ('zonaHoraria' in n && !ZONAS.has(n.zonaHoraria)) p.push(`negocio.zonaHoraria: una de ${[...ZONAS].join(', ')}`);
-      if ('moneda' in n && !MONEDAS.has(n.moneda)) p.push('negocio.moneda: BOB o USD');
-      if ('horarios' in n) {
-        const h = n.horarios;
-        if (!esObjeto(h)) p.push('negocio.horarios: tiene que ser un objeto con los siete días');
-        else {
-          for (const k of Object.keys(h)) if (!k.startsWith('_') && !DIAS.includes(k)) p.push(`negocio.horarios: día desconocido «${k}»`);
-          for (const dia of DIAS) {
-            const v = h[dia];
-            // Las reglas toman un día ausente como «cerrado»; acá se exige
-            // escribirlo: en un archivo de carga, un día que falta es más
-            // probablemente un olvido que un cierre.
-            if (v === undefined) { p.push(`negocio.horarios.${dia}: falta (escriba «cerrado» si no atiende)`); continue; }
-            // Turno partido (23/10/2026): hasta tres tramos separados por coma sin espacios, cada
-            // uno con inicio antes que fin, ordenados y sin tocarse. Acá SÍ se valida completo (la
-            // regla de Firestore solo exige la forma y el primer tramo; ver `horario-tramos.ts`).
-            const tramos = typeof v === 'string' ? v.split(',') : [];
-            const ok = v === 'cerrado' || (tramos.length >= 1 && tramos.length <= 3
-              && tramos.every((t, i) => RANGO_HORA.test(t) && t.split('-')[0] < t.split('-')[1]
-                && (i === 0 || tramos[i - 1].split('-')[1] < t.split('-')[0])));
-            if (!ok) p.push(`negocio.horarios.${dia}: «cerrado» o HH:MM-HH:MM con inicio antes que fin (o hasta tres tramos separados por coma, ordenados y sin solaparse)`);
-          }
-        }
-      }
-      texto(n, 'politicaCancelacion', 600, 'negocio');
-      if ('prefijosPermitidos' in n && !(Array.isArray(n.prefijosPermitidos) && n.prefijosPermitidos.length <= 10
-          && n.prefijosPermitidos.every((x) => typeof x === 'string' && /^[0-9]{1,4}$/.test(x)))) {
-        p.push('negocio.prefijosPermitidos: lista de hasta 10 prefijos numéricos');
-      }
-      if ('datosQueNoTenemos' in n && !(Array.isArray(n.datosQueNoTenemos) && n.datosQueNoTenemos.length <= 20
-          && n.datosQueNoTenemos.every((x) => esTexto(x, 80, { vacio: false })))) {
-        p.push('negocio.datosQueNoTenemos: lista de hasta 20 textos de 1 a 80 caracteres');
-      }
-      if ('tratamiento' in n && !TRATAMIENTOS.has(n.tratamiento)) p.push(`negocio.tratamiento: uno de ${[...TRATAMIENTOS].join(', ')}`);
-      if ('estiloEmojis' in n && !EMOJIS.has(n.estiloEmojis)) p.push(`negocio.estiloEmojis: uno de ${[...EMOJIS].join(', ')}`);
-      texto(n, 'nombreAsistente', 40, 'negocio');
-      if (typeof n.nombreAsistente === 'string' && /[\r\n]/.test(n.nombreAsistente)) p.push('negocio.nombreAsistente: una sola línea');
-      if ('mensajes' in n && !(esObjeto(n.mensajes) && Object.values(n.mensajes).every((x) => esTexto(x, 300)))) {
-        p.push('negocio.mensajes: objeto de textos de hasta 300 caracteres');
-      }
-      for (const k of ['mensajeCierre', 'mensajeErrorTemporal', 'mensajeReservaNoConfirmada', 'mensajeComercioSuspendido']) texto(n, k, 300, 'negocio');
-      texto(n, 'instruccionesExtra', 1500, 'negocio');
-      if (typeof n.instruccionesExtra === 'string') {
-        const patrones = verificarPatrones(n.instruccionesExtra);
-        if (patrones.nivel === 'rechazado') p.push(`negocio.instruccionesExtra: ${patrones.motivo}`);
-      }
-      if ('catalogoWebActivo' in n && typeof n.catalogoWebActivo !== 'boolean') p.push('negocio.catalogoWebActivo: true o false');
-      if ('paleta' in n && !PALETAS.has(n.paleta)) p.push(`negocio.paleta: una de ${[...PALETAS].join(', ')}`);
-    }
-  }
+  // --- negocio (configNegocioValida): en `plataforma/contrato-negocio.mjs` ---
+  if ('negocio' in d) validarNegocio(d.negocio, p);
 
   // --- agendamiento (configAgendamientoValida) ---
   if ('agendamiento' in d) {

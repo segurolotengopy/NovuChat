@@ -27,7 +27,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { entornoDelEmulador } from './core/entorno-del-hijo.ts';
-import { ejecutar, type Flujo, type J, type Nodo, type Referencias } from './lib/flujo';
+import { codigoDe, ejecutar, leerFlujo, type Flujo, type J, type Nodo, type Referencias } from './lib/flujo';
 import { atencionDeConversacion } from './modulos/crm/ingesta-conversacion';
 
 const CARPETA = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/clientes/agenda-minima');
@@ -4824,9 +4824,7 @@ describe('Agenda mínima v0: emergencia sin promesa y entrega exigida', () => {
     const m = mundo({ eventos: [] });
     m.graph.falla = (p) => p['to'] === DOC;
     const error = errorDe(() => m.turno(texto(MAMA, 'emergencia, mi bebé no respira')));
-    expect(error).toMatch(/Entrega fallida: 1 de 2 mensaje\(s\)/);
-    expect(error).not.toContain(MAMA);
-    expect(error).not.toMatch(/Ana|respira|Mamá/);
+    expect(error).toBe('ENTREGA_URGENTE_FALLIDA'); // solo el código fijo: ni teléfono, ni nombre, ni texto
     expect(m.log.enviados.map((e) => e.tipo)).toEqual(['interactive', 'template', 'text']);
     expect(m.log.ingesta.map((x) => x['direccion'])).toEqual(['entrante', 'saliente']);
     expect(m.log.ingesta[1]!['idMeta']).toBe('wamid.OUT1');
@@ -4834,7 +4832,7 @@ describe('Agenda mínima v0: emergencia sin promesa y entrega exigida', () => {
   it('NIEGA: el mensaje al paciente no sale: NO se reporta como entregado, el doctor igual recibe el aviso y hay error', () => {
     const m = mundo({ eventos: [] });
     m.graph.falla = (p) => p['to'] === MAMA;
-    expect(errorDe(() => m.turno(texto(MAMA, 'emergencia')))).toMatch(/Entrega fallida: 1 de 2/);
+    expect(errorDe(() => m.turno(texto(MAMA, 'emergencia')))).toBe('ENTREGA_URGENTE_FALLIDA');
     expect(m.log.enviados.filter((e) => e.a === DOC).map((e) => e.tipo)).toEqual(['template']);
     expect(m.log.ingesta.map((x) => x['direccion'])).toEqual(['entrante']);
   });
@@ -4843,6 +4841,21 @@ describe('Agenda mínima v0: emergencia sin promesa y entrega exigida', () => {
     m.graph.sinId = (p) => p['to'] === MAMA;
     expect(errorDe(() => m.turno(texto(MAMA, 'hola')))).toMatch(/Entrega fallida: 1 de 1/);
     expect(m.log.ingesta.map((x) => x['direccion'])).toEqual(['entrante']);
+  });
+  it('el error REAL de cada turno, por el flujo de errores: la emergencia alerta urgente y un turno común, aviso; sin datos', () => {
+    const errores = leerFlujo('error-envio-incierto.json');
+    const alertaDe = (cuerpoDelTurno: string): J => {
+      const m = mundo({ eventos: [] });
+      m.graph.falla = () => true;
+      const mensaje = errorDe(() => m.turno(texto(MAMA, cuerpoDelTurno)));
+      const entrada = { execution: { lastNodeExecuted: 'Resumen del turno', error: { message: `${mensaje} [line 321]` } }, workflow: { name: 'Agenda' } };
+      const [reg] = ejecutar(codigoDe(errores, 'Registrar flujo y hora'), [entrada]);
+      const [s] = ejecutar(codigoDe(errores, 'Armar alerta'), [reg!], { 'Error del flujo': entrada });
+      expect(JSON.stringify(s)).not.toContain(MAMA);
+      return JSON.parse(String(s!['cuerpo'])) as J;
+    };
+    expect(alertaDe('emergencia')).toMatchObject({ nivel: 'urgente', tipo_error: 'entrega_urgente' });
+    expect(alertaDe('hola')).toMatchObject({ nivel: 'aviso', tipo_error: 'error_de_flujo' });
   });
   it('si el respaldo en texto sí sale, se reporta con su id y no hay error', () => {
     const m = mundo({ eventos: [] });

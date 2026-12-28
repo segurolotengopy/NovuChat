@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { leerFlujo, type Flujo } from '../lib/flujo';
 import { flujosDeProduccion } from '../lib/flujos-de-cliente';
 import { atiendeCliente, idDeFlujo } from './migracion/comprobaciones';
+import { LIMITE_DE_RENOVACION, TOPE_DE_RENOVADAS, problemasDeRenovacion } from './migracion/renovacion';
 import {
   ALTA_BAJA, EXCEPCIONES_DE_BAJA, LIMITE_BAJA, NODO_REPORTE, TOPE_BAJA, expresionDeBaja, faltasDeBaja, fuenteDeBaja, incluyeLaPiezaDeBaja,
   plegadoDeBaja, problemasDeBaja, reporteDeBaja, type ExcepcionDeBaja, type HechoDeBaja,
@@ -90,6 +91,13 @@ describe('problemasDeBaja: el cruce con las excepciones', () => {
   it('NIEGA: más excepciones que el tope', () => {
     expect(problemasDeBaja(faltas({ 'a.json': ['reporte', 'confirma'] }), { 'a.json': e() }, 0, HOY)).toEqual([expect.stringContaining('el tope solo baja')]);
   });
+  it('NIEGA: una renovada llega hasta 90 días desde la renovación y ni uno más; sin renovar, el límite del alta no se mueve; y también vence', () => {
+    const f = faltas({ 'a.json': ['reporte', 'confirma'] });
+    const r = (vence: string) => ({ 'a.json': e({ vence, renovada: 'demo-a' }) });
+    expect(problemasDeBaja(f, r(LIMITE_DE_RENOVACION), 1, '2026-12-28')).toEqual([]);
+    expect(problemasDeBaja(f, r('2027-03-29'), 1, '2026-12-28')).toEqual([expect.stringContaining('después del límite (2027-03-28)')]);
+    expect(problemasDeBaja(f, r(LIMITE_DE_RENOVACION), 1, '2027-03-29')).toEqual([expect.stringContaining('VENCIDA')]);
+  });
   it('NIEGA: sin motivo, sin dueño, fecha inválida, más allá del límite, vencida', () => {
     const f = faltas({ 'a.json': ['reporte', 'confirma'] });
     expect(problemasDeBaja(f, { 'a.json': e({ motivo: ' ' }) }, 1, HOY)).toEqual([expect.stringContaining('sin motivo')]);
@@ -113,6 +121,7 @@ describe('todos los flujos de producción que atienden a un cliente', () => {
   });
   it('el tope es la cuenta de hoy y el límite son 90 días desde el alta', () => {
     expect(Object.keys(EXCEPCIONES_DE_BAJA)).toHaveLength(TOPE_BAJA);
+    expect(problemasDeRenovacion(EXCEPCIONES_DE_BAJA, TOPE_DE_RENOVADAS.baja)).toEqual([]);
     expect(new Date(`${LIMITE_BAJA}T00:00:00Z`).getTime() - new Date(`${ALTA_BAJA}T00:00:00Z`).getTime()).toBe(90 * 86_400_000);
   });
   it('al menos un flujo ya cumple los dos hechos sin excepción (la regla no es letra muerta)', () => {

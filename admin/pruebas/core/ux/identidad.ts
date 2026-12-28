@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Flujo } from '../../lib/flujo';
 import { MOTIVO_LIENZO_DEMO_B, SRC_CORE } from '../migracion/comprobaciones';
+import { limiteDe, renovarFlujo, type Tanda } from '../migracion/renovacion';
 
 export const RUTA_PIEZA_IDENTIDAD = join(SRC_CORE, 'texto', 'identidad.js');
 
@@ -57,12 +58,11 @@ export function nodosQueLlamanSinLaPieza(f: Flujo, fuente: string = fuenteDeIden
  * Una excepción vence (`vence`, AAAA-MM-DD, con el límite de 90 días) o es PERMANENTE (`permanente: true`, decisión de Andres del 19/11/2026 para Walisuma):
  * la permanente exige motivo y dueño, `permanente` solo como el booleano `true` y NUNCA `vence` a la vez.
  */
-export type ExcepcionDeIdentidad = { motivo: string; dueno: string; vence: string; permanente?: undefined } | { motivo: string; dueno: string; permanente: true; vence?: undefined };
+export type ExcepcionDeIdentidad = { motivo: string; dueno: string; vence: string; permanente?: undefined; renovada?: Tanda } | { motivo: string; dueno: string; permanente: true; vence?: undefined; renovada?: undefined };
 
 export const ALTA_IDENTIDAD = '2026-11-14';
-/** Ninguna excepción vence más de 90 días después del alta. */
+/** Ninguna excepción vence más de 90 días después del alta, salvo las de la renovación única (`migracion/renovacion.ts`). */
 export const LIMITE_IDENTIDAD = '2027-02-12';
-const VENCE = '2027-01-31';
 
 const CONGELADO_CONSULTORIO = 'Flujo vivo congelado por orden de Andres: recibe el saludo con IA con su mudanza, en una sola republicación (botón del 13/11/2026).';
 const CONGELADO_CAPTACION = 'Congelado: Andres decidió el 13/11/2026 retirarlo al final; no recibe cambios.';
@@ -72,14 +72,14 @@ const COPIA_DECLARADA = 'Ya se presenta como asistente virtual con IA con su pro
 
 /** Clave: la ruta del JSON relativa a `Flujos/` SIN la carpeta de nivel superior (`idDeFlujo`), para que sobreviva a una mudanza. */
 export const EXCEPCIONES_DE_IDENTIDAD: Record<string, ExcepcionDeIdentidad> = {
-  'agenda-minima/agenda-minima.v0.json': { motivo: CONGELADO_CONSULTORIO, dueno: 'Rearquitectura (mudanza)', vence: VENCE },
-  'captacion-minima/captacion-minima.novuchat.json': { motivo: CONGELADO_CAPTACION, dueno: 'Principal', vence: VENCE },
-  'bellido-agendamiento.json': { motivo: CON_AGENTE, dueno: 'Principal', vence: VENCE },
-  'demo-a/demo-a-agendamiento.json': { motivo: CON_AGENTE, dueno: 'Principal', vence: VENCE },
-  'demo-b/demo-b-venta-cobro.json': { motivo: CON_AGENTE, dueno: 'Principal', vence: VENCE },
+  'agenda-minima/agenda-minima.v0.json': { motivo: CONGELADO_CONSULTORIO, dueno: 'Rearquitectura (mudanza)', ...renovarFlujo('agenda-minima/agenda-minima.v0.json') },
+  'captacion-minima/captacion-minima.novuchat.json': { motivo: CONGELADO_CAPTACION, dueno: 'Principal', ...renovarFlujo('captacion-minima/captacion-minima.novuchat.json') },
+  'bellido-agendamiento.json': { motivo: CON_AGENTE, dueno: 'Principal', ...renovarFlujo('bellido-agendamiento.json') },
+  'demo-a/demo-a-agendamiento.json': { motivo: CON_AGENTE, dueno: 'Principal', ...renovarFlujo('demo-a/demo-a-agendamiento.json') },
+  'demo-b/demo-b-venta-cobro.json': { motivo: CON_AGENTE, dueno: 'Principal', ...renovarFlujo('demo-b/demo-b-venta-cobro.json') },
   // EMPAREJADA con la del Demo B (B3a, decisión de la dueña del core, 29/11/2026): existe solo mientras exista la del Demo B.
-  'ceami-demo/ceami-demo.json': { motivo: MOTIVO_LIENZO_DEMO_B, dueno: 'Principal', vence: VENCE },
-  'novuchat-onboarding.json': { motivo: CON_AGENTE, dueno: 'Principal', vence: VENCE },
+  'ceami-demo/ceami-demo.json': { motivo: MOTIVO_LIENZO_DEMO_B, dueno: 'Principal', ...renovarFlujo('ceami-demo/ceami-demo.json') },
+  'novuchat-onboarding.json': { motivo: CON_AGENTE, dueno: 'Principal', ...renovarFlujo('novuchat-onboarding.json') },
   'walisuma/walisuma.json': { motivo: IA_SI_PREGUNTAN, dueno: 'Andres', permanente: true },
 };
 /**
@@ -113,7 +113,7 @@ export function problemasDeIdentidad(
       if (!permanentes.includes(id)) p.push(`${id}: excepción permanente fuera de la lista cerrada PERMANENTES`);
     }
     else if (!AAAA_MM_DD.test(String(x.vence ?? ''))) p.push(`${id}: «vence» no es una fecha AAAA-MM-DD`);
-    else if (String(x.vence) > limite) p.push(`${id}: vence después del límite (${limite})`);
+    else if (String(x.vence) > limiteDe(e, limite)) p.push(`${id}: vence después del límite (${limiteDe(e, limite)})`);
     else if (String(x.vence) < hoy) p.push(`${id}: excepción VENCIDA el ${String(x.vence)}: o el flujo adopta la pieza común, o se renueva con una decisión de Andres`);
     if (!faltan.has(id)) p.push(`${id}: SOBRA, el flujo no existe o ya incluye la pieza común; hay que borrarla`);
   }

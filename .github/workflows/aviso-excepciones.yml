@@ -1,0 +1,66 @@
+# =============================================================================
+# aviso-excepciones.yml — aviso anticipado de las excepciones con fecha
+# -----------------------------------------------------------------------------
+# Las pruebas guardan excepciones que vencen. El día que una vence, el CI de
+# main queda en rojo sin ningún cambio y bloquea toda fusión y publicación
+# (pasó el 27/12/2026). Este workflow lee los registros una vez al día y
+# mantiene UNA Issue con lo que vence en 30, 14, 7 y 3 días; la cierra cuando
+# ya no queda nada por vencer. Documento:
+# docs/arquitectura/excepciones-con-fecha.md
+#
+# Los tramos son acumulativos («7 días o menos»): si GitHub atrasa o descarta
+# una corrida programada, la siguiente avisa igual. Si el inventario no se
+# puede leer, la corrida FALLA y GitHub avisa por correo: el aviso no calla.
+#
+# Sin secretos: solo el GITHUB_TOKEN de la corrida, con permiso de Issues, y
+# únicamente en el paso que las escribe. El paso que ejecuta código de las
+# pruebas no recibe el token.
+#
+# Costo: 0 mensajes de WhatsApp; 1 corrida al día de menos de 1 minuto y, solo
+# con algo por vencer, 1 edición diaria de la Issue y 1 comentario por tramo;
+# 0 escrituras en la nube.
+# =============================================================================
+name: Aviso de excepciones por vencer
+
+on:
+  schedule:
+    # 07:23 en La Paz: fuera del inicio de la hora, donde GitHub más retrasa.
+    - cron: '23 11 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: aviso-excepciones
+  cancel-in-progress: false
+
+jobs:
+  aviso:
+    name: Excepciones de las pruebas por vencer
+    # A pedido desde otra rama leería otras fechas y pisaría la Issue.
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ vars.NODE_VERSION || '22' }}
+
+      - name: Leer los registros
+        run: |
+          set -euo pipefail
+          node scripts/monitor/aviso-excepciones.mjs informe --salida="$RUNNER_TEMP/informe.json" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Abrir, actualizar o cerrar la Issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/monitor/aviso-excepciones.mjs issue --informe="$RUNNER_TEMP/informe.json"

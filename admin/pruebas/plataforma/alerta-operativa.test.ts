@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import {
   TOPE_DIARIO, TOPE_MAXIMO, armarCorreo, armarResumen, atenderAlerta, autenticar, enviarPorResend, enviarResumenDiario,
-  inmediatosDe, topeValido, reiniciarCandadoDeRespaldo, validarEntrada, verificarFirmaAlerta, MAX_CUERPO_ALERTA, siguienteMedianocheUtc, diaUtc,
+  TIPO_ENTREGA_URGENTE, VENTANA_ENTREGA_URGENTE_MS, inmediatosDe, topeValido, reiniciarCandadoDeRespaldo, validarEntrada, verificarFirmaAlerta, MAX_CUERPO_ALERTA, siguienteMedianocheUtc, diaUtc,
   type AlmacenAlertas, type Enviar, type Envio,
 } from '../../functions/src/plataforma/alertaOperativa.ts';
 import { ErrorContrato, detectar, enlaceNormalizado } from '../../functions/src/plataforma/alertaContenido.ts';
@@ -432,8 +432,8 @@ describe('niveles, topes, agrupado e idempotencia', () => {
     expect((await llamar(a, envioFalso().enviar, buenEvento({ id_unico: 'evt-manana-001', tipo_error: 'tipo_9' }), { ahora: manana, marca: manana })).cuerpo).toBe('enviado');
   });
 
-  it('el tope SALE DE LA CONFIGURACIÓN: 8 -> 7 inmediatos, 3 -> 2, 1 -> 0; no está fijo en el código', async () => {
-    for (const [tope, esperados] of [[8, 7], [3, 2], [1, 0], [5, 4]] as const) {
+  it('el tope SALE DE LA CONFIGURACIÓN: 8 -> 7 inmediatos, 3 -> 2; con 1 igual sale una urgente; no está fijo en el código', async () => {
+    for (const [tope, esperados] of [[8, 7], [3, 2], [2, 1], [1, 1], [5, 4]] as const) {
       const { a, enviados } = await mandar(12, { tope });
       expect(enviados, `tope ${tope}`).toHaveLength(esperados);
       expect(a.eventos.size).toBe(12);
@@ -881,6 +881,70 @@ describe('menores: tab, CRLF, ¿?, bloqueado y tipo_error', () => {
     expect(violaciones(buenEvento({ tipo_error: ['re', '_', 'abc'].join('') }))).toContain('tipo_error:secreto_posible');
     // En un texto libre la palabra larga SÍ se rechaza.
     expect(violaciones(buenEvento({ que_paso: largo }))).toContain('que_paso:secreto_posible');
+  });
+});
+
+describe('el último inmediato del día es de las urgentes; `entrega_urgente` avisa cada falla con un freno propio', () => {
+  const enviarVarias = async (tope: number, eventos: { extra: Record<string, unknown>; ms: number }[]) => {
+    const a = almacenEnMemoria(); const { enviados, enviar } = envioFalso();
+    const estados: string[] = [];
+    for (const [i, { extra, ms }] of eventos.entries()) {
+      estados.push((await llamar(a, enviar, buenEvento({ id_unico: `evt-res-${i}-abcd`, ...extra }), { tope, ahora: ms, marca: ms })).cuerpo);
+    }
+    return { a, enviados, estados };
+  };
+  const avisos = (n: number) => Array.from({ length: n }, (_, i) => ({ extra: { nivel: 'aviso', tipo_error: `comun_${i}` }, ms: AHORA }));
+  const ENTREGA = { nivel: 'urgente', tipo_error: TIPO_ENTREGA_URGENTE };
+
+  it('con cada tope (1 a 8): 12 avisos nunca gastan el último y la urgente que llega después SALE', async () => {
+    for (const [tope, deAviso] of [[1, 0], [2, 0], [3, 1], [5, 3], [8, 6]] as const) {
+      const { a, estados } = await enviarVarias(tope, [...avisos(12), { extra: ENTREGA, ms: AHORA + 1000 }]);
+      expect(estados.filter((e) => e === 'enviado'), `tope ${tope}`).toHaveLength(deAviso + 1);
+      expect(estados.at(-1), `tope ${tope}`).toBe('enviado');
+      expect(a.eventos.size).toBe(13);
+    }
+  });
+
+  it('avisos y contenido bloqueado juntos tampoco lo gastan: comparten el mismo umbral, y un bloqueado urgente no cuenta como urgente', async () => {
+    for (const tope of [1, 2, 3, 5, 8]) {
+      const bloqueado = { extra: { nivel: 'urgente', que_paso: `falló ${TEL}` }, ms: AHORA };
+      const { a, enviados } = await enviarVarias(tope, [bloqueado, ...avisos(12), bloqueado]);
+      expect(enviados.length, `tope ${tope}`).toBe(Math.max(0, tope - 2));
+      const { enviados: e2, enviar } = envioFalso();
+      expect((await llamar(a, enviar, buenEvento(), { tope })).cuerpo, `tope ${tope}`).toBe('enviado');
+      expect(e2).toHaveLength(1);
+    }
+  });
+
+  it('dos entregas urgentes de la misma hora salen las dos; dentro del mismo minuto, la segunda va al resumen', async () => {
+    expect((await enviarVarias(5, [{ extra: ENTREGA, ms: AHORA }, { extra: ENTREGA, ms: AHORA + VENTANA_ENTREGA_URGENTE_MS }])).estados).toEqual(['enviado', 'enviado']);
+    expect((await enviarVarias(5, [{ extra: ENTREGA, ms: AHORA }, { extra: ENTREGA, ms: AHORA + VENTANA_ENTREGA_URGENTE_MS - 1 }])).estados).toEqual(['enviado', 'en_resumen']);
+  });
+
+  it('un bucle de 200 fallas en 200 segundos se frena, no pasa del tope del día y todo queda para el resumen', async () => {
+    for (const [tope, esperados] of [[5, 4], [8, 4], [1, 1]] as const) { // en 200 s caben 4 ventanas de un minuto
+      const { a, enviados } = await enviarVarias(tope, Array.from({ length: 200 }, (_, i) => ({ extra: ENTREGA, ms: AHORA + i * 1000 })));
+      expect(enviados, `tope ${tope}`).toHaveLength(esperados);
+      expect(await a.pendientesDeResumen()).toHaveLength(200);
+      const { enviados: resumen, enviar } = envioFalso();
+      expect(await enviarResumenDiario({ almacen: a, enviar, ahoraMs: AHORA + HORA })).toEqual({ eventos: 200, enviado: true });
+      expect(resumen[0]!.texto).toContain(`${TIPO_ENTREGA_URGENTE}: 200`);
+    }
+  });
+
+  it('PEOR CASO del día: un bucle de 24 h con avisos mezclados manda tope - 1 inmediatos (7 con el máximo), más el resumen', async () => {
+    const dia = Date.parse('2026-11-07T00:00:00Z');
+    for (const [tope, esperados] of [[1, 1], [5, 4], [8, 7]] as const) {
+      const { enviados } = await enviarVarias(tope, Array.from({ length: 1439 }, (_, i) => ({
+        extra: { ocurrido_en: '2026-11-07T00:00:00Z', ...(i % 7 === 0 ? { nivel: 'aviso', tipo_error: 'comun' } : ENTREGA) }, ms: dia + i * 60_000 })));
+      expect(enviados, `tope ${tope}`).toHaveLength(esperados);
+    }
+  });
+
+  it('las demás alertas, igual que hoy: otra urgente espera la hora, y un `aviso` con el tipo de entrega urgente también', async () => {
+    for (const extra of [{ nivel: 'urgente', tipo_error: 'envio_incierto' }, { nivel: 'aviso', tipo_error: TIPO_ENTREGA_URGENTE }, { nivel: 'aviso', tipo_error: 'error_de_flujo' }]) {
+      expect((await enviarVarias(5, [0, 60_000, HORA - 1, HORA].map((d) => ({ extra, ms: AHORA + d })))).estados).toEqual(['enviado', 'en_resumen', 'en_resumen', 'enviado']);
+    }
   });
 });
 
