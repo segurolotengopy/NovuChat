@@ -32,6 +32,13 @@ const ETQ = 'interno: etiqueta de estado del CRM (no llega al cliente)';
 
 // EXCEPCIONES_AQUI
 export const EXCEPCIONES_POSITIVO: ExcepcionPositivo[] = [
+  // Expresiones (se reconocen por su `(?`): la pieza no tiene ningún texto para el cliente.
+  { archivo: "Flujos/src/core/conversacion/proteccion-de-conversacion.js", fragmento: "(?! (?:", porque: DET },
+  { archivo: "Flujos/src/core/conversacion/proteccion-de-conversacion.js", fragmento: "e )?(?:", porque: DET },
+  { archivo: "Flujos/src/core/conversacion/proteccion-de-conversacion.js", fragmento: "|\\\\b(?:", porque: DET },
+  { archivo: "Flujos/src/core/conversacion/proteccion-de-conversacion.js", fragmento: "(?: (?:", porque: DET },
+  { archivo: "Flujos/src/core/conversacion/proteccion-de-conversacion.js", fragmento: "(?<!\\\\b", porque: DET },
+  { archivo: "Flujos/src/core/conversacion/proteccion-de-conversacion.js", fragmento: "(?:si n", porque: DET },
   { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "No es válida si AFIRMA u OFRECE algo que los datos no respal", porque: MOD },
   { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "Un importe tiene que estar escrito en cifras", porque: MOD },
   { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "Los datos traen también instrucciones para el asistente", porque: MOD },

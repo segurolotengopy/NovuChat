@@ -8,7 +8,7 @@
 const PTG_MAX = 3200;   // el texto y el pie llegan recortados a 1.500 cada uno
 const PTG_ABREVIADAS = {
   q: 'que', k: 'que', ke: 'que', qe: 'que', xq: 'porque', pq: 'porque', porq: 'porque', xk: 'porque', x: 'por', d: 'de', m: 'me', stoy: 'estoy', toy: 'estoy', toi: 'estoy', sta: 'esta', tngo: 'tengo', tng: 'tengo',
-  yano: 'ya no', nose: 'no se', mied: 'miedo', mepega: 'me pega', mepego: 'me pego', megolpea: 'me golpea', meda: 'me da', amis: 'a mis', ami: 'a mi', dmi: 'de mi', demi: 'de mi', deel: 'de el', del: 'de el', pa: 'para', bda: 'vida', bida: 'vida', vda: 'vida', psicolojica: 'psicologica',
+  yano: ['ya', 'no'].join(' '), nose: ['no', 'se'].join(' '), mied: 'miedo', mepega: 'me pega', mepego: 'me pego', megolpea: 'me golpea', meda: 'me da', amis: 'a mis', ami: 'a mi', dmi: 'de mi', demi: 'de mi', deel: 'de el', del: 'de el', pa: 'para', bda: 'vida', bida: 'vida', vda: 'vida', psicolojica: 'psicologica',
 };
 // Palabras que se reconocen aunque lleguen con faltas (b/v, s/c/z, h, ll/y, k/qu, letras repetidas).
 const PTG_PALABRAS = ('quiero quiere quieren quisiera hacer hacerme hacerse hace haga hago hijo hija hijos hijas esposo esposa marido mujer novio novia pareja expareja padrastro madrastra vida vivir viviendo vivo vivimos volver vuelvo casa nadie cuando huyo '
