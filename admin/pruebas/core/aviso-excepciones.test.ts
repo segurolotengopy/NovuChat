@@ -6,7 +6,7 @@
  * Documento: `docs/arquitectura/excepciones-con-fecha.md`. Sin emulador ni red.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,9 +52,10 @@ describe('los tramos (fechas inventadas)', () => {
     expect(i).toMatchObject({ total: 4, proxima: '2030-01-04' });
     expect(() => armarInforme([exc('nunca', 'core/z.ts · C', 'mi-clave')], '2030-01-01')).toThrow(/core\/z\.ts · C · mi-clave/);
   });
-  it('solo cuenta lo que tiene `vence`: las permanentes, las listas y las funciones no', () => {
+  it('solo cuenta lo que tiene `vence`: las permanentes, los textos y las funciones no; una lista se recorre igual que un mapa', () => {
     expect(excepcionesDelModulo('f.ts', { M: { a: { vence: '2030-01-01' }, b: { permanente: true } }, L: ['x'], N: 3, f: () => 1, V: {} }))
       .toEqual([{ registro: 'f.ts · M', clave: 'a', vence: '2030-01-01' }]);
+    expect(excepcionesDelModulo('f.ts', { L: [{ motivo: 'm' }, { motivo: 'm', vence: '2030-01-02' }] })).toEqual([{ registro: 'f.ts · L', clave: '1', vence: '2030-01-02' }]);
   });
 });
 
@@ -149,7 +150,7 @@ describe('el script sobre los registros de verdad', () => {
       expect(de(registro).map((g) => g.vence), registro).toEqual(fechas(mapa));
     }
     expect(new Set(i.porVencer.map((g) => g.registro.split(' · ')[0]))).toEqual(new Set(FUENTES));
-  });
+  }, 60_000);
   it('NIEGA: fecha inventada que no existe, opción desconocida o Issue sin token salen 2, sin callar', () => {
     for (const args of [['informe', '--hoy=2030-02-30'], ['informe', '--otra=1'], ['issue'], []]) expect(correr(...args).status, args.join(' ')).toBe(2);
     const vacio = join(tmp, 'vacio.json');
@@ -157,7 +158,14 @@ describe('el script sobre los registros de verdad', () => {
     const r = correr('issue', `--informe=${vacio}`);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('faltan GH_TOKEN');
-  });
+  }, 60_000);
+  it('NIEGA: llamado por un enlace simbólico también corre (y aquí falla por falta de argumentos), no sale 0 sin hacer nada', () => {
+    const enlace = join(tmp, 'enlace.mjs');
+    symlinkSync(SCRIPT, enlace);
+    const r = spawnSync(process.execPath, [enlace], { encoding: 'utf8', env: entornoDelEmulador(undefined) });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('uso:');
+  }, 60_000);
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -170,7 +178,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Las líneas donde un archivo DECLARA excepciones con fecha: un objeto (o la interfaz que lo describe) con un porqué y un vencimiento a la vez, o una
- * constante «VENCE…» con una fecha escrita. `enPruebas` dice si está dentro de un `describe`/`it` (una contraprueba) o en el nivel del módulo.
+ * constante «VENCE…» con una fecha escrita, o un objeto que trae su fecha de `...renovar(…)`/`...renovarFlujo(…)`. `enPruebas` dice si está dentro de un `describe`/`it` (una contraprueba) o en el nivel del módulo.
  */
 function declaraciones(texto: string): { linea: number; enPruebas: boolean }[] {
   const f = ts.createSourceFile('x.ts', texto, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
@@ -180,7 +188,9 @@ function declaraciones(texto: string): { linea: number; enPruebas: boolean }[] {
     const nombres = [...miembros].map((m) => (m.name && (ts.isIdentifier(m.name) || ts.isStringLiteral(m.name)) ? m.name.text : ''));
     const constante = ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && CONSTANTE_DE_VENCIMIENTO.test(n.name.text)
       && !!n.initializer && ts.isStringLiteral(n.initializer) && ISO.test(n.initializer.text);
-    if (constante || (nombres.some((x) => ES_FECHA.test(x)) && nombres.some((x) => ES_PORQUE.test(x)))) {
+    const renovada = ts.isObjectLiteralExpression(n) && n.properties.some((m) => ts.isSpreadAssignment(m) && ts.isCallExpression(m.expression)
+      && /(^|\.)renovar(Flujo)?$/.test(m.expression.expression.getText(f)));
+    if (constante || renovada || (nombres.some((x) => ES_FECHA.test(x)) && nombres.some((x) => ES_PORQUE.test(x)))) {
       salida.push({ linea: f.getLineAndCharacterOfPosition(n.getStart(f)).line + 1, enPruebas });
     }
     const dePrueba = ts.isCallExpression(n) && /^(describe|it|test)\b/.test(n.expression.getText(f));
@@ -189,6 +199,16 @@ function declaraciones(texto: string): { linea: number; enPruebas: boolean }[] {
   visitar(f, false);
   return salida;
 }
+
+/** Si un archivo (ruta relativa a `admin/pruebas/`) toma algo de `core/migracion/renovacion`, con cualquier nombre: `import`, `export … from` o `import()`. */
+function importaLaRenovacion(archivo: string, texto: string): boolean {
+  const f = ts.createSourceFile('x.ts', texto, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const esElla = (n: ts.Node): boolean => (ts.isStringLiteralLike(n) && n.text.startsWith('.')
+    && join(dirname(archivo), n.text).replace(/\.(ts|js)$/, '') === join('core', 'migracion', 'renovacion')) || !!n.forEachChild((h) => esElla(h) || undefined);
+  return esElla(f);
+}
+/** Los que la importan y no son registros: las suites de los registros de al lado, que ponen a prueba su renovación. Lista CERRADA. */
+const PRUEBAN_LA_RENOVACION = ['core/migracion/excepciones.test.ts', 'core/ux-baja.test.ts', 'core/ux-identidad.test.ts'];
 
 /**
  * Los registros de una fuente que el aviso NO vería: una constante del módulo sin `export` cuyo objeto lleva `vence`, escrito ahí o traído de
@@ -213,6 +233,7 @@ const CONTRAPRUEBA = 'contrapruebas con fechas de ejemplo; el registro de verdad
 const DATO_DEL_PRODUCTO = 'el motivo y el vencimiento son campos del producto (un turno, un comprobante), no una excepción';
 const NO_SON_REGISTROS: Record<string, string> = {
   'core/migracion/renovacion.ts': 'las tandas de la renovación única: sus fechas llegan al aviso por las excepciones que las usan',
+  'core/aviso-excepciones.test.ts': CONTRAPRUEBA,
   'core/excepciones-emparejadas.test.ts': 'compara registros que ya están en FUENTES',
   'core/migracion/excepciones.test.ts': CONTRAPRUEBA,
   'core/error-workflow-por-nombre.test.ts': CONTRAPRUEBA,
@@ -247,6 +268,10 @@ describe('ninguna excepción con fecha queda fuera del inventario', () => {
       .filter((x) => !(a in NO_SON_REGISTROS) || (!x.enPruebas && !FUERA_DE_LAS_PRUEBAS.includes(a))).map((x) => `${a}:${x.linea}`));
     expect(fuera, 'agregue el archivo a CARGADORES de scripts/monitor/aviso-excepciones.mjs para que se avise antes de su vencimiento').toEqual([]);
   });
+  it('solo las FUENTES, y las suites que la ponen a prueba, importan la renovación: nadie más puede renovar una excepción', () => {
+    const importan = archivosTs(PRUEBAS).map((r) => [relative(PRUEBAS, r).split('\\').join('/'), readFileSync(r, 'utf8')] as const).filter(([a, t]) => importaLaRenovacion(a, t)).map(([a]) => a);
+    expect(importan.filter((a) => !FUENTES.includes(a)).sort()).toEqual(PRUEBAN_LA_RENOVACION);
+  });
   it('la lista cerrada no tiene de más: cada archivo sigue existiendo y nombrándolas, y ninguno es una fuente', () => {
     for (const a of Object.keys(NO_SON_REGISTROS)) { expect(hallados.has(a), a).toBe(true); expect(FUENTES, a).not.toContain(a); }
     for (const a of FUERA_DE_LAS_PRUEBAS) expect(a in NO_SON_REGISTROS, a).toBe(true);
@@ -264,6 +289,18 @@ describe('ninguna excepción con fecha queda fuera del inventario', () => {
     expect(declaraciones("const VENCE_TODO = '2030-01-01';")).toHaveLength(1);
     expect(declaraciones("describe('x', () => { it('y', () => { f({ motivo: 'm', vence: '2030-01-01' }); }); });")).toEqual([{ linea: 1, enPruebas: true }]);
     expect(declaraciones("const qr = { banco: 'b', venceEl: '2030-01-01' }; const promo = { texto: 't', hasta: '2030-01-01' };")).toEqual([]);
+  });
+  it('CONTRAPRUEBA: un objeto con `...renovar(…)` o `...renovarFlujo(…)` se detecta aunque no nombre su fecha ni su porqué; otro spread, no', () => {
+    expect(declaraciones("export const MIAS = { a: { motivo: 'm', ...renovar('demo-a') } };")).toEqual([{ linea: 1, enPruebas: false }]);
+    expect(declaraciones("export const MIAS = { a: { ...renovarFlujo('a.json') }, b: { ...r.renovar('demo-a') } };")).toHaveLength(2);
+    expect(declaraciones("const x = { motivo: 'm', ...otra('a') };")).toEqual([]);
+  });
+  it('CONTRAPRUEBA: importar la renovación se detecta con alias, re-exportada, dinámica o con extensión; otro módulo del mismo nombre, no', () => {
+    for (const t of ["import { renovar as r } from '../../core/migracion/renovacion';", "export * from '../../core/migracion/renovacion.ts';", "const m = await import('../../core/migracion/renovacion');"]) {
+      expect(importaLaRenovacion('tenants/x/nuevo.ts', t), t).toBe(true);
+    }
+    expect(importaLaRenovacion('core/migracion/otro.ts', "import { renovar } from './renovacion';")).toBe(true);
+    expect(importaLaRenovacion('tenants/x/nuevo.ts', "import { renovar } from './renovacion';")).toBe(false);
   });
   it('CONTRAPRUEBA: un registro sin exportar se nombra; exportado, o una función de ayuda, no', () => {
     expect(registrosSinExportar("const OCULTAS = { a: { motivo: 'm', vence: '2030-01-01' } };")).toEqual(['OCULTAS']);

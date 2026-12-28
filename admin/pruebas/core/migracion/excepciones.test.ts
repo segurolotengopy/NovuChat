@@ -9,8 +9,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { flujosDeProduccion } from '../../lib/flujos-de-cliente';
-import { ALTA_FIJADA, RENOVACION_FIJADA, TOPE_MAXIMO } from './tope-fijado';
-import { LIMITE_DE_RENOVACION, RENOVACION, TANDAS, TANDA_DE_FLUJO, TOPE_DE_RENOVADAS, problemasDeRenovacion, renovar, renovarFlujo, type Tanda } from './renovacion';
+import { ALTA_FIJADA, RENOVACION_FIJADA, TANDAS_FIJADAS, TOPE_DE_RENOVADAS_FIJADO, TOPE_MAXIMO } from './tope-fijado';
+import { LIMITE_DE_RENOVACION, RENOVACION, TANDAS, TANDA_DE_FLUJO, TOPE_DE_RENOVADAS, problemasDeRenovacion, renovar, renovarFlujo, tandaDeNombre, type Tanda } from './renovacion';
 import { ALTA, EXCEPCIONES, REGLAS, idDeFlujo, TOPE, TOPE_POR_REGLA, excepcionesDe, partesDeClave, problemasDeForma, problemasDeRegla, type Excepcion } from './excepciones';
 
 const e = (parcial: Partial<Excepcion> = {}): Excepcion => ({ dueno: 'por asignar (Principal)', vence: '2027-01-31', motivo: 'm', desde: ALTA, ...parcial });
@@ -112,6 +112,11 @@ describe('la renovación única (`renovacion.ts`): una vez, escalonada y con top
     expect(RENOVACION).toBe(RENOVACION_FIJADA);
     expect(Date.parse(LIMITE_DE_RENOVACION) - Date.parse(RENOVACION)).toBe(90 * 86_400_000);
   });
+  it('las fechas de las tandas y los topes de renovadas son los fijados en tope-fijado.ts (84 en total)', () => {
+    expect(Object.fromEntries(Object.entries(TANDAS).map(([n, t]) => [n, t.vence]))).toEqual(TANDAS_FIJADAS);
+    expect(TOPE_DE_RENOVADAS).toEqual(TOPE_DE_RENOVADAS_FIJADO);
+    expect(Object.values(TOPE_DE_RENOVADAS_FIJADO).reduce((a, b) => a + b, 0)).toBe(84);
+  });
   it('cada tanda vence otro día, dentro del límite y después del 31/01/2027, y dice por qué', () => {
     const fechas = Object.values(TANDAS).map((t) => t.vence);
     expect(new Set(fechas).size).toBe(fechas.length);
@@ -127,10 +132,15 @@ describe('la renovación única (`renovacion.ts`): una vez, escalonada y con top
     expect(Object.keys(TANDA_DE_FLUJO).filter((j) => !ids.has(j))).toEqual([]);
   });
   it('contraprueba: tanda desconocida, fecha distinta de la de su tanda y una de más fallan; un flujo sin tanda no se puede renovar', () => {
-    expect(problemasDeRenovacion({ a: { vence: '2027-03-02', renovada: 'inventada' as Tanda } }, 1)).toEqual([expect.stringContaining('no existe')]);
-    expect(problemasDeRenovacion({ a: { vence: '2027-03-20', renovada: 'demo-a' } }, 1)).toEqual([expect.stringContaining('su tanda «demo-a» vence 2027-03-02')]);
-    expect(problemasDeRenovacion({ a: renovar('demo-a'), b: renovar('demo-a') }, 1)).toEqual([expect.stringContaining('el tope solo baja')]);
+    expect(problemasDeRenovacion({ 'demo-a-agendamiento.json': { vence: '2027-03-02', renovada: 'inventada' as Tanda } }, 1)).toEqual([expect.stringContaining('no existe')]);
+    expect(problemasDeRenovacion({ 'demo-a-agendamiento.json': { vence: '2027-03-20', renovada: 'demo-a' } }, 1)).toEqual([expect.stringContaining('su tanda «demo-a» vence 2027-03-02')]);
+    expect(problemasDeRenovacion({ 'demo-a-agendamiento.json#x': renovar('demo-a'), 'demo-a-agendamiento.json#y': renovar('demo-a') }, 1)).toEqual([expect.stringContaining('el tope solo baja')]);
     expect(problemasDeRenovacion({ a: { vence: '2099-01-01' } }, 0)).toEqual([]);
+    // La fecha es la de una tanda de verdad, pero no la que le toca a ese flujo; y un flujo o un nombre desconocido no se renueva con ninguna.
+    expect(problemasDeRenovacion({ 'clientes/demo-a/demo-a-agendamiento.json|2.2': renovar('utilidades-de-nodo') }, 1)).toEqual([expect.stringContaining('le toca demo-a')]);
+    expect(problemasDeRenovacion({ 'nuevo.json#x': renovar('demo-a') }, 1)).toEqual([expect.stringContaining('le toca ninguna')]);
+    expect(problemasDeRenovacion({ avAlgo: renovar('venta-digital-datos') }, 1, tandaDeNombre)).toEqual([expect.stringContaining('le toca venta-digital-avisos')]);
+    expect(problemasDeRenovacion({ otroNombre: renovar('venta-digital-datos') }, 1, tandaDeNombre)).toEqual([expect.stringContaining('le toca ninguna')]);
     expect(() => renovarFlujo('clientes/x/nuevo.json')).toThrow(/no tiene tanda/);
     expect(renovarFlujo('clientes/demo-a/demo-a-agendamiento.json')).toEqual(renovar('demo-a'));
   });

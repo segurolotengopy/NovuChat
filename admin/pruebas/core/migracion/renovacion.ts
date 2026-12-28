@@ -8,7 +8,8 @@
  * Cómo se avisa antes de cada fecha y cómo se cierra: `docs/arquitectura/excepciones-con-fecha.md`.
  *
  * ATENCIÓN: cambiar `RENOVACION`, una fecha de `TANDAS`, `TANDA_DE_FLUJO` o subir `TOPE_DE_RENOVADAS` EXIGE pasar por el agente `seguridad` y una
- * decisión escrita de Andres. `RENOVACION` está fijada además en `tope-fijado.ts`: moverla obliga a tocar dos archivos. No hay segunda renovación.
+ * decisión escrita de Andres. `RENOVACION`, las fechas de `TANDAS` y `TOPE_DE_RENOVADAS` están fijadas además
+ * en `tope-fijado.ts`: moverlas obliga a tocar dos archivos. No hay segunda renovación.
  */
 export const RENOVACION = '2026-12-28';
 /** 90 días desde la renovación: ninguna tanda pasa de aquí. */
@@ -64,14 +65,31 @@ export function renovarFlujo(ruta: string): { vence: string; renovada: Tanda } {
 /** Hasta dónde puede llegar `vence`: el límite del registro, o el de la renovación si la excepción está renovada. */
 export const limiteDe = (e: Renovable, limiteDelRegistro: string): string => (e.renovada === undefined ? limiteDelRegistro : LIMITE_DE_RENOVACION);
 
-/** Lo que está mal en la renovación de un mapa: tanda desconocida, fecha distinta de la de su tanda, o más renovadas que el tope. */
-export function problemasDeRenovacion(excepciones: Record<string, Renovable>, tope: number): string[] {
+/** La tanda que le toca a una clave que nombra el JSON de su flujo (`clientes/x/a.json`, `a.json#regla#x`, `a.json|2.2`). Sin flujo conocido, undefined. */
+export function tandaDeClave(clave: string): Tanda | undefined {
+  const json = /[\w.-]+\.json/.exec(clave)?.[0];
+  return json !== undefined && Object.hasOwn(TANDA_DE_FLUJO, json) ? TANDA_DE_FLUJO[json] : undefined;
+}
+
+/** La tanda que le toca a un nombre repetido de `nombres-unicos.test.ts`, que no es de un flujo: por su pieza. Cualquier otro nombre, undefined. */
+export function tandaDeNombre(nombre: string): Tanda | undefined {
+  if (nombre === 'limpiarRubro') return 'chat-novuchat';
+  if (nombre === 'limpiarOferta') return 'captacion-minima';
+  if (nombre === 'apPlantillaAviso' || /^av[A-Z]/.test(nombre)) return 'venta-digital-avisos';
+  if (/^vd[A-Z]/.test(nombre)) return 'venta-digital-datos';
+  if (nombre === 'cbQrVencido' || /^cn[A-Z]/.test(nombre)) return 'utilidades-de-nodo';
+  return undefined;
+}
+
+/** Lo que está mal en la renovación de un mapa: tanda desconocida o que no es la de esa excepción, fecha distinta de la de su tanda, o más renovadas que el tope. */
+export function problemasDeRenovacion(excepciones: Record<string, Renovable>, tope: number, tandaQueToca: (clave: string) => Tanda | undefined = tandaDeClave): string[] {
   const p: string[] = [];
   const renovadas = Object.entries(excepciones).filter(([, e]) => e.renovada !== undefined);
   if (renovadas.length > tope) p.push(`hay ${renovadas.length} excepciones renovadas y el tope es ${tope}: el tope solo baja`);
   for (const [k, e] of renovadas) {
     const tanda = Object.hasOwn(TANDAS, String(e.renovada)) ? TANDAS[e.renovada as Tanda] : undefined;
     if (!tanda) p.push(`${k}: la tanda de renovación «${String(e.renovada)}» no existe`);
+    else if (tandaQueToca(k) !== e.renovada) p.push(`${k}: está en la tanda «${String(e.renovada)}» y le toca ${tandaQueToca(k) ?? 'ninguna: no se puede renovar'}`);
     else if (e.vence !== tanda.vence) p.push(`${k}: vence ${String(e.vence)} y su tanda «${String(e.renovada)}» vence ${tanda.vence}`);
   }
   return p;

@@ -13,7 +13,7 @@
  * Sin dependencias: necesita Node 22.18 o posterior (quita los tipos de TypeScript al importar y trae `registerHooks`).
  * La Issue es pública: lleva solo el registro, cuántas excepciones y la fecha, que ya están en el repositorio.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { isBuiltin, registerHooks } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
@@ -59,11 +59,11 @@ export function tramoDe(dias) {
   return TRAMOS.find((t) => dias <= t) ?? null;
 }
 
-/** Las excepciones con `vence` que un módulo EXPORTA: `[{ registro, clave, vence }]`. Las permanentes (sin `vence`) no cuentan. */
+/** Las excepciones con `vence` que un módulo EXPORTA: `[{ registro, clave, vence }]`. De una lista, la clave es la posición. Las permanentes (sin `vence`) no cuentan. */
 export function excepcionesDelModulo(archivo, exportado) {
   const salida = [];
   for (const [nombre, valor] of Object.entries(exportado)) {
-    if (!valor || typeof valor !== 'object' || Array.isArray(valor)) continue;
+    if (!valor || typeof valor !== 'object') continue;
     for (const [clave, e] of Object.entries(valor)) {
       if (!e || typeof e !== 'object' || e.vence === undefined) continue;
       salida.push({ registro: `${archivo} · ${nombre}`, clave, vence: String(e.vence) });
@@ -216,7 +216,7 @@ async function principal([modo, ...resto]) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   principal(process.argv.slice(2)).catch((e) => {
     console.error(`::error::Aviso de excepciones: ${e.message}`);
     process.exitCode = 2;

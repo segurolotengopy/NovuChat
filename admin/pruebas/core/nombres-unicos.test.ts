@@ -21,7 +21,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { CARPETA_FLUJOS_DEL_REPO } from '../lib/flujos-de-cliente';
-import { LIMITE_DE_RENOVACION, TOPE_DE_RENOVADAS, limiteDe, problemasDeRenovacion, renovar, type Tanda } from './migracion/renovacion';
+import { LIMITE_DE_RENOVACION, TOPE_DE_RENOVADAS, limiteDe, problemasDeRenovacion, renovar, tandaDeNombre, type Tanda } from './migracion/renovacion';
 
 /** Las raíces donde vive código común que se pega en nodos (desde la Etapa 1a, la venta digital está dentro de `src/modulos/`). */
 const RAICES = ['src'];
@@ -176,7 +176,7 @@ describe('nombres únicos en el código común (lo que se pega en un nodo Code)'
   });
   it('la lista está exactamente en su tope (solo baja) y toda renovación es de la renovación única', () => {
     expect(Object.keys(EXCEPCIONES)).toHaveLength(TOPE);
-    expect(problemasDeRenovacion(EXCEPCIONES, TOPE_DE_RENOVADAS.nombres)).toEqual([]);
+    expect(problemasDeRenovacion(EXCEPCIONES, TOPE_DE_RENOVADAS.nombres, tandaDeNombre)).toEqual([]);
   });
 });
 
