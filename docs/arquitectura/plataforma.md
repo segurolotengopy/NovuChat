@@ -42,6 +42,9 @@ modalidad, titularidad) y el modelo de IA por tenant (`tenants/{t}.modelo`).
 comprobante, suspende y reactiva, cambia plan, modalidad, titularidad y
 umbrales, y enciende el corte.
 
+La cuenta de un negocio muestra además «Activaciones», de solo lectura: qué está
+encendido según la ficha `tenants/{id}` (`web/src/plataforma/lib/activaciones.ts`).
+
 ## Secciones movidas desde `admin/DISENO.md`
 
 Texto original, sin cambios. Cada bloque dice de qué sección viene.

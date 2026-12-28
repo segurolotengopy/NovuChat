@@ -387,6 +387,8 @@ export const SUITES_PURAS = [
   // Datos de Configuración en cada turno: la función del servidor y la acción `consola` del script, con una base en memoria.
   'pruebas/central/datos-de-consola.test.ts',
   'pruebas/plataforma/datos-de-consola-script.test.ts',
+  // El panel «Activaciones» de la cuenta de un negocio: función pura y pantalla; sin emulador ni red.
+  'pruebas/plataforma/activaciones.test.ts',
 ];
 
 // Una entrada de SUITES_PURAS que no existe no falla sola: la suite movida sale

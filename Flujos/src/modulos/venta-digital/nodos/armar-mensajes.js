@@ -88,6 +88,8 @@ if (puerta.ruta === 'sigue') {
     // El catálogo web de la conversación (fotos, colores y precios) como BOTÓN; el enlace lo dio la consola y `cmEnlace` solo deja pasar https. El texto fijo no promete nada que el botón no cumpla.
     const cuerpoCat = vdSeguro(conSaludo(vdTextoFijo(typeof d.textoFijo === 'string' ? d.textoFijo : 'catalogoWeb')));
     msgs = [cmMensaje('cliente', cmEnlace(cuerpoCat, 'Ver catálogo', String(d.enlace || '')), cuerpoCat, cuerpoCat + '\n\n' + String(d.enlace || ''), { tipoReporte: 'interactive', conBoton: true })];
+  } else if (tipoDePlan === 'despedida') {
+    msgs = [texto(base.despedidaDeConsola)];
   } else if (tipoDePlan === 'pago_info') {
     msgs = [texto(conSaludo(vdTextoFijo('pagoInfo')))];
   } else if (tipoDePlan === 'pedir_comprobante') {

@@ -8,8 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { datosDeNegocio, errorDatosObligatorios, payloadNegocio, clavesAOmitir, TRATAMIENTO_SIN_ELEGIR } from '../../web/src/central/lib/payloadNegocio.ts';
-import { camposVisibles, IDS_CAMPOS } from '../../functions/src/central/campos-del-asistente.ts';
+import { claveDeRespuesta, datosDeNegocio, errorDatosObligatorios, payloadNegocio, clavesAOmitir, TRATAMIENTO_SIN_ELEGIR } from '../../web/src/central/lib/payloadNegocio.ts';
+import { camposVisibles, IDS_CAMPOS, IDS_RESPUESTAS } from '../../functions/src/central/campos-del-asistente.ts';
 import { tratamientoEfectivo, vozFija } from '../../functions/src/core/prompt/prompt.ts';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
@@ -99,7 +99,12 @@ describe('clavesAOmitir', () => {
   });
   it('sin dato por comercio omite solo lo que ningún flujo lee', () => {
     const fuera = clavesAOmitir(camposVisibles(null));
-    expect([...fuera].sort()).toEqual(['mensajeComercioSuspendido', 'mensajeSaludo', 'nombreQuienAtiende']);
+    expect([...fuera].sort()).toEqual([...IDS_RESPUESTAS.map(claveDeRespuesta), 'mensajeComercioSuspendido', 'mensajeSaludo', 'nombreQuienAtiende'].sort());
+  });
+  it('las respuestas fijas se mandan por ruta, solo las que el documento trae', () => {
+    const d = datosDeNegocio({ mensajes: { imagen: 'Hola.', ajena: 'No se toca.', documento: 3 } });
+    expect(Object.keys(d).filter((k) => k.startsWith('mensajes'))).toEqual(['mensajes.imagen']);
+    expect(Object.keys(datosDeNegocio({})).filter((k) => k.startsWith('mensajes'))).toEqual([]);
   });
   it('venta-digital: el mapa, el pin y la paleta se omiten juntos con su campo', () => {
     const fuera = clavesAOmitir(camposVisibles(['venta-digital']));

@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { CAMPOS_DE_CONSOLA, CAMPOS_DE_TEXTO, datosDeConsolaParaElFlujo, huellaDeTexto } from '../../../functions/src/central/asistente/datosDeConsola';
+import { IDS_RESPUESTAS } from '../../../functions/src/central/campos-del-asistente';
 import { configBase, ejecutar, type Flujo, type J } from '../../lib/flujo';
 import * as bermejo from '../../tenants/casa-bermejo/mundo';
 import * as walisuma from '../../tenants/walisuma/mundo';
@@ -28,6 +29,7 @@ const SEMANA = { lun: '10:00-19:00', mar: '10:00-19:00', mie: '10:00-19:00', jue
 /** El bloque que entregaría el servidor con los campos de ese negocio encendidos. */
 function bloque(negocio: J): J {
   const aprobados = Object.fromEntries(CAMPOS_DE_TEXTO.filter((k) => typeof negocio[k] === 'string').map((k) => [k, huellaDeTexto(String(negocio[k]))]));
+  for (const [id, texto] of Object.entries((negocio['mensajes'] ?? {}) as Record<string, string>)) aprobados[id] = huellaDeTexto(texto);
   return datosDeConsolaParaElFlujo({ datosAsistente: { consola: { campos: [...CAMPOS_DE_CONSOLA], soloPrueba: false, aprobados } } }, negocio, null) as J;
 }
 type Panel = { statusCode: number; body: J };
@@ -155,6 +157,31 @@ describe.each(COMERCIOS)('$nombre: datos de Configuración', (c) => {
   });
 });
 
+describe.each(COMERCIOS)('$nombre: respuestas fijas de Configuración', (c) => {
+  const NUEVAS = Object.fromEntries(IDS_RESPUESTAS.map((id) => [id, `Respuesta de prueba ${id}.`]));
+  const vivos = (mensajes: J) => {
+    const previos = { 'Config base': configBase(c.flujo), 'Carga de entrada': { phoneNumberId: walisuma.PID } };
+    return (ejecutar(codigo(c.flujo, CONFIG), [conConsola(c.panel, { mensajes })], previos)[0]!['datosVivos'] ?? {}) as J;
+  };
+  const objeto = (v: unknown) => JSON.parse(String(v)) as J;
+
+  it('cada una reemplaza la suya en la base y ninguna otra', () => {
+    const base = configBase(c.flujo);
+    const v = vivos(NUEVAS);
+    const cambiadas = ['textos', 'derivacionIntros'].flatMap((k) => Object.entries(objeto(v[k])).filter(([id, x]) => objeto(base[k])[id] !== x).map(([, x]) => String(x)));
+    expect(cambiadas.sort()).toEqual(Object.values(NUEVAS).sort());
+    expect(Object.keys(vivos({ imagen: 'Solo esta.' }))).toEqual(['textos']);
+  });
+  it('al pedir una persona sale el texto del comercio, con el mismo aviso y botón', () => {
+    const charla = ['hola', 'quiero hablar con una persona'];
+    const antes = JSON.stringify(c.turnos(c.flujo, c.panel, charla).map((t) => t.mensajes));
+    const ahora = JSON.stringify(c.turnos(c.flujo, conConsola(c.panel, { mensajes: NUEVAS }), charla).map((t) => t.mensajes));
+    const propio = String(objeto(configBase(c.flujo)['derivacionIntros'])['quiere_hablar']);
+    expect(antes).toContain(propio);
+    expect(ahora).toBe(antes.replace(propio, NUEVAS['hablarConPersona']!));
+  });
+});
+
 describe('casa-bermejo: despedida, trato, emojis y horario de Configuración', () => {
   it('la despedida sale con el texto del comercio', () => {
     const texto = 'Gracias por su visita.';
@@ -173,10 +200,38 @@ describe('casa-bermejo: despedida, trato, emojis y horario de Configuración', (
   });
 });
 
-describe('walisuma: sin despedida ni trato; «fuera de horario» del mismo dato', () => {
-  it('NEGADO: despedida y tratamiento no cambian nada', () => {
-    const panel = conConsola(WALISUMA.panel, { mensajeCierre: 'Chao de prueba.', tratamiento: 'tu' });
-    expect(WALISUMA.turnos(WALISUMA.flujo, panel, CHARLA)).toEqual(WALISUMA.turnos(WALISUMA.flujo, WALISUMA.panel, CHARLA));
+describe('walisuma: despedida solo de Configuración, sin trato; «fuera de horario» del mismo dato', () => {
+  const CIERRE = 'Chao de prueba.';
+  const conCierre = conConsola(WALISUMA.panel, { mensajeCierre: CIERRE });
+  const dice = (panel: Panel, textos: string[]) => WALISUMA.turnos(WALISUMA.flujo, panel, textos);
+  it('NEGADO: el tratamiento no cambia nada', () => {
+    expect(dice(conConsola(WALISUMA.panel, { tratamiento: 'tu' }), CHARLA)).toEqual(dice(WALISUMA.panel, CHARLA));
+  });
+  it('un «gracias» suelto con la charla empezada recibe solo ese texto, sin modelo', () => {
+    for (const x of ['gracias', 'Muchas gracias!', 'ok, gracias por la ayuda']) {
+      const t = dice(conCierre, ['hola', x])[1]!;
+      expect(t.mensajes, x).toHaveLength(1);
+      expect(JSON.stringify(t.mensajes[0]), x).toContain(`"body":"${CIERRE}"`);
+      expect(t.prompt, x).toBe('');
+    }
+  });
+  it('NEGADO: primer mensaje, «gracias» con otra cosa o pedido en curso siguen como siempre', () => {
+    for (const charla of [['gracias'], ['hola', 'gracias, ¿tienen billeteras?'], ['hola', 'no gracias'], ['hola', 'quiero hablar con una persona']]) {
+      expect(dice(conCierre, charla), charla.join(' / ')).toEqual(dice(WALISUMA.panel, charla));
+    }
+  });
+  it.each([['pendiente', { pendiente: true, monto: 45 }], ['en revisión', { enRevision: true }], ['recién vencido', { vencidoHaceMin: 5 }]])('NEGADO: con un cobro %s, «gracias» no se despide', (_que, estado) => {
+    const con = (panel: Panel): Panel => ({ ...panel, body: { ...panel.body, cobro: { ...(panel.body['cobro'] as J), pendiente: false, ...estado } } });
+    expect(dice(con(conCierre), ['hola', 'gracias'])).toEqual(dice(con(WALISUMA.panel), ['hola', 'gracias']));
+  });
+  it('NEGADO: con un pedido en el carrito, «gracias» no se despide', () => {
+    const correr = (panel: Panel) => {
+      const m = walisuma.crear({ flujo: WALISUMA.flujo, panel, modeloDice: () => walisuma.modelo('Perfecto.', { lineas: [{ id: String(walisuma.CATALOGO[0]!['id']), cantidad: 1 }] }) });
+      const salen = ['hola', 'quiero esa pieza', 'gracias'].map((x) => walisuma.hablar(m, walisuma.ANA, walisuma.mTexto(x)).mensajes.map((e) => e.payload));
+      expect(JSON.stringify(m)).toContain('"cantidad":1');
+      return salen;
+    };
+    expect(correr(conCierre)).toEqual(correr(WALISUMA.panel));
   });
   it('el texto y el horario de las tiendas salen de Configuración', () => {
     const previos = { 'Config base': configBase(WALISUMA.flujo), 'Carga de entrada': { phoneNumberId: walisuma.PID } };
