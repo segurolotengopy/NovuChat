@@ -1,4 +1,6 @@
 /** El cuerpo que «Reportar mensaje (entrante)» manda a la ingesta, evaluado desde el JSON versionado de un flujo sin agente. */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import vm from 'node:vm';
 import { leerFlujo, nodo, type Flujo, type J } from './flujo';
 
@@ -21,15 +23,37 @@ export function cuerpoDelEntrante(archivo: string, normalizada: J): J {
 }
 
 const CAMPO = ', riesgo: t.riesgoEscrito === true ? true : undefined }); })() }}';
+/** Lo que suma la pieza a los nodos, texto exacto → lo que había. Un texto que no esté tal cual no se deshace, y la huella lo delata. */
+const PIEZA_APAGADA: readonly (readonly [string, string])[] = [
+  [readFileSync(join(import.meta.dirname, '../../../Flujos/src/core/conversacion/proteccion-de-conversacion.js'), 'utf8').trimEnd() + '\n\n', ''],
+  [[
+    '    // Protección de la conversación (28/12/2026): apagada salvo `true` exacto en los datos del comercio.',
+    '    get protegeConversacion() { return leer(\'protegeConversacion\') === true; },',
+    '',
+  ].join('\n'), ''],
+  [[
+    '  // Protección de la conversación, en el texto o en el pie de foto (que ya va en `texto`): el reporte del entrante lleva `no_contactar` (así no hace falta un reporte aparte que cree un mensaje de más).',
+    '  // La pieza común (`ptg`, `core/conversacion/proteccion-de-conversacion.js`) corre SOLO si el comercio la encendió con `ficha.protegeConversacion: true`.',
+    '  riesgoEscrito: CN_TENANT.esRiesgo(CN_TENANT.norm([texto, pie].join(\' \'))) || (CN_TENANT.protegeConversacion === true && ptgProtege(texto)),',
+  ].join('\n'), [
+    '  // Violencia o miedo en el texto o en el pie de foto: el reporte del entrante lleva `no_contactar` (así no hace falta un reporte aparte que cree un mensaje de más).',
+    '  riesgoEscrito: CN_TENANT.esRiesgo(CN_TENANT.norm([texto, pie].join(\' \'))),',
+  ].join('\n')],
+];
+
 /**
  * Para las paridades con una copia congelada anterior al 28/12/2026: deshace SOLO lo que ese cambio suma (el campo `riesgo` al final del cuerpo y
- * `settings.errorWorkflow` con su marcador exacto). Si alguno falta o tiene otra forma, queda como está y la paridad lo delata. No muta el flujo.
+ * `settings.errorWorkflow` con su marcador exacto), y el texto de la pieza de protección de la conversación, apagada (`PIEZA_APAGADA`). Si alguno falta o tiene otra forma, queda como está y la paridad lo delata. No muta el flujo.
  */
 export function sinProteccionNiAlerta(f: Flujo): Flujo {
   const c = JSON.parse(JSON.stringify(f)) as Flujo;
   const p = nodo(c, 'Reportar mensaje (entrante)').parameters as J;
   const cuerpo = String(p['jsonBody']);
   if (cuerpo.endsWith(CAMPO)) p['jsonBody'] = `${cuerpo.slice(0, -CAMPO.length)} }); })() }}`;
+  for (const n of c.nodes) {
+    const q = n.parameters as J;
+    if (typeof q['jsCode'] === 'string') q['jsCode'] = PIEZA_APAGADA.reduce((js, [hoy, antes]) => js.split(hoy).join(antes), q['jsCode'] as string);
+  }
   const s = c.settings as J;
   if (s['errorWorkflow'] === 'REEMPLAZAR_ID_ERROR_WORKFLOW') delete s['errorWorkflow'];
   return c;

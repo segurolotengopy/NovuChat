@@ -42,7 +42,8 @@ const HUELLAS: [string, string, string][] = [
   // El Gmail tras una venta confirmada (10/11/2026) es SOLO de Antonio y de Rubén: cambió el origen de `normalizar-entrada` (el reporte a la consola no lleva correos) y de `resumen-del-turno` (restaura `gmailPedidoMs`). Los neutros NO lo adoptan:
   // Ad ID (17/11/2026): `config-del-negocio` y `normalizar-entrada` ganaron la campaña por Ad ID en el origen y en el neutro; las huellas se actualizaron.
   // Carrito del catálogo web (23/11/2026, módulo catalogo-web): el neutro reconoce `type: 'carrito'` solo con `carritoWeb: true`; huella actualizada.
-  ['normalizar-entrada.js', '4da01ff1efbef141', 'd2a28e4fc97baa96'],
+  // 28/12/2026: la pieza común de protección de la conversación, detrás de `CN_TENANT.protegeConversacion === true` (apagada); huella actualizada.
+  ['normalizar-entrada.js', '4da01ff1efbef141', 'a576639c1fd8678c'],
   // B2 03/12/2026: texto de comercio suspendido en positivo.
   ['puerta-del-turno.js', '3f8a837a3912eb78', '6ec6262c8cc709af'],
   ['resumen-del-turno.js', '9ae08c2c8e443766', '08eea9fd84116169'],

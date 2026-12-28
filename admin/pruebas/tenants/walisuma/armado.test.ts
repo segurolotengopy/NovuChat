@@ -253,7 +253,8 @@ describe('lo incluido es byte a byte igual a su fuente', () => {
     for (const f of [PRODUCCION, PRUEBA]) {
       // «Carga de entrada» lleva ANTEPUESTA la rama del carrito del catálogo web (módulo catalogo-web); el código común del core va después, sin una edición.
       // «Config del negocio» lleva delante la pieza de datos en vivo del core (26/12/2026), que ningún otro nodo lleva.
-      const delante = (n: string): string[] => (n === 'Config del negocio' ? [fuente('../src/core/datos/datos-en-vivo.js'), fuente('../src/core/datos/datos-de-consola.js')] : []);
+      const delante = (n: string): string[] => (n === 'Config del negocio' ? [fuente('../src/core/datos/datos-en-vivo.js'), fuente('../src/core/datos/datos-de-consola.js')]
+        : n === 'Normalizar entrada' ? [fuente('../src/core/conversacion/proteccion-de-conversacion.js')] : []); // protección de la conversación, apagada (28/12/2026)
       for (const [n, a] of pares) expect(codigo(f, n), n).toBe([...libs, comun, ...delante(n), n === 'Carga de entrada' ? cargaConCarrito(fuente(rutaNeutro(a))) : fuente(rutaNeutro(a))].join('\n\n') + '\n');
     }
   });

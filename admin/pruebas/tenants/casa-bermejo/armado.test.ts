@@ -262,7 +262,9 @@ describe('lo incluido es byte a byte igual a su fuente', () => {
       for (const [n, a] of pares) {
         const propio = n === 'Carga de entrada' ? cargaConCarrito(fuente(rutaNeutro(a))) : fuente(rutaNeutro(a));
         // «Config del negocio» lleva delante la pieza de datos en vivo del core (26/12/2026).
-        const delante = [...libs, comun, ...(n === 'Config del negocio' ? [fuente('../src/core/datos/datos-en-vivo.js'), fuente('../src/core/datos/datos-de-consola.js')] : [])];
+        const delante = [...libs, comun, ...(n === 'Config del negocio' ? [fuente('../src/core/datos/datos-en-vivo.js'), fuente('../src/core/datos/datos-de-consola.js')] : []),
+          // Protección de la conversación, apagada (28/12/2026).
+          ...(n === 'Normalizar entrada' ? [fuente('../src/core/conversacion/proteccion-de-conversacion.js')] : [])];
         expect(codigo(f, n), n).toBe(armado(delante, propio));
         sinEdicion(codigo(f, n), [...delante, propio], n);
       }
