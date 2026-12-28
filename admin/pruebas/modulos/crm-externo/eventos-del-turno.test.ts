@@ -38,10 +38,12 @@ describe('afirmativas', () => {
       expect(r[0]!.eventId).toBe(idDeEvento('comercio-a', 'consent.updated', '59100000001', 'no:env1'));
     }
   });
-  it('NIEGA el permiso: un «sí» aplicado no da ningún evento (enviar `true` es decisión pendiente)', () => {
-    for (const extra of [{ campanaEnvioId: 'env1' }, { idMeta: 'wamid.9' }]) {
-      expect(eventosCrmDelTurno(base({ evento: 'campana_respuesta', respuestaCampana: 'si', resultadoDeCampana: 'respuesta', ...extra }))).toEqual([]);
-    }
+  it('permiso: un «sí» aplicado da exactamente un opt-in true, y el reintento el mismo id', () => {
+    const e = base({ evento: 'campana_respuesta', respuestaCampana: 'si', resultadoDeCampana: 'respuesta', campanaEnvioId: 'env1' });
+    const r = eventosCrmDelTurno(e);
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ tipo: 'consent.updated', optInMarketing: true });
+    expect(eventosCrmDelTurno({ ...e, ahoraMs: AHORA + 5000 })[0]!.eventId).toBe(r[0]!.eventId);
   });
   it('handoff.requested por uso extendido', () => {
     const r = eventosCrmDelTurno(base({ aviso: 'operador' }));

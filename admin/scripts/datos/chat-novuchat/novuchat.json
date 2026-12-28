@@ -69,23 +69,24 @@
       }
     },
     "equipo": {
-      "valor": null,
+      "valor": {
+        "letra": "K",
+        "titulo": "Valor Estimado ($)"
+      },
       "responsable": {
-        "letra": "N",
-        "titulo": "Responsable"
+        "letra": "L",
+        "titulo": "Responsable Comercial"
       },
       "estado": {
         "letra": "M",
         "titulo": "Estado Comercial"
       },
       "proximaAccion": {
-        "letra": "K",
-        "titulo": "Próxima acción"
+        "letra": "N",
+        "titulo": "Próxima Acción / Fecha"
       }
     },
-    "extrasDelEquipo": {
-      "L": "Notas del equipo"
-    },
+    "extrasDelEquipo": {},
     "alCrear": {
       "etapaInicial": "1. Nuevo Lead",
       "origen": "Chatbot WhatsApp IA",

@@ -210,6 +210,7 @@ describe('planilla, excluidos y comercio fuera de la réplica', () => {
     expect(p['hoja']).toBe('Leads_CRM');
     expect(Object.keys(p['columnas'])).not.toContain('diagnostico');
     expect(Object.values(p['columnas'] as Record<string, { letra: string }>).map((c) => c.letra)).not.toContain('V');
+    expect(p['campoDeEtapa']).toBe('quePidio');
     expect(await correr(['--tenant', T, '--planilla', MAPA])).toBe(0);
   });
   it('los excluidos se guardan y un alta repetida sin el archivo los conserva; no se imprimen', async () => {
@@ -224,10 +225,18 @@ describe('planilla, excluidos y comercio fuera de la réplica', () => {
     await correr(['--tenant', T, '--planilla', MAPA, '--aplicar']);
     await correr(['--tenant', T, '--key-id', KEY, '--aplicar']);
     await db.doc(`tenants/${T}/crmExterno/replica`).set({ datos: '{}' });
+    // (sin revisiones usadas, el documento se borra entero)
     expect(await correr(['--revertir', '--tenant', T, '--aplicar'])).toBe(0);
     expect(await doc('destino')).toBeUndefined();
     expect(await doc('planilla')).toBeUndefined();
     expect(await doc('replica')).toBeUndefined();
+  });
+  it('revertir conserva solo `revBase`, con la mayor revisión usada, y repetirlo no cambia nada', async () => {
+    await correr(['--tenant', T, '--key-id', KEY, '--aplicar']);
+    await db.doc(`tenants/${T}/crmExterno/replica`).set({ revBase: 3, datos: JSON.stringify({ a: { r: 7 }, b: { r: 2 } }), conteos: {} });
+    expect(await correr(['--revertir', '--tenant', T, '--aplicar'])).toBe(0);
+    expect(await doc('replica')).toEqual({ revBase: 7 });
+    expect(await correr(['--revertir', '--tenant', T])).toBe(0);
   });
   it('NIEGA: CEAMI, un archivo ilegible y un mapa inválido', async () => {
     for (const t of ['ceami', 'ceami-demo']) {
