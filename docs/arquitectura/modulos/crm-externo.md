@@ -96,7 +96,7 @@ esquema del receptor (`esquema-receptor.ts`).
   el alta del CRM no las declara, así que se guardan sin rótulo.
 - **Etapa vigente en otra columna:** el archivo de datos puede declarar, FUERA del bloque `crm` (que se inyecta en el flujo),
   `crmExterno.campoDeEtapa` con el nombre de una columna del mapa. `row.stage` sale de ella (vacía: no se manda etapa), la de
-  ingreso va en `fields.etapa_inicial` y la columna elegida no se repite en `fields`. La marca de riesgo se busca en las dos.
+  ingreso va en `fields.etapa_inicial` y la columna elegida no se repite en `fields`.
   Un nombre que no es una columna, o una clave desconocida en `crmExterno`, hace fallar el alta. Cambiar la declaración exige
   volver a correr el alta con `--planilla`.
 - **Moneda:** `Bs` o `BOB` viajan como `BOB`; `$us`, `US$` o `USD`, como `USD`. Con cualquier otra declarada, el valor va en
@@ -104,7 +104,7 @@ esquema del receptor (`esquema-receptor.ts`).
 - **Valor del comercio interno de NovuChat:** la columna se titula «Valor Estimado ($)» y no hay moneda declarada, así que el
   valor viaja como texto en `fields.valor`. El signo `$` del título no dice si son dólares o bolivianos: no se declara
   `config/crm.moneda` mientras el equipo no lo confirme.
-- **Longitudes:** el receptor cuenta unidades UTF-16; los textos se recortan así, sin partir un emoji.
+- **Longitudes:** el receptor cuenta unidades UTF-16. El recorte, sin partir un emoji, se aplica solo a lo que viaja en el evento.
 - **Celdas vaciadas:** un campo vacío se omite del evento, y el CRM conserva el valor anterior.
 
 - **Bajas:** `no_contactar` sale si lo dice la hoja, `tenants/{t}/bajas` o `conversaciones.noContactar == true` (se leen solo

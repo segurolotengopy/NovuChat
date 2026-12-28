@@ -157,11 +157,15 @@ export function encabezadosCorrectos(config: ConfigPlanilla, fila: Record<string
 // ---------------------------------------------------------------------------
 // La fila como evento
 // ---------------------------------------------------------------------------
-const limpiar = (v: unknown, max = 500): string => {
+/** El texto entero de una celda, saneado. Con él se decide; el recorte (`acotar`) es solo para lo que viaja. */
+const limpiar = (v: unknown): string => {
   if (typeof v !== 'string' && typeof v !== 'number' && typeof v !== 'boolean') return '';
-  const t = String(v).replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, '').trim();
-  return acotar(t, max);
+  return String(v).replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, '').trim();
 };
+
+/** Los primeros `n` caracteres (puntos de código). */
+const comienzo = (t: string, n: number): string => Array.from(t).slice(0, n).join('');
+const digitos = (t: string): string => t.replace(/\D/g, '');
 
 /** Hasta `max` unidades UTF-16 (así mide el receptor), sin partir un par sustituto. */
 function acotar(t: string, max: number): string {
@@ -214,27 +218,30 @@ export function filaParaElCrm(tenantId: string, config: ConfigPlanilla, fila: Re
     const c = config.columnas[campo];
     return c ? fila[c.letra] : undefined;
   };
-  const de = (campo: string, max?: number): string => limpiar(crudo(campo), max);
+  const entera = (campo: string): string => limpiar(crudo(campo));
+  const de = (campo: string, max = 500): string => acotar(entera(campo), max);
   if (Object.values(config.columnas).every((c) => limpiar(fila[c.letra]) === '')) return { omitida: 'vacia' };
-  const id = de('id', 80);
+  const id = entera('id');
   if (id === '') return { omitida: 'sin_id' };
-  const telefono = de('telefono', 40).replace(/\D/g, '');
+  const telefono = digitos(comienzo(entera('telefono'), 40));
   if (!/^[1-9][0-9]{9,14}$/.test(telefono)) return { omitida: 'sin_telefono' };
   const ref = sha256(`${tenantId}|${id}|${telefono}`);
   if (o.excluidos.has(telefono)) return { omitida: 'excluida', ref };
-  const noContactar = o.noContactar.has(telefono) || !/^(|no|false|0)$/i.test(de('noContactar', 40));
+  const noContactar = o.noContactar.has(telefono) || !/^(|no|false|0)$/i.test(entera('noContactar'));
   const enRiesgo = { omitida: 'riesgo' as const, ref, telefono, noContactar };
   if (o.enRiesgo.has(telefono)) return enRiesgo;
   for (const campo of Object.keys(config.columnas)) {
     if (!CAMPOS_DE_MARCA.test(campo) && campo !== config.campoDeEtapa) continue;
-    const t = de(campo);
-    if (/\briesgo\b/i.test(t) || config.marcasDeRiesgo.includes(t)) return enRiesgo;
+    const t = entera(campo);
+    if (/\briesgo\b/i.test(t) || /\briesgo\b/i.test(comienzo(t, 500)) || config.marcasDeRiesgo.includes(t)) return enRiesgo;
   }
+  // Un número nunca sale recortado: la celda entera tiene que dar el mismo.
+  if (telefono !== digitos(entera('telefono'))) return { omitida: 'sin_telefono' };
 
   const contact: Record<string, unknown> = { phone_e164: `+${telefono}` };
   const nombre = de('nombre', 160);
   const empresa = de('empresa', 160);
-  const origen = de('origen', 80);
+  const origen = entera('origen');
   if (nombre !== '') contact['full_name'] = nombre;
   if (empresa !== '') contact['company'] = empresa;
   const fuente = fuenteDelCrm(origen);
@@ -249,29 +256,29 @@ export function filaParaElCrm(tenantId: string, config: ConfigPlanilla, fila: Re
   if (etapa !== '') row['stage'] = etapa;
 
   const valor = crudo('valor');
-  const textoValor = limpiar(valor, 80);
+  const textoValor = limpiar(valor);
   const numero = typeof valor === 'number' ? valor : /^\d{1,12}(\.\d{1,2})?$/.test(textoValor) ? Number(textoValor) : NaN;
   const moneda = o.moneda.toUpperCase();
   const admitida = tiene(MONEDAS_DEL_CRM, moneda) ? MONEDAS_DEL_CRM[moneda] : undefined;
   const esMonto = Number.isFinite(numero) && numero >= 0;
   if (esMonto && admitida !== undefined) { row['amount'] = numero; row['currency'] = admitida; }
-  else if (textoValor !== '') fields['valor'] = esMonto && o.moneda !== '' ? `${textoValor} ${o.moneda}` : textoValor;
+  else if (textoValor !== '') fields['valor'] = acotar(esMonto && o.moneda !== '' ? `${textoValor} ${o.moneda}` : textoValor, 80);
 
   for (const [campo, destino] of [['fecha', 'created_at'], ['ultimaInteraccion', 'last_interaction_at']] as const) {
-    const t = de(campo, 40);
+    const t = entera(campo);
     if (t === '') continue;
     const iso = fechaDeCelda(t);
     if (iso) row[destino] = iso;
-    else fields[campo] = t;
+    else fields[campo] = acotar(t, 40);
   }
 
   const APARTE = new Set([...FUERA_DE_FIELDS, campoDeEtapa]);
   for (const campo of Object.keys(config.columnas).sort()) {
     if (APARTE.has(campo)) continue;
-    const t = de(campo);
+    const t = de(campo, campo === 'origen' ? 80 : 500);
     if (t !== '') fields[campo] = t;
   }
-  fields['id'] = id;
+  fields['id'] = acotar(id, 80);
   row['fields'] = Object.fromEntries(Object.entries(fields).map(([k, v]) => [claveDelCrm(k), v] as const)
     .sort(([a], [b]) => (a < b ? -1 : 1)));
   const summary = de('resumen', 2000);

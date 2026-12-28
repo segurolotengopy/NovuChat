@@ -134,7 +134,7 @@ describe('etapa vigente en otra columna', () => {
     expect((lista(shady, { ...fila, quePidio: '' }) as FilaLista).row['stage']).toBeUndefined();
   });
 
-  it('la marca de riesgo se detecta en las dos columnas', () => {
+  it('las filas omitidas no dependen de cuál de las dos columnas sea la vigente', () => {
     for (const campo of ['etapaInicial', 'quePidio']) {
       expect(lista(shady, { ...fila, [campo]: 'En riesgo' }), campo).toMatchObject({ omitida: 'riesgo' });
     }
