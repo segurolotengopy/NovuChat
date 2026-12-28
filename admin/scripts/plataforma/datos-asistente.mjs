@@ -115,7 +115,7 @@ const SHA = /(?<![\p{L}\p{N}])(?=\d*[a-f])[0-9a-f]{7,64}(?![\p{L}\p{N}])/giu;
 /** Solo en `--pruebas`: un resultado de batería (`60/60`) y un número de PR (`#1466`) no son parte de un teléfono. */
 const FRACCION_O_PR = /(?<![\d/])\d{1,3}\/\d{1,3}(?![\d/])|#\d{1,6}(?!\d)/g;
 /** 8 cifras o más, con hasta 3 signos o espacios entre cada dos, fuera de una fecha con hora y de un sha. */
-const traeTelefono = (texto) => /\d(?:[^\p{L}\d]{0,3}\d){7,}/u.test(texto.normalize('NFKC').replace(/\p{Cf}/gu, '')
+export const traeTelefono = (texto) => /\d(?:[^\p{L}\d]{0,3}\d){7,}/u.test(texto.normalize('NFKC').replace(/\p{Cf}/gu, '')
   // Lo quitado deja una letra: así las cifras de los dos lados no se suman.
   .replace(FECHA_Y_HORA, ' x ').replace(SHA, ' x '));
 
