@@ -1943,10 +1943,21 @@ describe('Configuración del negocio como fuente de verdad', () => {
   });
 
   it('los mensajes fijos están topeados', async () => {
-    for (const campo of ['mensajeCierre', 'mensajeErrorTemporal',
+    for (const campo of ['mensajeSaludo', 'mensajeCierre', 'mensajeErrorTemporal',
                          'mensajeReservaNoConfirmada', 'mensajeComercioSuspendido']) {
       await assertFails(setDoc(doc(adminA(), `tenants/${A}/config/negocio`),
         { ...configValida('u-admin-a'), [campo]: 'x'.repeat(301) }));
+    }
+  });
+
+  it('el saludo es texto de hasta 300: ni otro tipo ni otro rol', async () => {
+    const ruta = `tenants/${A}/config/negocio`;
+    for (const mensajeSaludo of [5, null, ['Hola'], { a: 'Hola' }, true]) {
+      await assertFails(setDoc(doc(adminA(), ruta), { ...configValida('u-admin-a'), mensajeSaludo }));
+    }
+    await assertFails(setDoc(doc(operA(), ruta), { ...configValida('u-oper-a'), mensajeSaludo: 'Hola' }));
+    for (const mensajeSaludo of ['', 'x'.repeat(300)]) {
+      await assertSucceeds(setDoc(doc(adminA(), ruta), { ...configValida('u-admin-a'), mensajeSaludo }));
     }
   });
 

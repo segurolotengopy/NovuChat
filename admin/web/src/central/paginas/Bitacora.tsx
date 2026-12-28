@@ -171,7 +171,9 @@ export function Bitacora() {
               <td><TextoSeguro valor={f.resultado} maxLargo={20} /></td>
               {/* Enmascarado en origen: la regla de Firestore rechaza un número completo. */}
               <td><TextoSeguro valor={f.destinoEnmascarado} maxLargo={20} /></td>
-              <td><TextoSeguro valor={f.codigo} maxLargo={24} /></td>
+              {/* Entero, sin `maxLargo`: el motivo de un pase admite 40 caracteres y aquí se cortaba a 24 sin aviso.
+                  Como texto de la celda, se lee con teclado y lector de pantalla sin abrir nada. */}
+              <td><TextoSeguro valor={f.codigo} /></td>
               <td><TextoSeguro valor={f.detalle} maxLargo={120} /></td>
               <td>{typeof f.latenciaMs === 'number' ? `${(f.latenciaMs / 1000).toFixed(1)} s` : '—'}</td>
             </tr>

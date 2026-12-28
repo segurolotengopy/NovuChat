@@ -858,7 +858,7 @@ service cloud.firestore {
             // Quién atiende, para los textos fijos («Rubén te responde…»).
             'nombreQuienAtiende',
             // Mensajes fijos
-            'mensajes', 'mensajeCierre', 'mensajeErrorTemporal',
+            'mensajes', 'mensajeSaludo', 'mensajeCierre', 'mensajeErrorTemporal',
             'mensajeReservaNoConfirmada', 'mensajeComercioSuspendido',
             'instruccionesExtra',
             // COMPORTAMIENTO GENERAL VERIFICADO EN EL SERVIDOR (17/09/2026).
@@ -973,6 +973,11 @@ service cloud.firestore {
                     && !d.nombreQuienAtiende.matches('(?is).*(banc|pag[oóu]|dep[oó]sit|transferenc|tesorer|acreditad|verificad|comprobante|recibimos|\\bbots?\\b|robot|human[oa]s?|persona real|persona de verdad|soy una persona|\\breal\\b|carne y hueso|inteligencia artificial|\\bi[. ]?a\\b|\\ba[.]?i\\b|no soy (un|una)\\b|www[.]|[.](com|net|org|bo|me|app|io|gl|ly)\\b|([0-9][^0-9]{0,3}){6,}|\\b(bnb|bcp|fie|asfi|sin|jefe|bcb|bisa|bmsc|qr|meta)\\b|uni[oó]n|mercantil|ganadero|econ[oó]mico|fassil|tigo ?money|prodem|ecofuturo|cobranzas?|\\byape\\b|\\byap[eé](a|o|ame)|whatsapp|soporte|impuestos nacionales|polic[ií]a|sistema|tu jefe|ya pag).*')))
 
 
+            // EL SALUDO (28/12/2026): opcional, texto de hasta 300. En línea y sin `let`, como
+            // `nombreQuienAtiende`: ausente cuesta solo `in`, `!` y `||`. Editarlo no lo pone en uso: el
+            // servidor solo entrega el texto aprobado (`datosDeConsola.ts`).
+            && (!('mensajeSaludo' in d)
+                || (d.mensajeSaludo is string && d.mensajeSaludo.size() <= 300))
             && d.get('mensajes', {}) is map
             // Se puede escribir MIENTRAS EL COMERCIO ESTÁ ACTIVO, porque toda
             // escritura de configuración exige `tenantOperativo`. Consecuencia

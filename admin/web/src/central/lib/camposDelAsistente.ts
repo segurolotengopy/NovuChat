@@ -3,7 +3,7 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../../core/lib/firebase';
 import { useSesion } from '../../core/lib/contexto';
 import {
-  IDS_CAMPOS, camposVisibles, variantesDeFicha,
+  IDS_CAMPOS, camposVisibles, mensajesConAprobacion, variantesDeFicha,
 } from '../../../../functions/src/central/campos-del-asistente';
 import type { FichaConVariantes, IdCampo, IdVariante } from '../../../../functions/src/central/campos-del-asistente';
 
@@ -18,7 +18,7 @@ import type { FichaConVariantes, IdCampo, IdVariante } from '../../../../functio
  * TODOS LOS CAMPOS. ES SOLO PRESENTACIÓN: no cambia lo que el servidor permite.
  */
 export function useCamposDelAsistente(tenantId: string | undefined):
-  { visibles: ReadonlySet<IdCampo> | null; ocultosPorVariante: IdCampo[] } {
+  { visibles: ReadonlySet<IdCampo> | null; ocultosPorVariante: IdCampo[]; conAprobacion: boolean } {
   const { permisos } = useSesion();
   const [variantes, setVariantes] = useState<IdVariante[] | null | undefined>(undefined);
   const [ficha, setFicha] = useState<FichaConVariantes | undefined>(undefined);
@@ -30,7 +30,7 @@ export function useCamposDelAsistente(tenantId: string | undefined):
       (d) => { setFicha(d.data()); setVariantes(variantesDeFicha(d.data())); },
       () => setVariantes(null));
   }, [tenantId]);
-  if (variantes === undefined) return { visibles: null, ocultosPorVariante: [] };
+  if (variantes === undefined) return { visibles: null, ocultosPorVariante: [], conAprobacion: false };
   const visibles = permisos.propietario ? new Set<IdCampo>(IDS_CAMPOS) : camposVisibles(variantes, ficha);
-  return { visibles, ocultosPorVariante: IDS_CAMPOS.filter((c) => !visibles.has(c)) };
+  return { visibles, ocultosPorVariante: IDS_CAMPOS.filter((c) => !visibles.has(c)), conAprobacion: mensajesConAprobacion(variantes) };
 }

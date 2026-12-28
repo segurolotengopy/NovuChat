@@ -85,7 +85,7 @@ const CLAVES_POR_CAMPO: Record<IdCampo, readonly string[]> = {
   calendarioId: ['calendarioId'], politicaCancelacion: ['politicaCancelacion'],
   horario: ['horarios'], nombreAsistente: ['nombreAsistente'], nombreQuienAtiende: ['nombreQuienAtiende'],
   tratamiento: ['tratamiento'], estiloEmojis: ['estiloEmojis'], instruccionesExtra: ['instruccionesExtra'],
-  mensajeCierre: ['mensajeCierre'], mensajeErrorTemporal: ['mensajeErrorTemporal'],
+  mensajeSaludo: ['mensajeSaludo'], mensajeCierre: ['mensajeCierre'], mensajeErrorTemporal: ['mensajeErrorTemporal'],
   mensajeReservaNoConfirmada: ['mensajeReservaNoConfirmada'],
   mensajeComercioSuspendido: ['mensajeComercioSuspendido'],
   catalogoWeb: ['catalogoWebActivo', 'paleta'],
@@ -150,6 +150,8 @@ export function datosDeNegocio(v: Record<string, unknown>): Record<string, strin
     // Con otro, la pantalla muestra un trato que el asistente no usa y «Guardar» lo cambia sin que nadie lo pida.
     tratamiento: String(v['tratamiento'] ?? TRATAMIENTO_SIN_ELEGIR),
     estiloEmojis: String(v['estiloEmojis'] ?? 'pocos'),
+    // Solo si el documento lo trae: quien no lo usa guarda igual, llegue antes la consola o la regla.
+    ...(v['mensajeSaludo'] === undefined ? {} : { mensajeSaludo: String(v['mensajeSaludo']) }),
     mensajeCierre: String(v['mensajeCierre'] ?? ''),
     mensajeErrorTemporal: String(v['mensajeErrorTemporal'] ?? ''),
     mensajeReservaNoConfirmada: String(v['mensajeReservaNoConfirmada'] ?? ''),
