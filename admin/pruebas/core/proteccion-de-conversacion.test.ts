@@ -3,6 +3,7 @@
  *
  * Dos corpus de frases INVENTADAS:
  *  - `ajuste`: con el que se afinó la pieza. Su acierto NO dice cómo rinde con frases nuevas.
+ *    Incluye un primer grupo a ciegas (200 frases): la versión de entonces dio 28 de 60 y 1 falsa alarma de 140; después se afinó con él y dejó de ser independiente.
  *  - `apartado`: escrito a ciegas por quien no vio la pieza ni el otro corpus, y medido UNA vez con la pieza ya cerrada (28/12/2026): 32 de 60 y 2 falsas
  *    alarmas de 140. Esa es la cifra honesta: la pieza es una red parcial. Si alguien la afina mirando `apartado`, deja de ser una medida
  *    independiente: hay que escribir otro y anotar su resultado.
