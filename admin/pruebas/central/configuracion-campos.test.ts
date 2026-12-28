@@ -99,7 +99,7 @@ describe('clavesAOmitir', () => {
   });
   it('sin dato por comercio omite solo lo que ningún flujo lee', () => {
     const fuera = clavesAOmitir(camposVisibles(null));
-    expect([...fuera].sort()).toEqual(['mensajeComercioSuspendido', 'nombreQuienAtiende']);
+    expect([...fuera].sort()).toEqual(['mensajeComercioSuspendido', 'mensajeSaludo', 'nombreQuienAtiende']);
   });
   it('venta-digital: el mapa, el pin y la paleta se omiten juntos con su campo', () => {
     const fuera = clavesAOmitir(camposVisibles(['venta-digital']));
