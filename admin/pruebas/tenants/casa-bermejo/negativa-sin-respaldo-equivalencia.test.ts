@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RAIZ_REPO } from '../../core/fuente-vm';
+import { sinProteccionNiAlerta } from '../../lib/reporte-entrante';
 import { sinElControl } from './mundo';
 
 const leer = (r: string): string => readFileSync(join(RAIZ_REPO, r), 'utf8');
@@ -76,7 +77,8 @@ describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativ
       const hoy = leer(`Flujos/clientes/casa-bermejo/${archivo}`);
       expect(hoy.split(esc(NUEVA)).length - 1, 'la pieza nueva está incluida').toBeGreaterThan(0);
       // 26/12/2026: el control de respaldo se compara aparte (`control-de-respaldo-flujo.test.ts`); sin él, los bytes son los de antes de encenderlo.
-      const sinControl = JSON.stringify(sinElControl(JSON.parse(hoy)), null, 2) + '\n';
+      // 28/12/2026: `sinProteccionNiAlerta` quita SOLO el campo `riesgo` del reporte entrante y la alerta de envío incierto; las huellas no se tocan.
+      const sinControl = JSON.stringify(sinElControl(sinProteccionNiAlerta(JSON.parse(hoy))), null, 2) + '\n';
       const devuelto = sinControl.split(esc(NUEVA)).join(esc(VIEJA));
       expect(sha(devuelto)).toBe(huella);
     });

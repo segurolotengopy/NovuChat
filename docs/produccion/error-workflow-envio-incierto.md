@@ -114,6 +114,7 @@ En el JSON de cada flujo con relé: `"settings": { "errorWorkflow": "REEMPLAZAR_
 Hoy lo llevan `rroca-emma` (producción y prueba) y `rroca-evy` cuando su canal de envío es
 `rele` (con `graph` no lleva nada: no hay relé ni «Detener»). Los armadores
 (`construir.mjs`) lo escriben y su guardia exige el marcador o un id ya resuelto.
+Desde el 28/12/2026 también Casa Bermejo y Walisuma (producción), con la opción `errorWorkflow` de `construir-venta.mjs`.
 
 `scripts/preparar-import.sh` y `scripts/publicar-flujo.sh` lo resuelven por NOMBRE con
 `scripts/lib/resolver-error-workflow.py`: buscan «NovuChat — Error de envío incierto» en

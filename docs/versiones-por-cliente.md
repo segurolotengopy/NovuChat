@@ -742,3 +742,13 @@ el horario frente al de NovuTienda y el del sábado por tienda, aprobar las fras
 `walisuma.json`: reemplaza el primer saludo y conserva el nombre del cliente donde ya se usa. Los tres textos libres
 (saludo, despedida y aviso de error) viajan solo si coinciden con el texto aprobado al encenderlos. 0 nodos y 0 mensajes por
 conversación. Lo cierra publicar el versionado, con botón de Andres.
+
+## Atraso declarado al 28/12/2026 (protección de la conversación y alerta de envío incierto): sin publicar
+
+| Flujo | Qué cambia en el versionado |
+|---|---|
+| `casa-bermejo.json`, `walisuma.json` | El reporte del entrante manda `riesgo: true` junto a `no_contactar` cuando «Normalizar entrada» trae la marca, y solo entonces; `settings.errorWorkflow` con el marcador de la alerta de envío incierto (opción `errorWorkflow` de `construir-venta.mjs`, solo en producción). |
+| `shady-curi.json` | Solo el reporte del entrante. La alerta ya la llevaba. |
+
+0 nodos y 0 mensajes por conversación. La retención de ejecuciones no cambia (`none`). Al publicar, `publicar-flujo.sh` resuelve la alerta por
+nombre y aborta si el flujo «NovuChat — Error de envío incierto» no está en ese n8n. Lo cierra publicar los tres, con botón de Andres.

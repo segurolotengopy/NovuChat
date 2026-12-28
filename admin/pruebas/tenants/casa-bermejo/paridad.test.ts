@@ -8,6 +8,7 @@
  * (3) ANTES contra AHORA da 0 diferencias nuevas y 0 declaradas sin uso, y la corrida es determinista; (4) el comparador tiene DIENTES: tres mutaciones sembradas en una copia en memoria del AHORA
  * (un texto fijo, un botón y la moneda de un monto) lo hacen fallar; (5) la tabla de diferencias declaradas solo puede achicarse.
  */
+import { sinProteccionNiAlerta } from '../../lib/reporte-entrante';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -154,8 +155,9 @@ describe('1. la copia congelada es la que se dice', () => {
     // 17/12/2026: admite SOLO el nuevo orden de lecturas del miniCRM (conexiones de esos cuatro nodos, posición, executeOnce y los dos lookupValue); `alOrdenViejo` lo deshace y nada más.
     // 18/12/2026: sin los 4 nodos de la ráfaga (sección 6) y (Haiku 5.5) admitiendo SOLO la cadena de Claude en lugar de la llamada a Gemini (`alModeloViejo`).
     // 23/12/2026 (punto 7): el reporte saliente suma SOLO `pase` (contrato del servidor); `sinPase` quita esa sentencia y nada más.
+    // 28/12/2026: `sinProteccionNiAlerta` quita SOLO el campo `riesgo` del reporte entrante y la alerta de envío incierto.
     const sinPase = (f: Flujo): Flujo => JSON.parse(JSON.stringify(f).split(' if (m.pase) r.pase = m.pase;').join('')) as Flujo;
-    expect(sinCodigoNiDatos(alModeloViejo(alOrdenViejo(sinViaEnlace(sinRafaga(sinPase(ahoraF)))), ANTES_F))).toEqual(sinCodigoNiDatos(ANTES_F));
+    expect(sinCodigoNiDatos(alModeloViejo(alOrdenViejo(sinViaEnlace(sinRafaga(sinPase(sinProteccionNiAlerta(ahoraF))))), ANTES_F))).toEqual(sinCodigoNiDatos(ANTES_F));
     // «Config base»: cada asignación de ANTES sigue con el mismo nombre, tipo y valor; las únicas nuevas son los datos del tenant (`datosDelTenant` del manifiesto).
     const asignaciones = (f: Flujo): Record<string, unknown>[] => (((f.nodes.find((n) => n.name === 'Config base')!.parameters as Record<string, unknown>)['assignments'] as Record<string, unknown>)['assignments']) as Record<string, unknown>[];
     const sinId = (x: Record<string, unknown>): unknown => ({ name: x['name'], type: x['type'], value: x['value'] });
