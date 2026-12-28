@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { codigoDeRespuesta, CREDENCIAL_ANTHROPIC, FUENTE_PROVEEDOR, LLAMADA_DE_VENTA, nombreAnthropic, NODOS_HTTP_DEL_CONTROL, nodosDeLaLlamada } from './modelo.mjs';
 
 export const FUENTE_RESPALDO = readFileSync(new URL('./control-de-respaldo.js', import.meta.url), 'utf8').trimEnd();
+const FUENTE_SISTEMA = readFileSync(new URL('./control-de-respaldo-sistema.js', import.meta.url), 'utf8').trimEnd();
 const FINAL = LLAMADA_DE_VENTA.nodo;
 const LLAMADA = nombreAnthropic(FINAL);
 const [REVISAR, REHACER, REVISAR_2] = NODOS_HTTP_DEL_CONTROL;
@@ -21,7 +22,8 @@ const TIEMPO_DE_REVISION = 4000;
 const REINTENTO = { retryOnFail: true, maxTries: 2, waitBetweenTries: 500 };
 const TIEMPO_DE_REHACER = 6000;
 
-/** `o`: { modelo, credencial, reservados (con qué empiezan las líneas del contexto con datos del cliente) }. */
+/** `o`: { modelo, credencial, reservados (con qué empiezan las líneas del contexto con datos del cliente), todoEnElSistema? }.
+ *  `todoEnElSistema: true`: el flujo pone los datos del turno en la instrucción de sistema (no en una parte aparte del último mensaje): `reservados` se filtra ahí (`control-de-respaldo-sistema.js`). Ausente, los nodos no cambian. */
 function nodosDelControl(flujo, o) {
   if (!Array.isArray(o.reservados) || o.reservados.length === 0 || o.reservados.some((x) => typeof x !== 'string' || x.trim().length < 5)) throw new Error('control de respaldo: faltan «reservados»');
   const [x, y] = flujo.nodes.find((n) => n.name === FINAL).position;
@@ -30,7 +32,9 @@ function nodosDelControl(flujo, o) {
   const codigo = (name, dx, lineas, notes) => ({ id: id(name), name, type: 'n8n-nodes-base.code', typeVersion: 2, position: [x + dx, y + 220], parameters: { jsCode: [FUENTE_PROVEEDOR, FUENTE_RESPALDO, ...lineas].join('\n') }, notes });
   const http = (name, dx, timeout) => ({ ...nodosDeLaLlamada(LLAMADA_DE_VENTA, [x, y], { timeout, credencial: o.credencial || CREDENCIAL_ANTHROPIC, modelo: o.modelo })[1], id: id(name), name, position: [x + dx, y + 330], notes: 'Control de respaldo: consulta a Anthropic. Si falla, el nodo siguiente decide (nunca corta el turno).' });
   const cuerpo = "const cuerpo = $('Decidir turno').first().json.cuerpoModelo;";
-  const turno = `const turno = rsDelTurno(cuerpo, ${j(o.reservados)});`;
+  const turno = o.todoEnElSistema === true
+    ? `${FUENTE_SISTEMA}\nconst turno = rsDelTurno(rsRevisable(cuerpo, ${j(o.reservados)}), ${j(o.reservados)});`
+    : `const turno = rsDelTurno(cuerpo, ${j(o.reservados)});`;
   return {
     nuevos: [
       codigo(RESPUESTA, 0, [cuerpo, turno, `return [{ json: rsPrimera(mdRespuesta($input.first().json), turno, ${j(o.modelo)}) }];`], 'La respuesta del modelo con la forma de siempre y el pedido de la revisión.'),

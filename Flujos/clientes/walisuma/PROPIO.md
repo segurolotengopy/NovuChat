@@ -61,6 +61,17 @@ Módulo `crm` (la rama `ramaCrm` la genera el módulo; no se copia). Cuelga de �
 - **Mensajes por conversación: sin cambio (0 agregados o quitados).** El tope de nodos 56 -> 64 (prueba 51 -> 59) lo aprobó Andres (D2, 10/11/2026): `docs/versiones-por-cliente.md`.
 - **Pruebas:** `crm.test.ts` (unidades y flujo), `armado.test.ts` (64 y 59, la rama entre «Armar mensajes» y «Resumen del turno») y Walisuma en `admin/pruebas/modulos/crm/crm-hallazgos-flujos.test.ts`.
 
+## Control de respaldo (27/12/2026)
+
+El control común de `Flujos/src/core/modelo/control-de-respaldo.{js,mjs}`, encendido con `configBase.controlDeRespaldo: "true"`: **89 nodos** en producción y **81** en la prueba (+7), **0 mensajes** y de 1 a 3 consultas más al modelo por turno conversado. Sin código propio.
+
+- **Opción `todoEnElSistema`** (`control-de-respaldo-sistema.js`): el motor de venta digital pone los datos del turno en la instrucción de sistema. La revisión recibe lo mismo que el modelo menos la línea «DATOS DE ENTREGA ya conocidos»; la ficha del anuncio viaja junto a la pregunta, nunca como dato del comercio.
+- **En el turno** (`Flujos/src/modulos/venta-digital/respaldo-en-el-turno.js`): sin respuesta aprobada, el pedido, la entrega y la ficha se resuelven igual y sale la frase `consultaSinDato` (o `fueraDeCatalogo`) con el botón y el aviso (uno cada 30 minutos por teléfono). Con la revisión caída, cada teléfono activo puede generar un aviso al comercio cada 30 minutos.
+- **LÍMITE DECLARADO, el `detalle` de las líneas:** el control revisa el **mensaje al cliente**, y **NO el `detalle` de cada línea** del pedido. En el `detalle` (texto libre que sale en el resumen y va a la ficha y al pedido) el modelo puede anotar un color, un reparto entre colores o una promesa que nadie dijo, **igual que en la versión en vivo**. Se guarda como lo propone el modelo, con la limpieza de siempre (`vcLineas`). El 27/12/2026 se probó un filtro en código y se retiró por decisión de Andres: seguía perdiendo cantidades que el cliente sí había dicho. Casa Bermejo tiene su propio filtro (`ddDetallesDichos`) y no cambia.
+- **Límites:** el umbral y la política del envío no los recibe el modelo ni la revisión (los escribe el código). Los campos de la entrega (ciudad, dirección, nombre) no pasan por la revisión. Al pedir la ubicación sin texto aprobado sale el botón de recepción (para escribirle a la encargada) y no el de ubicación; la ubicación se pide en el turno siguiente que se apruebe.
+- **Si el revisor aprueba por error:** el código frena importes que no están en el catálogo («le descontamos 50 Bs»), la gratuidad del envío y la forma «se lo/la entregamos…». No frena un porcentaje de descuento, un regalo, una rebaja por un importe que sí es precio del catálogo, una rebaja escrita en letras ni un plazo («le llega en 2 días», «llega mañana», «la entrega es mañana», «en 24 horas», «llega el viernes», «una semana»): esas frases salen, igual que en main, y dependen del revisor.
+- **Pruebas:** `admin/pruebas/tenants/walisuma/control-de-respaldo.test.ts`.
+
 ## Alcance contractual: catálogo y campañas
 
 - **Catálogo: solo Consola, sin Odoo.** El asistente vende lo que figura en el catálogo de la Consola; no hay conexión con Odoo.

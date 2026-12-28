@@ -1,6 +1,7 @@
 /**
  * EL ARMADO del esqueleto de Walisuma (`Flujos/clientes/walisuma/construir.mjs`): lo que el JSON versionado tiene y lo que NO puede tener. Se prueba NEGANDO: cada guardia se prueba contra un JSON dañado a propósito.
  */
+import { NODOS_DEL_CONTROL } from '../../../../Flujos/src/core/modelo/control-de-respaldo.mjs';
 import { spawnSync } from 'node:child_process';
 import { entornoDelEmulador } from '../../core/entorno-del-hijo.ts';
 import { createHash } from 'node:crypto';
@@ -43,18 +44,19 @@ describe('tamaño y composición', () => {
     // +2 Haiku 5.5 (20/12/2026, orden de Andres: «Preparar pedido» y «Conversar con el modelo (Anthropic)»): producción 78, prueba 72.
     // +2 la vía «enlace» del guardado de la imagen saliente (QR por enlace, 22/12/2026, plan PR-2): producción 80, prueba 74.
     // +2 la ficha vigente del anuncio (módulo campanas, 23/12/2026; solo producción): producción 82, prueba 74. Tope pendiente de la autorización de Andres.
-    expect(PRODUCCION.nodes.length).toBe(82);
-    expect(PRUEBA.nodes.length).toBe(74);
+    // +7 el control de respaldo (27/12/2026, dato `controlDeRespaldo`): producción 89, prueba 81. El tope del manifiesto sigue en 82: la guardia suma los 7 nodos del control.
+    expect(PRODUCCION.nodes.length).toBe(89);
+    expect(PRUEBA.nodes.length).toBe(81);
     expect(C.TOPE_DE_NODOS).toBe(82);
   });
   it('los 11 nodos del PR-3 están (el esqueleto de 36 más 11), sin repetirse', () => {
     for (const n of C.NODOS_DEL_PR3 as string[]) { expect(nombres(PRODUCCION)).toContain(n); expect(nombres(PRUEBA)).toContain(n); }
     expect(new Set(C.NODOS_DEL_PR3).size).toBe(11);
   });
-  it('NEGADO: un flujo con más de 82 nodos viola la guardia', () => {
+  it('NEGADO: un flujo con más de 89 nodos viola la guardia', () => {
     const f = clonar(PRODUCCION);
     for (let i = 0; i < 1; i++) f.nodes.push({ id: `extra-${i}`, name: `Extra ${i}`, type: 'n8n-nodes-base.noOp', typeVersion: 1, position: [0, 0], parameters: {} } as never);
-    expect(C.guardias('produccion', f).join(' ')).toMatch(/tiene 83 nodos y el tope es 82/);
+    expect(C.guardias('produccion', f).join(' ')).toMatch(/tiene 90 nodos y el tope es 89/);
   });
   it('los id de nodo son nombres cortos (nunca UUID) y los nombres y los id no se repiten', () => {
     for (const f of [PRODUCCION, PRUEBA]) {
@@ -69,12 +71,12 @@ describe('tamaño y composición', () => {
     expect(nombres(PRUEBA)).toContain('Entrada de prueba');
     for (const n of C.NODOS_DEL_RECEPTOR as string[]) { expect(nombres(PRODUCCION)).toContain(n); expect(nombres(PRUEBA)).not.toContain(n); }
   });
-  it('las medidas: 4 de la ráfaga, 2 del indicador de escritura, 6 del receptor, 7 de entrada, 1 de puerta, 14 de medios, 9 de salida, 11 de la venta, 9 del guardado, 8 del miniCRM, 4 del guardado de la imagen saliente y 2 de la ficha del anuncio', () => {
+  it('las medidas: 4 de la ráfaga, 2 del indicador de escritura, 6 del receptor, 7 de entrada, 1 de puerta, 14 de medios, 9 de salida, 11 de la venta, 9 del guardado, 8 del miniCRM, 4 del guardado de la imagen saliente y 2 de la ficha del anuncio (más los 7 del control de respaldo)', () => {
     const MEDIOS = ['¿Bajar medio?', 'Obtener URL del medio (general)', '¿Tamaño aceptable?', 'Descargar medio', '¿Es audio?', 'Transcribir audio', 'Preparar transcripción', 'Guardar comprobante', 'Comparar con fotos de referencia', '¿Es un documento?', 'Describir documento', 'Describir imagen', 'Preparar imagen', 'Medio no aceptado'];
     const ENTRADA = ['Config base', 'Carga de entrada', 'Traer configuración', 'Config del negocio', 'Normalizar entrada', '¿Reportar? (entrante)', 'Reportar mensaje (entrante)'];
     const SALIDA = ['Armar mensajes', '¿Meta aceptó?', '¿Enviar de verdad?', 'Enviar a WhatsApp', '¿Falló el envío?', 'Enviar respaldo', '¿Reportar? (saliente)', 'Reportar mensaje (saliente)', 'Resumen del turno'];
-    const todos = [...C.NODOS_DEL_RECEPTOR, 'Carrito del catálogo', ...ENTRADA, 'Puerta del turno', ...MEDIOS, ...SALIDA, ...C.NODOS_DEL_PR3, ...GUARDADO, ...C.NODOS_DE_CRM, ...SALIENTE, ...INDICADOR, ...RAFAGA, ...NODOS_DE_CLAUDE, ...NODOS_DE_LA_FICHA];
-    expect(new Set(todos).size).toBe(82);
+    const todos = [...C.NODOS_DEL_RECEPTOR, 'Carrito del catálogo', ...ENTRADA, 'Puerta del turno', ...MEDIOS, ...SALIDA, ...C.NODOS_DEL_PR3, ...GUARDADO, ...C.NODOS_DE_CRM, ...SALIENTE, ...INDICADOR, ...RAFAGA, ...NODOS_DE_CLAUDE, ...NODOS_DE_LA_FICHA, ...NODOS_DEL_CONTROL];
+    expect(new Set(todos).size).toBe(89);
     expect([...nombres(PRODUCCION)].sort()).toEqual([...todos].sort());
   });
 });
@@ -237,7 +239,7 @@ describe('lo incluido es byte a byte igual a su fuente', () => {
   // Los cuatro nodos neutros viven en core (la copia de experimental se borró en la Etapa 1a); `resumen-del-turno` es del módulo.
   const CARPETA_NEUTRO: Record<string, string> = { 'carga-de-entrada': '../src/core/sin-agente/turno/', 'puerta-del-turno': '../src/core/sin-agente/turno/', 'config-del-negocio': '../src/core/sin-agente/venta-digital/', 'normalizar-entrada': '../src/core/sin-agente/venta-digital/' };
   const rutaNeutro = (a: string): string => `${CARPETA_NEUTRO[a] ?? '../src/modulos/venta-digital/nodos/'}${a}.js`;
-  const LIBS = ['../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/voz-del-guion.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/pedidos/pedido-del-carrito.js', '../src/core/texto/niega-ia-normalizado.js', '../src/core/texto/niega-ia-implicita.js', '../src/core/texto/seguro.js', '../src/core/texto/enmascarar.js', '../src/core/conversacion/derivacion-texto.js', '../src/core/texto/frase.js', '../src/modulos/pedidos/qr-del-pedido.js', '../src/modulos/catalogo-web/boton-del-catalogo.js', '../src/modulos/catalogo-web/boton-del-catalogo-opciones.js', '../src/modulos/productos/intencion-de-catalogo.js', '../src/modulos/productos/intencion-de-catalogo-opciones.js', '../src/modulos/productos/palabra-tolerante.js', '../src/modulos/pedidos/tiendas.js', '../src/modulos/pedidos/entrega.js', '../src/modulos/pedidos/envio.js', '../src/modulos/pedidos/intencion-de-pedido.js', '../src/modulos/pedidos/factura.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/pedidos/pedido-de-venta.js', '../src/modulos/pedidos/aviso-del-pedido.js', '../src/modulos/cobros/panel-de-cobro-y-comprobante.js', '../src/modulos/crm/prospecto-de-venta.js', '../src/core/sin-agente/ficha-venta.js', '../src/modulos/venta-digital/ficha.js', '../src/core/texto/negativa-sin-respaldo.js', '../src/core/texto/promesa-diferida.js', '../src/modulos/venta-digital/motor.js', '../src/modulos/venta-digital/texto-de-venta.js', '../src/modulos/venta-digital/piezas-de-venta.js'];
+  const LIBS = ['../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/voz-del-guion.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/pedidos/pedido-del-carrito.js', '../src/core/texto/niega-ia-normalizado.js', '../src/core/texto/niega-ia-implicita.js', '../src/core/texto/seguro.js', '../src/core/texto/enmascarar.js', '../src/core/conversacion/derivacion-texto.js', '../src/core/texto/frase.js', '../src/modulos/pedidos/qr-del-pedido.js', '../src/modulos/catalogo-web/boton-del-catalogo.js', '../src/modulos/catalogo-web/boton-del-catalogo-opciones.js', '../src/modulos/productos/intencion-de-catalogo.js', '../src/modulos/productos/intencion-de-catalogo-opciones.js', '../src/modulos/productos/palabra-tolerante.js', '../src/modulos/pedidos/tiendas.js', '../src/modulos/pedidos/entrega.js', '../src/modulos/pedidos/envio.js', '../src/modulos/pedidos/intencion-de-pedido.js', '../src/modulos/pedidos/factura.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/pedidos/pedido-de-venta.js', '../src/modulos/pedidos/aviso-del-pedido.js', '../src/modulos/cobros/panel-de-cobro-y-comprobante.js', '../src/modulos/crm/prospecto-de-venta.js', '../src/core/sin-agente/ficha-venta.js', '../src/modulos/venta-digital/ficha.js', '../src/core/texto/negativa-sin-respaldo.js', '../src/core/texto/promesa-diferida.js', '../src/modulos/venta-digital/motor.js', '../src/modulos/venta-digital/texto-de-venta.js', '../src/modulos/venta-digital/piezas-de-venta.js', '../src/modulos/venta-digital/respaldo-en-el-turno.js'];
   it('los módulos comunes de medios, tal cual de Flujos/src/core/medios', () => {
     const medios = join(RAIZ, 'Flujos/src/core/medios');
     expect(codigo(PRODUCCION, 'Preparar transcripción')).toBe(leer(join(medios, 'preparar-transcripcion.js')).trimEnd() + '\n');
@@ -294,8 +296,8 @@ describe('versionado, no publicable y datos', () => {
   it('`--verificar` sale 0: los dos JSON versionados son lo que arma la plantilla', () => {
     const r = corrida('--verificar');
     expect(r.status, r.stderr).toBe(0);
-    expect(r.stdout).toMatch(/walisuma\.json al día \(82 nodos\)/);
-    expect(r.stdout).toMatch(/walisuma\.prueba\.json al día \(74 nodos\)/);
+    expect(r.stdout).toMatch(/walisuma\.json al día \(89 nodos\)/);
+    expect(r.stdout).toMatch(/walisuma\.prueba\.json al día \(81 nodos\)/);
   });
   it('`--publicable` FALLA hoy, con un mensaje claro: quedan marcadores REEMPLAZAR_*, la plantilla sin aprobar y el umbral de envío gratis sin declarar', () => {
     const r = corrida('--publicable');

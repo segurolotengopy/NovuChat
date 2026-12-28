@@ -8,6 +8,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { NODOS_DEL_CONTROL, sinControlDeRespaldo } from '../../../../Flujos/src/core/modelo/control-de-respaldo.mjs';
 import type { Flujo, J } from '../../lib/flujo';
 import { CARPETA, PRODUCCION, PRUEBA } from './mundo';
 import { sinViaEnlace } from '../../lib/via-enlace-del-guardado';
@@ -32,8 +33,12 @@ function sinFicha(f: Flujo): void {
 
 /** El flujo versionado sin los 2 nodos de la ficha, sin los 2 nodos de Claude y con el nodo HTTP de Gemini de la plantilla (la credencial, por su marcador). */
 export function conGemini(conClaude: Flujo): Flujo {
-  const f = JSON.parse(JSON.stringify(conClaude)) as Flujo;
+  // El control de respaldo (27/12/2026) se quita primero, con la pieza común (lo prueba `control-de-respaldo.test.ts`).
+  const f = (conClaude.nodes.some((n) => NODOS_DEL_CONTROL.includes(n.name)) ? sinControlDeRespaldo(conClaude as never) : JSON.parse(JSON.stringify(conClaude))) as Flujo;
   sinFicha(f);
+  // Con el control va su dato de «Config base»: el interruptor.
+  const asignaciones = (f.nodes.find((n) => n.name === 'Config base')!.parameters as J)['assignments'] as J;
+  asignaciones['assignments'] = (asignaciones['assignments'] as J[]).filter((x) => x['name'] !== 'controlDeRespaldo');
   if (!f.nodes.some((n) => n.name === HTTP)) return f;
   const http = JSON.parse(JSON.stringify(PLANTILLA.nodes.find((n) => n.name === LLAMADA))) as J;
   http['credentials'] = { googlePalmApi: { id: '', name: 'REEMPLAZAR_CREDENCIAL_GEMINI' } };
