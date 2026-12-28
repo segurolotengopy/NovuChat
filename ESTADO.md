@@ -8,7 +8,7 @@
 > bitácora del mes. **Nunca contiene secretos**: solo estado, decisiones y
 > próximos pasos. (`Analisis/41` §5.5 y §9.4.)
 
-**Última actualización:** 2026-12-26 (Walisuma y servidor; Casa Bermejo, CEAMI y chat de NovuChat, del 25/12; cierre de la rearquitectura, del 2026-12-08; el resto, del 2026-11-07), armada desde git, `docs/versiones-por-cliente.md`
+**Última actualización:** 2026-12-28 (Walisuma; servidor, del 26/12; Casa Bermejo, CEAMI y chat de NovuChat, del 25/12; cierre de la rearquitectura, del 2026-12-08; el resto, del 2026-11-07), armada desde git, `docs/versiones-por-cliente.md`
 y la bitácora; `./scripts/estado-generado.sh` **no se corrió** (necesita nube, n8n
 y Firestore). Lo que no se pudo verificar dice «sin verificar». El detalle del día
 está en `bitacora/2026-12.md`.
@@ -26,8 +26,9 @@ está en `bitacora/2026-12.md`.
 
 - **Datos del asistente sin PR (26/12/2026):** probado en real en Centurion (cambiar, activar y volver atrás). **Encendido en Casa Bermejo desde las 20:05:** su nombre y su guion se leen de la base (versión 1), así que publicar el flujo ya no los cambia. Apagado en los demás.
 
-- **Walisuma (26/12/2026): EN PRODUCCIÓN**, vivo = `main` `82a29ea1`, 82 nodos, publicado a las 08:48. Responde catálogo y
-  precios por WhatsApp. Sin probar: el QR vencido en vivo y la entrada desde un anuncio.
+- **Walisuma (28/12/2026): EN PRODUCCIÓN**, vivo = `main` `0cfcdda5` (PR #1477), 89 nodos, publicado a las 08:53, con el control de
+  respaldo encendido (no revisa el detalle de cada línea del pedido). Sin probar en esta versión: un pedido completo con QR, el QR
+  vencido y la entrada desde un anuncio.
 
 - **Shady Curi, demo «Centurion» (24/12/2026):** flujo activo en la línea boliviana de demostración (alias `cliente13`), publicado
   desde `main` `10c06345` (70 nodos, Haiku, envío por el relé); comercio `shady-curi` en la consola (plan Pro, demostración) y miniCRM
