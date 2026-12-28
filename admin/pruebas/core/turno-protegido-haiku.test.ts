@@ -5,6 +5,10 @@
  *
  *   HAIKU_API_REAL=1 HAIKU_ENV=<archivo .env> MEDIDA_CORPUS=<archivo .json> MEDIDA_SALIDA=<archivo .json> npx vitest run --project emulador pruebas/core/turno-protegido-haiku.test.ts
  *
+ * MEDIDO UNA VEZ (28/12/2026, Haiku 5.5, con todo cerrado en 30ddb47b8) sobre `fixtures/proteccion-de-conversacion.medida.json`, escrito a ciegas por quien no vio ni la lista
+ * ni la instrucción: 49 de 60 y 2 falsas alarmas de 140. NO llega a la meta (54). De las 11 no vistas, 6 las respondió el código sin consultar al modelo. Quien afine mirando ese
+ * corpus lo deja sin valor como medida: hace falta otro nuevo.
+ *
  * El corpus: `{ si: [{ rubro, texto }], no: [{ rubro, texto }] }`, con rubro = joyeria (Walisuma), tienda (Casa Bermejo) o inmuebles (shady-curi).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
