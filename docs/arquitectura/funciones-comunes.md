@@ -21,7 +21,7 @@ de su tope de código propio y copiar una pieza común, y eso solo lo ve esta.
 
 ## Qué mide la prueba
 
-`admin/pruebas/core/funciones-comunes.test.ts` (pura: lee el disco; sin emulador ni red; en la lista `puras` de
+`admin/pruebas/core/funciones-comunes.test.ts` (lee el disco y el git local; sin emulador ni red; en la lista `puras` de
 `admin/vitest.config.ts`). Motor: `admin/pruebas/lib/funciones-comunes.ts`.
 
 1. Tokeniza con `acorn` (ya era dependencia de `admin/`; no se agregó ninguna) cada `.js`/`.mjs` de
@@ -34,16 +34,27 @@ de su tope de código propio y copiar una pieza común, y eso solo lo ve esta.
    líneas sueltas iguales son una coincidencia. Por qué 3: ver «Por qué bloques de 3 líneas».
 4. Las funciones de 40 tokens o más se comparan enteras (igual salvo nombres); si una coincide, el mensaje del fallo
    dice qué pieza común debe incluirse. El mensaje da también archivo y líneas de cada bloque que cuenta; son todos los del
-   cliente, también los anteriores al PR (la prueba no conoce el historial).
-5. **Trinquete:** las líneas clonadas de cada cliente no pueden superar su `duplicadoMax` de
-   `docs/arquitectura/funciones-comunes.json`. El tope solo baja, salvo el caso
-   «Cuando lo que crece es lo común»: la prueba lo compara con `TOPES_CONGELADOS` (la misma cifra, en el código de la prueba), falla si el JSON sube sobre ella y falla si un cliente con código no tiene
-   entrada. Un cliente nuevo nace con 0. Cambiar un tope es editar los dos sitios en el mismo PR; la prueba avisa cuándo se puede bajar.
-6. **Contrapruebas** con directorios temporales: un clon plantado con otro prefijo falla y nombra la pieza común; el mismo
-   clon entre dos clientes falla; código distinto pasa; un clon dentro de su tope pasa; subir un tope falla, también el
-   de un cliente no congelado; agregar una copia falla y quitarla vuelve a pasar; un cliente sin `src/` no necesita entrada;
-   una línea suelta igual no cuenta y una función de 3 líneas copiada sí; un archivo que no se puede analizar falla en vez de quedar sin medir.
-7. **Tiempo:** unos 4 a 6 segundos en la laptop (28/12/2026), casi todo en leer y tokenizar.
+   cliente, también los anteriores al PR.
+5. **Frena solo si copia** (Andres, por botón, 28/12/2026). Falla cuando se cumplen las dos cosas: las líneas clonadas de un
+   cliente superan su `duplicadoMax` de `docs/arquitectura/funciones-comunes.json`, y el cambio agregó 3 o más en el `src/`
+   de ese cliente. Si la cifra pasa el tope porque creció lo común, **solo avisa**.
+6. **El tope solo baja.** La prueba lo compara con el de la base: subirlo falla, así que no sirve para tapar una copia. Un
+   cliente sin entrada tiene tope 0. Bajarlo es editar el JSON; la prueba avisa cuándo.
+7. **Contrapruebas** con repositorios temporales, una por regla (ver la suite).
+8. **Tiempo:** 3 a 6 segundos en la laptop; unos 4 más por cada cliente que esté sobre su tope, porque se mide otra vez.
+
+### Cómo sabe quién creció
+
+Mide dos veces contra el **mismo** resto del repositorio: con el `src/` del cliente de ahora y con el de la base. La
+diferencia es lo que agregó el cambio; lo común no entra en la cuenta porque está igual en las dos.
+
+- **La base:** en el CI, `HEAD^1`, el primer padre de la fusión del PR; por eso el checkout de `calidad` lleva
+  `fetch-depth: 2`. En una máquina, el punto en que la rama salió de `origin/main` (cuenta también lo que no se guardó).
+- **Sin base** no se da nada por bueno: en el CI falla siempre; en una máquina, solo si un cliente pasa su tope.
+- **Por qué no una huella del `src/` en el JSON.** Con la cifra ya sobre el tope por culpa de lo común, el siguiente PR que
+  tocara a ese cliente fallaría sin copiar nada: la huella dice que algo cambió, no si fue una copia. Además obliga a
+  editar el JSON en cada cambio de un cliente, y dos PR del mismo cliente
+  chocan en esa línea: les habría pasado a 5 de los 31 PR que tocaron el `src/` de un cliente.
 
 ## Límite declarado
 
@@ -80,30 +91,22 @@ Medido el 28/12/2026. «PR frenados sin tocar al cliente»: los 51 PR fusionados
 Con 3 se frena la mitad que antes y casi no se pierde ninguna copia real; con 5 se escapan dos de cada tres funciones de 2 o
 3 líneas. Las de 6 líneas o más se ven todas con cualquiera de los cuatro.
 
-## Cuando lo que crece es lo común
+## Repetición sobre 51 PR reales
 
-La cifra de un cliente también sube **sin que nadie toque al cliente**: basta con que entre a `Flujos/src/` una pieza que
-se parece a algo que él ya tenía. Con el criterio de hoy le habría pasado a 9 de 51 PR en diez días. En ese caso el PR de la
-pieza común falla nombrando a un cliente que no tocó. Qué hacer, en este orden:
+Los mismos 51 PR del 18 al 28/12, con el tope de cada cliente puesto en su cifra más baja hasta ese momento (el caso más
+exigente): **0 frenados**. De los 51, 31 tocan el `src/` de algún cliente. En tres de ellos
+(Bermejo, el chat y Bellido) la cifra propia subió 1 línea, pegada a un bloque que ya estaba: por eso se cuenta como copia
+desde 3, el mismo mínimo de los bloques. Queda un hueco conocido: agregar copias de 1 o 2 líneas por PR.
 
-1. Si la pieza nueva sale de ese cliente, que el mismo PR lo haga incluirla: la cifra baja.
-2. Si no se puede sin cambiar el JSON armado de su flujo, el PR vuelve a medir el tope, en los dos sitios, y escribe el
-   `motivo`. **Es la única subida admisible**, y solo si se cumplen las tres condiciones:
-   - el `src/` de ese cliente no cambia en el PR;
-   - el aumento viene de `Flujos/src/`: el `motivo` nombra la pieza, y con esa pieza como estaba en `main` la cifra no sube;
-   - ningún otro cliente crece en líneas clonadas por su propio código: quien haya cambiado su `src/` en ese PR queda en su
-     cifra anterior o menos. Así no pasa por «común» una copia de un cliente a otro.
-
-Las tres las comprueba la revisión del PR, no la prueba (lee el disco, no el historial). Lo que la prueba sí impide es subir
-el JSON sin tocar `TOPES_CONGELADOS`, de modo que toda subida se ve en el diff.
+Un cliente que cambia de nombre de carpeta cuenta como nuevo y falla si tiene copias: se resuelve compartiéndolas.
 
 ## Topes al 28/12/2026 (verificado)
 
-Medidos con la prueba sobre `origin/main` (`3322873f8`), en líneas con código. Las dos fechas usan el criterio de 3 líneas:
+Medidos con la prueba sobre `origin/main` (`aba51de0e`), en líneas con código. Las dos fechas usan el criterio de 3 líneas:
 
 | Cliente | 18/12 | 28/12 (`duplicadoMax`) | Causa |
 |---|---|---|---|
-| Bellido (`agenda-minima`) | 340 | 256 | Utilidades de nodo y atención del teléfono pasaron a core |
+| Bellido (`agenda-minima`) | 340 | 255 | Utilidades de nodo y atención del teléfono pasaron a core |
 | Casa Bermejo | 350 | 318 | Baja neta de 32 |
 | Chat de NovuChat (`novuchat`) | 302 | 311 | +8 por piezas nuevas en `Flujos/src/`; +1 por sus propios cambios |
 | `qtaco-redireccion` | 0 | 0 | Sus 3 líneas repetidas son coincidencias sueltas |

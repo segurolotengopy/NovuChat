@@ -1,7 +1,8 @@
 /**
  * Medición de código común duplicado por cliente (Andres, 18/12/2026: la nueva arquitectura no exige 100 % de código
  * común; exige que toda función que ya existe como pieza común en `Flujos/src/`, o que usan dos o más clientes, se
- * comparta). Es el motor de `pruebas/core/funciones-comunes.test.ts`; es PURO (lee el disco, sin emulador ni red).
+ * comparta). Es el motor de `pruebas/core/funciones-comunes.test.ts`; lee el disco y el git local, sin
+ * emulador ni red.
  *
  * Método: se tokeniza cada archivo `.js`/`.mjs` con `acorn` (ya es dependencia de `admin/`; no se agregó ninguna) y se
  * comparan ventanas de tokens contra todo lo que NO es el cliente (`Flujos/src/` y el `src/` de los demás clientes):
@@ -17,9 +18,14 @@
  *
  * LÍMITE DECLARADO: no ve «misma función, otra implementación» ni el mismo propósito escrito distinto; eso sigue
  * dependiendo de la revisión del PR y de `PROPIO.md`. Tampoco cubre `Flujos/experimental/` ni `construir.mjs`.
+ *
+ * `evaluar` decide: FRENA solo si las líneas clonadas de un cliente pasan su tope Y el cambio agregó 3 o más en su propio
+ * `src/` (menos de 3 es una coincidencia, el mismo criterio de los bloques). Para saberlo mide dos veces contra el MISMO resto del repositorio: con el `src/` de ahora y con el de la base.
  */
-import { readFileSync, readdirSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, relative } from 'node:path';
 import * as acorn from 'acorn';
 
 export const VENTANA_EXACTA = 12;
@@ -142,13 +148,13 @@ function* ventanas(a: Archivo, ventana: number, normalizada: boolean): Generator
 
 /**
  * Mide cada cliente: `clientes` es la carpeta `Flujos/clientes`, `comun` es `Flujos/src`. Devuelve, por cliente con código en
- * `src/`, sus líneas con código, las clonadas, los bloques que las suman y las funciones clon.
+ * `src/`, sus líneas con código, las clonadas, los bloques que las suman y las funciones clon. `srcDe` reemplaza la carpeta `src/` de un cliente por otra (la de la base).
  */
-export function medir(clientes: string, comun: string, raiz: string, seguidas = LINEAS_SEGUIDAS): Record<string, Medida> {
+export function medir(clientes: string, comun: string, raiz: string, seguidas = LINEAS_SEGUIDAS, srcDe: Record<string, string> = {}): Record<string, Medida> {
   const nombres = readdirSync(clientes, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name).sort();
   const origenes = ['(común)', ...nombres];
   const cargar = (dir: string, origen: number): Archivo[] => archivosDe(dir).map((ruta) => leer(ruta, origen));
-  const todos = [...cargar(comun, 0), ...nombres.flatMap((n, i) => cargar(join(clientes, n, 'src'), i + 1))];
+  const todos = [...cargar(comun, 0), ...nombres.flatMap((n, i) => cargar(srcDe[n] ?? join(clientes, n, 'src'), i + 1))];
 
   const exacta = indexar(todos, VENTANA_EXACTA, false);
   const norm = indexar(todos, VENTANA_NORMALIZADA, true);
@@ -206,4 +212,85 @@ export function medir(clientes: string, comun: string, raiz: string, seguidas = 
     salida[nombre] = m;
   });
   return salida;
+}
+
+// ---------------------------------------------------------------- la decisión: tope y crecimiento propio
+export const TOPES = 'docs/arquitectura/funciones-comunes.json';
+export type Resultado = { fallos: string[]; avisos: string[] };
+
+/** Un `git` de solo lectura en `raiz`, sin las variables GIT_* de un gancho. null si falla. */
+function git(raiz: string, ...args: string[]): string | null {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+  try { return execFileSync('git', args, { cwd: raiz, env, encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; }
+}
+
+/**
+ * El commit contra el que se compara. En el CI, `HEAD^1`: `HEAD` es la fusión del PR (o la de main) y su primer padre es la
+ * base exacta; por eso `calidad` baja dos niveles de historial. En una máquina, el punto en que la rama salió de `origin/main`.
+ */
+export function baseDelCambio(raiz: string, enCI = process.env.GITHUB_ACTIONS === 'true'): string | null {
+  return (enCI ? git(raiz, 'rev-parse', '--verify', '-q', 'HEAD^1^{commit}') : git(raiz, 'merge-base', 'HEAD', 'origin/main'))?.trim() || null;
+}
+
+/** Cuántas líneas clonadas agrega el cambio en el `src/` de `cliente`: las de ahora menos las que daría su `src/` de la base. */
+function crecimientoPropio(raiz: string, base: string, cliente: string, ahora: number): number | null {
+  const src = `Flujos/clientes/${cliente}/src/`;
+  const rutas = git(raiz, 'ls-tree', '-r', '-z', '--name-only', base, '--', src);
+  if (rutas === null) return null;
+  const copia = mkdtempSync(join(tmpdir(), 'funciones-comunes-base-'));
+  try {
+    for (const ruta of rutas.split('\0').filter(Boolean)) {
+      const texto = git(raiz, 'show', `${base}:${ruta}`);
+      if (texto === null) return null;
+      const destino = join(copia, ruta.slice(src.length));
+      mkdirSync(dirname(destino), { recursive: true });
+      writeFileSync(destino, texto);
+    }
+    const antes = medir(join(raiz, 'Flujos/clientes'), join(raiz, 'Flujos/src'), raiz, LINEAS_SEGUIDAS, { [cliente]: copia });
+    return ahora - (antes[cliente]?.duplicadoLineas ?? 0);
+  } finally { rmSync(copia, { recursive: true, force: true }); }
+}
+
+type Topes = Record<string, { duplicadoMax?: unknown }>;
+const leerTopes = (texto: string): Topes => (JSON.parse(texto) as { topes?: Topes }).topes ?? {};
+const esTope = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
+
+/** Lo que cuenta de un cliente, para el mensaje: un renglón por archivo (`ruta: 12-18, 40-52`) y las funciones enteras repetidas. */
+function detalle(m: Medida): string {
+  const porArchivo = new Map<string, string[]>();
+  for (const b of m.bloques) porArchivo.set(b.archivo, [...(porArchivo.get(b.archivo) ?? []), b.desde === b.hasta ? `${b.desde}` : `${b.desde}-${b.hasta}`]);
+  return [
+    'Líneas que cuentan (TODAS las del cliente: incluye las copias anteriores a este PR, no solo lo nuevo):',
+    ...[...porArchivo].map(([archivo, lineas]) => `  - ${archivo}: ${lineas.join(', ')}`),
+    ...(m.funcionesClon.length ? ['Funciones enteras repetidas (también incluye las anteriores):'] : []),
+    ...m.funcionesClon.map((f) => `  - ${f.archivo}:${f.linea} ${f.nombre} repite ${f.par}`),
+  ].join('\n');
+}
+
+/** Evalúa el repositorio de `raiz` contra `base`. Sin base no se puede saber quién creció: si hay que saberlo, falla. */
+export function evaluar(raiz: string, base: string | null): Resultado {
+  const fallos: string[] = [];
+  const avisos: string[] = [];
+  const topes = leerTopes(readFileSync(join(raiz, TOPES), 'utf8'));
+  // El tope solo baja: se compara con el de la base. Si la base no tiene el archivo (el PR que lo trae), no hay con qué comparar.
+  const enBase = base ? git(raiz, 'show', `${base}:${TOPES}`) : null;
+  const topesDeBase = enBase === null ? null : leerTopes(enBase);
+  for (const [t, e] of Object.entries(topes)) {
+    const max = e?.duplicadoMax;
+    if (!esTope(max)) { fallos.push(`${t}: "duplicadoMax" no es un entero de 0 en adelante.`); continue; }
+    const antes = Object.hasOwn(topesDeBase ?? {}, t) ? topesDeBase![t]!.duplicadoMax : 0;
+    if (topesDeBase && max > (antes as number)) fallos.push(`${t}: "duplicadoMax" sube de ${antes as number} a ${max} en ${TOPES}: el tope solo baja.`);
+  }
+  for (const [t, m] of Object.entries(medir(join(raiz, 'Flujos/clientes'), join(raiz, 'Flujos/src'), raiz))) {
+    const max = Object.hasOwn(topes, t) ? topes[t]!.duplicadoMax : 0; // sin entrada, el tope es 0
+    if (!esTope(max)) continue;
+    const n = m.duplicadoLineas;
+    if (n < max) avisos.push(`${t}: bajó a ${n} líneas clonadas; se puede bajar su "duplicadoMax" de ${max} en ${TOPES}.`);
+    if (n <= max) continue;
+    const propio = base ? crecimientoPropio(raiz, base, t, n) : null;
+    if (propio === null) fallos.push(`${t}: ${n} líneas clonadas superan su tope de ${max} y no se pudo leer la base para saber si las agregó este cambio (en local: git fetch origin; en el CI: \`calidad\` necesita fetch-depth: 2).`);
+    else if (propio < LINEAS_SEGUIDAS) avisos.push(`${t}: ${n} líneas clonadas, sobre su tope de ${max}, pero este cambio agregó ${Math.max(propio, 0)} en su src/ (se cuenta como copia desde ${LINEAS_SEGUIDAS}): creció lo común. No frena.`);
+    else fallos.push(`${t}: este cambio agrega ${propio} líneas clonadas en Flujos/clientes/${t}/src/ y quedan ${n}, sobre su tope de ${max}. Incluir la pieza común en vez de copiarla; si la tienen dos clientes, subirla a Flujos/src/.\n${detalle(m)}`);
+  }
+  return { fallos, avisos };
 }
