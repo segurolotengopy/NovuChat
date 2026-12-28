@@ -36,10 +36,19 @@ export const IDS_CAMPOS = [
   'nombreNegocio', 'descripcion', 'direccion', 'direccionMaps', 'numeroRecepcion',
   'calendarioId', 'politicaCancelacion', 'horario', 'nombreAsistente', 'nombreQuienAtiende',
   'tratamiento', 'estiloEmojis', 'instruccionesExtra', 'mensajeSaludo', 'mensajeCierre', 'mensajeErrorTemporal',
-  'mensajeReservaNoConfirmada', 'mensajeComercioSuspendido', 'catalogoWeb', 'sena',
+  'mensajes', 'mensajeReservaNoConfirmada', 'mensajeComercioSuspendido', 'catalogoWeb', 'sena',
   'costoDelivery', 'recargoFlota', 'catalogo', 'campanaRespuestaDirecta', 'duracionServicio',
 ] as const;
 export type IdCampo = (typeof IDS_CAMPOS)[number];
+
+/**
+ * LAS RESPUESTAS FIJAS que el comercio puede escribir en `config/negocio.mensajes.<id>` (28/12/2026). Lista cerrada: el
+ * servidor entrega solo estas, y el flujo las traduce (`DC_RESPUESTAS` de `datos-de-consola.js`; una prueba las compara).
+ */
+export const IDS_RESPUESTAS = [
+  'hablarConPersona', 'audioNoEntendido', 'audioLargo', 'archivoNoAbierto', 'archivoPesado', 'imagen', 'documento', 'noReconocido',
+] as const;
+export type IdRespuesta = (typeof IDS_RESPUESTAS)[number];
 
 /**
  * GUION PROPIO: el armado trae la personalidad del asistente escrita por dentro
@@ -93,7 +102,7 @@ export const esIdVariante = (v: unknown): v is IdVariante =>
  * (`datosDeConsola.ts`): la consola los muestra únicamente entonces, y no mientras estén solo en prueba.
  */
 export const CAMPOS_CON_INTERRUPTOR: Partial<Record<IdVariante, readonly IdCampo[]>> = {
-  'venta-digital': ['horario', 'tratamiento', 'estiloEmojis', 'mensajeSaludo', 'mensajeCierre', 'mensajeErrorTemporal'],
+  'venta-digital': ['horario', 'tratamiento', 'estiloEmojis', 'mensajeSaludo', 'mensajeCierre', 'mensajeErrorTemporal', 'mensajes'],
 };
 
 /** Los campos encendidos para todos los teléfonos. Misma regla que el servidor: solo `false` o la ausencia de `soloPrueba`. */

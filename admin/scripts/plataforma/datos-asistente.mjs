@@ -103,7 +103,12 @@ const ACCIONES = ['ver', 'sembrar', 'borrador', 'promover', 'volver', 'respaldar
 const ESCRIBEN = ['sembrar', 'borrador', 'promover', 'volver', ...INTERRUPTOR, 'consola'];
 const CON_VALOR = ['proyecto', 'tenant', 'accion', 'flujo', 'datos', 'version', 'aprobado-por', 'pruebas', 'respaldo', 'confirmo-produccion', 'telefonos', 'campos', 'textos'];
 /** La misma lista de `datosDeConsola.ts`; la prueba las compara. */
-export const CAMPOS_DE_CONSOLA = ['horario', 'tratamiento', 'estiloEmojis', 'mensajeCierre', 'mensajeErrorTemporal', 'mensajeSaludo'];
+export const CAMPOS_DE_CONSOLA = ['horario', 'tratamiento', 'estiloEmojis', 'mensajeCierre', 'mensajeErrorTemporal', 'mensajeSaludo', 'mensajes'];
+/** La misma tabla de `datos-de-consola.js` (`DC_RESPUESTAS`); la prueba las compara. */
+export const RESPUESTAS_EN_EL_FLUJO = {
+  hablarConPersona: 'd.quiere_hablar', audioNoEntendido: 'audioNoEntendido', audioLargo: 'audioLargo', archivoNoAbierto: 'archivoNoAbierto',
+  archivoPesado: 'archivoPesado', imagen: 'imagen', documento: 'documento', noReconocido: 'cortes',
+};
 /** ¿Apaga todo? El corte: no depende de `functions/lib` ni de `Flujos/`. */
 const esCorte = (cfg) => cfg.accion === 'apagar' || (cfg.accion === 'consola' && cfg.campos === 'ninguno');
 export const ACCION_AUDITORIA = 'datos_asistente_cambiados';
@@ -619,6 +624,11 @@ const objetoDe = (v) => {
   try { return JSON.parse(v) ?? {}; } catch { return {}; }
 };
 
+const respuestaDelFlujo = (base, id) => {
+  const k = RESPUESTAS_EN_EL_FLUJO[id];
+  return k.startsWith('d.') ? objetoDe(base.derivacionIntros)[k.slice(2)] : objetoDe(base.textos)[k];
+};
+
 /** Lo que el flujo usa hoy para cada campo, según su «Config base». */
 const HOY_EN_EL_FLUJO = {
   horario: (b) => [b.horarioTiendas, b.horarioTienda, b.horarioCierresPorTienda],
@@ -627,11 +637,15 @@ const HOY_EN_EL_FLUJO = {
   mensajeCierre: (b) => [objetoDe(b.frasesSalida)['g.despedidaTu'], objetoDe(b.frasesSalida)['g.despedidaUsted']],
   mensajeErrorTemporal: (b) => [objetoDe(b.derivacionIntros).modelo_caido],
   mensajeSaludo: (b) => [objetoDe(b.textos).saludo, objetoDe(b.frasesSalida)['g.saludoSinNombre']],
+  mensajes: (b) => Object.fromEntries(Object.keys(RESPUESTAS_EN_EL_FLUJO).map((id) => [id, respuestaDelFlujo(b, id)])),
 };
 
 /** Por qué ese flujo no puede usar ese campo, o `''`. `guion` es el que rige hoy. */
 function faltaEnElFlujo(campo, base, guion, valor) {
-  if (campo === 'mensajeCierre' && !objetoDe(base.frasesSalida)['g.despedidaTu']) return 'no tiene la despedida (`frasesSalida` «g.despedidaTu»)';
+  if (campo === 'mensajes') {
+    const faltan = Object.keys(valor).filter((id) => typeof respuestaDelFlujo(base, id) !== 'string');
+    return faltan.length ? `el flujo no tiene esas respuestas: ${faltan.join(', ')}` : '';
+  }
   if (campo === 'mensajeErrorTemporal' && !objetoDe(base.derivacionIntros).modelo_caido) return 'no tiene `derivacionIntros.modelo_caido`';
   const [marca, opciones] = campo === 'tratamiento' ? ['{TRATO}', 'trato'] : campo === 'estiloEmojis' ? ['{EMOJIS}', 'emojis'] : [];
   if (!marca) return '';
@@ -675,7 +689,12 @@ async function cambiarConsola(cfg, contexto, estado) {
     let frena = false;
     for (const campo of campos) {
       // Un texto libre se enciende con la huella del que se muestra aquí: si después lo editan, deja de viajar.
-      if (campo.startsWith('mensaje') && typeof negocio[campo] === 'string') aprobados[campo] = huellaDeTexto(negocio[campo]);
+      if (campo === 'mensajes') {
+        for (const id of Object.keys(RESPUESTAS_EN_EL_FLUJO)) {
+          const texto = objetoDe(negocio.mensajes)[id];
+          if (typeof texto === 'string' && texto.trim() !== '') aprobados[id] = huellaDeTexto(texto);
+        }
+      } else if (campo.startsWith('mensaje') && typeof negocio[campo] === 'string') aprobados[campo] = huellaDeTexto(negocio[campo]);
       // Sin `soloPrueba`: aquí se mira qué viajaría a quien corresponda.
       const { datosDeConsola: viaja } = datosDeConsola({ datosAsistente: { consola: { campos: [campo], aprobados } } }, negocio, null);
       const valor = viaja?.[campo === 'estiloEmojis' ? 'emojis' : campo];
@@ -685,6 +704,15 @@ async function cambiarConsola(cfg, contexto, estado) {
       log(visible(`    el flujo usa hoy: ${JSON.stringify(HOY_EN_EL_FLUJO[campo](base))}`));
       const motivo = valor === undefined ? 'no está guardado en Configuración o no es válido' : faltaEnElFlujo(campo, base, guion, valor);
       if (motivo) { log(`✗ ${campo}: ${motivo}.`); frena = true; continue; }
+      const enElCodigo = (marca) => nodos.some((n) => String(n?.parameters?.jsCode ?? '').includes(marca));
+      if (campo === 'mensajeCierre' && !objetoDe(base.frasesSalida)['g.despedidaTu'] && !enElCodigo("{ tipo: 'despedida' }")) {
+        log('✗ mensajeCierre: ese flujo no tiene despedida.'); frena = true; continue;
+      }
+      if (campo === 'mensajes') {
+        const quedan = Object.keys(RESPUESTAS_EN_EL_FLUJO).filter((id) => aprobados[id] && !valor[id]);
+        if (quedan.length) { log(`✗ mensajes: textos que no son válidos: ${quedan.join(', ')}.`); frena = true; continue; }
+        if (!enElCodigo('const DC_RESPUESTAS')) { log('✗ mensajes: ese flujo todavía no usa las respuestas de Configuración.'); frena = true; continue; }
+      }
       if (campo === 'mensajeSaludo' && !nodos.some((n) => String(n?.parameters?.jsCode ?? '').includes('function vdSaludo('))) {
         log('✗ mensajeSaludo: ese flujo todavía no usa el saludo de Configuración.'); frena = true; continue;
       }
@@ -708,7 +736,7 @@ async function cambiarConsola(cfg, contexto, estado) {
   const despues = campos.length ? { campos, soloPrueba, ...(Object.keys(aprobados).length ? { aprobados } : {}) } : null;
   const igual = despues === null ? antes === undefined
     : JSON.stringify(antes?.campos) === JSON.stringify(campos) && antes?.soloPrueba === soloPrueba
-      && campos.every((c) => antes?.aprobados?.[c] === aprobados[c]);
+      && [...new Set([...Object.keys(antes?.aprobados ?? {}), ...Object.keys(aprobados)])].every((k) => antes?.aprobados?.[k] === aprobados[k]);
   if (igual) { log('  Sin diferencias.'); return 0; }
   if (despues === null && !String(cfg['aprobado-por'] ?? '').trim()) log('  ⚠ Sin --aprobado-por: la auditoría queda sin quién lo aprobó.');
   if (!cfg.aplicar) { log(SECO); return 1; }

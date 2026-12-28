@@ -11,6 +11,9 @@ const DC_DIAS = ['dom', 'lun', 'mar', 'mie', 'jue', 'vie', 'sab']; // el índice
 const DC_NOMBRES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const DC_TRAMO = '([01]\\d|2[0-3]):[0-5]\\d-([01]\\d|2[0-3]):[0-5]\\d';
 const DC_DIA = new RegExp('^(?:cerrado|' + DC_TRAMO + '(?:,' + DC_TRAMO + ')*)$');
+// Las respuestas fijas de Configuración y su clave en «Config base» (`textos`, o `derivacionIntros` si empieza con «d.»).
+const DC_RESPUESTAS = { hablarConPersona: 'd.quiere_hablar', audioNoEntendido: 'audioNoEntendido', audioLargo: 'audioLargo', archivoNoAbierto: 'archivoNoAbierto',
+  archivoPesado: 'archivoPesado', imagen: 'imagen', documento: 'documento', noReconocido: 'cortes' };
 const DC_TOPE_EMOJIS = { ninguno: 0, pocos: 1, muchos: 3 };
 
 const dcObjeto = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -65,6 +68,7 @@ function datosDeConsola(base, bloque) {
   try {
     const propias = dcDe(base.vozDeConsola);
     const textos = dcDe(base.textos);
+    const intros = dcDe(base.derivacionIntros);
     if (consola.horario !== undefined) {
       dcHorario(base, consola.horario, salida);
       // La frase de «fuera de horario» repite el horario: se rehace con la plantilla del comercio.
@@ -91,15 +95,18 @@ function datosDeConsola(base, bloque) {
       if (claves.length) {
         for (const k of claves) frases[k] = consola.mensajeCierre;
         salida.frasesSalida = JSON.stringify(frases);
-      }
+      } else salida.despedidaDeConsola = consola.mensajeCierre; // sin despedida propia: la usa «Decidir turno»
     }
-    if (dcTexto(consola.mensajeErrorTemporal)) {
-      const intros = dcDe(base.derivacionIntros);
-      if (typeof intros.modelo_caido === 'string') {
-        intros.modelo_caido = consola.mensajeErrorTemporal;
-        salida.derivacionIntros = JSON.stringify(intros);
-      }
-    }
+    const poner = (clave, valor) => {
+      const esIntro = clave.indexOf('d.') === 0;
+      const donde = esIntro ? intros : textos;
+      const k = esIntro ? clave.slice(2) : clave;
+      if (!dcTexto(valor) || typeof donde[k] !== 'string') return;
+      donde[k] = valor;
+      salida[esIntro ? 'derivacionIntros' : 'textos'] = JSON.stringify(donde);
+    };
+    poner('d.modelo_caido', consola.mensajeErrorTemporal);
+    if (dcObjeto(consola.mensajes)) for (const id of Object.keys(DC_RESPUESTAS)) poner(DC_RESPUESTAS[id], consola.mensajes[id]);
   } catch (e) {
     return {};
   }

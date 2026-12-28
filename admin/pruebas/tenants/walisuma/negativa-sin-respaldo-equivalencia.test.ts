@@ -46,8 +46,8 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 25/12/2026: re-fijadas SOLO por el QR vencido con envío por enlace (defecto H2 de la revisión de seguridad del PR 1427): cambian el cobro común, el cobro del panel, el motor, el pedido y «Decidir turno»; 0 mensajes en el camino normal.
   // 26/12/2026: re-fijadas SOLO por conectar la vía de datos en vivo, apagada: la pieza `datos-en-vivo.js` en «Config del negocio» y la superposición de `datosVivos` en `cnPrimero`; y, tras la revisión, por el comercio propio (`tenantId`), las formas de los datos vivos y el guion en blanco; además, todos los «{NEGOCIO}» del guion se llenan (antes, solo el primero); sin cambio de nodos ni de mensajes por conversación.
   // 26/12/2026: re-fijadas SOLO por los datos de Configuración en cada turno, apagados (`datos-de-consola.js`, `voz-del-guion.js`, las marcas del guion y `vozDeConsola`); con el interruptor apagado, mensajes y prompt iguales (`datos-de-consola-flujo.test.ts`); sin cambio de nodos ni de mensajes por conversación.
-  'walisuma.json': '71b20a5c-856bdc32-09553d32-278afa6c-0b27b7aa-cd0880ef-2ecb6dd0-f6d86eba'.replace(/-/g, ''),
-  'walisuma.prueba.json': '52254c1f-91a7249a-bbd4cf03-f9b709e9-c2226b5c-1e56d3dc-e2d62b03-e96727ca'.replace(/-/g, ''),
+  'walisuma.json': '4ca3858b-c02607d3-1bf6c41b-cd79bc65-4762945b-73f7cba4-0fc5e21c-bd67ec6b'.replace(/-/g, ''),
+  'walisuma.prueba.json': 'b5094432-44dee2a4-ed81aa65-73726624-e47a1d17-3bb24496-15fd2517-5df426d6'.replace(/-/g, ''),
 };
 
 describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
