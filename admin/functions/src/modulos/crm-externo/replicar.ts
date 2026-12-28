@@ -23,6 +23,7 @@ import {
   COMERCIO_EXCLUIDO, MAX_FILAS_DE_LA_HOJA, cuerpoSincronizado, encabezadosCorrectos, filaParaElCrm, filasPorLetra,
   conNoContactar, rangosDe, validarPlanilla, type ConfigPlanilla, type FilaLista,
 } from './planilla.js';
+import { CAMPO_SIN_PEDIDO, pidioNoContactar } from './pedidoDeBaja.js';
 
 export const TOPE_POR_PASADA = 150;
 export const ESPERA_ENTRE_ENVIOS_MS = 400;
@@ -102,6 +103,17 @@ async function telefonos(q: FirebaseFirestore.Query): Promise<Set<string>> {
   return new Set((await q.select().get()).docs.map((x) => x.id.replace(/\D/g, '')));
 }
 
+/**
+ * Una persona apagó «No contactar» desde la consola, que no puede tocar `noContactarSinPedido`: se quita aquí, para que si
+ * la vuelve a encender cuente como pedido. (La ingesta hace lo mismo con el mensaje siguiente.)
+ */
+async function olvidarApagadas(conversaciones: FirebaseFirestore.CollectionReference): Promise<void> {
+  const apagadas = await conversaciones.where('noContactar', '==', false).select(CAMPO_SIN_PEDIDO).get();
+  for (const x of apagadas.docs) {
+    if (x.get(CAMPO_SIN_PEDIDO) !== undefined) await x.ref.update({ [CAMPO_SIN_PEDIDO]: FieldValue.delete() });
+  }
+}
+
 async function reintentarBandeja(d: DepsReplica, tenantId: string, plazo: number, r: ResumenDeComercio): Promise<void> {
   const bandeja = d.db.collection(`tenants/${tenantId}/salidaCrm`);
   const marcados = await bandeja.where('porReintentar', '==', true).limit(200).get();
@@ -166,7 +178,11 @@ async function replicarPlanilla(
   const comercio = d.db.collection(`tenants/${tenantId}/conversaciones`);
   // Solo los documentos marcados, nunca todas las conversaciones.
   const conBaja = await telefonos(d.db.collection(`tenants/${tenantId}/bajas`));
-  for (const t of await telefonos(comercio.where('noContactar', '==', true))) conBaja.add(t);
+  // Las que solo pasaron a una persona (`noContactarSinPedido`) no son una baja del cliente.
+  for (const x of (await comercio.where('noContactar', '==', true).select('noContactar', CAMPO_SIN_PEDIDO).get()).docs) {
+    if (pidioNoContactar(x.data())) conBaja.add(x.id.replace(/\D/g, ''));
+  }
+  await olvidarApagadas(comercio);
   const opciones = {
     moneda: cruda.length >= 1 && cruda.length <= 5 ? cruda : '',
     excluidos: destino.excluidos,
@@ -317,7 +333,7 @@ async function replicarPlanilla(
       const tel = telefonoDe(f);
       const [baja, conversacion] = await d.db.getAll(d.db.doc(`tenants/${tenantId}/bajas/wa_${tel}`), comercio.doc(`wa_${tel}`));
       if (conversacion!.data()?.['riesgoEn']) { r.pendientes++; continue; } // la próxima pasada la trata como tal
-      if (!marcada(f) && (baja!.exists || conversacion!.data()?.['noContactar'] === true)) {
+      if (!marcada(f) && (baja!.exists || pidioNoContactar(conversacion!.data()))) {
         f = conNoContactar(f, true);
         huella = corto(f.huella);
       }

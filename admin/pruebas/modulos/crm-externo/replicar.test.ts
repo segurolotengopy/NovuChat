@@ -306,6 +306,45 @@ describe('bajas y «no contactar»', () => {
   });
 });
 
+describe('una marca que el cliente no pidió', () => {
+  const conv = (t: string, n: number) => db.doc(`tenants/${t}/conversaciones/wa_${tel(n)}`);
+  const PASE = { noContactar: true, noContactarSinPedido: true };
+  it('no sale, ni reenvía la fila cuando aparece; con una baja registrada sí', async () => {
+    await sembrar(A);
+    await pasada();
+    await conv(A, 1).set(PASE);
+    await conv(A, 2).set(PASE);
+    await db.doc(`tenants/${A}/bajas/wa_${tel(2)}`).set({ canal: 'whatsapp' });
+    expect((await pasada())[0]).toMatchObject({ enviadas: 1, sinCambios: 2 });
+    expect(deLaFila(1)).toHaveLength(1);
+    expect(deLaFila(1)[0]!.cuerpo.contact).not.toHaveProperty('no_contactar');
+    expect(marca(deLaFila(2)[1]!)).toBe(true);
+  });
+  it('las que ya se enviaron como `true` reciben UN `false` cada una al separarlas, y nada más', async () => {
+    await sembrar(A, { filas: 12 });
+    for (let i = 1; i <= 10; i++) await conv(A, i).set({ noContactar: true });
+    await pasada();
+    expect((await pasada())[0]).toMatchObject({ enviadas: 0 });
+    for (let i = 1; i <= 9; i++) await conv(A, i).set(PASE);
+    expect((await pasada())[0]).toMatchObject({ enviadas: 9, sinCambios: 3 });
+    for (let i = 1; i <= 9; i++) expect(deLaFila(i).map(marca)).toEqual([true, false]);
+    for (let k = 0; k < 3; k++) expect((await pasada())[0]).toMatchObject({ enviadas: 0, sinCambios: 12 });
+    expect(deLaFila(10).map(marca)).toEqual([true]);
+    await conv(A, 1).set({ noContactar: true }); // después lo pide de verdad
+    await pasada();
+    expect(deLaFila(1).map(marca)).toEqual([true, false, true]);
+  });
+  it('apagada a mano: la pasada olvida la marca, y al encenderla otra vez sale `true`', async () => {
+    await sembrar(A);
+    await conv(A, 1).set({ ...PASE, noContactar: false });
+    await pasada();
+    expect((await conv(A, 1).get()).data()).toEqual({ noContactar: false });
+    await conv(A, 1).update({ noContactar: true });
+    await pasada();
+    expect(deLaFila(1).map(marca)).toEqual([undefined, true]);
+  });
+});
+
 describe('claves', () => {
   it('cada comercio firma con la clave de SU keyId, aunque su destino traiga restos de otro', async () => {
     await sembrar(A);

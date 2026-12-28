@@ -11,7 +11,7 @@ por conversación. **Apagado por omisión:** sin el módulo y sin destino no cam
 ## Qué hace
 
 Cuando el comercio tiene el módulo, la ingesta anota en `tenants/{t}/salidaCrm/{eventId}`, DENTRO de su
-transacción (`tx.set(..., { merge: true })`, sin lecturas ni red nuevas), los eventos que el turno produjo. Un
+transacción (`tx.set(..., { merge: true })`, sin red nueva), los eventos que el turno produjo. Un
 emisor (`emisor.ts`, `procesarEventoCrm`) los firma y los envía al CRM. Lo invoca `emitirEventoCrm`
 (`disparador.ts`, `onDocumentCreated`).
 
@@ -20,7 +20,7 @@ emisor (`emisor.ts`, `procesarEventoCrm`) los firma y los envía al CRM. Lo invo
 | Tipo | Condición | Ancla del `eventId` | Campos |
 |---|---|---|---|
 | `contact.seen` | turno contado, entrante, conversación nueva | inicio de la conversación | `fuente` (`meta_ad` si viene de anuncio, si no `whatsapp`), `adId` si es anuncio |
-| `consent.updated` (no contactar) | turno contado y evento `no_contactar` | `nc:` + id de Meta | `noContactar: true` |
+| `consent.updated` (no contactar) | turno contado, evento `no_contactar` y **pedido del cliente** (o no se puede saber; ver abajo) | `nc:` + id de Meta | `noContactar: true` |
 | `consent.updated` (permiso) | SOLO turno contado, respuesta «sí» con resultado `respuesta` | `si:` + envío de campaña | `optInMarketing: true` |
 | `consent.updated` (baja) | CUALQUIER rama, respuesta «no» de campaña con resultado `baja` | `no:` + envío de campaña | `optInMarketing: false` |
 | `handoff.requested` | turno contado con aviso de uso extendido | `op:` + inicio de la conversación | `motivo: uso_extendido` |
@@ -35,6 +35,31 @@ consentimiento perdido). Caduca a las 24 h; las bajas insisten hasta 6 días. Lo
 
 Todo evento lleva `nombre` (nombre de perfil de WhatsApp, saneado, hasta 160) si existe. La baja
 protege a la persona y viaja en toda rama. La marca de crisis y el texto del cliente nunca entran.
+
+## «No contactar»: pedido del cliente o pase a una persona (`pedidoDeBaja.ts`, `noContactar.ts`; decisión de Andres, 28/12/2026)
+
+`conversaciones/{id}.noContactar` se enciende por las dos cosas y frena seguimientos, campañas, rescates y «Retomar». **Eso
+no cambió.** El CRM lee `no_contactar` como un pedido del cliente, así que solo lo recibe si lo fue. Cuando consta que NO
+hubo pedido, la ingesta escribe al lado `noContactarSinPedido: true`; sin esa marca se entiende que sí. **La duda conserva.**
+
+Ningún flujo manda el motivo; lo deduce el servidor, sin republicar nada:
+
+| Reporte con `no_contactar` | Qué se decide |
+|---|---|
+| Entrante de texto | Es un pedido si el texto coincide con la expresión de baja de los flujos (copia literal, igualdad exigida por prueba) o con la amplia de los flujos anteriores. Si no, el flujo marcó por otra señal: no es un pedido y no sale nada |
+| Entrante de otro tipo (el pie de una foto no se reporta) | No se puede saber: se conserva |
+| Saliente | Es un pase a una persona solo si en los últimos 10 minutos se ve algún mensaje del cliente, ninguno es una nota de voz ni un pedido, y el texto no confirma una baja. En otro caso se conserva: la baja por voz viaja en el saliente y su transcripción no llega al servidor |
+
+- Un pase nunca tapa un pedido anterior ni una marca puesta a mano. Un pedido posterior quita `noContactarSinPedido`.
+- Si una persona apaga «No contactar», la marca se olvida con el mensaje siguiente o en la pasada horaria.
+- **Límite conocido:** apagar y volver a encender la casilla en menos de una hora, sin ningún mensaje ni pasada en medio, no
+  se distingue de no haberla tocado, y el CRM no la recibe. Además, tras un pase la casilla ya aparece encendida: la persona
+  no tiene cómo decir «además lo pidió». Cerrarlo exige que la consola pueda quitar la marca (`firestore.rules`).
+- **Lo marcado antes del 28/12/2026** no tiene la marca, así que el CRM lo sigue viendo. `contar-no-contactar.mjs` (solo
+  lectura, solo números) dice cuántas conversaciones caen en cada caso. Al separar una que ya se envió, la réplica manda UN
+  `no_contactar: false` por fila y nada más; las que no tienen fila en la hoja no se desdicen.
+- El campo no está en la lista de `conversacionValida()` de `firestore.rules`. La ingesta usa el SDK Admin y no pasa por ahí;
+  falta sumarlo por coherencia con los demás campos del servidor.
 
 ## Cuerpo y firma (`contrato.ts`)
 
@@ -107,8 +132,8 @@ esquema del receptor (`esquema-receptor.ts`).
 - **Longitudes:** el receptor cuenta unidades UTF-16. El recorte, sin partir un emoji, se aplica solo a lo que viaja en el evento.
 - **Celdas vaciadas:** un campo vacío se omite del evento, y el CRM conserva el valor anterior.
 
-- **Bajas:** `no_contactar` sale si lo dice la hoja, `tenants/{t}/bajas` o `conversaciones.noContactar == true` (se leen solo
-  esos documentos). Va dentro de la huella: una baja posterior reenvía la fila.
+- **Bajas:** `no_contactar` sale si lo dice la hoja, `tenants/{t}/bajas` o `conversaciones.noContactar == true` sin
+  `noContactarSinPedido` (se leen solo esos documentos). Va dentro de la huella: una baja posterior reenvía la fila.
 - **Riesgo, por teléfono:** si cualquier fila de un teléfono está marcada, o su conversación lo está, ninguna fila suya sale
   y nunca sale un `false`. Antes de cada envío se releen la conversación y la baja.
 - **Cuándo el CRM «ya sabe» de una baja:** antes de todo `no_contactar: false` se guarda `falsoEn[huella del teléfono]`
@@ -153,9 +178,10 @@ esquema del receptor (`esquema-receptor.ts`).
 ## Costo
 
 Mensajes de WhatsApp: 0. Comercios sin el módulo: 0; la pasada horaria suma **una consulta** (`tenants` con el módulo),
-vacía = 1 lectura. Con el módulo, en la ingesta: 0 lecturas nuevas y +1 escritura por evento. Emisor, por evento: 1
+vacía = 1 lectura. Con el módulo, en la ingesta: +1 escritura por evento y 0 lecturas nuevas, salvo
+en un saliente con `no_contactar`, que lee hasta 20 mensajes del hilo. Emisor, por evento: 1
 transacción (1 lectura, 1 escritura), 3 lecturas (una más, la conversación, salvo en una baja), 1 escritura final y 1 invocación. Pasada, por comercio y
-hora: unas 10 lecturas de documentos, más las conversaciones con `riesgoEn` o `noContactar`, las bajas y los eventos de la
+hora: unas 10 lecturas de documentos, más las conversaciones con `riesgoEn` o con `noContactar` escrito (`true` o `false`), las bajas y los eventos de la
 bandeja de las últimas 26 horas y marcados (hasta 500 y 200), 2 lecturas de Sheets y 1 token; escribe solo si envió algo o
 cambiaron los conteos o la cuenta de fallas. Trabajos programados nuevos: 0.
 

@@ -4,7 +4,7 @@ import { REGION } from './core/region.js';
 import {
   alTurnoCampanas, crmParaElFlujo, alTurnoCaptacion, alTurnoCobroDeVenta, alTurnoSena, alTurnoInventario,
   despuesDelTurnoPedidos, solicitudDelTurno, montoUtilizable, enlaceDeLaCartaDelTurno, catalogoParaElModelo,
-  sigueVigente, vigentesParaElPrompt, anotarEventosCrmDelTurno, type ContextoDeCobro,
+  sigueVigente, vigentesParaElPrompt, anotarEventosCrmDelTurno, separarNoContactar, type ContextoDeCobro,
 } from './ganchos.js';
 // F3b-1a y F3b-1b (05/10/2026): la solicitud, el tiempo y los predicados de cobro se
 // mudaron a `modulos/agenda/`, `core/turno/tiempo.ts` y `modulos/cobros/alCierre.ts`
@@ -166,7 +166,8 @@ interface Entrante {
    *    entrante) o el turno terminó pasando a una persona (`transferir`, en
    *    el reporte del saliente). Marca `noContactar: true` en la conversación
    *    y desde ahí ningún seguimiento automático le llega. Es UN solo hecho
-   *    con dos orígenes; la dirección del mensaje que lo trae no importa.
+   *    con dos orígenes; la dirección del mensaje que lo trae no importa (salvo
+   *    para el CRM externo, que solo ve el pedido: `separarNoContactar`).
    */
   evento?: 'qr_enviado' | 'horarios_ofrecidos' | 'no_contactar' | 'cita_cancelada' | 'adelanto_aplicado' | 'reprogramada'
     | 'cobro_cancelado' | 'anulacion_avisada' | 'pedido_sin_cobro'
@@ -1098,6 +1099,12 @@ export const ingesta = onRequest(
             contextoId: mensaje.contextoId, texto: mensaje.texto, idMetaEntrante: mensaje.idMeta },
           Timestamp.fromMillis(ahoraMs), { conversacion: conversacion.data() });
       }
+      // «NO CONTACTAR», PARA EL CRM (28/12/2026): ¿lo pidió el cliente o el turno pasó a una persona? Lee antes de escribir, y solo
+      // con un saliente que trae la marca. No cambia qué mensajes automáticos se frenan.
+      const { pedido: pidioNoContactar, campos: camposDelPedido } = await separarNoContactar(tx, refConversacion, {
+        tenantId, ficha, conversacion: conversacion.data(), evento: mensaje.evento, direccion: mensaje.direccion,
+        tipo: mensaje.tipo, texto: mensaje.texto, riesgo: mensaje.riesgo, ahoraMs,
+      });
       const previasDelMes = Number(metricasDoc?.get('conversaciones'));
       const avisoConsumo = metricasDoc
         ? avisoDeConsumo(cuenta, (Number.isFinite(previasDelMes) ? previasDelMes : 0) + 1, periodo)
@@ -1323,7 +1330,7 @@ export const ingesta = onRequest(
         anotarEventosCrmDelTurno(tx, db, {
           tenantId, ficha, rama: 'bloqueado', telefono: mensaje.telefono, direccion: mensaje.direccion, ahoraMs,
           idMeta: mensaje.idMeta, nombreContacto: mensaje.nombreContacto, origenVentana: 'directo', adId: mensaje.adId,
-          conversacionNueva: false, conversacionDesdeMs: null, evento: mensaje.evento, aviso: null,
+          conversacionNueva: false, conversacionDesdeMs: null, evento: mensaje.evento, pidioNoContactar, aviso: null,
           respuestaCampana: mensaje.respuestaCampana, campanaEnvioId: mensaje.campanaEnvioId, resultadoDeCampana,
         });
         return { atencion, aviso: null, avisoConsumo: null, conteo: sinConteo, servicio, corte, cortado: false, conModalidad,
@@ -1354,7 +1361,7 @@ export const ingesta = onRequest(
         anotarEventosCrmDelTurno(tx, db, {
           tenantId, ficha, rama: 'cortado', telefono: mensaje.telefono, direccion: mensaje.direccion, ahoraMs,
           idMeta: mensaje.idMeta, nombreContacto: mensaje.nombreContacto, origenVentana: 'directo', adId: mensaje.adId,
-          conversacionNueva: false, conversacionDesdeMs: null, evento: mensaje.evento, aviso: null,
+          conversacionNueva: false, conversacionDesdeMs: null, evento: mensaje.evento, pidioNoContactar, aviso: null,
           respuestaCampana: mensaje.respuestaCampana, campanaEnvioId: mensaje.campanaEnvioId, resultadoDeCampana,
         });
         return { atencion, aviso: null, avisoConsumo: null, conteo, servicio, corte, cortado: true, conModalidad, pausadaPorPersona, pedidos: null, bloqueadoPorContacto: false, paseNuevo,
@@ -1469,6 +1476,8 @@ export const ingesta = onRequest(
         // turno pasó a una persona. Solo se ENCIENDE desde acá; apagarlo es un
         // acto de una persona del negocio, desde la consola.
         ...(mensaje.evento === 'no_contactar' ? { noContactar: true } : {}),
+        // Al lado, `noContactarSinPedido` si consta que el cliente no lo pidió: solo la lee la réplica al CRM.
+        ...camposDelPedido,
         // Con la señal de crisis, además, `riesgoEn`: solo se ENCIENDE o se renueva desde acá.
         ...(mensaje.evento === 'no_contactar' && mensaje.riesgo ? { riesgoEn: Timestamp.fromMillis(ahoraMs) } : {}),
         // Derivados de Conversaciones (H1): trozos del teléfono y palabras del
@@ -1596,7 +1605,7 @@ export const ingesta = onRequest(
         tenantId, ficha, rama: 'contado', telefono: mensaje.telefono, direccion: mensaje.direccion, ahoraMs,
         idMeta: mensaje.idMeta, nombreContacto: mensaje.nombreContacto, origenVentana, adId: mensaje.adId,
         conversacionNueva: conversacionDelTurno.nueva, conversacionDesdeMs: conversacionDelTurno.desdeMs,
-        evento: mensaje.evento, aviso,
+        evento: mensaje.evento, pidioNoContactar, aviso,
         respuestaCampana: mensaje.respuestaCampana, campanaEnvioId: mensaje.campanaEnvioId, resultadoDeCampana,
       });
       return { atencion, aviso, avisoConsumo, conteo, servicio, corte, cortado: false, conModalidad, pausadaPorPersona, bloqueadoPorContacto: false, pedidos,
