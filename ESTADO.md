@@ -8,7 +8,7 @@
 > bitácora del mes. **Nunca contiene secretos**: solo estado, decisiones y
 > próximos pasos. (`Analisis/41` §5.5 y §9.4.)
 
-**Última actualización:** 2026-12-28 (Walisuma; servidor, del 26/12; Casa Bermejo, CEAMI y chat de NovuChat, del 25/12; cierre de la rearquitectura, del 2026-12-08; el resto, del 2026-11-07), armada desde git, `docs/versiones-por-cliente.md`
+**Última actualización:** 2026-12-28 (Walisuma; servidor v0.47.0 y CRM; Casa Bermejo, CEAMI y chat de NovuChat, del 25/12; cierre de la rearquitectura, del 2026-12-08; el resto, del 2026-11-07), armada desde git, `docs/versiones-por-cliente.md`
 y la bitácora; `./scripts/estado-generado.sh` **no se corrió** (necesita nube, n8n
 y Firestore). Lo que no se pudo verificar dice «sin verificar». El detalle del día
 está en `bitacora/2026-12.md`.
@@ -37,7 +37,8 @@ está en `bitacora/2026-12.md`.
   flujo de salida del alias recargado, 21 nodos). Sin encender: «Retomar» (falta la plantilla). Sin probar: medios entrantes y la nota
   de voz grabada desde el micrófono de la consola. Detalle en la bitácora.
 
-- **Consola y Functions:** `v0.46.0`, en producción desde el 26/12/2026 (10:50), con los datos del asistente
+- **Consola y Functions:** `v0.47.0`, en producción desde el 28/12/2026 (`8fb7b669`), con la copia hacia el CRM
+  propio (módulo `crm-externo`) apagada por omisión y encendida solo en el comercio NovuChat. Antes, `v0.46.0`, del 26/12/2026 (10:50), con los datos del asistente
   sin PR apagados. Sin probar por WhatsApp después de esa versión. Antes, `v0.45.0` (25/12); `v0.40.0`, del 20/12/2026 (tarde): «Quitar» de
   Contactos pide confirmación, «Guardar» dice por qué está deshabilitado, textos sin «acá» ni
   recortes, y el servidor rechaza que un administrador se quite a sí mismo (PR #1388; verificado
