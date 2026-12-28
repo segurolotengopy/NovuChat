@@ -11,6 +11,14 @@ describe('secuencias al azar', () => {
   it.each([18, 1046, 1166, 4680, 15806])('semilla %i con muertes del proceso', async (semilla) => {
     expect((await correrSecuencia(semilla, 'muertes')).fallas).toEqual([]);
   });
+  it.each(MODOS)('con pases a una persona, modo %s', async (modo) => {
+    const fallidas: Array<[number, string]> = [];
+    for (let semilla = 1; semilla <= POR_MODO; semilla++) {
+      const r = await correrSecuencia(semilla, modo, true);
+      if (r.fallas.length) fallidas.push([semilla, r.fallas[0]!]);
+    }
+    expect(fallidas).toEqual([]);
+  }, 3_600_000);
   it.each(MODOS)('modo %s', async (modo) => {
     const fallidas: Array<[number, string]> = [];
     let comprobaciones = 0;

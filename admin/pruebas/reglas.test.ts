@@ -4506,6 +4506,36 @@ describe('H2-R: intervención de una persona, cerrada al navegador', () => {
       await assertFails(updateDoc(doc(adminB(), c1()), { riesgoEn }));
     });
 
+    it('noContactarSinPedido: la persona del negocio solo la QUITA; la ingesta por SDK cliente no la crea, cambia ni borra', async () => {
+      const base = { telefono: '59170000000', ultimoMensaje: 'Hola', canal: 'whatsapp', ultimoEn: Timestamp.now(), mensajesTotal: 1 };
+      const poner = async (valor: unknown) => {
+        await entorno.withSecurityRulesDisabled(async (ctx) => { await updateDoc(doc(ctx.firestore(), c1()), { noContactar: true, noContactarSinPedido: valor }); });
+      };
+      await assertFails(setDoc(doc(ingestaA(), `tenants/${A}/conversaciones/c-sin-pedido`), { ...base, noContactarSinPedido: true }));
+      await assertSucceeds(setDoc(doc(ingestaA(), `tenants/${A}/conversaciones/c-sin-pedido`), base));
+      // No la crea nadie desde un navegador, ni junto con la casilla.
+      for (const fs of [ingestaA(), operA(), adminA(), adminB()]) {
+        for (const valor of [true, false, null, 'x']) await assertFails(updateDoc(doc(fs, c1()), { noContactarSinPedido: valor }));
+        await assertFails(updateDoc(doc(fs, c1()), { noContactar: true, noContactarSinPedido: true }));
+      }
+      // Tocar la casilla sin la marca, borrándola igual, pasa.
+      await assertSucceeds(updateDoc(doc(operA(), c1()), { noContactar: true, noContactarSinPedido: deleteField() }));
+      await poner(true);
+      for (const fs of [ingestaA(), operA(), adminA()]) for (const valor of [false, null, 'x', 1]) await assertFails(updateDoc(doc(fs, c1()), { noContactarSinPedido: valor }));
+      await assertFails(updateDoc(doc(ingestaA(), c1()), { noContactarSinPedido: deleteField() }));
+      await assertFails(updateDoc(doc(adminB(), c1()), { noContactarSinPedido: deleteField() }));
+      await assertFails(updateDoc(doc(operA(), c1()), { noContactarSinPedido: deleteField(), ultimoMensaje: 'falsificado' }));
+      // Con la marca presente, la ingesta sigue actualizando el resumen y la persona, sus campos.
+      await assertSucceeds(updateDoc(doc(ingestaA(), c1()), { ultimoMensaje: 'Otro', mensajesTotal: 4 }));
+      await assertSucceeds(updateDoc(doc(operA(), c1()), { notaInterna: 'n' }));
+      for (const [fs, valor] of [[operA(), true], [adminA(), true], [operA(), false]] as const) {
+        await poner(true);
+        await assertSucceeds(updateDoc(doc(fs, c1()), { noContactar: valor, noContactarSinPedido: deleteField() }));
+      }
+      // Quitada, no se puede volver a poner.
+      await assertFails(updateDoc(doc(operA(), c1()), { noContactarSinPedido: true }));
+    });
+
     it('campanaRespuesta: ni la ingesta por SDK cliente ni una persona del negocio la crean, cambian ni borran', async () => {
       const campanaRespuesta = { campanaId: 'camp-prueba', respuesta: 'no', en: Timestamp.now() };
       const base = { telefono: '59170000009', ultimoMensaje: 'Hola', canal: 'whatsapp', ultimoEn: Timestamp.now(), mensajesTotal: 1 };

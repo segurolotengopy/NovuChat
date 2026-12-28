@@ -31,7 +31,7 @@ const BASE_DEL_RELE = 'http://rele.interno.test:8081';
 const conLista = (lista: string, args: string[]) => spawnSync(process.execPath, [join(CARPETA, 'construir.mjs'), ...args], { encoding: 'utf8', env: entornoDelEmulador(undefined, { RELE_BASES_PERMITIDAS: lista }) });
 const corridaConRele = (...args: string[]) => conLista(BASE_DEL_RELE, args);
 /** Lo que hace `preparar-import.sh` con el flujo armado: la ruta del carrito y, para la ficha del anuncio, la base del relé y el alias de su credencial. */
-const comoLoPrepara = (texto: string): string => texto.replace('REEMPLAZAR_RUTA_CARRITO_CASA_BERMEJO', 'ruta_carrito_de_ensayo_0001').replace('REEMPLAZAR_URL_INTERNA_DEL_RELE', BASE_DEL_RELE).replace('REEMPLAZAR_ALIAS_RELE_CASA_BERMEJO', 'cliente_de_ensayo');
+const comoLoPrepara = (texto: string): string => texto.replace('REEMPLAZAR_RUTA_CARRITO_CASA_BERMEJO', 'ruta_carrito_de_ensayo_0001').replace('REEMPLAZAR_URL_INTERNA_DEL_RELE', BASE_DEL_RELE).replace('REEMPLAZAR_ALIAS_RELE_CASA_BERMEJO', 'cliente_de_ensayo').replace('REEMPLAZAR_ID_ERROR_WORKFLOW', 'idDeLaAlerta01');
 
 // Valores de ensayo FICTICIOS (no son ids de Meta ni rutas reales).
 const WABA = '98765' + '43210' + '123';

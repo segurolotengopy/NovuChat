@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RAIZ_REPO } from '../../core/fuente-vm';
+import { sinProteccionNiAlerta } from '../../lib/reporte-entrante';
 import { sinElControl } from './mundo';
 
 const leer = (r: string): string => readFileSync(join(RAIZ_REPO, r), 'utf8');
@@ -67,8 +68,8 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 26/12/2026: re-fijadas SOLO por los datos de Configuración en cada turno, apagados (`datos-de-consola.js`, `voz-del-guion.js`, las marcas del guion y `vozDeConsola`); con el interruptor apagado, mensajes y prompt iguales (`datos-de-consola-flujo.test.ts`); sin cambio de nodos ni de mensajes por conversación.
   // 26/12/2026: re-fijadas por el filtro del `detalle` de las líneas que propone el modelo (`detalle-del-modelo.js`) y un comentario del recorte de envío; sin cambio de nodos ni de mensajes.
   // 28/12/2026: re-fijadas por el orden de precios en código y «equipo» como aparato (`redaccion-ampliada.js`, `texto-libre-del-modelo.js`); sin cambio de nodos ni de mensajes agregados.
-  'casa-bermejo.json': '2f7c821e-d982e422-f5b48996-bad8b9cc-09b72268-e85074d5-ddcf9d8f-2dc44842'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '75a12b38-e3f26038-30166fa2-245bda7b-add39f2a-89a39490-65505be5-6cf9ad48'.replace(/-/g, ''),
+  'casa-bermejo.json': '1d8fe76f-ec40cb2c-fc8f9c10-d838d1c0-3217fcff-63df9416-05e2d62d-80135bc4'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '7af87368-e383f47f-f70359e1-041d8781-596eff22-57955268-3159fc8d-ca01fcce'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
@@ -77,7 +78,8 @@ describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativ
       const hoy = leer(`Flujos/clientes/casa-bermejo/${archivo}`);
       expect(hoy.split(esc(NUEVA)).length - 1, 'la pieza nueva está incluida').toBeGreaterThan(0);
       // 26/12/2026: el control de respaldo se compara aparte (`control-de-respaldo-flujo.test.ts`); sin él, los bytes son los de antes de encenderlo.
-      const sinControl = JSON.stringify(sinElControl(JSON.parse(hoy)), null, 2) + '\n';
+      // 28/12/2026: `sinProteccionNiAlerta` quita SOLO el campo `riesgo` del reporte entrante y la alerta de envío incierto; las huellas no se tocan.
+      const sinControl = JSON.stringify(sinElControl(sinProteccionNiAlerta(JSON.parse(hoy))), null, 2) + '\n';
       const devuelto = sinControl.split(esc(NUEVA)).join(esc(VIEJA));
       expect(sha(devuelto)).toBe(huella);
     });

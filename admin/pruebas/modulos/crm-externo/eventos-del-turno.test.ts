@@ -8,7 +8,7 @@ const DESDE = AHORA - 60_000;
 const base = (o: Partial<EntradaCrmDelTurno> = {}): EntradaCrmDelTurno => ({
   tenantId: 'comercio-a', ficha: { modulos: ['crm-externo'] }, rama: 'contado', telefono: '59100000001',
   direccion: 'entrante', ahoraMs: AHORA, origenVentana: 'directo', conversacionNueva: false, conversacionDesdeMs: DESDE,
-  aviso: null, resultadoDeCampana: null, ...o,
+  pidioNoContactar: true, aviso: null, resultadoDeCampana: null, ...o,
 });
 const tipos = (e: EntradaCrmDelTurno) => eventosCrmDelTurno(e).map((x) => x.tipo);
 
@@ -29,6 +29,9 @@ describe('afirmativas', () => {
     expect(r).toHaveLength(1);
     expect(r[0]).toMatchObject({ tipo: 'consent.updated', noContactar: true, ocurridoEnMs: AHORA });
     expect(r[0]!.eventId).toBe(idDeEvento('comercio-a', 'consent.updated', '59100000001', 'nc:wamid.1'));
+  });
+  it('NIEGA: un `no_contactar` que el cliente no pidió no emite nada', () => {
+    expect(eventosCrmDelTurno(base({ evento: 'no_contactar', idMeta: 'wamid.1', direccion: 'saliente', pidioNoContactar: false }))).toEqual([]);
   });
   it('baja: en cualquier rama', () => {
     for (const rama of ['contado', 'cortado', 'bloqueado'] as const) {
