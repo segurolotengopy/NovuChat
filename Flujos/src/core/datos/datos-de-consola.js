@@ -9,7 +9,6 @@
 
 const DC_DIAS = ['dom', 'lun', 'mar', 'mie', 'jue', 'vie', 'sab']; // el índice es el día de JavaScript (0 = domingo)
 const DC_NOMBRES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-const DC_TOPE_HORARIO = 300; // el corte de `pvHorarioTiendas`: más largo no entra
 const DC_TRAMO = '([01]\\d|2[0-3]):[0-5]\\d-([01]\\d|2[0-3]):[0-5]\\d';
 const DC_DIA = new RegExp('^(?:cerrado|' + DC_TRAMO + '(?:,' + DC_TRAMO + ')*)$');
 const DC_TOPE_EMOJIS = { ninguno: 0, pocos: 1, muchos: 3 };
@@ -52,7 +51,7 @@ function dcHorario(base, horario, salida) {
       texto += '; ' + DC_NOMBRES[Number(e[0])] + ' en ' + ciudad.nombre + ', hasta las ' + hora;
     }
   }
-  if (texto.length > DC_TOPE_HORARIO) return;
+  if (texto.length > 300) return; // el corte de `pvHorarioTiendas`
   salida.horarioPorDia = JSON.stringify(porDia);
   salida.horarioDeConsola = texto;
   salida.horarioTiendas = texto;
@@ -85,6 +84,7 @@ function datosDeConsola(base, bloque) {
       salida.topeEmojis = DC_TOPE_EMOJIS[emojis];
       salida.emojisDeConsola = emojis;
     }
+    if (dcTexto(consola.mensajeSaludo)) salida.saludoDeConsola = consola.mensajeSaludo;
     if (dcTexto(consola.mensajeCierre)) {
       const frases = dcDe(base.frasesSalida);
       const claves = ['g.despedidaTu', 'g.despedidaUsted'].filter((k) => typeof frases[k] === 'string');
