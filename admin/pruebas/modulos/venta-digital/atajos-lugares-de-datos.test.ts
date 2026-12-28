@@ -17,7 +17,7 @@ function cargar(catalogoExterno: unknown): Lugares {
   // `edModoDeTexto` y `qdConsulta` son piezas hermanas: aquí, dobles que dicen «envío a <lo escrito tras «soy de »>» y «no es una consulta de envíos».
   const dobles = `function edModoDeTexto(t) { return { modo: 'envio', lugar: String(t).replace(/^soy de /, '') }; } function qdConsulta() { return ''; }`;
   const dato = catalogoExterno === undefined ? '' : `function vdDato(c) { if (c !== 'catalogoExterno') throw new Error('falta'); return ${JSON.stringify(catalogoExterno)}; }`;
-  return vm.runInNewContext(`${dobles}\n${dato}\n${leerFuentes([PIEZA])}\n({ atAtajo, atLugarNombrado, atLugarDeEnvio });`, Object.create(null)) as Lugares;
+  return vm.runInNewContext(`${dobles}\n${dato}\n${leerFuentes(['Flujos/src/modulos/venta-digital/solo-gracias.js', PIEZA])}\n({ atAtajo, atLugarNombrado, atLugarDeEnvio });`, Object.create(null)) as Lugares;
 }
 const norm = (t: string): string => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const AR = DATOS.catalogoExterno.lugaresDeEnvio['AR'] as string[];

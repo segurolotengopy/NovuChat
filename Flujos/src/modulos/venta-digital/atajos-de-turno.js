@@ -7,7 +7,7 @@
 //   3. costo           «¿cuánto cuesta el pedido?» con el pedido en curso: el monto vigente, que el envío se suma aparte y si sigue con sus datos.
 //   4. pasero          cualquier mención de «pasero» (solo en el mercado `AR`): NO se cambia el pedido ni se busca como producto; pasa con recepción (aviso + botón). Corrección de Silvana del 19/12/2026.
 //   5. envio_provincia «soy de <provincia>» (solo `AR`): fija el ENVÍO y la provincia; se pide lo que falta.
-// Zona: MÓDULO (venta-digital). Funciones PURAS y autosuficientes: sin `require`, red, reloj ni globales de Node. Se pega DESPUÉS de `entrega-deducida.js` y `consultas-del-cliente.js` (usa `edModoDeTexto` y `qdConsulta`, que se leen
+// Zona: MÓDULO (venta-digital). Funciones PURAS y autosuficientes: sin `require`, red, reloj ni globales de Node. Se pega DESPUÉS de `solo-gracias.js` (`AT_RE_GRACIAS`), `entrega-deducida.js` y `consultas-del-cliente.js` (usa `edModoDeTexto` y `qdConsulta`, que se leen
 // como globales al CORRER) y de `carrito.js` (`vcLineas`, `vcMonto`, `vcTotalCentavos`, `vcResumen`, `vcLimpiar`).
 // Mensajes por conversación: 0 agregados, 0 quitados (cada atajo responde con el mismo mensaje único que daba la ruta de antes).
 // Además, tres funciones de LUGAR (batería de Silvana, CB-26 y CB-46, 20/12/2026): `atLugarNombrado(texto, lugares, norm, aproximado)` (el lugar de la lista que el cliente nombró; con `aproximado`, también el escrito con una falta de tipeo, solo lugares de 10 o más letras),
@@ -18,7 +18,6 @@
 //   atTexto(plan, d)      -> el texto de la despedida, del retomar o del costo. `d`: { frase(clave, valores), monto(centavos), nombres [string], total (centavos) }
 //   atResolverEntrega(c, d) -> el resultado del turno para `pasero` y `envio_provincia` (mismo contrato que el de «Corregir datos»). `c`: el contexto del resolvedor; `d`: { qrAbierto(c), modoDeBoton(id, modos), idRetiro, idEnvio, topes(),
 //                            entregaBase(), pide(entrega, mercado), toqueViejo(c), nombres(lineas, vendibles), frase(clave, valores) }
-const AT_RE_GRACIAS = /^(?:(?:ok|okey|listo|dale|bueno|perfecto|genial|excelente|muchas|mil|muy amable) )*gracias(?: (?:por (?:todo|la info|la informacion|la ayuda|tu ayuda|la atencion|su atencion)|igual|de todos modos|amigo|amiga))*$/;
 const AT_RE_CONSULTA_SOLA = /^(?:(?:hola|buenas|buenos dias|buenas tardes|buenas noches) )*(?:tengo|quiero hacer|queria hacer|quisiera hacer) (?:una|otra) (?:consulta|pregunta|duda)$/;
 const AT_RE_COSTO = /\bcuanto\b[^?]{0,40}\b(?:costo|cuesta|cuestan|sale|salen|total|pagar)\b[^?]{0,40}\b(?:pedido|compra|todo)\b/;
 const AT_RE_PASERO = /\b(?:pasero|paseros|paseo)\b/;

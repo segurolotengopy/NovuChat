@@ -187,6 +187,8 @@ if (pendiente && !pedidoNuevo) {
   if (pfSinFactura(n)) return salir({ tipo: 'factura_sin' });
   if (pfPideFactura(n)) return salir({ tipo: 'factura_pedir' });
 }
+// 4a-despedida. Un «gracias» suelto con la charla ya empezada y sin nada pendiente: el texto que el comercio escribió en Configuración (`despedidaDeConsola`, sin modelo). Sin ese dato, sigue como siempre.
+if (typeof base.despedidaDeConsola === 'string' && base.despedidaDeConsola !== '' && !esAudio && !t.seleccionId && ficha.ultimoMs > 0 && !conPedidoEnCurso && !pendiente && AT_RE_GRACIAS.test(n)) return salir({ tipo: 'despedida' });
 if (ipPideCambio(n)) return salir({ tipo: 'derivar', motivo: 'cambio' });
 if (vdCorporativo(n)) return salir({ tipo: 'derivar', motivo: 'corporativo' });
 // 4c. La factura ANTES de pagar (Andres, 19/11/2026): no se deriva. Con un NIT o CI en el texto, solo el texto fijo (sin modelo: el NIT nunca llega al modelo);

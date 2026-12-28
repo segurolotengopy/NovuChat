@@ -50,7 +50,7 @@ describe('CAMPOS_SIN_EFECTO es derivado', () => {
     for (const c of IDS_CAMPOS) {
       expect(CAMPOS_SIN_EFECTO.has(c), c).toBe(!IDS_VARIANTES.some((v) => CAMPOS_POR_VARIANTE[v].includes(c)));
     }
-    expect([...CAMPOS_SIN_EFECTO].sort()).toEqual(['duracionServicio', 'mensajeComercioSuspendido', 'mensajeSaludo', 'nombreQuienAtiende']);
+    expect([...CAMPOS_SIN_EFECTO].sort()).toEqual(['duracionServicio', 'mensajeComercioSuspendido', 'mensajeSaludo', 'mensajes', 'nombreQuienAtiende']);
   });
   it('todo campo declarado por una variante es un id cerrado', () => {
     for (const v of IDS_VARIANTES) for (const c of CAMPOS_POR_VARIANTE[v]) expect(IDS_CAMPOS).toContain(c);
