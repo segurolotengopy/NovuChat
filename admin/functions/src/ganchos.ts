@@ -17,6 +17,7 @@ export { enlaceDeLaCartaDelTurno } from './modulos/catalogo-web/alTurno.js';
 export { catalogoDelTurno as catalogoParaElModelo } from './modulos/productos/alTurno.js';
 export { sigueVigente, vigentesParaElPrompt } from './modulos/campanas/vigentes.js';
 export { anotarEventosCrmDelTurno } from './modulos/crm-externo/salida.js';
+export { separarNoContactar } from './modulos/crm-externo/noContactar.js';
 import { crearReconciliarEditoresCrm, revocarEditorAlQuitarUsuario, revocarEditoresAlCerrarTenant } from './modulos/crm/editoresCrm.js';
 import { archivoDeEnlace, correoCuentaCrm, tokenDeLaFunctionReal } from './modulos/crm/editores-crm.js';
 import { CLAVES_CRM, crearPasadaDeReplica } from './modulos/crm-externo/pasada.js';

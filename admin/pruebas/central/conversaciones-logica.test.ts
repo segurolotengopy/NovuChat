@@ -55,7 +55,7 @@ function ficha(id: string, extra: Partial<Ficha> = {}): Ficha {
   return {
     id, telefono, nombre: id, ultimoMensaje: '', ultimoEn: AHORA - 10 * MIN, ultimoEntranteEn: AHORA - 10 * MIN,
     ventanaVenceEn: AHORA - 10 * MIN + 24 * HORA, noLeidos: 0, sinLeer: false, necesitaHumano: false, turno: null, atencionEstado: 'normal',
-    noContactar: false, telefonoTrozos: trozosDeTelefono(telefono), nombrePalabras: palabrasDe(extra.nombre ?? id, 6), ...extra,
+    noContactar: false, noContactarSinPedido: false, telefonoTrozos: trozosDeTelefono(telefono), nombrePalabras: palabrasDe(extra.nombre ?? id, 6), ...extra,
   };
 }
 
@@ -233,7 +233,7 @@ describe('3. lectura tolerante de documentos', () => {
     expect(f).toMatchObject({
       id: 'wa_59100000047', telefono: '59100000047', nombre: 'Ximena P.', ultimoMensaje: 'hola', ultimoEn: AHORA - HORA,
       ultimoEntranteEn: null, ventanaVenceEn: null, noLeidos: 0, sinLeer: false, necesitaHumano: false, atencionEstado: '',
-      noContactar: false, telefonoTrozos: [], nombrePalabras: [],
+      noContactar: false, noContactarSinPedido: false, telefonoTrozos: [], nombrePalabras: [],
     });
     expect(cumpleFiltro(f, 'noLeidas', AHORA)).toBe(false);
     expect(cumpleFiltro(f, 'vencer', AHORA)).toBe(false);
@@ -808,7 +808,7 @@ describe('NEGATIVA: lo que la pantalla escribe, llama y usa (guardas de fuente)'
   it('SOLO DOS `updateDoc`: «No contactar» y la marca de leída `{ noLeidos: 0, sinLeer: false }` (nada de `turno`, `atendidaPor`, `noLeidos` hacia arriba)', () => {
     const escrituras = ARCHIVOS.flatMap((r) => [...codigo(r).matchAll(/updateDoc\([^;]*;/g)].map((m) => m[0].replace(/\s+/g, ' ')));
     expect(escrituras).toHaveLength(2);
-    expect(escrituras.filter((e) => e.includes('{ noContactar: valor }'))).toHaveLength(1);
+    expect(escrituras.filter((e) => e.includes('{ noContactar: valor, noContactarSinPedido: deleteField() }'))).toHaveLength(1);
     const lectura = escrituras.filter((e) => e.includes('{ noLeidos: 0, sinLeer: false }'));
     expect(lectura).toHaveLength(1);
     expect(lectura[0]).toContain(".catch(() => { fallidas.current.set(idAMarcar, noLeidosAbierta);");   // el error se ignora y se recuerda
@@ -817,6 +817,19 @@ describe('NEGATIVA: lo que la pantalla escribe, llama y usa (guardas de fuente)'
         expect(e, `updateDoc escribe ${campo}`).not.toContain(campo);
       }
     }
+  });
+
+  it('«El cliente lo pidió» sale solo con la marca del pase, con permiso, y usa la MISMA escritura que la casilla', () => {
+    const c = codigo('web/src/central/componentes/DetalleConversacion.tsx');
+    expect(c).toMatch(/\{p\.puedeGestionar && ficha\.noContactarSinPedido && \(/);
+    expect(c).toMatch(/disabled=\{!p\.comercioActivo\}[^<]*onClick=\{\(\) => void cambiarNoContactar\(true\)\}>El cliente lo pidió</);
+    expect(c).toContain('Se encendió automáticamente y no consta que el cliente lo haya pedido. Si lo pidió, márquelo aquí.');
+    expect(codigo('web/src/central/paginas/ConversacionesClasica.tsx')).toContain('{ noContactar: valor, noContactarSinPedido: deleteField() }');
+    expect(c + codigo('web/src/central/paginas/ConversacionesClasica.tsx')).not.toMatch(/noContactarSinPedido: true/);
+    for (const [datos, esperado] of [
+      [{ noContactar: true, noContactarSinPedido: true }, true], [{ noContactar: true }, false],
+      [{ noContactar: false, noContactarSinPedido: true }, false], [{ noContactar: true, noContactarSinPedido: 'true' }, false],
+    ] as const) expect(fichaDeDocumento('wa_1', datos).noContactarSinPedido).toBe(esperado);
   });
 
   it('la marca de leída respeta rol, propietario y pestaña visible ANTES de escribir, con el rebote de 1 s', () => {
@@ -971,8 +984,10 @@ describe('NEGATIVA: lo que la pantalla escribe, llama y usa (guardas de fuente)'
     // tocó la pantalla de siempre: se revierte, o se decide a propósito y se cambia este hash en el mismo cambio.
     // Cambio decidido (09/12/2026, PR 1273): el rótulo de la imagen y del documento del cliente pasa de
     // «puede ser el comprobante» a «recibida/recibido»; nada más de la pantalla cambia.
+    // Cambio decidido (28/12/2026, PR 1495): la casilla «No contactar» quita además `noContactarSinPedido` en la misma
+    // escritura (y se importa `deleteField`); nada más de la pantalla cambia.
     expect(createHash('sha256').update(bytes).digest('hex'))
-      .toBe('0f1dab787fafb37cfb2f39d6fb98b2d62b170256fac3010e1c73cb6cb966abe9');
+      .toBe('c56c92dccb4a2f0c52bb57aea61fe95df53b0730b9243025aaa6cf9330120bea');
   });
 
   it('el selector importa la de siempre con su nombre de antes (`Conversaciones as ConversacionesClasica`) y la nueva', () => {
