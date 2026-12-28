@@ -13,6 +13,7 @@ import { CALLABLES, type Modalidad, type Modelo, type Titularidad } from '../../
 import type { IdPlanVendible } from '../../central/lib/planes';
 import { corteDe, fechaCorta } from '../../central/lib/prepago';
 import { useCompuertaDelCorte } from '../lib/lecturas';
+import { Activaciones } from '../componentes/Activaciones';
 import { PanelEjes } from '../componentes/PanelEjes';
 import { SuspensionNegocio } from '../componentes/SuspensionNegocio';
 import { FormularioPagoManual, type PedidoDePagoManual } from '../componentes/FormularioPagoManual';
@@ -296,6 +297,8 @@ export function CuentaNegocio() {
       <SuspensionNegocio ficha={ficha} ocupado={ocupado}
         onSuspender={(motivo, motivoVisible) => void operar(CALLABLES.suspender, { motivo, motivoVisible }, 'Servicio suspendido.')}
         onReactivar={() => void operar(CALLABLES.reactivar, {}, 'Servicio reactivado.')} />
+
+      <Activaciones ficha={ficha} />
 
       {/* `confirmarPendiente` por la misma `operar`: si la sesión tiene más
           de media hora, ofrece volver a entrar con Google y repetirlo. */}
