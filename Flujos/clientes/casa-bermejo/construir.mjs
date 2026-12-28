@@ -224,6 +224,7 @@ const armador = crearArmadorDeVenta({
   // La rama del miniCRM (módulo `crm`): 8 nodos debajo de «Armar mensajes» y encima de «Resumen del turno»; la variante de prueba no escribe en ninguna planilla.
   crm: { rama: { credencial: '@@cred:crm', desde: 'Armar mensajes', paquete: 'crm-decidir-senales', x: 6200, y: 600 }, vaciarEnPrueba: ['planillaProspectosId'] },
   rafaga: OPCIONES_DE_LA_RAFAGA,
+  errorWorkflow: true, // la alerta de «envío incierto», solo en producción (se resuelve por nombre al publicar)
   enmascarado: null,
   // OPCIONES del armador común (E1): el catálogo de la plataforma de la tienda, los destinos del alias, el verificador interno, el carrito con su credencial única, el buscador tolerante y los datos locales.
   catalogoExterno: { anfitriones: ANFITRIONES_TIENDA, expresionMercado: EXPRESION_MERCADO, expresionOtroMercado: EXPRESION_OTRO_MERCADO },
