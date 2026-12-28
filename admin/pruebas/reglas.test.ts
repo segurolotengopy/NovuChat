@@ -4507,7 +4507,7 @@ describe('H2-R: intervención de una persona, cerrada al navegador', () => {
     });
 
     it('noContactarSinPedido: la persona del negocio solo la QUITA; la ingesta por SDK cliente no la crea, cambia ni borra', async () => {
-      const base = { telefono: '59170000012', ultimoMensaje: 'Hola', canal: 'whatsapp', ultimoEn: Timestamp.now(), mensajesTotal: 1 };
+      const base = { telefono: '59170000000', ultimoMensaje: 'Hola', canal: 'whatsapp', ultimoEn: Timestamp.now(), mensajesTotal: 1 };
       const poner = async (valor: unknown) => {
         await entorno.withSecurityRulesDisabled(async (ctx) => { await updateDoc(doc(ctx.firestore(), c1()), { noContactar: true, noContactarSinPedido: valor }); });
       };

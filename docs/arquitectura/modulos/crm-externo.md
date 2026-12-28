@@ -52,7 +52,7 @@ Ningún flujo manda el motivo; lo deduce el servidor, sin republicar nada:
 
 - Un pase nunca tapa un pedido anterior ni una marca puesta a mano. Un pedido posterior quita `noContactarSinPedido`.
 - **La red amplia (`pudoPedirBaja`)** reconoce pedidos con otras palabras y se usa solo para conservar. Se mide con
-  `corpus-de-pedidos.ts`: ve los 120 pedidos inventados, con y sin tildes, y de 80 mensajes corrientes conserva 6 de más.
+  `corpus-de-pedidos.ts`: ve los 127 pedidos inventados, con y sin tildes, y de 80 mensajes corrientes conserva 6 de más.
   Antes de ajustarla, de frases que no conocía vio 68 de 70, 21 de 30 y 14 de 20: una redacción nueva puede escaparse.
 - Con la marca ya puesta, un texto del cliente que la red reconoce la quita, aunque el flujo no lo haya marcado.
 - **La persona del comercio** ve en Conversaciones que la casilla se encendió por un pase a recepción y tiene el botón «El

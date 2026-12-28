@@ -405,7 +405,7 @@ export function DetalleConversacion(p: PropsDetalle) {
             {p.puedeGestionar && ficha.noContactarSinPedido && (
               <>
                 <p className="text-muted cv-nocontactar-ayuda" data-testid="no-contactar-por-pase">
-                  Se encendió sola porque la conversación pasó a recepción, no porque el cliente lo pidiera.
+                  Se encendió automáticamente y no consta que el cliente lo haya pedido. Si lo pidió, márquelo aquí.
                 </p>
                 <button type="button" className="btn btn-secondary" disabled={!p.comercioActivo}
                   title={p.comercioActivo ? 'Registra que el cliente pidió no recibir mensajes' : 'El comercio no está activo: no se puede cambiar.'}

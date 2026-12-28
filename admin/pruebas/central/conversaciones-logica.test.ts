@@ -823,7 +823,7 @@ describe('NEGATIVA: lo que la pantalla escribe, llama y usa (guardas de fuente)'
     const c = codigo('web/src/central/componentes/DetalleConversacion.tsx');
     expect(c).toMatch(/\{p\.puedeGestionar && ficha\.noContactarSinPedido && \(/);
     expect(c).toMatch(/disabled=\{!p\.comercioActivo\}[^<]*onClick=\{\(\) => void cambiarNoContactar\(true\)\}>El cliente lo pidió</);
-    expect(c).toContain('Se encendió sola porque la conversación pasó a recepción, no porque el cliente lo pidiera.');
+    expect(c).toContain('Se encendió automáticamente y no consta que el cliente lo haya pedido. Si lo pidió, márquelo aquí.');
     expect(codigo('web/src/central/paginas/ConversacionesClasica.tsx')).toContain('{ noContactar: valor, noContactarSinPedido: deleteField() }');
     expect(c + codigo('web/src/central/paginas/ConversacionesClasica.tsx')).not.toMatch(/noContactarSinPedido: true/);
     for (const [datos, esperado] of [
@@ -984,8 +984,10 @@ describe('NEGATIVA: lo que la pantalla escribe, llama y usa (guardas de fuente)'
     // tocó la pantalla de siempre: se revierte, o se decide a propósito y se cambia este hash en el mismo cambio.
     // Cambio decidido (09/12/2026, PR 1273): el rótulo de la imagen y del documento del cliente pasa de
     // «puede ser el comprobante» a «recibida/recibido»; nada más de la pantalla cambia.
+    // Cambio decidido (28/12/2026, PR 1495): la casilla «No contactar» quita además `noContactarSinPedido` en la misma
+    // escritura (y se importa `deleteField`); nada más de la pantalla cambia.
     expect(createHash('sha256').update(bytes).digest('hex'))
-      .toBe('0f1dab787fafb37cfb2f39d6fb98b2d62b170256fac3010e1c73cb6cb966abe9');
+      .toBe('c56c92dccb4a2f0c52bb57aea61fe95df53b0730b9243025aaa6cf9330120bea');
   });
 
   it('el selector importa la de siempre con su nombre de antes (`Conversaciones as ConversacionesClasica`) y la nueva', () => {

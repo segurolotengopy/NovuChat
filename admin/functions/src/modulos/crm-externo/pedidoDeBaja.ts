@@ -58,7 +58,10 @@ const RED_AMPLIA = new RegExp([
   String.raw`\bno (?:quier|dese)\w* (?:saber|nada|mas|ser contactad)`, String.raw`\bno (?:necesit|quier|dese|requier)\w* (?:\w+ ){0,3}servicios?\b`, String.raw`\bhasta cuando\b`, String.raw`\b(?:ya )?(?:les?|te|os) (?:he )?dij\w* que no\b`, String.raw`\bme salgo\b`, String.raw`\b(?:que me olviden|olvidenme)\b`,
   String.raw`\bpor ?que (?:me|nos) (?:sigu|mand|envi|escri|llam|contact)\w*`, String.raw`\b(?:yo )?no (?:les? |he )?(?:pedi|pedido|solicite|solicitado)\b`, String.raw`\bno soy (?:su |mas )?client\w*`,
   String.raw`\b(?:bloque(?:ar|o|are)|denunci\w*|reportar\w*)\b`, String.raw`\b(?:olvid\w*|librense) de (?:mi|nosotros)\b`,
-  String.raw`^\W*(?:stop|alto|para|pare|eliminar|cancelar|remover|salir)\W*$`, String.raw`\b(?:\w ){4,}`, '[🛑🚫⛔🔕]',
+  String.raw`\bno (?:me|nos) (?:spam\w*|incluy\w*|agreg\w*)`, String.raw`\bno (?:estoy|estamos) de acuerdo (?:con|en) que (?:me|nos)\b`,
+  String.raw`\bno (?:quier|dese)\w* que (?:tengan?|usen?|guarden?) (?:mi|nuestro)s?\b`, String.raw`\bno (?:quier|dese)\w* (?:\w+ )?informacion\b`,
+  String.raw`\b(?:quier|dese|quisier)\w* retirar(?:me|nos)\b`,
+  String.raw`^\W*(?:stop(?: ya)?|alto|para|pare|eliminar|cancelar|remover|salir)\W*$`, String.raw`\b(?:\w ){4,}`, '[🛑🚫⛔🔕]',
 ].join('|'), 'u');
 
 export function pudoPedirBaja(texto: unknown): boolean {
