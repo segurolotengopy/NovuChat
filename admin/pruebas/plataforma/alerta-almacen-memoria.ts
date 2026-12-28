@@ -20,12 +20,12 @@ export function almacenEnMemoria(): AlmacenMemoria {
     eventos, dias, tipos, cuota, resumenes,
     async crear(e) { if (eventos.has(e.id_unico)) return false; eventos.set(e.id_unico, { ...e }); return true; },
     async poner(id, estado) { const e = eventos.get(id); if (e) e.estado = estado; },
-    async reservar(tipo, dia, ahora, tope, maxDelTipoPorDia) {
+    async reservar(tipo, dia, ahora, tope, maxDelTipoPorDia, ventanaMs = HORA_MS) {
       const usados = dias.get(dia) ?? 0;
       const ultimo = tipos.has(tipo) ? tipos.get(tipo)! : null;
       const claveTipo = `${dia}_${tipo}`;
       if (maxDelTipoPorDia !== undefined && (delTipo.get(claveTipo) ?? 0) >= maxDelTipoPorDia) return { ok: false, previoUltimoMs: ultimo };
-      if (usados >= inmediatosDe(topeValido(tope)) || (ultimo !== null && ahora - ultimo < HORA_MS)) return { ok: false, previoUltimoMs: ultimo };
+      if (usados >= inmediatosDe(topeValido(tope)) || (ultimo !== null && ahora - ultimo < ventanaMs)) return { ok: false, previoUltimoMs: ultimo };
       dias.set(dia, usados + 1); tipos.set(tipo, ahora);
       if (maxDelTipoPorDia !== undefined) delTipo.set(claveTipo, (delTipo.get(claveTipo) ?? 0) + 1);
       return { ok: true, previoUltimoMs: ultimo };
