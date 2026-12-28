@@ -4,9 +4,10 @@
 // turno sin depender de WhatsApp.
 //
 // Lee TODO por nombre de «Armar mensajes» y no de lo que devolvieron los nodos de envio
-// ni de reporte (un nodo desactivado deja pasar su entrada). Corre una vez por cada rama
-// que llega hasta aca y siempre da lo mismo.
+// ni de reporte (un nodo desactivado deja pasar su entrada). Cuelga de «Normalizar entrada»
+// por debajo de la rama que responde: corre UNA vez, al final, y ahi exige la entrega.
 const items = cnTodos('Armar mensajes');
+cnExigirEntrega(items);
 const cfg = cnCfg();
 const primero = items[0] || {};
 const mensajes = items.filter((i) => i && i.sinMensajes !== true).map((i) => ({

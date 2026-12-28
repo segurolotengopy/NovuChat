@@ -87,6 +87,8 @@ Del doctor (PR #286 y lo publicado el 30/09):
   la misma hora que ya tiene: se le dice que esa ya es su cita.
 - **Emergencia:** `mensajeEmergencia` y enlace a recepción al paciente;
   aviso al doctor por la plantilla `alerta_emergencia`, y si falla, por texto.
+  El texto al paciente NO afirma que ya se avisó (28/12/2026); si algún mensaje
+  del turno no sale, la ejecución termina en error.
 
 ## 3. La librería `src/lib/agenda.js` (agente A)
 
