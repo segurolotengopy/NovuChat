@@ -5,6 +5,7 @@
  * cosas a la vez; cualquier otra forma lo deja ausente. Lo respeta `reclamarRescates`.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
+import { FLUJOS_CON_PROTECCION, cuerpoDelEntrante } from './lib/reporte-entrante';
 
 const PROYECTO = 'demo-novuchat-pruebas';
 process.env['FIRESTORE_EMULATOR_HOST'] = `127.0.0.1:${process.env['FIRESTORE_EMULATOR_PORT'] ?? '8231'}`;
@@ -79,5 +80,25 @@ describe('señal de crisis en la ingesta', () => {
     await entrante(t, { evento: 'no_contactar', riesgo: true });
     await entrante(t, { texto: 'otra cosa' });
     expect((await conv(t))['riesgoEn']).toBeDefined();
+  });
+});
+
+describe.each(FLUJOS_CON_PROTECCION)('protección de la conversación con el cuerpo REAL de %s', (archivo) => {
+  it('con la marca el servidor escribe noContactar y riesgoEn', async () => {
+    const t = tel();
+    expect(await llamar(cuerpoDelEntrante(archivo, { from: t, mensajeId: `wamid.A${t}`, riesgoEscrito: true }))).toBe(200);
+    const c = await conv(t);
+    expect(c['noContactar']).toBe(true);
+    expect(c['riesgoEn']).toBeDefined();
+  });
+
+  it('NIEGA: un pedido de no ser contactado deja solo noContactar; un mensaje normal, ninguna', async () => {
+    for (const [texto, noContactar] of [['no me escribas más', true], ['hola', undefined]] as const) {
+      const t = tel();
+      expect(await llamar(cuerpoDelEntrante(archivo, { from: t, mensajeId: `wamid.B${t}`, texto, textoReporte: texto, riesgoEscrito: false }))).toBe(200);
+      const c = await conv(t);
+      expect(c['noContactar'], texto).toBe(noContactar);
+      expect(c['riesgoEn'], texto).toBeUndefined();
+    }
   });
 });

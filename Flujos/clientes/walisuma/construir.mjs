@@ -157,6 +157,7 @@ const armador = crearArmadorDeVenta({
   // La rama del miniCRM (módulo `crm`): 8 nodos debajo de «Armar mensajes» y encima de «Resumen del turno»; la variante de prueba no escribe en ninguna planilla.
   crm: { rama: { credencial: '@@cred:crm', desde: 'Armar mensajes', paquete: 'crm-decidir-senales', x: 6200, y: 600 }, vaciarEnPrueba: ['planillaProspectosId'] },
   rafaga: OPCIONES_DE_LA_RAFAGA,
+  errorWorkflow: true, // la alerta de «envío incierto», solo en producción (se resuelve por nombre al publicar)
   // Los DATOS del comercio (Etapa 2, 30/11/2026; `redaccion`, Etapa 7a, 03/12/2026): `admin/scripts/datos/walisuma/config-base.json`, leídos por el lector común (B0) y escritos en «Config base»; el código los lee de ahí al correr.
   datosDelTenant: ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'marcaParaNegacion', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases', 'tiendas', 'codigosDelPedido', 'piezasDelPedidoNuevo', 'unidadesCorporativas', 'ficha', 'redaccion', 'escenasDeCampana', 'imagenesDeProducto', 'identidad', 'piezasDestacadas', 'envioExterior', 'fichaDelAnuncio', 'vozDeConsola'],
   // La ficha vigente del anuncio (opción `fichaDelAnuncio`): dos nodos solo en producción; la credencial del relé va por NOMBRE (el alias lo da la sesión de WhatsApp-Modular).

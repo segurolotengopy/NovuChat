@@ -39,7 +39,7 @@ El «lector del panel» (`raPanelDe` de Antonio) NO lo usa ninguno de estos cinc
 | «Guardar comprobante» | `Flujos/clientes/rroca-antonio/flujo.plantilla.json`, commit `7188637c` | **Ninguna** (huella fijada del nodo entero). Terminal y arriba de «¿Es un documento?» |
 | `crmProspectoDeVenta` (módulo `crm`) | `Flujos/clientes/rroca-antonio/src/lib/ra.js` (`raProspectoCrm`) | Mismo modelo (función pura, vocabulario cerrado, `inicioCompra` / `pidioLlamada` / `llegoPorAnuncio`), con las etiquetas propias de la venta de Walisuma. No se reutiliza `vmProspectoCrm`, que es de reservas. A resolver cuando el prospecto de las ventas digitales se unifique con el de Antonio |
 | El enganche del miniCRM en `construir.mjs` (`ramaCrm`, `injertarCrm`, guardias, excepción de anfitrión del nodo «Leer encabezados de la planilla», credencial `Google Sheets miniCRM (crm-walisuma)`) y `planillaOk` / `guardarPlanilla` en `armar-mensajes.js` | `Flujos/clientes/rroca-antonio/construir.mjs` y su `armar-mensajes.js` | Mismo enganche; la rama, el mapa y las barreras salen del módulo común (`Flujos/src/modulos/crm/construir-crm.mjs`), no se copian. Sin las reglas de riesgo y baja de Antonio (Walisuma no las tiene) |
-| «Reportar mensaje (entrante)» | el de Antonio | Ninguna: el evento `no_contactar` sale de la petición escrita de no ser contactado; `riesgoEscrito` queda siempre en falso (Walisuma no detecta violencia: `ctSinRiesgo`) |
+| «Reportar mensaje (entrante)» | el de Antonio | Ninguna: el evento `no_contactar` sale de la petición escrita de no ser contactado o de `riesgoEscrito`; solo con `riesgoEscrito` lleva además `riesgo: true` (protección de la conversación). Hoy el gancho común `ctSinRiesgo` lo deja en falso |
 
 ## Propio de Walisuma
 
