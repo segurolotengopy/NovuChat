@@ -752,3 +752,7 @@ conversación. Lo cierra publicar el versionado, con botón de Andres.
 
 0 nodos y 0 mensajes por conversación. La retención de ejecuciones no cambia (`none`). Al publicar, `publicar-flujo.sh` resuelve la alerta por
 nombre y aborta si el flujo «NovuChat — Error de envío incierto» no está en ese n8n. Lo cierra publicar los tres, con botón de Andres.
+
+**28/12/2026, sin publicar:** los tres suman, en «Normalizar entrada», la pieza común de protección de la conversación
+(`Flujos/src/core/conversacion/proteccion-de-conversacion.js`), **apagada**: se enciende por comercio con el dato
+`ficha.protegeConversacion: true`, rearmar y publicar. Apagada, la salida del nodo es la misma. 0 nodos y 0 mensajes por conversación.

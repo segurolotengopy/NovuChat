@@ -113,6 +113,8 @@ function fvCrearTenant(datos, fichaVigente, esRiesgo) {
       return k;
     },
     get aceptaUbicacion() { return leer('aceptaUbicacion') === true; },
+    // Protección de la conversación (28/12/2026): apagada salvo `true` exacto en los datos del comercio.
+    get protegeConversacion() { return leer('protegeConversacion') === true; },
     ventanaFueraDePaisMs: FV_VENTANA_FUERA_DE_PAIS_MS,
     fichaVigente: fichaVigente,
     yaVisto: fvYaVisto,

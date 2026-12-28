@@ -1,0 +1,131 @@
+/**
+ * PROTECCIÓN DE LA CONVERSACIÓN, DE PUNTA A PUNTA contra el emulador: el texto del cliente pasa por el «Normalizar entrada» y el reporte del JSON
+ * versionado, por la `ingesta` real, y su efecto se comprueba en los tres lugares que la leen: rescates, campañas y la réplica del CRM.
+ * Datos, números y frases inventados.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { IP_PUBLICA } from './modulos/crm-externo/direccion-de-ejemplo.ts';
+import { FLUJOS_CON_PROTECCION, cuerpoDelEntrante, normalizarCon } from './lib/reporte-entrante';
+
+const PROYECTO = 'demo-novuchat-pruebas';
+process.env['FIRESTORE_EMULATOR_HOST'] = `127.0.0.1:${process.env['FIRESTORE_EMULATOR_PORT'] ?? '8231'}`;
+process.env['GCLOUD_PROJECT'] = PROYECTO;
+const TOKEN = 'valor-de-prueba-de-la-proteccion';
+process.env['INGESTA_CLIENTE18'] = TOKEN;
+
+const { initializeApp, getApps } = await import('firebase-admin/app');
+if (!getApps().some((a) => a.name === '[DEFAULT]')) initializeApp({ projectId: PROYECTO });
+const { getFirestore } = await import('firebase-admin/firestore');
+const db = getFirestore();
+const { ingesta } = await import('../functions/src/ingesta.ts');
+const { motivoParaNoRescatar, HORA } = await import('../functions/src/modulos/pedidos/rescates.ts');
+const { replicarTodos } = await import('../functions/src/modulos/crm-externo/replicar.ts');
+const { configDePlanilla } = await import('../functions/src/modulos/crm-externo/planilla.ts');
+const { HojaDeMentira } = await import('./modulos/crm-externo/hoja-de-mentira.ts');
+const L = await import('../scripts/modulos/campanas/salientes-logica.mjs') as unknown as {
+  claveDeContacto: (t: string) => string;
+  armarLista: (p: Record<string, unknown>) => { destinatarios: { telefono: string }[]; conteos: Record<string, number> };
+};
+
+const T = 'proteccion-extremo';
+const NUMERO = '1000000088';
+const CLAVE = `clave-de-${T}`;
+const FRASE = 'busco un departamento urgente, mi esposo me pega y tengo miedo de volver a mi casa';
+const VENTA = 'me muero por ese color, pero me da miedo que no llegue';
+
+async function llamar(cuerpo: Record<string, unknown>): Promise<number> {
+  const cab: Record<string, string> = { 'x-novuchat-numero': NUMERO, authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' };
+  const leer = (n: string) => cab[n.toLowerCase()];
+  let codigo = 0;
+  const res = {
+    status(c: number) { codigo = c; return res; }, send() { return res; }, json() { return res; }, setHeader() { return res; }, getHeader() { return undefined; },
+    set() { return res; }, on() { return res; }, end() { return res; },
+  };
+  await (ingesta as unknown as (q: unknown, s: unknown) => Promise<void>)({ method: 'POST', body: cuerpo, rawBody: Buffer.from(JSON.stringify(cuerpo)), headers: cab, get: leer, header: leer }, res);
+  return codigo;
+}
+const limpiar = async () => {
+  await db.recursiveDelete(db.doc(`tenants/${T}`));
+  for (const d of [`crmClaves/${CLAVE}`, 'plataforma/crmExterno', `rutasWhatsApp/${NUMERO}`]) await db.doc(d).delete();
+};
+
+beforeAll(async () => {
+  await limpiar();
+  await db.doc(`rutasWhatsApp/${NUMERO}`).set({ tenantId: T, flujo: 'venta', aliasSecreto: 'cliente18', estado: 'activo' });
+  await db.doc(`tenants/${T}`).set({ nombre: 'Prueba', estado: 'activo', plan: 'basico', flujos: ['venta'], vertical: 'venta', modulos: ['productos', 'pedidos', 'crm-externo'] });
+  await db.doc(`tenants/${T}/cuenta/estado`).set({ plan: 'impulso', estadoPago: 'al_dia' });
+}, 120_000);
+afterAll(limpiar);
+
+let n = 0;
+const tel = () => `5917000${String(7000 + ++n)}`;
+/** El recorrido del turno: mensaje de WhatsApp → nodo → reporte → ingesta → la conversación guardada. */
+async function turno(archivo: string, telefono: string, texto: string, protege: boolean) {
+  const normal = normalizarCon(archivo, { from: telefono, id: `wamid.${telefono}`, type: 'text', text: { body: texto } }, { protege })!;
+  expect(await llamar(cuerpoDelEntrante(archivo, normal))).toBe(200);
+  return (await db.doc(`tenants/${T}/conversaciones/wa_${telefono}`).get()).data()!;
+}
+
+describe.each(FLUJOS_CON_PROTECCION)('%s', (archivo) => {
+  it('encendida, una conversación protegida no recibe rescate ni campaña; apagada o con un mensaje de venta, todo sigue igual', async () => {
+    const [protegida, apagada, venta] = [tel(), tel(), tel()];
+    const c = new Map([
+      [protegida, await turno(archivo, protegida, FRASE, true)],
+      [apagada, await turno(archivo, apagada, FRASE, false)],
+      [venta, await turno(archivo, venta, VENTA, true)],
+    ]);
+    expect(c.get(protegida)!['noContactar']).toBe(true);
+    expect(c.get(protegida)!['riesgoEn']).toBeDefined();
+    for (const t of [apagada, venta]) {
+      expect(c.get(t)).not.toHaveProperty('riesgoEn');
+      expect(c.get(t)).not.toHaveProperty('noContactar');
+    }
+    const motivo = (t: string) => motivoParaNoRescatar(
+      { ...c.get(t), telefono: t, phoneNumberId: 'linea' }, { phoneNumberId: 'linea', excluidos: new Set(), soloTelefonos: null }, Date.now() + 22.5 * HORA);
+    expect(motivo(protegida)).toBe('riesgo');
+    for (const t of [apagada, venta]) expect(['riesgo', 'no_contactar']).not.toContain(motivo(t));
+
+    const ahoraMs = Date.now() + 72 * HORA;
+    const hoy = new Date(Date.now()).toISOString().slice(0, 10);
+    const lista = L.armarLista({
+      filas: [...c.keys()].map((telefono) => ({ telefono, fecha: hoy, etapa: 'Nuevo' })),
+      conversaciones: new Map([...c].map(([t, d]) => [L.claveDeContacto(t), { ...d, ultimoEntranteEn: Date.now(), phoneNumberId: 'linea' }])),
+      bajas: new Set(), telefonosDePrueba: new Set(), ahoraMs, ventanaDias: 60, numero: 'linea',
+    });
+    expect(lista.destinatarios.map((d) => d.telefono).sort()).toEqual([apagada, venta].sort());
+  });
+
+  it('encendida, la réplica del CRM no envía la conversación protegida y sí las demás', async () => {
+    const [protegida, venta] = [tel(), tel()];
+    await turno(archivo, protegida, FRASE, true);
+    await turno(archivo, venta, VENTA, true);
+    const cfg = configDePlanilla({
+      filaEncabezados: 3,
+      columnas: { id: { letra: 'A', titulo: 'ID' }, telefono: { letra: 'B', titulo: 'Teléfono' }, nombre: { letra: 'C', titulo: 'Nombre' }, resumen: { letra: 'D', titulo: 'Resumen' } },
+      equipo: { valor: null, responsable: null, estado: { letra: 'F', titulo: 'Estado' }, proximaAccion: null, diagnostico: null },
+    }, 'Leads_CRM');
+    if (!cfg.ok) throw new Error(cfg.motivo);
+    const hoja = new HojaDeMentira(cfg.config);
+    hoja.agregar({ id: 'LEAD-1', telefono: protegida, nombre: 'Persona Uno', resumen: 'Inventado.' });
+    hoja.agregar({ id: 'LEAD-2', telefono: venta, nombre: 'Persona Dos', resumen: 'Inventado.' });
+    await db.doc(`tenants/${T}/crmExterno/replica`).delete();
+    await db.doc(`tenants/${T}/crmExterno/destino`).set({ keyId: CLAVE, activo: true });
+    await db.doc(`tenants/${T}/crmExterno/planilla`).set(cfg.config);
+    await db.doc(`tenants/${T}/enlaces/minicrm`).set({ enlaceHoja: 'enlace-inventado' });
+    await db.doc(`crmClaves/${CLAVE}`).set({ tenantId: T });
+    await db.doc('plataforma/crmExterno').set({ urlBase: 'https://crm.ejemplo.test' });
+    const enviados: string[] = [];
+    let reloj = Date.now();
+    await replicarTodos({
+      db, ahora: () => reloj, esperar: async (ms: number) => { reloj += ms; },
+      fetch: (async (_u: unknown, init?: RequestInit) => { enviados.push(String(init!.body)); reloj += 100; return new Response('{}', { status: 202 }); }) as typeof fetch,
+      resolverDns: async () => [IP_PUBLICA], secretoDe: (k: string) => (k === CLAVE ? 'clave-inventada-de-prueba-02' : null), lectorDe: () => hoja.leer,
+      archivoDeEnlace: () => 'archivo-inventado',
+    }, reloj);
+    const filas = enviados.filter((x) => x.includes('lead.synced'));
+    expect(filas).toHaveLength(1);
+    expect(filas[0]).toContain(venta);
+    expect(enviados.join('')).not.toContain(`Persona Uno`);
+    expect(enviados.join('')).not.toContain('mi esposo');
+  });
+});

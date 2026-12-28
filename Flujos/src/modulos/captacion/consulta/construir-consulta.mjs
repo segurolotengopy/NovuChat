@@ -40,7 +40,7 @@ const NODOS_DEL_MODULO = {
 const NODOS_COMUNES = {
   'carga-de-entrada': 'core/sin-agente/turno/carga-de-entrada.js',
   'config-del-negocio': ['core/datos/datos-en-vivo.js', 'core/sin-agente/venta-digital/config-del-negocio.js'],
-  'normalizar-entrada': 'core/sin-agente/venta-digital/normalizar-entrada.js',
+  'normalizar-entrada': ['core/conversacion/proteccion-de-conversacion.js', 'core/sin-agente/venta-digital/normalizar-entrada.js'],
   'puerta-del-turno': 'core/sin-agente/turno/puerta-del-turno.js',
 };
 const MEDIOS = {

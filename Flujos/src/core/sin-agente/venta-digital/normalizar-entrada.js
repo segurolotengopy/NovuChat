@@ -160,8 +160,9 @@ return [{ json: {
   esDocumento: tipo === 'document',
   mediaId: fueraDePais ? '' : mediaId,
   fueraDePais: fueraDePais,
-  // Violencia o miedo en el texto o en el pie de foto: el reporte del entrante lleva `no_contactar` (así no hace falta un reporte aparte que cree un mensaje de más).
-  riesgoEscrito: CN_TENANT.esRiesgo(CN_TENANT.norm([texto, pie].join(' '))),
+  // Protección de la conversación, en el texto o en el pie de foto (que ya va en `texto`): el reporte del entrante lleva `no_contactar` (así no hace falta un reporte aparte que cree un mensaje de más).
+  // La pieza común (`ptg`, `core/conversacion/proteccion-de-conversacion.js`) corre SOLO si el comercio la encendió con `ficha.protegeConversacion: true`.
+  riesgoEscrito: CN_TENANT.esRiesgo(CN_TENANT.norm([texto, pie].join(' '))) || (CN_TENANT.protegeConversacion === true && ptgProtege(texto)),
   mensajeMs: mensajeMs,
   mimeType: mimeType,
   ahoraMs: ahoraTurno,
