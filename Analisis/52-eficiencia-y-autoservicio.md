@@ -71,7 +71,7 @@ La **vía sin PR** (1447) está fusionada, apagada y sin publicar; su parte B es
 4. **Registro, plan, pago y número,** unidos por el sistema.
 5. **Salida en vivo** con una prueba automática de conversación completa.
 
-**Dos propuestas más, sin aplicar:** menos avisos de permiso (anexo E) y un control de las respuestas sin listas de frases (anexo F).
+**Dos propuestas más:** menos avisos de permiso (anexo E, sin aplicar) y un control de las respuestas sin listas de frases (anexo F, **publicado** en Casa Bermejo el 27/12/2026 y en Walisuma el 28/12/2026).
 
 El costo y el riesgo de cada punto están en el anexo D. No hay que contratar nada, y las prohibiciones duras siguen en código.
 
@@ -210,6 +210,8 @@ No se sabe cuál de las tres detuvo a cada uno de los cuatro agentes.
 
 ## Anexo F. Controlar lo que dice el asistente sin listas de frases
 
+**Estado al 28/12/2026: encendido y publicado en dos comercios (detalle en F.3).** Lo que sigue, hasta F.2, es el análisis y la construcción en su orden, con lo que se sabía en cada fecha.
+
 **El problema.** El filtro de Casa Bermejo reconoce frases y recorta el texto. Por eso borra negativas correctas («el envío no es gratis») y deja oraciones a medias. El PR 1460 se cerró porque corregir una lista abría otro hueco.
 
 **Lo que ya existe.** El modelo ya entrega campos aparte del texto (piezas, entrega y si quiere hablar con una persona), y el código ya compara los precios con el catálogo. **Falta** que declare lo que afirma. También falta el segundo intento: hoy el flujo solo repite la llamada si falla la conexión, no si la respuesta es inválida.
@@ -271,7 +273,7 @@ El modelo costaría entre 1,5 y 1,8 veces lo de hoy: por cada mil conversaciones
 
 ### F.1 Construcción de la pieza (25/12/2026)
 
-Andres autorizó construirla **apagada**. Está en la rama `core/control-de-respaldo`: `Flujos/src/core/modelo/control-de-respaldo.js` (81 líneas) y 43 pruebas. **Ningún flujo la usa todavía.**
+Andres autorizó construirla **apagada**. Está en la rama `core/control-de-respaldo`: `Flujos/src/core/modelo/control-de-respaldo.js` (81 líneas) y 43 pruebas. **Ese día ningún flujo la usaba.**
 
 - **Primera tanda nueva:** 60 casos escritos por otro agente, tres corridas cada uno. Se frenaron los 90 inventos de 90. De 90 respuestas correctas, 84 salieron al primer intento; las otras 6 fallaron por un lector de importes propio.
 - **Dos revisiones independientes** (código y seguridad) pidieron cambios. Se eliminó ese lector: los importes los sigue cuidando el código vigente, y el control nuevo no reemplaza ninguna prohibición dura. También se corrigió qué cuenta como caída del servicio, el segundo intento, los veredictos contradictorios y los datos personales que viajan.
@@ -297,6 +299,24 @@ El flujo no cambia mientras falte el dato `controlDeRespaldo`: 83 nodos en produ
 **Revisiones:** la de código encontró, solo con el control encendido, un pase con recepción sin aviso y turnos en los que se perdía lo pedido. Los dos se corrigieron, cada uno con su prueba.
 
 **Antes de encender:** probar desde un teléfono real, confirmar el costo y aceptar que el mensaje del cliente viaja a la revisión (al mismo proveedor que ya lo recibe).
+
+### F.3 Encendida y publicada (27 y 28/12/2026)
+
+| Comercio | Publicado (La Paz) | Cambio | Nodos en producción |
+|---|---|---|---|
+| Casa Bermejo | 27/12/2026, 08:49 | PR 1471 | 90 (83 + 7) |
+| Walisuma | 28/12/2026, 08:53 | PR 1477 | 89 (82 + 7) |
+
+**Qué revisa: el mensaje al cliente.** Sin respaldo en los datos del comercio, se vuelve a pedir una vez. Si tampoco se aprueba, o si la revisión está caída, no sale nada de lo que dijo el modelo: pasa con recepción, con aviso y botón. Agrega cero mensajes al cliente.
+
+**Qué NO revisa: el detalle de cada línea del pedido.** Ahí el modelo puede anotar un color, un reparto o una promesa que nadie dijo, y sale en el resumen y en el aviso al comercio.
+
+- **Walisuma:** queda sin filtro, igual que antes. Se probaron filtros en código y se retiraron el 27/12/2026 por decisión de Andres, porque borraban cantidades que el cliente sí había dicho.
+- **Casa Bermejo:** conserva su propio filtro en código, aparte de este control: el detalle solo admite variantes.
+
+**Otros límites:** si la revisión aprueba por error, el código no frena un descuento en porcentaje, un regalo ni algunos plazos.
+
+**Pruebas reales:** en Casa Bermejo, ocho preguntas por WhatsApp el 27/12/2026, sin inventos. Los precios no se compararon uno por uno, y quedaron sin probar en vivo la revisión caída, un teléfono de Argentina, el QR vencido y la entrada por anuncio. El reclamo del 26/12/2026 sigue abierto por el detalle de cada línea del pedido en Walisuma, que el control no revisa. En Walisuma, dos preguntas por WhatsApp el 28/12/2026 (colores; plazo de envío con regalo gratis), sin inventos: lo que no está en los datos pasó con la encargada. Quedaron sin probar un pedido completo con QR, el QR vencido y la entrada por anuncio.
 
 ---
 

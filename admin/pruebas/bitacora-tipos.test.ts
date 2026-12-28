@@ -54,6 +54,10 @@ describe('Tipos de la bitácora', () => {
     expect([...TIPOS].sort()).toEqual([...deLaIngesta()].sort());
   });
 
+  it('la pantalla muestra el código ENTERO: el motivo de un pase admite 40 caracteres y se cortaba a 24', () => {
+    expect(leer('web/src/central/paginas/Bitacora.tsx')).toContain('<td><TextoSeguro valor={f.codigo} /></td>');
+  });
+
   it('ninguna lista repite un tipo', () => {
     for (const lista of [deLaIngesta(), deLasReglas(), [...TIPOS]]) {
       expect(new Set(lista).size).toBe(lista.length);
