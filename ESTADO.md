@@ -8,7 +8,7 @@
 > bitácora del mes. **Nunca contiene secretos**: solo estado, decisiones y
 > próximos pasos. (`Analisis/41` §5.5 y §9.4.)
 
-**Última actualización:** 2026-12-26 (Walisuma y servidor; Casa Bermejo, CEAMI y chat de NovuChat, del 25/12; cierre de la rearquitectura, del 2026-12-08; el resto, del 2026-11-07), armada desde git, `docs/versiones-por-cliente.md`
+**Última actualización:** 2026-12-28 (Walisuma; servidor v0.47.0 y CRM; Casa Bermejo, CEAMI y chat de NovuChat, del 25/12; cierre de la rearquitectura, del 2026-12-08; el resto, del 2026-11-07), armada desde git, `docs/versiones-por-cliente.md`
 y la bitácora; `./scripts/estado-generado.sh` **no se corrió** (necesita nube, n8n
 y Firestore). Lo que no se pudo verificar dice «sin verificar». El detalle del día
 está en `bitacora/2026-12.md`.
@@ -26,8 +26,9 @@ está en `bitacora/2026-12.md`.
 
 - **Datos del asistente sin PR (26/12/2026):** probado en real en Centurion (cambiar, activar y volver atrás). **Encendido en Casa Bermejo desde las 20:05:** su nombre y su guion se leen de la base (versión 1), así que publicar el flujo ya no los cambia. Apagado en los demás.
 
-- **Walisuma (26/12/2026): EN PRODUCCIÓN**, vivo = `main` `82a29ea1`, 82 nodos, publicado a las 08:48. Responde catálogo y
-  precios por WhatsApp. Sin probar: el QR vencido en vivo y la entrada desde un anuncio.
+- **Walisuma (28/12/2026): EN PRODUCCIÓN**, vivo = `main` `0cfcdda5` (PR #1477), 89 nodos, publicado a las 08:53, con el control de
+  respaldo encendido (no revisa el detalle de cada línea del pedido). Sin probar en esta versión: un pedido completo con QR, el QR
+  vencido y la entrada desde un anuncio.
 
 - **Shady Curi, demo «Centurion» (24/12/2026):** flujo activo en la línea boliviana de demostración (alias `cliente13`), publicado
   desde `main` `10c06345` (70 nodos, Haiku, envío por el relé); comercio `shady-curi` en la consola (plan Pro, demostración) y miniCRM
@@ -36,7 +37,8 @@ está en `bitacora/2026-12.md`.
   flujo de salida del alias recargado, 21 nodos). Sin encender: «Retomar» (falta la plantilla). Sin probar: medios entrantes y la nota
   de voz grabada desde el micrófono de la consola. Detalle en la bitácora.
 
-- **Consola y Functions:** `v0.46.0`, en producción desde el 26/12/2026 (10:50), con los datos del asistente
+- **Consola y Functions:** `v0.47.0`, en producción desde el 28/12/2026 (`8fb7b669`), con la copia hacia el CRM
+  propio (módulo `crm-externo`) apagada por omisión y encendida el 28/12 en NovuChat, Centurion, Q'Taco, Walisuma, Casa Bermejo y Bellido. Antes, `v0.46.0`, del 26/12/2026 (10:50), con los datos del asistente
   sin PR apagados. Sin probar por WhatsApp después de esa versión. Antes, `v0.45.0` (25/12); `v0.40.0`, del 20/12/2026 (tarde): «Quitar» de
   Contactos pide confirmación, «Guardar» dice por qué está deshabilitado, textos sin «acá» ni
   recortes, y el servidor rechaza que un administrador se quite a sí mismo (PR #1388; verificado
