@@ -1410,8 +1410,12 @@ describe('Agenda mínima v0: el flujo, de punta a punta', () => {
   // ---------------------------------------------------------------------------------------- (o)
   describe('(o) nodos de envío o de reporte desactivados (devuelven su entrada)', () => {
     const DESACT = ['Reportar mensaje (entrante)', 'Enviar a WhatsApp', 'Enviar respaldo', 'Reportar mensaje (saliente)', 'Registrar cierre (cita)', 'Deshacer cita', 'Borrar evento'];
-    it('una conversación completa de cita llega hasta el final sin romper', () => {
-      const m = mundo({ eventos: [], desactivados: DESACT.filter((n) => n !== 'Deshacer cita' && n !== 'Borrar evento') });
+    // Solo en modo prueba se tolera un envío que deja pasar su entrada (desactivado): en producción es un mensaje que no salió.
+    const enPrueba = (m: ReturnType<typeof mundo>): ReturnType<typeof mundo> => Object.assign({}, m, {
+      turno: (e: J) => m.turno({ body: Object.assign({}, e, { modoPrueba: true, telefonoDePrueba: PRUEBA_TEL, enviarDeVerdad: true, calendarioDePrueba: CAL }) }),
+    });
+    it('en modo prueba, una conversación completa de cita llega hasta el final sin romper', () => {
+      const m = enPrueba(mundo({ eventos: [], flujo: PRUEBA, desactivados: DESACT.filter((n) => n !== 'Deshacer cita' && n !== 'Borrar evento') }));
       hastaPedirNombre(m);
       m.gemini.extraer = extraccion({ pacientes: ['Ana Pérez Gómez'] });
       const t = m.turno(texto(MAMA, 'Ana Pérez Gómez'));
@@ -1419,10 +1423,15 @@ describe('Agenda mínima v0: el flujo, de punta a punta', () => {
       expect(t.resumen!['resumen']).toMatchObject({ accion: 'cita_creada' });
       expect((t.resumen!['mensajes'] as J[])[0]!['texto']).toMatch(CONFIRMA);
     });
-    it('el resumen sale aunque el envío y el reporte devuelvan su entrada, también en el menú y en la emergencia', () => {
-      const m = mundo({ eventos: [], desactivados: DESACT });
+    it('en modo prueba, el resumen sale aunque el envío y el reporte devuelvan su entrada, también en el menú y en la emergencia', () => {
+      const m = enPrueba(mundo({ eventos: [], flujo: PRUEBA, desactivados: DESACT }));
       expect(m.turno(texto(MAMA, 'hola')).resumen!['resumen']).toMatchObject({ ruta: 'menu' });
       expect(m.turno(texto(OTRA, 'emergencia')).resumen!['resumen']).toMatchObject({ ruta: 'emergencia' });
+    });
+    it('NIEGA: en producción, un envío que deja pasar su entrada (falla del nodo que continúa) es un error y no se reporta', () => {
+      const m = mundo({ eventos: [], desactivados: ['Enviar a WhatsApp'] });
+      expect(() => m.turno(texto(MAMA, 'hola'))).toThrow(/Entrega fallida: 1 de 1/);
+      expect(m.log.ingesta.map((x) => x['direccion'])).toEqual(['entrante']);
     });
     it('NIEGA: desactivar «Borrar evento» en un reagendo no se confunde con que la vieja se borró', () => {
       // Un nodo desactivado deja pasar su entrada, que no trae `error`: el flujo lo toma por hecho. Eso es
