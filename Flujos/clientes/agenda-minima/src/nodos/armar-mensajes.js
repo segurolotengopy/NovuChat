@@ -422,16 +422,11 @@ switch (plan) {
   }
 
   case 'emergencia': {
-    // P3: solo el boton a recepcion y «ya le avise al doctor», con el texto de la configuracion.
-    // Sin el 168 y sin consejos. El mensaje al paciente es el mismo salga como salga el aviso.
-    let cuerpo = String(cfg.mensajeEmergencia || '').trim();
-    if (!cuerpo || /\b168\b/.test(cuerpo)) cuerpo = agmT('Comunícate AHORA con recepción tocando el botón. Ya le avisé al doctor.');
+    // P3: solo el boton a recepcion, con el texto de la configuracion. Sin el 168, sin consejos y SIN afirmar que ya se aviso
+    // (core `txSinAvisoAlDoctor`: el aviso sale despues y puede fallar). El mensaje al paciente es el mismo salga como salga el aviso.
+    let cuerpo = txSinAvisoAlDoctor(cfg.mensajeEmergencia);
+    if (!cuerpo || /\b168\b/.test(cuerpo)) cuerpo = agmT('Comunícate AHORA con recepción tocando el botón.');
     const hayDoctor = !!doc && doc !== desdeDigitos;
-    if (!hayDoctor) {
-      // Sin número del doctor no se afirma un aviso que no sale (revisión de seguridad): se quita la
-      // frase y el aviso va a recepción, marcado EMERGENCIA.
-      cuerpo = cuerpo.replace(/\s*ya le avis[eé] al doctor\.?/i, '').trim() || agmT('Comunícate AHORA con recepción tocando el botón.');
-    }
     mensajeConBoton(rec, cuerpo, 'Escribir a recepción', 'EMERGENCIA: escribo desde el asistente de ' + nombreNegocio + '.');
     if (!hayDoctor) avisarARecepcion('EMERGENCIA: el paciente pidió ayuda urgente y el asistente no tiene el número del doctor para avisarle');
     if (hayDoctor) {

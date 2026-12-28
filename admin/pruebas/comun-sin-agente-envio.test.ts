@@ -44,7 +44,12 @@ describe('equivalencia con los nodos de Agenda mínima', () => {
       expect(g.type).toBe(a.type);
       expect(g.typeVersion).toBe(a.typeVersion);
       if (nombre === 'Enviar a WhatsApp' || nombre === 'Enviar respaldo') expect(sinUrl(g.parameters)).toEqual(sinUrl(a.parameters));
-      else expect(g.parameters).toEqual(a.parameters);
+      else if (nombre === '¿Reportar? (saliente)') {
+        // Cuarta diferencia A PROPÓSITO (28/12/2026): Agenda mínima exige `messages[0].id` para reportar (más estricta que la pieza, que solo descarta un `error`).
+        const conId = JSON.parse(JSON.stringify(g.parameters)) as J;
+        conId['conditions'].conditions[0].leftValue = "={{ $('Armar mensajes').item.json.reportar === true && !!((($json || {}).messages || [])[0] || {}).id }}";
+        expect(a.parameters).toEqual(conId);
+      } else expect(g.parameters).toEqual(a.parameters);
       expect(g.credentials ?? null).toEqual(a.credentials ?? null);
       expect(g.onError ?? null).toBe(a.onError ?? null);
       expect(g.alwaysOutputData ?? null).toBe(a.alwaysOutputData ?? null);

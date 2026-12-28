@@ -153,7 +153,7 @@ function mundo(op: Opciones = {}) {
   const sd: J = {};
   const calendario = { eventos: (op.eventos ?? []).slice(), seq: 0, creaciones: 0, fallas: {} as Fallas, despuesDeCrear: null as null | ((c: J[]) => void) };
   const gemini = { extraer: 'ERROR' as Extraccion, redactar: null as null | string | ((cuerpo: J) => string), transcripcion: null as null | string, lectura: { categoria: 'otro', descripcion: '', texto: '' } as null | J };
-  const graph = { falla: (_p: J): boolean => false };
+  const graph = { falla: (_p: J): boolean => false, sinId: (_p: J): boolean => false };
   const log = {
     enviados: [] as Enviado[], ingesta: [] as J[], cierres: [] as J[], extraer: [] as J[], redactar: [] as J[],
     bitacora: [] as string[], configPedida: [] as J[], turnos: 0,
@@ -316,6 +316,7 @@ function mundo(op: Opciones = {}) {
           const respaldo = n.name === 'Enviar respaldo';
           log.enviados.push({ a: String(payload['to']), tipo: String(payload['type']), payload, cuerpo: cuerpoDe(payload), respaldo });
           if (graph.falla(payload)) return [{ error: { message: 'Meta rechazó el mensaje', code: 132000 } }];
+          if (graph.sinId(payload)) return [{ messaging_product: 'whatsapp' }]; // Meta respondió 200 sin `messages[0].id`
           return [{ messaging_product: 'whatsapp', messages: [{ id: `wamid.OUT${log.enviados.length}` }] }];
         })];
       }
@@ -796,7 +797,8 @@ describe('Agenda mínima v0: el flujo, de punta a punta', () => {
       const alPaciente = t.aPaciente(MAMA);
       expect(alPaciente).toHaveLength(1);
       expect(urlDe(alPaciente[0]!)).toContain(`wa.me/${REC}`);
-      expect(alPaciente[0]!.cuerpo).toBe(PANEL.datosDelNegocio.mensajeEmergencia);
+      // El panel del ejemplo trae la frase vieja: sale el mismo texto SIN ella.
+      expect(alPaciente[0]!.cuerpo).toBe('Comunícate AHORA con recepción tocando el botón.');
       expect(t.aDoctor).toHaveLength(1);
       const plantilla = t.aDoctor[0]!.payload['template'] as J;
       expect(t.aDoctor[0]!.tipo).toBe('template');
@@ -1408,8 +1410,12 @@ describe('Agenda mínima v0: el flujo, de punta a punta', () => {
   // ---------------------------------------------------------------------------------------- (o)
   describe('(o) nodos de envío o de reporte desactivados (devuelven su entrada)', () => {
     const DESACT = ['Reportar mensaje (entrante)', 'Enviar a WhatsApp', 'Enviar respaldo', 'Reportar mensaje (saliente)', 'Registrar cierre (cita)', 'Deshacer cita', 'Borrar evento'];
-    it('una conversación completa de cita llega hasta el final sin romper', () => {
-      const m = mundo({ eventos: [], desactivados: DESACT.filter((n) => n !== 'Deshacer cita' && n !== 'Borrar evento') });
+    // Solo en modo prueba se tolera un envío que deja pasar su entrada (desactivado): en producción es un mensaje que no salió.
+    const enPrueba = (m: ReturnType<typeof mundo>): ReturnType<typeof mundo> => Object.assign({}, m, {
+      turno: (e: J) => m.turno({ body: Object.assign({}, e, { modoPrueba: true, telefonoDePrueba: PRUEBA_TEL, enviarDeVerdad: true, calendarioDePrueba: CAL }) }),
+    });
+    it('en modo prueba, una conversación completa de cita llega hasta el final sin romper', () => {
+      const m = enPrueba(mundo({ eventos: [], flujo: PRUEBA, desactivados: DESACT.filter((n) => n !== 'Deshacer cita' && n !== 'Borrar evento') }));
       hastaPedirNombre(m);
       m.gemini.extraer = extraccion({ pacientes: ['Ana Pérez Gómez'] });
       const t = m.turno(texto(MAMA, 'Ana Pérez Gómez'));
@@ -1417,10 +1423,15 @@ describe('Agenda mínima v0: el flujo, de punta a punta', () => {
       expect(t.resumen!['resumen']).toMatchObject({ accion: 'cita_creada' });
       expect((t.resumen!['mensajes'] as J[])[0]!['texto']).toMatch(CONFIRMA);
     });
-    it('el resumen sale aunque el envío y el reporte devuelvan su entrada, también en el menú y en la emergencia', () => {
-      const m = mundo({ eventos: [], desactivados: DESACT });
+    it('en modo prueba, el resumen sale aunque el envío y el reporte devuelvan su entrada, también en el menú y en la emergencia', () => {
+      const m = enPrueba(mundo({ eventos: [], flujo: PRUEBA, desactivados: DESACT }));
       expect(m.turno(texto(MAMA, 'hola')).resumen!['resumen']).toMatchObject({ ruta: 'menu' });
       expect(m.turno(texto(OTRA, 'emergencia')).resumen!['resumen']).toMatchObject({ ruta: 'emergencia' });
+    });
+    it('NIEGA: en producción, un envío que deja pasar su entrada (falla del nodo que continúa) es un error y no se reporta', () => {
+      const m = mundo({ eventos: [], desactivados: ['Enviar a WhatsApp'] });
+      expect(() => m.turno(texto(MAMA, 'hola'))).toThrow(/Entrega fallida: 1 de 1/);
+      expect(m.log.ingesta.map((x) => x['direccion'])).toEqual(['entrante']);
     });
     it('NIEGA: desactivar «Borrar evento» en un reagendo no se confunde con que la vieja se borró', () => {
       // Un nodo desactivado deja pasar su entrada, que no trae `error`: el flujo lo toma por hecho. Eso es
@@ -2788,10 +2799,11 @@ describe('Agenda mínima v0: revisión de seguridad, «Armar mensajes»', () => 
     expect(t.aRecepcion.map((e) => e.cuerpo).join(' ')).toMatch(/EMERGENCIA/);
     expect(textos(t)).not.toMatch(/\b168\b/);
   });
-  it('NIEGA: con número del doctor, el aviso sale y el texto lo dice', () => {
+  it('NIEGA: con número del doctor, el aviso sale igual y el texto al paciente NO afirma que ya se avisó', () => {
     const t = mundo({ eventos: [] }).turno(texto(MAMA, 'emergencia'));
     expect(t.aDoctor.length).toBeGreaterThan(0);
-    expect(textos(t)).toMatch(/avis[eé] al doctor/i);
+    expect(t.aPaciente(MAMA).map((e) => e.cuerpo).join(' ')).not.toMatch(/avis[eé] al doctor/i);
+    expect(t.aPaciente(MAMA)[0]!.cuerpo).toBe('Comunícate AHORA con recepción tocando el botón.');
   });
   it('deshacer con 404 de Google cuenta como ya borrado: no se avisa a recepción de dos eventos', () => {
     const m = mundo({ eventos: [] });
@@ -4751,5 +4763,99 @@ describe('Agenda mínima: todo literal de texto al paciente de «Armar mensajes�
     const uso = leerFuente('uso-extendido.js');
     expect(uso).toContain("cnCfg().tratamientoClave === 'usted'");
     expect(uso).not.toMatch(/mensajeFijo/);
+  });
+});
+
+// =================================================================================================
+// EMERGENCIA SIN PROMESA (decisión de Andres del 28/12/2026, «Quitar la frase»): el paciente no lee que ya se avisó (el aviso sale después y puede fallar), y un envío que no sale deja un error visible.
+describe('Agenda mínima v0: emergencia sin promesa y entrega exigida', () => {
+  const FRASE = /avis[eé\u0301]*[^a-z]*al[^a-z]*(doctor|dr)/i;
+  const INDICACION = 'Comunícate AHORA con recepción tocando el botón.';
+  const conConsola = (mensaje: string | undefined, conDoctor = true): J => {
+    const panel = JSON.parse(JSON.stringify(PANEL)) as J;
+    if (mensaje === undefined) delete (panel['datosDelNegocio'] as J)['mensajeEmergencia'];
+    else (panel['datosDelNegocio'] as J)['mensajeEmergencia'] = mensaje;
+    if (!conDoctor) delete (panel['operacion'] as J)['numeroDoctor'];
+    return panel;
+  };
+  const alPaciente = (m: ReturnType<typeof mundo>): string => {
+    const t = m.turno(texto(MAMA, 'emergencia'));
+    expect(t.aPaciente(MAMA)).toHaveLength(1);
+    return t.aPaciente(MAMA)[0]!.cuerpo;
+  };
+  const VARIANTES = [
+    'Comunícate AHORA con recepción tocando el botón. Ya le avisé al doctor.',
+    'Comunícate AHORA con recepción tocando el botón. YA LE AVISE AL DOCTOR!',
+    'Comunícate AHORA con recepción tocando el botón, ya le avisé, al Dr. Ejemplo.',
+    '¡Ya le avisé al doctor! Comunícate AHORA con recepción tocando el botón.',
+    'Comunícate AHORA con recepción tocando el botón y ya se lo he avisado al doctor',
+  ];
+
+  for (const conDoctor of [true, false]) {
+    it(`NIEGA: la frase de la CONSOLA no sale, en ninguna variante, ${conDoctor ? 'con' : 'sin'} número del doctor`, () => {
+      for (const v of VARIANTES) {
+        const cuerpo = alPaciente(mundo({ eventos: [], panel: conConsola(v, conDoctor) }));
+        expect(cuerpo, v).not.toMatch(FRASE);
+        expect(cuerpo, v).toContain('Comunícate AHORA con recepción');
+      }
+    });
+    it(`NIEGA: la frase de «Config base» no sale, y el literal del flujo tampoco, ${conDoctor ? 'con' : 'sin'} número del doctor`, () => {
+      const panel = conConsola(undefined, conDoctor);
+      for (const v of VARIANTES) expect(alPaciente(mundo({ eventos: [], panel, configBase: { mensajeEmergencia: v } })), v).not.toMatch(FRASE);
+      expect(alPaciente(mundo({ eventos: [], panel }))).not.toMatch(FRASE);
+      expect(alPaciente(mundo({ eventos: [], panel, configBase: { mensajeEmergencia: '' } }))).toBe(INDICACION);
+    });
+  }
+  it('si el texto configurado era SOLO la frase, sale la indicación fija: nunca un mensaje vacío', () => {
+    expect(alPaciente(mundo({ eventos: [], panel: conConsola('Ya le avisé al doctor.') }))).toBe(INDICACION);
+  });
+  it('el doctor recibe la MISMA plantilla con las mismas tres variables', () => {
+    const t = mundo({ eventos: [] }).turno(texto(MAMA, 'emergencia, mi bebé no respira'));
+    const plantilla = t.aDoctor[0]!.payload['template'] as J;
+    expect(plantilla['name']).toBe('alerta_emergencia');
+    expect(((plantilla['components'] as J[])[0]!['parameters'] as J[]).map((p) => p['text'])).toEqual(['Mamá de Ana', MAMA, 'emergencia, mi bebé no respira']);
+  });
+  it('mismo número de mensajes: la emergencia son dos (paciente y doctor) y un saludo, uno', () => {
+    expect(mundo({ eventos: [] }).turno(texto(MAMA, 'emergencia')).enviados).toHaveLength(2);
+    expect(mundo({ eventos: [] }).turno(texto(MAMA, 'hola')).enviados).toHaveLength(1);
+  });
+  const errorDe = (f: () => unknown): string => { try { f(); } catch (e) { return String((e as Error).message); } return ''; };
+  it('el aviso al doctor falla en plantilla y en texto: error visible, sin datos, y lo que sí salió queda reportado', () => {
+    const m = mundo({ eventos: [] });
+    m.graph.falla = (p) => p['to'] === DOC;
+    const error = errorDe(() => m.turno(texto(MAMA, 'emergencia, mi bebé no respira')));
+    expect(error).toMatch(/Entrega fallida: 1 de 2 mensaje\(s\)/);
+    expect(error).not.toContain(MAMA);
+    expect(error).not.toMatch(/Ana|respira|Mamá/);
+    expect(m.log.enviados.map((e) => e.tipo)).toEqual(['interactive', 'template', 'text']);
+    expect(m.log.ingesta.map((x) => x['direccion'])).toEqual(['entrante', 'saliente']);
+    expect(m.log.ingesta[1]!['idMeta']).toBe('wamid.OUT1');
+  });
+  it('NIEGA: el mensaje al paciente no sale: NO se reporta como entregado, el doctor igual recibe el aviso y hay error', () => {
+    const m = mundo({ eventos: [] });
+    m.graph.falla = (p) => p['to'] === MAMA;
+    expect(errorDe(() => m.turno(texto(MAMA, 'emergencia')))).toMatch(/Entrega fallida: 1 de 2/);
+    expect(m.log.enviados.filter((e) => e.a === DOC).map((e) => e.tipo)).toEqual(['template']);
+    expect(m.log.ingesta.map((x) => x['direccion'])).toEqual(['entrante']);
+  });
+  it('NIEGA: una respuesta de Meta sin id tampoco cuenta como entregada ni se reporta', () => {
+    const m = mundo({ eventos: [] });
+    m.graph.sinId = (p) => p['to'] === MAMA;
+    expect(errorDe(() => m.turno(texto(MAMA, 'hola')))).toMatch(/Entrega fallida: 1 de 1/);
+    expect(m.log.ingesta.map((x) => x['direccion'])).toEqual(['entrante']);
+  });
+  it('si el respaldo en texto sí sale, se reporta con su id y no hay error', () => {
+    const m = mundo({ eventos: [] });
+    m.graph.falla = (p) => p['type'] === 'interactive';
+    const t = m.turno(texto(MAMA, 'emergencia'));
+    expect(t.ingesta.map((x) => x['direccion'])).toEqual(['entrante', 'saliente']);
+    expect(String(t.ingesta[1]!['idMeta'])).toMatch(/^wamid\.OUT/);
+  });
+  it('«Resumen del turno» corre UNA vez y al final, después del envío, del reporte, del miniCRM y del guardado', () => {
+    for (const entrada of [texto(MAMA, 'emergencia'), valorMeta({ type: 'image', image: { id: 'media-1', mime_type: 'image/jpeg', caption: 'emergencia' } }, MAMA)]) {
+      const t = mundo({ eventos: [] }).turno(entrada);
+      expect(t.orden.filter((n) => n === 'Resumen del turno')).toHaveLength(1);
+      expect(t.orden.at(-1)).toBe('Resumen del turno');
+    }
   });
 });
