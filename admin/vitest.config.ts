@@ -178,6 +178,8 @@ export const SUITES_PURAS = [
   'pruebas/core/saneo-marcador.test.ts',
   // Nombres únicos en el código común que se pega en un nodo (29/11/2026): pura, lee el disco.
   'pruebas/core/nombres-unicos.test.ts',
+  // El aviso anticipado de las excepciones con fecha (28/12/2026): carga los registros, lee las suites con el parser de TypeScript y usa una API falsa; sin emulador ni red.
+  'pruebas/core/aviso-excepciones.test.ts',
   // Datos del tenant en el armado por manifiesto (B0, 29/11/2026): directorios temporales y archivos del repositorio.
   'pruebas/core/datos-del-tenant.test.ts',
   // Menú interactivo por datos y cobro de demostración (B2, 29/11/2026): el JSON del Demo B con el n8n de mentira; sin emulador ni red.

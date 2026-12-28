@@ -9,7 +9,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { flujosDeProduccion } from '../../lib/flujos-de-cliente';
-import { ALTA_FIJADA, TOPE_MAXIMO } from './tope-fijado';
+import { ALTA_FIJADA, RENOVACION_FIJADA, TOPE_MAXIMO } from './tope-fijado';
+import { LIMITE_DE_RENOVACION, RENOVACION, TANDAS, TANDA_DE_FLUJO, TOPE_DE_RENOVADAS, problemasDeRenovacion, renovar, renovarFlujo, type Tanda } from './renovacion';
 import { ALTA, EXCEPCIONES, REGLAS, idDeFlujo, TOPE, TOPE_POR_REGLA, excepcionesDe, partesDeClave, problemasDeForma, problemasDeRegla, type Excepcion } from './excepciones';
 
 const e = (parcial: Partial<Excepcion> = {}): Excepcion => ({ dueno: 'por asignar (Principal)', vence: '2027-01-31', motivo: 'm', desde: ALTA, ...parcial });
@@ -60,6 +61,13 @@ describe('excepciones de la migración: la lista solo puede bajar', () => {
     expect(problemasDeForma({ 'a.json#niega-ia#N': e() }, ALTA, new Date('2027-02-01T00:00:00Z'))).toEqual([expect.stringContaining('VENCIÓ')]);
   });
 
+  it('contraprueba: una renovada llega hasta 90 días desde la renovación y ni uno más; y también vence', () => {
+    const r = (vence: string, ahora: string) => problemasDeForma({ 'a.json#niega-ia#N': e({ vence, renovada: 'demo-a' }) }, ALTA, new Date(ahora));
+    expect(r(LIMITE_DE_RENOVACION, '2026-12-28T12:00:00Z')).toEqual([]);
+    expect(r('2027-03-29', '2026-12-28T12:00:00Z')).toEqual([expect.stringContaining('a más de 90 días de la renovación')]);
+    expect(r(LIMITE_DE_RENOVACION, '2027-03-28T00:00:01Z')).toEqual([expect.stringContaining('VENCIÓ')]);
+  });
+
   it('contraprueba: el tope se excedería con una excepción más (el mapa real está exactamente en su tope hoy)', () => {
     expect(Object.keys(EXCEPCIONES).length + 1).toBeGreaterThan(TOPE);
     expect(Object.keys(EXCEPCIONES).length).toBe(TOPE);
@@ -96,5 +104,34 @@ describe('la identidad por archivo sobrevive a una mudanza que cambia el nombre 
     expect(problemasDeRegla('nucleo-comun', new Map([['clientes/novuchat/chat-novuchat.novuchat.json', ['Carga de entrada']]]), ex)).toEqual([]);
     expect(problemasDeRegla('nucleo-comun', new Map([['clientes/novuchat/chat-novuchat.novuchat.json', ['Carga de entrada', 'Puerta del turno']]]), ex)).toHaveLength(1);
     expect(problemasDeRegla('nucleo-comun', new Map([['clientes/otro/otro.json', ['Carga de entrada']]]), ex)).toHaveLength(2);
+  });
+});
+
+describe('la renovación única (`renovacion.ts`): una vez, escalonada y con tope', () => {
+  it('RENOVACION es la fijada en tope-fijado.ts y su límite son 90 días exactos', () => {
+    expect(RENOVACION).toBe(RENOVACION_FIJADA);
+    expect(Date.parse(LIMITE_DE_RENOVACION) - Date.parse(RENOVACION)).toBe(90 * 86_400_000);
+  });
+  it('cada tanda vence otro día, dentro del límite y después del 31/01/2027, y dice por qué', () => {
+    const fechas = Object.values(TANDAS).map((t) => t.vence);
+    expect(new Set(fechas).size).toBe(fechas.length);
+    for (const [n, t] of Object.entries(TANDAS)) {
+      expect(new Date(`${t.vence}T00:00:00Z`).toISOString().slice(0, 10), n).toBe(t.vence);
+      expect(t.vence > '2027-01-31' && t.vence <= LIMITE_DE_RENOVACION, n).toBe(true);
+      expect(t.motivo.length, n).toBeGreaterThan(40);
+    }
+  });
+  it('las del mapa de la migración llevan la fecha de su tanda y no pasan de su tope; todo flujo con tanda existe', () => {
+    expect(problemasDeRenovacion(EXCEPCIONES, TOPE_DE_RENOVADAS.migracion)).toEqual([]);
+    const ids = new Set(flujosDeProduccion().map(idDeFlujo));
+    expect(Object.keys(TANDA_DE_FLUJO).filter((j) => !ids.has(j))).toEqual([]);
+  });
+  it('contraprueba: tanda desconocida, fecha distinta de la de su tanda y una de más fallan; un flujo sin tanda no se puede renovar', () => {
+    expect(problemasDeRenovacion({ a: { vence: '2027-03-02', renovada: 'inventada' as Tanda } }, 1)).toEqual([expect.stringContaining('no existe')]);
+    expect(problemasDeRenovacion({ a: { vence: '2027-03-20', renovada: 'demo-a' } }, 1)).toEqual([expect.stringContaining('su tanda «demo-a» vence 2027-03-02')]);
+    expect(problemasDeRenovacion({ a: renovar('demo-a'), b: renovar('demo-a') }, 1)).toEqual([expect.stringContaining('el tope solo baja')]);
+    expect(problemasDeRenovacion({ a: { vence: '2099-01-01' } }, 0)).toEqual([]);
+    expect(() => renovarFlujo('clientes/x/nuevo.json')).toThrow(/no tiene tanda/);
+    expect(renovarFlujo('clientes/demo-a/demo-a-agendamiento.json')).toEqual(renovar('demo-a'));
   });
 });
