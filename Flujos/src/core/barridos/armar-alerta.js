@@ -28,7 +28,7 @@ const alerta = incierto
   ? {
       nivel: 'urgente', proyecto: 'novuchat',
       asunto: 'Mensaje urgente sin entregar',
-      que_paso: 'Un mensaje de un turno urgente no salió, ni por el envío ni por su respaldo.\nPuede ser el del cliente o el aviso al comercio.\nEl detalle no se copia aquí.',
+      que_paso: 'Falló la entrega de un mensaje de un turno urgente, por el envío y por su respaldo.\nPuede ser el del cliente o el aviso al comercio.\nEl detalle queda fuera de este correo.',
       que_se_espera_de_andres: 'Avisar AHORA al comercio del flujo indicado para que revise su chat y atienda a la persona.',
     }
   : {
