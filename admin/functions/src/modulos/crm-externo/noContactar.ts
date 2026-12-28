@@ -24,6 +24,13 @@ export interface TurnoConMarca {
   ahoraMs: number;
 }
 
+/** Los campos de una marca sin pedido del cliente, para el camino que no es un mensaje (`transferido` con `riesgo`). Pura. */
+export function camposSinPedido(
+  ficha: FichaConCapacidades | null | undefined, conversacion: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  return tieneModulo(ficha, 'crm-externo') && cambioDeMarca(conversacion, false) === 'poner' ? { [CAMPO_SIN_PEDIDO]: true } : {};
+}
+
 export async function separarNoContactar(
   tx: Transaction, refConversacion: DocumentReference, t: TurnoConMarca,
 ): Promise<{ pedido: boolean; campos: Record<string, unknown> }> {

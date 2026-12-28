@@ -18,7 +18,7 @@ c.modeloResp = cnPrimero('Conversar con el modelo');
 c.cancelo = cnNodo('Avisar al servidor') ? pnlCobroCerrado(cnPrimero('Avisar al servidor')) : undefined;
 // La respuesta de `pedirAliasArs` (Argentina) sale del mismo nodo; si no corrió, es `{}` y el turno pasa con recepción (nunca queda sin definir).
 c.aliasPedir = cnNodo('Avisar al servidor') ? (cnPrimero('Avisar al servidor') || {}) : {};
-const d = vxResolver(c);
+const d = tprDecision(CN_TENANT, cnPrimero, c.ficha, c.ahora) || vxResolver(c);
 const { cfg, base, t, puerta, from, ahora, ficha: fichaAntes } = c;
 const prueba = cfg.modoPrueba === true;
 const telPrueba = String(cfg.telefonoDePrueba || '');
@@ -510,8 +510,8 @@ if (puerta.ruta === 'sigue') {
     if (d.motivo === 'no_cancelo' && Array.isArray(d.lineas)) { nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle })); nuevos.nota = notaFicha(d); ev.nota = fichaAntes.nota; nuevos.entrega = d.entrega; ev.carrito = fichaAntes.carrito; ev.entrega = fichaAntes.entrega; }
     if (d.motivo === 'comprobante_sin_cotejo' && d.patch) { /* sin cotejo: el comprobante llegó; recepción lo ve */ }
     if (d.patch && typeof d.patch === 'object') { Object.assign(nuevos, d.patch); for (const k of Object.keys(d.patch)) ev[k] = fichaAntes[k]; }
-  } else if (tipoDePlan !== 'nada') {
-    // Un plan desconocido jamás deja al cliente sin respuesta: la presentación mínima.
+  } else if (tipoDePlan === 'proteger') { msgs = [conRecepcion(tprTexto(CN_TENANT, usted, salio === true))]; Object.assign(nuevos, tprCampos(d, ahora, salio === true));   // turno protegido (`turno-protegido.js`): la marca queda aunque el envío falle
+  } else if (tipoDePlan !== 'nada') { // Un plan desconocido jamás deja al cliente sin respuesta: la presentación mínima.
     msgs = [texto(ctConIA(vdTextoFijo('saludoMinimo')))];   // el mínimo declara siempre la IA, aunque `saludoConIA` sea false
   }
 }
@@ -573,7 +573,7 @@ const salida = msgs.map((m, i) => {
     phoneNumberId: cfg.phoneNumberId, waGraphVersion: cfg.waGraphVersion || 'v26.0', from: from, sinMensajes: false,
     plan: resumen.plan, resumen: resumen, ...crmPlanillaDeVenta(i === 0 ? { cfg: cfg, prueba: prueba, puerta: puerta, t: t, from: from, msgs: msgs, tipoDePlan: tipoDePlan, plan: d, fichaAntes: fichaAntes, avisoSalio: salio === true, ahoraMs: ahora } : null),  // miniCRM: solo el ítem 0 lleva el prospecto (un turno con dos mensajes guarda UN solo)
   };
-  if (m.reglaCobro === 2) item.reglaCobro = 2; if (i === 0 && av.pase && tipoDePlan !== 'alias_texto' && tipoDePlan !== 'alias_cerrado') item.pase = { motivo: av.pase.etiqueta.slice(3) };   // el reporte al servidor marca «Necesita humano» (23/12/2026)
+  if (m.reglaCobro === 2) item.reglaCobro = 2; Object.assign(item, tprItem(d)); if (i === 0 && av.pase && tipoDePlan !== 'alias_texto' && tipoDePlan !== 'alias_cerrado') item.pase = { motivo: av.pase.etiqueta.slice(3) };   // el reporte al servidor marca «Necesita humano» (23/12/2026)
   if (m.referencia) item.referencia = m.referencia;
   if (m.monto !== undefined) item.monto = m.monto;
   if ((m.evento === 'qr_enviado' || m.evento === 'pedido_sin_cobro') && Array.isArray(m.lineas) && m.lineas.length) { item.lineas = m.lineas; if (m.entrega) item.entrega = m.entrega; if (typeof m.nota === 'string' && m.nota !== '') item.nota = m.nota; if (m.evento === 'qr_enviado' && typeof m.reemplaza === 'string' && m.reemplaza !== '') item.reemplaza = m.reemplaza; if (m.evento === 'qr_enviado' && m.aparte === true) item.aparte = true; }

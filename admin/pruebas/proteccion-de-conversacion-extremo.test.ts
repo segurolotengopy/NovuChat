@@ -129,3 +129,82 @@ describe.each(FLUJOS_CON_PROTECCION)('%s', (archivo) => {
     expect(enviados.join('')).not.toContain('mi esposo');
   });
 });
+
+/** La señal que llega con la respuesta del asistente (`reporte-protegido.mjs`): el entrante ya se había reportado como un mensaje común. */
+describe('la señal que llega en la misma vuelta, después del entrante', () => {
+  const ref = (t: string) => db.doc(`tenants/${T}/conversaciones/wa_${t}`);
+  const leer = async (t: string) => (await ref(t).get()).data()!;
+  const entrante = async (t: string) => {
+    await turno(FLUJOS_CON_PROTECCION[0]!, t, VENTA, false);
+    expect(await leer(t)).not.toHaveProperty('riesgoEn');
+  };
+  const saliente = (t: string, nueva = true) => llamar({
+    telefono: t, direccion: 'saliente', texto: 'Mensaje fijo.', tipo: 'texto', idMeta: `wamid.s.${t}.${++n}`,
+    pase: { motivo: 'atencion_personal' }, ...(nueva ? { evento: 'no_contactar', riesgo: true } : {}),
+  });
+  const sinEntregar = (t: string, extra: Record<string, unknown> = {}) => llamar({
+    telefono: t, direccion: 'saliente', evento: 'transferido', motivo: 'atencion_personal', riesgo: true, ...extra,
+  });
+
+  it('con el mensaje aceptado: queda protegida, pide a una persona y el saliente se cuenta como siempre', async () => {
+    const [t, comun] = [tel(), tel()];
+    await entrante(t); await entrante(comun);
+    expect(await saliente(t)).toBe(200);
+    expect(await llamar({ telefono: comun, direccion: 'saliente', texto: 'Mensaje fijo.', tipo: 'texto', idMeta: `wamid.c.${comun}` })).toBe(200);
+    const [c, o] = [await leer(t), await leer(comun)];
+    expect(c['noContactar']).toBe(true);
+    expect(c['riesgoEn']).toBeDefined();
+    expect(c['necesitaHumano']).toBe(true);
+    expect(c['noContactarSinPedido']).toBe(true);   // no lo pidió el cliente
+    expect(o).not.toHaveProperty('riesgoEn');
+    const contadores = (d: Record<string, unknown>) => Object.fromEntries(Object.entries(d).filter(([, v]) => typeof v === 'number'));
+    expect(contadores(c)).toEqual(contadores(o));
+  });
+
+  it('con el mensaje sin entregar: la marca queda igual, sin guardar un mensaje que no salió', async () => {
+    const t = tel();
+    await entrante(t);
+    const antes = await leer(t);
+    const mensajes = async () => (await ref(t).collection('mensajes').get()).size;
+    const guardados = await mensajes();
+    expect(await sinEntregar(t)).toBe(200);
+    const c = await leer(t);
+    expect([c['noContactar'], c['necesitaHumano'], c['noContactarSinPedido']]).toEqual([true, true, true]);
+    expect(c['riesgoEn']).toBeDefined();
+    expect(c['ultimoMensaje']).toEqual(antes['ultimoMensaje']);
+    expect(await mensajes()).toBe(guardados);
+  });
+
+  it.each([
+    ['ya pedía a una persona', { necesitaHumano: true, necesitaHumanoEn: null }],
+    ['bloqueada', { bloqueada: true }],
+  ])('sin entregar y %s: se protege igual', async (_caso, campos) => {
+    const t = tel();
+    await entrante(t);
+    const { Timestamp } = await import('firebase-admin/firestore');
+    await ref(t).update({ ...campos, ...('necesitaHumanoEn' in campos ? { necesitaHumanoEn: Timestamp.now() } : {}) });
+    expect(await sinEntregar(t)).toBe(200);
+    expect((await leer(t))['riesgoEn']).toBeDefined();
+  });
+
+  it('un entrante no puede mandarla, un `transferido` sin `riesgo` no protege, y otro valor de `riesgo` se ignora', async () => {
+    for (const extra of [{ direccion: 'entrante' }, { riesgo: undefined }, { riesgo: 'true' }, { riesgo: 1 }]) {
+      const t = tel();
+      await entrante(t);
+      await sinEntregar(t, extra);
+      expect(await leer(t), JSON.stringify(extra)).not.toHaveProperty('riesgoEn');
+    }
+  });
+
+  it('sin el módulo de la réplica no se escribe su campo', async () => {
+    await db.doc(`tenants/${T}`).update({ modulos: ['productos', 'pedidos'] });
+    try {
+      const t = tel();
+      await entrante(t);
+      expect(await sinEntregar(t)).toBe(200);
+      const c = await leer(t);
+      expect(c['riesgoEn']).toBeDefined();
+      expect(c).not.toHaveProperty('noContactarSinPedido');
+    } finally { await db.doc(`tenants/${T}`).update({ modulos: ['productos', 'pedidos', 'crm-externo'] }); }
+  });
+});

@@ -52,8 +52,8 @@ describe.each(FLUJOS_CON_PROTECCION)('%s', (archivo) => {
   const f = leerFlujo(archivo);
   const js = String(nodo(f, 'Normalizar entrada').parameters['jsCode']);
 
-  it('la pieza va solo en «Normalizar entrada»', () => {
-    expect(f.nodes.filter((n) => JSON.stringify(n.parameters).includes('function ptgProtege(')).map((n) => n.name)).toEqual(['Normalizar entrada']);
+  it('la pieza va solo en «Normalizar entrada» y en «Decidir turno» (nota de voz y mensajes juntos)', () => {
+    expect(f.nodes.filter((n) => JSON.stringify(n.parameters).includes('function ptgProtege(')).map((n) => n.name)).toEqual(['Normalizar entrada', 'Decidir turno']);
   });
   it('APAGADA por omisión: con la configuración versionada no marca nada, y la salida es idéntica a la del nodo sin la pieza', () => {
     const uso = ' || (CN_TENANT.protegeConversacion === true && ptgProtege(texto))';

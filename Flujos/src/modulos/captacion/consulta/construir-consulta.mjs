@@ -9,6 +9,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { armarVariante, leerProyecto } from '../../../core/sin-agente/construir.mjs';
 import { MARCADOR_URL_DEL_RELE, PREFIJO_CREDENCIAL_RELE, hallazgosDelEnvioRele, injertar, parametrosDeMensajeRele } from '../../../core/sin-agente/envio.mjs';
+import { injertarReporteProtegido } from '../../../core/sin-agente/reporte-protegido.mjs';
 import { injertarReceptor, leerReceptorDeOrigen, NODOS_DEL_RECEPTOR } from '../../../core/receptor/receptor.mjs';
 import { REINTENTO_GET_RELE, hallazgosDelGuardado, injertarGuardado, numeroDelAncla, urlDescargaRele } from '../../../core/sin-agente/guardado.mjs';
 import { hallazgosDelIndicador, injertarIndicador } from '../../../core/indicador/indicador-escritura.mjs';
@@ -31,10 +32,11 @@ const LIBRERIAS = src('core/texto/identidad.js', 'core/texto/niega-ia-implicita.
 const MENSAJES = 'core/sin-agente/mensajes.js';
 const AVISO = 'core/conversacion/aviso-recepcion.js';
 const BAJA = 'core/conversacion/baja.js';
+const PROTEGIDO = 'core/conversacion/turno-protegido.js';
 const NODOS_DEL_MODULO = {
-  'decidir-turno': src(BAJA, AVISO),
-  'armar-avisos': src(MENSAJES, AVISO),
-  'armar-mensajes': src('core/texto/niega-ia-normalizado.js', MENSAJES, 'core/texto/filtro-redaccion.js', 'core/texto/filtro-redaccion-opciones.js', BAJA),
+  'decidir-turno': src(BAJA, AVISO, 'core/conversacion/proteccion-de-conversacion.js', PROTEGIDO),
+  'armar-avisos': src(MENSAJES, AVISO, PROTEGIDO),
+  'armar-mensajes': src('core/texto/niega-ia-normalizado.js', MENSAJES, 'core/texto/filtro-redaccion.js', 'core/texto/filtro-redaccion-opciones.js', BAJA, PROTEGIDO),
   'registrar-turno': [],
 };
 const NODOS_COMUNES = {
@@ -273,6 +275,7 @@ export function crearArmadorDeConsulta(manifiesto) {
       entrada: 'Normalizar entrada', desde: [armado.position[0] + 240, armado.position[1]],
     });
     ponerPuertaDeEntrega(flujo, archivo, rele);
+    injertarReporteProtegido(flujo);
     injertarGuardado(flujo, { ...canal, guardarUrl: `${CONSOLA}/guardarMedio` });
     injertarIndicador(flujo, { ...canal, ancla: { nodo: '¿Conversar con el modelo?' } });
     const listo = JSON.parse(armarVariante({ ...proyecto, plantilla: flujo }, { archivo, nombre: prueba ? datos.nombreFlujoPrueba : datos.nombreFlujo, quitar: [] }));

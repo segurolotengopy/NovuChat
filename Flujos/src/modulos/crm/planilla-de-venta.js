@@ -15,7 +15,7 @@ function crmPlanillaDeVenta(x) {
   const t = x.t && typeof x.t === 'object' ? x.t : {};
   const planillaOk = String(cfg.planillaProspectosId || '').trim() !== '' && String(cfg.planillaProspectosHoja || '').trim() !== '';
   if (!planillaOk || x.prueba === true || !x.puerta || x.puerta.ruta !== 'sigue' || t.fueraDePais === true || !Array.isArray(x.msgs) || x.msgs.length === 0) return sin;
-  if (['nada', 'suspendido', 'uso_extendido', 'bloqueado'].indexOf(x.tipoDePlan) >= 0) return sin;
+  if (['nada', 'suspendido', 'uso_extendido', 'bloqueado', 'proteger'].indexOf(x.tipoDePlan) >= 0) return sin;
   try {
     const p = crmProspectoDeVenta({ from: x.from, tipo: x.tipoDePlan, plan: x.plan, fichaAntes: x.fichaAntes, anuncio: t.anuncio === true, avisoSalio: x.avisoSalio === true, nombrePerfil: t.nombrePerfil, ahoraMs: x.ahoraMs });
     return p && typeof p === 'object' ? { guardarPlanilla: true, prospectoPlanilla: p } : sin;

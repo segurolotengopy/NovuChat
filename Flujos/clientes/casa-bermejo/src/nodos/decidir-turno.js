@@ -30,7 +30,7 @@ const vendibles = catalogo.ok === true ? catalogo.vendibles : [];
 const cobro = pnlCobro(panel);
 const ficha = CN_TENANT.fichaVigente(cnFichaDe(cnMapaDeFichas(false).mapa, from), ahora);
 const esAr = ceMercadoDePrefijo(from) === 'AR';
-const salir = (plan, extra) => [{ json: Object.assign({ plan: plan, from: from, textoCliente: textoDelTurno, llamarModelo: false, cuerpoModelo: null, modelo: vxModelo(base) }, extra || {}) }];
+const salir = (plan, extra) => tprSalida([{ json: Object.assign({ plan: plan, from: from, textoCliente: textoDelTurno, llamarModelo: false, cuerpoModelo: null, modelo: vxModelo(base) }, extra || {}) }], { tenant: CN_TENANT, ficha: ficha, ahora: ahora, escrito: t.riesgoEscrito, texto: textoDelTurno });
 
 // 0. La puerta cerrada: nada de modelo, de medios ni de cobro. Quien responde (suspendido, operador) lo arma «Armar mensajes» desde la puerta.
 if (puerta.ruta !== 'sigue') return salir({ tipo: 'nada' });

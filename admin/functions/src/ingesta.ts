@@ -4,7 +4,7 @@ import { REGION } from './core/region.js';
 import {
   alTurnoCampanas, crmParaElFlujo, alTurnoCaptacion, alTurnoCobroDeVenta, alTurnoSena, alTurnoInventario,
   despuesDelTurnoPedidos, solicitudDelTurno, montoUtilizable, enlaceDeLaCartaDelTurno, catalogoParaElModelo,
-  sigueVigente, vigentesParaElPrompt, anotarEventosCrmDelTurno, separarNoContactar, type ContextoDeCobro,
+  sigueVigente, vigentesParaElPrompt, anotarEventosCrmDelTurno, camposSinPedido, separarNoContactar, type ContextoDeCobro,
 } from './ganchos.js';
 // F3b-1a y F3b-1b (05/10/2026): la solicitud, el tiempo y los predicados de cobro se
 // mudaron a `modulos/agenda/`, `core/turno/tiempo.ts` y `modulos/cobros/alCierre.ts`
@@ -209,10 +209,10 @@ interface Entrante {
    */
   reglaCobro?: 2;
   /**
-   * SEÑAL DE CRISIS (05/11/2026), solo con `no_contactar`: el flujo detectó una posible crisis
+   * SEÑAL DE CRISIS (05/11/2026), con `no_contactar` o con un `transferido` saliente: el flujo detectó una posible crisis
    * emocional de la persona. La ingesta escribe `riesgoEn` en la conversación (solo el servidor la
    * escribe; la consola no la apaga) y `reclamarRescates` nunca le escribe a ese contacto. Cualquier otro
-   * valor, o un `riesgo` sin `no_contactar`, se ignora sin error.
+   * valor, o un `riesgo` con otro evento, se ignora sin error.
    */
   riesgo?: true;
   referencia?: string;
@@ -345,7 +345,7 @@ function normalizar(cuerpo: unknown): Entrante | null {
   const motivo = evento === 'transferido' ? motivoDeTransferencia(c['motivo']) : undefined;
   // El pase de un saliente: en un entrante se ignora y con otra forma también (el mensaje se cuenta igual).
   const pase = direccion === 'saliente' ? motivoDelPase(c['pase']) : undefined;
-  const riesgo = evento === 'no_contactar' && c['riesgo'] === true ? true as const : undefined;
+  const riesgo = (evento === 'no_contactar' || (evento === 'transferido' && direccion === 'saliente')) && c['riesgo'] === true ? true as const : undefined;
   // Solo el código: cualquier otro campo del cuerpo (razón social, NIT) se ignora y no se guarda.
   const codigoPedido = evento === 'factura_dada' || evento === 'factura_sin'
     ? codigoDePedidoValido(c['codigoPedido']) ?? undefined : undefined;
@@ -934,7 +934,8 @@ export const ingesta = onRequest(
     // La línea de Bitácora de una marca la escribe la misma transacción. Solo vale en un saliente.
     if (mensaje.evento === 'transferido') {
       const r = mensaje.direccion === 'saliente'
-        ? await aplicarTransferencia(db, refConversacion, mensaje.motivo, Date.now(), inactividadMsDeFicha(ficha))
+        ? await aplicarTransferencia(db, refConversacion, mensaje.motivo, Date.now(), inactividadMsDeFicha(ficha),
+          mensaje.riesgo ? (conv) => ({ noContactar: true, riesgoEn: Timestamp.now(), ...camposSinPedido(ficha, conv) }) : undefined)
         : { resultado: 'rechazada', motivo: 'no_saliente' } as const;
       if (r.resultado === 'rechazada') {
         await registrar(tenantId, {

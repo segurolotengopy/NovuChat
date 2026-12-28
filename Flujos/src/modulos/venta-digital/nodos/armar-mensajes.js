@@ -16,7 +16,7 @@
 const c = vdContexto();
 c.modeloResp = cnPrimero('Conversar con el modelo');
 c.cancelo = cnNodo('Avisar al servidor') ? pnlCobroCerrado(cnPrimero('Avisar al servidor')) : undefined;
-const d = vdResolver(c);
+const d = tprDecision(CN_TENANT, cnPrimero, c.ficha, c.ahora) || vdResolver(c);
 const { cfg, base, t, puerta, from, ahora, ficha: fichaAntes } = c;
 const prueba = cfg.modoPrueba === true;
 const telPrueba = String(cfg.telefonoDePrueba || '');
@@ -281,6 +281,10 @@ if (puerta.ruta === 'sigue') {
     if (d.motivo === 'no_cancelo' && Array.isArray(d.lineas)) { nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle })); nuevos.entrega = d.entrega; ev.carrito = fichaAntes.carrito; ev.entrega = fichaAntes.entrega; }
     if (d.motivo === 'comprobante_sin_cotejo' && d.patch) { /* sin cotejo: el comprobante llegó; recepción lo ve */ }
     if (d.patch && typeof d.patch === 'object') { Object.assign(nuevos, d.patch); for (const k of Object.keys(d.patch)) ev[k] = fichaAntes[k]; }
+  } else if (tipoDePlan === 'proteger') {
+    // Turno protegido (`turno-protegido.js`): el mensaje fijo con el botón. La marca se guarda aunque el envío falle; lo que dijo el cliente no entra a la memoria.
+    msgs = [conRecepcion(tprTexto(CN_TENANT, base.tratamiento !== 'tu', salio === true))];
+    Object.assign(nuevos, tprCampos(d, ahora, salio === true));
   } else if (tipoDePlan !== 'nada') {
     // Un plan desconocido jamás deja al cliente sin respuesta: la presentación mínima.
     msgs = [texto(vdTextoFijo('saludoMinimo'))];
@@ -315,7 +319,7 @@ if (puerta.ruta === 'sigue' && t.esMedioVisual === true && msgs.length > 0 && ((
   // Foto exacta, o dato `imagenesDeProducto.catalogoSiempre`: con una imagen de producto el botón sale aunque el catálogo ya se haya ofrecido (sigue sin salir con un pedido en curso ni con más de un mensaje).
   const baseImg = typeof base.imagenesDeProducto === 'string' && base.imagenesDeProducto !== '' ? vdDato('imagenesDeProducto') : {};
   const catalogoSiempre = (d.exacta === true || baseImg.catalogoSiempre === true) && tipoDePlan === 'imagen_piezas';
-  if (enlaceCat !== '' && !enCurso && (fichaAntes.catalogoOfrecido !== true || catalogoSiempre) && ocasion && msgs.length === 1 && cwConBotonCatalogoConOpciones(msgs[0], enlaceCat, vdOpciones('botonDelCatalogo'))) nuevos.catalogoOfrecido = true;
+  if (tipoDePlan !== 'proteger' && enlaceCat !== '' && !enCurso && (fichaAntes.catalogoOfrecido !== true || catalogoSiempre) && ocasion && msgs.length === 1 && cwConBotonCatalogoConOpciones(msgs[0], enlaceCat, vdOpciones('botonDelCatalogo'))) nuevos.catalogoOfrecido = true;
 }
 
 // La ficha: se escribe siempre (también cuando no sale nada), una vez por turno, y solo la de ESTE teléfono.
@@ -335,7 +339,7 @@ if (fichas.sd) {
 // El prospecto se arma con `crmProspectoDeVenta` (vocabulario cerrado: el texto libre del cliente no pasa). Sin id (vacío), el flujo ni consulta Google. 0 mensajes por conversación.
 const planillaOk = String(cfg.planillaProspectosId || '').trim() !== '' && String(cfg.planillaProspectosHoja || '').trim() !== '';
 const guardarPlanilla = planillaOk && !prueba && puerta.ruta === 'sigue' && cnClaveValida(from) && msgs.length > 0
-  && ['nada', 'fuera_de_pais', 'suspendido', 'uso_extendido', 'bloqueado'].indexOf(tipoDePlan) < 0;
+  && ['nada', 'fuera_de_pais', 'suspendido', 'uso_extendido', 'bloqueado', 'proteger'].indexOf(tipoDePlan) < 0;
 let prospectoPlanilla = null;
 if (guardarPlanilla) {
   // LA PLANILLA NUNCA TUMBA LA ATENCIÓN: si calcular el prospecto lanzara por un dato inesperado, este turno igual responde y simplemente no se escribe en la hoja.
@@ -364,6 +368,7 @@ const salida = vdSinEmojis(msgs, base).map((m, i) => {
     guardarPlanilla: i === 0 && prospectoPlanilla !== null, prospectoPlanilla: i === 0 ? prospectoPlanilla : null,
   };
   if (m.reglaCobro === 2) item.reglaCobro = 2;
+  Object.assign(item, tprItem(d));   // el reporte se lo dice al servidor en esta vuelta (`reporte-protegido.mjs`)
   if (m.referencia) item.referencia = m.referencia;
   if (m.monto !== undefined) item.monto = m.monto;
   if (m.evento === 'qr_enviado' && Array.isArray(m.lineas) && m.lineas.length) { item.lineas = m.lineas; if (m.entrega) item.entrega = m.entrega; }

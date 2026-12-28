@@ -756,3 +756,9 @@ nombre y aborta si el flujo «NovuChat — Error de envío incierto» no está e
 **28/12/2026, sin publicar:** los tres suman, en «Normalizar entrada», la pieza común de protección de la conversación
 (`Flujos/src/core/conversacion/proteccion-de-conversacion.js`), **apagada**: se enciende por comercio con el dato
 `ficha.protegeConversacion: true`, rearmar y publicar. Apagada, la salida del nodo es la misma. 0 nodos y 0 mensajes por conversación.
+
+**28/12/2026, sin publicar:** los tres suman, con el mismo interruptor y también **apagado**, el turno protegido
+(`Flujos/src/core/conversacion/turno-protegido.js` y `Flujos/src/core/sin-agente/reporte-protegido.mjs`): un mensaje fijo con el botón para
+escribirle a una persona y el aviso al comercio, en lugar de la respuesta normal, y el reporte de esa vuelta. Encendido: 0 llamadas al modelo,
+0 nodos y 0 mensajes al cliente agregados (uno reemplaza al otro), y un aviso al comercio por conversación protegida. El texto lo elige Andres
+antes de encender (`ficha.textoProtegido`), y el servidor tiene que estar publicado antes que el flujo.

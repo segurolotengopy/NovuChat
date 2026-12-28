@@ -40,7 +40,7 @@ function ptgPalabra(p) {
   return PTG_LARGAS.find((l) => ptgCasi(p, l) && p !== l + 's') || p;
 }
 function ptgNorm(texto) {
-  return String(texto === undefined || texto === null ? '' : texto).slice(0, PTG_MAX).normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  return String(texto === undefined || texto === null ? '' : texto).slice(0, PTG_MAX).replace(/[\u{1F602}\u{1F923}\u{1F605}\u{1F606}]/gu, ' jaja ').normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[\p{L}\d@]+/gu, (m) => (/[\d@]/.test(m) && /\p{L}{2}/u.test(m) ? m.replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's').replace(/@/g, 'a') : m))
     .replace(/(\p{L})\1{2,}/gu, '$1').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').map(ptgPalabra).join(' ');
 }
@@ -138,7 +138,7 @@ const PTG_EXPRESIONES = (() => {
 })();
 const PTG_RISA = /\b(?:(?:ja){2,}j?|(?:je){2,}|(?:ji){2,}|jsjs\w*|xd+|lol)\b/;
 // Exageraciones corrientes de una compra y bromas con risa: no cuentan.
-const PTG_POR_COMPRA = /\b(?:me quiero|me voy a) (?:morir|matar)(?= (?:\w+ ){0,6}(?:ofertas?|promo\w*|descuentos?|precio|medida|talla|equivoque|agoto|agotad[oa])\b)/g;
+const PTG_POR_COMPRA = /\bprefiero morir antes (?:que|de) (?:ver|comprar|pagar|usar)\b|\b(?:me quiero|me voy a) (?:morir|matar)(?= (?:\w+ ){0,6}(?:ofertas?|promo\w*|descuentos?|precios?|medida|talla|equivoque|agoto|agotad[oa])\b)/g;
 const PTG_EN_BROMA = /\b(?:me|nos) (?:va a|van a|quiere|quieren) matar\b|\bmatarme\b|\b(?:me quiero|me voy a) (?:morir|matar)\b/g;
 /** ¿Esta conversación se protege? `texto`: lo que escribió el cliente, tal como llegó. */
 function ptgProtege(texto) {

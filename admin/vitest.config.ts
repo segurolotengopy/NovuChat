@@ -167,6 +167,7 @@ export const SUITES_PURAS = [
   'pruebas/core/error-workflow-por-nombre.test.ts',
   'pruebas/core/proteccion-de-la-conversacion.test.ts',
   'pruebas/core/proteccion-de-conversacion.test.ts',
+  'pruebas/core/turno-protegido.test.ts',
   'pruebas/core/credenciales-venta.test.ts',
   'pruebas/core/preparar-import-respond.test.ts',
   'pruebas/core/env-nace-cerrado.test.ts',

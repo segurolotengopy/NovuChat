@@ -30,6 +30,7 @@ const conBoton = (cuerpo) => cmContactoConBoton({ numero: contacto, desde: from,
 const conSaludo = (cuerpo) => (ficha.saludado ? cuerpo : fijo('saludoMinimo') + '\n\n' + cuerpo);
 
 const estado = { seguir: puerta.ruta === 'sigue', conversacion: ['modelo', 'fijo', 'identidad'].indexOf(plan.tipo) >= 0, propuesta: {}, hechos: {}, ficha: '', historial: null };
+const protegido = tprDecision(CN_TENANT, cnPrimero, ficha, ahora);
 let msg = null;
 
 if (puerta.ruta === 'suspendido') {
@@ -37,6 +38,11 @@ if (puerta.ruta === 'suspendido') {
 } else if (puerta.ruta === 'uso_extendido') {
   // La pausa por Tomar no responde nada. El texto por defecto de la puerta común tutea: sale el del comercio.
   if (puerta.responder === true) msg = conBoton(fijo('usoExtendido') + (avisoEnviado ? ' ' + fijo('derivacionAvisado') : ''));
+} else if (protegido) {
+  // Turno protegido (`turno-protegido.js`): el mensaje fijo con el botón; la marca se guarda aunque el envío falle y lo que dijo el cliente no entra al historial.
+  msg = conBoton(tprTexto(CN_TENANT, true, avisoEnviado));
+  estado.protegida = tprCampos(protegido, ahora, avisoEnviado);
+  estado.conversacion = false;   // ni etapa ni fila del miniCRM
 } else if (plan.tipo === 'fuera_pais') {
   msg = esTexto(fijo('fueraDePais'));
   estado.propuesta.fueraDePaisMs = ahora;
@@ -119,12 +125,12 @@ if (puerta.ruta === 'suspendido') {
   estado.hechos = { propiedad: id !== '', pregunta: salida.pregunta === true, quiereVisita: datos.quiereVisita === true, disponibilidad: disponibilidad !== '', derivado: motivo !== '', otraBusqueda: salida.otraBusqueda === true };
   estado.historial = { c: String(turno.textoCliente || ''), a: msg.texto };
 }
-if (avisoEnviado) estado.propuesta.avisos = { n: ficha.avisos.n + 1, propiedad: String(av.propiedad || ''), disponibilidad: String(av.disponibilidad || '') };
+if (avisoEnviado && !protegido) estado.propuesta.avisos = { n: ficha.avisos.n + 1, propiedad: String(av.propiedad || ''), disponibilidad: String(av.disponibilidad || '') };
 
 const numero = prueba ? cnDigitos(cfg.telefonoDePrueba) : from;
 if (!msg || numero === '') return sinSalida(estado);
 msg.payload.to = numero;
 return [{ json: {
   para: numero, destino: msg.para, payload: msg.payload, texto: msg.texto, respaldo: msg.respaldo, tipoReporte: msg.tipoReporte, evento: msg.evento || '',
-  reportar: !prueba, phoneNumberId: cfg.phoneNumberId, waGraphVersion: cfg.waGraphVersion || 'v26.0', from: from, sinMensajes: false, estado: estado,
+  reportar: !prueba, phoneNumberId: cfg.phoneNumberId, waGraphVersion: cfg.waGraphVersion || 'v26.0', from: from, sinMensajes: false, estado: estado, ...tprItem(protegido),
 } }];

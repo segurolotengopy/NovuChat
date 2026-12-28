@@ -41,9 +41,58 @@ const PIEZA_APAGADA: readonly (readonly [string, string])[] = [
   ].join('\n')],
 ];
 
+/** Las líneas de los nodos que cambió el turno protegido (`turno-protegido.js`): lo de hoy → lo que había. */
+const TURNO_APAGADO: readonly (readonly [string, string])[] = [
+  ["    get textoProtegido() { return leer('textoProtegido'); },\n", ''],
+  [[
+    '    // `protegidaMs` y `protegidaAvisoMs` (`core/conversacion/turno-protegido.js`) existen solo si se escribieron: sin ellos la ficha es la de siempre.',
+    '    fichaVigente: (e, ahoraMs) => {',
+    '      const f = fichaVigente(e, ahoraMs);',
+    "      for (const k of ['protegidaMs', 'protegidaAvisoMs']) {",
+    '        const ms = Number(e && e[k]) || 0;',
+    '        if (ms > 0 && ahoraMs - ms <= FV_OLVIDO_MS) f[k] = ms;',
+    '      }',
+    '      return f;',
+    '    },',
+  ].join('\n'), '    fichaVigente: fichaVigente,'],
+  ['tprDecision(CN_TENANT, cnPrimero, c.ficha, c.ahora) || ', ''],
+  ['  Object.assign(item, tprItem(d));   // el reporte se lo dice al servidor en esta vuelta (`reporte-protegido.mjs`)\n', ''],
+  ['Object.assign(item, tprItem(d)); ', ''],
+  ["tipoDePlan !== 'proteger' && enlaceCat", 'enlaceCat'],
+  ["'bloqueado', 'proteger']", "'bloqueado']"],
+];
+const PROTEGER = /  \} else if \(tipoDePlan === 'proteger'\) \{[^\n]*\n(?:    [^\n]*\n)*(?=  \} else if \(tipoDePlan !== 'nada'\))/;
+const SALIR = /const salir = \(plan, extra\) => tprSalida\((\[\{ json: [^\n]*?\}\])(?:,\n  | , |, )\{ tenant: CN_TENANT[^\n]*\);/;
+const FUENTE_DEL_TURNO = readFileSync(join(import.meta.dirname, '../../../Flujos/src/core/conversacion/turno-protegido.js'), 'utf8').split('\n');
+/** Quita la pieza `tpr` (entera o ya podada): desde su encabezado, mientras cada línea sea de la fuente. */
+function sinPiezaDelTurno(js: string): string {
+  const l = js.split('\n');
+  const i = l.indexOf(FUENTE_DEL_TURNO[0]!);
+  if (i < 0) return js;
+  const deLaFuente = new Set(FUENTE_DEL_TURNO);
+  let j = i;
+  while (j < l.length && deLaFuente.has(l[j]!)) j += 1;
+  return [...l.slice(0, i), ...l.slice(j)].join('\n');
+}
+const sinTurnoProtegido = (js: string): string => TURNO_APAGADO.reduce((t, [hoy, antes]) => t.split(hoy).join(antes), sinPiezaDelTurno(js))
+  .replace(PROTEGER, '').replace(SALIR, 'const salir = (plan, extra) => $1;')
+  .replace("  } else if (tipoDePlan !== 'nada') { // Un plan desconocido", "  } else if (tipoDePlan !== 'nada') {\n    // Un plan desconocido");
+/** Las tres expresiones de la cadena de envío, sin lo que les suma `reporte-protegido.mjs`. */
+function sinReporteProtegido(c: Flujo): void {
+  for (const nombre of ['¿Reportar? (saliente)', '¿Meta aceptó?']) {
+    const n = c.nodes.find((x) => x.name === nombre);
+    const cond = ((n?.parameters as J | undefined)?.['conditions'] as { conditions: J[] } | undefined)?.conditions[0];
+    const m = /^=\{\{ \(([\s\S]*)\) \|\| \(\$\('Armar mensajes'\)\.first\(\)\.json\.reportar === true && !!\$\('Armar mensajes'\)\.first\(\)\.json\.protegido\) \}\}$/.exec(String(cond?.['leftValue']));
+    if (cond && m) cond['leftValue'] = `={{ ${m[1]} }}`;
+  }
+  const r = c.nodes.find((x) => x.name === 'Reportar mensaje (saliente)')?.parameters as J | undefined;
+  const m = /^=\{\{ \(\(m, cuerpo, aceptado\) => !m\.protegido \? cuerpo : [\s\S]*?\)\)\(\$\('Armar mensajes'\)\.first\(\)\.json, ([\s\S]*), !!\(\$json && !\$json\.error && \([\s\S]*\)\)\) \}\}$/.exec(String(r?.['jsonBody']));
+  if (r && m) r['jsonBody'] = `={{ ${m[1]} }}`;
+}
+
 /**
  * Para las paridades con una copia congelada anterior al 28/12/2026: deshace SOLO lo que ese cambio suma (el campo `riesgo` al final del cuerpo y
- * `settings.errorWorkflow` con su marcador exacto), y el texto de la pieza de protección de la conversación, apagada (`PIEZA_APAGADA`). Si alguno falta o tiene otra forma, queda como está y la paridad lo delata. No muta el flujo.
+ * `settings.errorWorkflow` con su marcador exacto), y la protección de la conversación, apagada: la pieza, el turno protegido y su reporte. Si alguno falta o tiene otra forma, queda como está y la paridad lo delata. No muta el flujo.
  */
 export function sinProteccionNiAlerta(f: Flujo): Flujo {
   const c = JSON.parse(JSON.stringify(f)) as Flujo;
@@ -52,8 +101,9 @@ export function sinProteccionNiAlerta(f: Flujo): Flujo {
   if (cuerpo.endsWith(CAMPO)) p['jsonBody'] = `${cuerpo.slice(0, -CAMPO.length)} }); })() }}`;
   for (const n of c.nodes) {
     const q = n.parameters as J;
-    if (typeof q['jsCode'] === 'string') q['jsCode'] = PIEZA_APAGADA.reduce((js, [hoy, antes]) => js.split(hoy).join(antes), q['jsCode'] as string);
+    if (typeof q['jsCode'] === 'string') q['jsCode'] = PIEZA_APAGADA.reduce((js, [hoy, antes]) => js.split(hoy).join(antes), sinTurnoProtegido(q['jsCode'] as string));
   }
+  sinReporteProtegido(c);
   const s = c.settings as J;
   if (s['errorWorkflow'] === 'REEMPLAZAR_ID_ERROR_WORKFLOW') delete s['errorWorkflow'];
   return c;

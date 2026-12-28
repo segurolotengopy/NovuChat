@@ -12,7 +12,7 @@
 // Todo texto pasa por `avLimpio` (sin enlaces, sin llaves, sin palabras prohibidas, con tope). NUNCA reenvía la imagen del comprobante ni dice «pago acreditado». En modo prueba el aviso va al teléfono de prueba.
 const c = vdContexto();
 c.modeloResp = cnPrimero('Conversar con el modelo');
-const d = vdResolver(c);
+const d = tprDecision(CN_TENANT, cnPrimero, c.ficha, c.ahora) || vdResolver(c);
 const cfg = c.cfg;
 const clave = d.aviso && typeof d.aviso.clave === 'string' ? d.aviso.clave : '';
 const cancelarCobro = d.cancelarCobro === true;
