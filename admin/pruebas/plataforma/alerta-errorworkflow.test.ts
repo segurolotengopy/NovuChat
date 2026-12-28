@@ -213,12 +213,36 @@ describe('entrega fallida en un turno urgente: el código fijo exacto = urgente,
     expect(enviados[1]!.asunto).toContain('URGENTE');
   });
 
-  it('LÍMITES CONOCIDOS de la Function: una segunda urgente en la misma hora, o tras agotarse los correos del día, va al resumen', async () => {
-    expect((await enOrden([{ entrada: conMensaje(CODIGO), ms: AHORA }, { entrada: conMensaje(CODIGO), ms: AHORA + 60_000 }])).estados).toEqual(['enviado', 'en_resumen']);
-    // El tope del día (4 inmediatos por defecto) es COMÚN a todos los tipos. Si la Function reserva cupo para lo urgente, esta prueba cambia.
+  it('CUPO: con el día agotado por errores comunes la urgente SALE, y dos urgentes en la misma hora salen las dos', async () => {
     const dia = Date.parse('2026-11-10T01:00:00Z');
     const comunes = [0, 1, 2, 3].map((h) => ({ entrada: conMensaje('otro'), ms: dia + h * 3_600_000 }));
-    expect((await enOrden([...comunes, { entrada: conMensaje(CODIGO), ms: dia + 4 * 3_600_000 }])).estados).toEqual(['enviado', 'enviado', 'enviado', 'enviado', 'en_resumen']);
+    expect((await enOrden([...comunes, { entrada: conMensaje(CODIGO), ms: dia + 4 * 3_600_000 }])).estados).toEqual(['enviado', 'enviado', 'enviado', 'en_resumen', 'enviado']);
+    expect((await enOrden([{ entrada: conMensaje(CODIGO), ms: AHORA }, { entrada: conMensaje(CODIGO), ms: AHORA + 60_000 }])).estados).toEqual(['enviado', 'enviado']);
+  });
+
+  it('ID: dos fallas en el mismo segundo no se confunden, el reintento del mismo cuerpo sí es duplicado, y el id no depende de la entrada', async () => {
+    const id = (e: J): string => JSON.parse(armar(e).cuerpo).id_unico;
+    const ids = Array.from({ length: 300 }, () => id(conMensaje(CODIGO)));
+    expect(new Set(ids).size).toBe(300);
+    for (const x of ids) {
+      expect(x).toMatch(/^entrega_urgente-2026-11-07T15:00:00-[a-z]{6}-[bcdfghjkmnpqrstv]{10}$/);
+      expect(() => validarEntrada({ ...JSON.parse(armar(conMensaje(CODIGO)).cuerpo), id_unico: x }, { hosts: HOSTS, denegar: [], ahoraMs: AHORA }), x).not.toThrow();
+    }
+    // Con el azar fijo, cambiar todo lo demás de la entrada (salvo el nombre del flujo) deja el MISMO id.
+    const fijo = (e: J): string => {
+      const Matematica = Object.assign(Object.create(Math), { random: () => 0.5, floor: Math.floor }) as Math;
+      const [s] = ejecutar(ARMAR, [{ flujo: 'Demo A' }], { 'Error del flujo': e }, { Date: relojEn(AHORA), Math: Matematica });
+      return JSON.parse(String(s!['cuerpo'])).id_unico;
+    };
+    const otra = conMensaje(CODIGO); Object.assign(otra['execution'] as J, { id: '55', url: 'u' }); otra['texto'] = 'texto privado';
+    expect(fijo(otra)).toBe(fijo(conMensaje(CODIGO)));
+    // El mismo cuerpo dos veces (reintento de n8n): una sola alerta.
+    const s = armar(conMensaje(CODIGO)); const almacen = almacenEnMemoria(); const enviados: Envio[] = [];
+    const cab: Record<string, string> = { 'x-novuchat-alerta-timestamp': s.marca, 'x-novuchat-alerta-signature': firmar(s) };
+    const mandar = () => atenderAlerta({ metodo: 'POST', cabecera: (n) => cab[n.toLowerCase()], crudo: Buffer.from(s.cuerpo, 'utf8') },
+      { secreto: CLAVE, ahoraMs: AHORA, cargar: async () => ({ almacen, enviar: async (e) => { enviados.push(e); }, hosts: HOSTS, denegar: [] }) });
+    expect([(await mandar()).cuerpo, (await mandar()).cuerpo]).toEqual(['enviado', 'duplicado']);
+    expect(enviados).toHaveLength(1);
   });
 });
 

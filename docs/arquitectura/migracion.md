@@ -14,7 +14,7 @@ estado `mudado`. Una mudanza **nunca publica**: mueve la carpeta con `git mv` y 
 | ceami-demo.json | clientes/ceami-demo | demo | ensamblador | ninguno (generado desde el lienzo del Demo B, B3a) | por asignar (Principal) | pendiente | 65d8a2d9-5629f692-b64430ff-20b8b0da-4f5019a8-16b0e334-c3debf01-57c4be87 |
 | demo-a-recordatorios.json | . | demo | ensamblador | M1 | por asignar (Principal) | pendiente | 7d06ea44-1c362f84-bae2afe3-e7a2a521-b2c865cc-a3736245-ae83472d-22988404 |
 | demo-b-venta-cobro.json | clientes/demo-b | demo | ensamblador | ninguno | Rearquitectura | mudado | 7f284014-c5525fb8-25ccec3b-1eb14724-b66f6e56-10fb0dbf-d97a0387-bea692b1 |
-| error-envio-incierto.json | . | barrido | ensamblador | M1 | por asignar (Principal) | pendiente | 7c080a82-94fb9af2-d9d1d6fb-687b487a-5ff128be-22b00bb2-6f9c0494-a3895858 |
+| error-envio-incierto.json | . | barrido | ensamblador | M1 | por asignar (Principal) | pendiente | d5fb10f1-04b4d91d-26b88d12-be04b872-4f6c668c-40e5fdfe-941b8298-acdb720a |
 | novuchat-onboarding.json | . | congelado | ensamblador | M1 M6 M7 | por asignar (Principal) | pendiente | 1b446d46-a1fa5ed6-0d9f2cb6-75320c3f-12429fe5-718ac9c8-e7004ff1-8e6563f4 |
 | salida-de-persona.json | . | barrido | ensamblador | M1 M7 | por asignar (Principal) | pendiente | 9ea5248b-efae0df2-8537d34e-dc426f7f-d340d827-27a065b1-67aa4ff7-d3a215a7 |
 | shady-curi.json | clientes/shady-curi | demo | construir.mjs | ninguno (publicado el 24/12/2026) | por asignar (Principal) | mudado | ef0d6f87-e37c4485-469f014d-9a1c6ab1-38fef81d-bb5ab1cd-f64de6c7-84ecfdf5 |

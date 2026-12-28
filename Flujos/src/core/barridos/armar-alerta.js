@@ -15,7 +15,7 @@ const reg = $input.first().json || {};
 const flujo = typeof reg.flujo === 'string' ? reg.flujo : '';
 const ahora = Date.now();
 const ocurrido = new Date(ahora).toISOString().slice(0, 19) + 'Z';
-// El tipo es tambien el cupo de la Function (1 correo por hora POR TIPO): la entrega urgente lleva el suyo, que un error comun no gasta.
+// El tipo es tambien el cupo de la Function (`alertaOperativa.ts`): 1 correo por hora POR TIPO, y 1 por minuto para `entrega_urgente`.
 const tipo = incierto ? 'envio_incierto' : entregaUrgente ? 'entrega_urgente' : 'error_de_flujo';
 const alerta = incierto
   ? {
@@ -45,6 +45,12 @@ for (let i = 0; i < flujo.length; i++) h = (h * 33 + flujo.charCodeAt(i)) % 3089
 let letras = '';
 for (let i = 0; i < 6; i++) { letras = String.fromCharCode(97 + (h % 26)) + letras; h = Math.floor(h / 26); }
 alerta.id_unico = tipo + '-' + ocurrido.slice(0, -1) + '-' + letras;
+// Dos entregas urgentes en el mismo segundo son dos personas: el id lleva ademas 10 consonantes AL AZAR (nada sale de la entrada). El
+// reintento del envio repite el cuerpo ya armado, con el mismo id. Sin vocales ni «x»: ningun prefijo que la Function tome por secreto.
+if (entregaUrgente) {
+  alerta.id_unico += '-';
+  for (let i = 0; i < 10; i++) alerta.id_unico += 'bcdfghjkmnpqrstv'[Math.floor(Math.random() * 16)];
+}
 alerta.tipo_error = tipo;
 if (flujo) alerta.flujo = flujo;
 if (incierto) alerta.nodo = NODO_DETENER;

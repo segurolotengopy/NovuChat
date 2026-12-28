@@ -107,6 +107,15 @@ export function bateriaDelAlmacen(nombre: string, nuevo: () => Promise<Fabrica>)
       expect((await almacen.reservar('normal', DIA, AHORA + 2 * HORA_MS, 8)).ok).toBe(true);
     });
 
+    it('reservar con ventana propia: el mismo tipo sale otra vez al cumplirse esa ventana y no antes; sin ella, una hora', async () => {
+      const { almacen, contadores } = await nuevo();
+      expect((await almacen.reservar('corta', DIA, AHORA, 8, undefined, 60_000)).ok).toBe(true);
+      expect((await almacen.reservar('corta', DIA, AHORA + 59_999, 8, undefined, 60_000)).ok).toBe(false);
+      expect((await almacen.reservar('corta', DIA, AHORA + 60_000, 8, undefined, 60_000)).ok).toBe(true);
+      expect((await almacen.reservar('corta', DIA, AHORA + 180_000, 8)).ok).toBe(false);
+      expect((await contadores('corta', DIA)).enviados).toBe(2);
+    });
+
     it('sumarRepetido cuenta en el documento existente', async () => {
       const { almacen } = await nuevo();
       await almacen.crear(eventoGuardado('id-invalido-2026-11-07T15'));

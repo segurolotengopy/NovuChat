@@ -26,7 +26,8 @@ Pruebas: `admin/pruebas/core/error-envio-incierto.test.ts` y
 
 **Límite del `id_unico`:** es `<tipo>-<fecha hasta el segundo>-<6 letras del flujo>`. Dos
 fallas del mismo flujo y tipo en el mismo segundo comparten id (la Function las trata como
-una) y el tope de la Function es de 1 por hora por tipo.
+una) y el tope de la Function es de 1 por hora por tipo. `entrega_urgente` agrega 10 letras al azar, que no salen de ningún dato:
+dos fallas en el mismo segundo son dos alertas, y el reintento del mismo envío conserva su id.
 
 ## Entrega fallida en un turno urgente (28/12/2026)
 
@@ -36,10 +37,22 @@ Agenda mínima). La coincidencia es exacta; lo único que se quita es el sufijo 
 nodo Code de n8n 2.36.5 agrega a todo error. Por eso el código no lleva dos puntos (n8n parte el
 mensaje ahí) ni conteos. Otros errores del mismo turno siguen saliendo como `aviso`.
 
-**Cupo.** La Function permite 1 correo inmediato por hora POR TIPO: con su tipo propio, la entrega
-urgente no espera por un error común. Quedan dos límites, que se cierran en `alertaOperativa.ts` y no
-aquí: el tope diario (`topeDiario - 1` inmediatos, 4 por defecto) es común a todos los tipos, y una
-segunda entrega urgente en la misma hora, aunque sea de otra persona, va al resumen diario.
+**Cupo (`alertaOperativa.ts`).**
+- El último correo inmediato del día queda para `nivel: urgente`: un `aviso` nunca lo gasta (mismo umbral que
+  `contenido_bloqueado`). Con el tope por defecto, 5: hasta 3 inmediatos para avisos, 4 en total y 1 del resumen.
+- `entrega_urgente` espera **1 minuto** entre correos, no 1 hora: dos fallas de la misma hora son dos personas. Es la
+  ventana más corta que no se pisa con un envío en curso (hasta 35 s con sus reintentos), y frena un flujo en bucle.
+- Lo que excede queda guardado y sale en el resumen de las 08:00.
+- Con `topeDiario: 1` igual sale una urgente al día, además del resumen (2 correos).
+
+**Peor caso por día (UTC).** Con el tope por defecto, 5 correos, igual que antes; con el máximo configurable, 8, igual que antes.
+Solo cambia `topeDiario: 1`: de 1 a 2. Aparte, y sin cambio: 1 del control de vencimientos y, solo con la base caída, los avisos
+de contenido bloqueado (1 por instancia, hasta 3). Total máximo 12, dentro de los 50 compartidos y de los 100 diarios de Resend
+Free que anota `alertaOperativa.ts`.
+
+**Límites que quedan.** Agotados los inmediatos del día, por un bucle o por otras urgentes, la siguiente va al resumen; si los avisos
+ya gastaron los suyos, queda uno solo para todas las urgentes. Y dos entregas urgentes en el mismo minuto, aunque sean de
+comercios distintos, dan un solo correo inmediato: al recibirlo se revisa el chat, donde están las dos.
 
 ## Cómo se carga (ya NO se importa con `publicar-flujo.sh`)
 
