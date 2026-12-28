@@ -179,7 +179,7 @@ export function analizarArgumentos(argv, env = process.env) {
       valor = Object.fromEntries(Object.entries(valor).filter(([k]) => !k.startsWith('_')));
     }
     const problemas = problemasDelValor(campo, valor, dia);
-    if (problemas.length) return no(`el valor no cumple el contrato: ${problemas.join(' · ')}`);
+    if (problemas.length) return no(`el valor no cumple el contrato: ${ocultarTelefonos(problemas.join(' · '))}`);
   }
   if (accion === 'volver') {
     if (!valores.desde) return no('volver exige --desde <respaldo>');
@@ -194,6 +194,9 @@ export function analizarArgumentos(argv, env = process.env) {
     if (desde.entorno !== proyecto.entorno) return no('--desde es de otro entorno (staging, produccion o emulador)');
     const fuera = motivoDeCampo(desde.campo);
     if (fuera) return no(fuera);
+    // En las reglas, un día que falta es «cerrado»: una semana guardada así también se repone.
+    const semana = (v) => (desde.campo === 'horarios' && esObjeto(v) ? { ...Object.fromEntries(DIAS.map((d) => [d, 'cerrado'])), ...v } : v);
+    if (desde.previo.presente && problemasDelValor(desde.campo, semana(desde.previo.valor)).length) return no('--desde trae un valor que no cumple el contrato: no se repone');
     campo = desde.campo;
   }
 
@@ -215,13 +218,13 @@ export function analizarArgumentos(argv, env = process.env) {
   };
 }
 
-const ocultarTelefonos = (t) => (traeTelefono(t) ? t.replace(/\d(?:[ \-()+.]{0,2}\d){7,}/g, '[número oculto]') : t);
-/** El valor en una línea. Un número con forma de teléfono escrito dentro de un texto no se muestra. */
-export function mostrar(campo, { presente, valor }) {
+const ocultarTelefonos = (t) => (traeTelefono(t) ? t.replace(/\d(?:[^\p{L}\d]{0,3}\d){7,}/gu, '[número oculto]') : t);
+/** El valor en una línea. Lo guardado no muestra un número con forma de teléfono; lo que se va a escribir (`entero`) sale tal cual: se aprueba lo que se lee. */
+export function mostrar(campo, { presente, valor }, entero = false) {
   if (!presente) return '(no existe)';
   if (campo === 'horarios' && esObjeto(valor)) return DIAS.map((d) => `${d} ${valor[d] ?? '(sin dato)'}`).join(' · ');
   const texto = JSON.stringify(valor);
-  return campo === 'direccionMaps' ? texto : ocultarTelefonos(texto);
+  return entero || campo === 'direccionMaps' ? texto : ocultarTelefonos(texto);
 }
 
 /** Ficha y `config/negocio`, o el motivo por el que no se sigue. `leer` es `tx.get` o la lectura directa. */
@@ -289,9 +292,11 @@ export async function ejecutar(cfg, deps) {
   const lectura = lecturaDelCampo(campo, hoy.ficha);
   log(`\n  ${cfg.aplicar ? 'APLICAR' : 'SECO'} · ${cfg.accion} · ${rotulo}\n`);
   log(`  «${campo}» hoy     : ${mostrar(campo, antes)}`);
-  log(`  «${campo}» después : ${mostrar(campo, despues)}`);
+  log(`  «${campo}» después : ${mostrar(campo, despues, true)}`);
   log(`  Lectura: ${lectura.texto}.`);
-  if (aprobado !== aprobadoAntes) log(aprobado === null ? '  Aprobación: el asistente vuelve a su propio texto.' : '  Aprobación: al aplicar, este texto queda aprobado y el asistente lo usa.');
+  // Al volver se repone la huella que había, que puede ser de otro texto: entonces ese texto no queda aprobado.
+  const quedaAprobado = aprueba && aprobado !== null && typeof despues.valor === 'string' && aprobado === validador.huellaDeTexto(despues.valor);
+  if (aprueba) log(quedaAprobado ? '  Aprobación: al aplicar, este texto queda aprobado y el asistente lo usa.' : '  Aprobación: este texto NO queda aprobado; el asistente usa el suyo.');
 
   if (iguales(antes, despues) && aprobado === aprobadoAntes) { log('\n  Sin diferencias: nada que hacer.\n'); return 0; }
   if (cfg.accion === 'volver' && !iguales(antes, cfg.desde.escrito) && !cfg.forzarVolver) {
@@ -328,7 +333,7 @@ export async function ejecutar(cfg, deps) {
       if (aprobado !== aprobadoAntes) tx.update(refs.ficha, { [`datosAsistente.consola.aprobados.${campo}`]: aprobado ?? FieldValue.delete() });
       tx.create(db.collection(`tenants/${cfg.tenant}/auditoria`).doc(), {
         accion: ACCION_AUDITORIA, uid: SCRIPT, script: SCRIPT, en: FieldValue.serverTimestamp(), origen: 'script',
-        entorno: cfg.entorno, operacion: cfg.accion, campo, dia: cfg.dia ?? null, apruebaTexto: aprobado !== aprobadoAntes && aprobado !== null, aprobadoPor: cfg.aprobadoPor,
+        entorno: cfg.entorno, operacion: cfg.accion, campo, dia: cfg.dia ?? null, apruebaTexto: quedaAprobado, aprobadoPor: cfg.aprobadoPor,
       });
     });
   } catch (e) {
@@ -354,7 +359,7 @@ async function cargarValidador() {
 async function principal() {
   const a = analizarArgumentos(process.argv.slice(2));
   if (!a.ok) { console.error(`\n  ✗ ${a.motivo}\n\n  ${USO}\n`); process.exit(2); }
-  const validador = a.cfg.accion === 'cambiar' ? await cargarValidador() : undefined;
+  const validador = a.cfg.accion !== 'ver' ? await cargarValidador() : undefined;
   const { initializeApp } = await import('firebase-admin/app');
   const { getFirestore, FieldValue } = await import('firebase-admin/firestore');
   initializeApp({ projectId: a.cfg.proyecto });

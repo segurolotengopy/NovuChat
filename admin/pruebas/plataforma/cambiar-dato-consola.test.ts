@@ -218,7 +218,7 @@ describe('cambiar-dato-consola: cambiar', () => {
   });
 
   it('`ver` lista los campos admitidos y no muestra un teléfono escrito dentro de un texto', async () => {
-    const numero = '1'.repeat(10);
+    const numero = '1111 - 1111';
     const base = baseFalsa({ negocio: { descripcion: `Escriba al ${numero}` } });
     expect(await correr(base, 'ver')).toBe(0);
     for (const c of CAMPOS) expect(salida.join('\n')).toContain(c);
@@ -256,6 +256,23 @@ describe('cambiar-dato-consola: volver', () => {
     expect(base.negocio()['direccion']).toBe('Calle Ajena');
     expect(await correr(base, 'volver', { desde, ...aplicar(), 'forzar-volver': true })).toBe(0);
     expect(base.negocio()['direccion']).toBe('Calle Vieja');
+  });
+
+  it('se niega con un respaldo alterado que no cumple el contrato', async () => {
+    const { desde } = await cambiado();
+    const r = JSON.parse(readFileSync(desde, 'utf8'));
+    r.previo.valor = { a: 1 };
+    const otro = ruta();
+    writeFileSync(otro, JSON.stringify(r), { mode: 0o600 });
+    expect(analizar('volver', { desde: otro }).motivo).toMatch(/no cumple el contrato/);
+  });
+
+  it('una semana guardada sin algún día también se repone', async () => {
+    const base = baseFalsa({ negocio: { horarios: { lun: '09:00-18:00' } } });
+    const extra = aplicar();
+    expect(await correr(base, 'cambiar', { campo: 'horarios', dia: 'sab', valor: 'cerrado', ...extra })).toBe(0);
+    expect(await correr(base, 'volver', { desde: extra.respaldo, ...aplicar() })).toBe(0);
+    expect(base.negocio()['horarios']).toEqual({ lun: '09:00-18:00' });
   });
 
   it('se niega con un respaldo de otro comercio', async () => {
@@ -305,6 +322,24 @@ describe('cambiar-dato-consola: los textos que esperan aprobación', () => {
     expect(viaja(base)).toBeUndefined();
     expect(await correr(base, 'cambiar', { campo: 'mensajeSaludo', valor: NUEVO, ...aplicar() })).toBe(0);
     expect(viaja(base)).toBe(NUEVO);
+  });
+
+  it('volver a un texto que el comercio cambió sin aprobar: lo dice y la auditoría no lo da por aprobado', async () => {
+    const base = encendida();
+    base.negocio()['mensajeSaludo'] = 'Hola, soy el asistente editado.';
+    const extra = aplicar();
+    expect(await correr(base, 'cambiar', { campo: 'mensajeSaludo', valor: NUEVO, ...extra })).toBe(0);
+    expect(await correr(base, 'volver', { desde: extra.respaldo, ...aplicar() })).toBe(0);
+    expect(salida.join('\n')).toMatch(/NO queda aprobado/);
+    expect(base.auditoria.at(-1)).toMatchObject({ operacion: 'volver', apruebaTexto: false });
+    expect(viaja(base)).toBeUndefined();
+  });
+
+  it('lo que se va a escribir se muestra entero', async () => {
+    const valor = 'Hola, soy su asistente. Atendemos 09.00-18.00.';
+    expect(await correr(encendida(), 'cambiar', { campo: 'mensajeSaludo', valor })).toBe(1);
+    expect(salida.join('\n')).toContain(valor);
+    expect(salida.join('\n')).not.toContain('oculto');
   });
 
   it('un texto vacío retira la aprobación', async () => {
