@@ -10,7 +10,7 @@
 #   ./scripts/guardar-clave-de-pruebas.sh --comprobar      no pide nada: dice si la clave guardada sirve
 #
 # Uso en las pruebas: HAIKU_API_REAL=1 HAIKU_ENV=<ruta de .env.haiku-pruebas>. Sale 2 por mal uso y 1 si no se guardó.
-set +x
+set +xa
 set -euo pipefail
 cd "$(dirname "$0")/.."
 RAIZ="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
@@ -20,9 +20,9 @@ MODO="${1:-guardar}"
 git -C "$RAIZ" check-ignore -q -- "$DESTINO" || { echo "✗ git no ignora el archivo de destino: no se escribe una clave ahí" >&2; exit 1; }
 [[ ! -L "$DESTINO" ]] || { echo "✗ el destino es un enlace simbólico" >&2; exit 1; }
 
-# La clave entra por la entrada estándar; solo sale el código HTTP.
+# La clave entra por la entrada estándar; solo sale el código HTTP. `env -i`: ninguna variable puede hacer que node muestre lo que lee ni cambiar en quién confía.
 probar() {
-  env -u NODE_OPTIONS node -e '
+  env -i PATH="$PATH" node -e '
     let k = ""; process.stdin.on("data", (d) => { k += d; }).on("end", async () => {
       try {
         const r = await fetch("https://api.anthropic.com/v1/models?limit=1", { redirect: "error", signal: AbortSignal.timeout(20000),
@@ -32,8 +32,15 @@ probar() {
     });'
 }
 
-clave=""; temporal=""
-trap 'unset clave; [[ -z "$temporal" ]] || rm -f -- "$temporal"' EXIT
+unset clave; clave=""; temporal=""; tty_previa=""
+# Al salir se descarta lo que haya quedado escrito de más: si no, un segundo pegado caería en la terminal, a la vista.
+limpiar() {
+  unset clave
+  [[ -z "$temporal" ]] || rm -f -- "$temporal"
+  [[ -z "$tty_previa" ]] || { while IFS= read -r -s -t 0.2 _; do :; done; stty "$tty_previa"; }
+}
+trap limpiar EXIT
+trap 'exit 130' INT TERM HUP
 if [[ "$MODO" == --comprobar ]]; then
   [[ -f "$DESTINO" ]] || { echo "✗ todavía no hay clave de pruebas guardada" >&2; exit 1; }
   estado="$(sed -n 's/^ANTHROPIC_API_KEY=//p' "$DESTINO" | tail -n1 | probar)"
@@ -43,14 +50,16 @@ fi
 [[ ! -e "$DESTINO" || "$MODO" == --reemplazar ]] || { echo "✗ ya hay una clave de pruebas guardada; use --reemplazar" >&2; exit 1; }
 [[ -t 0 ]] || { echo "✗ hay que correrlo en una terminal: la clave la escribe una persona" >&2; exit 1; }
 
-printf 'Pegue la clave de Anthropic y presione Enter (no se verá nada): ' >&2
-IFS= read -r -s clave || true
-printf '\n' >&2
+tty_previa="$(stty -g)"; stty -echo   # sin eco hasta el final, también mientras se comprueba
+printf 'Pegue UNA vez la clave de Anthropic y presione Enter (no se verá nada): ' >&2
+for _ in 1 2 3; do read -r -s clave || true; [[ -z "$clave" ]] || break; done
+printf '\nComprobando…\n' >&2
 [[ "$clave" =~ ^sk-ant-[A-Za-z0-9_-]{20,}$ ]] || { echo "✗ eso no tiene la forma de una clave de Anthropic: no se guardó nada" >&2; exit 1; }
 estado="$(printf '%s' "$clave" | probar)"
 [[ "$estado" == 200 ]] || { echo "✗ Anthropic no aceptó la clave (respuesta: $estado): no se guardó nada" >&2; exit 1; }
 temporal="$(umask 077; mktemp "$DESTINO.XXXXXX")"
 printf 'ANTHROPIC_API_KEY=%s\n' "$clave" > "$temporal"
 chmod 600 "$temporal"
-mv -f -- "$temporal" "$DESTINO"; temporal=""
+[[ ! -e "$DESTINO" || "$MODO" == --reemplazar ]] || { echo "✗ apareció otra clave de pruebas mientras tanto: no se pisa" >&2; exit 1; }
+mv -fT -- "$temporal" "$DESTINO"; temporal=""
 echo "✓ clave de pruebas guardada y comprobada"

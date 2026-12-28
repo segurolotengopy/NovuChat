@@ -18,8 +18,8 @@ while True:
     except OSError: break
     if not d: break
     salida += d
-    if not escrita and b"Pegue la clave" in salida:
-        time.sleep(0.2); os.write(fd, clave.encode() + b"\\n"); escrita = True
+    if not escrita and b"presione Enter" in salida:
+        time.sleep(0.2); os.write(fd, clave.encode().decode("unicode_escape").encode()); escrita = True
 sys.stdout.write(salida.decode())
 sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))
 `;
@@ -37,11 +37,15 @@ beforeEach(() => {
 });
 afterEach(() => { rmSync(raiz, { recursive: true, force: true }); });
 
+/** Lo pegado admite `\\n` y `\\x03` (Ctrl+C). El script se lanza desde un bash interactivo, como lo hace una persona. */
 function correr(clave: string, estado: string, ...args: string[]): { rc: number | null; salida: string } {
-  writeFileSync(join(raiz, 'bin/node'), `#!/bin/bash\ncat > /dev/null\necho ${estado}\n`);
+  return pegar(`${clave}\\n`, estado, args);
+}
+function pegar(pegado: string, estado: string, args: string[] = [], entorno: Record<string, string> = {}, espera = 0): { rc: number | null; salida: string } {
+  writeFileSync(join(raiz, 'bin/node'), `#!/bin/bash\nenv > ${join(raiz, 'bin/entorno')}\ncat > /dev/null\nsleep ${espera}\necho ${estado}\n`);
   chmodSync(join(raiz, 'bin/node'), 0o755);
-  const r = spawnSync('python3', ['-I', '-c', PTY, clave, join(raiz, 'scripts/guardar-clave-de-pruebas.sh'), ...args],
-    { encoding: 'utf8', env: { PATH: `${join(raiz, 'bin')}:/usr/bin:/bin`, HOME: raiz } });
+  const r = spawnSync('python3', ['-I', '-c', PTY, pegado, 'bash', '--norc', '--noprofile', '-i', '-c', `${['scripts/guardar-clave-de-pruebas.sh', ...args].join(' ')}; rc=$?; IFS= read -r -t 0.5 resto; echo "resto=[$resto]"; stty -a | grep -oE -- '-?echo ' ; exit $rc`],
+    { encoding: 'utf8', cwd: raiz, env: { ...entorno, PATH: `${join(raiz, 'bin')}:/usr/bin:/bin`, HOME: raiz } });
   return { rc: r.status, salida: r.stdout + r.stderr };
 }
 
@@ -70,6 +74,29 @@ describe('guardar-clave-de-pruebas.sh', () => {
     expect(readFileSync(destino, 'utf8')).toBe('ANTHROPIC_API_KEY=anterior\n');
     expect(correr(FALSA, '200', '--reemplazar').rc).toBe(0);
     expect(readFileSync(destino, 'utf8')).toContain(FALSA);
+  });
+
+  it.each([['un salto de línea antes', `\\n${FALSA}\\n`], ['un segundo pegado', `${FALSA}\\n${FALSA}\\n`], ['un espacio al final', `${FALSA} \\n`]])(
+    'con %s la guarda igual, no la muestra y no la deja caer en la terminal', (_, pegado) => {
+      const r = pegar(pegado, '200', [], {}, 0.5);
+      expect(r.rc).toBe(0);
+      expect(r.salida).not.toContain(FALSA);
+      expect(r.salida).toContain('resto=[]');
+      expect(r.salida).toMatch(/(^|\s)echo /m);
+      expect(readFileSync(destino, 'utf8')).toBe(`ANTHROPIC_API_KEY=${FALSA}\n`);
+    });
+
+  it.each([['al pegar', '\\x03', 0], ['mientras se comprueba', `${FALSA}\\n`, 0]])('con Ctrl+C %s no queda ningún archivo', (cuando, pegado) => {
+    const r = cuando === 'al pegar' ? pegar(pegado, '200') : pegar(`${pegado}\\x03`, '200', [], {}, 1);
+    expect(r.salida).not.toContain(FALSA);
+    expect(readdirSync(raiz).filter((f) => f.startsWith('.env'))).toEqual([]);
+  });
+
+  it('la comprobación no hereda el entorno, ni la clave aunque la variable ya viniera exportada', () => {
+    expect(pegar(`${FALSA}\\n`, '200', [], { clave: 'previa', NODE_DEBUG: 'stream', NODE_TLS_REJECT_UNAUTHORIZED: '0', SHELLOPTS: 'allexport' }).rc).toBe(0);
+    const entorno = readFileSync(join(raiz, 'bin/entorno'), 'utf8');
+    expect(entorno).not.toMatch(/NODE_|clave=/);
+    expect(entorno).not.toContain(FALSA);
   });
 
   it('se niega si git no ignora el destino', () => {
