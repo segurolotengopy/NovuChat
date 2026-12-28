@@ -11,9 +11,11 @@
  * CONSENTIMIENTO (`consent.updated`: baja o no contactar): insiste hasta 6 días; 401, 403 y la falta de secreto se
  * reintentan; y si termina sin entregarse se cuenta en `crmExterno/replica.consentimientosSinEntregar` y se registra.
  * PERMISO (`optInMarketing: true`): caduca a las 24 h y, justo antes de enviarlo, se releen la baja y la conversación; con
- * baja, «no contactar» o marca de crisis vigentes queda `superado` (no cuenta como perdido). `retenido` no se revive.
- * Una conversación con marca de crisis (`riesgoEn`) no emite nada salvo la baja, sin motivo; con el retiro encendido
- * (`retiros.ts`), tampoco la baja. Un contacto con un retiro pedido no emite nada, nunca.
+ * baja, «no contactar» o protección vigentes queda `superado` (no cuenta como perdido). `retenido` no se revive.
+ * Una conversación protegida (`riesgoEn`) no emite nada salvo la baja, sin motivo; con el retiro encendido
+ * (`retiros.ts`), tampoco la baja: la cubre el retiro. Si no consta que el contacto se haya copiado no habrá retiro, y esa baja se
+ * cuenta en `plataforma/crmExterno.conteosDeRetiro.bajasSinConstancia`, sin decir de quién. Un contacto retirado no emite nada, nunca.
+ * IDENTIFICADOR: el documento tiene un id que se puede recalcular desde el teléfono; el evento viaja con `idEnvio`, al azar.
  *
  * Registro: solo `tenantId`, `tipo`, el estado y el código. Nunca el teléfono,
  * el nombre, el cuerpo ni la dirección.
@@ -22,10 +24,11 @@ import type { DocumentReference, Firestore } from 'firebase-admin/firestore';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import {
-  CADUCIDAD_CONSENTIMIENTO_MS, CADUCIDAD_MS, cuerpoDelEvento, decidirTrasRespuesta, formasDelTelefono, huellaDeTelefono,
+  CADUCIDAD_CONSENTIMIENTO_MS, CADUCIDAD_MS, cuerpoDelEvento, decidirTrasRespuesta, formasDelTelefono, huellaDeTelefono, idDeEnvio,
   type DocumentoDeSalida,
 } from './contrato.js';
 import { destinoDelComercio, enviarFirmado } from './envio.js';
+import { constaCopia } from './retiros.js';
 
 export interface DepsEmisor {
   db: Firestore;
@@ -57,8 +60,16 @@ async function reservar(db: Firestore, ref: DocumentReference, ahoraMs: number):
     if (typeof doc['estado'] === 'string' && ESTADOS_FINALES.includes(doc['estado'])) return null;
     const hasta = doc['reservadoHasta'];
     if (hasta instanceof Timestamp && hasta.toMillis() > ahoraMs) return null;
-    tx.update(ref, { reservadoHasta: Timestamp.fromMillis(ahoraMs + RESERVA_MS), porReintentar: true });
-    return doc;
+    // Todo final y todo reintento borran la reserva: una vencida es de un envío que murió sin guardar su resultado. Pudo llegar.
+    const murio = hasta !== undefined;
+    // Lo ya intentado antes de que existiera `idEnvio` salió con el id del documento, y lo conserva: el CRM descarta por él.
+    const intentado = murio || doc['intentos'] !== undefined || doc['pudoLlegar'] === true;
+    const idEnvio = typeof doc['idEnvio'] === 'string' ? doc['idEnvio'] : intentado ? ref.id : idDeEnvio();
+    tx.update(ref, {
+      reservadoHasta: Timestamp.fromMillis(ahoraMs + RESERVA_MS), porReintentar: true, idEnvio,
+      ...(murio ? { pudoLlegar: true, actualizadoEn: FieldValue.serverTimestamp() } : {}),
+    });
+    return { ...doc, idEnvio };
   });
 }
 
@@ -110,7 +121,12 @@ export async function procesarEventoCrm(d: DepsEmisor): Promise<void> {
     if (baja!.exists || c?.['noContactar'] === true || Boolean(c?.['riesgoEn'])) return marcar('superado');
   } else if (!esBaja || destino.retiroActivo) {
     const riesgo = (await db.doc(`tenants/${tenantId}/conversaciones/wa_${telefono}`).get()).data()?.['riesgoEn'];
-    if (riesgo !== undefined && riesgo !== null && riesgo !== false) return marcar('excluido');
+    if (riesgo !== undefined && riesgo !== null && riesgo !== false) {
+      const sinConstancia = esBaja && !await constaCopia(db, tenantId, telefono);
+      await marcar('excluido');
+      if (sinConstancia) await db.doc('plataforma/crmExterno').set({ conteosDeRetiro: { bajasSinConstancia: FieldValue.increment(1) } }, { merge: true });
+      return;
+    }
   }
 
   const salida: DocumentoDeSalida = {
@@ -124,7 +140,7 @@ export async function procesarEventoCrm(d: DepsEmisor): Promise<void> {
     ...(typeof doc['optInMarketing'] === 'boolean' ? { optInMarketing: doc['optInMarketing'] } : {}),
     ...(doc['motivo'] === 'uso_extendido' ? { motivo: 'uso_extendido' as const } : {}),
   };
-  const envio = await enviarFirmado(d.fetch, destino, cuerpoDelEvento(salida, eventId), d.ahoraMs);
+  const envio = await enviarFirmado(d.fetch, destino, cuerpoDelEvento(salida, String(doc['idEnvio'])), d.ahoraMs);
   if ('codigo' in envio) {
     // La dirección cambió entre la validación y la conexión: no se reintenta.
     if (envio.codigo === 'DestinoPrivado') return marcar('rechazado', 'destino_privado');

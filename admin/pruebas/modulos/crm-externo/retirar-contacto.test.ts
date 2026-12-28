@@ -11,7 +11,7 @@ import { entornoDelEmulador } from '../../core/entorno-del-hijo.ts';
 process.env['FIRESTORE_EMULATOR_HOST'] = `127.0.0.1:${process.env['FIRESTORE_EMULATOR_PORT'] ?? '8231'}`;
 process.env['GCLOUD_PROJECT'] = 'demo-novuchat-pruebas';
 const { analizarArgumentos, ejecutar, leerArchivoPrivado, obtenerTelefono, pedirSinEco, telefonoValido } = await import('../../../scripts/modulos/crm-externo/retirar-contacto-logica.mjs');
-const { huellaDeTelefono } = await import('../../../functions/src/modulos/crm-externo/contrato.ts');
+const { huellaDeTelefono, LOTE_POR_OMISION, siguienteLote } = await import('../../../functions/src/modulos/crm-externo/contrato.ts');
 const { initializeApp, getApps } = await import('firebase-admin/app');
 if (getApps().length === 0) initializeApp({ projectId: 'demo-novuchat-pruebas' });
 const { getFirestore } = await import('firebase-admin/firestore');
@@ -23,7 +23,7 @@ const ENV = { FIRESTORE_EMULATOR_HOST: EMU };
 const DEMO = 'demo-novuchat-pruebas';
 const T = 'retirar-a';
 const TEL = '59100000071';
-const BASE = ['--proyecto', DEMO, '--tenant', T];
+const BASE = ['--proyecto', DEMO, '--tenant', T, '--cuando', 'lote'];
 const DIR = mkdtempSync(join(tmpdir(), 'retirar-'));
 const archivo = (nombre: string, texto: string, modo = 0o600) => {
   const ruta = join(DIR, nombre);
@@ -49,8 +49,13 @@ describe('argumentos', () => {
     expect(ok([...BASE, '--aplicar', '--confirmo-comercio', 'otro-comercio'])).toBe(false);
     expect(ok([...BASE, '--aplicar', '--confirmo-comercio', T])).toBe(true);
   });
+  it('NIEGA: sin decir cuándo sale', () => {
+    expect(ok(BASE.slice(0, 4))).toBe(false);
+    expect(ok([...BASE.slice(0, 4), '--cuando', 'ya'])).toBe(false);
+    expect(ok([...BASE.slice(0, 4), '--cuando', 'proxima'])).toBe(true);
+  });
   it('NIEGA: CEAMI, y un teléfono como argumento sin repetirlo', () => {
-    expect(ok(['--proyecto', DEMO, '--tenant', 'ceami'])).toBe(false);
+    expect(ok(['--proyecto', DEMO, '--tenant', 'ceami', '--cuando', 'lote'])).toBe(false);
     for (const a of [[...BASE, TEL], [...BASE, '--telefono', TEL], [...BASE, `--telefono=${TEL}`]]) {
       const r = analizarArgumentos(a, ENV);
       expect(r.ok).toBe(false);
@@ -92,10 +97,13 @@ describe('el teléfono', () => {
 });
 
 describe('contra el emulador', () => {
-  const correr = async (aplicar: boolean, telefono = TEL) => {
+  const AHORA = 1_798_000_000_000;
+  let salida = '';
+  const correr = async (aplicar: boolean, telefono = TEL, cuando = 'lote') => {
     const lineas: string[] = [];
-    const codigo = await ejecutar({ entorno: 'emulador', tenant: T, aplicar }, telefono, { db, ahora: () => 1_798_000_000_000, log: (t: string) => lineas.push(t) });
-    expect(lineas.join('\n')).not.toContain(telefono);
+    const codigo = await ejecutar({ entorno: 'emulador', tenant: T, aplicar, cuando }, telefono, { db, ahora: () => AHORA, log: (t: string) => lineas.push(t) });
+    salida = lineas.join('\n');
+    expect(salida).not.toContain(telefono);
     return codigo;
   };
   it('simular no escribe; aplicar anota uno, idempotente; un retiro hecho no se reabre', async () => {
@@ -108,6 +116,28 @@ describe('contra el emulador', () => {
     await d!.ref.update({ estado: 'hecho' });
     expect(await correr(true)).toBe(0);
     expect((await constancias()).map((x) => [x.get('estado'), x.get('eventId')])).toEqual([['hecho', d!.get('eventId')]]);
+  });
+  it('responde igual conste o no un retiro anterior, pendiente o hecho', async () => {
+    const respuestas = async () => { const v: unknown[] = []; for (const a of [false, true]) { v.push(await correr(a), salida); } return v; };
+    const nuevo = await respuestas();
+    expect(await respuestas()).toEqual(nuevo);
+    await (await constancias())[0]!.ref.update({ estado: 'hecho' });
+    expect(await respuestas()).toEqual(nuevo);
+  });
+  it('en el lote o en la próxima pasada; el que espera se adelanta con el mismo id, uno ya vencido no se toca', async () => {
+    await correr(true);
+    const [uno] = await constancias();
+    expect(uno!.get('saleEn').toMillis()).toBe(siguienteLote(AHORA, LOTE_POR_OMISION));
+    await correr(true, TEL, 'proxima');
+    const [dos] = await constancias();
+    expect([dos!.get('saleEn').toMillis(), dos!.get('eventId')]).toEqual([AHORA, uno!.get('eventId')]);
+    await dos!.ref.update({ saleEn: new Date(AHORA - 5) });
+    await correr(true, TEL, 'proxima');
+    expect((await constancias())[0]!.get('saleEn').toMillis()).toBe(AHORA - 5);
+  });
+  it('dos a la vez: un solo pedido, y los dos responden igual', async () => {
+    expect(await Promise.all([correr(true), correr(true)])).toEqual([0, 0]);
+    expect(await constancias()).toHaveLength(1);
   });
   it('en Argentina anota las dos formas', async () => {
     expect(await correr(true, '541100000001')).toBe(0);

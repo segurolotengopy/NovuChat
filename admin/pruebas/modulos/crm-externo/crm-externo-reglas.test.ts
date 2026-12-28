@@ -1,6 +1,6 @@
 /** CRM externo: las rutas están cerradas a todo cliente (get, list, create, update, delete), contra el emulador. */
 import { assertFails, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -71,6 +71,7 @@ describe('NIEGA: las rutas del CRM externo están cerradas', () => {
     }
     it(`${nombre}: list de las colecciones`, async () => {
       for (const c of COLECCIONES) await assertFails(getDocs(collection(ctx(), c)));
+      await assertFails(getDocs(collectionGroup(ctx(), 'retirosCrm')));
     });
   }
   for (const [nombre, ctx] of quienes) {
@@ -78,6 +79,8 @@ describe('NIEGA: las rutas del CRM externo están cerradas', () => {
       const ref = doc(ctx(), 'plataforma/crmExterno');
       await assertFails(updateDoc(ref, { retiroActivo: true }));
       await assertFails(setDoc(ref, { retiroActivo: true }));
+      await assertFails(updateDoc(ref, { retiroDia: 1, retiroHora: 1 }));
+      await assertFails(updateDoc(ref, { conteosDeRetiro: {} }));
       await assertFails(deleteDoc(ref));
     });
   }

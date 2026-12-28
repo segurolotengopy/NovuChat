@@ -85,7 +85,8 @@ describe('envío', () => {
     const esperada = 'sha256=' + createHmac('sha256', SECRETO).update(`${h['X-NovuChat-Timestamp']}.${init.body as string}`).digest('hex');
     expect(h['X-NovuChat-Signature']).toBe(esperada);
     const c = JSON.parse(init.body as string);
-    expect(c.event_id).toBe(EV);
+    expect(c.event_id).toMatch(/^[0-9a-f]{64}$/);
+    expect(c.event_id).not.toBe(EV); // el id del documento se puede recalcular desde el teléfono: no viaja
     expect(c.contact.phone_e164).toBe(`+${TEL}`);
     expect(c.contact.full_name).toBe('Persona de Prueba');
   });
@@ -351,7 +352,34 @@ describe('permiso de marketing', () => {
   });
 });
 
+describe('el identificador del envío', () => {
+  const idDe = (x: { llamadas: Llamada[] }, i = 0) => JSON.parse(x.llamadas[i]!.init.body as string).event_id as string;
+  it('al azar, guardado al reservar, y el mismo en todo reintento', async () => {
+    await sembrar();
+    const x = falso(503);
+    await procesarEventoCrm(deps(x.f)).catch(() => {});
+    expect((await estado())['idEnvio']).toBe(idDe(x));
+    await procesarEventoCrm(deps(x.f)).catch(() => {});
+    expect(idDe(x, 1)).toBe(idDe(x));
+    await sembrar();
+    await procesarEventoCrm(deps(x.f)).catch(() => {});
+    expect(idDe(x, 2)).not.toBe(idDe(x));
+  });
+  it.each([[{ intentos: 1 }], [{ pudoLlegar: true }], [{ reservadoHasta: Timestamp.fromMillis(AHORA - 1), porReintentar: true }]])(
+    'uno ya intentado con el id del documento lo conserva: %j', async (previo) => {
+      await sembrar(previo);
+      const x = falso(202);
+      await procesarEventoCrm(deps(x.f));
+      expect(idDe(x)).toBe(EV);
+    });
+});
+
 describe('¿pudo llegar?', () => {
+  it('un fallo normal no deja reserva: si faltó el secreto, el reintento no cree que haya llegado', async () => {
+    await sembrar({ tipo: 'consent.updated', noContactar: true });
+    for (let i = 0; i < 2; i++) await procesarEventoCrm(deps(falso(202).f, { secretoDe: () => null })).catch(() => {});
+    expect((await estado())['pudoLlegar']).toBeUndefined();
+  });
   it.each([
     ['un 503', {}, 503, true],
     ['un DNS que no resuelve', { resolverDns: async () => [] }, 202, undefined],

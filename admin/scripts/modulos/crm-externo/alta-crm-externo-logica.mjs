@@ -1,15 +1,17 @@
 /**
  * ALTA DEL CRM EXTERNO: la lógica del script (pura, o con la base inyectada). Seco por omisión.
  *
- * Cinco modos (ver `alta-crm-externo.mjs`):
+ * Seis modos (ver `alta-crm-externo.mjs`):
  *   · `--tenant <id> --key-id <k> [--excluidos <archivo>]`   destino de un comercio + dueño de la clave
  *     (`--excluidos`: teléfonos de prueba, uno por línea, en un archivo FUERA del repositorio; sin él se conservan)
  *   · `--tenant <id> --planilla <datos.json> [--hoja <nombre>]`   mapa de columnas de su miniCRM para la réplica
  *     (nunca guarda `equipo.diagnostico`; sin este documento no hay réplica)
  *   · `--url-base <url>`                           dirección del CRM en `plataforma/crmExterno`
  *   · `--retiro <encender|apagar>`               interruptor del retiro de contactos (`plataforma/crmExterno.retiroActivo`)
+ *   · `--lote <dia>-<HH>`                        cuándo sale el lote semanal, hora de La Paz (p. ej. `martes-04`); vale para los pedidos nuevos
  *   · `--revertir --tenant <id>`                   borra el destino, la clave, la planilla y las marcas de la réplica (conserva `revBase`,
- *     la constancia de contactos copiados y los contactos retirados)
+ *     la constancia de contactos copiados y los contactos retirados). Con retiros pendientes se niega, salvo
+ *     `--confirmo-pendientes <cuántos>`: sin destino no salen, y su teléfono queda guardado
  *
  * El CEAMI no se da de alta. La CLAVE de webhook no pasa por aquí: va al secreto con `scripts/nube-crm-claves.sh`.
  *
@@ -20,7 +22,7 @@
  * 2 (uso o salvaguarda), 3 (error de ejecución).
  */
 import { readFileSync } from 'node:fs';
-import { RE_KEY_ID, urlBaseValida } from '../../../functions/src/modulos/crm-externo/contrato.ts';
+import { RE_KEY_ID, horarioDelLote, urlBaseValida } from '../../../functions/src/modulos/crm-externo/contrato.ts';
 import { COMERCIO_EXCLUIDO, configDePlanilla } from '../../../functions/src/modulos/crm-externo/planilla.ts';
 
 const ID_TENANT = /^[a-z0-9][a-z0-9-]{2,59}$/;
@@ -31,14 +33,16 @@ const VARIABLES_DE_EMULADOR = [
   'FIRESTORE_EMULATOR_HOST', 'FIREBASE_AUTH_EMULATOR_HOST', 'FIREBASE_STORAGE_EMULATOR_HOST',
   'STORAGE_EMULATOR_HOST', 'FIREBASE_EMULATOR_HUB',
 ];
-const CON_VALOR = ['proyecto', 'tenant', 'key-id', 'url-base', 'confirmo-produccion', 'planilla', 'hoja', 'excluidos', 'retiro'];
+const CON_VALOR = ['proyecto', 'tenant', 'key-id', 'url-base', 'confirmo-produccion', 'planilla', 'hoja', 'excluidos', 'retiro', 'lote', 'confirmo-pendientes'];
+const DIAS = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
 const BANDERAS = ['aplicar', 'revertir'];
 
 export const USO = '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --tenant <id> --key-id <k> [--excluidos <archivo>] [--aplicar] [--confirmo-produccion <tenant>]\n'
   + '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --tenant <id> --planilla <datos.json> [--hoja <nombre>] [--aplicar] [--confirmo-produccion <tenant>]\n'
   + '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --url-base <url> [--aplicar] [--confirmo-produccion crm-externo-url]\n'
   + '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --retiro <encender|apagar> [--aplicar] [--confirmo-produccion crm-externo-retiro]\n'
-  + '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --revertir --tenant <id> [--aplicar] [--confirmo-produccion <tenant>]';
+  + '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --lote <dia>-<HH> [--aplicar] [--confirmo-produccion crm-externo-lote]\n'
+  + '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --revertir --tenant <id> [--confirmo-pendientes <n>] [--aplicar] [--confirmo-produccion <tenant>]';
 
 /** Devuelve `{ ok, entorno, motivo }`; `entorno` es `staging`, `produccion` o `emulador`. Nunca imprime el id. */
 export function comprobarProyecto(proyecto, env = process.env) {
@@ -96,13 +100,23 @@ export function analizarArgumentos(argv, env = process.env) {
   const hoja = valores['hoja'];
   const excluidos = valores['excluidos'];
   const retiro = valores['retiro'];
+  const lote = valores['lote'];
+  const pendientes = valores['confirmo-pendientes'];
 
   const proy = proyecto === undefined ? { ok: false } : comprobarProyecto(proyecto, env);
   if (proyecto === undefined) problemas.push('falta --proyecto');
   else if (!proy.ok) problemas.push(proy.motivo);
 
   let modo;
-  if (retiro !== undefined) {
+  let horario;
+  if (pendientes !== undefined && (!revertir || !/^[1-9][0-9]{0,5}$/.test(pendientes))) problemas.push('--confirmo-pendientes va con --revertir y lleva cuántos retiros quedan pendientes');
+  if (lote !== undefined) {
+    modo = 'lote';
+    const m = /^([a-z]+)-([01][0-9]|2[0-3])$/.exec(lote);
+    if (!m || !DIAS.includes(m[1])) problemas.push('--lote inválido: <dia>-<HH>, sin tildes, por ejemplo martes-04');
+    else horario = { retiroDia: DIAS.indexOf(m[1]), retiroHora: Number(m[2]) };
+    if (revertir || [tenant, keyId, urlBase, planilla, hoja, excluidos, retiro].some((v) => v !== undefined)) problemas.push('--lote va solo: es de toda la plataforma');
+  } else if (retiro !== undefined) {
     modo = 'retiro';
     if (retiro !== 'encender' && retiro !== 'apagar') problemas.push('--retiro solo admite encender o apagar');
     if (revertir || [tenant, keyId, urlBase, planilla, hoja, excluidos].some((v) => v !== undefined)) problemas.push('--retiro va solo: es de toda la plataforma');
@@ -125,14 +139,14 @@ export function analizarArgumentos(argv, env = process.env) {
     if (keyId === undefined) problemas.push('falta --key-id');
     else if (!RE_KEY_ID.test(keyId)) problemas.push('--key-id inválido (8 a 64 letras, dígitos, guion o guion bajo)');
   }
-  const global = { url: 'crm-externo-url', retiro: 'crm-externo-retiro' }[modo];
+  const global = { url: 'crm-externo-url', retiro: 'crm-externo-retiro', lote: 'crm-externo-lote' }[modo];
   if (global === undefined) {
     if (tenant === undefined) problemas.push('falta --tenant');
     else if (tenant.includes(',')) problemas.push('--tenant admite UN solo comercio por corrida');
     else if (!ID_TENANT.test(tenant)) problemas.push('--tenant inválido');
     else if (!revertir && COMERCIO_EXCLUIDO.test(tenant)) problemas.push('ese comercio está excluido de la réplica hacia el CRM');
   }
-  // Con `--url-base` y `--retiro` no hay comercio: contra producción se exige un literal, y cualquier otro valor se rechaza.
+  // Con `--url-base`, `--retiro` y `--lote` no hay comercio: contra producción se exige un literal, y cualquier otro valor se rechaza.
   const confirmoEsperado = global ?? tenant;
   if (confirmo !== undefined) {
     if (proy.ok && proy.entorno !== 'produccion') problemas.push('--confirmo-produccion solo se usa contra producción');
@@ -145,7 +159,7 @@ export function analizarArgumentos(argv, env = process.env) {
       : 'contra producción, --aplicar exige --confirmo-produccion <tenant> (igual a --tenant)');
   }
   if (problemas.length) return { ok: false, problemas };
-  return { ok: true, cfg: { proyecto, entorno: proy.entorno, modo, tenant, keyId, urlBase, planilla, hoja, excluidos, retiro, aplicar, revertir } };
+  return { ok: true, cfg: { proyecto, entorno: proy.entorno, modo, tenant, keyId, urlBase, planilla, hoja, excluidos, retiro, horario, pendientes: Number(pendientes) || 0, aplicar, revertir } };
 }
 
 /**
@@ -183,6 +197,18 @@ export async function ejecutar(cfg, deps) {
     return 0;
   }
 
+  if (cfg.modo === 'lote') {
+    const ref = db.doc('plataforma/crmExterno');
+    const { dia, hora } = horarioDelLote((await ref.get()).data());
+    const igual = dia === cfg.horario.retiroDia && hora === cfg.horario.retiroHora;
+    log(igual ? '  El lote semanal ya sale en ese horario: sin cambios.' : '  Se cambiaría el horario del lote semanal; los pedidos ya anotados conservan el suyo.');
+    if (igual) return 0;
+    if (!cfg.aplicar) return 1;
+    await ref.set({ ...cfg.horario, actualizadoEn: FieldValue.serverTimestamp() }, { merge: true });
+    log('  ✓ Horario escrito.');
+    return 0;
+  }
+
   const refDestino = db.doc(`tenants/${cfg.tenant}/crmExterno/destino`);
   const refPlanilla = db.doc(`tenants/${cfg.tenant}/crmExterno/planilla`);
 
@@ -217,8 +243,20 @@ export async function ejecutar(cfg, deps) {
     const hayReplica = replica !== undefined && Object.keys(replica).some((k) => k !== 'revBase');
     if (!destino && !claveEsDelTenant && !hayPlanilla && !hayReplica) { log('  Nada que revertir: sin cambios.'); return 0; }
     log(`  Se borraría el destino${claveEsDelTenant ? ' y la clave de este comercio' : ''}${hayPlanilla ? ', y la planilla' : ''}${hayReplica ? ', y las marcas de la réplica' : ''}.`);
+    // Sin destino los retiros pendientes no salen, y su teléfono queda guardado: hay que completarlos antes, o decir que se sabe.
+    const pendientes = db.collection(`tenants/${cfg.tenant}/retirosCrm`).where('estado', '==', 'pendiente').select();
+    const quedan = (await pendientes.get()).size;
+    const cfgPendientes = cfg.pendientes ?? 0;
+    if (quedan > 0) log(`  Quedan ${quedan} retiros pendientes: sin el destino no salen, y el CRM conserva esos contactos.`);
+    if (quedan !== cfgPendientes) {
+      log(quedan > 0 ? `  ✗ No se revierte. Espere a que terminen, o repita con --confirmo-pendientes ${quedan}.` : '  ✗ --confirmo-pendientes no coincide: no queda ninguno.');
+      return 2;
+    }
     if (!cfg.aplicar) return 1;
+    let cambio = false;
     await db.runTransaction(async (tx) => {
+      cambio = (await tx.get(pendientes)).size !== quedan;
+      if (cambio) return;
       const previa = (await tx.get(refReplica)).data();
       if (claveRef && claveEsDelTenant) {
         const c = await tx.get(claveRef);
@@ -230,6 +268,7 @@ export async function ejecutar(cfg, deps) {
       if (revBase > 0) tx.set(refReplica, { revBase });
       else tx.delete(refReplica);
     });
+    if (cambio) { log('  ✗ cambió la cantidad de retiros pendientes: no se revirtió nada. Vuelva a correrlo.'); return 2; }
     log('  ✓ Revertido.');
     return 0;
   }

@@ -1,26 +1,26 @@
 /**
  * RETIRAR UN CONTACTO DEL CRM EXTERNO, a pedido: la lógica (pura, o con la base y el teléfono inyectados).
  *
- * Simula por omisión. No llama al CRM ni conoce su clave: anota el pedido en `tenants/{t}/retirosCrm`, y la pasada horaria lo
- * envía hasta que el CRM lo confirma. Desde que se anota, ese contacto no vuelve a copiarse. **No tiene vuelta atrás.**
+ * Simula por omisión. No llama al CRM ni conoce su clave: anota el pedido en `tenants/{t}/retirosCrm`, y el servidor lo
+ * envía hasta que el CRM lo confirma: `--cuando proxima` en la próxima pasada horaria, `--cuando lote` con el lote semanal. Desde que se anota, ese contacto no vuelve a copiarse. **No tiene vuelta atrás.**
  *
  * EL TELÉFONO nunca va en los argumentos (quedaría en el historial): se pide dos veces sin eco, o se lee de un archivo propio
  * con permisos 600, fuera del repositorio, con una sola línea. No se imprime, ni tampoco si ya constaba un retiro.
  *
- * Salidas: 0 (hecho o sin cambios), 1 (la simulación encontró qué anotar), 2 (uso o salvaguarda), 3 (error de ejecución).
+ * Salidas: 0 (pedido), 1 (simulación), 2 (uso o salvaguarda), 3 (error de ejecución).
  */
 import { closeSync, constants, fstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { formasDelTelefono, huellaDeTelefono, nuevoRetiro } from '../../../functions/src/modulos/crm-externo/contrato.ts';
+import { formasDelTelefono, horarioDelLote, huellaDeTelefono, nuevoRetiro, siguienteLote } from '../../../functions/src/modulos/crm-externo/contrato.ts';
 import { COMERCIO_EXCLUIDO } from '../../../functions/src/modulos/crm-externo/planilla.ts';
 import { comprobarProyecto } from './alta-crm-externo-logica.mjs';
 
 const ID_TENANT = /^[a-z0-9][a-z0-9-]{2,59}$/;
 const RAIZ = realpathSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..'));
-const CON_VALOR = ['proyecto', 'tenant', 'archivo-telefono', 'confirmo-comercio'];
+const CON_VALOR = ['proyecto', 'tenant', 'cuando', 'archivo-telefono', 'confirmo-comercio'];
 
-export const USO = '  node scripts/modulos/crm-externo/retirar-contacto.mjs --proyecto <id> --tenant <id> [--archivo-telefono <ruta 600>] [--aplicar --confirmo-comercio <tenant>]';
+export const USO = '  node scripts/modulos/crm-externo/retirar-contacto.mjs --proyecto <id> --tenant <id> --cuando <proxima|lote> [--archivo-telefono <ruta 600>] [--aplicar --confirmo-comercio <tenant>]';
 
 /** Los problemas nunca repiten un valor recibido: podría ser un teléfono puesto por error. */
 export function analizarArgumentos(argv, env = process.env) {
@@ -44,10 +44,11 @@ export function analizarArgumentos(argv, env = process.env) {
   if (tenant === undefined) problemas.push('falta --tenant');
   else if (!ID_TENANT.test(tenant)) problemas.push('--tenant inválido');
   else if (COMERCIO_EXCLUIDO.test(tenant)) problemas.push('ese comercio está excluido de la réplica hacia el CRM');
+  if (!['proxima', 'lote'].includes(v.cuando)) problemas.push('--cuando tiene que ser proxima (la próxima pasada horaria) o lote (el lote semanal)');
   if (aplicar && v['confirmo-comercio'] === undefined) problemas.push('--aplicar exige --confirmo-comercio <tenant> (igual a --tenant)');
   if (v['confirmo-comercio'] !== undefined && v['confirmo-comercio'] !== tenant) problemas.push('--confirmo-comercio no coincide con --tenant');
   if (problemas.length) return { ok: false, problemas };
-  return { ok: true, cfg: { proyecto, entorno: proy.entorno, tenant, archivo: v['archivo-telefono'], aplicar } };
+  return { ok: true, cfg: { proyecto, entorno: proy.entorno, tenant, cuando: v.cuando, archivo: v['archivo-telefono'], aplicar } };
 }
 
 /** Solo dígitos con código de país, o `null`. Estricto a propósito: un número mal copiado retiraría a otra persona. */
@@ -126,20 +127,20 @@ export async function ejecutar(cfg, telefono, deps) {
   // En un móvil de Argentina, con y sin el 9: el CRM pudo guardar cualquiera de las dos formas.
   const formas = formasDelTelefono(telefono).map((t) => ({ t, ref: db.doc(`tenants/${cfg.tenant}/retirosCrm/${huellaDeTelefono(cfg.tenant, t)}`) }));
   if (!(await Promise.all(formas.map(({ t }) => de(`/conversaciones/wa_${t}`)))).some((x) => x.exists)) log('  Aviso: no hay una conversación con ese teléfono. Revise que sea el correcto.');
-  const previos = await db.getAll(...formas.map((f) => f.ref));
-  const faltan = formas.filter((_, i) => !previos[i].exists);
-  if (faltan.length === 0) { log('  Nada que hacer: sin cambios.'); return 0; }
-  log('  Se anotaría el retiro de UN contacto. No tiene vuelta atrás.');
-  if (!cfg.aplicar) return 1;
-  try {
-    const lote = db.batch();
-    for (const { t, ref } of faltan) lote.create(ref, nuevoRetiro(cfg.tenant, t, deps.ahora()));
-    await lote.commit();
-  } catch (e) {
-    if (e?.code !== 6) throw e;
-    log('  ✗ algo cambió mientras se anotaba: no se escribió nada. Vuelva a correrlo.');
-    return 3;
-  }
-  log('  ✓ Retiro anotado. Lo envía la próxima pasada horaria; todavía NO está confirmado por el CRM.');
+  const cuando = cfg.cuando === 'proxima' ? 'en la próxima pasada horaria' : 'en el próximo lote semanal';
+  // Se responde lo mismo conste o no un retiro anterior: el script no sirve para averiguarlo.
+  if (!cfg.aplicar) { log(`  Quedaría pedido el retiro de UN contacto, ${cuando}. No tiene vuelta atrás.`); return 1; }
+  const ahora = deps.ahora();
+  const saleEnMs = cfg.cuando === 'proxima' ? ahora : siguienteLote(ahora, horarioDelLote(plataforma.data()));
+  await db.runTransaction(async (tx) => {
+    const previos = await tx.getAll(...formas.map((f) => f.ref));
+    formas.forEach(({ t, ref }, i) => {
+      if (!previos[i].exists) { tx.create(ref, nuevoRetiro(cfg.tenant, t, ahora, saleEnMs)); return; }
+      // Uno que espera su lote, y por eso nunca se intentó, se puede adelantar; uno ya intentado o hecho no se toca.
+      const espera = previos[i].get('estado') === 'pendiente' ? previos[i].get('saleEn')?.toMillis?.() : undefined;
+      if (cfg.cuando === 'proxima' && espera > ahora) tx.update(ref, { saleEn: new Date(ahora) });
+    });
+  });
+  log(`  ✓ Retiro pedido: sale ${cuando}, si todavía no salió. Esto NO confirma que el CRM lo haya hecho.`);
   return 0;
 }

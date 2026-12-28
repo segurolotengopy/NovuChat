@@ -16,14 +16,14 @@ for (const nivel of ['debug', 'info', 'log', 'warn', 'error'] as const) {
 const { replicarTodos } = await import('../../../functions/src/modulos/crm-externo/replicar.ts');
 const { procesarEventoCrm } = await import('../../../functions/src/modulos/crm-externo/emisor.ts');
 const { configDePlanilla } = await import('../../../functions/src/modulos/crm-externo/planilla.ts');
-const { cuerpoDeRetiro, formasDelTelefono, huellaDeTelefono, leerRetiro, nuevoRetiro } = await import('../../../functions/src/modulos/crm-externo/contrato.ts');
+const { cuerpoDeRetiro, formasDelTelefono, horarioDelLote, huellaDeTelefono, LOTE_POR_OMISION, leerRetiro, nuevoRetiro, siguienteLote } = await import('../../../functions/src/modulos/crm-externo/contrato.ts');
 const { HojaDeMentira } = await import('./hoja-de-mentira.ts');
 const { erroresDelReceptor } = await import('./esquema-receptor.ts');
 const db = getFirestore();
 
 const A = 'retiros-a';
 const B = 'retiros-b';
-const AHORA = Date.UTC(2026, 11, 28, 15);
+const AHORA = Date.UTC(2026, 11, 28, 15); // lunes, 11:00 en La Paz
 const HORA = 3_600_000;
 const tel = (n: number) => `591000${String(n).padStart(5, '0')}`;
 const AR_CON_9 = '5491100000001';
@@ -62,6 +62,11 @@ const deps = () => ({
   lectorDe: (t: string) => hojas.get(t)!.leer,
   archivoDeEnlace: () => 'archivo-inventado',
 });
+/** Pasa al minuto 17 de la hora del próximo lote. */
+const alLote = () => { reloj = siguienteLote(reloj, LOTE_POR_OMISION) + 17 * 60_000; };
+/** Una pasada que anota y, llegado el lote, la que envía. */
+const anotarYEnviar = async () => { await pasada(); alLote(); return pasada(); };
+const conteos = async () => (await db.doc('plataforma/crmExterno').get()).get('conteosDeRetiro') as Record<string, any> | undefined;
 const pasada = async () => { const r = await replicarTodos(deps(), reloj); reloj += HORA; return r; };
 const interruptor = (retiroActivo: boolean) => db.doc('plataforma/crmExterno').set({ urlBase: 'https://crm.ejemplo.test', retiroActivo });
 const proteger = (t: string, tenant = A) => db.doc(`tenants/${tenant}/conversaciones/wa_${t}`).set({ riesgoEn: Timestamp.now() }, { merge: true });
@@ -105,7 +110,7 @@ describe('contrato (puro)', () => {
     expect(erroresDelReceptor(raw)).toEqual([]);
   });
   it('dos pedidos del mismo teléfono llevan ids distintos: no se deduce del teléfono', () => {
-    const [x, y] = [nuevoRetiro(A, tel(1), 0), nuevoRetiro(A, tel(1), 0)];
+    const [x, y] = [nuevoRetiro(A, tel(1), 0, 1), nuevoRetiro(A, tel(1), 0, 1)];
     expect(x.eventId).toMatch(/^[0-9a-f]{64}$/);
     expect(x.eventId).not.toBe(y.eventId);
   });
@@ -115,6 +120,16 @@ describe('contrato (puro)', () => {
     for (const [s, t] of [[202, '{"status":"withdrawn"}'], [200, '{}'], [200, 'null'], [200, '<html>'], [200, '{"status":"suppressed_ignored"}'], [400, '{}']] as const) expect(si(s, t), `${s} ${t}`).toBe(false);
     expect(leerRetiro(200, '{"status":"withdrawn"}').sinBorrar).toBe(false);
     expect(leerRetiro(200, '{"status":"withdrawn","deleted":false}').sinBorrar).toBe(true);
+  });
+  it('el lote: día y hora de La Paz, siempre después de ahora; un horario inválido vuelve al de omisión', () => {
+    const martes4 = Date.UTC(2026, 11, 29, 8);
+    expect(siguienteLote(AHORA, LOTE_POR_OMISION)).toBe(martes4);
+    expect(siguienteLote(martes4 - 1, LOTE_POR_OMISION)).toBe(martes4);
+    expect(siguienteLote(martes4, LOTE_POR_OMISION)).toBe(martes4 + 7 * 24 * HORA);
+    // 23:30 del sábado en La Paz ya es domingo en UTC.
+    expect(siguienteLote(Date.UTC(2027, 0, 3, 3, 30), { dia: 6, hora: 23 })).toBe(Date.UTC(2027, 0, 10, 3));
+    expect(horarioDelLote({ retiroDia: 0, retiroHora: 0 })).toEqual({ dia: 0, hora: 0 });
+    for (const x of [undefined, {}, { retiroDia: 7, retiroHora: 1 }, { retiroDia: 1, retiroHora: 24 }, { retiroDia: '1', retiroHora: 1 }, { retiroDia: 1.5, retiroHora: 1 }]) expect(horarioDelLote(x)).toEqual(LOTE_POR_OMISION);
   });
   it('Argentina con y sin 9; los demás países, una sola forma', () => {
     expect(formasDelTelefono(AR_CON_9)).toEqual([AR_CON_9, AR_SIN_9]);
@@ -130,10 +145,10 @@ describe('interruptor apagado', () => {
     await pasada();
     await proteger(tel(1));
     await db.doc(`tenants/${A}/bajas/wa_${tel(1)}`).set({ canal: 'whatsapp' });
-    const [r] = await pasada();
+    await pasada();
     for (let i = 0; i < 4; i++) await pasada(); // la baja ya entregada tampoco se junta como copiada
     expect(recibidos.map((x) => x.c.event_type)).toEqual(['lead.synced', 'lead.synced', 'consent.updated']);
-    expect(Object.keys(r!).filter((k) => /retir|suprim/.test(k))).toEqual([]);
+    expect(await conteos()).toBeUndefined();
     expect((await db.collection(`tenants/${A}/retirosCrm`).get()).size).toBe(0);
     expect((await db.collection(`tenants/${A}/crmExterno`).get()).docs.map((x) => x.id).sort()).toEqual(['destino', 'planilla', 'replica']);
     expect(Object.keys((await replica())!).filter((k) => /retir/i.test(k))).toEqual([]);
@@ -142,26 +157,33 @@ describe('interruptor apagado', () => {
     await sembrar(A, [tel(1)]);
     await pasada();
     await proteger(tel(1));
-    await pasada();
+    await anotarYEnviar();
     await interruptor(false);
     await db.doc(`tenants/${A}/conversaciones/wa_${tel(1)}`).delete();
     hojas.get(A)!.poner(4, 'nombre', 'Otro Nombre');
     const n = recibidos.length;
-    expect((await pasada())[0]).toMatchObject({ retiradas: 1, enviadas: 0 });
+    expect((await pasada())[0]).toMatchObject({ enviadas: 0, sinCambios: 0 });
     expect(recibidos).toHaveLength(n);
   });
 });
 
-describe('protección de la conversación', () => {
-  it('copiada por una fila: UN retiro en la pasada siguiente, y no vuelve a copiarse', async () => {
+describe('reglas de protección de datos', () => {
+  it('copiada por una fila: UN retiro en el lote siguiente, y no vuelve a copiarse', async () => {
     await sembrar(A, [tel(1), tel(2)]);
     await pasada();
     await proteger(tel(1));
-    expect((await pasada())[0]).toMatchObject({ retirosEnviados: 1, atascadas: 0 });
+    hojas.get(A)!.poner(4, 'nombre', 'Mientras Espera');
+    await pasada();
+    await pasada();
+    expect(recibidos).toHaveLength(2); // deja de copiarse de inmediato; su retiro espera
+    expect(await retiro(tel(1))).toMatchObject({ estado: 'pendiente', telefono: tel(1) });
+    alLote();
+    expect((await pasada())[0]).toMatchObject({ atascadas: 0 });
+    expect(await conteos()).toMatchObject({ enviados: 1, fallasSeguidas: 0 });
     expect(retiros()).toHaveLength(1);
     expect(retiros()[0].contact).toEqual({ phone_e164: `+${tel(1)}` });
     const d = (await retiro(tel(1)))!;
-    expect(Object.keys(d).sort()).toEqual(['estado', 'eventId', 'pedidoEn']); // sin teléfono
+    expect(Object.keys(d).sort()).toEqual(['estado', 'eventId', 'pedidoEn', 'saleEn']); // sin teléfono
     // Ni con la marca quitada, ni con la fila cambiada, ni con una fila nueva del mismo teléfono.
     await db.doc(`tenants/${A}/conversaciones/wa_${tel(1)}`).delete();
     hojas.get(A)!.poner(4, 'nombre', 'Otro Nombre');
@@ -177,7 +199,7 @@ describe('protección de la conversación', () => {
     await pasada();
     await db.doc(`tenants/${A}/salidaCrm/visto`).delete();
     await proteger(tel(1));
-    await pasada();
+    await anotarYEnviar();
     await pasada();
     expect(retiros().map((c) => c.contact.phone_e164)).toEqual([`+${tel(1)}`]);
   });
@@ -188,7 +210,7 @@ describe('protección de la conversación', () => {
     await emitir('visto').catch(() => {});
     responder = normal;
     await proteger(tel(1));
-    await pasada();
+    await anotarYEnviar();
     expect(retiros()).toHaveLength(1);
   });
   it('nunca copiada: no sale NADA, tampoco su baja, y no queda ningún pedido', async () => {
@@ -201,7 +223,7 @@ describe('protección de la conversación', () => {
     await emitir('visto');
     await emitir('baja');
     await pasada();
-    await pasada();
+    await anotarYEnviar();
     expect(intentos).toHaveLength(0);
     expect((await db.collection(`tenants/${A}/retirosCrm`).get()).size).toBe(0);
     expect((await replica())?.['consentimientosSinEntregar']).toBeUndefined();
@@ -211,14 +233,14 @@ describe('protección de la conversación', () => {
     await evento('x', tel(1), { estado: 'excluido', actualizadoEn: FieldValue.serverTimestamp() });
     await evento('y', tel(1), { estado: 'caducado', actualizadoEn: FieldValue.serverTimestamp() });
     await proteger(tel(1));
-    await pasada();
+    await anotarYEnviar();
     expect(intentos).toHaveLength(0);
   });
   it('una fila marcada solo en la hoja no se retira', async () => {
     await sembrar(A, [tel(1)]);
     await pasada();
     hojas.get(A)!.poner(4, 'estado', 'Riesgo');
-    await pasada();
+    await anotarYEnviar();
     expect(retiros()).toHaveLength(0);
   });
   it('un evento posterior de un contacto retirado no sale', async () => {
@@ -240,7 +262,7 @@ describe('protección de la conversación', () => {
     await sembrar(B, [tel(1)]);
     await pasada();
     await proteger(tel(1));
-    await pasada();
+    await anotarYEnviar();
     expect(recibidos.filter((x) => x.c.event_type === 'contact.withdrawn').map((x) => x.tenant)).toEqual([A]);
     expect(await retiro(tel(1), B)).toBeUndefined();
   });
@@ -252,7 +274,7 @@ describe('Argentina, con y sin el 9', () => {
     await pasada();
     const copiado = recibidos[0]!.c.contact.phone_e164;
     await proteger(conversacion);
-    await pasada();
+    await anotarYEnviar();
     expect(retiros().map((c) => c.contact.phone_e164)).toEqual([copiado]);
     // La otra forma tampoco vuelve a salir.
     hojas.get(A)!.agregar({ id: 'LEAD-9', telefono: conversacion, nombre: 'Persona' });
@@ -266,7 +288,7 @@ describe('Argentina, con y sin el 9', () => {
     await sembrar(A, [AR_CON_9, AR_SIN_9]);
     await pasada();
     await proteger(AR_CON_9);
-    await pasada();
+    await anotarYEnviar();
     expect(retiros().map((c) => c.contact.phone_e164).sort()).toEqual([`+${AR_SIN_9}`, `+${AR_CON_9}`].sort());
   });
 });
@@ -276,15 +298,17 @@ describe('fallos', () => {
     await sembrar(A, Array.from({ length: n }, (_, i) => tel(i + 1)));
     await pasada();
     for (let i = 1; i <= n; i++) await proteger(tel(i));
+    await pasada();
+    alLote();
     intentos = [];
   };
   it.each([['corte' as Respuesta, 'TimeoutError'], ['sin_respuesta' as Respuesta, 'TimeoutError'], [{ status: 400 }, 'http_400'], [{ status: 503 }, 'http_503'], [{ status: 401 }, 'http_401'], [{ status: 200, cuerpo: '<html>' }, 'http_200']])(
-    'tras %j sigue pendiente, contado, y se repite con el mismo event_id', async (r, codigo) => {
+    'tras %j sigue pendiente, contado, y se repite a la hora siguiente con el mismo event_id', async (r, codigo) => {
       await copiarYProteger(1);
       responder = () => r;
-      expect((await pasada())[0]).toMatchObject({ retirosPendientes: 1, retirosPorCodigo: { [codigo]: 1 } });
       await pasada();
-      expect((await replica())!['retirosPorCodigo']).toEqual({ [codigo]: 2 });
+      await pasada();
+      expect(await conteos()).toMatchObject({ porCodigo: { [codigo]: 2 }, fallasSeguidas: 2 });
       expect(await retiro(tel(1))).toMatchObject({ estado: 'pendiente', intentos: 2, ultimoCodigo: codigo });
       responder = () => ({ status: 200, cuerpo: { status: 'duplicate_ignored' } });
       await pasada();
@@ -298,33 +322,41 @@ describe('fallos', () => {
     await copiarYProteger(3);
     hojas.get(A)!.agregar({ id: 'LEAD-9', telefono: tel(9), nombre: 'Persona' });
     responder = (c) => (c.contact.phone_e164 === `+${tel(1)}` ? { status: 400 } : normal(c));
-    expect((await pasada())[0]).toMatchObject({ retirosEnviados: 2, retirosPendientes: 1, enviadas: 1, atascadas: 1 });
+    expect((await pasada())[0]).toMatchObject({ enviadas: 1, atascadas: 0 });
+    expect(await conteos()).toMatchObject({ enviados: 2, porCodigo: { http_400: 1 } });
   });
   it('con el CRM caído se detiene a los cinco, no frena las filas, y a la tercera pasada queda como falla', async () => {
     await copiarYProteger(7);
     hojas.get(A)!.agregar({ id: 'LEAD-9', telefono: tel(9), nombre: 'Persona' });
     responder = (c) => (c.event_type === 'contact.withdrawn' ? { status: 400 } : normal(c));
-    expect((await pasada())[0]).toMatchObject({ retirosPendientes: 7, retirosPorCodigo: { http_400: 5 }, enviadas: 1 });
+    expect((await pasada())[0]).toMatchObject({ enviadas: 1 });
+    expect(await conteos()).toMatchObject({ porCodigo: { http_400: 5 } });
     await pasada();
+    capturando = true;
     await pasada();
-    expect((await replica())!['fallasSeguidas']).toBe(3);
+    capturando = false;
+    expect((await conteos())!['fallasSeguidas']).toBe(3);
+    expect(registro.join('\n')).toContain('retiros_fallando');
   });
   it('confirmado sin nada que borrar: se cuenta aparte y no se repite', async () => {
     await copiarYProteger(1);
     responder = () => ({ status: 200, cuerpo: { status: 'withdrawn', deleted: false } });
-    expect((await pasada())[0]).toMatchObject({ retirosEnviados: 1, retirosSinBorrar: 1, atascadas: 0 });
+    await pasada();
     await pasada();
     expect(intentos).toHaveLength(1);
-    expect((await replica())!['retirosSinBorrar']).toBe(1);
+    expect(await conteos()).toMatchObject({ enviados: 1, sinBorrar: 1 });
   });
-  it('el registro no lleva teléfonos, nombres ni ids', async () => {
+  it('el registro no lleva teléfonos, nombres ni ids, y cuenta los retiros sin decir el comercio', async () => {
     await copiarYProteger(2);
     responder = (c) => (c.contact.phone_e164 === `+${tel(1)}` ? 'corte' : normal(c));
     capturando = true;
     await pasada();
     capturando = false;
     const todo = registro.join('\n');
-    expect(todo).toContain('retirosPorCodigo');
+    const total = registro.filter((x) => x.includes('retiros de la pasada'));
+    expect(total).toHaveLength(1);
+    expect(total[0]).not.toContain(A);
+    for (const x of registro.filter((l) => l.includes(A))) expect(x.replaceAll(A, '')).not.toMatch(/retir|suprim/i);
     for (const x of [tel(1), tel(2), 'Persona Inventada', ...intentos.map((c) => c.event_id), huellaDeTelefono(A, tel(1))]) expect(todo).not.toContain(x);
   });
 });
@@ -333,10 +365,10 @@ describe('`suppressed_ignored`', () => {
   it('una fila: atendida, contada, sin reintento cada hora, y no prueba que el CRM la tenga', async () => {
     await sembrar(A, [tel(1)]);
     responder = () => ({ status: 200, cuerpo: { status: 'suppressed_ignored' } });
-    expect((await pasada())[0]).toMatchObject({ enviadas: 1, suprimidas: 1, atascadas: 0 });
+    expect((await pasada())[0]).toMatchObject({ enviadas: 1, atascadas: 0 });
     await pasada();
     await proteger(tel(1));
-    await pasada();
+    await anotarYEnviar();
     expect(intentos).toHaveLength(1);
   });
   it('un evento: queda enviado con su motivo y no se reintenta', async () => {
@@ -346,7 +378,205 @@ describe('`suppressed_ignored`', () => {
     await emitir('visto');
     expect((await db.doc(`tenants/${A}/salidaCrm/visto`).get()).data()).toMatchObject({ estado: 'enviado', motivo: 'suppressed_ignored' });
     await proteger(tel(1));
-    await pasada();
+    await anotarYEnviar();
     expect(intentos).toHaveLength(1);
+  });
+});
+
+describe('el lote semanal', () => {
+  it('todos juntos: el mismo occurred_at (el del lote), en otro orden que el anotado, y solo desde su hora', async () => {
+    const N = 20;
+    await sembrar(A, Array.from({ length: N }, (_, i) => tel(i + 1)));
+    await pasada();
+    for (let i = 1; i <= N; i++) { await proteger(tel(i)); if (i === N / 2) await pasada(); }
+    await pasada();
+    const lote = siguienteLote(reloj, LOTE_POR_OMISION);
+    reloj = lote - 1;
+    await pasada();
+    expect(retiros()).toHaveLength(0);
+    const guardados = (await db.collection(`tenants/${A}/retirosCrm`).get()).docs.map((x) => `+${x.get('telefono')}`);
+    reloj = lote;
+    await pasada();
+    expect(retiros()).toHaveLength(N);
+    expect(new Set(retiros().map((c) => c.occurred_at))).toEqual(new Set([new Date(lote).toISOString()]));
+    const salida = retiros().map((c) => c.contact.phone_e164);
+    expect([...salida].sort()).toEqual([...guardados].sort());
+    expect(salida).not.toEqual(guardados);
+  });
+  it('el horario sale de la configuración del servidor', async () => {
+    await db.doc('plataforma/crmExterno').update({ retiroDia: 5, retiroHora: 22 });
+    await sembrar(A, [tel(1)]);
+    await pasada();
+    await proteger(tel(1));
+    await pasada();
+    expect((await retiro(tel(1)))!['saleEn'].toMillis()).toBe(Date.UTC(2027, 0, 2, 2)); // viernes 22:00
+  });
+  it('si el CRM no responde en el lote, sale a la hora siguiente, no a la otra semana', async () => {
+    await sembrar(A, [tel(1)]);
+    await pasada();
+    await proteger(tel(1));
+    await pasada();
+    alLote();
+    responder = () => 'corte';
+    await pasada();
+    responder = normal;
+    await pasada();
+    expect(retiros()).toHaveLength(1);
+    expect(retiros()[0].occurred_at).toBe('2026-12-29T08:00:00.000Z');
+  });
+});
+
+describe('pendientes', () => {
+  const pendiente = (t: string, extra: Record<string, unknown> = {}, tenant = A) => db.doc(`tenants/${tenant}/retirosCrm/${huellaDeTelefono(tenant, t)}`)
+    .set({ ...nuevoRetiro(tenant, t, reloj, reloj), ...extra });
+  it('uno malformado se salta y se cuenta; los demás salen', async () => {
+    await sembrar(A, [], false);
+    await pendiente(tel(1), { saleEn: 'ayer' });
+    await pendiente(tel(2), { telefono: tel(9) }); // no es el de su huella
+    await pendiente(tel(3), { eventId: '' });
+    await pendiente(tel(4));
+    await pasada();
+    expect(retiros().map((c) => c.contact.phone_e164)).toEqual([`+${tel(4)}`]);
+    expect(await conteos()).toMatchObject({ enviados: 1, porCodigo: { pendiente_malformado: 3 } });
+  });
+  it.each([['interruptor apagado', () => interruptor(false)], ['comercio desconectado', () => db.doc(`tenants/${A}/crmExterno/destino`).delete()], ['sin el módulo', () => db.doc(`tenants/${A}`).update({ modulos: [] })]])(
+    'con más de 10 días avisa, sin decir de quién ni borrar nada: %s', async (_n, cambiar) => {
+      await sembrar(A, [], false);
+      await pendiente(tel(1));
+      await cambiar();
+      const avisos: number[] = [];
+      const correr = () => replicarTodos({ ...deps(), avisarViejos: async (n: number) => { avisos.push(n); } }, reloj);
+      reloj += 10 * 24 * HORA;
+      await correr();
+      expect(avisos).toEqual([]);
+      reloj += 1;
+      capturando = true;
+      await correr();
+      capturando = false;
+      expect(avisos).toEqual([1]);
+      const linea = registro.find((x) => x.includes('retiros_viejos'))!;
+      expect(linea).not.toContain(A);
+      expect(await retiro(tel(1))).toMatchObject({ telefono: tel(1), estado: 'pendiente' });
+    });
+  it('el aviso entra al resumen diario una vez por día, solo con el número', async () => {
+    const { avisarRetirosViejos } = await import('../../../functions/src/modulos/crm-externo/pasada.ts');
+    const { validarEntrada } = await import('../../../functions/src/plataforma/alertaContenido.ts');
+    const ref = db.doc('plataforma/alertas/eventos/crm-retiros-viejos-2026-12-28');
+    await ref.delete();
+    await avisarRetirosViejos(2, AHORA);
+    await avisarRetirosViejos(3, AHORA + HORA);
+    const d = (await ref.get()).data()!;
+    expect(d).toMatchObject({ estado: 'en_resumen', resumido_en: null, nivel: 'aviso' });
+    expect(d['que_paso']).toContain('Hay 2 retiros');
+    // Cumple el mismo contrato que se le exige a todo aviso.
+    const { nivel, proyecto, asunto, que_paso, que_se_espera_de_andres, ocurrido_en, id_unico, tipo_error } = d;
+    expect(() => validarEntrada({ nivel, proyecto, asunto, que_paso, que_se_espera_de_andres, ocurrido_en, id_unico, tipo_error }, { hosts: [], denegar: [], ahoraMs: AHORA })).not.toThrow();
+    await ref.delete();
+  });
+  it('la lectura de la bandeja avisa al llegar al tope', async () => {
+    await sembrar(A, [], false);
+    for (let i = 0; i < 1000; i += 500) {
+      const lote = db.batch();
+      for (let j = i; j < i + 500; j++) lote.set(db.doc(`tenants/${A}/salidaCrm/e${j}`), { telefono: tel(j), estado: 'enviado', actualizadoEn: Timestamp.fromMillis(j) });
+      await lote.commit();
+    }
+    capturando = true;
+    await pasada();
+    capturando = false;
+    expect(registro.join('\n')).toContain('cosecha_al_tope');
+  });
+});
+
+describe('una caída entre enviar y guardar', () => {
+  it('evento: la reserva vencida dice que pudo llegar, aunque ya no se pueda reenviar', async () => {
+    await sembrar(A, [], false);
+    // Como lo deja un proceso que murió: reservado, sin resultado.
+    await evento('visto', tel(1), { reservadoHasta: Timestamp.fromMillis(reloj - 1), porReintentar: true, idEnvio: 'a'.repeat(64) });
+    await proteger(tel(1));
+    await pasada();
+    expect((await db.doc(`tenants/${A}/salidaCrm/visto`).get()).data()).toMatchObject({ estado: 'excluido', pudoLlegar: true });
+    await anotarYEnviar();
+    expect(intentos.map((c) => c.event_type)).toEqual(['contact.withdrawn']);
+  });
+  it('fila: la constancia queda ANTES de enviar, y la pasada siguiente la respeta', async () => {
+    await sembrar(A, [tel(1), tel(2)]);
+    const h = huellaDeTelefono(A, tel(1)).slice(0, 16);
+    let durante: unknown;
+    const d = deps();
+    const muere = { ...d, fetch: (async () => {
+      durante = (await db.doc(`tenants/${A}/crmExterno/copiados`).get()).get('enVuelo');
+      return new Promise(() => {}); // el proceso muere aquí: nunca vuelve
+    }) as unknown as typeof fetch };
+    void replicarTodos(muere, reloj);
+    await expect.poll(() => durante, { timeout: 10_000 }).toEqual([h]);
+    reloj += HORA;
+    // La fila ya no está en la hoja: solo queda la constancia.
+    hojas.set(A, new HojaDeMentira(config));
+    await proteger(tel(1));
+    await proteger(tel(2));
+    await anotarYEnviar();
+    expect(retiros().map((c) => c.contact.phone_e164)).toEqual([`+${tel(1)}`]);
+    expect((await db.doc(`tenants/${A}/crmExterno/copiados`).get()).get('enVuelo')).toBeUndefined();
+  });
+  it('una fila que consta que NO llegó no queda como copiada', async () => {
+    await sembrar(A, [tel(1)]);
+    responder = () => ({ status: 400 });
+    await pasada();
+    await proteger(tel(1));
+    responder = normal;
+    await anotarYEnviar();
+    expect(retiros()).toHaveLength(0);
+  });
+});
+
+describe('bajas, con el interruptor encendido', () => {
+  const baja = async (n: number) => {
+    await evento('baja', tel(n), { tipo: 'consent.updated', noContactar: true });
+    await emitir('baja');
+  };
+  it('sin protección, sale como siempre', async () => {
+    await sembrar(A, [], false);
+    await baja(1);
+    expect(recibidos.map((x) => [x.c.event_type, x.c.contact.no_contactar])).toEqual([['consent.updated', true]]);
+    expect((await conteos())?.['bajasSinConstancia']).toBeUndefined();
+  });
+  it('una fila marcada solo en la hoja, con baja: la baja sale, y no hay retiro', async () => {
+    await sembrar(A, [tel(1)]);
+    await pasada();
+    hojas.get(A)!.poner(4, 'estado', 'Riesgo');
+    await db.doc(`tenants/${A}/bajas/wa_${tel(1)}`).set({ canal: 'whatsapp' });
+    await pasada(); // la anota en la bandeja
+    const id = (await db.collection(`tenants/${A}/salidaCrm`).get()).docs[0]!.id;
+    await emitir(id);
+    await anotarYEnviar();
+    expect(recibidos.map((x) => x.c.event_type)).toEqual(['lead.synced', 'consent.updated']);
+    expect(recibidos[1]!.c.contact.no_contactar).toBe(true);
+    expect((await db.collection(`tenants/${A}/retirosCrm`).get()).size).toBe(0);
+  });
+  it('protegida y sin constancia de copia: no sale, pero se cuenta sin decir de quién', async () => {
+    await sembrar(A, [], false);
+    await proteger(tel(1));
+    capturando = true;
+    await baja(1);
+    await pasada();
+    capturando = false;
+    expect(intentos).toHaveLength(0);
+    expect(await conteos()).toEqual({ bajasSinConstancia: 1 });
+    expect(registro.find((x) => x.includes('retiros de la pasada'))).toMatch(/"bajasSinConstancia":1/);
+    expect(registro.join('\n')).not.toContain(tel(1));
+  });
+  it('protegida y copiada (por la bandeja, aún sin juntar, o por una fila): no se cuenta, la cubre el retiro', async () => {
+    await sembrar(A, [tel(2)]);
+    await evento('visto', tel(1));
+    await emitir('visto');
+    await proteger(tel(1));
+    await baja(1);
+    await pasada();
+    await proteger(tel(2));
+    await db.doc(`tenants/${A}/salidaCrm/baja`).delete();
+    await baja(2);
+    expect((await conteos())?.['bajasSinConstancia']).toBeUndefined();
+    await anotarYEnviar();
+    expect(retiros()).toHaveLength(2);
   });
 });

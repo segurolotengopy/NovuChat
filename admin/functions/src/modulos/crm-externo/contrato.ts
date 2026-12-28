@@ -20,10 +20,16 @@ export const RUTA_WEBHOOK = '/v1/webhooks/novuchat';
 
 export type TipoCrm = 'contact.seen' | 'consent.updated' | 'handoff.requested';
 
-/** Identificador determinista del evento. Es un seudónimo del teléfono, no una protección: quien conozca el teléfono puede recalcularlo. */
+/**
+ * Identificador determinista del DOCUMENTO en la bandeja (un reintento de Meta no duplica). Es un seudónimo del teléfono, no una
+ * protección: quien conozca el teléfono puede recalcularlo. Por eso no viaja: el evento sale con un `idDeEnvio` al azar.
+ */
 export function idDeEvento(tenantId: string, tipo: TipoCrm, telefono: string, ancla: string): string {
   return createHash('sha256').update(`${tenantId}|${tipo}|${telefono}|${ancla}`).digest('hex');
 }
+
+/** El `event_id` de un evento de la bandeja: al azar. Se guarda al reservarlo, y todo reintento lleva el mismo. */
+export const idDeEnvio = (): string => randomBytes(32).toString('hex');
 
 /** El mismo teléfono en el estado del módulo, sin escribirlo. Es un seudónimo, no una protección (como `idDeEvento`). */
 export function huellaDeTelefono(tenantId: string, telefono: string): string {
@@ -42,20 +48,41 @@ export function formasDelTelefono(telefono: string): string[] {
 export const TIPO_RETIRO = 'contact.withdrawn';
 export const RE_TELEFONO_RETIRO = /^[1-9][0-9]{6,14}$/;
 
+/** Los retiros se agrupan en un envío semanal: día (0 es domingo) y hora de La Paz, en `plataforma/crmExterno`. */
+export interface HorarioDelLote { dia: number; hora: number }
+export const LOTE_POR_OMISION: HorarioDelLote = { dia: 2, hora: 4 };
+const LA_PAZ_MS = 4 * 3_600_000; // UTC-4 fijo
+
+export function horarioDelLote(plataforma: Record<string, unknown> | undefined): HorarioDelLote {
+  const [dia, hora] = [plataforma?.['retiroDia'], plataforma?.['retiroHora']];
+  const entero = (v: unknown, max: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max;
+  return entero(dia, 6) && entero(hora, 23) ? { dia, hora } : LOTE_POR_OMISION;
+}
+
+/** El primer lote DESPUÉS de `ahoraMs`. */
+export function siguienteLote(ahoraMs: number, { dia, hora }: HorarioDelLote): number {
+  const hoy = new Date(ahoraMs - LA_PAZ_MS);
+  const lote = Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), hoy.getUTCDate() + ((dia - hoy.getUTCDay() + 7) % 7), hora) + LA_PAZ_MS;
+  return lote > ahoraMs ? lote : lote + 7 * 86_400_000;
+}
+
 /**
- * Un pedido de retiro (`tenants/{t}/retirosCrm/{huella}`), del servidor o del script: los dos nacen idénticos.
+ * Un pedido de retiro (`tenants/{t}/retirosCrm/{huella}`), del servidor o del script. `saleEnMs`: desde cuándo se envía; es
+ * también el `occurred_at` del evento, igual para todo el lote y para todo reintento.
  * El id lleva el tipo (uno ya usado por `lead.synced` se descartaría por repetido, sin retirar) y una parte al azar: no se
  * puede recalcular desde el teléfono. Se guarda ANTES de enviar, y todo reintento lleva el mismo.
  */
-export function nuevoRetiro(tenantId: string, telefono: string, ahoraMs: number): { eventId: string; estado: 'pendiente'; pedidoEn: Date; telefono: string } {
+export function nuevoRetiro(
+  tenantId: string, telefono: string, ahoraMs: number, saleEnMs: number,
+): { eventId: string; estado: 'pendiente'; pedidoEn: Date; saleEn: Date; telefono: string } {
   const eventId = createHash('sha256').update(`${tenantId}|${TIPO_RETIRO}|${randomBytes(32).toString('hex')}`).digest('hex');
-  return { eventId, estado: 'pendiente', pedidoEn: new Date(ahoraMs), telefono };
+  return { eventId, estado: 'pendiente', pedidoEn: new Date(ahoraMs), saleEn: new Date(saleEnMs), telefono };
 }
 
 /** El cuerpo exacto del retiro: solo el teléfono, nunca un motivo ni un nombre. */
-export function cuerpoDeRetiro(eventId: string, pedidoEnMs: number, telefono: string): string {
+export function cuerpoDeRetiro(eventId: string, saleEnMs: number, telefono: string): string {
   return JSON.stringify({
-    event_id: eventId, event_type: TIPO_RETIRO, occurred_at: new Date(pedidoEnMs).toISOString(), contact: { phone_e164: `+${telefono}` },
+    event_id: eventId, event_type: TIPO_RETIRO, occurred_at: new Date(saleEnMs).toISOString(), contact: { phone_e164: `+${telefono}` },
   });
 }
 
@@ -73,6 +100,17 @@ export function leerRetiro(status: number, texto: string): { confirmado: boolean
 
 /** El CRM ya no guarda ese contacto y no aplicó el evento: está atendido, no se reintenta. */
 export const MOTIVO_SUPRIMIDO = 'suppressed_ignored';
+
+/** Un evento de la bandeja que llegó, o pudo llegar, al CRM. */
+export const pudoEntregarse = (x: Record<string, unknown>): boolean => x['pudoLlegar'] === true
+  || ((x['estado'] === 'enviado' || x['estado'] === 'duplicado') && x['motivo'] !== MOTIVO_SUPRIMIDO);
+
+/** `crmExterno/copiados` guarda la mitad de cada huella; las que quedaron en vuelo pudieron llegar. */
+export const huellaCorta = (huella: string): string => huella.slice(0, 16);
+export const leerCopiados = (x: Record<string, unknown> | undefined): Set<string> => new Set([
+  ...(typeof x?.['datos'] === 'string' ? x['datos'].split(',').filter((h) => h !== '') : []),
+  ...(Array.isArray(x?.['enVuelo']) ? x['enVuelo'].map(String) : []),
+]);
 
 /** Nombre de perfil listo para viajar: sin caracteres de control, espacios colapsados, hasta 160. */
 export function nombreSaneado(crudo: unknown): string | undefined {
