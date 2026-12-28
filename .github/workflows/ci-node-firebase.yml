@@ -1303,7 +1303,7 @@ jobs:
           path: ${{ env.RUTA_COMPONENTE }}/functions
 
       - name: Autenticar en GCP (WIF + impersonación)
-        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
           service_account: ${{ secrets.GCP_SA_DEPLOY_STAGING }}
@@ -1472,7 +1472,7 @@ jobs:
         run: echo "url=${SITIO_PUBLICO%/}" >> "$GITHUB_OUTPUT"
 
       - name: Autenticar en GCP (WIF + impersonación de la SA de deploy)
-        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           # Ambos secretos viven en el Environment `staging`: el proveedor es
           # el del pool PROPIO del proyecto de staging (docs/staging/DISENO.md
@@ -1774,7 +1774,7 @@ jobs:
           path: ${{ env.RUTA_COMPONENTE }}/functions
 
       - name: Autenticar en GCP (WIF + impersonacion de la SA de dev)
-        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
           service_account: ${{ secrets.GCP_SA_DEPLOY_DEV }}
@@ -2038,7 +2038,7 @@ jobs:
           path: ${{ env.RUTA_COMPONENTE }}/functions
 
       - name: Autenticar en GCP (WIF + impersonación, SA de producción)
-        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
           service_account: ${{ secrets.GCP_SA_DEPLOY_PROD }}
