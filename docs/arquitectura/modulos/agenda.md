@@ -244,7 +244,8 @@ escribió:
 - **`horarios_ofrecidos`** (reporte del saliente): `consultar_disponibilidad`
   corrió en el turno y `agendar_cita` no. Son los mismos campos que sostienen
   el candado contra la doble reserva.
-- **`no_contactar`**: el turno terminó transferido a una persona
+- **`no_contactar`** (las dos causas frenan igual los mensajes automáticos; el CRM externo solo recibe la
+  segunda, ver `crm-externo.md`): el turno terminó transferido a una persona
   (`transferir === true`, en el saliente), **o** el texto del cliente coincide
   con una expresión regular fija, en el reporte del entrante. Lo que esa
   expresión no cubre —«borrame» sin tilde, «stop»— lo resuelve el interruptor

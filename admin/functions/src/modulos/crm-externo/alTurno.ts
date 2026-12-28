@@ -24,6 +24,8 @@ export interface EntradaCrmDelTurno {
   conversacionNueva: boolean;
   conversacionDesdeMs: number | null;
   evento?: string;
+  /** Con `no_contactar`: el cliente lo pidió, o no se puede saber (`pedidoDeBaja.ts`). Con `false` no sale nada. */
+  pidioNoContactar: boolean;
   aviso: 'operador' | 'bloqueado' | null;
   respuestaCampana?: 'si' | 'no';
   campanaEnvioId?: string;
@@ -70,8 +72,8 @@ export function eventosCrmDelTurno(e: EntradaCrmDelTurno): EventoCrmEnCola[] {
       ...(anuncio && e.adId ? { adId: e.adId } : {}),
     }, String(desdeFinito));
   }
-  // 2. No contactar.
-  if (contado && e.evento === 'no_contactar' && anclaNoContactar !== null) {
+  // 2. No contactar: solo si lo pidió el cliente. Una derivación a una persona no se avisa.
+  if (contado && e.evento === 'no_contactar' && e.pidioNoContactar && anclaNoContactar !== null) {
     agregar({ tipo: 'consent.updated', ocurridoEnMs: e.ahoraMs, telefono: e.telefono, noContactar: true },
       'nc:' + anclaNoContactar);
   }

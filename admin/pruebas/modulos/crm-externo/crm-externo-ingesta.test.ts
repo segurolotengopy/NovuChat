@@ -13,8 +13,11 @@ process.env['INGESTA_CLIENTE03'] = TOKENES.a;
 process.env['INGESTA_CLIENTE04'] = TOKENES.b;
 
 const { ingesta } = await import('../../../functions/src/index.ts');
-const { getFirestore, Timestamp } = await import('firebase-admin/firestore');
+const { FieldValue, getFirestore, Timestamp } = await import('firebase-admin/firestore');
 const { anotarEventosCrmDelTurno } = await import('../../../functions/src/modulos/crm-externo/salida.ts');
+const { pidioNoContactar } = await import('../../../functions/src/modulos/crm-externo/pedidoDeBaja.ts');
+const { idDeEvento } = await import('../../../functions/src/modulos/crm-externo/contrato.ts');
+const { contar, ejecutar } = await import('../../../scripts/modulos/crm-externo/contar-no-contactar-logica.mjs');
 const db = getFirestore();
 
 interface Comercio { id: string; numero: string; alias: string; token: string; modulos: string[] }
@@ -108,19 +111,18 @@ describe('con el módulo encendido', () => {
     expect(consent).toHaveLength(1);
     expect(consent[0]!['optInMarketing']).toBe(false);
   });
-  it('un no_contactar con riesgo crea un documento sin riesgo ni riesgoEn', async () => {
+  it('un no_contactar con riesgo no crea ningún documento', async () => {
     await entrante(A);
     await entrante(A, { evento: 'no_contactar', riesgo: true, idMeta: 'wamid.NC-01', texto: 'texto privado del cliente' });
     const docs = await bandeja(A);
-    const nc = docs.filter((d) => d['noContactar'] === true);
-    expect(nc).toHaveLength(1);
+    expect(docs.filter((d) => d['tipo'] !== 'contact.seen')).toEqual([]);
     const s = JSON.stringify(docs);
     expect(s).not.toContain('riesgo');
     expect(s).not.toContain('texto privado');
   });
   it('reenviar el mismo cuerpo no duplica el documento', async () => {
     await entrante(A);
-    const cuerpo = { evento: 'no_contactar', idMeta: 'wamid.NC-02' };
+    const cuerpo = { evento: 'no_contactar', idMeta: 'wamid.NC-02', texto: 'no me escriban más' };
     await entrante(A, cuerpo);
     await entrante(A, cuerpo);
     expect((await bandeja(A)).filter((d) => d['noContactar'] === true)).toHaveLength(1);
@@ -142,7 +144,7 @@ describe('NIEGA', () => {
   });
   it('la respuesta JSON es idéntica con el módulo encendido y apagado', async () => {
     const pasos: Record<string, unknown>[] = [
-      {}, { texto: 'otra cosa' }, { evento: 'no_contactar', idMeta: 'wamid.NC-04' }, SI, NO,
+      {}, { texto: 'otra cosa' }, { evento: 'no_contactar', idMeta: 'wamid.NC-04', texto: 'dame de baja' }, SI, NO,
     ];
     const salidas: Record<string, Respuesta[]> = { a: [], b: [] };
     for (const [k, c] of [['a', A], ['b', B]] as const) {
@@ -173,11 +175,176 @@ describe('NIEGA', () => {
   });
 });
 
+describe('«no contactar»: pedido del cliente o pase a una persona', () => {
+  const saliente = (c: Comercio, extra: Record<string, unknown> = {}) => llamar(c, { telefono: TEL, direccion: 'saliente', tipo: 'interactive', texto: 'Le paso con recepción.', ...extra });
+  const conv = async (c: Comercio) => (await db.doc(`tenants/${c.id}/conversaciones/wa_${TEL}`).get()).data() as Datos;
+  const avisos = async (c: Comercio) => (await bandeja(c)).filter((d) => d['tipo'] === 'consent.updated');
+  const BAJA = { evento: 'no_contactar', texto: 'no me escriban más' };
+  const PASE = { evento: 'no_contactar' };
+  let n = 0;
+  const id = () => ({ idMeta: `wamid.SEP-${++n}` });
+  /** Lo que el CRM debe ver; `noContactar`, que frena los mensajes automáticos (`pruebas/no-contactar-automaticos.test.ts`), siempre queda. */
+  const comprobar = async (c: Comercio, enElCrm: boolean, eventos: number) => {
+    const v = await conv(c);
+    expect(v['noContactar']).toBe(true);
+    expect(pidioNoContactar(v)).toBe(enElCrm);
+    expect(await avisos(c)).toHaveLength(eventos);
+  };
+
+  it('una baja escrita: el CRM la ve', async () => {
+    await entrante(A, { ...BAJA, ...id() });
+    await comprobar(A, true, 1);
+  });
+  it('una derivación, con botón o con texto: el CRM no la ve', async () => {
+    for (const tipo of ['interactive', 'text']) {
+      await limpiar(A);
+      await entrante(A, { texto: 'quiero hablar con alguien' });
+      await saliente(A, { ...PASE, ...id(), tipo });
+      await comprobar(A, false, 0);
+    }
+  });
+  it('derivación después de una baja, y baja después de una derivación: el CRM la ve', async () => {
+    await entrante(A, { ...BAJA, ...id() });
+    await saliente(A, { ...PASE, ...id() });
+    await comprobar(A, true, 2); // el texto de la baja sigue en el turno: se conserva
+    await limpiar(A);
+    await entrante(A, { texto: 'quiero hablar con alguien' });
+    await saliente(A, { ...PASE, ...id() });
+    await comprobar(A, false, 0);
+    await entrante(A, { ...BAJA, ...id() });
+    await comprobar(A, true, 1);
+    expect(await conv(A)).not.toHaveProperty('noContactarSinPedido');
+  });
+  it('una baja vieja no la tapa una derivación de otro día', async () => {
+    await db.doc(`tenants/${A.id}/conversaciones/wa_${TEL}`).set({ telefono: TEL, noContactar: true });
+    await entrante(A, { texto: 'quiero hablar con alguien' });
+    await saliente(A, { ...PASE, ...id() });
+    await comprobar(A, true, 1);
+  });
+  it('una nota de voz en el turno, o la confirmación de una baja: no se puede saber y se conserva', async () => {
+    await entrante(A, { tipo: 'audio', texto: '(audio) el cliente envió una nota de voz' });
+    await saliente(A, { ...PASE, ...id() });
+    await comprobar(A, true, 1);
+    await limpiar(A);
+    await entrante(A);
+    await saliente(A, { ...PASE, ...id(), tipo: 'text', texto: 'Entendido, tomé nota de que no quieres recibir más mensajes.' });
+    await comprobar(A, true, 1);
+  });
+  it('un pedido con otras palabras, o contenido que no se reporta, seguido de una derivación: se conserva', async () => {
+    for (const m of [{ texto: 'eliminen mi número de su lista' }, { tipo: 'image', texto: '(imagen) el cliente envió una foto' }, { tipo: 'document', texto: '(documento) el cliente envió un archivo' }]) {
+      await limpiar(A);
+      await entrante(A, m);
+      await saliente(A, { ...PASE, ...id() });
+      await comprobar(A, true, 1);
+    }
+  });
+  it('un pedido con otras palabras DESPUÉS de la derivación, sin que el flujo lo marque: quita la marca', async () => {
+    await entrante(A, { texto: 'quiero hablar con alguien' });
+    await saliente(A, { ...PASE, ...id() });
+    await entrante(A, { texto: 'gracias' });
+    await comprobar(A, false, 0);
+    await entrante(A, { texto: 'ya no quiero publicidad' });
+    await comprobar(A, true, 0);
+  });
+  it('una marca a mano seguida de una derivación se sigue avisando; con un entrante cuyo texto no lo pide, no', async () => {
+    const ref = db.doc(`tenants/${A.id}/conversaciones/wa_${TEL}`);
+    await entrante(A, { texto: 'quiero hablar con alguien' });
+    await ref.update({ noContactar: true });
+    await entrante(A, { ...PASE, ...id(), texto: 'texto inventado sin ningún pedido' });
+    await comprobar(A, true, 0);
+    await saliente(A, { ...PASE, ...id() });
+    await comprobar(A, true, 1);
+  });
+  it('contacto bloqueado o servicio cortado: un pedido quita la marca y nada la pone', async () => {
+    const ref = db.doc(`tenants/${A.id}/conversaciones/wa_${TEL}`);
+    const poner: Array<() => Promise<unknown>> = [
+      () => ref.set({ telefono: TEL, bloqueada: true }, { merge: true }),
+      () => db.doc(`tenants/${A.id}/cuenta/estado`).set({
+        modalidad: 'prepago', plan: 'crecimiento', limites: { conversaciones: 100 }, periodoPagado: '2025-01', corteActivo: true,
+      }),
+    ];
+    for (const [i, corte] of poner.entries()) {
+      await limpiar(A);
+      await corte();
+      const r = await entrante(A, { ...PASE, ...id(), texto: 'texto inventado sin ningún pedido' });
+      if (i === 1) expect(r.cuerpo['servicio']).toMatchObject({ estado: 'cortado' });
+      expect(await conv(A), String(i)).not.toHaveProperty('noContactarSinPedido');
+      expect(await conv(A), String(i)).not.toHaveProperty('noContactar');
+      await ref.set({ noContactar: true, noContactarSinPedido: true }, { merge: true });
+      await entrante(A, { texto: 'gracias' });
+      expect((await conv(A))['noContactarSinPedido'], String(i)).toBe(true);
+      await entrante(A, { ...BAJA, ...id() });
+      await comprobar(A, true, 0);
+    }
+  });
+  it('una derivación sin ningún mensaje del cliente a la vista se conserva', async () => {
+    await saliente(A, { ...PASE, ...id() });
+    await comprobar(A, true, 1);
+  });
+  it('un entrante marcado cuyo texto no lo pide no sale al CRM, con `riesgo` o sin él; con un pedido escrito sale solo el pedido', async () => {
+    for (const extra of [{ riesgo: true }, {}]) {
+      await limpiar(A);
+      await entrante(A, { ...PASE, ...extra, ...id(), texto: 'texto inventado sin ningún pedido' });
+      await comprobar(A, false, 0);
+      expect((await conv(A))['riesgoEn'] !== undefined).toBe('riesgo' in extra);
+    }
+    await entrante(A, { ...BAJA, riesgo: true, ...id() });
+    await comprobar(A, true, 1);
+  });
+  it('una marca a mano se ve; apagarla y volver a encenderla después de otro mensaje, también', async () => {
+    const ref = db.doc(`tenants/${A.id}/conversaciones/wa_${TEL}`);
+    await entrante(A);
+    await ref.update({ noContactar: true });
+    await comprobar(A, true, 0);
+    await limpiar(A);
+    await entrante(A, { texto: 'quiero hablar con alguien' });
+    await saliente(A, { ...PASE, ...id() });
+    await ref.update({ noContactar: false });
+    await entrante(A);
+    expect(await conv(A)).not.toHaveProperty('noContactarSinPedido');
+    await ref.update({ noContactar: true });
+    await comprobar(A, true, 0);
+  });
+  it('sin el módulo no se escribe la marca', async () => {
+    await entrante(B);
+    await saliente(B, { ...PASE, ...id() });
+    expect((await conv(B))['noContactar']).toBe(true);
+    expect(await conv(B)).not.toHaveProperty('noContactarSinPedido');
+  });
+  it('el script de conteo separa los casos y no imprime ningún dato de la persona', async () => {
+    const ref = db.doc(`tenants/${A.id}/conversaciones/wa_${TEL}`);
+    await entrante(A, { texto: 'quiero hablar con alguien' });
+    const pase = id();
+    await saliente(A, { ...PASE, ...pase });
+    const caso = async () => Object.entries((await contar(db, A.id)).conteo).filter(([, v]) => v === 1).map(([k]) => k);
+    expect(await caso()).toEqual(['ya_separada']);
+    await ref.update({ noContactarSinPedido: FieldValue.delete() }); // como las marcadas antes de este cambio
+    expect(await caso()).toEqual(['derivacion_probable']);
+    const evento = db.doc(`tenants/${A.id}/salidaCrm/${idDeEvento(A.id, 'consent.updated', TEL, `nc:${pase.idMeta}`)}`);
+    await evento.set({ noContactar: true });
+    expect(await caso()).toEqual(['derivacion_probada']);
+    const salida: string[] = [];
+    await ejecutar({ entorno: 'emulador', tenants: [A.id] }, { db, imprimir: (t: string) => salida.push(t) });
+    expect(salida.join('\n')).not.toMatch(new RegExp(`${TEL}|Persona de Prueba|recepción\\.|hablar con alguien|wamid`));
+    await entrante(A, { tipo: 'audio', texto: '(audio) el cliente envió una nota de voz' });
+    expect(await caso()).toEqual(['sin_contenido']);
+    await entrante(A, { texto: 'dame de baja' });
+    expect(await caso()).toEqual(['pedido_escrito']);
+    await db.doc(`tenants/${A.id}/bajas/wa_${TEL}`).set({ canal: 'whatsapp' });
+    expect(await caso()).toEqual(['baja_registrada']);
+    await limpiar(A);
+    await ref.set({ telefono: TEL, noContactar: true });
+    expect(await caso()).toEqual(['sin_saber']);
+    await entrante(A);
+    expect(await caso()).toEqual(['sin_rastro']);
+  });
+});
+
 describe('el puerto contiene los fallos del cálculo (el turno nunca cae por el aviso al CRM)', () => {
   const entradaBase = (extra: Record<string, unknown> = {}) => ({
     tenantId: A.id, ficha: { modulos: ['crm-externo'] }, rama: 'contado' as const, telefono: TEL, direccion: 'entrante' as const,
     ahoraMs: Date.now(), origenVentana: 'directo' as const, conversacionNueva: true, conversacionDesdeMs: Date.now(),
-    aviso: null, resultadoDeCampana: null, ...extra,
+    pidioNoContactar: true, aviso: null, resultadoDeCampana: null, ...extra,
   });
   const dentroDeTransaccion = (entrada: ReturnType<typeof entradaBase>) =>
     db.runTransaction(async (tx) => { anotarEventosCrmDelTurno(tx, db, entrada); });
