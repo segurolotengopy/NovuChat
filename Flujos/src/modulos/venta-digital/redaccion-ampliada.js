@@ -190,6 +190,7 @@ function rxPliegue(t) { return rxSinDisfraz(t).replace(RX_RE_EMOJI, ' ').normali
 // Quien actúa: una persona o un área (solo para «X te …» y «… con X»; NO decide sola: la FORMA manda).
 const RX_AGENTE = '(?:recepcion(?:ista)?|equipo|tecnic[oa]s?|asesor(?:a|es|as)?|encargad[oa]s?|vendedor(?:a|es|as)?|jef[ea]s?|supervisor(?:a|es|as)?|gerente|personal|alguien|persona|gente|deposito|tienda|local|administracion|duen[oa]s?|companer[oa]s?|colegas?|ventas|atencion)';
 const RX_RE_FUTURO_TILDE = /(?:^|[^\p{L}])\p{L}{2,}(?:rá|rán|rás|remos)(?![\p{L}])/u;   // 3.ª persona o plural: inequívoco
+const RX_RE_FUTURO_TU = /(^|[^\p{L}])\p{L}{2,}rás(?![\p{L}])/gu;   // en una PREGUNTA, lo que hará el CLIENTE («¿qué uso le darás?») no lo promete nadie
 const RX_RE_FUTURO_YO = /(?:^|[^\p{L}])(\p{L}{2,})ré(?![\p{L}])/u;   // 1.ª persona en «-ré»: también es el pretérito de «-rar» («separé», «incorporé»): se quita, y es gestión solo con alguien o con un verbo de averiguar
 const RX_RE_FUTURO_INFO = /(?:^|[^\p{L}])(?:seré|serás|será|seremos|serán|habrá|habrán|tendré|tendrás|tendrá|tendremos|tendrán|podré|podrás|podrá|podremos|podrán|estaré|estarás|estará|estaremos|estarán)(?![\p{L}])/u;   // futuro de ser/haber/tener/poder/estar: se quita, pero no es una gestión
 const RX_RE_ATRAS = /(?:^|[^\p{L}])(?:atrás|detrás)(?![\p{L}])/gu;
@@ -243,6 +244,8 @@ const RX_AGENTE_HUMANO = '(?:recepcion(?:ista)?|equipo|tecnic[oa]s?|asesor(?:a|e
 // «Equipo» es también el APARATO que se vende («el precio es del equipo», «corresponde al equipo», «precio del equipo»): en esas formas no es una persona del comercio (prueba real del 21/12/2026:
 // «Tu pedido es … (el precio es del equipo; el envío se suma aparte…)» pasaba con recepción como una gestión). «El equipo de recepción te escribe» sigue siendo alguien.
 const RX_RE_EQUIPO_APARATO = /\b(?:(?:precios?|valor|costo|garantia|peso|medidas?)\s+(?:es\s+|son\s+)?(?:del|de este|de ese)\s+equipo|(?:corresponden?|es|son)\s+(?:del|al)\s+equipo)\b(?!\s+de\s+(?:recepcion|ventas|atencion))/g;
+// Con su medida o su tipo detrás («un equipo de 12.000 BTU», «el equipo inverter») es SIEMPRE el aparato: «Te recomiendo un equipo de 12.000 BTU» pasaba con recepción como «te atiende un equipo» (medición del 28/12/2026).
+const RX_RE_EQUIPO_CON_MEDIDA = /\bequipo(?=s?\s+(?:de\s+)?(?:\d[\d.,]*\s*(?:btu|fg|frigor[ií]as|litros?|l|pulgadas|w|watts|kg)\b|(?:inverter|on\s*\/?\s*off|split|convencional)\b))|(?<=\b(?:te|le|les)\s+(?:env[ií]o|envi(?:amos|emos)|recomiendo|recomendamos|sugiero|sugerimos|muestro|mostramos|ofrezco|ofrecemos)\s+(?:el|un|tu|su)\s+)equipo\b(?!\s+(?:de|del|que)\b)/gi;   // y lo que se le ENVÍA o RECOMIENDA al cliente («¿prefieres que te enviemos el equipo?», «así te recomiendo el equipo justo»)
 const RX_RE_HACIA_EL_CLIENTE = /\b(?:contigo|con usted|con vos|darte|darle|escribirte|escribirle|llamarte|llamarle|contactarte|contactarle|avisarte|avisarle|responderte|responderle|tu (?:caso|consulta|casa|domicilio|pedido|solicitud|nombre|numero|reclamo|pregunta)|su (?:caso|consulta|domicilio|solicitud|reclamo|pregunta))\b/;
 // (i) Un verbo de APOYO con un caso («Hago la consulta al depósito», «Hacemos el seguimiento…», «Abro una solicitud»), y el contacto que sigue («Seguimos en contacto», «Te mantenemos al tanto»).
 const RX_RE_APOYO_Y_CASO = /\b(?:hago|hacemos|realizo|realizamos|tramito|tramitamos|elevo|elevamos|levanto|levantamos|abro|abrimos|genero|generamos|inicio|iniciamos|registro|registramos|paso|pasamos)\s+(?:(?:la|el|una|un|tu|su)\s+)?(?:consulta|seguimiento|gestion|solicitud|reclamo|tramite|averiguacion|ticket|derivacion|revision|verificacion)\b|\b(?:seguimos|quedamos|mantenemos|mantengo|estamos) (?:en contacto|al tanto|comunicados)\b|\bal tanto\b/;
@@ -302,11 +305,12 @@ function rxClaseTercerAtaque(o, p, n, lista) {
 function rxClaseDeOracion(o, palabras) {
   const lista = new Set(Array.isArray(palabras) ? palabras : []);
   const crudo = rxSinDisfraz(o).replace(RX_RE_EMOJI, ' ').toLowerCase().replace(RX_RE_ATRAS, ' ');
-  const p = rxPliegue(o), n = p.toLowerCase().replace(/[^a-z0-9ñ\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const p = rxPliegue(o).replace(RX_RE_EQUIPO_CON_MEDIDA, 'aparato'), n = p.toLowerCase().replace(/[^a-z0-9ñ\s]/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b(catalogo|stock|precios?) de hoy\b/g, '$1')
+    .replace(/\by luego(?= (?!(?:te|le|les|se|lo|la|los|las)\b)[a-z0-9 ]{2,60}?(?:\b(?:bs|ars) \d|\d (?:bs|ars)\b))/g, 'y');   // «en el catálogo de hoy» y «primero A (precio) y luego B (precio)» no son un plazo
   if (n === '') return '';
   const clase3 = rxClaseTercerAtaque(o, p, n, lista);
   if (clase3 !== '') return clase3;
-  if (RX_RE_PLAZO.test(n) || RX_RE_INTENCION.test(n) || RX_RE_TERCERO.test(n) || RX_RE_FUTURO_TILDE.test(crudo) && !RX_RE_FUTURO_INFO.test(crudo)) return 'gestion';
+  if (RX_RE_PLAZO.test(n) || RX_RE_INTENCION.test(n) || RX_RE_TERCERO.test(n) || RX_RE_FUTURO_TILDE.test(/[¿?]/.test(crudo) ? crudo.replace(RX_RE_FUTURO_TU, '$1') : crudo) && !RX_RE_FUTURO_INFO.test(crudo)) return 'gestion';
   const fy = RX_RE_FUTURO_YO.exec(crudo);
   if (fy && !RX_RE_FUTURO_INFO.test(crudo)) return RX_RE_CON_ALGUIEN.test(n) || RX_RE_VERBO_GESTION.test(rxPliegue(fy[1]).toLowerCase()) ? 'gestion' : 'quita';
   for (const m of p.matchAll(RX_RE_NOMBRE_SUJETO)) if (rxEsNombre(m[1], lista) && p.slice(0, m.index).replace(/[^A-Za-z0-9]/g, '') !== '') return 'gestion';   // al inicio de la oración la mayúscula no dice nada («Así te…», «Cuál te…»)
@@ -707,4 +711,35 @@ function rxNombraOtras(texto, coinciden, vendibles, norm) {
     t = t.split(' ' + x.n + ' ').join('  ');
   }
   return false;
+}
+// ORDEN DE PRECIOS EN CÓDIGO (28/12/2026; prueba real del 26/12: anunció «de menor a mayor precio» con el más caro primero). El modelo escribe la lista; el código la ordena de menor a mayor.
+// Mueve líneas ENTERAS, sin tocar su contenido, dentro de cada tramo de viñetas seguidas (un título, una oración o una viñeta sin precio separa tramos). Solo si cada viñeta trae UN precio, todas en la misma moneda, y son piezas
+// de una misma área (o el texto anuncia ese orden). No toca una lista numerada, un total, un orden de mayor a menor ni un texto que se refiera a un lugar de la lista («la primera», «el segundo»).
+const RX_RE_VINETA = /^\s*(?:[•▪◦*–-]\s|\p{Extended_Pictographic})/u;
+const RX_RE_LUGAR_EN_LA_LISTA = /\b(?:el|la|los|las) (?:primer[oa]?|segund[oa]|tercer[oa]?|ultim[oa]|anterior|siguiente)s?\b|\bde mayor a menor\b|\bde mas car[oa]s? a mas (?:barat|economic)/;
+function rxListaPorPrecio(texto, piezas) {
+  const t = String(texto === undefined || texto === null ? '' : texto);
+  const llano = rxPliegue(t).toLowerCase();
+  if (RX_RE_LUGAR_EN_LA_LISTA.test(llano)) return t;
+  const anuncia = /\bde menor a mayor\b/.test(llano);
+  const areas = (x) => (Array.isArray(piezas) ? piezas : []).filter((v) => v && v.moneda === x.moneda && v.precioCentavos === x.c).map((v) => String(v.area || ''));
+  const lineas = t.split('\n');
+  let tramo = [];
+  const cerrar = () => {
+    const comunes = tramo.reduce((acc, e) => (acc === null ? e.areas : acc.filter((a) => e.areas.indexOf(a) >= 0)), null);
+    if (tramo.length > 1 && tramo.every((e) => e.c !== null && e.moneda === tramo[0].moneda) && (anuncia || comunes.length > 0)) {
+      const orden = tramo.slice().sort((a, b) => a.c - b.c || a.i - b.i);
+      tramo.forEach((e, k) => { lineas[e.i] = orden[k].linea; });
+    }
+    tramo = [];
+  };
+  lineas.slice().forEach((l, i) => {
+    if (l.trim() === '') return;
+    const m = RX_RE_VINETA.test(l) ? rxImportesDelTexto(l) : [];
+    if (m.length === 0) { cerrar(); return; }   // un título, una oración o una viñeta sin precio separa tramos
+    const uno = m.length === 1 && m[0].lista !== true && !/\btotal\b/i.test(l) ? m[0] : null;
+    tramo.push({ i: i, linea: l, c: uno === null ? null : uno.c, moneda: uno === null ? '' : uno.moneda, areas: uno === null ? [] : areas(uno) });
+  });
+  cerrar();
+  return lineas.join('\n');
 }

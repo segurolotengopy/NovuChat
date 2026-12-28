@@ -742,3 +742,9 @@ el horario frente al de NovuTienda y el del sábado por tienda, aprobar las fras
 `walisuma.json`: reemplaza el primer saludo y conserva el nombre del cliente donde ya se usa. Los tres textos libres
 (saludo, despedida y aviso de error) viajan solo si coinciden con el texto aprobado al encenderlos. 0 nodos y 0 mensajes por
 conversación. Lo cierra publicar el versionado, con botón de Andres.
+
+**28/12/2026, sin publicar (orden de precios y pase no pedido, `casa-bermejo.json`):** las listas de precios de una misma
+área se ordenan de menor a mayor en código (`rxListaPorPrecio`) y «un equipo de 12.000 BTU» o «te enviemos el equipo» deja de
+leerse como una promesa del personal, que pasaba con recepción sin que nadie lo pidiera. 0 nodos y 0 mensajes agregados (evita
+avisos a recepción). La guía de m² es un dato: va como borrador en `admin/scripts/datos/casa-bermejo/borrador-capacidad-por-m2.json`,
+sin aplicar. Lo cierra publicar el versionado, con botón de Andres.
