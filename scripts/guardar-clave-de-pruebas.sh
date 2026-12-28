@@ -33,11 +33,13 @@ probar() {
 }
 
 unset clave; clave=""; temporal=""; tty_previa=""
-# Al salir se descarta lo que haya quedado escrito de más: si no, un segundo pegado caería en la terminal, a la vista.
+# Al salir se descarta lo que haya quedado escrito de más, con o sin Enter (por eso `-icanon`): si no, un segundo pegado
+# caería en la terminal, a la vista. Un segundo Ctrl+C no interrumpe esta limpieza.
 limpiar() {
+  trap '' INT TERM HUP
   unset clave
   [[ -z "$temporal" ]] || rm -f -- "$temporal"
-  [[ -z "$tty_previa" ]] || { while IFS= read -r -s -t 0.2 _; do :; done; stty "$tty_previa"; }
+  [[ -z "$tty_previa" ]] || { stty -icanon min 1 time 0; while IFS= read -r -s -t 0.2 -n 4096 _; do :; done; stty "$tty_previa"; }
 }
 trap limpiar EXIT
 trap 'exit 130' INT TERM HUP

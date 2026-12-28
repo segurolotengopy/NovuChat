@@ -41,10 +41,10 @@ afterEach(() => { rmSync(raiz, { recursive: true, force: true }); });
 function correr(clave: string, estado: string, ...args: string[]): { rc: number | null; salida: string } {
   return pegar(`${clave}\\n`, estado, args);
 }
-function pegar(pegado: string, estado: string, args: string[] = [], entorno: Record<string, string> = {}, espera = 0): { rc: number | null; salida: string } {
+function pegar(pegado: string, estado: string, args: string[] = [], entorno: Record<string, string> = {}, espera = 0, antes = ''): { rc: number | null; salida: string } {
   writeFileSync(join(raiz, 'bin/node'), `#!/bin/bash\nenv > ${join(raiz, 'bin/entorno')}\ncat > /dev/null\nsleep ${espera}\necho ${estado}\n`);
   chmodSync(join(raiz, 'bin/node'), 0o755);
-  const r = spawnSync('python3', ['-I', '-c', PTY, pegado, 'bash', '--norc', '--noprofile', '-i', '-c', `${['scripts/guardar-clave-de-pruebas.sh', ...args].join(' ')}; rc=$?; IFS= read -r -t 0.5 resto; echo "resto=[$resto]"; stty -a | grep -oE -- '-?echo ' ; exit $rc`],
+  const r = spawnSync('python3', ['-I', '-c', PTY, pegado, 'bash', '--norc', '--noprofile', '-i', '-c', `${antes}${['scripts/guardar-clave-de-pruebas.sh', ...args].join(' ')}; rc=$?; stty -a | grep -oE -- '-?(echo|icanon) '; stty -icanon min 1 time 0; IFS= read -r -t 0.5 -n 200 resto; echo "resto=[$resto]"; exit $rc`],
     { encoding: 'utf8', cwd: raiz, env: { ...entorno, PATH: `${join(raiz, 'bin')}:/usr/bin:/bin`, HOME: raiz } });
   return { rc: r.status, salida: r.stdout + r.stderr };
 }
@@ -76,15 +76,34 @@ describe('guardar-clave-de-pruebas.sh', () => {
     expect(readFileSync(destino, 'utf8')).toContain(FALSA);
   });
 
-  it.each([['un salto de línea antes', `\\n${FALSA}\\n`], ['un segundo pegado', `${FALSA}\\n${FALSA}\\n`], ['un espacio al final', `${FALSA} \\n`]])(
+  it.each([['un salto de línea antes', `\\n${FALSA}\\n`], ['un segundo pegado', `${FALSA}\\n${FALSA}\\n`], ['un segundo pegado sin Enter', `${FALSA}\\n${FALSA}`], ['un espacio al final', `${FALSA} \\n`]])(
     'con %s la guarda igual, no la muestra y no la deja caer en la terminal', (_, pegado) => {
       const r = pegar(pegado, '200', [], {}, 0.5);
       expect(r.rc).toBe(0);
       expect(r.salida).not.toContain(FALSA);
       expect(r.salida).toContain('resto=[]');
       expect(r.salida).toMatch(/(^|\s)echo /m);
+      expect(r.salida).toMatch(/(^|\s)icanon /m);
       expect(readFileSync(destino, 'utf8')).toBe(`ANTHROPIC_API_KEY=${FALSA}\n`);
     });
+
+  it('un texto equivocado seguido de la clave sin Enter tampoco la deja caer en la terminal', () => {
+    const r = pegar(`hola\\n${FALSA}`, '200');
+    expect(r.rc).toBe(1);
+    expect(r.salida).not.toContain(FALSA);
+    expect(r.salida).toContain('resto=[]');
+  });
+
+  it('SIGTERM con la clave a medio pegar, y dos Ctrl+C seguidos, dejan la terminal como estaba y sin la clave', () => {
+    // El TERM se manda solo al script, desde un proceso aparte que lo busca por la carpeta temporal de esta prueba.
+    const matar = `(sleep 1.2; for p in $(pgrep -f guardar-clave-de-pruebas.sh); do [ "$(readlink /proc/$p/cwd)" = "${raiz}" ] && grep -qz '^scripts/guardar' /proc/$p/cmdline && kill -TERM $p; done) & `;
+    for (const [pegado, antes] of [[FALSA, matar], ['\\x03\\x03', '']] as const) {
+      const r = pegar(pegado, '200', [], {}, 0, antes);
+      expect(r.salida).not.toContain(FALSA);
+      expect(r.salida).not.toMatch(/-echo |-icanon /);
+      expect(readdirSync(raiz).filter((f) => f.startsWith('.env'))).toEqual([]);
+    }
+  }, 30_000);
 
   it.each([['al pegar', '\\x03', 0], ['mientras se comprueba', `${FALSA}\\n`, 0]])('con Ctrl+C %s no queda ningún archivo', (cuando, pegado) => {
     const r = cuando === 'al pegar' ? pegar(pegado, '200') : pegar(`${pegado}\\x03`, '200', [], {}, 1);
