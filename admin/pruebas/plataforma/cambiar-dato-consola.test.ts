@@ -264,15 +264,15 @@ describe('cambiar-dato-consola: volver', () => {
     r.previo.valor = { a: 1 };
     const otro = ruta();
     writeFileSync(otro, JSON.stringify(r), { mode: 0o600 });
-    expect(analizar('volver', { desde: otro }).motivo).toMatch(/no cumple el contrato/);
+    expect(analizar('volver', { desde: otro }).motivo).toMatch(/otra forma/);
   });
 
   it('una semana guardada sin algún día también se repone', async () => {
-    const base = baseFalsa({ negocio: { horarios: { lun: '09:00-18:00' } } });
+    const base = baseFalsa({ negocio: { horarios: { lun: '09:00-12:00,12:00-18:00' } } });
     const extra = aplicar();
     expect(await correr(base, 'cambiar', { campo: 'horarios', dia: 'sab', valor: 'cerrado', ...extra })).toBe(0);
     expect(await correr(base, 'volver', { desde: extra.respaldo, ...aplicar() })).toBe(0);
-    expect(base.negocio()['horarios']).toEqual({ lun: '09:00-18:00' });
+    expect(base.negocio()['horarios']).toEqual({ lun: '09:00-12:00,12:00-18:00' });
   });
 
   it('se niega con un respaldo de otro comercio', async () => {

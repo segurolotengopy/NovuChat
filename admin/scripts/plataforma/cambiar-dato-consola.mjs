@@ -89,6 +89,12 @@ export function problemasDelValor(campo, valor, dia) {
   return p;
 }
 
+/** ¿Tiene la forma con que se guarda ese campo? */
+function formaConocida(campo, v) {
+  if (campo === 'horarios') return esObjeto(v) && Object.entries(v).every(([d, x]) => DIAS.includes(d) && typeof x === 'string');
+  return campo === 'datosQueNoTenemos' ? Array.isArray(v) && v.every((x) => typeof x === 'string') : typeof v === 'string';
+}
+
 /** El motivo por el que el servidor rechazaría un texto libre; vacío si ninguno. */
 export function motivoDelServidor(campo, valor, validador) {
   if (!TEXTOS_LIBRES.has(campo)) return '';
@@ -194,9 +200,8 @@ export function analizarArgumentos(argv, env = process.env) {
     if (desde.entorno !== proyecto.entorno) return no('--desde es de otro entorno (staging, produccion o emulador)');
     const fuera = motivoDeCampo(desde.campo);
     if (fuera) return no(fuera);
-    // En las reglas, un día que falta es «cerrado»: una semana guardada así también se repone.
-    const semana = (v) => (desde.campo === 'horarios' && esObjeto(v) ? { ...Object.fromEntries(DIAS.map((d) => [d, 'cerrado'])), ...v } : v);
-    if (desde.previo.presente && problemasDelValor(desde.campo, semana(desde.previo.valor)).length) return no('--desde trae un valor que no cumple el contrato: no se repone');
+    // Solo la forma: lo que ya estaba guardado se repone aunque hoy el contrato de carga sea más estricto que las reglas.
+    if (desde.previo.presente && !formaConocida(desde.campo, desde.previo.valor)) return no('--desde trae un valor con otra forma: no se repone');
     campo = desde.campo;
   }
 
@@ -346,11 +351,12 @@ export async function ejecutar(cfg, deps) {
 
 /** Los jueces COMPILADOS del servidor (los fuentes importan `.js`). Se niega si falta alguno o es más viejo que su fuente. */
 async function cargarValidador() {
-  const viejo = (m) => {
-    const lib = new URL(`../../functions/lib/central/asistente/${m}.js`, import.meta.url);
-    return !existsSync(lib) || statSync(lib).mtimeMs < statSync(new URL(`../../functions/src/central/asistente/${m}.ts`, import.meta.url)).mtimeMs;
-  };
-  if (['datosAsistente', 'comportamiento', 'datosDeConsola'].some(viejo)) throw new Error('falta compilar el validador: corra pnpm functions:build');
+  const viejo = ([lib, fuente]) => !existsSync(lib) || statSync(lib).mtimeMs < statSync(fuente).mtimeMs;
+  if ([
+    [new URL('../../functions/lib/central/asistente/datosAsistente.js', import.meta.url), new URL('../../functions/src/central/asistente/datosAsistente.ts', import.meta.url)],
+    [new URL('../../functions/lib/central/asistente/comportamiento.js', import.meta.url), new URL('../../functions/src/central/asistente/comportamiento.ts', import.meta.url)],
+    [new URL('../../functions/lib/central/asistente/datosDeConsola.js', import.meta.url), new URL('../../functions/src/central/asistente/datosDeConsola.ts', import.meta.url)],
+  ].some(viejo)) throw new Error('falta compilar el validador: corra pnpm functions:build');
   const { motivoDeRechazo } = await import('../../functions/lib/central/asistente/datosAsistente.js');
   const { huellaDeTexto, motivoDeMensaje } = await import('../../functions/lib/central/asistente/datosDeConsola.js');
   return { motivoDeRechazo, huellaDeTexto, motivoDeMensaje };
