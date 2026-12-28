@@ -22,6 +22,6 @@ describe('PROPIO.md y DISENO.md', () => {
     expect(PRUEBA.nodes).toHaveLength(82);
     expect(leer('PROPIO.md')).toMatch(/90 nodos/);
     expect(leer('PROPIO.md')).toMatch(/\(82;/);
-    expect(leer('DISENO.md')).toMatch(/hoy el armador da 79 y 73/);
+    expect(leer('DISENO.md')).toMatch(/hoy el armador da 90 y 82/);
   });
 });
