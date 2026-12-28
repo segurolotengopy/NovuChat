@@ -73,7 +73,7 @@ describe('reglas de la fila', () => {
 
   it('Bellido va completo: nombre del niño, servicio, cita y resumen', () => {
     const e = lista(bellido, { ...BASE, quePidio: 'Nombre Inventado', servicioElegido: 'Emergencia', fechaCita: '2026-12-28 10:00' }) as FilaLista;
-    expect(e.row['fields']).toMatchObject({ quePidio: 'Nombre Inventado', servicioElegido: 'Emergencia', fechaCita: '2026-12-28 10:00' });
+    expect(e.row['fields']).toMatchObject({ que_pidio: 'Nombre Inventado', servicio_elegido: 'Emergencia', fecha_cita: '2026-12-28 10:00' });
     expect(e.summary).toBe('Resumen inventado.');
   });
 
@@ -85,7 +85,7 @@ describe('reglas de la fila', () => {
     expect(bellidoSin.row['currency']).toBeUndefined();
     expect((bellidoSin.row['fields'] as Record<string, string>)['valor']).toBe('150');
     const con = lista(bellido, { ...BASE, valor: 150 }, { ...NADA, moneda: 'Bs' }) as FilaLista;
-    expect(con.row).toMatchObject({ amount: 150, currency: 'Bs' });
+    expect(con.row).toMatchObject({ amount: 150, currency: 'BOB' });
     const texto = lista(bellido, { ...BASE, valor: 'unos 200' }, { ...NADA, moneda: 'Bs' }) as FilaLista;
     expect(texto.row['amount']).toBeUndefined();
     expect((texto.row['fields'] as Record<string, string>)['valor']).toBe('unos 200');

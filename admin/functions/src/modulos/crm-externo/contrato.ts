@@ -46,10 +46,21 @@ export interface DocumentoDeSalida {
   motivo?: 'uso_extendido';
 }
 
+/** El receptor mide en unidades UTF-16: se recorta a `max` sin partir un par sustituto. */
+function acotadoAlReceptor(t: string, max: number): string {
+  if (t.length <= max) return t;
+  let corto = '';
+  for (const c of t) {
+    if (corto.length + c.length > max) break;
+    corto += c;
+  }
+  return corto;
+}
+
 /** El cuerpo exacto que se firma: las claves en orden fijo y nunca otras. */
 export function cuerpoDelEvento(d: DocumentoDeSalida, eventId: string): string {
   const contacto: Record<string, unknown> = { phone_e164: `+${d.telefono}` };
-  if (d.nombre !== undefined) contacto['full_name'] = d.nombre;
+  if (d.nombre !== undefined) contacto['full_name'] = acotadoAlReceptor(d.nombre, TOPE_NOMBRE);
   if (d.fuente !== undefined) contacto['source'] = d.fuente;
   if (d.adId !== undefined) contacto['referral_data'] = { ad_id: d.adId };
   if (d.optInMarketing !== undefined) contacto['opt_in_marketing'] = d.optInMarketing;
