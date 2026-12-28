@@ -38,7 +38,7 @@ está en `bitacora/2026-12.md`.
   de voz grabada desde el micrófono de la consola. Detalle en la bitácora.
 
 - **Consola y Functions:** `v0.47.0`, en producción desde el 28/12/2026 (`8fb7b669`), con la copia hacia el CRM
-  propio (módulo `crm-externo`) apagada por omisión y encendida solo en el comercio NovuChat. Antes, `v0.46.0`, del 26/12/2026 (10:50), con los datos del asistente
+  propio (módulo `crm-externo`) apagada por omisión y encendida el 28/12 en NovuChat, Centurion, Q'Taco, Walisuma, Casa Bermejo y Bellido. Antes, `v0.46.0`, del 26/12/2026 (10:50), con los datos del asistente
   sin PR apagados. Sin probar por WhatsApp después de esa versión. Antes, `v0.45.0` (25/12); `v0.40.0`, del 20/12/2026 (tarde): «Quitar» de
   Contactos pide confirmación, «Guardar» dice por qué está deshabilitado, textos sin «acá» ni
   recortes, y el servidor rechaza que un administrador se quite a sí mismo (PR #1388; verificado
