@@ -7,7 +7,7 @@
 // ni de reporte (un nodo desactivado deja pasar su entrada). Cuelga de «Normalizar entrada»
 // por debajo de la rama que responde: corre UNA vez, al final, y ahi exige la entrega.
 const items = cnTodos('Armar mensajes');
-cnExigirEntrega(items);
+cnExigirEntrega(items, items.some((i) => i.plan === 'emergencia' || (i.resumen && i.resumen.plan === 'emergencia')));
 const cfg = cnCfg();
 const primero = items[0] || {};
 const mensajes = items.filter((i) => i && i.sinMensajes !== true).map((i) => ({

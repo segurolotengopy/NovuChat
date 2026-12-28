@@ -20,7 +20,8 @@
  *   3. GUARDA el aviso en `plataforma/alertas/eventos/{id_unico}` (idempotente por `id_unico`).
  *   4. ENVÍA si el nivel es `urgente` o `aviso`: máximo 1 correo por hora por tipo de error y el tope diario
  *      (`plataforma/alertas.topeDiario`, por defecto 5, MÁXIMO DURO 8); UNO de los correos del tope queda para
- *      el resumen. `informativo` nunca sale solo: va al resumen. El resto queda `en_resumen`.
+ *      el resumen y, de los inmediatos, el ÚLTIMO queda para `nivel: urgente` (un `aviso` nunca lo gasta). `entrega_urgente`
+ *      no espera una hora sino `VENTANA_ENTREGA_URGENTE_MS`. `informativo` nunca sale solo: va al resumen. El resto queda `en_resumen`.
  *   5. `Idempotency-Key = novuchat:<id_unico>`; hasta 3 intentos (1 s y 4 s) ante red, 5xx o 429/409
  *      concurrente; nunca ante otro 4xx ni ante cuota diaria. Si el envío FALLA, el evento queda guardado
  *      (`envio_fallido`, entra al resumen) y el cupo se devuelve: un fallo no gasta tope.
@@ -81,6 +82,14 @@ export const topeValido = (v: unknown): number => {
 /** Uno de los correos del tope queda reservado al resumen diario. */
 export const inmediatosDe = (tope: number): number => Math.max(0, tope - 1);
 export const HORA_MS = 3_600_000;
+/** El tipo que arma `Flujos/src/core/barridos/armar-alerta.js` cuando no se entregó un mensaje de un turno urgente. */
+export const TIPO_ENTREGA_URGENTE = 'entrega_urgente';
+/**
+ * Espera mínima entre dos correos de `entrega_urgente` (los demás tipos: 1 hora). Dos fallas de la misma hora son dos personas y
+ * avisan las dos. Un minuto es la ventana más corta que no se pisa con un envío en curso: `enviarPorResend` puede tardar 35 s (3 intentos
+ * de 10 s más esperas de 1 s y 4 s) y `liberar` repone la hora anterior del tipo. Un flujo en bucle gasta como mucho los inmediatos del día.
+ */
+export const VENTANA_ENTREGA_URGENTE_MS = 60_000;
 export const MAX_EVENTOS_RESUMEN = 500;
 export type EstadoEvento = 'enviado' | 'en_resumen' | 'envio_fallido';
 
@@ -126,8 +135,8 @@ export interface AlmacenAlertas {
   /** `false` (sin lanzar) si el `id_unico` ya estaba guardado. */
   crear(e: EventoGuardado): Promise<boolean>;
   poner(id: string, estado: EstadoEvento): Promise<void>;
-  /** Reserva atómica: cupo del día (`tope - 1` inmediatos) y 1 por hora por tipo. */
-  reservar(tipo: string, dia: string, ahoraMs: number, tope: number, maxDelTipoPorDia?: number): Promise<Reserva>;
+  /** Reserva atómica: cupo del día (`tope - 1` inmediatos) y 1 por `ventanaMs` (una hora si no se indica) por tipo. */
+  reservar(tipo: string, dia: string, ahoraMs: number, tope: number, maxDelTipoPorDia?: number, ventanaMs?: number): Promise<Reserva>;
   /** Cuenta un aviso repetido (mismo `id_unico` del servidor en la misma hora) en el documento que ya existe. */
   sumarRepetido(id: string): Promise<void>;
   /** Devuelve una reserva: baja el contador del día (y el del tipo, si lo había) y restaura la hora del tipo. */
@@ -172,9 +181,14 @@ export async function procesarEvento(ev: EventoValidado, deps: DepsProceso): Pro
   // Los avisos del servidor (`contenido_bloqueado`: `:bloqueado` e `id-invalido-*`) gastan COMO MÁXIMO 1 correo inmediato por
   // día y NUNCA el último que quede: un emisor que mande basura no puede dejar sin cupo a una alerta real.
   const esBloqueo = ev.tipo_error === TIPO_DEL_SERVIDOR;
+  // El último inmediato del día es de las urgentes reales: los `aviso` y los del servidor reservan con un tope menos (el mismo umbral para
+  // ambos: no se suman). La urgente cuenta con un tope de 2 como mínimo: con `topeDiario: 1` igual sale UNA (más el resumen, 2 al día).
+  const urgente = a.nivel === 'urgente' && !esBloqueo;
+  const topeDelNivel = urgente ? Math.max(2, tope) : Math.max(1, tope - 1);
+  const ventana = urgente && ev.tipo_error === TIPO_ENTREGA_URGENTE ? VENTANA_ENTREGA_URGENTE_MS : HORA_MS;
   let r: Reserva;
   try {
-    r = await deps.almacen.reservar(ev.tipo_error, g.dia, deps.ahoraMs, esBloqueo ? Math.max(1, tope - 1) : tope, esBloqueo ? 1 : undefined);
+    r = await deps.almacen.reservar(ev.tipo_error, g.dia, deps.ahoraMs, topeDelNivel, esBloqueo ? 1 : undefined, ventana);
   } catch {
     // Contención o caída de la base: el evento ya está guardado; va al resumen en vez de perderse con un 500.
     console.error('ALERTA_OPERATIVA_RESERVA_FALLO');
@@ -352,14 +366,14 @@ export function almacenFirestore(): AlmacenAlertas {
     },
     async poner(id, estado) { await eventos().doc(id).update({ estado }); },
     async sumarRepetido(id) { await eventos().doc(id).update({ repetidos: FieldValue.increment(1) }); },
-    async reservar(tipo, dia, ahoraMs, tope, maxDelTipoPorDia) {
+    async reservar(tipo, dia, ahoraMs, tope, maxDelTipoPorDia, ventanaMs = HORA_MS) {
       return db.runTransaction(async (t) => {
         const [d, h, dt] = await Promise.all([t.get(ctl(idDia(dia))), t.get(ctl(idTipo(tipo))), t.get(ctl(`diatipo_${dia}_${tipo}`))]);
         const usados = Number(d.get('enviados') ?? 0);
         const delTipo = Number(dt.get('n') ?? 0);
         if (maxDelTipoPorDia !== undefined && delTipo >= maxDelTipoPorDia) return { ok: false, previoUltimoMs: h.exists ? Number(h.get('ultimoMs') ?? 0) : null };
         const ultimo = h.exists ? Number(h.get('ultimoMs') ?? 0) : null;
-        if (usados >= inmediatosDe(topeValido(tope)) || (ultimo !== null && ahoraMs - ultimo < HORA_MS)) return { ok: false, previoUltimoMs: ultimo };
+        if (usados >= inmediatosDe(topeValido(tope)) || (ultimo !== null && ahoraMs - ultimo < ventanaMs)) return { ok: false, previoUltimoMs: ultimo };
         t.set(ctl(idDia(dia)), { enviados: usados + 1, dia }, { merge: true });
         t.set(ctl(idTipo(tipo)), { ultimoMs: ahoraMs, tipo }, { merge: true });
         if (maxDelTipoPorDia !== undefined) t.set(ctl(`diatipo_${dia}_${tipo}`), { n: delTipo + 1, dia, tipo }, { merge: true });

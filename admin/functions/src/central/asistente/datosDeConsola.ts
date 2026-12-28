@@ -84,12 +84,17 @@ const SE_PRESENTA = /(?<!\p{L})asistente(?!\p{L})/iu;
 /** «No soy un asistente», «soy Carla, una persona»: lo niega aunque traiga la palabra. */
 const LO_NIEGA = /(?<!\p{L})(?:(?:no|ni|nunca|tampoco|sin)(?!\p{L})[^.!?\n]{0,40}(?<!\p{L})asistente|(?:soy|somos|habla|atiende|escribe|saluda)(?!\p{L})[^.!?\n]{0,40}(?<!\p{L})(?:personas?|human[oa]s?))(?!\p{L})/iu;
 
+/** Por qué un texto del comercio no viajaría, aprobado o no; vacío si ninguno. También lo usa `cambiar-dato-consola.mjs`. */
+export function motivoDeMensaje(texto: string, campo: string): string {
+  if (NO_ES_TEXTO.test(texto)) return 'forma';
+  if (campo === 'mensajeSaludo' && (!SE_PRESENTA.test(texto) || LO_NIEGA.test(texto))) return 'sin_presentacion';
+  return motivoDeRechazo({ textos: { x: texto } });
+}
+
 function mensajeDe(valor: unknown, campo: CampoDeConsola, aprobado: unknown, tenantId: string): string | undefined {
   if (typeof valor !== 'string' || valor.trim() === '') return undefined;
   const texto = valor.trim();
-  const motivo = NO_ES_TEXTO.test(texto) ? 'forma'
-    : campo === 'mensajeSaludo' && (!SE_PRESENTA.test(texto) || LO_NIEGA.test(texto)) ? 'sin_presentacion'
-      : motivoDeRechazo({ textos: { x: texto } }) || (aprobado === huellaDeTexto(texto) ? '' : 'sin_aprobar');
+  const motivo = motivoDeMensaje(texto, campo) || (aprobado === huellaDeTexto(texto) ? '' : 'sin_aprobar');
   if (!motivo) return texto;
   logger.warn('configuracionFlujo: dato de consola no entregado', {
     evento: 'configuracion_flujo', tenantId, campo, codigo: motivo.split(':')[0],

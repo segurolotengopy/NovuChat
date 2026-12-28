@@ -249,6 +249,8 @@ export const SUITES_PURAS = [
   'pruebas/plataforma/resetear-ficha-flujo.test.ts',
   'pruebas/plataforma/resetear-telefono-prueba.test.ts',
   'pruebas/plataforma/aplicar-consola-conversaciones.test.ts',
+  // Base falsa en memoria; el proceso hijo sale antes de abrir Firebase.
+  'pruebas/plataforma/cambiar-dato-consola.test.ts',
   'pruebas/plataforma/aplicar-catalogo-externo.test.ts',
   'pruebas/plataforma/aplicar-alias-ars.test.ts',
   'pruebas/plataforma/comprobar-piezas-alta.test.ts',
