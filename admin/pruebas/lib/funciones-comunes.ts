@@ -10,6 +10,8 @@
  *     deben coincidir: dos funciones de la misma forma y otro propósito casi nunca comparten sus literales).
  * Una ventana con menos de 4 tokens «de contenido» (nombre, cadena, número, regex, plantilla) no cuenta: es puntuación
  * (`}); }); });`). Una LÍNEA con código cuenta como clonada si el 60 % de sus tokens cae dentro de una ventana repetida.
+ * Solo suman los BLOQUES de 3 o más líneas clonadas seguidas (sin contar vacías ni comentarios) o los que caen en una
+ * función clon: una o dos líneas sueltas iguales son una coincidencia, no una copia (datos en el documento).
  * Además se extraen las funciones de 40 tokens o más y se informa cuáles son clon (igual salvo nombres) de una función
  * de otra carpeta, con la ruta de la pieza que debe incluirse.
  *
@@ -24,14 +26,16 @@ export const VENTANA_EXACTA = 12;
 export const VENTANA_NORMALIZADA = 30;
 export const FUNCION_MIN_TOKENS = 40;
 export const FRACCION_DE_LINEA = 0.6;
+export const LINEAS_SEGUIDAS = 3;
 const CONTENIDO_MIN = 4;
 
 /** Un token: el hash de su texto, el hash con los identificadores igualados, su línea, su posición y si es «de contenido». */
 type Tok = { exacto: number; norm: number; linea: number; inicio: number; fin: number; contenido: boolean };
 export type FuncionClon = { nombre: string; archivo: string; linea: number; par: string };
-export type Medida = { lineasConCodigo: number; duplicadoLineas: number; funcionesClon: FuncionClon[] };
+export type Bloque = { archivo: string; desde: number; hasta: number; lineas: number };
+export type Medida = { lineasConCodigo: number; duplicadoLineas: number; bloques: Bloque[]; funcionesClon: FuncionClon[] };
 
-type Archivo = { origen: number; ruta: string; tokens: Tok[]; funciones: { nombre: string; linea: number; clave: number }[] };
+type Archivo = { origen: number; ruta: string; tokens: Tok[]; funciones: { nombre: string; linea: number; hasta: number; clave: number }[] };
 
 /** Archivos de código de una carpeta, a cualquier profundidad, sin pruebas. */
 export function archivosDe(dir: string): string[] {
@@ -96,7 +100,7 @@ function leer(ruta: string, origen: number): Archivo {
           nombre = nodo.id?.name ?? nombreHeredado ?? '(anónima)';
           const desde = primerToken(tokens, nodo.start);
           const n = primerToken(tokens, nodo.end) - desde;
-          if (n >= FUNCION_MIN_TOKENS) funciones.push({ nombre, linea: nodo.loc.start.line, clave: claveDe(tokens, desde, n, true) });
+          if (n >= FUNCION_MIN_TOKENS) funciones.push({ nombre, linea: nodo.loc.start.line, hasta: nodo.loc.end.line, clave: claveDe(tokens, desde, n, true) });
         } else if (nodo.type === 'VariableDeclarator' && nodo.id?.name) nombre = nodo.id.name;
         else if (nodo.type === 'Property' && nodo.key?.name) nombre = nodo.key.name;
         for (const k of Object.keys(nodo)) {
@@ -138,9 +142,9 @@ function* ventanas(a: Archivo, ventana: number, normalizada: boolean): Generator
 
 /**
  * Mide cada cliente: `clientes` es la carpeta `Flujos/clientes`, `comun` es `Flujos/src`. Devuelve, por cliente con código en
- * `src/`, sus líneas con código, las clonadas y las funciones clon.
+ * `src/`, sus líneas con código, las clonadas, los bloques que las suman y las funciones clon.
  */
-export function medir(clientes: string, comun: string, raiz: string): Record<string, Medida> {
+export function medir(clientes: string, comun: string, raiz: string, seguidas = LINEAS_SEGUIDAS): Record<string, Medida> {
   const nombres = readdirSync(clientes, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name).sort();
   const origenes = ['(común)', ...nombres];
   const cargar = (dir: string, origen: number): Archivo[] => archivosDe(dir).map((ruta) => leer(ruta, origen));
@@ -159,7 +163,7 @@ export function medir(clientes: string, comun: string, raiz: string): Record<str
     const origen = idx + 1;
     const propios = todos.filter((a) => a.origen === origen);
     if (propios.length === 0) return;
-    const m: Medida = { lineasConCodigo: 0, duplicadoLineas: 0, funcionesClon: [] };
+    const m: Medida = { lineasConCodigo: 0, duplicadoLineas: 0, bloques: [], funcionesClon: [] };
     for (const a of propios) {
       const cubierto = new Uint8Array(a.tokens.length);
       const marcar = (indice: Map<number, number>, ventana: number, normalizada: boolean): void => {
@@ -170,9 +174,11 @@ export function medir(clientes: string, comun: string, raiz: string): Record<str
       };
       marcar(exacta, VENTANA_EXACTA, false);
       marcar(norm, VENTANA_NORMALIZADA, true);
+      const enFuncionClon = new Set<number>();
       for (const f of a.funciones) {
         const par = fun.get(f.clave);
         if (par && par.origen !== origen) {
+          for (let l = f.linea; l <= f.hasta; l++) enFuncionClon.add(l);
           m.funcionesClon.push({ nombre: f.nombre, archivo: relative(raiz, a.ruta), linea: f.linea, par: `${par.ruta}:${par.linea} ${par.nombre}${par.origen === 0 ? '' : ` (cliente ${origenes[par.origen]})`}` });
         }
       }
@@ -182,10 +188,20 @@ export function medir(clientes: string, comun: string, raiz: string): Record<str
         e[0]++; e[1] += cubierto[k];
         porLinea.set(t.linea, e);
       });
-      for (const [total, cub] of porLinea.values()) {
+      // Las líneas clonadas seguidas (sin contar las vacías ni los comentarios) forman un bloque. Un bloque corto es una coincidencia, salvo que esté en una función clon.
+      let bloque: number[] = [];
+      const cerrar = (): void => {
+        if (bloque.length >= seguidas || bloque.some((l) => enFuncionClon.has(l))) {
+          m.bloques.push({ archivo: relative(raiz, a.ruta), desde: bloque[0]!, hasta: bloque.at(-1)!, lineas: bloque.length });
+          m.duplicadoLineas += bloque.length;
+        }
+        bloque = [];
+      };
+      for (const [linea, [total, cub]] of porLinea) {
         m.lineasConCodigo++;
-        if (cub / total >= FRACCION_DE_LINEA) m.duplicadoLineas++;
+        if (cub / total >= FRACCION_DE_LINEA) bloque.push(linea); else cerrar();
       }
+      cerrar();
     }
     salida[nombre] = m;
   });

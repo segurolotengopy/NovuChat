@@ -1,13 +1,13 @@
 {
   "medidoEl": "2026-12-28",
-  "medidoSobre": "origin/main 5374d24de",
-  "unidad": "líneas con código de Flujos/clientes/<tenant>/src/ clonadas de Flujos/src/ o de otro cliente (método: admin/pruebas/lib/funciones-comunes.ts)",
-  "regla": "duplicadoMax solo baja: bajarlo es editar este archivo y TOPES_CONGELADOS en admin/pruebas/core/funciones-comunes.test.ts en el mismo PR; un cliente nuevo nace con 0",
+  "medidoSobre": "origin/main 3322873f8",
+  "unidad": "líneas con código de Flujos/clientes/<tenant>/src/ clonadas de Flujos/src/ o de otro cliente, en bloques de 3 o más seguidas o en una función clon (método: admin/pruebas/lib/funciones-comunes.ts)",
+  "regla": "duplicadoMax solo baja, salvo el caso «Cuando lo que crece es lo común» de docs/arquitectura/funciones-comunes.md; cambiarlo es editar este archivo y TOPES_CONGELADOS en admin/pruebas/core/funciones-comunes.test.ts en el mismo PR; un cliente nuevo nace con 0",
   "topes": {
-    "agenda-minima": { "duplicadoMax": 349, "motivo": "425 el 18/12/2026; baja 76: las utilidades de nodo y la atención del teléfono pasaron a core (tanda 1)" },
-    "casa-bermejo": { "duplicadoMax": 454, "motivo": "470 el 18/12/2026; baja 16" },
-    "novuchat": { "duplicadoMax": 408, "motivo": "391 el 18/12/2026; las 17 de más vienen de piezas nuevas en Flujos/src/ que se parecen a lo que el chat ya tenía; sus propios cambios suman 0" },
-    "qtaco-redireccion": { "duplicadoMax": 3, "motivo": "igual que el 18/12/2026" },
-    "venta-minima": { "duplicadoMax": 994, "motivo": "972 el 18/12/2026; 18 de las 22 de más vienen de piezas nuevas en Flujos/src/ y 4 de sus propios cambios (pliegue de homoglifos en cobro.js y comun.js)" }
+    "agenda-minima": { "duplicadoMax": 256, "motivo": "340 el 18/12/2026 con este mismo criterio; baja 84: las utilidades de nodo y la atención del teléfono pasaron a core (tanda 1)" },
+    "casa-bermejo": { "duplicadoMax": 318, "motivo": "350 el 18/12/2026 con este mismo criterio; baja 32" },
+    "novuchat": { "duplicadoMax": 311, "motivo": "302 el 18/12/2026 con este mismo criterio; de las 9 de más, 8 vienen de piezas nuevas en Flujos/src/ que se parecen a lo que el chat ya tenía y 1 de sus propios cambios" },
+    "qtaco-redireccion": { "duplicadoMax": 0, "motivo": "sus 3 líneas repetidas son coincidencias sueltas, que no cuentan" },
+    "venta-minima": { "duplicadoMax": 790, "motivo": "775 el 18/12/2026 con este mismo criterio; de las 15 de más, 11 vienen de piezas nuevas en Flujos/src/ y 4 de sus propios cambios (pliegue de homoglifos en cobro.js y comun.js)" }
   }
 }

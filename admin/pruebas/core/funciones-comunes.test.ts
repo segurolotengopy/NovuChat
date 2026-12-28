@@ -8,10 +8,11 @@
  * Mide, por cliente, las líneas de `Flujos/clientes/<t>/src/` clonadas de `Flujos/src/` o de otro cliente (método y
  * límites en `pruebas/lib/funciones-comunes.ts` y en `docs/arquitectura/funciones-comunes.md`) y falla si:
  *  (a) las líneas clonadas de un cliente superan su `duplicadoMax` de `docs/arquitectura/funciones-comunes.json`
- *      (el mensaje nombra las funciones clon y la pieza común que debe incluirse);
+ *      (el mensaje da archivo y líneas de cada bloque que cuenta, y las funciones clon con la pieza común que debe incluirse);
  *  (b) un cliente con código en `src/` no tiene entrada: un cliente nuevo nace con 0;
- *  (c) un `duplicadoMax` SUBE por encima del tope congelado de abajo, o una entrada nueva no es 0: el tope solo baja.
- *      Bajarlo es editar el JSON Y `TOPES_CONGELADOS` en el mismo PR; el aviso dice cuándo hacerlo.
+ *  (c) un `duplicadoMax` SUBE por encima del tope congelado de abajo, o una entrada nueva no es 0: el tope solo baja,
+ *      salvo el caso «Cuando lo que crece es lo común» del documento. Cambiarlo es editar el JSON Y `TOPES_CONGELADOS`
+ *      en el mismo PR; el aviso dice cuándo se puede bajar.
  * No cubre «misma función, otra implementación», `construir.mjs` ni `Flujos/experimental/` (ver el documento).
  * Cada regla trae su contraprueba con directorios temporales o con la función pura `problemas`.
  */
@@ -28,34 +29,46 @@ const COMUN = join(CARPETA_FLUJOS_DEL_REPO, 'src');
 const TOPES = join(RAIZ, 'docs/arquitectura/funciones-comunes.json');
 
 /**
- * TOPES CONGELADOS (medidos el 28/12/2026 sobre `origin/main`; el motivo de cada uno está en el JSON). Solo BAJAN: el JSON no puede declarar más que esto y un
- * cliente que no está aquí nace con 0. Subir una cifra en esta lista es justo lo que la revisión debe rechazar.
+ * TOPES CONGELADOS (medidos el 28/12/2026 sobre `origin/main`; el motivo de cada uno está en el JSON).
+ * El JSON no puede declarar más que esto y un cliente que no está aquí nace con 0. Una cifra de esta lista solo BAJA, salvo el
+ * caso «Cuando lo que crece es lo común» de `docs/arquitectura/funciones-comunes.md`: la revisión rechaza toda subida que no
+ * cumpla sus tres condiciones.
  */
 const TOPES_CONGELADOS: Readonly<Record<string, number>> = {
-  'agenda-minima': 349,
-  'casa-bermejo': 454,
-  'novuchat': 408,
-  'qtaco-redireccion': 3,
-  'venta-minima': 994,
+  'agenda-minima': 256,
+  'casa-bermejo': 318,
+  'novuchat': 311,
+  'qtaco-redireccion': 0,
+  'venta-minima': 790,
 };
 
 type Topes = { topes: Record<string, { duplicadoMax?: unknown }> };
 
-function problemas(medido: Record<string, Pick<Medida, 'duplicadoLineas' | 'funcionesClon'>>, json: Topes, congelados: Readonly<Record<string, number>>): string[] {
+type Medido = Pick<Medida, 'duplicadoLineas' | 'bloques' | 'funcionesClon'>;
+
+/** Los bloques que cuentan, un renglón por archivo: `ruta: 12-18, 40-52`. */
+function bloquesPorArchivo(m: Medido): string[] {
+  const porArchivo = new Map<string, string[]>();
+  for (const b of m.bloques) porArchivo.set(b.archivo, [...(porArchivo.get(b.archivo) ?? []), b.desde === b.hasta ? `${b.desde}` : `${b.desde}-${b.hasta}`]);
+  return [...porArchivo].map(([archivo, lineas]) => `  - ${archivo}: ${lineas.join(', ')}`);
+}
+
+function problemas(medido: Record<string, Medido>, json: Topes, congelados: Readonly<Record<string, number>>): string[] {
   const salida: string[] = [];
   const topes = json.topes ?? {};
   for (const [t, e] of Object.entries(topes).sort(([a], [b]) => a.localeCompare(b))) {
     const max = e?.duplicadoMax;
     if (!Number.isInteger(max) || (max as number) < 0) { salida.push(`${t}: "duplicadoMax" no es un entero de 0 en adelante.`); continue; }
     const base = Object.hasOwn(congelados, t) ? congelados[t] : 0;
-    if ((max as number) > base) salida.push(`${t}: "duplicadoMax" ${max as number} sube sobre el tope congelado ${base}: el tope solo baja${Object.hasOwn(congelados, t) ? '' : ' (un cliente nuevo nace con 0)'}.`);
+    if ((max as number) > base) salida.push(`${t}: "duplicadoMax" ${max as number} sube sobre el tope congelado ${base}: el tope solo baja, salvo el caso «Cuando lo que crece es lo común» de funciones-comunes.md${Object.hasOwn(congelados, t) ? '' : ' (un cliente nuevo nace con 0)'}.`);
   }
   for (const [t, m] of Object.entries(medido).sort(([a], [b]) => a.localeCompare(b))) {
     const e = topes[t];
     if (!e) { salida.push(`${t}: tiene ${m.duplicadoLineas} líneas clonadas y no tiene entrada en funciones-comunes.json (un cliente nuevo nace con 0).`); continue; }
     if (Number.isInteger(e.duplicadoMax) && m.duplicadoLineas > (e.duplicadoMax as number)) {
-      const clones = m.funcionesClon.map((f) => `  - ${f.archivo}:${f.linea} ${f.nombre} repite ${f.par}`).join('\n');
-      salida.push(`${t}: ${m.duplicadoLineas} líneas clonadas superan su tope de ${e.duplicadoMax as number} (+${m.duplicadoLineas - (e.duplicadoMax as number)}). Incluir la pieza común en vez de copiarla; si la tienen dos clientes, subirla a Flujos/src/. Si el PR no toca este cliente, lo que creció es Flujos/src/ (ver «Cuando lo que crece es lo común» en funciones-comunes.md).${clones ? `\n${clones}` : ''}`);
+      const clones = m.funcionesClon.map((f) => `  - ${f.archivo}:${f.linea} ${f.nombre} repite ${f.par}`);
+      const detalle = ['Líneas que cuentan (TODAS las del cliente: incluye las copias anteriores a este PR, no solo lo nuevo):', ...bloquesPorArchivo(m), ...(clones.length ? ['Funciones enteras repetidas (también incluye las anteriores):', ...clones] : [])];
+      salida.push(`${t}: ${m.duplicadoLineas} líneas clonadas superan su tope de ${e.duplicadoMax as number} (+${m.duplicadoLineas - (e.duplicadoMax as number)}). Incluir la pieza común en vez de copiarla; si la tienen dos clientes, subirla a Flujos/src/. Si el PR no toca este cliente, lo que creció es Flujos/src/ (ver «Cuando lo que crece es lo común» en funciones-comunes.md).\n${detalle.join('\n')}`);
     }
   }
   return salida;
@@ -177,6 +190,21 @@ describe('funciones comunes compartidas: contrapruebas', () => {
     expect(fallos()).toEqual([]);
   });
 
+  it('una o dos líneas iguales sueltas no cuentan; una función corta copiada, sí', () => {
+    const inicial = "  const inicial = nombre.charAt(0).toUpperCase() + nombre.slice(1);";
+    const corta = 'function xxDigitos(v) {\n  return String(v === undefined || v === null ? \'\' : v).replace(/\\D/g, \'\');\n}\n';
+    const comun = { 'Flujos/src/uno.js': `function saludar(nombre) {\n${inicial}\n  return 'Hola ' + inicial;\n}\n`, 'Flujos/src/dos.js': corta };
+    const suelta = arbol({ ...comun, 'Flujos/clientes/zeta/src/a.js': `function firmar(nombre, fecha) {\n${inicial}\n  return [fecha, inicial].join(' / ');\n}\n` });
+    expect(medir(suelta.clientes, suelta.comun, suelta.raiz, 1).zeta.duplicadoLineas).toBe(1); // la línea sí coincide…
+    expect(medir(suelta.clientes, suelta.comun, suelta.raiz).zeta.duplicadoLineas).toBe(0); // …y no cuenta
+    const copiada = arbol({ ...comun, 'Flujos/clientes/zeta/src/a.js': `const relleno = 7;\n${corta}` });
+    const medido = medir(copiada.clientes, copiada.comun, copiada.raiz);
+    expect(medido.zeta.duplicadoLineas).toBe(3);
+    const fallo = problemas(medido, { topes: { zeta: { duplicadoMax: 0 } } }, { zeta: 0 }).join('\n');
+    expect(fallo).toMatch(/Flujos\/clientes\/zeta\/src\/a\.js: 2-4/);
+    expect(fallo).toMatch(/incluye las copias anteriores a este PR/);
+  });
+
   it('un cliente nuevo por datos (sin código en `src/`) no necesita entrada', () => {
     const d = arbol({
       'Flujos/src/modulos/uno/limpiar.js': FUNCION_COMUN('abc'),
@@ -202,14 +230,14 @@ describe('funciones comunes compartidas: contrapruebas', () => {
   });
 
   it('subir un tope falla, también el de un cliente que no estaba congelado', () => {
-    const medido = { zeta: { duplicadoLineas: 3, funcionesClon: [] } };
+    const medido = { zeta: { duplicadoLineas: 3, bloques: [], funcionesClon: [] } };
     expect(problemas(medido, { topes: { zeta: { duplicadoMax: 10 } } }, { zeta: 5 }).join('\n')).toMatch(/sube sobre el tope congelado 5/);
     expect(problemas({}, { topes: { nuevo: { duplicadoMax: 1 } } }, {}).join('\n')).toMatch(/nace con 0/);
     expect(problemas({}, { topes: { nuevo: { duplicadoMax: 0 } } }, {})).toEqual([]);
   });
 
   it('un cliente con código y sin entrada falla; un tope mal formado falla', () => {
-    expect(problemas({ nuevo: { duplicadoLineas: 0, funcionesClon: [] } }, { topes: {} }, {}).join('\n')).toMatch(/no tiene entrada/);
+    expect(problemas({ nuevo: { duplicadoLineas: 0, bloques: [], funcionesClon: [] } }, { topes: {} }, {}).join('\n')).toMatch(/no tiene entrada/);
     expect(problemas({}, { topes: { zeta: { duplicadoMax: -1 } } }, {}).join('\n')).toMatch(/entero de 0/);
     expect(problemas({}, { topes: { zeta: { duplicadoMax: '3' } } }, {}).join('\n')).toMatch(/entero de 0/);
   });

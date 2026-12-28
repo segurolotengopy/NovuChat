@@ -29,17 +29,20 @@ de su tope de código propio y copiar una pieza común, y eso solo lo ve esta.
 2. Una ventana de **12 tokens exactos**, o de **30 tokens iguales salvo los nombres de identificadores** (cadenas,
    números y expresiones regulares deben coincidir), que aparece en `Flujos/src/` o en el `src/` de otro cliente, queda
    «clonada». Una ventana con menos de 4 tokens de contenido (solo puntuación) no cuenta.
-3. Una línea con código cuenta como clonada si el 60 % de sus tokens cae en una ventana clonada.
+3. Una línea con código es clonada si el 60 % de sus tokens cae en una ventana clonada. **Solo suman los bloques de 3 o más
+   líneas clonadas seguidas** (sin contar vacías ni comentarios), o los que caen en una función clon (punto 4). Una o dos
+   líneas sueltas iguales son una coincidencia. Por qué 3: ver «Por qué bloques de 3 líneas».
 4. Las funciones de 40 tokens o más se comparan enteras (igual salvo nombres); si una coincide, el mensaje del fallo
-   dice qué pieza común debe incluirse.
+   dice qué pieza común debe incluirse. El mensaje da también archivo y líneas de cada bloque que cuenta; son todos los del
+   cliente, también los anteriores al PR (la prueba no conoce el historial).
 5. **Trinquete:** las líneas clonadas de cada cliente no pueden superar su `duplicadoMax` de
-   `docs/arquitectura/funciones-comunes.json`. El tope solo baja: la prueba lo compara con `TOPES_CONGELADOS` (la
-   misma cifra, en el código de la prueba), falla si el JSON sube sobre ella y falla si un cliente con código no tiene
-   entrada. Un cliente nuevo nace con 0. Bajar un tope es editar los dos sitios en el mismo PR; la prueba avisa cuándo.
+   `docs/arquitectura/funciones-comunes.json`. El tope solo baja, salvo el caso
+   «Cuando lo que crece es lo común»: la prueba lo compara con `TOPES_CONGELADOS` (la misma cifra, en el código de la prueba), falla si el JSON sube sobre ella y falla si un cliente con código no tiene
+   entrada. Un cliente nuevo nace con 0. Cambiar un tope es editar los dos sitios en el mismo PR; la prueba avisa cuándo se puede bajar.
 6. **Contrapruebas** con directorios temporales: un clon plantado con otro prefijo falla y nombra la pieza común; el mismo
    clon entre dos clientes falla; código distinto pasa; un clon dentro de su tope pasa; subir un tope falla, también el
    de un cliente no congelado; agregar una copia falla y quitarla vuelve a pasar; un cliente sin `src/` no necesita entrada;
-   un archivo que no se puede analizar falla en vez de quedar sin medir.
+   una línea suelta igual no cuenta y una función de 3 líneas copiada sí; un archivo que no se puede analizar falla en vez de quedar sin medir.
 7. **Tiempo:** unos 4 a 6 segundos en la laptop (28/12/2026), casi todo en leer y tokenizar.
 
 ## Límite declarado
@@ -48,7 +51,9 @@ de su tope de código propio y copiar una pieza común, y eso solo lo ve esta.
   de cada cliente (36 de 468 líneas en el chat, 132 de 639 en Casa Bermejo, 138 de 585 en Bellido, 617 de 1.662 en
   Q'Taco). Eso sigue dependiendo de la revisión del PR y de la declaración en `PROPIO.md`.
 - No cubre `construir.mjs` (segunda medida del informe, aún sin tope), ni `Flujos/experimental/` (la copia de
-  `captacion.js` en `chat.js` no se cuenta), ni las funciones de menos de 40 tokens como unidad (sí entran por ventana).
+  `captacion.js` en `chat.js` no se cuenta), ni las funciones de menos de 40 tokens como unidad (sí entran por bloque).
+- **Una función de una sola línea y menos de 40 tokens copiada suelta no se ve** (57 de las 70 que hay en `Flujos/src/`), ni
+  una copia recortada a 1 o 2 líneas. Es el precio de no frenar PR por coincidencias.
 - Falsos positivos posibles en código de forma fija (constructores de objetos, validadores). Una función chica con
   contenido mínimo puede igualar a otra de otro propósito; por eso el piso de tokens de contenido y la exigencia de
   literales iguales. La lista de excepciones declaradas con su porqué **no existe todavía**: si hace falta, se agrega
@@ -56,38 +61,55 @@ de su tope de código propio y copiar una pieza común, y eso solo lo ve esta.
 - Un clon no siempre se puede incluir tal cual: el Code de n8n concatena librerías y dos piezas con el mismo nombre
   chocan. El fallo dice qué compartir; no garantiza que el cambio sea de una línea.
 - Las cifras de la prueba **no coinciden** con las del informe: el informe usó tres niveles (12, 14 y 30 tokens) y
-  ajustó a mano; la prueba usa dos (12 y 30). Por eso los topes son levemente menores (ver abajo). Lo que sí
+  ajustó a mano; la prueba usa dos (12 y 30) y no cuenta las líneas sueltas. Por eso los topes son menores (ver abajo). Lo que sí
   coincide es el orden de magnitud y los pares más grandes.
+
+## Por qué bloques de 3 líneas
+
+Medido el 28/12/2026. «PR frenados sin tocar al cliente»: los 51 PR fusionados entre el 18 y el 28/12 que cambiaron
+`Flujos/src/` o `Flujos/clientes/`, contando los que habrían subido la cifra de un cliente cuyo `src/` no tocaron.
+«Funciones cortas»: las de `Flujos/src/` copiadas tal cual a un cliente, cuántas se siguen viendo.
+
+| Líneas seguidas mínimas | Bellido | Bermejo | Chat | Q'Taco | PR frenados sin tocar al cliente | Funciones de 2-3 líneas | De 4-5 líneas |
+|---|---|---|---|---|---|---|---|
+| 1 (antes) | 350 | 454 | 408 | 994 | 18 de 51 | 116 de 119 | 201 de 201 |
+| 2 | 302 | 396 | 351 | 880 | 13 de 51 | 116 de 119 | 201 de 201 |
+| **3** | **256** | **318** | **311** | **790** | **9 de 51** | **108 de 119** | **200 de 201** |
+| 5 | 183 | 236 | 234 | 630 | 5 de 51 | 38 de 119 | 185 de 201 |
+
+Con 3 se frena la mitad que antes y casi no se pierde ninguna copia real; con 5 se escapan dos de cada tres funciones de 2 o
+3 líneas. Las de 6 líneas o más se ven todas con cualquiera de los cuatro.
 
 ## Cuando lo que crece es lo común
 
 La cifra de un cliente también sube **sin que nadie toque al cliente**: basta con que entre a `Flujos/src/` una pieza que
-se parece a algo que él ya tenía. Pasó entre el 18 y el 28/12/2026 (ver la tabla). En ese caso el PR de la pieza común
-falla nombrando a un cliente que no tocó. Qué hacer, en este orden:
+se parece a algo que él ya tenía. Con el criterio de hoy le habría pasado a 9 de 51 PR en diez días. En ese caso el PR de la
+pieza común falla nombrando a un cliente que no tocó. Qué hacer, en este orden:
 
 1. Si la pieza nueva sale de ese cliente, que el mismo PR lo haga incluirla: la cifra baja.
 2. Si no se puede sin cambiar el JSON armado de su flujo, el PR vuelve a medir el tope, en los dos sitios, y escribe el
-   `motivo`. Es la única subida admisible: la revisión comprueba que el `src/` del cliente no cambió en ese PR.
+   `motivo`. **Es la única subida admisible**, y solo si se cumplen las tres condiciones:
+   - el `src/` de ese cliente no cambia en el PR;
+   - el aumento viene de `Flujos/src/`: el `motivo` nombra la pieza, y con esa pieza como estaba en `main` la cifra no sube;
+   - ningún otro cliente crece en líneas clonadas por su propio código: quien haya cambiado su `src/` en ese PR queda en su
+     cifra anterior o menos. Así no pasa por «común» una copia de un cliente a otro.
 
-La prueba no distingue los dos casos (lee el disco, no el historial): lo decide la revisión.
+Las tres las comprueba la revisión del PR, no la prueba (lee el disco, no el historial). Lo que la prueba sí impide es subir
+el JSON sin tocar `TOPES_CONGELADOS`, de modo que toda subida se ve en el diff.
 
 ## Topes al 28/12/2026 (verificado)
 
-Medidos con la prueba sobre `origin/main` (`5374d24de`), en líneas con código:
+Medidos con la prueba sobre `origin/main` (`3322873f8`), en líneas con código. Las dos fechas usan el criterio de 3 líneas:
 
 | Cliente | 18/12 | 28/12 (`duplicadoMax`) | Causa |
 |---|---|---|---|
-| Bellido (`agenda-minima`) | 425 | 349 | Utilidades de nodo y atención del teléfono pasaron a core |
-| Casa Bermejo | 470 | 454 | Baja neta de 16 |
-| Chat de NovuChat (`novuchat`) | 391 | 408 | +17 por piezas nuevas en `Flujos/src/`; sus cambios suman 0 |
-| `qtaco-redireccion` | 3 | 3 | Sin cambio |
-| Q'Taco (`venta-minima`) | 972 | 994 | +18 por piezas nuevas en `Flujos/src/`; +4 por sus propios cambios |
+| Bellido (`agenda-minima`) | 340 | 256 | Utilidades de nodo y atención del teléfono pasaron a core |
+| Casa Bermejo | 350 | 318 | Baja neta de 32 |
+| Chat de NovuChat (`novuchat`) | 302 | 311 | +8 por piezas nuevas en `Flujos/src/`; +1 por sus propios cambios |
+| `qtaco-redireccion` | 0 | 0 | Sus 3 líneas repetidas son coincidencias sueltas |
+| Q'Taco (`venta-minima`) | 775 | 790 | +11 por piezas nuevas en `Flujos/src/`; +4 por sus propios cambios |
 
-La causa se midió cruzando el código del cliente de una fecha con el resto del repositorio de la otra, y volviendo cada
-pieza común a su versión del 18/12 de a una. La que más pesa es `modulos/venta-digital/atajos-de-turno.js` (7 líneas del
-chat y 3 de Q'Taco); en Q'Taco siguen `texto-libre-del-modelo.js` (5) y `cobro.js` (4), del mismo módulo.
-`core/sin-agente/agenda/utilidades-de-nodo.js` explica 2 líneas de Q'Taco y ninguna del chat: esas funciones ya se
-contaban contra el módulo venta-digital.
+La causa se midió cruzando el código del cliente de una fecha con el resto del repositorio de la otra.
 
 **Qué se puede reutilizar hoy sin cambiar un byte del JSON armado: nada.** El armador pega archivos enteros separados por
 una línea en blanco, y ninguna pieza de `Flujos/src/` está entera, byte a byte, dentro del código del chat, de Q'Taco ni de
