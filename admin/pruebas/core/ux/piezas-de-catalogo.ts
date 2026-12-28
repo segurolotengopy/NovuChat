@@ -5,8 +5,8 @@
  * el botón del catálogo (`cwConBotonCatalogo`) y el botón aparte de la lista (`cwMensajeBotonCatalogo`, I-B). «Usar» es LLAMARLAS desde el código de un nodo (sin comentarios): una pieza solo incluida,
  * o una llamada anulada, no cuenta. Un flujo que no las usa figura en `SIN_PIEZAS_COMUNES` con su porqué y su vencimiento; sin eso, la prueba falla.
  *
- * Toda excepción de la invariante (esta lista, `SIN_ADAPTADOR`, `DADOS_DE_BAJA` y las de cada punto) lleva `vence` a más tardar el 31/01/2027, como
- * `core/migracion/excepciones.ts`. Vencida, la prueba falla: o se cierra, o se renueva con una decisión de Andres.
+ * Toda excepción de la invariante (esta lista, `SIN_ADAPTADOR`, `DADOS_DE_BAJA` y las de cada punto) lleva `vence` a más tardar el 31/01/2027 o, si es de la renovación
+ * única, la fecha de su tanda (`core/migracion/renovacion.ts`). Vencida, la prueba falla: o se cierra, o se renueva con una decisión de Andres.
  *
  * LÍMITE (revisión r2, I-B): hoy ningún flujo de venta llama a las piezas (todos figuran en `SIN_PIEZAS_COMUNES`), así que los casos de conversación de
  * `ux-catalogo` NO miden las piezas: anularlas no los pone en rojo; lo que falla son las pruebas unitarias de cada pieza y la comprobación I2 de este archivo.
@@ -16,25 +16,26 @@
  */
 import type { Flujo } from '../../lib/flujo';
 import { sinComentarios } from '../migracion/comprobaciones';
+import { limiteDe, renovarFlujo, type Tanda } from '../migracion/renovacion';
 import { leerFuentes } from '../fuente-vm';
 
 /** Una excepción declarada: su porqué y la fecha (AAAA-MM-DD) en que vence. */
-export interface ExcepcionConVencimiento { motivo: string; vence: string }
+export interface ExcepcionConVencimiento { motivo: string; vence: string; renovada?: Tanda }
 
-/** El tope de vencimiento de toda excepción de esta invariante (igual que `VENCE` de `core/migracion/excepciones.ts`). */
+/** El tope de vencimiento de toda excepción de esta invariante que no esté renovada. */
 export const VENCE_MAXIMO = '2027-01-31';
 
 const AAAA_MM_DD = /^\d{4}-\d{2}-\d{2}$/;
 const instante = (f: string): number => (AAAA_MM_DD.test(f) ? new Date(`${f}T00:00:00Z`).getTime() : NaN);
 
-/** La forma y la vigencia de un mapa de excepciones: motivo con sustancia, `vence` válido, no pasado de `VENCE_MAXIMO` y no vencido a `hoy`. Vacío = en regla. */
+/** La forma y la vigencia de un mapa de excepciones: motivo con sustancia, `vence` válido, no pasado de su límite (`VENCE_MAXIMO`, o el de la renovación) y no vencido a `hoy`. Vacío = en regla. */
 export function problemasDeVencimiento(excepciones: Record<string, ExcepcionConVencimiento>, hoy: Date = new Date()): string[] {
   const p: string[] = [];
   for (const [k, e] of Object.entries(excepciones)) {
     if (e.motivo.trim().length <= 30) p.push(`${k}: la excepción necesita su porqué`);
     const t = instante(e.vence);
     if (Number.isNaN(t)) p.push(`${k}: «vence» no es una fecha AAAA-MM-DD`);
-    else if (t > instante(VENCE_MAXIMO)) p.push(`${k}: vence ${e.vence}, después del tope ${VENCE_MAXIMO}`);
+    else if (t > instante(limiteDe(e, VENCE_MAXIMO))) p.push(`${k}: vence ${e.vence}, después del tope ${limiteDe(e, VENCE_MAXIMO)}`);
     else if (hoy.getTime() > t + 86_400_000) p.push(`${k}: VENCIÓ el ${e.vence}: o se cierra, o se renueva con una decisión de Andres`);
   }
   return p;
@@ -85,5 +86,5 @@ export const DADOS_DE_BAJA: Record<string, ExcepcionConVencimiento> = {};
  * Este PR (B1) crea las piezas; ningún flujo las usa todavía: la migración es por comercio, un PR cada uno.
  */
 export const SIN_PIEZAS_COMUNES: Record<string, ExcepcionConVencimiento> = {
-  'walisuma.json': { vence: VENCE_MAXIMO, motivo: 'Desde la Etapa 3a (01/12/2026) INCLUYE las piezas base del botón y de la intención y llama a sus complementos con opciones por dato (`cwConBotonCatalogoConOpciones`, `icPideCatalogoConOpciones`), pero todavía no la lista (`icMensajeLista`) ni el botón aparte de la lista: su catálogo por categorías sigue siendo el propio (`wl-venta.js`). Se cierra cuando el complemento se fusione con la pieza base y Walisuma adopte la lista, con su revisión y su publicación.' },
+  'walisuma.json': { ...renovarFlujo('walisuma.json'), motivo: 'Desde la Etapa 3a (01/12/2026) INCLUYE las piezas base del botón y de la intención y llama a sus complementos con opciones por dato (`cwConBotonCatalogoConOpciones`, `icPideCatalogoConOpciones`), pero todavía no la lista (`icMensajeLista`) ni el botón aparte de la lista: su catálogo por categorías sigue siendo el propio (`wl-venta.js`). Se cierra cuando el complemento se fusione con la pieza base y Walisuma adopte la lista, con su revisión y su publicación.' },
 };

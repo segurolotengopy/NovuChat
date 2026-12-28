@@ -25,6 +25,7 @@
 | `zona-de-escritura.md` | El gancho de Claude Code que limita a cada agente a su zona: de dónde lee la zona, qué rechaza y qué no cubre |
 | `conversaciones.md` | Conversaciones: la callable `buscarConversaciones`, los campos derivados que escribe la ingesta, la normalización congelada, la pantalla nueva detrás de `consolaConversaciones`, los scripts de bandera y relleno, y el resumen de H2 |
 | `estado-de-conversacion.md` | F3b: el contrato del estado de la conversación en el servidor (opción O2): petición `sesion`, respuesta `conversacion`/`visto`, `comprometer`/`asentar`, documentos de turno, política de falla, enmiendas a `Analisis/41` y lista de PR |
+| `excepciones-con-fecha.md` | Las excepciones con fecha de las pruebas: el aviso anticipado (script, workflow e Issue única), cómo se cierran y la renovación única del 28/12/2026 |
 | `../base-comercial.md` | La base comercial completa: el dinero de cada decisión técnica |
 
 ## Sección por sección
