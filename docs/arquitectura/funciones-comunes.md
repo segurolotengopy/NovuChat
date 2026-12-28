@@ -53,8 +53,8 @@ diferencia es lo que agregó el cambio; lo común no entra en la cuenta porque e
 - **Sin base** no se da nada por bueno: en el CI falla siempre; en una máquina, solo si un cliente pasa su tope.
 - **Por qué no una huella del `src/` en el JSON.** Con la cifra ya sobre el tope por culpa de lo común, el siguiente PR que
   tocara a ese cliente fallaría sin copiar nada: la huella dice que algo cambió, no si fue una copia. Además obliga a
-  editar el JSON en cada cambio de un cliente, y dos PR del mismo cliente
-  chocan en esa línea: les habría pasado a 5 de los 31 PR que tocaron el `src/` de un cliente.
+  editar el JSON en cada cambio de un cliente, y dos PR abiertos a la vez sobre el mismo cliente chocan en esa línea: les
+  habría pasado a 5 de los 31 PR que tocaron el `src/` de un cliente.
 
 ## Límite declarado
 
@@ -94,9 +94,12 @@ Con 3 se frena la mitad que antes y casi no se pierde ninguna copia real; con 5 
 ## Repetición sobre 51 PR reales
 
 Los mismos 51 PR del 18 al 28/12, con el tope de cada cliente puesto en su cifra más baja hasta ese momento (el caso más
-exigente): **0 frenados**. De los 51, 31 tocan el `src/` de algún cliente. En tres de ellos
-(Bermejo, el chat y Bellido) la cifra propia subió 1 línea, pegada a un bloque que ya estaba: por eso se cuenta como copia
-desde 3, el mismo mínimo de los bloques. Queda un hueco conocido: agregar copias de 1 o 2 líneas por PR.
+exigente): **ninguno frenado sin copia propia, y 1 frenado con ella**. Es el PR 1391, que pegó a mano en dos archivos de
+Q'Taco el plegado de letras de `core/texto/plegado.js` (+4 líneas).
+
+De los 51, 31 tocan el `src/` de algún cliente. En tres de ellos (Bermejo, el chat y Bellido) la cifra propia subió 1
+línea: por eso se cuenta como copia desde 3, el mismo mínimo de los bloques. Queda un hueco conocido: con la cifra ya
+en el tope, agregar 1 o 2 líneas copiadas por PR no frena; la prueba lo avisa.
 
 Un cliente que cambia de nombre de carpeta cuenta como nuevo y falla si tiene copias: se resuelve compartiéndolas.
 
