@@ -316,7 +316,7 @@ El flujo no cambia mientras falte el dato `controlDeRespaldo`: 83 nodos en produ
 
 **Otros límites:** si la revisión aprueba por error, el código no frena un descuento en porcentaje, un regalo ni algunos plazos.
 
-**Pruebas reales:** en Casa Bermejo, ocho preguntas por WhatsApp el 27/12/2026, sin inventos. Quedó sin probar en vivo la revisión caída. De Walisuma este documento no registra una prueba real.
+**Pruebas reales:** en Casa Bermejo, ocho preguntas por WhatsApp el 27/12/2026, sin inventos. Quedó sin probar en vivo la revisión caída. En Walisuma, tres preguntas por WhatsApp el 28/12/2026 (colores, plazo de envío y regalo gratis), sin inventos: lo que no está en los datos pasó con la encargada. Quedaron sin probar un pedido completo con QR, el QR vencido y la entrada por anuncio.
 
 ---
 
