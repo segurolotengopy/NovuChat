@@ -22,13 +22,14 @@ function ttRubros(nombres, tope) {
 }
 // El saludo. `o`: { nombre (con el que el cliente se presentó, o ''), negocio, presentacion (dato del comercio), rubros (nombres de las categorías vivas), saludado (ya se saludó), pregunta (la pregunta fija del código) }.
 // La primera vez: presentación cálida, lo que vende el comercio, los rubros y la invitación al catálogo (el botón «Ver catálogo» lo pone quien llama). Las siguientes: los rubros y la pregunta. Hasta 4 emojis en total contando los de la presentación.
+// `saludo` (opcional): el que el comercio escribió en la consola, en lugar de la primera línea.
 function ttSaludo(o) {
   const rubros = ttRubros(o.rubros);
   const tenemos = rubros !== '' ? 'Tenemos ' + rubros + '.' : '';
   if (o.saludado === true) return [tenemos, o.pregunta].filter((x) => x !== '').join('\n\n');
   const nombre = String(o.nombre || '').trim();
   return [
-    '¡Hola' + (nombre !== '' ? ', ' + nombre : '') + '! 👋 Bienvenido/a a *' + o.negocio + '*, soy tu asistente virtual 🤖',
+    o.saludo || '¡Hola' + (nombre !== '' ? ', ' + nombre : '') + '! 👋 Bienvenido/a a *' + o.negocio + '*, soy tu asistente virtual 🤖',
     String(o.presentacion || '').trim(),
     tenemos,
     '🛍️ Puedes ver todos nuestros productos con fotos y precios en el catálogo, o dime directamente: *¿qué producto buscas hoy?*',

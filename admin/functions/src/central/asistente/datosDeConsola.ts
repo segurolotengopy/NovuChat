@@ -1,23 +1,32 @@
 /**
- * DATOS DE CONFIGURACIÓN QUE EL FLUJO LEE EN CADA TURNO: cinco campos de `config/negocio` (26/12/2026).
+ * DATOS DE CONFIGURACIÓN QUE EL FLUJO LEE EN CADA TURNO: seis campos de `config/negocio` (26/12/2026).
  *
- * QUÉ ES. Con `tenants/{t}.datosAsistente.consola = { campos: [...], soloPrueba: bool }`, `configuracionFlujo` agrega
+ * QUÉ ES. Con `tenants/{t}.datosAsistente.consola = { campos: [...], soloPrueba: bool, aprobados: {...} }`, `configuracionFlujo` agrega
  * `datosDeConsola` con lo que el comercio escribió en la consola. Ningún navegador escribe esa ficha. Sin el campo, la
  * respuesta es la de siempre (`{}`). No depende de `datosAsistente.activo`.
  *
  * SOLO VIAJA lo encendido Y escrito explícitamente: el servidor completa `tu` y `pocos` cuando no hay dato, y ese
  * relleno no debe pisar el guion del flujo. Lo que no se puede leer o no pasa el validador no viaja (se omite ese campo).
  *
+ * LOS TEXTOS LIBRES (`CAMPOS_DE_TEXTO`) viajan solo si son el texto APROBADO: `aprobados[campo]` guarda la huella del que
+ * se leyó al encender. El comercio puede editarlo después; mientras nadie apruebe el nuevo, el flujo usa el suyo.
+ *
  * Función pura: no lee la base y nunca lanza.
  */
+import { createHash } from 'node:crypto';
 import { logger } from 'firebase-functions';
 import { leerTelefonosDePrueba } from '../../core/conversacion/salidaCampana.js';
 import { horarioParaFlujos } from '../../core/prompt/horario-tramos.js';
 import { NIVELES_EMOJIS, horarioAtencion, type NivelEmojis } from '../../core/prompt/prompt.js';
 import { motivoDeRechazo } from './datosAsistente.js';
 
-export const CAMPOS_DE_CONSOLA = ['horario', 'tratamiento', 'estiloEmojis', 'mensajeCierre', 'mensajeErrorTemporal'] as const;
+export const CAMPOS_DE_CONSOLA = ['horario', 'tratamiento', 'estiloEmojis', 'mensajeCierre', 'mensajeErrorTemporal', 'mensajeSaludo'] as const;
 export type CampoDeConsola = typeof CAMPOS_DE_CONSOLA[number];
+/** Los de texto libre: exigen la huella del texto aprobado. */
+export const CAMPOS_DE_TEXTO = ['mensajeCierre', 'mensajeErrorTemporal', 'mensajeSaludo'] as const;
+
+/** La huella de un texto aprobado, sin los espacios de los bordes (así viaja). */
+export const huellaDeTexto = (texto: string): string => createHash('sha256').update(texto.trim()).digest('hex').slice(0, 32);
 
 /** Tope de `horario.texto`: un horario que no cabe no viaja (cortado mentiría sobre algún día). */
 export const TOPE_TEXTO_HORARIO = 200;
@@ -28,6 +37,7 @@ export interface DatosDeConsola {
   emojis?: NivelEmojis;
   mensajeCierre?: string;
   mensajeErrorTemporal?: string;
+  mensajeSaludo?: string;
 }
 
 const DIAS = ['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom'] as const;
@@ -69,10 +79,17 @@ function horarioDe(horarios: unknown): DatosDeConsola['horario'] | undefined {
 /** Expresión de n8n, marca del flujo o carácter que no se ve: en un mensaje del comercio no tiene uso legítimo. */
 const NO_ES_TEXTO = /^=|[{}[\]<>]|\p{Cc}(?<!\n)|[\u202A-\u202E\u2066-\u2069\u3164\u115F\u1160\uFFA0]/u;
 
-function mensajeDe(valor: unknown, campo: CampoDeConsola, tenantId: string): string | undefined {
+/** El saludo presenta al asistente: sin esa palabra, el cliente creería que le escribe una persona. */
+const SE_PRESENTA = /(?<!\p{L})asistente(?!\p{L})/iu;
+/** «No soy un asistente», «soy Carla, una persona»: lo niega aunque traiga la palabra. */
+const LO_NIEGA = /(?<!\p{L})(?:(?:no|ni|nunca|tampoco|sin)(?!\p{L})[^.!?\n]{0,40}(?<!\p{L})asistente|(?:soy|somos|habla|atiende|escribe|saluda)(?!\p{L})[^.!?\n]{0,40}(?<!\p{L})(?:personas?|human[oa]s?))(?!\p{L})/iu;
+
+function mensajeDe(valor: unknown, campo: CampoDeConsola, aprobado: unknown, tenantId: string): string | undefined {
   if (typeof valor !== 'string' || valor.trim() === '') return undefined;
   const texto = valor.trim();
-  const motivo = NO_ES_TEXTO.test(texto) ? 'forma' : motivoDeRechazo({ textos: { x: texto } });
+  const motivo = NO_ES_TEXTO.test(texto) ? 'forma'
+    : campo === 'mensajeSaludo' && (!SE_PRESENTA.test(texto) || LO_NIEGA.test(texto)) ? 'sin_presentacion'
+      : motivoDeRechazo({ textos: { x: texto } }) || (aprobado === huellaDeTexto(texto) ? '' : 'sin_aprobar');
   if (!motivo) return texto;
   logger.warn('configuracionFlujo: dato de consola no entregado', {
     evento: 'configuracion_flujo', tenantId, campo, codigo: motivo.split(':')[0],
@@ -101,8 +118,9 @@ export function datosDeConsolaParaElFlujo(
     if (encendido('tratamiento') && (tratamiento === 'tu' || tratamiento === 'usted')) datos.tratamiento = tratamiento;
     const emojis = negocio['estiloEmojis'];
     if (encendido('estiloEmojis') && (NIVELES_EMOJIS as readonly unknown[]).includes(emojis)) datos.emojis = emojis as NivelEmojis;
-    for (const campo of ['mensajeCierre', 'mensajeErrorTemporal'] as const) {
-      const texto = encendido(campo) ? mensajeDe(negocio[campo], campo, tenantId) : undefined;
+    const aprobados = consola?.['aprobados'] as Record<string, unknown> | null | undefined;
+    for (const campo of CAMPOS_DE_TEXTO) {
+      const texto = encendido(campo) ? mensajeDe(negocio[campo], campo, aprobados?.[campo], tenantId) : undefined;
       if (texto !== undefined) datos[campo] = texto;
     }
     return Object.keys(datos).length ? { datosDeConsola: datos } : {};
