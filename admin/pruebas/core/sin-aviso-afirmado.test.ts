@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { compileFunction } from 'node:vm';
 import { CARPETA_FLUJOS } from '../lib/flujo.ts';
 
 // La pieza se carga como la carga el nodo Code (sin módulos).
 const FUENTE = readFileSync(join(CARPETA_FLUJOS, 'src/core/texto/sin-aviso-afirmado.js'), 'utf8');
-const quitar = new Function(`${FUENTE}\nreturn txSinAvisoAlDoctor;`)() as (t: unknown) => string;
+const quitar = compileFunction(`${FUENTE}\nreturn txSinAvisoAlDoctor;`)() as (t: unknown) => string;
 
 describe('sin aviso afirmado', () => {
   it.each([
