@@ -144,6 +144,84 @@ describe('niveles: envio_incierto = urgente; cualquier otro error = aviso', () =
   });
 });
 
+describe('entrega fallida en un turno urgente: el código fijo exacto = urgente, con cupo propio', () => {
+  const CODIGO = 'ENTREGA_URGENTE_FALLIDA';
+  const conMensaje = (message: unknown, ultimo = 'Resumen del turno'): J =>
+    ({ execution: { lastNodeExecuted: ultimo, error: { message } }, workflow: { name: 'Demo A' } }) as J;
+  /** Procesa varias alertas EN ORDEN contra el mismo almacén (mismos cupos). */
+  async function enOrden(pasos: { entrada: J; ms: number }[]) {
+    const almacen = almacenEnMemoria();
+    const enviados: Envio[] = [];
+    const estados: string[] = [];
+    for (const { entrada, ms } of pasos) {
+      const s = armar(entrada, ms);
+      const cab: Record<string, string> = { 'x-novuchat-alerta-timestamp': s.marca, 'x-novuchat-alerta-signature': firmar(s) };
+      const r = await atenderAlerta(
+        { metodo: 'POST', cabecera: (n) => cab[n.toLowerCase()], crudo: Buffer.from(s.cuerpo, 'utf8') },
+        { secreto: CLAVE, ahoraMs: ms, cargar: async () => ({ almacen, enviar: async (e) => { enviados.push(e); }, hosts: HOSTS, denegar: [] }) });
+      estados.push(r.cuerpo);
+    }
+    return { estados, enviados };
+  }
+
+  it('el código, solo o con el « [line N]» que agrega el nodo Code de n8n -> urgente; la Function lo envía', async () => {
+    for (const m of [CODIGO, `${CODIGO} [line 7]`, `${CODIGO} [line 1234]`]) {
+      const s = armar(conMensaje(m));
+      const c = JSON.parse(s.cuerpo);
+      expect(c, m).toMatchObject({ nivel: 'urgente', tipo_error: 'entrega_urgente', asunto: 'Mensaje urgente sin entregar' });
+      expect(c.nodo, m).toBeUndefined();
+      expect(validarEntrada(c, { hosts: HOSTS, denegar: [], ahoraMs: AHORA }).saneado, m).toBe(false);
+      const { r, enviados } = llamar(s.cuerpo, s.marca, firmar(s));
+      expect(await r).toEqual({ status: 200, cuerpo: 'enviado' });
+      expect(enviados[0]!.asunto).toContain('URGENTE');
+    }
+  });
+
+  it('NEGANDO: un mensaje parecido, otro error o un tipo raro -> aviso, y el mensaje no se copia', () => {
+    const parecidos = [
+      CODIGO.toLowerCase(), ` ${CODIGO}`, `${CODIGO} `, `${CODIGO}.`, `${CODIGO}S`, `x ${CODIGO}`, `Error: ${CODIGO}`, `${CODIGO}: 1 de 2`,
+      `${CODIGO} [line x]`, `${CODIGO}[line 7]`, `${CODIGO} [line 7] x`, `${CODIGO} [line 7] [line 8]`, `${CODIGO}\n`, `${CODIGO} [line 7]\n`,
+      'Entrega fallida: 1 de 1 mensaje(s) del turno sin entregar', '', undefined, null, 7, [CODIGO], { message: CODIGO },
+    ];
+    for (const m of parecidos) {
+      const s = armar(conMensaje(m));
+      expect(JSON.parse(s.cuerpo), String(m)).toMatchObject({ nivel: 'aviso', tipo_error: 'error_de_flujo' });
+      expect(s.cuerpo, String(m)).not.toContain('ENTREGA_URGENTE');
+    }
+    for (const e of [{ execution: { error: null } }, { execution: { error: CODIGO } }, { error: { message: CODIGO } }]) {
+      expect(JSON.parse(armar(e).cuerpo)).toMatchObject({ nivel: 'aviso' });
+    }
+  });
+
+  it('«Detener por envío incierto» sigue siendo envio_incierto aunque el mensaje sea el código', () => {
+    expect(JSON.parse(armar(conMensaje(CODIGO, DETENER)).cuerpo)).toMatchObject({ tipo_error: 'envio_incierto', nodo: DETENER });
+  });
+
+  it('PII: con datos en todos los demás campos del error, la alerta urgente no copia ninguno', () => {
+    const TEL = ['5917', '0000001'].join('');
+    const s = armar({ execution: { id: '987654', url: `https://n8n.invalido/${TEL}`, lastNodeExecuted: `Nodo ${TEL}`,
+      error: { message: CODIGO, description: `texto privado ${TEL}`, stack: `texto privado ${TEL}` } }, workflow: { name: 'Demo A' }, texto: `texto privado ${TEL}` });
+    expect(JSON.parse(s.cuerpo).nivel).toBe('urgente');
+    for (const m of [TEL, 'texto privado', '987654', 'n8n.invalido', CODIGO]) expect(s.cuerpo, m).not.toContain(m);
+  });
+
+  it('CUPO: un error común de hace un minuto no frena la urgente (el cupo por hora es por tipo)', async () => {
+    const { estados, enviados } = await enOrden([
+      { entrada: conMensaje('otro'), ms: AHORA }, { entrada: conMensaje('otro'), ms: AHORA + 30_000 }, { entrada: conMensaje(CODIGO), ms: AHORA + 60_000 },
+    ]);
+    expect(estados).toEqual(['enviado', 'en_resumen', 'enviado']);
+    expect(enviados[1]!.asunto).toContain('URGENTE');
+  });
+
+  it('LÍMITES CONOCIDOS de la Function: una segunda urgente en la misma hora, o tras agotarse los correos del día, va al resumen', async () => {
+    expect((await enOrden([{ entrada: conMensaje(CODIGO), ms: AHORA }, { entrada: conMensaje(CODIGO), ms: AHORA + 60_000 }])).estados).toEqual(['enviado', 'en_resumen']);
+    // El tope del día (4 inmediatos por defecto) es COMÚN a todos los tipos. Si la Function reserva cupo para lo urgente, esta prueba cambia.
+    const dia = Date.parse('2026-11-10T01:00:00Z');
+    const comunes = [0, 1, 2, 3].map((h) => ({ entrada: conMensaje('otro'), ms: dia + h * 3_600_000 }));
+    expect((await enOrden([...comunes, { entrada: conMensaje(CODIGO), ms: dia + 4 * 3_600_000 }])).estados).toEqual(['enviado', 'enviado', 'enviado', 'enviado', 'en_resumen']);
+  });
+});
+
 describe('PII: nada de la entrada sale en la alerta', () => {
   const TEL = ['5917', '0000001'].join('');
   const TEXTO = 'quiero mi cita del martes';

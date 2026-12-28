@@ -12,9 +12,10 @@ eso el error se hace visible con un workflow de errores de n8n.
 `Armar alerta` (Code) → `Firmar alerta (HMAC)` (Crypto, credencial «NovuChat alertas
 (HMAC)») → `Enviar alerta operativa` (HTTP Request). Todo lo demás de la entrada del
 Error Trigger (ids, url, mensaje, datos) se descarta: «Armar alerta» usa textos
-constantes y solo compara el nombre del último nodo ejecutado para el nivel:
-«Detener por envío incierto» = `urgente` (`envio_incierto`); cualquier otro error =
-`aviso` (`error_de_flujo`). El cuerpo sale en ASCII puro (`\uXXXX`) y se firma con
+constantes y para el nivel solo compara dos cosas, sin copiarlas: el nombre del último
+nodo ejecutado, «Detener por envío incierto» = `urgente` (`envio_incierto`), y el mensaje
+de error contra un código fijo, `ENTREGA_URGENTE_FALLIDA` = `urgente` (`entrega_urgente`).
+Cualquier otro error = `aviso` (`error_de_flujo`). El cuerpo sale en ASCII puro (`\uXXXX`) y se firma con
 HMAC SHA256 sobre `marca.cuerpo`; el POST va a la Function `alertaOperativa` con las
 cabeceras `X-NovuChat-Alerta-Timestamp` y `X-NovuChat-Alerta-Signature`. Si la Function
 responde 401/422/5xx o hay timeout tras 2 intentos, la ejecución queda en ERROR
@@ -26,6 +27,19 @@ Pruebas: `admin/pruebas/core/error-envio-incierto.test.ts` y
 **Límite del `id_unico`:** es `<tipo>-<fecha hasta el segundo>-<6 letras del flujo>`. Dos
 fallas del mismo flujo y tipo en el mismo segundo comparten id (la Function las trata como
 una) y el tope de la Function es de 1 por hora por tipo.
+
+## Entrega fallida en un turno urgente (28/12/2026)
+
+`cnExigirEntrega` (`Flujos/src/core/sin-agente/agenda/exigir-entrega.js`) lanza SOLO el código
+`ENTREGA_URGENTE_FALLIDA` cuando el flujo le dice que el turno es urgente (hoy, la emergencia de
+Agenda mínima). La coincidencia es exacta; lo único que se quita es el sufijo ` [line N]` que el
+nodo Code de n8n 2.36.5 agrega a todo error. Por eso el código no lleva dos puntos (n8n parte el
+mensaje ahí) ni conteos. Otros errores del mismo turno siguen saliendo como `aviso`.
+
+**Cupo.** La Function permite 1 correo inmediato por hora POR TIPO: con su tipo propio, la entrega
+urgente no espera por un error común. Quedan dos límites, que se cierran en `alertaOperativa.ts` y no
+aquí: el tope diario (`topeDiario - 1` inmediatos, 4 por defecto) es común a todos los tipos, y una
+segunda entrega urgente en la misma hora, aunque sea de otra persona, va al resumen diario.
 
 ## Cómo se carga (ya NO se importa con `publicar-flujo.sh`)
 
