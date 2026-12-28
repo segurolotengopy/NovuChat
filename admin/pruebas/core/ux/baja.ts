@@ -17,6 +17,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Flujo } from '../../lib/flujo';
 import { MOTIVO_LIENZO_DEMO_B, SRC_CORE } from '../migracion/comprobaciones';
+import { limiteDe, renovarFlujo, type Tanda } from '../migracion/renovacion';
 
 /** Los dos hechos que se exigen a cada flujo que atiende a un cliente. */
 export const HECHOS_DE_BAJA = ['reporte', 'confirma'] as const;
@@ -82,12 +83,11 @@ export function faltasDeBaja(f: Flujo, fuente: string = fuenteDeBaja()): HechoDe
 // deuda de la mudanza y su tope no sube; esta mide qué flujos todavía no adoptan la baja común, con las decisiones de Andres del
 // 12 y 13/11/2026 (botones, vía la sesión Principal). Cambiar `TOPE_BAJA`, `ALTA_BAJA` o un `vence` exige pasar por el agente `seguridad`.
 // ---------------------------------------------------------------------------------------------------------------------------------
-export interface ExcepcionDeBaja { hechos: readonly HechoDeBaja[]; motivo: string; dueno: string; vence: string }
+export interface ExcepcionDeBaja { hechos: readonly HechoDeBaja[]; motivo: string; dueno: string; vence: string; renovada?: Tanda }
 
 export const ALTA_BAJA = '2026-11-13';
-/** Ninguna excepción vence más de 90 días después del alta. */
+/** Ninguna excepción vence más de 90 días después del alta, salvo las de la renovación única (`migracion/renovacion.ts`). */
 export const LIMITE_BAJA = '2027-02-11';
-const VENCE = '2027-01-31';
 
 const CONGELADO_CAPTACION = 'Congelado: Andres decidió el 13/11/2026 retirarlo al final; no recibe cambios.';
 const CON_AGENTE = 'Flujo con el agente de n8n: excepción declarada por Andres el 13/11/2026; no se toca hasta su retiro o su mudanza.';
@@ -95,13 +95,13 @@ const COPIA_DECLARADA = 'Ya confirma la baja con una copia propia de la expresi�
 
 /** Clave: la ruta del JSON relativa a `Flujos/` SIN la carpeta de nivel superior (`idDeFlujo`), para que sobreviva a una mudanza. */
 export const EXCEPCIONES_DE_BAJA: Record<string, ExcepcionDeBaja> = {
-  'captacion-minima/captacion-minima.novuchat.json': { hechos: ['reporte', 'confirma'], motivo: CONGELADO_CAPTACION, dueno: 'Principal', vence: VENCE },
-  'bellido-agendamiento.json': { hechos: ['reporte', 'confirma'], motivo: CON_AGENTE, dueno: 'Principal', vence: VENCE },
-  'demo-a/demo-a-agendamiento.json': { hechos: ['reporte', 'confirma'], motivo: CON_AGENTE, dueno: 'Principal', vence: VENCE },
-  'demo-b/demo-b-venta-cobro.json': { hechos: ['reporte', 'confirma'], motivo: CON_AGENTE, dueno: 'Principal', vence: VENCE },
+  'captacion-minima/captacion-minima.novuchat.json': { hechos: ['reporte', 'confirma'], motivo: CONGELADO_CAPTACION, dueno: 'Principal', ...renovarFlujo('captacion-minima/captacion-minima.novuchat.json') },
+  'bellido-agendamiento.json': { hechos: ['reporte', 'confirma'], motivo: CON_AGENTE, dueno: 'Principal', ...renovarFlujo('bellido-agendamiento.json') },
+  'demo-a/demo-a-agendamiento.json': { hechos: ['reporte', 'confirma'], motivo: CON_AGENTE, dueno: 'Principal', ...renovarFlujo('demo-a/demo-a-agendamiento.json') },
+  'demo-b/demo-b-venta-cobro.json': { hechos: ['reporte', 'confirma'], motivo: CON_AGENTE, dueno: 'Principal', ...renovarFlujo('demo-b/demo-b-venta-cobro.json') },
   // EMPAREJADA con la del Demo B (B3a, decisión de la dueña del core, 29/11/2026): existe solo mientras exista la del Demo B.
-  'ceami-demo/ceami-demo.json': { hechos: ['reporte', 'confirma'], motivo: MOTIVO_LIENZO_DEMO_B, dueno: 'Principal', vence: VENCE },
-  'novuchat-onboarding.json': { hechos: ['reporte', 'confirma'], motivo: CON_AGENTE, dueno: 'Principal', vence: VENCE },
+  'ceami-demo/ceami-demo.json': { hechos: ['reporte', 'confirma'], motivo: MOTIVO_LIENZO_DEMO_B, dueno: 'Principal', ...renovarFlujo('ceami-demo/ceami-demo.json') },
+  'novuchat-onboarding.json': { hechos: ['reporte', 'confirma'], motivo: CON_AGENTE, dueno: 'Principal', ...renovarFlujo('novuchat-onboarding.json') },
 };
 /** Cuántos flujos tienen excepción hoy. SOLO BAJA: un flujo nuevo nace con la baja común. 11 → 5 el 29/11/2026: retiro de los rroca-* y las doctoras (cliente dado de baja). */
 export const TOPE_BAJA = 6; // 5 + CEAMI, emparejada con el Demo B (B3a, decisión de la dueña del core, 29/11/2026)
@@ -124,7 +124,7 @@ export function problemasDeBaja(
     if (!e.motivo.trim()) p.push(`${id}: excepción sin motivo`);
     if (!e.dueno.trim()) p.push(`${id}: excepción sin dueño`);
     if (!AAAA_MM_DD.test(e.vence)) p.push(`${id}: «vence» no es una fecha AAAA-MM-DD`);
-    else if (e.vence > limite) p.push(`${id}: vence después del límite (${limite})`);
+    else if (e.vence > limiteDe(e, limite)) p.push(`${id}: vence después del límite (${limiteDe(e, limite)})`);
     else if (e.vence < hoy) p.push(`${id}: excepción VENCIDA el ${e.vence}: o el flujo adopta la baja común, o se renueva con una decisión de Andres`);
     if (e.hechos.length === 0) p.push(`${id}: excepción sin hechos`);
     const medidas = faltas.get(id);

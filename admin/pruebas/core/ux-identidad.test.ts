@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { leerFlujo, type Flujo } from '../lib/flujo';
 import { flujosDeProduccion } from '../lib/flujos-de-cliente';
 import { atiendeCliente, idDeFlujo } from './migracion/comprobaciones';
+import { LIMITE_DE_RENOVACION, TOPE_DE_RENOVADAS, problemasDeRenovacion } from './migracion/renovacion';
 import {
   ALTA_IDENTIDAD, EXCEPCIONES_DE_IDENTIDAD, PERMANENTES, LIMITE_IDENTIDAD, TOPE_IDENTIDAD, fuenteDeIdentidad, incluyeLaPiezaDeIdentidad, nodosQueLlamanSinLaPieza, problemasDeIdentidad,
   type ExcepcionDeIdentidad,
@@ -64,6 +65,13 @@ describe('problemasDeIdentidad: el cruce con las excepciones', () => {
   });
   it('NIEGA: más excepciones que el tope', () => {
     expect(problemasDeIdentidad(new Set(['a.json']), { 'a.json': e() }, 0, HOY)).toEqual([expect.stringContaining('el tope solo baja')]);
+  });
+  it('NIEGA: una renovada llega hasta 90 días desde la renovación y ni uno más; sin renovar, el límite del alta no se mueve; y también vence', () => {
+    const f = new Set(['a.json']);
+    const r = (vence: string): Record<string, ExcepcionDeIdentidad> => ({ 'a.json': { motivo: 'm', dueno: 'd', vence, renovada: 'demo-a' } });
+    expect(problemasDeIdentidad(f, r(LIMITE_DE_RENOVACION), 1, '2026-12-28')).toEqual([]);
+    expect(problemasDeIdentidad(f, r('2027-03-29'), 1, '2026-12-28')).toEqual([expect.stringContaining('después del límite (2027-03-28)')]);
+    expect(problemasDeIdentidad(f, r(LIMITE_DE_RENOVACION), 1, '2027-03-29')).toEqual([expect.stringContaining('VENCIDA')]);
   });
   it('NIEGA: sin motivo, sin dueño, fecha inválida, más allá del límite, vencida', () => {
     const f = new Set(['a.json']);
@@ -128,6 +136,7 @@ describe('todos los flujos de producción que atienden a un cliente', () => {
   });
   it('el tope es la cuenta de hoy y el límite son 90 días desde el alta', () => {
     expect(Object.keys(EXCEPCIONES_DE_IDENTIDAD)).toHaveLength(TOPE_IDENTIDAD);
+    expect(problemasDeRenovacion(EXCEPCIONES_DE_IDENTIDAD, TOPE_DE_RENOVADAS.identidad)).toEqual([]);
     expect(new Date(`${LIMITE_IDENTIDAD}T00:00:00Z`).getTime() - new Date(`${ALTA_IDENTIDAD}T00:00:00Z`).getTime()).toBe(90 * 86_400_000);
   });
   it('ningún nodo llama a las funciones que usan la pieza sin llevarla (ReferenceError en pleno envío)', () => {
