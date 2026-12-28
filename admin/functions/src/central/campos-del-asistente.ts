@@ -35,7 +35,7 @@ export type IdVariante = (typeof IDS_VARIANTES)[number];
 export const IDS_CAMPOS = [
   'nombreNegocio', 'descripcion', 'direccion', 'direccionMaps', 'numeroRecepcion',
   'calendarioId', 'politicaCancelacion', 'horario', 'nombreAsistente', 'nombreQuienAtiende',
-  'tratamiento', 'estiloEmojis', 'instruccionesExtra', 'mensajeCierre', 'mensajeErrorTemporal',
+  'tratamiento', 'estiloEmojis', 'instruccionesExtra', 'mensajeSaludo', 'mensajeCierre', 'mensajeErrorTemporal',
   'mensajeReservaNoConfirmada', 'mensajeComercioSuspendido', 'catalogoWeb', 'sena',
   'costoDelivery', 'recargoFlota', 'catalogo', 'campanaRespuestaDirecta', 'duracionServicio',
 ] as const;
@@ -93,7 +93,7 @@ export const esIdVariante = (v: unknown): v is IdVariante =>
  * (`datosDeConsola.ts`): la consola los muestra únicamente entonces, y no mientras estén solo en prueba.
  */
 export const CAMPOS_CON_INTERRUPTOR: Partial<Record<IdVariante, readonly IdCampo[]>> = {
-  'venta-digital': ['horario', 'tratamiento', 'estiloEmojis', 'mensajeCierre', 'mensajeErrorTemporal'],
+  'venta-digital': ['horario', 'tratamiento', 'estiloEmojis', 'mensajeSaludo', 'mensajeCierre', 'mensajeErrorTemporal'],
 };
 
 /** Los campos encendidos para todos los teléfonos. Misma regla que el servidor: solo `false` o la ausencia de `soloPrueba`. */

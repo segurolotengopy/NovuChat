@@ -18,6 +18,17 @@ function vdVozDelGuion(texto, base) {
   return salida;
 }
 
+// EL SALUDO de Configuración (`saludoDeConsola`) en lugar del propio. `conNombre` es el propio cuando el cliente dijo su nombre: el de
+// Configuración conserva «¡Hola, <nombre>!» y lo que el propio agrega detrás (el lugar y los envíos). Sin la señal devuelve el propio.
+function vdSaludo(propio, base, nombre, conNombre) {
+  const suyo = base ? base.saludoDeConsola : undefined;
+  if (typeof suyo !== 'string' || suyo === '') return propio;
+  if (!nombre) return suyo;
+  if (propio.indexOf(conNombre) !== 0) return propio;
+  const resto = suyo.replace(/^¡?hola[\s,.!]*/i, '');
+  return '¡Hola, ' + nombre + '! ' + resto.charAt(0).toUpperCase() + resto.slice(1) + propio.slice(conNombre.length);
+}
+
 // Con «ninguno» en Configuración, NINGÚN mensaje lleva emojis, tampoco los textos fijos. Un texto hecho solo de emojis se conserva (vacío no
 // se podría enviar). Sin esa señal devuelve LA MISMA lista.
 const VD_EMOJI = '(?:(?![©®™])[\\p{Extended_Pictographic}\\p{Regional_Indicator}\\u{1F3FB}-\\u{1F3FF}\\uFE0F\\u200D\\u20E3\\u{E0020}-\\u{E007F}])+';

@@ -27,7 +27,9 @@
  *                                  qué campos de Configuración lee el flujo en cada turno (`datosAsistente.consola`;
  *                                  `central/asistente/datosDeConsola.ts`). Muestra por campo lo guardado, lo que viajaría
  *                                  y lo que hoy usa el flujo de `--flujo` (obligatorio salvo con `ninguno`). Se niega si
- *                                  el campo falta o es inválido, o si el flujo no lo soporta. `ninguno` apaga todo:
+ *                                  el campo falta o es inválido, o si el flujo no lo soporta. De los textos libres guarda la
+ *                                  huella del que se muestra (`aprobados`): si después cambia, deja de viajar hasta repetir
+ *                                  esta acción. `ninguno` apaga todo:
  *                                  como `apagar`, no depende del validador ni de `Flujos/` y `--aprobado-por` solo avisa.
  *
  * ESCRIBIR exige `--aplicar` y `--respaldo <ruta absoluta>`; contra producción, además `--confirmo-produccion <tenant>`.
@@ -100,7 +102,7 @@ const ACCIONES = ['ver', 'sembrar', 'borrador', 'promover', 'volver', 'respaldar
 const ESCRIBEN = ['sembrar', 'borrador', 'promover', 'volver', ...INTERRUPTOR, 'consola'];
 const CON_VALOR = ['proyecto', 'tenant', 'accion', 'flujo', 'datos', 'version', 'aprobado-por', 'pruebas', 'respaldo', 'confirmo-produccion', 'telefonos', 'campos'];
 /** La misma lista de `datosDeConsola.ts`; la prueba las compara. */
-export const CAMPOS_DE_CONSOLA = ['horario', 'tratamiento', 'estiloEmojis', 'mensajeCierre', 'mensajeErrorTemporal'];
+export const CAMPOS_DE_CONSOLA = ['horario', 'tratamiento', 'estiloEmojis', 'mensajeCierre', 'mensajeErrorTemporal', 'mensajeSaludo'];
 /** ¿Apaga todo? El corte: no depende de `functions/lib` ni de `Flujos/`. */
 const esCorte = (cfg) => cfg.accion === 'apagar' || (cfg.accion === 'consola' && cfg.campos === 'ninguno');
 export const ACCION_AUDITORIA = 'datos_asistente_cambiados';
@@ -623,6 +625,7 @@ const HOY_EN_EL_FLUJO = {
   estiloEmojis: (b) => [b.topeEmojis, objetoDe(b.vozDeConsola).emojis?.base],
   mensajeCierre: (b) => [objetoDe(b.frasesSalida)['g.despedidaTu'], objetoDe(b.frasesSalida)['g.despedidaUsted']],
   mensajeErrorTemporal: (b) => [objetoDe(b.derivacionIntros).modelo_caido],
+  mensajeSaludo: (b) => [objetoDe(b.textos).saludo, objetoDe(b.frasesSalida)['g.saludoSinNombre']],
 };
 
 /** Por qué ese flujo no puede usar ese campo, o `''`. `guion` es el que rige hoy. */
@@ -637,10 +640,11 @@ function faltaEnElFlujo(campo, base, guion, valor) {
 
 /** Qué campos de Configuración lee el flujo: lo único que escribe `datosAsistente.consola`. */
 async function cambiarConsola(cfg, contexto, estado) {
-  const { datosDeConsola, log } = contexto;
+  const { datosDeConsola, huellaDeTexto, log } = contexto;
   const { ficha, interruptor, claves, telefonos } = estado;
   const campos = cfg.campos === 'ninguno' ? [] : cfg.campos.split(',');
   const soloPrueba = cfg.soloPrueba === true;
+  const aprobados = {};
   const antes = interruptor.consola;
   // Lo guardado puede estar mal formado: el resumen no puede frenar a `ninguno`.
   const resumen = (c) => (c ? `${Array.isArray(c.campos) ? c.campos.join(', ') : 'ilegible'}${c.soloPrueba ? ' (solo teléfonos de prueba)' : ''}` : 'ninguno');
@@ -669,8 +673,10 @@ async function cambiarConsola(cfg, contexto, estado) {
     const GUARDADO = { horario: 'horarios' };
     let frena = false;
     for (const campo of campos) {
+      // Un texto libre se enciende con la huella del que se muestra aquí: si después lo editan, deja de viajar.
+      if (campo.startsWith('mensaje') && typeof negocio[campo] === 'string') aprobados[campo] = huellaDeTexto(negocio[campo]);
       // Sin `soloPrueba`: aquí se mira qué viajaría a quien corresponda.
-      const { datosDeConsola: viaja } = datosDeConsola({ datosAsistente: { consola: { campos: [campo] } } }, negocio, null);
+      const { datosDeConsola: viaja } = datosDeConsola({ datosAsistente: { consola: { campos: [campo], aprobados } } }, negocio, null);
       const valor = viaja?.[campo === 'estiloEmojis' ? 'emojis' : campo];
       log(`  ${campo}`);
       log(visible(`    guardado: ${JSON.stringify(negocio[GUARDADO[campo] ?? campo] ?? null)}`));
@@ -678,6 +684,9 @@ async function cambiarConsola(cfg, contexto, estado) {
       log(visible(`    el flujo usa hoy: ${JSON.stringify(HOY_EN_EL_FLUJO[campo](base))}`));
       const motivo = valor === undefined ? 'no está guardado en Configuración o no es válido' : faltaEnElFlujo(campo, base, guion, valor);
       if (motivo) { log(`✗ ${campo}: ${motivo}.`); frena = true; continue; }
+      if (campo === 'mensajeSaludo' && !nodos.some((n) => String(n?.parameters?.jsCode ?? '').includes('function vdSaludo('))) {
+        log('✗ mensajeSaludo: ese flujo todavía no usa el saludo de Configuración.'); frena = true; continue;
+      }
       if (campo === 'horario') {
         const pisados = diasQuePisanElCierrePorTienda(valor.dias, base.horarioCierresPorTienda);
         if (pisados.length) log(`  ⚠ horario (${pisados.join(', ')}): el cierre de Configuración no coincide con el más tardío por tienda; valdrá para todas las tiendas.`);
@@ -687,9 +696,10 @@ async function cambiarConsola(cfg, contexto, estado) {
     if (soloPrueba && !telefonos.length) log('  ⚠ No hay teléfonos de prueba: con --solo-prueba nadie recibirá estos datos.');
   }
 
-  const despues = campos.length ? { campos, soloPrueba } : null;
+  const despues = campos.length ? { campos, soloPrueba, ...(Object.keys(aprobados).length ? { aprobados } : {}) } : null;
   const igual = despues === null ? antes === undefined
-    : JSON.stringify(antes?.campos) === JSON.stringify(campos) && antes?.soloPrueba === soloPrueba;
+    : JSON.stringify(antes?.campos) === JSON.stringify(campos) && antes?.soloPrueba === soloPrueba
+      && campos.every((c) => antes?.aprobados?.[c] === aprobados[c]);
   if (igual) { log('  Sin diferencias.'); return 0; }
   if (despues === null && !String(cfg['aprobado-por'] ?? '').trim()) log('  ⚠ Sin --aprobado-por: la auditoría queda sin quién lo aprobó.');
   if (!cfg.aplicar) { log(SECO); return 1; }
@@ -699,7 +709,7 @@ async function cambiarConsola(cfg, contexto, estado) {
   return 0;
 }
 
-export async function ejecutar(cfg, { db, FieldValue, validador, revision, leerTelefonos, datosDeConsola, log = console.log, cargar = cargarDelFlujo }) {
+export async function ejecutar(cfg, { db, FieldValue, validador, revision, leerTelefonos, datosDeConsola, huellaDeTexto, log = console.log, cargar = cargarDelFlujo }) {
   const ficha = db.doc(`tenants/${cfg.tenant}`);
   const snap = await ficha.get();
   if (!snap.exists) { log(`✗ No existe el comercio «${cfg.tenant}».`); return 2; }
@@ -728,7 +738,7 @@ export async function ejecutar(cfg, { db, FieldValue, validador, revision, leerT
 
   const vigente = interruptor.vigente;
   if (cfg.accion === 'consola') {
-    return cambiarConsola(cfg, { db, FieldValue, validador, datosDeConsola, log }, {
+    return cambiarConsola(cfg, { db, FieldValue, validador, datosDeConsola, huellaDeTexto, log }, {
       ficha, interruptor, versiones, claves: clavesDe(vigente),
       telefonos: cfg.campos === 'ninguno' ? [] : leerTelefonos(interruptor),
     });
@@ -870,20 +880,20 @@ async function cargarValidador() {
   const validador = await import('../../functions/lib/central/asistente/datosAsistente.js');
   const comportamiento = await import('../../functions/lib/central/asistente/comportamiento.js');
   const { leerTelefonosDePrueba } = await import('../../functions/lib/core/conversacion/salidaCampana.js');
-  const { datosDeConsolaParaElFlujo } = await import('../../functions/lib/central/asistente/datosDeConsola.js');
-  return { validador, revision: (t) => comportamiento.verificarPatrones(t), leerTelefonos: leerTelefonosDePrueba, datosDeConsola: datosDeConsolaParaElFlujo };
+  const { datosDeConsolaParaElFlujo, huellaDeTexto } = await import('../../functions/lib/central/asistente/datosDeConsola.js');
+  return { validador, revision: (t) => comportamiento.verificarPatrones(t), leerTelefonos: leerTelefonosDePrueba, datosDeConsola: datosDeConsolaParaElFlujo, huellaDeTexto };
 }
 
 async function principal() {
   const a = analizarArgumentos(process.argv.slice(2));
   if (!a.ok) { console.error(`\n  ✗ ${a.motivo}\n\n  ${USO}\n`); process.exit(2); }
   // El corte (`apagar`, `consola --campos ninguno`) no carga nada compilado: no puede depender de `functions/lib`.
-  const { validador, revision, leerTelefonos, datosDeConsola } = esCorte(a.cfg) ? {} : await cargarValidador();
+  const { validador, revision, leerTelefonos, datosDeConsola, huellaDeTexto } = esCorte(a.cfg) ? {} : await cargarValidador();
   const { initializeApp } = await import('firebase-admin/app');
   const { getFirestore, FieldValue } = await import('firebase-admin/firestore');
   initializeApp({ projectId: a.cfg.proyecto });
   const db = getFirestore();
-  const codigo = await ejecutar(a.cfg, { db, FieldValue, validador, revision, leerTelefonos, datosDeConsola });
+  const codigo = await ejecutar(a.cfg, { db, FieldValue, validador, revision, leerTelefonos, datosDeConsola, huellaDeTexto });
   await db.terminate().catch(() => {});
   process.exit(codigo);
 }

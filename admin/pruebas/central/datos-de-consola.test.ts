@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  CAMPOS_DE_CONSOLA, TOPE_TEXTO_HORARIO, datosDeConsolaParaElFlujo,
+  CAMPOS_DE_CONSOLA, CAMPOS_DE_TEXTO, TOPE_TEXTO_HORARIO, datosDeConsolaParaElFlujo, huellaDeTexto,
 } from '../../functions/src/central/asistente/datosDeConsola.ts';
 
 const DE_PRUEBA = '59170000001';
@@ -15,11 +15,19 @@ const HORARIOS = {
 const NEGOCIO = {
   horarios: HORARIOS, tratamiento: 'usted', estiloEmojis: 'ninguno',
   mensajeCierre: '  Gracias por escribirnos.  ', mensajeErrorTemporal: 'Tuvimos un inconveniente.',
+  mensajeSaludo: 'Hola, soy el asistente de la tienda.',
 };
 const ficha = (campos: unknown = [...CAMPOS_DE_CONSOLA], extra: Record<string, unknown> = {}) =>
   ({ datosAsistente: { consola: { campos, ...extra }, telefonosDePrueba: [DE_PRUEBA] } });
+/** La ficha con los textos de ese negocio aprobados, como la deja `datos-asistente.mjs --accion consola`. */
+const aprobada = (f: Record<string, unknown>, negocio: Record<string, unknown>): Record<string, unknown> => {
+  const cfg = f['datosAsistente'] as { consola?: Record<string, unknown> } | null | undefined;
+  if (!cfg?.consola) return f;
+  const aprobados = Object.fromEntries(CAMPOS_DE_TEXTO.filter((c) => typeof negocio[c] === 'string').map((c) => [c, huellaDeTexto(negocio[c] as string)]));
+  return { datosAsistente: { ...cfg, consola: { aprobados, ...cfg.consola } } };
+};
 const datos = (negocio: Record<string, unknown>, f: Record<string, unknown> = ficha(), telefono: string | null = CLIENTE) =>
-  datosDeConsolaParaElFlujo(f, negocio, telefono);
+  datosDeConsolaParaElFlujo(aprobada(f, negocio), negocio, telefono);
 
 describe('apagado: `{}`', () => {
   it('sin interruptor, mal formado, vacío o con campos desconocidos', () => {
@@ -43,6 +51,7 @@ describe('encendido', () => {
       },
       tratamiento: 'usted', emojis: 'ninguno',
       mensajeCierre: 'Gracias por escribirnos.', mensajeErrorTemporal: 'Tuvimos un inconveniente.',
+      mensajeSaludo: 'Hola, soy el asistente de la tienda.',
     };
     const clave = (c: string) => (c === 'estiloEmojis' ? 'emojis' : c) as keyof typeof esperado;
     for (const campo of CAMPOS_DE_CONSOLA) {
@@ -98,7 +107,24 @@ describe('encendido', () => {
     ['URL', 'Visite tienda-falsa.com'],
     ['negativa de IA', 'No soy un bot.'],
   ])('NEGADO: un mensaje con %s no viaja', (_que, texto) => {
-    for (const campo of ['mensajeCierre', 'mensajeErrorTemporal']) expect(datos({ [campo]: texto }), campo).toEqual({});
+    for (const campo of CAMPOS_DE_TEXTO) expect(datos({ [campo]: campo === 'mensajeSaludo' ? `Soy el asistente. ${texto}` : texto }), campo).toEqual({});
+  });
+});
+
+describe('textos libres: solo viaja el aprobado', () => {
+  it.each([...CAMPOS_DE_TEXTO])('NEGADO: %s sin huella, con otra, o editado después de aprobarlo', (campo) => {
+    const texto = NEGOCIO[campo];
+    for (const aprobados of [undefined, null, {}, { [campo]: '' }, { [campo]: texto }, { [campo]: huellaDeTexto('Otro texto.') }]) {
+      expect(datosDeConsolaParaElFlujo(ficha([campo], { aprobados }), { [campo]: texto }, null), JSON.stringify(aprobados)).toEqual({});
+    }
+    const aprobados = { [campo]: huellaDeTexto(texto) };
+    expect(datosDeConsolaParaElFlujo(ficha([campo], { aprobados }), { [campo]: ` ${texto}\n` }, null)).toEqual({ datosDeConsola: { [campo]: texto.trim() } });
+    expect(datosDeConsolaParaElFlujo(ficha([campo], { aprobados }), { [campo]: `${texto} Hay descuento.` }, null)).toEqual({});
+  });
+
+  it('NEGADO: un saludo que no dice «asistente», aunque esté aprobado', () => {
+    for (const x of ['Hola, soy Carla.', 'Hola, le atienden los asistentes.', 'Buenas tardes.']) expect(datos({ mensajeSaludo: x }), x).toEqual({});
+    expect(datos({ mensajeSaludo: 'Buenas, le habla el Asistente virtual.' })).toEqual({ datosDeConsola: { mensajeSaludo: 'Buenas, le habla el Asistente virtual.' } });
   });
 });
 

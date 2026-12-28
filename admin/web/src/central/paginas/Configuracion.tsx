@@ -54,6 +54,7 @@ const EJEMPLOS: Record<string, string> = {
   numeroRecepcion: '59170000000',
   calendarioId: 'algo@group.calendar.google.com',
   politicaCancelacion: 'Se puede cancelar hasta 2 horas antes sin costo.',
+  mensajeSaludo: 'Hola, soy el asistente virtual de su negocio. ¿En qué puedo ayudarle?',
   mensajeCierre: '¡Gracias por escribirnos! Que tenga buen día.',
   mensajeErrorTemporal: 'Disculpe, tuvimos un problema. ¿Puede intentar en unos minutos?',
   mensajeReservaNoConfirmada: 'No pude confirmar la reserva. Le escribe recepción en un momento.',
@@ -71,7 +72,7 @@ const ROTULOS_OCULTABLES: Partial<Record<IdCampo, string>> = {
   horario: 'Horario de atención', nombreAsistente: 'Nombre del asistente',
   nombreQuienAtiende: 'Nombre de quien atiende', tratamiento: 'Cómo trata al cliente',
   estiloEmojis: 'Emojis', instruccionesExtra: 'Indicaciones para el asistente',
-  mensajeCierre: 'Al cerrar la conversación', mensajeErrorTemporal: 'Si algo falla temporalmente',
+  mensajeSaludo: 'Al saludar', mensajeCierre: 'Al cerrar la conversación', mensajeErrorTemporal: 'Si algo falla temporalmente',
   mensajeReservaNoConfirmada: 'Si no se pudo confirmar una reserva',
   mensajeComercioSuspendido: 'Si el servicio está suspendido', catalogoWeb: 'Catálogo web',
 };
@@ -79,7 +80,7 @@ const ROTULOS_OCULTABLES: Partial<Record<IdCampo, string>> = {
 const TOPES: Record<string, number> = {
   nombreNegocio: 80, descripcion: 400, direccion: 200, direccionMaps: 200, numeroRecepcion: 15,
   calendarioId: 120, politicaCancelacion: 600, instruccionesExtra: 1500,
-  mensajeCierre: 300, mensajeErrorTemporal: 300,
+  mensajeSaludo: 300, mensajeCierre: 300, mensajeErrorTemporal: 300,
   mensajeReservaNoConfirmada: 300, mensajeComercioSuspendido: 300,
 };
 
@@ -801,7 +802,9 @@ export function Configuracion() {
           })()}
         </div>}
 
-        {(ve('mensajeCierre') || ve('mensajeErrorTemporal') || ve('mensajeReservaNoConfirmada') || ve('mensajeComercioSuspendido')) && <h3>Mensajes fijos</h3>}
+        {(ve('mensajeSaludo') || ve('mensajeCierre') || ve('mensajeErrorTemporal') || ve('mensajeReservaNoConfirmada') || ve('mensajeComercioSuspendido')) && <h3>Mensajes fijos</h3>}
+        {ve('mensajeSaludo') && campo('mensajeSaludo', 'Al saludar',
+          <>Un cambio se usa cuando NovuChat lo aprueba. Mientras tanto, sigue el saludo de su asistente.</>, true)}
         {ve('mensajeCierre') && campo('mensajeCierre', 'Al cerrar la conversación', undefined, true)}
         {ve('mensajeErrorTemporal') && campo('mensajeErrorTemporal', 'Si algo falla temporalmente', undefined, true)}
         {ve('mensajeReservaNoConfirmada') && campo('mensajeReservaNoConfirmada', 'Si no se pudo confirmar una reserva', undefined, true)}
