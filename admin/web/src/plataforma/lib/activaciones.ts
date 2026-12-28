@@ -8,7 +8,7 @@
  *
  * NUNCA devuelve teléfonos, huellas ni textos del comercio: solo rótulos fijos, números de versión y estados.
  */
-import { CAMPOS_CON_INTERRUPTOR, type IdCampo } from '../../../../functions/src/central/campos-del-asistente';
+import { CAMPOS_CON_INTERRUPTOR, IDS_RESPUESTAS, type IdCampo } from '../../../../functions/src/central/campos-del-asistente';
 import { pantallaConversacionesDeFicha } from '../../../../functions/src/central/consola-conversaciones';
 import { IDS_CONSOLA_OCULTA, consolaOcultaDeFicha, type IdConsolaOculta } from '../../../../functions/src/central/consola-oculta';
 import { consolaNuevaEncendida, guardadoEncendido } from '../../../../functions/src/core/conversacion/juego';
@@ -98,6 +98,7 @@ const TITULO_CAMPO: Partial<Record<IdCampo, string>> = {
   mensajeSaludo: 'Mensaje de saludo',
   mensajeCierre: 'Mensaje de despedida',
   mensajeErrorTemporal: 'Mensaje ante una falla temporal',
+  mensajes: 'Otras respuestas fijas',
 };
 
 function datosDeConfiguracion(ficha: Mapa): Activacion[] {
@@ -108,6 +109,14 @@ function datosDeConfiguracion(ficha: Mapa): Activacion[] {
   const aprobados = mapa(consola['aprobados']);
   return CAMPOS_EN_CADA_TURNO.map((campo) => {
     const elegido = campos.includes(campo);
+    if (campo === 'mensajes') {
+      const n = IDS_RESPUESTAS.filter((id) => esHuella(aprobados[id])).length;
+      return {
+        id: campo, titulo: TITULO_CAMPO[campo] ?? 'Otro dato',
+        estado: !elegido || n === 0 ? 'apagado' : soloPrueba ? 'prueba' : 'encendido',
+        detalle: n === 0 ? 'Sin textos aprobados guardados.' : `${n} de ${IDS_RESPUESTAS.length} con texto aprobado; en las demás el asistente usa el suyo.`,
+      };
+    }
     const pideAprobacion = CON_APROBACION.includes(campo);
     const aprobado = pideAprobacion && esHuella(aprobados[campo]);
     const viaja = elegido && (!pideAprobacion || aprobado);

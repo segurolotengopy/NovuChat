@@ -101,7 +101,17 @@ describe('activacionesDeFicha: datos de Configuración, cotejado con el servidor
     expect([...(CAMPOS_CON_INTERRUPTOR['venta-digital'] ?? [])].sort()).toEqual([...CAMPOS_DE_CONSOLA].sort());
     const ficha = { datosAsistente: { consola: { campos: [...CAMPOS_DE_CONSOLA] } } };
     const sinAprobar = CAMPOS_DE_CONSOLA.filter((c) => estado(ficha, `configuracion.${c}`) === 'apagado');
-    expect(sinAprobar.sort()).toEqual([...CAMPOS_DE_TEXTO].sort());
+    expect(sinAprobar.sort()).toEqual([...CAMPOS_DE_TEXTO, 'mensajes'].sort());
+  });
+
+  it('las respuestas fijas: encendidas con al menos una aprobada, y dice cuántas', () => {
+    const con = (campos: string[], aprobados: Record<string, unknown>) => ({ datosAsistente: { consola: { campos, aprobados } } });
+    const huella = huellaDeTexto(TEXTO);
+    expect(estado(con(['mensajes'], { imagen: huella }), 'configuracion.mensajes')).toBe('encendido');
+    expect(filas(con(['mensajes'], { imagen: huella, documento: huella }))['configuracion.mensajes']?.detalle).toContain('2 de 8');
+    for (const f of [con([], { imagen: huella }), con(['mensajes'], { imagen: 'x' }), con(['mensajes'], { mensajeCierre: huella })]) {
+      expect(estado(f, 'configuracion.mensajes')).toBe('apagado');
+    }
   });
 
   it('soloPrueba: solo false o la ausencia abren a todos, igual que el servidor', () => {
