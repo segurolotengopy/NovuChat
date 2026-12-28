@@ -19,3 +19,18 @@ export function cuerpoDelEntrante(archivo: string, normalizada: J): J {
   };
   return JSON.parse((vm.compileFunction(`return (${m[1]});`, ['$']) as (r: unknown) => string)($)) as J;
 }
+
+const CAMPO = ', riesgo: t.riesgoEscrito === true ? true : undefined }); })() }}';
+/**
+ * Para las paridades con una copia congelada anterior al 28/12/2026: deshace SOLO lo que ese cambio suma (el campo `riesgo` al final del cuerpo y
+ * `settings.errorWorkflow` con su marcador exacto). Si alguno falta o tiene otra forma, queda como está y la paridad lo delata. No muta el flujo.
+ */
+export function sinProteccionNiAlerta(f: Flujo): Flujo {
+  const c = JSON.parse(JSON.stringify(f)) as Flujo;
+  const p = nodo(c, 'Reportar mensaje (entrante)').parameters as J;
+  const cuerpo = String(p['jsonBody']);
+  if (cuerpo.endsWith(CAMPO)) p['jsonBody'] = `${cuerpo.slice(0, -CAMPO.length)} }); })() }}`;
+  const s = c.settings as J;
+  if (s['errorWorkflow'] === 'REEMPLAZAR_ID_ERROR_WORKFLOW') delete s['errorWorkflow'];
+  return c;
+}
