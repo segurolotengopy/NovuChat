@@ -9,7 +9,7 @@
  * Esta barrera es PURA (lee el disco; sin emulador ni red). Falla si:
  *  (a) dos archivos `.js` declaran en su nivel superior una función con el mismo nombre y la pareja no está en EXCEPCIONES;
  *  (b) una excepción ya no hace falta (el nombre dejó de repetirse): SOBRA y hay que borrarla (la lista solo baja);
- *  (c) una excepción no tiene motivo, o su vencimiento pasa del 31/01/2027.
+ *  (c) una excepción no tiene motivo, o su vencimiento pasa del 31/01/2027 (o de la fecha de su tanda, si es de la renovación única: `migracion/renovacion.ts`).
  * Los `.mjs` no cuentan: son módulos del armado (tienen su propio ámbito) y no se pegan en un nodo.
  *
  * Sirvió de red para la mudanza de `experimental/venta-digital/src` a `modulos/venta-digital/` (Etapa 1a): las copias de nodos
@@ -21,12 +21,15 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { CARPETA_FLUJOS_DEL_REPO } from '../lib/flujos-de-cliente';
+import { LIMITE_DE_RENOVACION, TOPE_DE_RENOVADAS, limiteDe, problemasDeRenovacion, renovar, tandaDeNombre, type Tanda } from './migracion/renovacion';
 
 /** Las raíces donde vive código común que se pega en nodos (desde la Etapa 1a, la venta digital está dentro de `src/modulos/`). */
 const RAICES = ['src'];
 const VENCE_MAXIMO = '2027-01-31';
+/** Cuántos nombres repetidos hay declarados, medido el 28/12/2026. SOLO BAJA (hasta ese día esta lista no tenía tope). */
+const TOPE = 42;
 
-type Excepcion = { archivos: readonly string[]; motivo: string; vence: string };
+type Excepcion = { archivos: readonly string[]; motivo: string; vence: string; renovada?: Tanda };
 
 /**
  * DOS BIBLIOTECAS DISTINTAS CON EL MISMO PREFIJO `av`: los avisos de la venta digital (`src/modulos/venta-digital/avisos.js`,
@@ -56,47 +59,47 @@ const MOTIVO_DOS_ESQUELETOS = 'Utilidades de nodo de dos esqueletos; ningún flu
  */
 export const EXCEPCIONES: Record<string, Excepcion> = {
   ...Object.fromEntries(AV_DOS_BIBLIOTECAS.map((n) => [n, {
-    archivos: ['src/modulos/venta-digital/avisos.js', 'src/core/sin-agente/avisos.js'], motivo: MOTIVO_AV, vence: VENCE_MAXIMO,
+    archivos: ['src/modulos/venta-digital/avisos.js', 'src/core/sin-agente/avisos.js'], motivo: MOTIVO_AV, ...renovar('venta-digital-avisos'),
   }])),
   apPlantillaAviso: {
     archivos: ['src/core/conversacion/aviso-recepcion.js', 'src/modulos/pedidos/aviso-plantilla.js'],
     motivo: 'Defecto preexistente: firmas distintas. La canónica es la de core; la del módulo se renombra en la Etapa 5 de la migración de Walisuma (mueve los avisos), para no regenerar dos veces los JSON de Walisuma y Bermejo.',
-    vence: VENCE_MAXIMO,
+    ...renovar('venta-digital-avisos'),
   },
   // E2 de Casa Bermejo (15/12/2026): los accesores de «Config base» de `ficha.js` también viven solos en `datos-del-comercio.js`, para el flujo cuyo código propio no usa `ficha.js` entero. Ningún flujo incluye los dos archivos
   // (declararían lo mismo dos veces); `datos-del-comercio.test.ts` compara el bloque byte a byte con el de `ficha.js`. Se retira la copia cuando todo flujo use `ficha.js`.
   ...Object.fromEntries(DATOS_DEL_COMERCIO_DOS_COPIAS.map((n) => [n, {
     archivos: ['src/modulos/venta-digital/datos-del-comercio.js', 'src/modulos/venta-digital/ficha.js'],
-    motivo: MOTIVO_DATOS, vence: VENCE_MAXIMO,
+    motivo: MOTIVO_DATOS, ...renovar('venta-digital-datos'),
   }])),
   limpiarRubro: {
     archivos: ['src/core/captacion/procesar-respuesta.js', 'src/modulos/captacion/estado-de-la-conversacion.js'],
     motivo: 'Van en nodos distintos del chat de NovuChat («Procesar respuesta» y «Estado de la conversación»), así que hoy no se pisan. Unificar en la pieza común de captación.',
-    vence: VENCE_MAXIMO,
+    ...renovar('chat-novuchat'),
   },
   // B4 (08/12/2026): las variantes de esqueleto de «Carga de entrada» y «Config del negocio» se repiten con otra variante de la misma pieza común. Cada flujo incluye UNA sola por nodo (las marcas `@@<modo><+paquetes>><paquete>` y su equivalente en agenda y venta mínima).
   ...Object.fromEntries(['cnPrueba', 'cnValorDeMeta'].map((n) => [n, {
     archivos: ['src/core/sin-agente/agenda/carga-de-entrada.js', 'src/core/sin-agente/turno/carga-de-entrada.js'],
     motivo: 'Dos variantes de «Carga de entrada»: la de agenda mínima (corre antes de «Config base» y no filtra eventos) y la común de turno. Un flujo incluye UNA por nodo; unificarlas cambiaría la conducta (B4 no la cambia).',
-    vence: VENCE_MAXIMO,
+    ...renovar('utilidades-de-nodo'),
   }])),
   limpiarOferta: {
     archivos: ['src/core/captacion/config-del-negocio.js', 'src/core/sin-agente/chat/config-del-negocio.js'],
     motivo: 'Dos variantes de «Config del negocio»: la de captación mínima (congelada) y la del chat; un flujo incluye UNA por nodo. Se unifican cuando se retire captación mínima.',
-    vence: VENCE_MAXIMO,
+    ...renovar('captacion-minima'),
   },
   // 25/12/2026: el PR 1456 creó la pieza de core y el 1453/1457 la copia de venta digital; cada uno pasaba solo y juntos se repiten.
   cbQrVencido: {
     archivos: ['src/core/qr-vencido.js', 'src/modulos/venta-digital/cobro.js'],
     motivo: 'Misma conducta en las dos; ningún nodo incluye ambas (Demo B y CEAMI llevan la de core; Casa Bermejo y Walisuma, la del módulo). La copia del módulo se borra al regenerar los flujos de venta digital. Dueño: Sesión Principal.',
-    vence: VENCE_MAXIMO,
+    ...renovar('utilidades-de-nodo'),
   },
   // Tanda 1 (23/12/2026): las utilidades de nodo y la atención del teléfono del esqueleto de agenda pasan a core. Dueño: Sesión Principal.
   ...Object.fromEntries(['cnNodo', 'cnPrimero', 'cnTodos', 'cnCfg', 'cnDigitos', 'cnRecorte', 'cnTextoDeGemini', 'cnJsonDeGemini'].map((n) => [n, {
-    archivos: ['src/core/sin-agente/agenda/utilidades-de-nodo.js', 'src/modulos/venta-digital/nodos/_comun.js'], motivo: MOTIVO_DOS_ESQUELETOS, vence: VENCE_MAXIMO,
+    archivos: ['src/core/sin-agente/agenda/utilidades-de-nodo.js', 'src/modulos/venta-digital/nodos/_comun.js'], motivo: MOTIVO_DOS_ESQUELETOS, ...renovar('utilidades-de-nodo'),
   }])),
   cnAtencion: {
-    archivos: ['src/core/sin-agente/agenda/atencion-del-telefono.js', 'src/modulos/venta-digital/nodos/_comun.js'], motivo: MOTIVO_DOS_ESQUELETOS, vence: VENCE_MAXIMO,
+    archivos: ['src/core/sin-agente/agenda/atencion-del-telefono.js', 'src/modulos/venta-digital/nodos/_comun.js'], motivo: MOTIVO_DOS_ESQUELETOS, ...renovar('utilidades-de-nodo'),
   },
 };
 
@@ -160,7 +163,8 @@ export function problemas(rep: Map<string, string[]>, excepciones: Record<string
   for (const [n, e] of Object.entries(excepciones)) {
     if (!rep.has(n)) salida.push(`${n}: SOBRA en EXCEPCIONES (ya no se repite); bórrela, la lista solo baja.`);
     if (typeof e.motivo !== 'string' || e.motivo.trim() === '') salida.push(`${n}: la excepción no tiene motivo.`);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(e.vence) || e.vence > VENCE_MAXIMO) salida.push(`${n}: el vencimiento ${e.vence} pasa del ${VENCE_MAXIMO} o no es una fecha.`);
+    const limite = limiteDe(e, VENCE_MAXIMO);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(e.vence) || e.vence > limite) salida.push(`${n}: el vencimiento ${e.vence} pasa del ${limite} o no es una fecha.`);
     else if (e.vence < hoy) salida.push(`${n}: la excepción VENCIÓ el ${e.vence}; resuélvala (renombre o borre la copia) o prorróguela con su porqué.`);
   }
   return salida;
@@ -170,8 +174,14 @@ describe('nombres únicos en el código común (lo que se pega en un nodo Code)'
   it('el repositorio está en regla: todo nombre repetido está declarado, y ninguna excepción sobra', () => {
     expect(problemas(repetidos(CARPETA_FLUJOS_DEL_REPO, RAICES), EXCEPCIONES)).toEqual([]);
   });
+  it('la lista está exactamente en su tope (solo baja) y toda renovación es de la renovación única', () => {
+    expect(Object.keys(EXCEPCIONES)).toHaveLength(TOPE);
+    expect(problemasDeRenovacion(EXCEPCIONES, TOPE_DE_RENOVADAS.nombres, tandaDeNombre)).toEqual([]);
+  });
 });
 
+/** El día de las contrapruebas: fijo. Con el reloj real, el 01/02/2027 fallarían ellas mismas (hallado al simular esa fecha, 28/12/2026). */
+const EN_VIGOR = '2026-12-28';
 describe('contrapruebas (directorios temporales)', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'nombres-unicos-'));
   afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -192,16 +202,24 @@ describe('contrapruebas (directorios temporales)', () => {
     // Datos propios (no depende de lo que escribió la prueba anterior): una pareja fija en memoria.
     const rep = new Map([['zzDoble', ['src/a.js', 'src/b/c.js']]]);
     const ok = { zzDoble: { archivos: ['src/a.js', 'src/b/c.js'], motivo: 'prueba', vence: VENCE_MAXIMO } };
-    expect(problemas(rep, ok)).toEqual([]);
-    expect(problemas(rep, { zzDoble: { ...ok.zzDoble, archivos: ['src/a.js', 'src/otro.js'] } })).toHaveLength(1);
+    expect(problemas(rep, ok, EN_VIGOR)).toEqual([]);
+    expect(problemas(rep, { zzDoble: { ...ok.zzDoble, archivos: ['src/a.js', 'src/otro.js'] } }, EN_VIGOR)).toHaveLength(1);
   });
   it('NIEGA: una excepción que ya no se repite SOBRA', () => {
-    expect(problemas(new Map(), { zzNada: { archivos: ['src/a.js', 'src/b.js'], motivo: 'x', vence: VENCE_MAXIMO } })[0]).toMatch(/SOBRA/);
+    expect(problemas(new Map(), { zzNada: { archivos: ['src/a.js', 'src/b.js'], motivo: 'x', vence: VENCE_MAXIMO } }, EN_VIGOR)[0]).toMatch(/SOBRA/);
   });
   it('NIEGA: sin motivo o con vencimiento más allá del máximo falla', () => {
     const rep = new Map([['zzDoble', ['src/a.js', 'src/b/c.js']]]);
-    expect(problemas(rep, { zzDoble: { archivos: ['src/a.js', 'src/b/c.js'], motivo: ' ', vence: VENCE_MAXIMO } })).toHaveLength(1);
-    expect(problemas(rep, { zzDoble: { archivos: ['src/a.js', 'src/b/c.js'], motivo: 'x', vence: '2027-06-30' } })).toHaveLength(1);
+    expect(problemas(rep, { zzDoble: { archivos: ['src/a.js', 'src/b/c.js'], motivo: ' ', vence: VENCE_MAXIMO } }, EN_VIGOR)).toHaveLength(1);
+    expect(problemas(rep, { zzDoble: { archivos: ['src/a.js', 'src/b/c.js'], motivo: 'x', vence: '2027-06-30' } }, EN_VIGOR)).toHaveLength(1);
+  });
+  it('NIEGA: una renovada llega hasta el límite de la renovación y ni un día más; sin renovar, el tope sigue siendo el 31/01/2027; y también vence', () => {
+    const rep = new Map([['zzDoble', ['src/a.js', 'src/b/c.js']]]);
+    const con = (vence: string, renovada?: Tanda) => ({ zzDoble: { archivos: ['src/a.js', 'src/b/c.js'], motivo: 'x', vence, ...(renovada ? { renovada } : {}) } });
+    expect(problemas(rep, con(LIMITE_DE_RENOVACION, 'demo-a'), '2026-12-28')).toEqual([]);
+    expect(problemas(rep, con('2027-03-29', 'demo-a'), '2026-12-28')).toEqual([expect.stringContaining('pasa del 2027-03-28')]);
+    expect(problemas(rep, con('2027-02-01'), '2026-12-28')).toEqual([expect.stringContaining('pasa del 2027-01-31')]);
+    expect(problemas(rep, con(LIMITE_DE_RENOVACION, 'demo-a'), '2027-03-29')).toEqual([expect.stringContaining('VENCIÓ')]);
   });
   it('NIEGA: una excepción vencida falla; vigente, pasa', () => {
     const rep = new Map([['zzDoble', ['src/a.js', 'src/b/c.js']]]);

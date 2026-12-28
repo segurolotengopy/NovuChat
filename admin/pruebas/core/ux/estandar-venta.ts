@@ -18,7 +18,8 @@ import { flujosDeProduccion } from '../../lib/flujos-de-cliente';
 import { leerFlujo } from '../../lib/flujo';
 import { MOTIVO_LIENZO_DEMO_B, atiendeCliente, idDeFlujo } from '../migracion/comprobaciones';
 import { parrafosLargos, problemasDeMensaje } from './catalogo';
-import { DADOS_DE_BAJA, VENCE_MAXIMO, type ExcepcionConVencimiento } from './piezas-de-catalogo';
+import { renovarFlujo } from '../migracion/renovacion';
+import { DADOS_DE_BAJA, type ExcepcionConVencimiento } from './piezas-de-catalogo';
 import { problemasDeLimites } from './vigilante';
 
 /**
@@ -57,6 +58,11 @@ export interface Adaptador {
   mLista(id: string, titulo: string): J;
   /** Una frase que pide una categoría de MÁS de 10 productos (el adaptador abre un catálogo con una así con `categoriaGrande`). Sin ella, el flujo no se mide en 3.1 con una categoría grande. */
   fraseCategoriaGrande?: string;
+  /**
+   * Punto 2.2 con los productos del PROPIO comercio: una frase que pide una categoría suya y su nombre tal como está en `catalogoVigente()`. La respuesta tiene que
+   * traer TODOS los productos vigentes de esa categoría. Sin ella, 2.2 se mide con «¿qué accesorios tienen?» y las dos piezas de accesorios del mundo de prueba.
+   */
+  categoriaPropia?: { frase: string; categoria: string };
   /** El catálogo vigente del mundo (de sus datos de prueba, no del orden de ninguna lista del flujo). */
   catalogoVigente(): ProductoVigente[];
   /** El nombre del producto que `abrir({ conPedido: true })` deja en el pedido. */
@@ -108,8 +114,8 @@ export const ADAPTADORES: Record<string, Adaptador> = {
  */
 export const SIN_ADAPTADOR: Record<string, ExcepcionConVencimiento> = {
   // EMPAREJADA con la del Demo B (B3a, decisión de la dueña del core, 29/11/2026): existe solo mientras exista la del Demo B.
-  'ceami-demo.json': { vence: VENCE_MAXIMO, motivo: MOTIVO_LIENZO_DEMO_B },
-  'demo-b-venta-cobro.json': { vence: VENCE_MAXIMO, motivo: 'Su mundo de pruebas es el de venta-minima-flujo.test.ts (con sesión de mentira propia); aún no se envuelve en un adaptador común. Queda como excepción declarada, no fuera del estándar.' },
+  'ceami-demo.json': { ...renovarFlujo('ceami-demo.json'), motivo: MOTIVO_LIENZO_DEMO_B },
+  'demo-b-venta-cobro.json': { ...renovarFlujo('demo-b-venta-cobro.json'), motivo: 'Su mundo de pruebas es el de venta-minima-flujo.test.ts (con sesión de mentira propia); aún no se envuelve en un adaptador común. Queda como excepción declarada, no fuera del estándar.' },
 };
 
 // ----------------------------------------------------------------------------- la conversación
@@ -188,6 +194,8 @@ export interface Medicion {
   conQr: Turno;
   /** 2.2 y 2.3 */
   categoria: Turno;
+  /** 2.2: el turno de `Adaptador.categoriaPropia` y los nombres de todos los productos vigentes de esa categoría. Null si el adaptador no la declara. */
+  categoriaPropia: { turno: Turno; productos: string[] } | null;
   listado: Turno;
   toqueVigente: Turno | null;
   toquesViejos: Turno[];
@@ -220,6 +228,11 @@ export function medir(a: Adaptador): Medicion {
   const toquesViejos = ['pro:ya-no-existe', 'cat:ya-no-existe', 'mas:cats:99'].map((id) => conversar(a, { enlace: ENLACE }, [{ lista: id }]).turnos[0]!);
   const textoLargo = conversar(a, { enlace: ENLACE, texto: TEXTO_LARGO }, ['hola, quiero información de las piezas']).turnos[0]!;
   const catalogo = a.catalogoVigente();
+  const propia = a.categoriaPropia;
+  const categoriaPropia = propia ? {
+    turno: conversar(a, { enlace: ENLACE, texto: NIEGA_CATALOGO }, [propia.frase]).turnos[0]!,
+    productos: catalogo.filter((p) => p.categoria === propia.categoria).map((p) => p.nombre),
+  } : null;
   const lineasEsperadas = lineasDeVinetas(catalogo);
   const categorias = dosCategorias(catalogo);
   const variasCategorias = categorias
@@ -230,7 +243,7 @@ export function medir(a: Adaptador): Medicion {
   const categoriaGrande = grande ? grande.turnos[0]! : null;
   const idMas = categoriaGrande ? String(categoriaGrande.mensajes.filter(esLista).flatMap(filasDe).find((x) => String(x['id']).startsWith('mas:'))?.['id'] ?? '') : '';
   const verMas = a.fraseCategoriaGrande && idMas ? conversar(a, { enlace: ENLACE, texto: NIEGA_CATALOGO, categoriaGrande: true }, [a.fraseCategoriaGrande, { lista: idMas }]).turnos[1]! : null;
-  return { listados, saludo, pideCatalogo, noEncuentra, conQr, categoria, listado, toqueVigente, toquesViejos, textoLargo, conVinetas, lineasEsperadas, catalogo, categorias, variasCategorias, categoriaGrande, verMas };
+  return { listados, saludo, pideCatalogo, noEncuentra, conQr, categoria, categoriaPropia, listado, toqueVigente, toquesViejos, textoLargo, conVinetas, lineasEsperadas, catalogo, categorias, variasCategorias, categoriaGrande, verMas };
 }
 
 // ----------------------------------------------------------------------------- los puntos del estándar
@@ -285,7 +298,14 @@ export const PUNTOS: Punto[] = [
     return planas.length >= 2 && !t.mensajes.some(esLista) ? [`«${t.dijo}» arma un listado plano (${planas.length} precios sin viñeta ni lista)`] : [];
   }) },
   { id: '2.2', titulo: 'listas completas o con remisión expresa (sin recortar en silencio)', evaluar: (m) => {
-    const texto = textoDe(m.categoria) + '\n' + m.categoria.mensajes.filter(esLista).flatMap(filasDe).map((f) => `${f['title']} ${f['description']}`).join('\n');
+    const loQueLee = (t: Turno): string => textoDe(t) + '\n' + t.mensajes.filter(esLista).flatMap(filasDe).map((f) => `${f['title']} ${f['description']}`).join('\n');
+    if (m.categoriaPropia) {
+      const { turno, productos } = m.categoriaPropia;
+      if (!productos.length) return [`«${turno.dijo}»: la categoría declarada no tiene productos vigentes; no mide nada`];
+      const leido = normalizar(loQueLee(turno));
+      return [...conFallo(turno), ...productos.filter((n) => !leido.includes(normalizar(n))).map((n) => `«${turno.dijo}» no muestra «${n}», que es de la categoría`)];
+    }
+    const texto = loQueLee(m.categoria);
     const completa = /Bufanda de vicu/i.test(texto) && /Billetera de cuero/i.test(texto);
     const remite = /ver más|faltan|catálogo/i.test(texto) && m.categoria.mensajes.some((e) => esEnlace(e) || filasDe(e).some((f) => String(f['id']).startsWith('mas:')));
     return completa || remite ? [] : ['«¿qué accesorios tienen?» ni muestra todos los productos de la categoría ni remite expresamente al catálogo'];
@@ -315,13 +335,13 @@ export const PUNTOS: Punto[] = [
     return out;
   } },
   { id: '3.1', titulo: 'párrafos separados de 2 oraciones como máximo', evaluar: (m) => {
-    const todos = [m.saludo, m.pideCatalogo, m.noEncuentra, m.categoria, m.listado, m.textoLargo, m.conVinetas, ...(m.variasCategorias ? [m.variasCategorias] : []), ...(m.categoriaGrande ? [m.categoriaGrande] : []), ...(m.verMas ? [m.verMas] : []), ...m.listados];
+    const todos = [m.saludo, m.pideCatalogo, m.noEncuentra, m.categoria, ...(m.categoriaPropia ? [m.categoriaPropia.turno] : []), m.listado, m.textoLargo, m.conVinetas, ...(m.variasCategorias ? [m.variasCategorias] : []), ...(m.categoriaGrande ? [m.categoriaGrande] : []), ...(m.verMas ? [m.verMas] : []), ...m.listados];
     return todos.flatMap((t) => t.mensajes.flatMap((e) => parrafosLargos(e.cuerpo).map((p) => `«${t.dijo}»: párrafo con más de 2 oraciones: «${p.slice(0, 50)}…»`)));
   } },
   { id: '3.2', titulo: 'el filtro de redacción conserva saltos de línea y viñetas', evaluar: (m) => {
     const out: string[] = [];
     if (!m.categorias) out.push('3.2 sin dos categorías en el catálogo del mundo');
-    const todos = [m.saludo, m.pideCatalogo, m.noEncuentra, m.conQr, m.categoria, ...(m.variasCategorias ? [m.variasCategorias] : []), m.listado, m.textoLargo, m.conVinetas, ...m.listados, ...m.toquesViejos, ...(m.toqueVigente ? [m.toqueVigente] : [])];
+    const todos = [m.saludo, m.pideCatalogo, m.noEncuentra, m.conQr, m.categoria, ...(m.categoriaPropia ? [m.categoriaPropia.turno] : []), ...(m.variasCategorias ? [m.variasCategorias] : []), m.listado, m.textoLargo, m.conVinetas, ...m.listados, ...m.toquesViejos, ...(m.toqueVigente ? [m.toqueVigente] : [])];
     for (const t of todos) {
       out.push(...problemasDeVinetas(textoDe(t), m.catalogo).map((p) => `«${t.dijo}»: ${p}`));
     }
@@ -339,13 +359,13 @@ export const PUNTOS: Punto[] = [
   } },
   { id: 'I-B', titulo: 'con enlace, una lista va seguida de su botón «Ver catálogo» (cta_url) y «Ver más» no lo repite', evaluar: (m) => problemasDeBotonAparte(m) },
   { id: '3.4', titulo: 'límites de WhatsApp respetados por código (texto 4096, interactivo 1024, botón 20, fila 24/72, 10 filas)', evaluar: (m) =>
-    [m.saludo, m.pideCatalogo, m.noEncuentra, m.conQr, m.categoria, m.listado, m.textoLargo, m.conVinetas, ...m.listados, ...m.toquesViejos, ...(m.toqueVigente ? [m.toqueVigente] : [])]
+    [m.saludo, m.pideCatalogo, m.noEncuentra, m.conQr, m.categoria, ...(m.categoriaPropia ? [m.categoriaPropia.turno] : []), m.listado, m.textoLargo, m.conVinetas, ...m.listados, ...m.toquesViejos, ...(m.toqueVigente ? [m.toqueVigente] : [])]
       .flatMap((t) => t.mensajes.flatMap((e) => problemasDeLimites(e.payload).map((p) => `«${t.dijo}»: ${p}`))) },
   { id: '4.2', titulo: 'el saludo trae opciones (botones o lista)', evaluar: (m) => [
     ...conFallo(m.saludo),
     ...(m.saludo.mensajes.some(esInteractivoE) ? [] : ['el saludo sale solo como texto, sin botones ni lista']),
   ] },
   { id: 'UX-5', titulo: 'toda pregunta por opciones sale con botón o lista (invariante 5 de la batería, subida)', evaluar: (m) =>
-    [m.saludo, m.pideCatalogo, m.noEncuentra, m.categoria, m.listado, m.textoLargo, m.conVinetas, ...m.listados].flatMap((t) =>
+    [m.saludo, m.pideCatalogo, m.noEncuentra, m.categoria, ...(m.categoriaPropia ? [m.categoriaPropia.turno] : []), m.listado, m.textoLargo, m.conVinetas, ...m.listados].flatMap((t) =>
       t.mensajes.flatMap((e) => problemasDeMensaje({ texto: e.cuerpo, payload: e.payload as never }).filter((p) => p.startsWith('pregunta')).map((p) => `«${t.dijo}»: ${p}`))) },
 ];

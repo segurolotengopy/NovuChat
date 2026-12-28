@@ -9,11 +9,12 @@
  * CLAVE: `<json>#<regla>#<nodo>`. `<json>` es la ruta relativa a `Flujos/` (la identidad no depende de si el flujo vive en `experimental/`
  * o en `clientes/`: ver `idDeFlujo`); `<regla>` es una de `REGLAS`; `<nodo>` es el nodo (o el elemento) que no cumple.
  *
- * ATENCIÓN: cambiar `ALTA`, `TOPE`, `VENCE` o cualquier `vence` EXIGE pasar por el agente `seguridad`: son los topes que impiden que
+ * ATENCIÓN: cambiar `ALTA`, `TOPE` o cualquier `vence` (salen de `renovacion.ts`) EXIGE pasar por el agente `seguridad`: son los topes que impiden que
  * este mapa sea un cheque en blanco. `TOPE` es la cuenta MEDIDA corriendo las pruebas el 12/11/2026, no un número escrito a mano:
  * una excepción nueva exige bajar otra, o un PR que cambie el tope y lo justifique.
  */
 import { MOTIVO_LIENZO_DEMO_B, idDeFlujo as idSinPrefijo } from './comprobaciones';
+import { limiteDe, renovarFlujo, type Tanda } from './renovacion';
 
 /**
  * Identidad de un flujo para casar excepciones: su archivo JSON, sin carpeta. Una mudanza puede cambiar el nombre de la carpeta
@@ -27,9 +28,9 @@ export const REGLAS = [
 ] as const;
 export type Regla = (typeof REGLAS)[number];
 
-export interface Excepcion { dueno: string; vence: string; motivo: string; desde: string }
+export interface Excepcion { dueno: string; vence: string; motivo: string; desde: string; renovada?: Tanda }
 
-/** Fecha de alta del mapa: ninguna excepción vence más de 90 días después (2026-11-12 + 90 = 2027-02-10). */
+/** Fecha de alta del mapa: ninguna excepción vence más de 90 días después (2026-11-12 + 90 = 2027-02-10), salvo las de la renovación única (`renovacion.ts`). */
 export const ALTA = '2026-11-12';
 /** Cuántas excepciones hay hoy, medidas con las pruebas el 12/11/2026 (70 tras declarar las dos variantes de venta digital el 13/11/2026 y, antes, 76 tras cerrar la de la redirección, aplicar el contrato sin agente, declarar dos expresiones de NIEGA_IA y llevar «Carga de entrada» y «Puerta del turno» a core, y 74 tras cerrar la de errorWorkflow de Q'Taco, el 13/11/2026). SOLO BAJA. 68 → 45 el 29/11/2026: retiro de los rroca-* y las doctoras (cliente dado de baja; 16 de núcleo común, 3 de errorWorkflow y 4 de capacidades). */
 export const TOPE = 21; // 08/12/2026 (B4): 37 - 16 (las 16 de `nucleo-comun`: agenda mínima 5, venta mínima 4 + 4, chat 3; ahora variantes declaradas de esqueleto). Antes: 07/12/2026 (B5): 42 - 5 (errorWorkflow del Demo A, Demo B, CEAMI, agenda mínima y el chat de NovuChat, desde el manifiesto y construir.mjs). Antes: 07/12/2026: 47 - 5 (M4 de las dos redirecciones de Q'Taco, un Set de datos; M5 de agenda mínima y de las dos venta mínima). Antes: 45 (main, tras el retiro de los rroca-* y las doctoras, 29/11/2026) + las dos de CEAMI emparejadas con el Demo B (B3a, 29/11/2026)
@@ -40,14 +41,13 @@ export const TOPE_POR_REGLA: Record<Regla, number> = {
 };
 
 const DUENO = 'por asignar (Principal)';
-const VENCE = '2027-01-31';
 
 type Tabla = Record<string, string[]>;
-/** Expande una tabla `json → nodos` a claves explícitas con el mismo dueño, fechas y motivo. */
+/** Expande una tabla `json → nodos` a claves explícitas con el mismo dueño, alta y motivo; el vencimiento es el de la tanda de renovación de su flujo. */
 function porRegla(regla: Regla, motivo: string, tabla: Tabla): Record<string, Excepcion> {
   const salida: Record<string, Excepcion> = {};
   for (const [json, nodos] of Object.entries(tabla)) {
-    for (const nodo of nodos) salida[clave(json, regla, nodo)] = { dueno: DUENO, vence: VENCE, motivo, desde: ALTA };
+    for (const nodo of nodos) salida[clave(json, regla, nodo)] = { dueno: DUENO, motivo, desde: ALTA, ...renovarFlujo(json) };
   }
   return salida;
 }
@@ -90,7 +90,7 @@ export const EXCEPCIONES: Record<string, Excepcion> = {
   // 07/12/2026 (M6, B5): cerradas Demo A, Demo B (y CEAMI, que hereda su lienzo), agenda mínima y el chat de NovuChat: `errorWorkflow` desde el manifiesto / `construir.mjs`. Quedan Bellido (raíz), el onboarding, captación, Casa Bermejo y Walisuma.
   // Derivación (`core/ux-derivacion.test.ts`): flujos fuera del registro por carpeta, sin tabla de derivación. 4.
   ...porRegla('ux-derivacion', 'Flujo de la raíz de Flujos/ sin tabla de derivación propia (el registro es por carpeta de experimental/); no se arregla en la etapa 0', unNodo(RAIZ_QUE_ATIENDEN, 'tabla de derivación')),
-  // CEAMI (B3a, 29/11/2026): EMPAREJADAS con las del Demo B en las dos reglas de arriba; mismo vencimiento (VENCE). `excepciones-emparejadas.test.ts`.
+  // CEAMI (B3a, 29/11/2026): EMPAREJADAS con las del Demo B en las dos reglas de arriba; mismo vencimiento (su tanda). `excepciones-emparejadas.test.ts`.
   ...porRegla('ux-derivacion', MOTIVO_LIENZO_DEMO_B, unNodo([CEAMI_DEMO], 'tabla de derivación')),
   // Capacidades comunes (D2; etapa 1): el contrato para flujos sin agente (`faltantesDeMediosSinAgente`) lo cumple agenda mínima (las dos doctoras, que también lo cumplían, se retiraron el 29/11/2026); el resto conserva su excepción, con lo que le falta. 6.
   ...porRegla('capacidades-comunes', 'Flujo sin agente: «¿Es audio?» bifurca además a «Guardar comprobante» (POST con el binario, sin pasar por un «Preparar …») y «Interpretar lectura» vuelve a otro destino que los terminales de la rama; el contrato sin agente no admite esa extensión de Cobros (hace falta decidir si se admite como declarada)', unNodo([
@@ -160,7 +160,7 @@ export function problemasDeForma(
   excepciones: Record<string, Excepcion> = EXCEPCIONES, alta: string = ALTA, ahora: Date = new Date(),
 ): string[] {
   const p: string[] = [];
-  const limite = instante(alta) + 90 * 86_400_000;
+  const limiteDelAlta = new Date(instante(alta) + 90 * 86_400_000).toISOString().slice(0, 10);
   for (const [k, e] of Object.entries(excepciones)) {
     const [json, regla, nodo] = partesDeClave(k);
     if (!json || !regla || !nodo) p.push(`${k}: la clave no es <json>#<regla>#<nodo>`);
@@ -170,7 +170,7 @@ export function problemasDeForma(
     if (Number.isNaN(instante(e.desde))) p.push(`${k}: «desde» no es una fecha AAAA-MM-DD`);
     const t = instante(e.vence);
     if (Number.isNaN(t)) p.push(`${k}: «vence» no es una fecha AAAA-MM-DD`);
-    else if (t > limite) p.push(`${k}: vence ${e.vence}, a más de 90 días del alta (${alta})`);
+    else if (t > instante(limiteDe(e, limiteDelAlta))) p.push(`${k}: vence ${e.vence}, a más de 90 días ${e.renovada ? 'de la renovación' : `del alta (${alta})`}`);
     else if (ahora.getTime() > t) p.push(`${k}: VENCIÓ el ${e.vence}: o se cierra, o se renueva con una decisión de Andres`);
   }
   return p;
