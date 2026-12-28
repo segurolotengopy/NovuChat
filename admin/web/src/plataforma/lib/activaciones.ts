@@ -114,7 +114,7 @@ function datosDeConfiguracion(ficha: Mapa): Activacion[] {
       return {
         id: campo, titulo: TITULO_CAMPO[campo] ?? 'Otro dato',
         estado: !elegido || n === 0 ? 'apagado' : soloPrueba ? 'prueba' : 'encendido',
-        detalle: n === 0 ? 'Sin textos aprobados guardados.' : `${n} de ${IDS_RESPUESTAS.length} con texto aprobado; en las demás el asistente usa el suyo.`,
+        detalle: n === 0 ? 'Sin textos aprobados guardados.' : `${n} de ${IDS_RESPUESTAS.length} con texto aprobado; si el negocio cambió alguno después, y en las demás, el asistente usa el suyo.`,
       };
     }
     const pideAprobacion = CON_APROBACION.includes(campo);

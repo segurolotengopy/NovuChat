@@ -220,6 +220,10 @@ describe('walisuma: despedida solo de Configuración, sin trato; «fuera de hora
       expect(dice(conCierre, charla), charla.join(' / ')).toEqual(dice(WALISUMA.panel, charla));
     }
   });
+  it.each([['pendiente', { pendiente: true, monto: 45 }], ['en revisión', { enRevision: true }], ['recién vencido', { vencidoHaceMin: 5 }]])('NEGADO: con un cobro %s, «gracias» no se despide', (_que, estado) => {
+    const con = (panel: Panel): Panel => ({ ...panel, body: { ...panel.body, cobro: { ...(panel.body['cobro'] as J), pendiente: false, ...estado } } });
+    expect(dice(con(conCierre), ['hola', 'gracias'])).toEqual(dice(con(WALISUMA.panel), ['hola', 'gracias']));
+  });
   it('NEGADO: con un pedido en el carrito, «gracias» no se despide', () => {
     const correr = (panel: Panel) => {
       const m = walisuma.crear({ flujo: WALISUMA.flujo, panel, modeloDice: () => walisuma.modelo('Perfecto.', { lineas: [{ id: String(walisuma.CATALOGO[0]!['id']), cantidad: 1 }] }) });

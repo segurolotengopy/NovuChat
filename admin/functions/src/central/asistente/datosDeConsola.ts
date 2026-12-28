@@ -89,8 +89,12 @@ const SE_PRESENTA = /(?<!\p{L})asistente(?!\p{L})/iu;
 /** «No soy un asistente», «soy Carla, una persona»: lo niega aunque traiga la palabra. */
 const LO_NIEGA = /(?<!\p{L})(?:(?:no|ni|nunca|tampoco|sin)(?!\p{L})[^.!?\n]{0,40}(?<!\p{L})asistente|(?:soy|somos|habla|atiende|escribe|saluda)(?!\p{L})[^.!?\n]{0,40}(?<!\p{L})(?:personas?|human[oa]s?))(?!\p{L})/iu;
 
+/** El tope de la consola y de las reglas; el de `mensajes.<id>` las reglas no lo miran. */
+const TOPE_MENSAJE = 300;
+
 /** Por qué un texto del comercio no viajaría, aprobado o no; vacío si ninguno. También lo usa `cambiar-dato-consola.mjs`. */
 export function motivoDeMensaje(texto: string, campo: string): string {
+  if ([...texto].length > TOPE_MENSAJE) return 'largo';
   if (NO_ES_TEXTO.test(texto)) return 'forma';
   if (campo === 'mensajeSaludo' && (!SE_PRESENTA.test(texto) || LO_NIEGA.test(texto))) return 'sin_presentacion';
   return motivoDeRechazo({ textos: { x: texto } });

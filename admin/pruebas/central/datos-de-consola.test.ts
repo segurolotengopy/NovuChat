@@ -158,6 +158,11 @@ describe('respuestas fijas (`mensajes`)', () => {
     expect(con({ ...RESPUESTAS, imagen: 'Editado sin aprobar.' }, { imagen: huellas['imagen'], documento: huellas['documento'] }))
       .toEqual({ datosDeConsola: { mensajes: { documento: RESPUESTAS['documento'] } } });
   });
+  it('NEGADO: más de 300 caracteres no viaja, aunque esté aprobado', () => {
+    const de = (n: number) => con({ imagen: 'a'.repeat(n) }, { imagen: huellaDeTexto('a'.repeat(n)) });
+    expect(de(301)).toEqual({});
+    expect(de(300).datosDeConsola?.mensajes?.imagen).toHaveLength(300);
+  });
   it('NEGADO: apagado, sin aprobar, fuera de la lista, con otra forma o con una expresión', () => {
     expect(con(RESPUESTAS, huellas, ['mensajeCierre'])).toEqual({});
     expect(con(RESPUESTAS, {})).toEqual({});
