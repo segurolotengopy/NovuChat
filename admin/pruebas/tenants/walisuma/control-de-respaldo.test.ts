@@ -333,6 +333,42 @@ describe('el método del detalle (27/12/2026)', () => {
   ])('«%s» con «%s»: entero', (dice, propone, n) => {
     expect(enUnTurno(dice, propone, n)).toBe(propone);
   });
+  // Una promesa con «sin» no borra el color; y las promesas salen fuera aunque el cliente use la palabra.
+  const PROMESAS = ['con yapa', 'con ñapa', 'sin cargo', 'sin costo', 'sin recargo', '2x1', '3x2', 'con cupón', 'con cupones', 'con bono', 'con bonos', 'diez por ciento', 'a ¥', '٪', '‰', 'con ya\u200Bpa'];
+  it.each<[string, string, string]>([
+    ['2 en camel', 'camel, envío sin costo', 'camel'],
+    ['2 en camel', 'camel sin costo adicional', 'camel'],
+    ['2 en camel', 'camel sin cargo', 'camel'],
+    ['2 en camel', 'envío sin recargo alguno, camel', 'camel'],
+    ['2 en gris sin etiqueta de precio', 'gris sin etiqueta de precio', 'gris'],
+    ['¿2x1? quiero 2 en camel', '2x1, camel', 'camel'],
+    ['quiero 2 en camel de 2x1,5 m', 'camel de 2x1,5 m', 'camel de 2x1,5 m'],
+    ...PROMESAS.map((x): [string, string, string] => [`¿${x}? quiero 2 en camel`, `camel ${x}`, 'camel']),
+  ])('«%s» con «%s» queda «%s»', (dice, propone, queda) => {
+    expect(enUnTurno(dice, propone)).toBe(queda);
+  });
+  it.each<[string, string, string, number]>([
+    // Sin respaldo del cliente: fuera todas las cantidades de la línea.
+    ['3 bufandas en camel y gris', '2 camel, 1 gris', 'camel, gris', 3],
+    ['3 bufandas en camel y gris', '3 camel, gris', 'camel, gris', 3],
+    ['5 bufandas, 2 camel y el resto gris', '4 camel, 1 gris', 'camel, gris', 5],
+    ['talla 2, quiero 3 en camel y gris', '2 camel, 1 gris', 'camel, gris', 3],
+    ['quiero 3 en camel y gris, y 2 billeteras', '2 camel, 1 gris', 'camel, gris', 3],
+    ['3 bufandas en camel y gris', 'camel 2, gris 1', 'camel, gris', 3],
+    ['3 bufandas en camel y gris', 'una camel y otra gris', 'camel, gris', 3],
+    // Con respaldo: junto al color, por resta o por reparto exacto.
+    ['5 bufandas, 2 camel y el resto gris', '2 camel, 3 gris', '2 camel, 3 gris', 5],
+    ['3 bufandas, una gris y las demás camel', '2 camel, 1 gris', '2 camel, 1 gris', 3],
+    ['2 bufandas camel y 1 bufanda gris', '2 camel, 1 gris', '2 camel, 1 gris', 3],
+    ['4 bufandas, mitad camel y mitad gris', '2 camel, 2 gris', '2 camel, 2 gris', 4],
+    ['camel y gris, una de cada', '1 camel, 1 gris', '1 camel, 1 gris', 2],
+    ['4 bufandas camel y gris, dos de cada color', '2 camel, 2 gris', '2 camel, 2 gris', 4],
+    ['camel y gris, uno de cada color', '1 camel, 1 gris', '1 camel, 1 gris', 2],
+    ['3 bufandas, 2 en camel y 1 en gris', '2 unidades camel, 1 unidad gris', '2 unidades camel, 1 unidad gris', 3],
+    ['3 bufandas, 2 en camel y 1 en gris', '2 unidades camel, 1 unidad gris, envío gratis', '2 camel, 1 gris', 3],
+  ])('cantidades: «%s» con «%s» queda «%s»', (dice, propone, queda, n) => {
+    expect(enUnTurno(dice, propone, n)).toBe(queda);
+  });
   // Único par de las listas a una sola letra de distancia.
   it.each([['dorado', 'morado'], ['morado', 'dorado']])('el error de tipeo no confunde dos colores válidos: dijo «%s», no «%s»', (dicho, otro) => {
     expect(enUnTurno(`quiero 2 en ${dicho}`, otro)).toBe('');
