@@ -14,6 +14,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import type { defineSecret } from 'firebase-functions/params';
 import { REGION } from '../../core/region.js';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { esAdminDe, esOperDe, exigirAutenticado } from '../../core/seguridad/autorizacion.js';
@@ -511,7 +512,24 @@ export const reconciliarEditoresPendientes = (d: Pick<DepsEditores, 'drive'> = D
     return r;
   };
 
-export const reconciliarEditoresCrm = onSchedule(
-  { schedule: '17 * * * *', timeZone: 'America/La_Paz', region: REGION, timeoutSeconds: 540, maxInstances: 1 },
-  async () => { await reconciliarEditoresPendientes()(); },
+/**
+ * La pasada horaria. `ganchos.ts` la arma y le cuelga, DESPUÉS de la reconciliación, lo que otra pieza necesite correr
+ * cada hora (con sus secretos): un fallo de eso nunca toca la reconciliación ni hace fallar la corrida.
+ */
+export const crearReconciliarEditoresCrm = (extra: {
+  secretos?: ReturnType<typeof defineSecret>[]; despues?: (inicioMs: number) => Promise<void>; editores?: () => Promise<unknown>;
+} = {}) => onSchedule(
+  {
+    schedule: '17 * * * *', timeZone: 'America/La_Paz', region: REGION, timeoutSeconds: 540, maxInstances: 1,
+    ...(extra.secretos ? { secrets: extra.secretos } : {}),
+  },
+  async () => {
+    const inicio = Date.now();
+    await (extra.editores ?? reconciliarEditoresPendientes())();
+    try {
+      await extra.despues?.(inicio);
+    } catch {
+      logger.error('editoresCrm: falló lo que sigue a la reconciliación', { codigo: 'despues_fallo' });
+    }
+  },
 );

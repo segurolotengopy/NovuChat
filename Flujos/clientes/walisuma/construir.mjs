@@ -34,7 +34,9 @@ export const FLUJO_PRUEBA = 'walisuma.prueba.json';
 // +4: la rama del guardado de la IMAGEN SALIENTE del asistente (QR por media id; plan del 16/11/2026, bloque 2a): «Preparar guardado (saliente)», «Pedir imagen a Meta…», «Descargar imagen de Meta…» y «Guardar imagen enviada». 64 → 68: aprobación de Andres pendiente (docs/versiones-por-cliente.md).
 // +1 el webhook «Carrito del catálogo» (módulo catalogo-web; tope 71 autorizado por Andres el 23/11/2026, «común, tope 71»): solo en la variante de producción.
 // +4 la RÁFAGA (pieza común `Flujos/src/core/rafaga/`: «¿Esperar ráfaga?», «Esperar ráfaga», «Consultar ráfaga» y «Agrupar ráfaga»): 71 → 75, autorizado por Andres el 25/11/2026 («Sí, +4 nodos por flujo»); docs/versiones-por-cliente.md.
-export const TOPE_DE_NODOS = 76; // +2 el indicador de escritura (21/11/2026, Andres); +1 «Comparar con fotos de referencia» (foto exacta, 07/12/2026)
+// +2 la llamada a Claude Haiku 5.5 (opción `modelo`, orden de Andres del 20/12/2026, igual que Casa Bermejo): «Preparar pedido» y «Conversar con el modelo (Anthropic)»: 76 → 78. docs/versiones-por-cliente.md.
+// +2 la ficha vigente del anuncio (módulo `campanas`, 23/12/2026; solo producción): 80 → 82, pendiente de la autorización de Andres (docs/versiones-por-cliente.md). 0 mensajes por conversación.
+export const TOPE_DE_NODOS = 82; // +2 la vía «enlace» del guardado de la imagen saliente (QR por enlace, 22/12/2026, plan PR-2). // +2 el indicador de escritura (21/11/2026, Andres); +1 «Comparar con fotos de referencia» (foto exacta, 07/12/2026)
 /** La ráfaga: el ancla es «Puerta del turno» (tras ella solo quedan los medios y «Decidir turno»); el item sale de «Normalizar entrada», que emite `texto` (no `userInput`) y corre una vez por mensaje. */
 export const OPCIONES_DE_LA_RAFAGA = {
   ancla: { nodo: 'Puerta del turno', salida: 0, destino: '¿Bajar medio?' },
@@ -47,11 +49,15 @@ export const OPCIONES_DE_LA_RAFAGA = {
   posicion: [1640, 1000],
 };
 
+/** El control de respaldo de lo que dice el modelo (se enciende con `controlDeRespaldo: "true"` en los datos del comercio; apagado o ausente, los nodos del control no se arman). */
+// `reservados`: las líneas de la instrucción de sistema con datos del CLIENTE, que no viajan a la revisión (una prueba las compara con lo que arma el motor). `todoEnElSistema`: el motor de venta digital pone ahí todos los datos del turno.
+export const OPCIONES_DEL_CONTROL = { reservados: ['DATOS DE ENTREGA ya conocidos'], todoEnElSistema: true };
+
 const CONFIG_BASE = {
   plantilla: 'flujo.plantilla.json',
   raiz: '../..',
   // La base común de las ventas digitales (cobro, avisos, el motor de la conversación y el carrito: prefijos `cb`, `av`, `vd` y `vc`) y, al final, el texto y las piezas de venta del módulo (`texto-de-venta.js` y `piezas-de-venta.js`). Desde la Etapa 3a (01/12/2026) también las piezas comunes que antes eran copias propias: la red NIEGA_IA de core, el reporte del QR al servidor (`qr-del-pedido.js`, que ya no es un paquete: lo incluye una sola vez `librerias`), el botón y la intención del catálogo con sus complementos de opciones. Desde la Etapa 3b (01/12/2026), `frase.js` de core (`ctFrase`): las frases con marcadores son datos (`frases`) y el código las arma con `vdFrase`. Desde la Etapa 6 (02/12/2026), la ficha genérica (`core/sin-agente/ficha-venta.js`, `fv`) y, del módulo `venta-digital`, los datos del comercio y la ficha (`ficha.js`) y el motor del turno (`motor.js`, `vd`). Desde la Etapa 7a (03/12/2026), el texto seguro, la derivación y la revisión de la redacción (`texto-de-venta.js`) y el cableado de las piezas del pedido y del cobro (`piezas-de-venta.js`) son del módulo: ya no hay librería propia del tenant.
-  librerias: ['../../src/modulos/venta-digital/cobro.js', '../../src/modulos/venta-digital/diferencias.js', '../../src/modulos/venta-digital/avisos.js', '../../src/modulos/venta-digital/conversacion.js', '../../src/modulos/venta-digital/carrito.js', '../../src/modulos/pedidos/confirmar-pedido.js', '../../src/modulos/pedidos/pedido-del-carrito.js', '../../src/core/texto/niega-ia-normalizado.js', '../../src/core/texto/niega-ia-implicita.js', '../../src/core/texto/seguro.js', '../../src/core/texto/enmascarar.js', '../../src/core/conversacion/derivacion-texto.js', '../../src/core/texto/frase.js', '../../src/modulos/pedidos/qr-del-pedido.js', '../../src/modulos/catalogo-web/boton-del-catalogo.js', '../../src/modulos/catalogo-web/boton-del-catalogo-opciones.js', '../../src/modulos/productos/intencion-de-catalogo.js', '../../src/modulos/productos/intencion-de-catalogo-opciones.js', '../../src/modulos/productos/palabra-tolerante.js', '../../src/modulos/pedidos/tiendas.js', '../../src/modulos/pedidos/entrega.js', '../../src/modulos/pedidos/envio.js', '../../src/modulos/pedidos/intencion-de-pedido.js', '../../src/modulos/pedidos/factura.js', '../../src/modulos/pedidos/comprobante-diferencias.js', '../../src/modulos/pedidos/pedido-de-venta.js', '../../src/modulos/pedidos/aviso-del-pedido.js', '../../src/modulos/cobros/panel-de-cobro-y-comprobante.js', '../../src/modulos/crm/prospecto-de-venta.js', '../../src/core/sin-agente/ficha-venta.js', '../../src/modulos/venta-digital/ficha.js', '../../src/core/texto/negativa-sin-respaldo.js', '../../src/modulos/venta-digital/motor.js', '../../src/modulos/venta-digital/texto-de-venta.js', '../../src/modulos/venta-digital/piezas-de-venta.js'],
+  librerias: ['../../src/modulos/venta-digital/cobro.js', '../../src/modulos/venta-digital/voz-del-guion.js', '../../src/modulos/venta-digital/diferencias.js', '../../src/modulos/venta-digital/avisos.js', '../../src/modulos/venta-digital/conversacion.js', '../../src/modulos/venta-digital/carrito.js', '../../src/modulos/pedidos/confirmar-pedido.js', '../../src/modulos/pedidos/pedido-del-carrito.js', '../../src/core/texto/niega-ia-normalizado.js', '../../src/core/texto/niega-ia-implicita.js', '../../src/core/texto/seguro.js', '../../src/core/texto/enmascarar.js', '../../src/core/conversacion/derivacion-texto.js', '../../src/core/texto/frase.js', '../../src/modulos/pedidos/qr-del-pedido.js', '../../src/modulos/catalogo-web/boton-del-catalogo.js', '../../src/modulos/catalogo-web/boton-del-catalogo-opciones.js', '../../src/modulos/productos/intencion-de-catalogo.js', '../../src/modulos/productos/intencion-de-catalogo-opciones.js', '../../src/modulos/productos/palabra-tolerante.js', '../../src/modulos/pedidos/tiendas.js', '../../src/modulos/pedidos/entrega.js', '../../src/modulos/pedidos/envio.js', '../../src/modulos/pedidos/intencion-de-pedido.js', '../../src/modulos/pedidos/factura.js', '../../src/modulos/pedidos/comprobante-diferencias.js', '../../src/modulos/pedidos/pedido-de-venta.js', '../../src/modulos/pedidos/aviso-del-pedido.js', '../../src/modulos/cobros/panel-de-cobro-y-comprobante.js', '../../src/modulos/crm/prospecto-de-venta.js', '../../src/core/sin-agente/ficha-venta.js', '../../src/modulos/venta-digital/ficha.js', '../../src/core/texto/negativa-sin-respaldo.js', '../../src/core/texto/promesa-diferida.js', '../../src/modulos/venta-digital/motor.js', '../../src/modulos/venta-digital/texto-de-venta.js', '../../src/modulos/venta-digital/piezas-de-venta.js', '../../src/modulos/venta-digital/respaldo-en-el-turno.js'],
   comun: ['../../src/modulos/venta-digital/nodos/_comun.js'],
   paquetes: {
     mensajes: ['../../src/core/sin-agente/mensajes.js'],
@@ -66,11 +72,13 @@ const CONFIG_BASE = {
     'm-no-aceptado': ['../../src/core/medios/medio-no-aceptado.js'],
     // Leer la imagen de una pieza o de un anuncio y cruzarla con el catálogo POR CÓDIGO (módulo común de Pedidos; `li*`): lo usa «Decidir turno».
     'leer-imagen': ['../../src/modulos/pedidos/leer-imagen.js'],
+    // La ficha vigente del anuncio (pieza pura del módulo `campanas`, `fa*`): lo usa «Decidir turno» para entregarla al modelo como dato.
+    'ficha-anuncio': ['../../src/modulos/campanas/ficha-del-anuncio.js'],
     // La plantilla del aviso fuera de la ventana («código para las dos», común con Casa Bermejo): `apPlantillaAviso`, `apParametrosConsulta`.
     'aviso-plantilla': ['../../src/modulos/pedidos/aviso-plantilla.js'],
     // Los nodos comunes neutros (zona venta-digital): se piden con `@@vd:<nodo>`.
     'vd-carga-de-entrada': ['../../src/core/sin-agente/turno/carga-de-entrada.js'],
-    'vd-config-del-negocio': ['../../src/core/sin-agente/venta-digital/config-del-negocio.js'],
+    'vd-config-del-negocio': ['../../src/core/datos/datos-en-vivo.js', '../../src/core/datos/datos-de-consola.js', '../../src/core/sin-agente/venta-digital/config-del-negocio.js'],
     'vd-normalizar-entrada': ['../../src/core/sin-agente/venta-digital/normalizar-entrada.js'],
     'vd-puerta-del-turno': ['../../src/core/sin-agente/turno/puerta-del-turno.js'],
     'vd-resumen-del-turno': ['../../src/modulos/venta-digital/nodos/resumen-del-turno.js'],
@@ -95,6 +103,7 @@ const FORMAS_CONFIG = {
   // El ÚNICO modelo de este flujo: gemini-3.5-flash-lite.
   modelo: /^gemini-3\.5-flash-lite$/,
   temperatura: /^(0|1|0\.\d{1,2})$/,
+  controlDeRespaldo: /^(true|false)$/,
   avisoPedidoPlantilla: /^([a-z0-9_]{1,100}|REEMPLAZAR_[A-Z0-9_]+)$/,
   avisoPedidoEstado: /^(APPROVED|PENDING|REJECTED|PAUSED|DISABLED|IN_APPEAL|REEMPLAZAR_[A-Z0-9_]+)$/,
   avisoPlantillaIdioma: /^[a-z]{2,3}(_[A-Z]{2})?$/,
@@ -109,6 +118,8 @@ const FORMAS_CONFIG = {
   horarioDias: /^[0-6](,[0-6]){0,6}$/,
   horarioApertura: /^([01]\d|2[0-3]):[0-5]\d$/,
   horarioCierre: /^([01]\d|2[0-3]):[0-5]\d$/,
+  // El cierre de un día por tienda («día:ClaveTienda:HH:MM», separados por coma; la clave es la de `tiendas`): sin el dato rige el cierre general.
+  horarioCierresPorTienda: /^[0-6]:[A-Za-z0-9]{1,40}:([01]\d|2[0-3]):[0-5]\d(,[0-6]:[A-Za-z0-9]{1,40}:([01]\d|2[0-3]):[0-5]\d){0,13}$/,
   // El saludo precargado del botón de derivación. (Sin enlace del catálogo: decisión de Andres del 19/11/2026, «sin enlace por ahora».)
   saludoBotonDerivacion: /^[\p{L}\p{N} ,.¿?¡!-]{1,120}$/u,
   // Los anuncios de Meta por su `source_id`: «id:pieza,pieza|id:general|…». El id es un MARCADOR en el repositorio (repo público); las piezas, ids del catálogo.
@@ -120,11 +131,16 @@ const FORMAS_CONFIG = {
 
 const armador = crearArmadorDeVenta({
   tenant: 'walisuma',
+  // El texto «fuera de horario» repite el horario a mano y no se deriva de `horarioTiendas`: el horario no cambia en vivo en este comercio.
+  sinDatosEnVivo: ['horarioTiendas', 'horarioDias', 'horarioApertura', 'horarioCierre', 'horarioCierresPorTienda'],
   nombreComercio: 'Walisuma',
   carpeta: AQUI,
   archivoDeDatos: ARCHIVO_DE_DATOS,
   flujos: { produccion: FLUJO_PRODUCCION, prueba: FLUJO_PRUEBA },
   topeDeNodos: TOPE_DE_NODOS,
+  // Claude Haiku 5.5 (orden de Andres, 20/12/2026: todos los clientes de Walisuma, igual que Casa Bermejo). La credencial va por NOMBRE; el modelo de Gemini de «Config base» sigue para la lectura de imágenes y audio.
+  modelo: { proveedor: 'anthropic', id: 'claude-haiku-5-5', credencial: 'Anthropic NovuChat' },
+  controlDeRespaldo: OPCIONES_DEL_CONTROL,
   config: CONFIG_BASE,
   formasConfig: FORMAS_CONFIG,
   credenciales: ['ingesta', 'graph', 'graphPrueba', 'entradaPrueba', 'gemini', 'geminiPrueba'],
@@ -142,7 +158,9 @@ const armador = crearArmadorDeVenta({
   crm: { rama: { credencial: '@@cred:crm', desde: 'Armar mensajes', paquete: 'crm-decidir-senales', x: 6200, y: 600 }, vaciarEnPrueba: ['planillaProspectosId'] },
   rafaga: OPCIONES_DE_LA_RAFAGA,
   // Los DATOS del comercio (Etapa 2, 30/11/2026; `redaccion`, Etapa 7a, 03/12/2026): `admin/scripts/datos/walisuma/config-base.json`, leídos por el lector común (B0) y escritos en «Config base»; el código los lee de ahí al correr.
-  datosDelTenant: ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'marcaParaNegacion', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases', 'tiendas', 'codigosDelPedido', 'piezasDelPedidoNuevo', 'unidadesCorporativas', 'ficha', 'redaccion', 'escenasDeCampana', 'imagenesDeProducto', 'identidad'],
+  datosDelTenant: ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'marcaParaNegacion', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases', 'tiendas', 'codigosDelPedido', 'piezasDelPedidoNuevo', 'unidadesCorporativas', 'ficha', 'redaccion', 'escenasDeCampana', 'imagenesDeProducto', 'identidad', 'piezasDestacadas', 'envioExterior', 'fichaDelAnuncio', 'vozDeConsola'],
+  // La ficha vigente del anuncio (opción `fichaDelAnuncio`): dos nodos solo en producción; la credencial del relé va por NOMBRE (el alias lo da la sesión de WhatsApp-Modular).
+  fichaDelAnuncio: { credencial: 'AAB1 envío · REEMPLAZAR_ALIAS_RELE_WALISUMA', posicion: [4220, 500] },
   // El enmascarado de números del reporte entrante es la MISMA flecha `ctEnmascarar` de core (una sola fuente con el que va antes del modelo; Etapa 4).
   enmascarado: { archivo: '../../src/core/texto/enmascarar.js', constante: 'ctEnmascarar', marca: '@@vd-enmascarar@@', nodo: 'Reportar mensaje (entrante)' },
 });

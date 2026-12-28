@@ -17,7 +17,9 @@ import { describe, expect, it } from 'vitest';
 import { codigoDe, ejecutar, leerFlujo } from './lib/flujo';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/clientes/agenda-minima');
-const COMUN = readFileSync(join(RAIZ, 'src/nodos/_comun.js'), 'utf8');
+// Las cuatro partes de `COMUN`, en el orden de `construir.mjs`: constantes (propias), utilidades de nodo (core), estado (propio) y atención (core).
+const COMUN = ['src/nodos/_comun.js', '../../src/core/sin-agente/agenda/utilidades-de-nodo.js', 'src/nodos/_estado.js', '../../src/core/sin-agente/agenda/atencion-del-telefono.js']
+  .map((r) => readFileSync(join(RAIZ, r), 'utf8').trimEnd()).join('\n\n') + '\n';
 const FUENTE_CNNORM = /function cnNorm\(t\) \{[\s\S]*?\n\}\n/.exec(COMUN)?.[0] ?? '';
 
 type Norm = (t: unknown) => string;

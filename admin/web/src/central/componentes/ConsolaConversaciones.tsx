@@ -4,7 +4,7 @@ import { db } from '../../core/lib/firebase';
 import {
   pantallaConversacionesDeFicha, PANTALLA_POR_DEFECTO, type PantallaConversaciones,
 } from '../../../../functions/src/central/consola-conversaciones';
-import { puedeIntervenirDeFicha, puedeRetomarDeFicha } from '../lib/turno';
+import { SIN_PAUSA_AUTOMATICA, pausaDeFicha, puedeIntervenirDeFicha, puedeRetomarDeFicha, type PausaPorPersona } from '../lib/turno';
 import { puedeEnviarMediosDeFicha } from '../lib/adjuntos';
 
 /**
@@ -50,6 +50,19 @@ export function useEstadoComercio(tenantId: string | undefined): string | null {
       () => setEstado(null));
   }, [tenantId]);
   return estado;
+}
+
+/** La pausa por persona del comercio (automática y minutos de inactividad). FALLA al valor de siempre: apagada y 30 minutos. */
+export function usePausaPorPersona(tenantId: string | undefined): PausaPorPersona {
+  const [pausa, setPausa] = useState<PausaPorPersona>(SIN_PAUSA_AUTOMATICA);
+  useEffect(() => {
+    setPausa(SIN_PAUSA_AUTOMATICA);
+    if (!tenantId) return;
+    return onSnapshot(doc(db, 'tenants', tenantId),
+      (d) => setPausa(pausaDeFicha(d.data())),
+      () => setPausa(SIN_PAUSA_AUTOMATICA));
+  }, [tenantId]);
+  return pausa;
 }
 
 /**

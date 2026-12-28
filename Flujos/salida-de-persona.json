@@ -130,6 +130,10 @@
               "value": "1"
             },
             {
+              "name": "X-NovuChat-Adjuntos-Rele",
+              "value": "1"
+            },
+            {
               "name": "x-novuchat-plantillas",
               "value": "1"
             }
@@ -156,11 +160,11 @@
           "name": "NovuChat ingesta (REEMPLAZAR_ALIAS)"
         }
       },
-      "notes": "Pasa los mensajes `pendiente` a `enviando` de forma atomica y devuelve hasta 10 con su canal. Sin `Continue on Fail`: un error se ve en la ejecucion. SIN reintento automatico a proposito: si la respuesta se pierde despues de que el servidor paso los mensajes a `enviando`, reintentar los dejaria `enviando` sin que nadie los envie; el siguiente barrido (1 minuto) vuelve a reclamar lo `pendiente`. Lleva `X-NovuChat-Adjuntos: 1`: sin esa cabecera el servidor no entrega adjuntos. Lleva `x-novuchat-plantillas: 1`: sin esa cabecera el servidor no entrega plantillas (Retomar)."
+      "notes": "Pasa los mensajes `pendiente` a `enviando` de forma atomica y devuelve hasta 10 con su canal. Sin `Continue on Fail`: un error se ve en la ejecucion. SIN reintento automatico a proposito: si la respuesta se pierde despues de que el servidor paso los mensajes a `enviando`, reintentar los dejaria `enviando` sin que nadie los envie; el siguiente barrido (1 minuto) vuelve a reclamar lo `pendiente`. Lleva `X-NovuChat-Adjuntos: 1`: sin esa cabecera el servidor no entrega adjuntos. Lleva `X-NovuChat-Adjuntos-Rele: 1`: sin esa cabecera el servidor no entrega adjuntos de una ruta por relé. Lleva `x-novuchat-plantillas: 1`: sin esa cabecera el servidor no entrega plantillas (Retomar)."
     },
     {
       "parameters": {
-        "jsCode": "// SALIDA DE PERSONA, paso 3: de la lista reclamada a un envio por mensaje.\n//\n// Entra la respuesta de `reclamarSalidaPersona`: { mensajes: [...] } con hasta 10\n// mensajes ya pasados a `enviando`. Sale UN item por mensaje con lo que los nodos\n// de envio necesitan. Lista vacia = fin del bucle (no sale ningun item).\n//\n// Un mensaje que NO se puede enviar por un defecto propio (canal que no es\n// 'rele' ni 'graph', texto vacio, direccion invalida, rele sin configurar) lleva\n// `sinEnvio` con un codigo: el Switch lo manda directo a `Resultado del envío`,\n// que lo confirma como rechazado. Nunca se queda en `enviando` ni se envia a ciegas.\nconst cfg = $('Config base').first().json;\nconst entrada = $input.all()[0];\nconst lista = entrada && entrada.json && Array.isArray(entrada.json.mensajes) ? entrada.json.mensajes : [];\nconst releBase = String(cfg.releBaseUrl ?? '').trim();\nconst releListo = /^http:\\/\\/[A-Za-z0-9._-]+(:[0-9]{2,5})?$/.test(releBase);\n\n// ADJUNTOS (B3): un mensaje con `tipo` image|audio|document se planifica aparte. Se valida la\n// FORMA del reclamo (el servidor ya la valida; esto es el cinturon) y sale con `ruta: 'adjunto'`\n// y `cuerpoAdjunto` SIN el id de Meta: el id lo pone `Preparar envío del adjunto` tras la subida.\n// NUNCA hay `link`: el medio se sube a Meta con `/media` y se envia por `id`.\nconst MIMES = {\n  image: { 'image/jpeg': 'jpg', 'image/png': 'png' },\n  audio: { 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/aac': 'aac' },\n  document: {\n    'application/pdf': 'pdf',\n    'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',\n    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',\n    'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',\n    'text/plain': 'txt',\n  },\n};\nconst TOPES = { image: 5 * 1024 * 1024, audio: 16 * 1024 * 1024, document: 16 * 1024 * 1024 };\n// Lo MISMO que el servidor quita del nombre al guardarlo (`sanearNombre`): controles y marcas\n// invisibles o bidireccionales, mas las barras. Un nombre que el servidor acepto nunca se rechaza aqui.\nconst NOMBRE_MALO = /[\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\ufeff\\ufff9-\\ufffb/\\\\]/;\nlet adjuntosEnLote = 0;\n\nfunction planAdjunto(p, tipo, mensajeId, conversacionId, to, canal, claveRele, texto) {\n  const a = p.adjunto;\n  let sinEnvio = '';\n  let reintentable = false;\n  if (!mensajeId || !conversacionId) sinEnvio = 'NV-RECLAMO';\n  else if (!Object.prototype.hasOwnProperty.call(MIMES, tipo)) sinEnvio = 'NV-TIPO';\n  else if (canal !== 'graph') sinEnvio = 'NV-ADJUNTO-CANAL';\n  else if (!/^[0-9]{8,15}$/.test(to)) sinEnvio = 'NV-DESTINO';\n  else {\n    let forma = false;\n    if (a === null || typeof a !== 'object' || Array.isArray(a)) forma = true;\n    else if (typeof a.mime !== 'string' || !Object.prototype.hasOwnProperty.call(MIMES[tipo], a.mime)) forma = true;\n    else if (texto !== '') forma = true;\n    else if (!Number.isInteger(a.tamano) || a.tamano < 1 || a.tamano > TOPES[tipo]) forma = true;\n    else if (typeof a.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(a.sha256)) forma = true;\n    else if (typeof a.voz !== 'boolean' || (a.voz === true && a.mime !== 'audio/ogg')) forma = true;\n    else if (a.leyenda !== undefined && (typeof a.leyenda !== 'string' || tipo === 'audio' || a.leyenda.trim() === '' || a.leyenda.length > 1000)) forma = true;\n    else if (a.nombre !== undefined && (typeof a.nombre !== 'string' || tipo !== 'document' || a.nombre.length < 1 || [...a.nombre].length > 240 || NOMBRE_MALO.test(a.nombre))) forma = true;\n    if (forma) sinEnvio = 'NV-ADJUNTO-FORMA';\n    else if (adjuntosEnLote >= 1) { sinEnvio = 'NV-ADJUNTO-LOTE'; reintentable = true; }\n    else adjuntosEnLote += 1;\n  }\n  const base = { mensajeId, conversacionId, canal, claveRele, sinEnvio, reintentable, ruta: sinEnvio ? 'ninguna' : 'adjunto', tipo };\n  if (sinEnvio) return { json: { ...base, adjunto: null, cuerpoAdjunto: null } };\n  const medio = {};\n  if (a.leyenda !== undefined) medio.caption = a.leyenda;\n  if (tipo === 'document' && a.nombre !== undefined) medio.filename = a.nombre;\n  if (tipo === 'audio' && a.voz === true) medio.voice = true;\n  return { json: {\n    ...base,\n    adjunto: { mime: a.mime, ext: MIMES[tipo][a.mime], tamano: a.tamano, sha256: a.sha256 },\n    cuerpoAdjunto: { messaging_product: 'whatsapp', to, type: tipo, [tipo]: medio },\n  }};\n}\n\n// PLANTILLA (Retomar, C5/C6): un mensaje `tipo: 'plantilla'` se valida aparte. La forma mala\n// (nombre, idioma, parametros, destino o canal) sale con `NV-PLANTILLA-FORMA` y se confirma como\n// rechazado; nunca se envia a ciegas. El cuerpo es el oficial de `/messages` (type template), el MISMO\n// por el rele y por Graph.\nfunction esTextoDeParametro(t) {\n  // 60 caracteres REALES (puntos de código), como el servidor (parametroDePlantillaValido): un emoji cuenta 1.\n  return typeof t === 'string' && t.trim().length >= 1 && Array.from(t).length <= 60 && !/[\\n\\r\\t]/.test(t) && !/ {4}/.test(t);\n}\n// BOTONES DE RESPUESTA RAPIDA (campaña saliente, PR-A): `plantilla.botones` = [{indice: 0|1, payload}], de 1 a 2, indice\n// unico y payload de 1 a 128 caracteres [A-Za-z0-9:_-]. Sin `botones` el mensaje es un Retomar (1 a 10 parametros, como siempre);\n// con `botones` es una campaña: 0 a 10 parametros. El componente `body` solo va si hay parametros.\n// Forma del cuerpo, segun la documentacion oficial de la Cloud API de WhatsApp (Meta for Developers): Cloud API > Guides >\n// Send messages > «Send message templates», seccion de plantillas con botones de respuesta rapida (quick-reply):\n//   components: [{ type: 'button', sub_type: 'quick_reply', index: '0', parameters: [{ type: 'payload', payload: '<texto>' }] }]\n// `index` va como TEXTO ('0' o '1'): es la posicion del boton en la plantilla. El rele (WM-30xx) no lleva botones: por ese\n// canal una plantilla con botones se rechaza con NV-PLANTILLA-FORMA, nunca se envia a medias.\nfunction botonesValidos(b) {\n  if (!Array.isArray(b) || b.length < 1 || b.length > 2) return false;\n  const vistos = new Set();\n  for (const x of b) {\n    if (x === null || typeof x !== 'object' || Array.isArray(x)) return false;\n    if (Object.keys(x).some((k) => k !== 'indice' && k !== 'payload')) return false;\n    if (x.indice !== 0 && x.indice !== 1) return false;\n    if (typeof x.payload !== 'string' || !/^[A-Za-z0-9:_-]{1,128}$/.test(x.payload)) return false;\n    if (vistos.has(x.indice)) return false;\n    vistos.add(x.indice);\n  }\n  return true;\n}\nfunction planPlantilla(p, mensajeId, conversacionId, to, canal, claveRele) {\n  const pl = p.plantilla;\n  let sinEnvio = '';\n  let reintentable = false;\n  if (!mensajeId || !conversacionId) sinEnvio = 'NV-RECLAMO';\n  else if (p.texto !== undefined && p.texto !== '') sinEnvio = 'NV-PLANTILLA-FORMA'; // C5: texto ''\n  else if (canal !== 'rele' && canal !== 'graph') sinEnvio = 'NV-PLANTILLA-FORMA';\n  else if (!/^[0-9]{8,15}$/.test(to)) sinEnvio = 'NV-PLANTILLA-FORMA';\n  else if (pl === null || typeof pl !== 'object' || Array.isArray(pl)) sinEnvio = 'NV-PLANTILLA-FORMA';\n  else if (typeof pl.nombre !== 'string' || !/^[a-z0-9_]{1,100}$/.test(pl.nombre)) sinEnvio = 'NV-PLANTILLA-FORMA';\n  else if (typeof pl.idioma !== 'string' || !/^[a-z]{2,3}(_[A-Z]{2})?$/.test(pl.idioma)) sinEnvio = 'NV-PLANTILLA-FORMA';\n  else if (pl.botones !== undefined && (canal !== 'graph' || !botonesValidos(pl.botones))) sinEnvio = 'NV-PLANTILLA-FORMA';\n  else if (!Array.isArray(pl.parametros) || pl.parametros.length < (pl.botones !== undefined ? 0 : 1) || pl.parametros.length > 10 || !pl.parametros.every(esTextoDeParametro)) sinEnvio = 'NV-PLANTILLA-FORMA';\n  else if (canal === 'rele' && !/^[A-Za-z0-9_.:-]{16,128}$/.test(claveRele)) sinEnvio = 'NV-CLAVE';\n  else if (canal === 'rele' && !releListo) { sinEnvio = 'NV-RELE-CONFIG'; reintentable = true; }\n  const base = { mensajeId, conversacionId, canal, claveRele, sinEnvio, reintentable, ruta: sinEnvio ? 'ninguna' : canal, tipo: 'plantilla' };\n  if (sinEnvio) return { json: base };\n  const components = [];\n  if (pl.parametros.length > 0) components.push({ type: 'body', parameters: pl.parametros.map((t) => ({ type: 'text', text: t })) });\n  if (pl.botones !== undefined) {\n    for (const b of pl.botones) components.push({ type: 'button', sub_type: 'quick_reply', index: String(b.indice), parameters: [{ type: 'payload', payload: b.payload }] });\n  }\n  return { json: {\n    ...base,\n    cuerpoEnvio: {\n      messaging_product: 'whatsapp', to, type: 'template',\n      template: { name: pl.nombre, language: { code: pl.idioma }, components },\n    },\n  }};\n}\n\nconst salida = [];\nfor (const m of lista) {\n  const p = (m && typeof m === 'object') ? m : {};\n  const mensajeId = String(p.mensajeId ?? '');\n  const conversacionId = String(p.conversacionId ?? '');\n  const texto = typeof p.texto === 'string' ? p.texto : '';\n  const to = String(p.to ?? '');\n  const canal = String(p.canal ?? '');\n  const claveRele = String(p.claveRele ?? '');\n  const tipo = p.tipo === undefined ? 'text' : String(p.tipo);\n  if (tipo === 'plantilla') { salida.push(planPlantilla(p, mensajeId, conversacionId, to, canal, claveRele)); continue; }\n  if (tipo !== 'text') { salida.push(planAdjunto(p, tipo, mensajeId, conversacionId, to, canal, claveRele, texto)); continue; }\n\n  let sinEnvio = '';\n  let reintentable = false;\n  if (!mensajeId || !conversacionId) sinEnvio = 'NV-RECLAMO';\n  else if (canal !== 'rele' && canal !== 'graph') sinEnvio = 'NV-CANAL';\n  else if (!/^[0-9]{8,15}$/.test(to)) sinEnvio = 'NV-DESTINO';\n  else if (texto.trim() === '' || texto.length > 1000) sinEnvio = 'NV-TEXTO';\n  else if (canal === 'rele' && !/^[A-Za-z0-9_.:-]{16,128}$/.test(claveRele)) sinEnvio = 'NV-CLAVE';\n  else if (canal === 'rele' && !releListo) { sinEnvio = 'NV-RELE-CONFIG'; reintentable = true; }\n\n  salida.push({ json: {\n    mensajeId, conversacionId, canal, claveRele,\n    sinEnvio, reintentable,\n    // Por donde sigue el Switch: un mensaje con defecto propio NUNCA entra a un nodo de envio.\n    ruta: sinEnvio ? 'ninguna' : canal,\n    // Mismo cuerpo para el rele y para Graph: el rele reenvia a Graph tal cual.\n    cuerpoEnvio: { messaging_product: 'whatsapp', to, type: 'text', text: { body: texto } },\n  }});\n}\nreturn salida;"
+        "jsCode": "// SALIDA DE PERSONA, paso 3: de la lista reclamada a un envio por mensaje.\n//\n// Entra la respuesta de `reclamarSalidaPersona`: { mensajes: [...] } con hasta 10\n// mensajes ya pasados a `enviando`. Sale UN item por mensaje con lo que los nodos\n// de envio necesitan. Lista vacia = fin del bucle (no sale ningun item).\n//\n// Un mensaje que NO se puede enviar por un defecto propio (canal que no es\n// 'rele' ni 'graph', texto vacio, direccion invalida, rele sin configurar) lleva\n// `sinEnvio` con un codigo: el Switch lo manda directo a `Resultado del envío`,\n// que lo confirma como rechazado. Nunca se queda en `enviando` ni se envia a ciegas.\nconst cfg = $('Config base').first().json;\nconst entrada = $input.all()[0];\nconst lista = entrada && entrada.json && Array.isArray(entrada.json.mensajes) ? entrada.json.mensajes : [];\nconst releBase = String(cfg.releBaseUrl ?? '').trim();\nconst releListo = /^http:\\/\\/[A-Za-z0-9._-]+(:[0-9]{2,5})?$/.test(releBase);\n\n// ADJUNTOS (B3): un mensaje con `tipo` image|audio|document se planifica aparte. Se valida la\n// FORMA del reclamo (el servidor ya la valida; esto es el cinturon) y sale con `ruta: 'adjunto'`\n// y `cuerpoAdjunto` SIN el id de Meta: el id lo pone `Preparar envío del adjunto` tras la subida.\n// NUNCA hay `link`: el medio se sube (a Meta con `/media`, o al rele) y se envia por `id`.\nconst MIMES = {\n  image: { 'image/jpeg': 'jpg', 'image/png': 'png' },\n  audio: { 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/aac': 'aac' },\n  document: {\n    'application/pdf': 'pdf',\n    'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',\n    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',\n    'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',\n    'text/plain': 'txt',\n  },\n};\nconst TOPES = { image: 5 * 1024 * 1024, audio: 16 * 1024 * 1024, document: 16 * 1024 * 1024 };\n// Lo MISMO que el servidor quita del nombre al guardarlo (`sanearNombre`): controles y marcas\n// invisibles o bidireccionales, mas las barras. Un nombre que el servidor acepto nunca se rechaza aqui.\nconst NOMBRE_MALO = /[\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\ufeff\\ufff9-\\ufffb/\\\\]/;\nlet adjuntosEnLote = 0;\n\n// SOLO canal `rele`: el rele es mas estricto con el nombre que el servidor (un U+202F de una captura pasa la subida y\n// falla en el envio). Espacios raros -> espacio comun; fuera controles, formato, sin asignar, separadores de linea y\n// barras (tambien las de ancho completo); maximo 240 unidades UTF-16 cortando por puntos de codigo, con su extension.\nfunction nombreParaRele(nombre, ext) {\n  const limpio = nombre\n    .replace(/[\\u00a0\\u1680\\u2000-\\u200a\\u202f\\u205f\\u3000]/g, ' ')\n    .replace(/[\\p{Cc}\\p{Cf}\\p{Co}\\p{Cn}\\p{Cs}\\p{Zl}\\p{Zp}\\/\\\\\\uff0f\\uff3c]/gu, '')\n    .trim();\n  const conExt = limpio.toLowerCase().endsWith('.' + ext);\n  const sufijo = conExt ? limpio.slice(-(ext.length + 1)) : '';\n  const letras = Array.from(conExt ? limpio.slice(0, -(ext.length + 1)) : limpio);\n  while (letras.join('').length + sufijo.length > 240) letras.pop();\n  const base = letras.join('').trim();\n  return base === '' ? 'documento.' + ext : base + sufijo;\n}\n\nfunction planAdjunto(p, tipo, mensajeId, conversacionId, to, canal, claveRele, texto) {\n  const a = p.adjunto;\n  let sinEnvio = '';\n  let reintentable = false;\n  if (!mensajeId || !conversacionId) sinEnvio = 'NV-RECLAMO';\n  else if (!Object.prototype.hasOwnProperty.call(MIMES, tipo)) sinEnvio = 'NV-TIPO';\n  else if (canal !== 'graph' && canal !== 'rele') sinEnvio = 'NV-ADJUNTO-CANAL';\n  else if (!/^[0-9]{8,15}$/.test(to)) sinEnvio = 'NV-DESTINO';\n  else if (canal === 'rele' && !/^[A-Za-z0-9_.:-]{16,128}$/.test(claveRele)) sinEnvio = 'NV-CLAVE';\n  else if (canal === 'rele' && !releListo) { sinEnvio = 'NV-RELE-CONFIG'; reintentable = true; }\n  else {\n    let forma = false;\n    if (a === null || typeof a !== 'object' || Array.isArray(a)) forma = true;\n    else if (typeof a.mime !== 'string' || !Object.prototype.hasOwnProperty.call(MIMES[tipo], a.mime)) forma = true;\n    else if (texto !== '') forma = true;\n    else if (!Number.isInteger(a.tamano) || a.tamano < 1 || a.tamano > TOPES[tipo]) forma = true;\n    else if (typeof a.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(a.sha256)) forma = true;\n    else if (typeof a.voz !== 'boolean' || (a.voz === true && a.mime !== 'audio/ogg')) forma = true;\n    else if (a.leyenda !== undefined && (typeof a.leyenda !== 'string' || tipo === 'audio' || a.leyenda.trim() === '' || a.leyenda.length > 1000)) forma = true;\n    else if (a.nombre !== undefined && (typeof a.nombre !== 'string' || tipo !== 'document' || a.nombre.length < 1 || [...a.nombre].length > 240 || NOMBRE_MALO.test(a.nombre))) forma = true;\n    if (forma) sinEnvio = 'NV-ADJUNTO-FORMA';\n    else if (adjuntosEnLote >= 1) { sinEnvio = 'NV-ADJUNTO-LOTE'; reintentable = true; }\n    else adjuntosEnLote += 1;\n  }\n  const base = { mensajeId, conversacionId, canal, claveRele, sinEnvio, reintentable, ruta: sinEnvio ? 'ninguna' : 'adjunto', tipo };\n  if (sinEnvio) return { json: { ...base, adjunto: null, cuerpoAdjunto: null } };\n  const medio = {};\n  if (a.leyenda !== undefined) medio.caption = a.leyenda;\n  if (tipo === 'document' && a.nombre !== undefined) medio.filename = canal === 'rele' ? nombreParaRele(a.nombre, MIMES[tipo][a.mime]) : a.nombre;\n  if (tipo === 'audio' && a.voz === true) medio.voice = true;\n  return { json: {\n    ...base,\n    adjunto: { mime: a.mime, ext: MIMES[tipo][a.mime], tamano: a.tamano, sha256: a.sha256 },\n    cuerpoAdjunto: { messaging_product: 'whatsapp', to, type: tipo, [tipo]: medio },\n  }};\n}\n\n// PLANTILLA (Retomar, C5/C6): un mensaje `tipo: 'plantilla'` se valida aparte. La forma mala\n// (nombre, idioma, parametros, destino o canal) sale con `NV-PLANTILLA-FORMA` y se confirma como\n// rechazado; nunca se envia a ciegas. El cuerpo es el oficial de `/messages` (type template), el MISMO\n// por el rele y por Graph.\nfunction esTextoDeParametro(t) {\n  // 60 caracteres REALES (puntos de código), como el servidor (parametroDePlantillaValido): un emoji cuenta 1.\n  return typeof t === 'string' && t.trim().length >= 1 && Array.from(t).length <= 60 && !/[\\n\\r\\t]/.test(t) && !/ {4}/.test(t);\n}\n// BOTONES DE RESPUESTA RAPIDA (campaña saliente, PR-A): `plantilla.botones` = [{indice: 0|1, payload}], de 1 a 2, indice\n// unico y payload de 1 a 128 caracteres [A-Za-z0-9:_-]. Sin `botones` el mensaje es un Retomar (1 a 10 parametros, como siempre);\n// con `botones` es una campaña: 0 a 10 parametros. El componente `body` solo va si hay parametros.\n// Forma del cuerpo, segun la documentacion oficial de la Cloud API de WhatsApp (Meta for Developers): Cloud API > Guides >\n// Send messages > «Send message templates», seccion de plantillas con botones de respuesta rapida (quick-reply):\n//   components: [{ type: 'button', sub_type: 'quick_reply', index: '0', parameters: [{ type: 'payload', payload: '<texto>' }] }]\n// `index` va como TEXTO ('0' o '1'): es la posicion del boton en la plantilla. El rele (WM-30xx) no lleva botones: por ese\n// canal una plantilla con botones se rechaza con NV-PLANTILLA-FORMA, nunca se envia a medias.\nfunction botonesValidos(b) {\n  if (!Array.isArray(b) || b.length < 1 || b.length > 2) return false;\n  const vistos = new Set();\n  for (const x of b) {\n    if (x === null || typeof x !== 'object' || Array.isArray(x)) return false;\n    if (Object.keys(x).some((k) => k !== 'indice' && k !== 'payload')) return false;\n    if (x.indice !== 0 && x.indice !== 1) return false;\n    if (typeof x.payload !== 'string' || !/^[A-Za-z0-9:_-]{1,128}$/.test(x.payload)) return false;\n    if (vistos.has(x.indice)) return false;\n    vistos.add(x.indice);\n  }\n  return true;\n}\nfunction planPlantilla(p, mensajeId, conversacionId, to, canal, claveRele) {\n  const pl = p.plantilla;\n  let sinEnvio = '';\n  let reintentable = false;\n  if (!mensajeId || !conversacionId) sinEnvio = 'NV-RECLAMO';\n  else if (p.texto !== undefined && p.texto !== '') sinEnvio = 'NV-PLANTILLA-FORMA'; // C5: texto ''\n  else if (canal !== 'rele' && canal !== 'graph') sinEnvio = 'NV-PLANTILLA-FORMA';\n  else if (!/^[0-9]{8,15}$/.test(to)) sinEnvio = 'NV-PLANTILLA-FORMA';\n  else if (pl === null || typeof pl !== 'object' || Array.isArray(pl)) sinEnvio = 'NV-PLANTILLA-FORMA';\n  else if (typeof pl.nombre !== 'string' || !/^[a-z0-9_]{1,100}$/.test(pl.nombre)) sinEnvio = 'NV-PLANTILLA-FORMA';\n  else if (typeof pl.idioma !== 'string' || !/^[a-z]{2,3}(_[A-Z]{2})?$/.test(pl.idioma)) sinEnvio = 'NV-PLANTILLA-FORMA';\n  else if (pl.botones !== undefined && (canal !== 'graph' || !botonesValidos(pl.botones))) sinEnvio = 'NV-PLANTILLA-FORMA';\n  else if (!Array.isArray(pl.parametros) || pl.parametros.length < (pl.botones !== undefined ? 0 : 1) || pl.parametros.length > 10 || !pl.parametros.every(esTextoDeParametro)) sinEnvio = 'NV-PLANTILLA-FORMA';\n  else if (canal === 'rele' && !/^[A-Za-z0-9_.:-]{16,128}$/.test(claveRele)) sinEnvio = 'NV-CLAVE';\n  else if (canal === 'rele' && !releListo) { sinEnvio = 'NV-RELE-CONFIG'; reintentable = true; }\n  const base = { mensajeId, conversacionId, canal, claveRele, sinEnvio, reintentable, ruta: sinEnvio ? 'ninguna' : canal, tipo: 'plantilla' };\n  if (sinEnvio) return { json: base };\n  const components = [];\n  if (pl.parametros.length > 0) components.push({ type: 'body', parameters: pl.parametros.map((t) => ({ type: 'text', text: t })) });\n  if (pl.botones !== undefined) {\n    for (const b of pl.botones) components.push({ type: 'button', sub_type: 'quick_reply', index: String(b.indice), parameters: [{ type: 'payload', payload: b.payload }] });\n  }\n  return { json: {\n    ...base,\n    cuerpoEnvio: {\n      messaging_product: 'whatsapp', to, type: 'template',\n      template: { name: pl.nombre, language: { code: pl.idioma }, components },\n    },\n  }};\n}\n\nconst salida = [];\nfor (const m of lista) {\n  const p = (m && typeof m === 'object') ? m : {};\n  const mensajeId = String(p.mensajeId ?? '');\n  const conversacionId = String(p.conversacionId ?? '');\n  const texto = typeof p.texto === 'string' ? p.texto : '';\n  const to = String(p.to ?? '');\n  const canal = String(p.canal ?? '');\n  const claveRele = String(p.claveRele ?? '');\n  const tipo = p.tipo === undefined ? 'text' : String(p.tipo);\n  if (tipo === 'plantilla') { salida.push(planPlantilla(p, mensajeId, conversacionId, to, canal, claveRele)); continue; }\n  if (tipo !== 'text') { salida.push(planAdjunto(p, tipo, mensajeId, conversacionId, to, canal, claveRele, texto)); continue; }\n\n  let sinEnvio = '';\n  let reintentable = false;\n  if (!mensajeId || !conversacionId) sinEnvio = 'NV-RECLAMO';\n  else if (canal !== 'rele' && canal !== 'graph') sinEnvio = 'NV-CANAL';\n  else if (!/^[0-9]{8,15}$/.test(to)) sinEnvio = 'NV-DESTINO';\n  else if (texto.trim() === '' || texto.length > 1000) sinEnvio = 'NV-TEXTO';\n  else if (canal === 'rele' && !/^[A-Za-z0-9_.:-]{16,128}$/.test(claveRele)) sinEnvio = 'NV-CLAVE';\n  else if (canal === 'rele' && !releListo) { sinEnvio = 'NV-RELE-CONFIG'; reintentable = true; }\n\n  salida.push({ json: {\n    mensajeId, conversacionId, canal, claveRele,\n    sinEnvio, reintentable,\n    // Por donde sigue el Switch: un mensaje con defecto propio NUNCA entra a un nodo de envio.\n    ruta: sinEnvio ? 'ninguna' : canal,\n    // Mismo cuerpo para el rele y para Graph: el rele reenvia a Graph tal cual.\n    cuerpoEnvio: { messaging_product: 'whatsapp', to, type: 'text', text: { body: texto } },\n  }});\n}\nreturn salida;"
       },
       "id": "sp-planificar",
       "name": "Planificar lote",
@@ -414,7 +418,7 @@
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "// SALIDA DE PERSONA (adjuntos, B3), paso A: de la lectura del adjunto a la subida a Meta.\n// Se ejecuta una vez por item (modo \"cada item\"), tras `Leer adjunto`.\n//\n// `leerAdjuntoPersona` devuelve los bytes crudos como `application/octet-stream` (no el mime\n// real) con `X-NovuChat-Mime`, `X-NovuChat-Sha256` y `Content-Length`. Meta valida el mime de la\n// parte (error 131053), asi que aqui se corrige `mimeType`/`fileName` del binario con el mime ya\n// validado en `Planificar lote`. El sha256 NO se recalcula aqui (el Code de n8n no tiene\n// `crypto` ni `Buffer`): se exige que la cabecera coincida con el del reclamo, y los bytes los\n// verifica el servidor (503 si no cuadran).\n//\n// Cualquier falla sale como `adjuntoSinEnvio` (sin binario, sin leyenda ni nombre): llega a\n// `Resultado del envío` como rechazado reintentable. NUNCA incierto: nada se entrego.\nconst p = $('Planificar lote').item.json;\nconst r = $input.item.json || {};\nconst binario = $input.item.binary && $input.item.binary.adjunto;\nconst a = p.adjunto;\nconst base = { mensajeId: p.mensajeId, conversacionId: p.conversacionId };\nconst falla = (c) => ({ json: { ...base, ruta: 'ninguna', adjuntoSinEnvio: c } });\n\nif (r.statusCode === undefined) return falla('NV-ADJUNTO-LECTURA');\nconst estado = Number(r.statusCode);\nif (estado === 404) return falla('NV-ADJUNTO-NO-EXISTE');\nif (estado === 409) return falla('NV-ADJUNTO-ESTADO');\n// El estado va en el codigo: una credencial rota (401) no se confunde con una falla pasajera (503).\nif (estado !== 200) return falla(Number.isInteger(estado) && estado >= 100 && estado <= 599 ? 'NV-ADJUNTO-LECTURA-' + estado : 'NV-ADJUNTO-LECTURA');\n\nconst h = (r.headers && typeof r.headers === 'object') ? r.headers : {};\nconst largo = h['content-length'];\nif (!binario || !a || String(h['x-novuchat-mime'] ?? '') !== a.mime || String(h['x-novuchat-sha256'] ?? '') !== a.sha256\n  || (largo !== undefined && Number(largo) !== a.tamano)) return falla('NV-ADJUNTO-INTEGRIDAD');\n\nreturn { json: { ...base, ruta: 'subir', mime: a.mime },\n  binary: { adjunto: { ...binario, mimeType: a.mime, fileName: 'adjunto.' + a.ext, fileExtension: a.ext } } };"
+        "jsCode": "// SALIDA DE PERSONA (adjuntos, B3), paso A: de la lectura del adjunto a la subida (Meta o rele).\n// Se ejecuta una vez por item (modo \"cada item\"), tras `Leer adjunto`.\n//\n// `leerAdjuntoPersona` devuelve los bytes crudos como `application/octet-stream` (no el mime\n// real) con `X-NovuChat-Mime`, `X-NovuChat-Sha256` y `Content-Length`. Meta valida el mime de la\n// parte (error 131053), asi que aqui se corrige `mimeType`/`fileName` del binario con el mime ya\n// validado en `Planificar lote`. El sha256 NO se recalcula aqui (el Code de n8n no tiene\n// `crypto` ni `Buffer`): se exige que la cabecera coincida con el del reclamo, y los bytes los\n// verifica el servidor (503 si no cuadran).\n//\n// Cualquier falla sale como `adjuntoSinEnvio` (sin binario, sin leyenda ni nombre): llega a\n// `Resultado del envío` como rechazado reintentable. NUNCA incierto: nada se entrego.\nconst p = $('Planificar lote').item.json;\nconst r = $input.item.json || {};\nconst binario = $input.item.binary && $input.item.binary.adjunto;\nconst a = p.adjunto;\nconst base = { mensajeId: p.mensajeId, conversacionId: p.conversacionId };\nconst falla = (c) => ({ json: { ...base, ruta: 'ninguna', adjuntoSinEnvio: c } });\n\nif (r.statusCode === undefined) return falla('NV-ADJUNTO-LECTURA');\nconst estado = Number(r.statusCode);\nif (estado === 404) return falla('NV-ADJUNTO-NO-EXISTE');\nif (estado === 409) return falla('NV-ADJUNTO-ESTADO');\n// El estado va en el codigo: una credencial rota (401) no se confunde con una falla pasajera (503).\nif (estado !== 200) return falla(Number.isInteger(estado) && estado >= 100 && estado <= 599 ? 'NV-ADJUNTO-LECTURA-' + estado : 'NV-ADJUNTO-LECTURA');\n\nconst h = (r.headers && typeof r.headers === 'object') ? r.headers : {};\nconst largo = h['content-length'];\nif (!binario || !a || String(h['x-novuchat-mime'] ?? '') !== a.mime || String(h['x-novuchat-sha256'] ?? '') !== a.sha256\n  || (largo !== undefined && Number(largo) !== a.tamano)) return falla('NV-ADJUNTO-INTEGRIDAD');\n\n// Por el rele, la subida y el envio comparten el almacen de `Idempotency-Key`: la de subida es OTRA (`.medio`), o el\n// rele responde 422 (misma clave, otro pedido).\nconst porRele = p.canal === 'rele';\nreturn { json: { ...base, ruta: porRele ? 'subir-rele' : 'subir', mime: a.mime, ...(porRele ? { claveSubida: p.claveRele + '.medio' } : {}) },\n  binary: { adjunto: { ...binario, mimeType: a.mime, fileName: 'adjunto.' + a.ext, fileExtension: a.ext } } };"
       },
       "id": "sp-prep-subida",
       "name": "Preparar subida",
@@ -453,6 +457,30 @@
               },
               "renameOutput": true,
               "outputKey": "subir"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c-subir-rele",
+                    "leftValue": "={{ $json.ruta }}",
+                    "rightValue": "subir-rele",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "subir-rele"
             }
           ]
         },
@@ -469,7 +497,7 @@
         1580,
         640
       ],
-      "notes": "`subir` -> `Subir a Meta`; una lectura fallida va directo a `Juntar salidas` (entrada 4) y se confirma como rechazado reintentable."
+      "notes": "`subir` -> `Subir a Meta`; `subir-rele` -> `Subir al relé`; una lectura fallida va directo a `Juntar salidas` (entrada 4) y se confirma como rechazado reintentable."
     },
     {
       "parameters": {
@@ -533,8 +561,64 @@
     },
     {
       "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config base').first().json.releBaseUrl }}/v1/envio/medios/{{ $('Config base').first().json.phoneNumberId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.claveSubida }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "adjunto",
+        "options": {
+          "timeout": 40000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1000
+            }
+          },
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "sp-subir-rele",
+      "name": "Subir al relé",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1800,
+        840
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "AAB1 envío · REEMPLAZAR_ALIAS"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "notes": "Sube los bytes crudos al relé (con su Content-Length, sin seguir redirecciones) con `Idempotency-Key` = `claveSubida`, distinta de la del envío. Sin reintentos. Una falla es rechazado reintentable, nunca incierto: no entrega mensaje."
+    },
+    {
+      "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "// SALIDA DE PERSONA (adjuntos, B3), paso B: de la respuesta de `Subir a Meta` al cuerpo del envio.\n// Se ejecuta una vez por item (modo \"cada item\").\n//\n// Meta responde a `POST /{numero}/media` con { id }. Ese id va en el cuerpo del mensaje\n// (`{ type, [type]: { id, caption?, filename?, voice? } }`): NUNCA un `link`. Una subida que no\n// dio un id legible no envia nada: sale como `adjuntoSinEnvio` (rechazado reintentable, porque\n// no se entrego ningun mensaje), sin binario, leyenda ni nombre.\nconst p = $('Planificar lote').item.json;\nconst r = $input.item.json || {};\nconst base = { mensajeId: p.mensajeId, conversacionId: p.conversacionId };\nconst falla = (c) => ({ json: { ...base, ruta: 'ninguna', adjuntoSinEnvio: c } });\n\nif (r.statusCode === undefined) return falla('NV-ADJUNTO-SUBIDA');\nconst estado = Number(r.statusCode);\nlet cuerpo = r.body;\nif (typeof cuerpo === 'string') { try { cuerpo = JSON.parse(cuerpo); } catch (e) { cuerpo = {}; } }\nif (cuerpo === null || typeof cuerpo !== 'object') cuerpo = {};\n\nif (!(estado >= 200 && estado < 300)) {\n  const err = (cuerpo.error && typeof cuerpo.error === 'object') ? cuerpo.error : {};\n  const codigo = String(err.code ?? '');\n  return falla(/^[0-9]{1,10}$/.test(codigo) ? 'NV-ADJUNTO-SUBIDA-' + codigo : 'NV-ADJUNTO-SUBIDA');\n}\nconst id = typeof cuerpo.id === 'string' ? cuerpo.id : '';\nif (!/^[A-Za-z0-9_.-]{1,128}$/.test(id)) return falla('NV-ADJUNTO-SUBIDA');\n\nconst c = p.cuerpoAdjunto;\nreturn { json: { ...base, ruta: 'enviar', cuerpoEnvio: { ...c, [c.type]: { id, ...c[c.type] } } } };"
+        "jsCode": "// SALIDA DE PERSONA (adjuntos, B3), paso B: de la respuesta de la subida (`Subir a Meta` o `Subir al relé`)\n// al cuerpo del envio. Se ejecuta una vez por item (modo \"cada item\").\n//\n// Meta, y el rele, responden a la subida con { id }. Ese id va en el cuerpo del mensaje\n// (`{ type, [type]: { id, caption?, filename?, voice? } }`): NUNCA un `link`. Una subida que no\n// dio un id legible no envia nada: sale como `adjuntoSinEnvio` (rechazado reintentable, porque\n// no se entrego ningun mensaje), sin binario, leyenda ni nombre.\nconst p = $('Planificar lote').item.json;\nconst r = $input.item.json || {};\nconst base = { mensajeId: p.mensajeId, conversacionId: p.conversacionId };\nconst falla = (c) => ({ json: { ...base, ruta: 'ninguna', adjuntoSinEnvio: c } });\n\nif (r.statusCode === undefined) return falla('NV-ADJUNTO-SUBIDA');\nconst estado = Number(r.statusCode);\nlet cuerpo = r.body;\nif (typeof cuerpo === 'string') { try { cuerpo = JSON.parse(cuerpo); } catch (e) { cuerpo = {}; } }\nif (cuerpo === null || typeof cuerpo !== 'object') cuerpo = {};\n\nif (!(estado >= 200 && estado < 300)) {\n  const err = (cuerpo.error && typeof cuerpo.error === 'object') ? cuerpo.error : {};\n  let codigo = String(err.code ?? '');\n  let legible = /^[0-9]{1,10}$/.test(codigo);\n  if (p.canal === 'rele') {\n    // Error del rele: `WM-nnnn`; si es un rechazo de Meta (WM-3040) con su codigo, ese.\n    codigo = String(err.codigo ?? '');\n    legible = /^WM-[0-9]{4}$/.test(codigo);\n    const meta = String(err.metaCodigo ?? '');\n    if (codigo === 'WM-3040' && /^[0-9]{1,10}$/.test(meta)) codigo = meta;\n  }\n  return falla(legible ? 'NV-ADJUNTO-SUBIDA-' + codigo : 'NV-ADJUNTO-SUBIDA');\n}\nconst id = typeof cuerpo.id === 'string' ? cuerpo.id : '';\nconst formaDelId = p.canal === 'rele' ? /^[0-9]{1,30}$/ : /^[A-Za-z0-9_.-]{1,128}$/;\nif (!formaDelId.test(id)) return falla('NV-ADJUNTO-SUBIDA');\n\nconst c = p.cuerpoAdjunto;\nconst cuerpoEnvio = { ...c, [c.type]: { id, ...c[c.type] } };\nif (p.canal === 'rele') return { json: { ...base, ruta: 'enviar-rele', claveRele: p.claveRele, cuerpoEnvio } };\nreturn { json: { ...base, ruta: 'enviar', cuerpoEnvio } };"
       },
       "id": "sp-prep-envio",
       "name": "Preparar envío del adjunto",
@@ -573,6 +657,30 @@
               },
               "renameOutput": true,
               "outputKey": "enviar"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c-enviar-rele",
+                    "leftValue": "={{ $json.ruta }}",
+                    "rightValue": "enviar-rele",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "enviar-rele"
             }
           ]
         },
@@ -589,7 +697,7 @@
         2240,
         640
       ],
-      "notes": "`enviar` -> `Enviar adjunto por Graph`; una subida fallida va directo a `Juntar salidas` (entrada 5)."
+      "notes": "`enviar` -> `Enviar adjunto por Graph`; `enviar-rele` -> `Enviar adjunto por el relé`; una subida fallida va directo a `Juntar salidas` (entrada 5)."
     },
     {
       "parameters": {
@@ -635,7 +743,63 @@
     },
     {
       "parameters": {
-        "numberInputs": 6
+        "method": "POST",
+        "url": "={{ $('Config base').first().json.releBaseUrl }}/v1/envio/mensajes/{{ $('Config base').first().json.phoneNumberId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.claveRele }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.cuerpoEnvio) }}",
+        "options": {
+          "timeout": 10000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1000
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "sp-rele-adjunto",
+      "name": "Enviar adjunto por el relé",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2460,
+        840
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "AAB1 envío · REEMPLAZAR_ALIAS"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "notes": "Envía el adjunto por el relé con el `id` de la subida (nunca `link`), con `Idempotency-Key` = `claveRele`. Mismos parámetros, credencial y tratamiento de errores que `Enviar por el relé`: red o 504 = incierto, nunca se reenvía solo."
+    },
+    {
+      "parameters": {
+        "numberInputs": 7
       },
       "id": "sp-juntar",
       "name": "Juntar salidas",
@@ -645,11 +809,11 @@
         2700,
         300
       ],
-      "notes": "Junta las seis salidas (0 relé, 1 Graph, 2 sin envío, 3 adjunto enviado, 4 lectura fallida, 5 subida fallida) en UN solo camino por vuelta: sin esto, con executionOrder v1 la cadena Resultado -> Confirmar -> Verificar correria una vez por rama. NO VERIFICADO EN n8n REAL: (a) que el Merge dispare una sola vez con entradas vacias y (b) que `$('Planificar lote').item` se empareje a traves del Merge, tambien por la cadena del adjunto. El ensayo en el Demo A (lote mixto, con adjunto) es obligatorio antes de publicar; plan B: calcular el resultado ANTES de juntar."
+      "notes": "Junta las siete salidas (0 relé, 1 Graph, 2 sin envío, 3 adjunto enviado por Graph, 4 lectura fallida, 5 subida fallida, 6 adjunto enviado por el relé) en UN solo camino por vuelta: sin esto, con executionOrder v1 la cadena Resultado -> Confirmar -> Verificar correria una vez por rama. NO VERIFICADO EN n8n REAL: (a) que el Merge dispare una sola vez con entradas vacias y (b) que `$('Planificar lote').item` se empareje a traves del Merge, tambien por la cadena del adjunto. El ensayo en el Demo A (lote mixto, con adjunto) es obligatorio antes de publicar; plan B: calcular el resultado ANTES de juntar."
     },
     {
       "parameters": {
-        "jsCode": "// SALIDA DE PERSONA, paso 5: de la respuesta del rele o de Graph al resultado\n// que se confirma. Se ejecuta una vez por mensaje (modo \"cada item\").\n//\n// Reglas (contrato H2 §4; rele B9 y Graph):\n//   2xx con id de mensaje ........................ aceptado + idMeta\n//   2xx sin id legible ........................... incierto (Meta pudo aceptarlo)\n//   error de red, tiempo agotado, 504, WM-3041 ... incierto: NUNCA se reenvia solo\n//   rele: lista permitida (WM previos a Graph, WM-3040 con metaCodigo conocido) .. rechazado\n//   rele: cualquier otra cosa ..................... incierto\n//   Graph 4xx con error.code ...................... rechazado + codigo (+ reintentable)\n//   sin envio por defecto propio ................. rechazado + codigo NV-*\n//   adjunto: lectura o subida fallida (NV-ADJUNTO-*) .. rechazado reintentable, no entrego nada\n// El texto del mensaje nunca sale de este nodo.\n//\n// Este nodo es el verificador de los envios 'Enviar por el relé', 'Enviar por Graph'\n// y 'Enviar adjunto por Graph'\n// (ambos con continueRegularOutput, unidos por 'Juntar salidas'): lee el estado HTTP y el\n// id de la respuesta de cada uno y decide aceptado / rechazado / incierto.\nconst p = $('Planificar lote').item.json;\nconst r = $input.item.json;\n\nconst base = { mensajeId: p.mensajeId, conversacionId: p.conversacionId };\nconst limpio = (v) => String(v ?? '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 40) || 'DESCONOCIDO';\nconst rechazo = (codigo, reintentable) => ({ json: { ...base, resultado: 'rechazado', codigo: limpio(codigo), reintentable: reintentable === true } });\nconst incierto = () => ({ json: { ...base, resultado: 'incierto' } });\n\nif (p.sinEnvio) return rechazo(p.sinEnvio, p.reintentable === true);\n// Falla del adjunto antes del envio (lectura o subida): rechazado reintentable, nunca incierto.\nif (typeof r.adjuntoSinEnvio === 'string' && r.adjuntoSinEnvio !== '') return rechazo(r.adjuntoSinEnvio, true);\n\n// Un error del nodo HTTP (red, tiempo agotado): el mensaje pudo salir.\nif (r.error !== undefined && r.statusCode === undefined) return incierto();\n\n// Ni error ni respuesta: el nodo de envio no devolvio nada. El mensaje pudo salir, asi que es\n// `incierto` (nunca se reenvia) con una marca para el registro, sin texto ni telefono. Un item\n// raro NO tumba la confirmacion de los demas del lote.\nconst origen = p.canal === 'rele' ? 'Enviar por el relé' : p.ruta === 'adjunto' ? 'Enviar adjunto por Graph' : 'Enviar por Graph';\nif (r.statusCode === undefined) return { json: { ...incierto().json, aviso: 'sin-respuesta', origen } };\n\nconst estado = Number(r.statusCode);\nlet cuerpo = r.body;\nif (typeof cuerpo === 'string') { try { cuerpo = JSON.parse(cuerpo); } catch (e) { cuerpo = {}; } }\nif (cuerpo === null || typeof cuerpo !== 'object') cuerpo = {};\n\nif (Number(r.statusCode) >= 200 && estado < 300) {\n  const primero = Array.isArray(cuerpo.messages) ? cuerpo.messages[0] : undefined;\n  const id = primero && typeof primero.id === 'string' ? primero.id : '';\n  if (/^[A-Za-z0-9_.=:+/-]{1,120}$/.test(id)) return { json: { ...base, resultado: 'aceptado', idMeta: id } };\n  return incierto();\n}\n\nconst err = (cuerpo.error && typeof cuerpo.error === 'object') ? cuerpo.error : {};\nif (p.canal === 'rele') {\n  // LISTA PERMITIDA: solo es `rechazado` lo que el rele rechaza ANTES de llamar a Graph\n  // (autenticacion, pedido invalido, numero ajeno, falta de clave, tope, saturacion,\n  // medio grande, token del cliente) o un rechazo de Meta (WM-3040) con un codigo de\n  // Meta conocido. TODO lo demas (WM-3030, 3035, 3036, 3041, 3042, un WM desconocido,\n  // un 5xx o un cuerpo ilegible) es `incierto`: el mensaje pudo haber salido.\n  const PREVIOS = ['WM-3010', 'WM-3011', 'WM-3012', 'WM-3031', 'WM-3032', 'WM-3033', 'WM-3034', 'WM-3037', 'WM-3038', 'WM-3039'];\n  // METAS es la MISMA lista del rele (decidir-envio.test.ts lo exige).\n  const METAS = ['131047', '131026', '131049', '131051', '131052', '131053', '130429'];\n  // 132xxx: Meta rechazó la PLANTILLA (Retomar): parámetros, inexistente, pausada o deshabilitada.\n  // Solo cuenta para un envio `tipo: 'plantilla'`; es un rechazo definitivo y, como incierto,\n  // la métrica C8 contaría plantillas que no salieron.\n  const METAS_PLANTILLA = ['132000', '132001', '132005', '132007', '132012', '132015', '132016'];\n  const wm = typeof err.codigo === 'string' ? err.codigo : '';\n  if (wm === 'WM-3040') {\n    const meta = String(err.metaCodigo ?? '');\n    if (!METAS.includes(meta) && !(p.tipo === 'plantilla' && METAS_PLANTILLA.includes(meta))) return incierto();\n    return rechazo(meta, err.reintentable === true || meta === '130429');\n  }\n  if (PREVIOS.includes(wm)) return rechazo(wm, err.reintentable === true || wm === 'WM-3037' || wm === 'WM-3038');\n  return incierto();\n}\n\n// Graph directo: un 5xx o una respuesta sin codigo no dice si salio.\nif (!(estado >= 400 && estado < 500) || (typeof err.code !== 'number' && typeof err.code !== 'string')) return incierto();\nconst codigoMeta = err.code;\nreturn rechazo(codigoMeta, Number(codigoMeta) === 130429 || err.is_transient === true);",
+        "jsCode": "// SALIDA DE PERSONA, paso 5: de la respuesta del rele o de Graph al resultado\n// que se confirma. Se ejecuta una vez por mensaje (modo \"cada item\").\n//\n// Reglas (contrato H2 §4; rele B9 y Graph):\n//   2xx con id de mensaje ........................ aceptado + idMeta\n//   2xx sin id legible ........................... incierto (Meta pudo aceptarlo)\n//   error de red, tiempo agotado, 504, WM-3041 ... incierto: NUNCA se reenvia solo\n//   rele: lista permitida (WM previos a Graph, WM-3040 con metaCodigo conocido) .. rechazado\n//   rele: cualquier otra cosa ..................... incierto\n//   Graph 4xx con error.code ...................... rechazado + codigo (+ reintentable)\n//   sin envio por defecto propio ................. rechazado + codigo NV-*\n//   adjunto: lectura o subida fallida (NV-ADJUNTO-*) .. rechazado reintentable, no entrego nada\n// El texto del mensaje nunca sale de este nodo.\n//\n// Este nodo es el verificador de los envios 'Enviar por el relé', 'Enviar por Graph',\n// 'Enviar adjunto por Graph' y 'Enviar adjunto por el relé'\n// (todos con continueRegularOutput, unidos por 'Juntar salidas'): lee el estado HTTP y el\n// id de la respuesta de cada uno y decide aceptado / rechazado / incierto.\nconst p = $('Planificar lote').item.json;\nconst r = $input.item.json;\n\nconst base = { mensajeId: p.mensajeId, conversacionId: p.conversacionId };\nconst limpio = (v) => String(v ?? '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 40) || 'DESCONOCIDO';\nconst rechazo = (codigo, reintentable) => ({ json: { ...base, resultado: 'rechazado', codigo: limpio(codigo), reintentable: reintentable === true } });\nconst incierto = () => ({ json: { ...base, resultado: 'incierto' } });\n\nif (p.sinEnvio) return rechazo(p.sinEnvio, p.reintentable === true);\n// Falla del adjunto antes del envio (lectura o subida): rechazado reintentable, nunca incierto.\nif (typeof r.adjuntoSinEnvio === 'string' && r.adjuntoSinEnvio !== '') return rechazo(r.adjuntoSinEnvio, true);\n\n// Un error del nodo HTTP (red, tiempo agotado): el mensaje pudo salir.\nif (r.error !== undefined && r.statusCode === undefined) return incierto();\n\n// Ni error ni respuesta: el nodo de envio no devolvio nada. El mensaje pudo salir, asi que es\n// `incierto` (nunca se reenvia) con una marca para el registro, sin texto ni telefono. Un item\n// raro NO tumba la confirmacion de los demas del lote.\nconst origen = p.canal === 'rele' ? (p.ruta === 'adjunto' ? 'Enviar adjunto por el relé' : 'Enviar por el relé') : p.ruta === 'adjunto' ? 'Enviar adjunto por Graph' : 'Enviar por Graph';\nif (r.statusCode === undefined) return { json: { ...incierto().json, aviso: 'sin-respuesta', origen } };\n\nconst estado = Number(r.statusCode);\nlet cuerpo = r.body;\nif (typeof cuerpo === 'string') { try { cuerpo = JSON.parse(cuerpo); } catch (e) { cuerpo = {}; } }\nif (cuerpo === null || typeof cuerpo !== 'object') cuerpo = {};\n\nif (Number(r.statusCode) >= 200 && estado < 300) {\n  const primero = Array.isArray(cuerpo.messages) ? cuerpo.messages[0] : undefined;\n  const id = primero && typeof primero.id === 'string' ? primero.id : '';\n  if (/^[A-Za-z0-9_.=:+/-]{1,120}$/.test(id)) return { json: { ...base, resultado: 'aceptado', idMeta: id } };\n  return incierto();\n}\n\nconst err = (cuerpo.error && typeof cuerpo.error === 'object') ? cuerpo.error : {};\nif (p.canal === 'rele') {\n  // LISTA PERMITIDA: solo es `rechazado` lo que el rele rechaza ANTES de llamar a Graph\n  // (autenticacion, pedido invalido, numero ajeno, falta de clave, tope, saturacion,\n  // medio grande, token del cliente) o un rechazo de Meta (WM-3040) con un codigo de\n  // Meta conocido. TODO lo demas (WM-3030, 3035, 3036, 3041, 3042, un WM desconocido,\n  // un 5xx o un cuerpo ilegible) es `incierto`: el mensaje pudo haber salido.\n  const PREVIOS = ['WM-3010', 'WM-3011', 'WM-3012', 'WM-3031', 'WM-3032', 'WM-3033', 'WM-3034', 'WM-3037', 'WM-3038', 'WM-3039'];\n  // METAS es la MISMA lista del rele (decidir-envio.test.ts lo exige).\n  const METAS = ['131047', '131026', '131049', '131051', '131052', '131053', '130429'];\n  // 132xxx: Meta rechazó la PLANTILLA (Retomar): parámetros, inexistente, pausada o deshabilitada.\n  // Solo cuenta para un envio `tipo: 'plantilla'`; es un rechazo definitivo y, como incierto,\n  // la métrica C8 contaría plantillas que no salieron.\n  const METAS_PLANTILLA = ['132000', '132001', '132005', '132007', '132012', '132015', '132016'];\n  const wm = typeof err.codigo === 'string' ? err.codigo : '';\n  if (wm === 'WM-3040') {\n    const meta = String(err.metaCodigo ?? '');\n    if (!METAS.includes(meta) && !(p.tipo === 'plantilla' && METAS_PLANTILLA.includes(meta))) return incierto();\n    return rechazo(meta, err.reintentable === true || meta === '130429');\n  }\n  if (PREVIOS.includes(wm)) return rechazo(wm, err.reintentable === true || wm === 'WM-3037' || wm === 'WM-3038');\n  return incierto();\n}\n\n// Graph directo: un 5xx o una respuesta sin codigo no dice si salio.\nif (!(estado >= 400 && estado < 500) || (typeof err.code !== 'number' && typeof err.code !== 'string')) return incierto();\nconst codigoMeta = err.code;\nreturn rechazo(codigoMeta, Number(codigoMeta) === 130429 || err.is_transient === true);",
         "mode": "runOnceForEachItem"
       },
       "id": "sp-resultado",
@@ -922,6 +1086,13 @@
         ],
         [
           {
+            "node": "Subir al relé",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
             "node": "Juntar salidas",
             "type": "main",
             "index": 4
@@ -962,6 +1133,13 @@
         ],
         [
           {
+            "node": "Enviar adjunto por el relé",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
             "node": "Juntar salidas",
             "type": "main",
             "index": 5
@@ -976,6 +1154,28 @@
             "node": "Juntar salidas",
             "type": "main",
             "index": 3
+          }
+        ]
+      ]
+    },
+    "Subir al relé": {
+      "main": [
+        [
+          {
+            "node": "Preparar envío del adjunto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar adjunto por el relé": {
+      "main": [
+        [
+          {
+            "node": "Juntar salidas",
+            "type": "main",
+            "index": 6
           }
         ]
       ]

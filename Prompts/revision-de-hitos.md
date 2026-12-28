@@ -1,5 +1,9 @@
 # Revisión de hitos — sesión revisora de la rearquitectura
 
+> **FRENTE CERRADO: no lanzar.** La rearquitectura se cerró el 08/12/2026.
+> Este prompt queda como registro histórico; sus rutas, fases y reglas
+> operativas son de su fecha. Rigen `CLAUDE.md` y `ESTADO.md`.
+
 > Esta nota es para la sesión que escribió `Analisis/41-arquitectura-por-capas.md`
 > (o para la que la reemplace si se cierra). No opera: revisa. Andres le pega el
 > informe de cada hito y ella devuelve un veredicto y recomendaciones para el

@@ -300,7 +300,7 @@ describe('PanelEjes: los tres ejes, el modelo y los umbrales, cada uno con su co
 
   it('el modelo se elige de la lista cerrada del servidor', () => {
     const html = dibujar(PanelEjes, base);
-    for (const m of ['gemini-3.5-flash-lite', 'claude-haiku-4-5', 'claude-sonnet-5']) expect(html).toContain(`<option value="${m}"`);
+    for (const m of ['gemini-3.5-flash-lite', 'claude-haiku-5-5', 'claude-haiku-4-5', 'claude-sonnet-5']) expect(html).toContain(`<option value="${m}"`);
   });
 });
 

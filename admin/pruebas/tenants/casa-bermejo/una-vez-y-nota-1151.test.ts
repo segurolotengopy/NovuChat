@@ -41,7 +41,8 @@ describe('E4(c): la nota entra por UNA sola ruta y, si pasa de 500, se recorta y
   const fuentes = ['lib', 'nodos'].flatMap((d) => readdirSync(join(SRC, d)).filter((f) => f.endsWith('.js')).map((f) => ({ f: `${d}/${f}`, s: readFileSync(join(SRC, d, f), 'utf8') })));
   it('`vxNs.notaDelSitio` (la lectura de «Nota:» del mensaje pegado) se llama solo desde el turno del pedido y desde el aviso de recorte; ningún otro código escribe `nota` desde un texto del cliente', () => {
     const llamadas = fuentes.flatMap(({ f, s }) => (s.match(/vxNs\.notaDelSitio\(/g) ?? []).map(() => f));
-    expect(new Set(llamadas)).toEqual(new Set(['lib/externo-modelo.js'])); // solo la librería de la venta: la definición, el aviso de recorte y el turno del pedido
+    // Tramo 3b (18/12/2026, ajuste n.º 2 de Silvana, caso 8): `decidir-turno` la lee una vez más, SOLO para pasarle la nota recortada a 500 al modelo (`notaCarrito`); no la guarda como `nota` ni decide nada con ella.
+    expect(new Set(llamadas)).toEqual(new Set(['lib/externo-modelo.js', 'nodos/decidir-turno.js'])); // la librería de la venta (definición, aviso de recorte y turno del pedido) y el turno que se la pasa al modelo
     const textoNota = fuentes.filter(({ s }) => /textoNota/.test(s)).map(({ f }) => f).sort();
     expect(textoNota).toEqual(['lib/externo-modelo.js', 'lib/externo-motor.js', 'nodos/decidir-turno.js']);
   });

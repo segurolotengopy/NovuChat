@@ -222,7 +222,11 @@ describe('E4 A1. el golden tiene con qué comparar', () => {
 describe('E4 A1. la pieza `ep*` da EXACTAMENTE lo que daban las `bm*` de Casa Bermejo (golden)', () => {
   for (const fn of FUNCIONES) {
     it(`${fn}: ${G.casos.filter((x) => x.fn === fn).length} casos`, () => {
-      for (const cs of G.casos.filter((x) => x.fn === fn)) expect(salidaDe(EP[fn] as Fn, cs.args), `${fn}(${JSON.stringify(cs.args)})`).toEqual(cs.out);
+      for (const cs of G.casos.filter((x) => x.fn === fn)) {
+      // DIFERENCIA DECLARADA (batería de Silvana, CB-34, 19/12/2026): en Argentina el resumen del envío dice «• Recibe: <nombre>» (dato `entregaResumenRecibeAR`) en vez de «• Recoge el envío: <nombre>»; Bolivia y el retiro no cambian.
+      const esperado = fn === 'datosResumen' && cs.args[1] === 'AR' && typeof cs.out === 'string' ? cs.out.replace('• Recoge el envío: ', '• Recibe: ') : cs.out;
+      expect(salidaDe(EP[fn] as Fn, cs.args), `${fn}(${JSON.stringify(cs.args)})`).toEqual(esperado);
+      }
     });
   }
   it('las constantes y los datos son los mismos: ids de los botones, título «Corregir», modos por omisión, tabla de pasos, léxico del verbo de pedir', () => {

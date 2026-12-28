@@ -2391,6 +2391,49 @@ describe('Foto subida: en su documento, y acotada', () => {
     await assertFails(setDoc(doc(operA(), `tenants/${A}/fotosCatalogo/item1`),
       foto('data:image/webp;base64,AAAABBBB')));
   });
+
+  it('NEGATIVA: el administrador de OTRO comercio no escribe la foto de A', async () => {
+    await assertFails(setDoc(doc(adminB(), `tenants/${A}/fotosCatalogo/item1`),
+      { ...foto('data:image/webp;base64,AAAABBBB'), ...sello('u-admin-b') }));
+  });
+
+  it('NEGATIVA: un comercio no operativo (suspendido) no escribe fotos', async () => {
+    await assertFails(setDoc(doc(adminD(), `tenants/${D}/fotosCatalogo/item1`),
+      { ...foto('data:image/webp;base64,AAAABBBB'), ...sello('u-admin-d') }));
+  });
+
+  it('NEGATIVA: un comercio sin el módulo `productos` no escribe fotos', async () => {
+    await entorno.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), `tenants/${A}`), { modulos: [] });
+    });
+    await assertFails(setDoc(doc(adminA(), `tenants/${A}/fotosCatalogo/item1`),
+      foto('data:image/webp;base64,AAAABBBB')));
+  });
+
+  it('NEGATIVA: una imagen `data:image/gif` se rechaza (solo webp, jpeg y png)', async () => {
+    await assertFails(setDoc(doc(adminA(), `tenants/${A}/fotosCatalogo/gif`),
+      foto('data:image/gif;base64,AAAABBBB')));
+  });
+
+  it('NEGATIVA: el `tipo` declarado debe ser de la lista y coincidir con `datos`', async () => {
+    const webp = 'data:image/webp;base64,AAAABBBB';
+    const casos: Array<[string, Record<string, unknown>]> = [
+      ['gif', { ...foto(webp), tipo: 'image/gif' }],
+      ['png con datos webp', { ...foto(webp), tipo: 'image/png' }],
+      ['tipo larguísimo', { ...foto(webp), tipo: 'x'.repeat(5000) }],
+      ['tipo numérico', { ...foto(webp), tipo: 123 }],
+    ];
+    for (const [nombre, doc1] of casos) {
+      await assertFails(setDoc(doc(adminA(), `tenants/${A}/fotosCatalogo/${nombre}`), doc1));
+    }
+    const { tipo: _quitado, ...sinTipo } = foto(webp);
+    await assertFails(setDoc(doc(adminA(), `tenants/${A}/fotosCatalogo/sin-tipo`), sinTipo));
+  });
+
+  it('una foto jpeg con `tipo` coherente se guarda', async () => {
+    await assertSucceeds(setDoc(doc(adminA(), `tenants/${A}/fotosCatalogo/jpeg`),
+      { ...foto('data:image/jpeg;base64,AAAABBBB'), tipo: 'image/jpeg' }));
+  });
 });
 
 describe('Catálogo: servicios y productos, común a todos los flujos', () => {
@@ -4245,6 +4288,7 @@ describe('H2-R: intervención de una persona, cerrada al navegador', () => {
       await setDoc(doc(db, `topesDeEnvio/a_${A}`), { dia: '2026-11-11', n: 1, bytes: 10, actualizadoEn: Timestamp.now() });
       // La campaña saliente del chat (PR-C): la campaña, su destinatario, el contador diario y las cifras (solo las escribe el servidor).
       await setDoc(doc(db, `topesDeEnvio/c_${A}`), { dia: '2026-11-27', nDia: 1, actualizadoEn: Timestamp.now() });
+      await setDoc(doc(db, `tenants/${A}/versionesAsistente/1`), { claves: { textos: { saludo: 'Hola' } } });
       await setDoc(doc(db, `tenants/${A}/campanasSalientes/camp-prueba`), { estado: 'enCurso', phoneNumberId: '1000', materializados: 0 });
       await setDoc(doc(db, `tenants/${A}/campanasSalientes/camp-prueba/destinatarios/wa_59170000001`), { estado: 'pendiente' });
       await setDoc(doc(db, `tenants/${A}/config/campanaSaliente`), { porTanda: 45, porDia: 200, porReclamo: 3, ventanaDias: 60, pausaErroresPct: 10, pausaMinimoEnviados: 10, pausaNoPct: 25, telefonosDePrueba: ['59170000001'] });
@@ -4256,6 +4300,29 @@ describe('H2-R: intervención de una persona, cerrada al navegador', () => {
       });
     });
   }
+
+  describe('datosAsistente (el interruptor de los datos en vivo) en la ficha: nadie del navegador', () => {
+    const ENCENDIDO = { activo: true, vigente: 1, borrador: 2, telefonosDePrueba: ['59170000001'] };
+
+    it('nadie cambia `activo`, `vigente` ni `telefonosDePrueba`, ni crea el interruptor', async () => {
+      await entorno.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), `tenants/${A}`), { datosAsistente: ENCENDIDO }));
+      for (const [nombre, cliente] of [['administrador', adminA], ['operador', operA], ['administrador de otro comercio', adminB],
+        ['propietario', propietario], ['propietario con ventana de soporte', propietarioConSoporte],
+        ['principal de ingesta', ingestaA], ['sin claims', sinClaims], ['anónimo', anonimo]] as const) {
+        const ficha = doc(cliente(), `tenants/${A}`);
+        await assertFails(updateDoc(ficha, { 'datosAsistente.activo': false }), `${nombre}: activo`);
+        await assertFails(updateDoc(ficha, { 'datosAsistente.vigente': 2 }), `${nombre}: vigente`);
+        await assertFails(updateDoc(ficha, { 'datosAsistente.telefonosDePrueba': ['59170000002'] }), `${nombre}: telefonosDePrueba`);
+        await assertFails(setDoc(ficha, { datosAsistente: ENCENDIDO }, { merge: true }), `${nombre}: el interruptor entero`);
+        // Qué campos de Configuración lee el flujo (`datosAsistente.consola`): tampoco.
+        await assertFails(updateDoc(ficha, { 'datosAsistente.consola': { campos: ['horario'], soloPrueba: false } }), `${nombre}: consola`);
+      }
+      // Control: la escritura de arriba quedó como la dejó el servidor.
+      await entorno.withSecurityRulesDisabled(async (ctx) => {
+        expect((await getDoc(doc(ctx.firestore(), `tenants/${A}`))).get('datosAsistente')).toEqual(ENCENDIDO);
+      });
+    });
+  });
 
   describe('topesDeTurno, topesDeBusqueda y salida: nadie del navegador', () => {
     const rutas = () => [
@@ -4271,6 +4338,8 @@ describe('H2-R: intervención de una persona, cerrada al navegador', () => {
       `tenants/${A}/campanasSalientes/camp-prueba`, `tenants/${A}/campanasSalientes/camp-nueva`,
       `tenants/${A}/campanasSalientes/camp-prueba/destinatarios/wa_59170000001`, `tenants/${A}/campanasSalientes/camp-prueba/destinatarios/wa_59170000002`,
       `topesDeEnvio/c_${A}`, 'topesDeEnvio/c_nuevo-comercio',
+      // Datos del asistente en vivo: `versionesAsistente/`.
+      `tenants/${A}/versionesAsistente/1`, `tenants/${A}/versionesAsistente/2`,
     ];
     const quienes: Array<[string, () => ReturnType<typeof adminA>]> = [
       ['administrador', adminA], ['operador', operA], ['administrador de otro comercio', adminB],
@@ -4457,6 +4526,23 @@ describe('H2-R: intervención de una persona, cerrada al navegador', () => {
         await assertFails(updateDoc(doc(fs, c1()), { 'campanaEnviada.idMeta': 'otro' }));
       }
       // Control positivo: con la marca puesta, la ingesta sigue actualizando el resumen.
+      await assertSucceeds(updateDoc(doc(ingestaA(), c1()), { ultimoMensaje: 'Otro', mensajesTotal: 3 }));
+    });
+
+    it('necesitaHumano: ningún cliente lo crea, cambia ni borra; con la marca puesta, la ingesta sigue actualizando', async () => {
+      const marca = { necesitaHumano: true, necesitaHumanoEn: Timestamp.now() };
+      const base = { telefono: '59170000007', ultimoMensaje: 'Hola', canal: 'whatsapp', ultimoEn: Timestamp.now(), mensajesTotal: 1 };
+      for (const [campo, valor] of Object.entries(marca)) {
+        await assertFails(setDoc(doc(ingestaA(), `tenants/${A}/conversaciones/c-pase`), { ...base, [campo]: valor }));
+        for (const fs of [ingestaA(), operA(), adminA(), adminB()]) {
+          await assertFails(updateDoc(doc(fs, c1()), { [campo]: valor }));
+        }
+      }
+      await entorno.withSecurityRulesDisabled(async (ctx) => { await updateDoc(doc(ctx.firestore(), c1()), marca); });
+      for (const fs of [ingestaA(), operA(), adminA()]) {
+        await assertFails(updateDoc(doc(fs, c1()), { necesitaHumano: deleteField() }));
+        await assertFails(updateDoc(doc(fs, c1()), { necesitaHumanoEn: deleteField() }));
+      }
       await assertSucceeds(updateDoc(doc(ingestaA(), c1()), { ultimoMensaje: 'Otro', mensajesTotal: 3 }));
     });
 

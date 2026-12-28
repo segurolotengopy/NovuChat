@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { RAIZ_REPO } from './fuente-vm';
 
 const SRC = join(RAIZ_REPO, 'Flujos', 'src');
-export const CLIENTES_PROHIBIDOS = /bermejo|walisuma|qtaco|q'taco|bellido|ceami/i;
+export const CLIENTES_PROHIBIDOS = /bermejo|walisuma|qtaco|q'taco|bellido|ceami|shady|centurion|century/i;
 
 /** Defecto previo: ya nombraban a un cliente en `main`. NO agregar archivos nuevos aquí; la revisión debe rechazarlo. */
 export const DEFECTO_PREVIO: readonly string[] = [

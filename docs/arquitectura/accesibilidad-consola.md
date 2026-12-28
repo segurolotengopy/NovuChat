@@ -34,6 +34,10 @@ Nadie sin pasar por el agente `seguridad` y una decisión escrita de Andres. Sub
 | `no-static-element-interactions` | 2 |
 | `no-noninteractive-tabindex` | 1 |
 
+### Baja del 22/12/2026 (16 a 10 violaciones, en 5 archivos)
+
+Se arreglaron `Cobros.tsx` (el fondo del detalle del cobro cierra solo si el clic cae en el propio fondo, con `role="presentation"`, y el diálogo ya no detiene la propagación; Escape sigue por su `useEffect`) y `Captacion.tsx` (los dos «Precio» de planes y cargos quedan asociados a su campo con `htmlFor` e `id`). Quedan: `click-events-have-key-events` 2, `no-noninteractive-element-interactions` 3, `media-has-caption` 2, `label-has-associated-control` 1, `no-static-element-interactions` 1 y `no-noninteractive-tabindex` 1. Bajan `TOPE`, `TOPE_POR_REGLA` y `TOPE_MAXIMO`.
+
 ## Costo en CI
 
 Corre dentro de `pruebas:reglas` del job `calidad`: sin paso nuevo ni navegador. Medido el 13/11/2026: la suite tarda entre 3 y 10 s según la caché (ESLint sobre `src` unos 3 s). Cero mensajes por conversación.

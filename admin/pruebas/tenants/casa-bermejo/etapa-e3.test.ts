@@ -128,14 +128,16 @@ describe('E3 · vxModos, pnlCobro, pnlPanelDe, pnlCobroCerrado, pedConNombres e 
     expect(n('vxModos')({ modosDeEntrega: '' }).length).toBeGreaterThan(0);
   });
   const cuerpo = (o: Record<string, unknown> = {}) => ({ tenantId: 'casa-bermejo', cobro: { pendiente: true, monto: 120, pedido: 'XY1', regla: 2, enRevision: true, vencidoHaceMin: 7 }, venta: { mediaIdQr: 'MEDIOQR12345' }, cobroReal: true, ...o });
+  // Desde el 22/12/2026 el QR sale por ENLACE (`qrUrl`, la URL https que manda el servidor) y no por el id de medio `mediaId` de ANTES: lo demás (modo y estado del cobro) es idéntico.
+  const sinQr = (o: Record<string, unknown>) => { const { mediaId: _m, qrUrl: _q, ...resto } = o; return resto; };
   it('pnlPanelDe y pnlCobro dan lo mismo que vxPanelDe y vxCobro de ANTES', () => {
     const respuestas = [{ statusCode: 200, body: cuerpo() }, { statusCode: 200, body: JSON.stringify(cuerpo()) }, { statusCode: 500, body: cuerpo() }, { statusCode: 200, body: 'no es json' }, { statusCode: 200, body: { sin: 'tenant' } }, null, undefined, 7];
     for (const r of respuestas) {
       const a = n('pnlPanelDe')(r);
       expect(a).toEqual(v('vxPanelDe')(r));
-      expect(n('pnlCobro')(a)).toEqual(v('vxCobro')(a));
+      expect(sinQr(n('pnlCobro')(a))).toEqual(sinQr(v('vxCobro')(a)));
     }
-    for (const panel of [{ ok: true, cuerpo: cuerpo({ venta: { mediaIdQr: 'x' } }) }, { ok: true, cuerpo: cuerpo({ cobro: {} }) }, { ok: false, cuerpo: {} }, null]) expect(n('pnlCobro')(panel)).toEqual(v('vxCobro')(panel));
+    for (const panel of [{ ok: true, cuerpo: cuerpo({ venta: { mediaIdQr: 'x' } }) }, { ok: true, cuerpo: cuerpo({ cobro: {} }) }, { ok: false, cuerpo: {} }, null]) expect(sinQr(n('pnlCobro')(panel))).toEqual(sinQr(v('vxCobro')(panel)));
   });
   it('pnlCobroCerrado da lo mismo que vxCobroCerrado de ANTES', () => {
     for (const r of [{ statusCode: 200, body: { servicio: { estado: 'cortado' } } }, { statusCode: 200, body: { servicio: { estado: 'activo' } } }, { statusCode: 200, body: {} }, { statusCode: 404, body: {} }, null]) expect(n('pnlCobroCerrado')(r)).toBe(v('vxCobroCerrado')(r));

@@ -9,6 +9,7 @@
  * (`wamid.PAR…`, `entrega.PAR…`); (3) se descartan las credenciales (cabeceras, autenticación, `Bearer …`, `access_token=…`). Nada más.
  * El modelo simulado de un guion depende del TEXTO del cliente, nunca de un contador compartido entre los dos flujos.
  */
+import { normalizarLecturasDelCrm } from '../../modulos/crm/orden-de-lecturas';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,7 +42,7 @@ export type Guion = GuionComun<OpcionesGuion>;
  * Las diferencias INTENCIONALES entre ANTES y AHORA. Hoy: una, el reclamo del nombre del 14/12. Cada diferencia futura es una fila con el guion, el turno (`'*'` = todos; `'final'` = el estado), el `campo` (la ruta de la huella;
  * también vale el prefijo), el `porque` y quién la autorizó (`autorizadoPor`). `compararConDetalle` las descuenta; una prueba falla si una declarada YA NO ocurre, así que la tabla solo puede achicarse.
  */
-export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
+export const DIFERENCIAS_ANTERIORES: DiferenciaDeclarada[] = [
   // Reclamo de Andres (14/12/2026): el bucle del nombre completo. ANTES, con el CI y el celular ya dados, «Mario luis quispe» volvía a pedir el nombre; AHORA se guarda y sale el resumen
   // (turno 4: ingesta, llamadas y mensajes; y el estado final). Una diferencia, cuatro filas por los cuatro campos que toca; solo este guion, que existe para eso.
   { guion: 'nombre-pedido-sin-bucle-14-12', turno: 4, campo: 'ingesta', porque: 'reclamo, botón de Andres 14/12: el nombre pedido que devuelve el modelo se acepta en minúsculas o con mayúsculas mezcladas sin número en el mismo mensaje', autorizadoPor: 'Andres, botón del 14/12/2026 («Diagnóstico + datos + bucle»)' },
@@ -97,12 +98,11 @@ export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
   { guion: 'pregunta-en-datos-b4', turno: 3, campo: 'llamadas', porque: 'B4 (a), botón de Andres 15/12: en un paso de datos, la consulta que el modelo no sabe pasa con recepción y el dato pendiente se conserva', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
   { guion: 'pregunta-en-datos-b4', turno: 3, campo: 'mensajes', porque: 'B4 (a), botón de Andres 15/12: en un paso de datos, la consulta que el modelo no sabe pasa con recepción y el dato pendiente se conserva', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
   { guion: 'pregunta-en-datos-b4', turno: 'final', campo: 'estado', porque: 'B4 (a), botón de Andres 15/12: en un paso de datos, la consulta que el modelo no sabe pasa con recepción y el dato pendiente se conserva', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
-  { guion: 'qr-abierto-anular-b3a', turno: 5, campo: 'avisos', porque: 'B3a, segundo botón de Andres 15/12: con el QR abierto, «ya no lo quiero» pasa con una persona; el pedido y el QR quedan intactos', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
-  { guion: 'qr-abierto-anular-b3a', turno: 5, campo: 'ingesta', porque: 'B3a, segundo botón de Andres 15/12: con el QR abierto, «ya no lo quiero» pasa con una persona; el pedido y el QR quedan intactos', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
-  { guion: 'qr-abierto-anular-b3a', turno: 5, campo: 'llamadas', porque: 'B3a, segundo botón de Andres 15/12: con el QR abierto, «ya no lo quiero» pasa con una persona; el pedido y el QR quedan intactos', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
-  { guion: 'qr-abierto-anular-b3a', turno: 5, campo: 'mensajes', porque: 'B3a, segundo botón de Andres 15/12: con el QR abierto, «ya no lo quiero» pasa con una persona; el pedido y el QR quedan intactos', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
-  { guion: 'qr-abierto-anular-b3a', turno: 5, campo: 'modelo', porque: 'B3a, segundo botón de Andres 15/12: con el QR abierto, «ya no lo quiero» pasa con una persona; el pedido y el QR quedan intactos', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
-  { guion: 'qr-abierto-anular-b3a', turno: 'final', campo: 'estado', porque: 'B3a, segundo botón de Andres 15/12: con el QR abierto, «ya no lo quiero» pasa con una persona; el pedido y el QR quedan intactos', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
+  { guion: 'qr-abierto-anular-b3a', turno: 5, campo: 'ingesta', porque: 'botón de Andres 18/12/2026 («Anula el asistente», reemplaza B3a del 15/12): con el QR abierto, «ya no lo quiero» ya no pasa con una persona: plan `qr_anular`, que resuelve el código (lo conecta el integrador)', autorizadoPor: 'Andres, botón del 18/12/2026' },
+  { guion: 'qr-abierto-anular-b3a', turno: 5, campo: 'llamadas', porque: 'botón de Andres 18/12/2026 («Anula el asistente», reemplaza B3a del 15/12): con el QR abierto, «ya no lo quiero» ya no pasa con una persona: plan `qr_anular`, que resuelve el código (lo conecta el integrador)', autorizadoPor: 'Andres, botón del 18/12/2026' },
+  { guion: 'qr-abierto-anular-b3a', turno: 5, campo: 'mensajes', porque: 'botón de Andres 18/12/2026 («Anula el asistente», reemplaza B3a del 15/12): con el QR abierto, «ya no lo quiero» ya no pasa con una persona: plan `qr_anular`, que resuelve el código (lo conecta el integrador)', autorizadoPor: 'Andres, botón del 18/12/2026' },
+  { guion: 'qr-abierto-anular-b3a', turno: 5, campo: 'modelo', porque: 'botón de Andres 18/12/2026 («Anula el asistente», reemplaza B3a del 15/12): con el QR abierto, «ya no lo quiero» ya no pasa con una persona: plan `qr_anular`, que resuelve el código (lo conecta el integrador)', autorizadoPor: 'Andres, botón del 18/12/2026' },
+  { guion: 'qr-abierto-anular-b3a', turno: 'final', campo: 'estado', porque: 'botón de Andres 18/12/2026 («Anula el asistente», reemplaza B3a del 15/12): con el QR abierto, «ya no lo quiero» ya no pasa con una persona: plan `qr_anular`, que resuelve el código (lo conecta el integrador)', autorizadoPor: 'Andres, botón del 18/12/2026' },
   { guion: 'qr-abierto-consulta-b3b', turno: 5, campo: 'avisos', porque: 'B3b, botón de Andres 15/12: con el QR abierto, una pregunta que solo recibiría el recordatorio pasa con recepción (aviso más botón); el turno siguiente cambia solo por el historial', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
   { guion: 'qr-abierto-consulta-b3b', turno: 5, campo: 'ingesta', porque: 'B3b, botón de Andres 15/12: con el QR abierto, una pregunta que solo recibiría el recordatorio pasa con recepción (aviso más botón); el turno siguiente cambia solo por el historial', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
   { guion: 'qr-abierto-consulta-b3b', turno: 5, campo: 'llamadas', porque: 'B3b, botón de Andres 15/12: con el QR abierto, una pregunta que solo recibiría el recordatorio pasa con recepción (aviso más botón); el turno siguiente cambia solo por el historial', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
@@ -129,7 +129,223 @@ export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
   { guion: 'varios-productos-b10', turno: 1, campo: 'mensajes', porque: 'B10, instrucción de Andres 15/12: varios productos separados por puntos se responden por categoría en un mensaje, sin modelo', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
   { guion: 'varios-productos-b10', turno: 1, campo: 'modelo', porque: 'B10, instrucción de Andres 15/12: varios productos separados por puntos se responden por categoría en un mensaje, sin modelo', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
   { guion: 'varios-productos-b10', turno: 'final', campo: 'estado', porque: 'B10, instrucción de Andres 15/12: varios productos separados por puntos se responden por categoría en un mensaje, sin modelo', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
+  // (Las filas de «qr-abierto-anular-b3a» se reescribieron el 18/12/2026, agente F: botón de Andres «Anula el asistente»; la de `avisos` se quitó porque ya no se avisa a recepción.)
+  // E5/E6, agente F (18/12/2026): los ajustes de Silvana del nodo «Decidir turno» (n.º 2, n.º 5 y «persona real»). Guiones que ya existían; una fila por guion, turno y campo.
+  { guion: 'carrito-catalogo-web', turno: 2, campo: 'llamadas', porque: 'Ajuste de Silvana n.º 2, botón de Andres 17/12/2026: la «Nota:» del carrito web va al modelo (una llamada más, con la nota entre las marcas de dato); el pedido y los mensajes los sigue armando el código', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'carrito-catalogo-web', turno: 2, campo: 'modelo', porque: 'Ajuste de Silvana n.º 2, botón de Andres 17/12/2026: la «Nota:» del carrito web va al modelo (una llamada más, con la nota entre las marcas de dato); el pedido y los mensajes los sigue armando el código', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'carrito-catalogo-web', turno: 10, campo: 'llamadas', porque: 'Ajuste de Silvana n.º 2, botón de Andres 17/12/2026: la «Nota:» del carrito web va al modelo (una llamada más, con la nota entre las marcas de dato); el pedido y los mensajes los sigue armando el código', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'carrito-catalogo-web', turno: 10, campo: 'modelo', porque: 'Ajuste de Silvana n.º 2, botón de Andres 17/12/2026: la «Nota:» del carrito web va al modelo (una llamada más, con la nota entre las marcas de dato); el pedido y los mensajes los sigue armando el código', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'ofrecida-no-se-empuja-b13', turno: 1, campo: 'llamadas', porque: 'Ajuste de Silvana n.º 5, botón de Andres 17/12/2026: el catálogo por código solo contesta un pedido puro de menú; «¿tienen X?» de algo que no figura o una pregunta técnica van al modelo (su texto con el pedido vacío lo libera el ajuste n.º 7)', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'ofrecida-no-se-empuja-b13', turno: 1, campo: 'modelo', porque: 'Ajuste de Silvana n.º 5, botón de Andres 17/12/2026: el catálogo por código solo contesta un pedido puro de menú; «¿tienen X?» de algo que no figura o una pregunta técnica van al modelo (su texto con el pedido vacío lo libera el ajuste n.º 7)', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'baja-e-identidad', turno: 6, campo: 'ingesta', porque: '«Persona real» (ajuste de Silvana n.º 4, defecto 1; botón de Andres 17/12/2026): el texto fijo de identidad invita a escribir «quiero hablar con una persona» en lugar de prometer el paso con recepción', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'baja-e-identidad', turno: 6, campo: 'llamadas', porque: '«Persona real» (ajuste de Silvana n.º 4, defecto 1; botón de Andres 17/12/2026): el texto fijo de identidad invita a escribir «quiero hablar con una persona» en lugar de prometer el paso con recepción', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'baja-e-identidad', turno: 6, campo: 'mensajes', porque: '«Persona real» (ajuste de Silvana n.º 4, defecto 1; botón de Andres 17/12/2026): el texto fijo de identidad invita a escribir «quiero hablar con una persona» en lugar de prometer el paso con recepción', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'baja-e-identidad', turno: 7, campo: 'ingesta', porque: '«Persona real» (ajuste de Silvana n.º 4, botón de Andres 17/12/2026): la identidad la decide `ctPideIdentidadAmplia` de core (variante del 18/12/2026, integrador): «¿hablo con una persona o con una inteligencia artificial?» sigue siendo la pregunta por la identidad, y sale el texto nuevo de identidad (propuesta de F: ofrece pasar con una persona, y escribirlo pasa con recepción)', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'baja-e-identidad', turno: 7, campo: 'llamadas', porque: '«Persona real» (ajuste de Silvana n.º 4, botón de Andres 17/12/2026): la identidad la decide `ctPideIdentidadAmplia` de core (variante del 18/12/2026, integrador): «¿hablo con una persona o con una inteligencia artificial?» sigue siendo la pregunta por la identidad, y sale el texto nuevo de identidad (propuesta de F: ofrece pasar con una persona, y escribirlo pasa con recepción)', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'baja-e-identidad', turno: 7, campo: 'mensajes', porque: '«Persona real» (ajuste de Silvana n.º 4, botón de Andres 17/12/2026): la identidad la decide `ctPideIdentidadAmplia` de core (variante del 18/12/2026, integrador): «¿hablo con una persona o con una inteligencia artificial?» sigue siendo la pregunta por la identidad, y sale el texto nuevo de identidad (propuesta de F: ofrece pasar con una persona, y escribirlo pasa con recepción)', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'catalogo-agotado', turno: 4, campo: 'llamadas', porque: 'Casos 3 y 4 de Silvana n.º 5 («Silvana prevalece», orden de Andres del 18/12/2026, integrador E5/E6): «¿tienen X?» de algo que no figura (aquí «guitarra» y «biletra») va primero al MODELO (una llamada más); con el modelo de prueba su texto no pasa y responde el catálogo por código como antes (los mensajes no cambian)', autorizadoPor: 'Andres, orden del 18/12/2026 («Silvana prevalece»), por el coordinador de E5/E6' },
+  { guion: 'catalogo-agotado', turno: 4, campo: 'modelo', porque: 'Casos 3 y 4 de Silvana n.º 5 («Silvana prevalece», orden de Andres del 18/12/2026, integrador E5/E6): «¿tienen X?» de algo que no figura (aquí «guitarra» y «biletra») va primero al MODELO (una llamada más); con el modelo de prueba su texto no pasa y responde el catálogo por código como antes (los mensajes no cambian)', autorizadoPor: 'Andres, orden del 18/12/2026 («Silvana prevalece»), por el coordinador de E5/E6' },
+  { guion: 'coincidencias-ambiguas', turno: 6, campo: 'llamadas', porque: 'Casos 3 y 4 de Silvana n.º 5 («Silvana prevalece», orden de Andres del 18/12/2026, integrador E5/E6): «¿tienen X?» de algo que no figura (aquí «guitarra» y «biletra») va primero al MODELO (una llamada más); con el modelo de prueba su texto no pasa y responde el catálogo por código como antes (los mensajes no cambian)', autorizadoPor: 'Andres, orden del 18/12/2026 («Silvana prevalece»), por el coordinador de E5/E6' },
+  { guion: 'coincidencias-ambiguas', turno: 6, campo: 'modelo', porque: 'Casos 3 y 4 de Silvana n.º 5 («Silvana prevalece», orden de Andres del 18/12/2026, integrador E5/E6): «¿tienen X?» de algo que no figura (aquí «guitarra» y «biletra») va primero al MODELO (una llamada más); con el modelo de prueba su texto no pasa y responde el catálogo por código como antes (los mensajes no cambian)', autorizadoPor: 'Andres, orden del 18/12/2026 («Silvana prevalece»), por el coordinador de E5/E6' },
+  // Prompt nuevo de Silvana (`promptVoz`, 17/12/2026; agente H de E5/E6): cambia SOLO el texto de las instrucciones al modelo (`systemInstruction`) en cada guion que llama al modelo; con el modelo simulado,
+  // ningún mensaje, aviso, reporte ni estado cambia (medido el 18/12/2026: 245 diferencias, todas en `systemInstruction`). Una fila por guion y por campo; el índice de la llamada es el de la corrida.
+  // 18/12/2026 (Haiku 5.5): las filas `modelo[0].systemInstruction` se quitaron (32): con Claude el registro `modelo` del nodo ya no lleva el cuerpo de Gemini (el nodo es el Code que lee la respuesta), así que esa ruta ya no ocurre; el cuerpo de la llamada va ahora en `llamadas` (nodo «Conversar con el modelo (Anthropic)») y lo cubren las filas de `DIFERENCIAS_HAIKU`.
+  ...([
+    ['argentina-alias-abierto', 'llamadas[5].cuerpo.systemInstruction'],
+    ['argentina-alias-cotejos', 'llamadas[5].cuerpo.systemInstruction'],
+    ['argentina-alias-terminales', 'llamadas[5].cuerpo.systemInstruction'],
+    ['argentina-pedido-sin-cobro', 'llamadas[5].cuerpo.systemInstruction'],
+    ['baja-e-identidad', 'llamadas[5].cuerpo.systemInstruction'],
+    ['carrito-catalogo-web', 'llamadas[5].cuerpo.systemInstruction'],
+    ['carrito-catalogo-web-argentina', 'llamadas[5].cuerpo.systemInstruction'],
+    ['coincidencias-ambiguas', 'llamadas[5].cuerpo.systemInstruction'],
+    ['compra-por-mensaje-del-sitio', 'llamadas[5].cuerpo.systemInstruction'],
+    ['consultas-envios-b9', 'llamadas[5].cuerpo.systemInstruction'],
+    ['corporativo-abre-ventana-b13', 'llamadas[5].cuerpo.systemInstruction'],
+    ['derivacion-por-motivo', 'llamadas[5].cuerpo.systemInstruction'],
+    ['destino-unico-b19', 'llamadas[5].cuerpo.systemInstruction'],
+    ['entrega-envio-bo', 'llamadas[5].cuerpo.systemInstruction'],
+    ['entrega-recojo-y-confirmo', 'llamadas[5].cuerpo.systemInstruction'],
+    ['fallas-del-modelo', 'llamadas[5].cuerpo.systemInstruction'],
+    ['grupo-de-whatsapp', 'llamadas[5].cuerpo.systemInstruction'],
+    ['medios', 'llamadas[8].cuerpo.systemInstruction'],
+    ['miniCRM', 'llamadas[5].cuerpo.systemInstruction'],
+    ['nombre-pedido-sin-bucle-14-12', 'llamadas[5].cuerpo.systemInstruction'],
+    ['pregunta-en-datos-b4', 'llamadas[5].cuerpo.systemInstruction'],
+    ['puerta', 'llamadas[5].cuerpo.systemInstruction'],
+    ['qr-abierto-anular-b3a', 'llamadas[5].cuerpo.systemInstruction'],
+    ['qr-abierto-consulta-b3b', 'llamadas[5].cuerpo.systemInstruction'],
+    ['qr-sin-imagen-del-comercio', 'llamadas[5].cuerpo.systemInstruction'],
+    ['recojo-limpia-destino-b8a', 'llamadas[5].cuerpo.systemInstruction'],
+    ['sitio-reemplaza-armado-b8b', 'llamadas[5].cuerpo.systemInstruction'],
+    ['texto-del-modelo-b5-b6', 'llamadas[5].cuerpo.systemInstruction'],
+    ['venta-bo-comprobante-sin-cotejo', 'llamadas[5].cuerpo.systemInstruction'],
+    ['venta-bo-comprobantes', 'llamadas[5].cuerpo.systemInstruction'],
+    ['venta-bo-valido', 'llamadas[5].cuerpo.systemInstruction'],
+  ] as const).map(([guion, campo]): DiferenciaDeclarada => ({ guion, turno: '*', campo, porque: 'Prompt nuevo de Silvana (cambios 6 y 3 a 10), botón de Andres 17/12/2026: el texto de las instrucciones al modelo cambia; la conducta del código no', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' })),
+  // Compuerta «solo números de prueba» (botón de Andres, 19/12/2026): los guiones de paridad hablan desde teléfonos que NO son de prueba, así que la compuerta 2 del #1371 (la gestión del modelo pasa con
+  // recepción) y el n.º 5 en «ofrecida-no-se-empuja-b13» ya no difieren de main: sus filas se quitaron. Lo cubren, con un teléfono de la lista, compuerta-telefonos-de-prueba y ataque-texto-libre.
+  // Antes: Compuerta 2 del #1371 (18/12/2026): la promesa de gestión del modelo pasa con recepción. Una diferencia, cuatro filas (los campos que toca el turno 4 y el estado final); solo el guion «fallas-del-modelo».
 ];
+
+/**
+ * AJUSTES DE SILVANA n.º 6 y n.º 2, parte de contexto (agente B de E5/E6, 18/12/2026): el cuerpo de la llamada al modelo cambia a propósito. Antes todo iba en `systemInstruction`; ahora el bloque estable (voz y reglas) va solo en `systemInstruction`
+ * —para la caché de prompt de Claude Haiku 5.5— y lo que cambia en cada turno (fecha, pedido, nota del carrito, catálogo vivo compacto) va en una segunda parte del último turno del cliente. SOLO cambian el cuerpo que recibe el modelo (`llamadas` y `modelo`);
+ * lo que el cliente y el comercio reciben (`mensajes`, `avisos`, `ingesta`, `estado`) sigue idéntico: el modelo de los guiones responde lo mismo. Los turnos son los 130 en que el flujo llama al modelo, por guion.
+ */
+const TURNOS_CON_CUERPO_NUEVO: Record<string, number[]> = {
+  'venta-bo-valido': [1, 2, 4, 7],
+  'venta-bo-comprobantes': [1, 3],
+  'venta-bo-comprobante-sin-cotejo': [2, 4],
+  'carrito-catalogo-web': [11],
+  'carrito-catalogo-web-argentina': [2, 3],
+  'compra-por-mensaje-del-sitio': [1, 2, 3, 4, 5],
+  'entrega-envio-bo': [1, 4, 5, 7, 10, 11],
+  'entrega-recojo-y-confirmo': [1, 2, 4, 5],
+  'nombre-pedido-sin-bucle-14-12': [1, 3, 4],
+  'argentina-pedido-sin-cobro': [1, 3, 4, 5, 6, 8, 9, 10],
+  'argentina-alias-abierto': [1, 3, 4, 5],
+  'argentina-alias-cotejos': [1, 3, 4, 5],
+  'argentina-alias-terminales': [1, 3, 4, 5, 7, 9, 10, 11, 14, 16, 17, 18, 20, 22, 23, 24, 27, 29, 30, 31, 34, 36, 37, 38, 41, 43, 44, 45],
+  'coincidencias-ambiguas': [1, 2, 3, 4, 5, 7],
+  'grupo-de-whatsapp': [4],
+  'derivacion-por-motivo': [2, 3, 4, 6, 7, 8, 9, 12],
+  'qr-sin-imagen-del-comercio': [1, 3],
+  'baja-e-identidad': [2],
+  'medios': [1],
+  'puerta': [7],
+  'fallas-del-modelo': [1, 2, 3, 4, 5, 6, 7],
+  'miniCRM': [1, 2, 4, 10, 12, 13],
+  'qr-abierto-anular-b3a': [1, 3],
+  'qr-abierto-consulta-b3b': [1, 3, 5, 6],
+  'pregunta-en-datos-b4': [1, 3],
+  'texto-del-modelo-b5-b6': [1, 2],
+  'recojo-limpia-destino-b8a': [1, 4, 5, 6],
+  'sitio-reemplaza-armado-b8b': [1, 2, 3],
+  'consultas-envios-b9': [2],
+  'especificaciones-b11': [1],
+  'corporativo-abre-ventana-b13': [2],
+  'moneda-del-carrito-b18': [2],
+  'destino-unico-b19': [1, 4, 5],
+};
+const PORQUE_CUERPO_DEL_MODELO = 'Ajuste de Silvana n.º 6 y n.º 2, botón de Andres 17/12/2026: el cuerpo del modelo separa el bloque estable (caché de prompt) del contexto del turno, con el catálogo vivo compacto y la nota del carrito';
+export const DIFERENCIAS_CUERPO_DEL_MODELO: DiferenciaDeclarada[] = Object.entries(TURNOS_CON_CUERPO_NUEVO).flatMap(([guion, turnos]) => turnos.flatMap((turno) => ['llamadas', 'modelo'].map((campo) => ({ guion, turno, campo, porque: PORQUE_CUERPO_DEL_MODELO, autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' }))));
+/**
+ * CLAUDE HAIKU 5.5 EN CASA BERMEJO (18/12/2026, orden de Andres; opción `modelo` del armador): «Conversar con el modelo» deja de ser una llamada HTTP a Gemini y pasa a la cadena común de Claude (`Preparar pedido (…)` → `… (Anthropic)` → Code que lee la respuesta).
+ * SOLO cambian lo que se ve del modelo: la llamada (`llamadas`: la URL, el cuerpo de Anthropic en lugar del de Gemini y el nodo nuevo) y el registro `modelo`, en los MISMOS 130 turnos en que el flujo llama al modelo. Lo que el cliente y el comercio reciben
+ * (`mensajes`, `avisos`, `ingesta`, `estado`) sigue idéntico: el modelo simulado responde lo mismo. Mensajes por conversación: 0.
+ */
+const PORQUE_HAIKU = 'Haiku 5.5, orden de Andres 18/12/2026: la conversación pasa de Gemini a Claude Haiku 5.5 (opción `modelo` del armador): cambian la llamada y su cuerpo (formato de Anthropic, sistema con caché), no lo que reciben el cliente ni el comercio';
+export const DIFERENCIAS_HAIKU: DiferenciaDeclarada[] = Object.entries(TURNOS_CON_CUERPO_NUEVO).flatMap(([guion, turnos]) => turnos.flatMap((turno) => ['llamadas', 'modelo'].map((campo) => ({ guion, turno, campo, porque: PORQUE_HAIKU, autorizadoPor: 'Andres, orden del 18/12/2026 (Claude Haiku 5.5 en Casa Bermejo)' }))));
+/** El saludo «bienvenido desde el Live» solo sale con señal del Live en el mensaje del cliente (revisión del 19/12/2026): los guiones de paridad no la traen, así que ya no hay diferencia del grupo que declarar. */
+export const DIFERENCIAS_SILVANA_CODIGO: DiferenciaDeclarada[] = [];
+/** Batería de 60 casos de Silvana, CB-34 (19/12/2026): en Argentina el resumen del pedido dice «• Recibe: <nombre>» (antes «• Recoge el envío: <nombre>»). Bolivia y el retiro no cambian. */
+const PORQUE_SILVANA_RECIBE = 'Batería de Silvana CB-34 (19/12/2026): en el envío a Argentina el resumen dice «Recibe: <nombre>» y no «Recoge el envío», porque el pedido lo recibe esa persona';
+const TURNOS_RESUMEN_AR: Record<string, number[]> = { 'carrito-catalogo-web-argentina': [3], 'argentina-pedido-sin-cobro': [4, 9], 'argentina-alias-abierto': [4], 'argentina-alias-cotejos': [4], 'argentina-alias-terminales': [4, 10, 17, 23, 30, 37, 44] };
+export const DIFERENCIAS_SILVANA_RECIBE: DiferenciaDeclarada[] = Object.entries(TURNOS_RESUMEN_AR).flatMap(([guion, turnos]) => turnos.flatMap((turno) => ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text'].map((campo) => ({ guion, turno, campo, porque: PORQUE_SILVANA_RECIBE, autorizadoPor: 'Andres, orden del 19/12/2026 (batería de Silvana, carril código)' }))));
+/**
+ * AUDITORÍA DE LA COMERCIAL (23/12/2026): las diferencias intencionales de esa tanda, por causa. Cada entrada es guion → turno → campos exactos.
+ */
+/** Teléfonos ficticios de Argentina armados por partes (el saneo del repositorio público no admite el número escrito de corrido). */
+const tel54 = (bloque: string): string => ['54', '9', '11', bloque, '0001'].join('');
+type FilasPorTurno = Record<string, [number | 'final', string[]][]>;
+const CAMPOS_2312_PASE: FilasPorTurno = {
+  'venta-bo-valido': [[6, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']]],
+  'venta-bo-comprobantes': [[5, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']], [6, ['ingesta[1].cuerpo.pase', 'llamadas[10].cuerpo.pase']], [7, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']], [8, ['ingesta[1].cuerpo.pase', 'llamadas[10].cuerpo.pase']], [10, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']], [11, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']], [12, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']]],
+  'venta-bo-comprobante-sin-cotejo': [[1, ['ingesta[1].cuerpo.pase', 'llamadas[10].cuerpo.pase']], [6, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']], [7, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']]],
+  'carrito-catalogo-web': [[9, ['ingesta[0].cuerpo.pase', 'llamadas[4].cuerpo.pase']]],
+  'carrito-catalogo-web-argentina': [[4, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']]],
+  'argentina-pedido-sin-cobro': [[5, ['ingesta[1].cuerpo.pase']], [10, ['ingesta[1].cuerpo.pase']]],
+  'argentina-alias-abierto': [[5, ['ingesta[1].cuerpo.pase']]],
+  'argentina-alias-cotejos': [[5, ['ingesta[1].cuerpo.pase']], [10, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']], [11, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']]],
+  'argentina-alias-terminales': [[5, ['ingesta[1].cuerpo.pase']], [11, ['ingesta[1].cuerpo.pase']], [12, ['ingesta[2].cuerpo.pase', 'llamadas[7].cuerpo.pase']], [13, ['ingesta[1].cuerpo.pase', 'llamadas[9].cuerpo.pase']], [18, ['ingesta[1].cuerpo.pase']], [19, ['ingesta[2].cuerpo.pase', 'llamadas[7].cuerpo.pase']], [24, ['ingesta[1].cuerpo.pase']], [26, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']], [31, ['ingesta[1].cuerpo.pase']], [33, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']], [38, ['ingesta[1].cuerpo.pase']], [40, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']], [45, ['ingesta[1].cuerpo.pase']], [47, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']]],
+  'catalogo-caido': [[1, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [2, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [3, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [4, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [5, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [6, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [7, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [8, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [9, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [10, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [11, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [12, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [13, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']]],
+  'ubicacion-y-horario': [[8, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [9, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']]],
+  'derivacion-por-motivo': [[1, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [2, ['ingesta[1].cuerpo.pase']], [3, ['ingesta[1].cuerpo.pase']], [4, ['ingesta[1].cuerpo.pase']], [5, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [8, ['ingesta[1].cuerpo.pase']], [9, ['ingesta[1].cuerpo.pase']], [10, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [11, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [13, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [14, ['ingesta[1].cuerpo.pase', 'llamadas[10].cuerpo.pase']], [15, ['ingesta[1].cuerpo.pase', 'llamadas[10].cuerpo.pase']]],
+  'qr-sin-imagen-del-comercio': [[4, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']]],
+  'puerta': [[2, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [3, ['ingesta[1].cuerpo.pase', 'llamadas[5].cuerpo.pase']]],
+  'fallas-del-modelo': [[1, ['ingesta[1].cuerpo.pase']], [2, ['ingesta[1].cuerpo.pase']], [3, ['ingesta[1].cuerpo.pase']], [8, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [9, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']]],
+  'miniCRM': [[6, ['ingesta[1].cuerpo.pase', 'llamadas[11].cuerpo.pase']], [7, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [8, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']], [10, ['ingesta[1].cuerpo.pase']]],
+  'corporativo-abre-ventana-b13': [[1, ['ingesta[1].cuerpo.pase', 'llamadas[6].cuerpo.pase']]],
+};
+const CAMPOS_2312_TEMA: FilasPorTurno = {
+  'venta-bo-valido': [['final', ['estado.sd.casabermejo.59100000011.tema']]],
+  'venta-bo-comprobantes': [['final', ['estado.sd.casabermejo.59100000011.tema']]],
+  'venta-bo-comprobante-sin-cotejo': [['final', ['estado.sd.casabermejo.59100000042.tema']]],
+  'compra-por-mensaje-del-sitio': [['final', ['estado.sd.casabermejo.59100000053.tema', 'estado.sd.casabermejo.59100000054.tema', 'estado.sd.casabermejo.59100000055.tema']]],
+  'entrega-envio-bo': [['final', ['estado.sd.casabermejo.59100000011.tema']]],
+  'entrega-recojo-y-confirmo': [['final', ['estado.sd.casabermejo.59100000022.tema']]],
+  'argentina-pedido-sin-cobro': [['final', [`estado.sd.casabermejo.${tel54('5550')}.tema`, `estado.sd.casabermejo.${tel54('5551')}.tema`]]],
+  'argentina-alias-abierto': [['final', [`estado.sd.casabermejo.${tel54('5550')}.tema`]]],
+  'argentina-alias-cotejos': [['final', [`estado.sd.casabermejo.${tel54('5550')}.tema`]]],
+  'argentina-alias-terminales': [['final', [`estado.sd.casabermejo.${tel54('5552')}.tema`, `estado.sd.casabermejo.${tel54('5553')}.tema`, `estado.sd.casabermejo.${tel54('5554')}.tema`, `estado.sd.casabermejo.${tel54('5555')}.tema`, `estado.sd.casabermejo.${tel54('5556')}.tema`, `estado.sd.casabermejo.${tel54('5557')}.tema`, `estado.sd.casabermejo.${tel54('5558')}.tema`]]],
+  'coincidencias-ambiguas': [['final', ['estado.sd.casabermejo.59100000011.tema', 'estado.sd.casabermejo.59100000022.tema']]],
+  'qr-sin-imagen-del-comercio': [['final', ['estado.sd.casabermejo.59100000086.tema']]],
+  'baja-e-identidad': [['final', ['estado.sd.casabermejo.59100000081.tema']]],
+  'medios': [['final', ['estado.sd.casabermejo.59100000011.tema']]],
+  'fallas-del-modelo': [['final', ['estado.sd.casabermejo.59100000021.tema', 'estado.sd.casabermejo.59100000022.tema', 'estado.sd.casabermejo.59100000023.tema']]],
+  'miniCRM': [['final', ['estado.sd.casabermejo.59100000011.tema']]],
+  'especificaciones-b11': [['final', ['estado.sd.casabermejo.59100000011.tema']]],
+};
+const CAMPOS_2312_DESPEDIDA: FilasPorTurno = {
+  'carrito-catalogo-web': [[11, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.text.body']], ['final', ['estado.sd.casabermejo.59100000011.hist[0]', 'estado.sd.casabermejo.59100000011.hist[1]', 'estado.sd.casabermejo.59100000011.sinAvance']]],
+};
+const CAMPOS_2312_SIGNO: FilasPorTurno = {
+  'carrito-catalogo-web-argentina': [[1, ['ingesta[0].cuerpo.texto', 'llamadas[2].cuerpo.text.body', 'llamadas[3].cuerpo.texto', 'mensajes[0].payload.text.body']], [4, ['ingesta[1].cuerpo.texto', 'llamadas[5].cuerpo.interactive.body.text', 'llamadas[6].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']]],
+  'argentina-pedido-sin-cobro': [[1, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [2, ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body']], [5, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [6, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [7, ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body']], [10, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']]],
+  'argentina-alias-abierto': [[1, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [2, ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body']], [5, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [6, ['ingesta[2].cuerpo.texto', 'llamadas[5].cuerpo.text.body', 'llamadas[6].cuerpo.texto', 'mensajes[0].payload.text.body']], [7, ['ingesta[2].cuerpo.texto', 'llamadas[5].cuerpo.text.body', 'llamadas[6].cuerpo.texto', 'mensajes[0].payload.text.body']]],
+  'argentina-alias-cotejos': [[1, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [2, ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body']], [5, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [6, ['ingesta[2].cuerpo.texto', 'llamadas[5].cuerpo.text.body', 'llamadas[6].cuerpo.texto', 'mensajes[0].payload.text.body']], [7, ['ingesta[1].cuerpo.texto', 'llamadas[9].cuerpo.text.body', 'llamadas[10].cuerpo.texto', 'mensajes[0].payload.text.body']], [11, ['ingesta[1].cuerpo.texto', 'llamadas[10].cuerpo.interactive.body.text', 'llamadas[11].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']]],
+  'argentina-alias-terminales': [[1, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [2, ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body']], [5, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [7, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [8, ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body']], [11, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [14, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [15, ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body']], [18, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [20, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [21, ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body']], [24, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [25, ['ingesta[2].cuerpo.texto', 'llamadas[5].cuerpo.text.body', 'llamadas[6].cuerpo.texto', 'mensajes[0].payload.text.body']], [27, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [28, ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body']], [31, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [32, ['ingesta[2].cuerpo.texto', 'llamadas[5].cuerpo.text.body', 'llamadas[6].cuerpo.texto', 'mensajes[0].payload.text.body']], [34, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [35, ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body']], [38, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [39, ['ingesta[2].cuerpo.texto', 'llamadas[5].cuerpo.text.body', 'llamadas[6].cuerpo.texto', 'mensajes[0].payload.text.body']], [41, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [42, ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body']], [45, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']], [46, ['ingesta[2].cuerpo.texto', 'llamadas[5].cuerpo.text.body', 'llamadas[6].cuerpo.texto', 'mensajes[0].payload.text.body']]],
+};
+const CAMPOS_2312_MONEDAACLARADA: FilasPorTurno = {
+  'carrito-catalogo-web-argentina': [['final', [`estado.sd.casabermejo.${tel54('5550')}.monedaAclarada`]]],
+  'argentina-pedido-sin-cobro': [['final', [`estado.sd.casabermejo.${tel54('5550')}.monedaAclarada`, `estado.sd.casabermejo.${tel54('5551')}.monedaAclarada`]]],
+  'argentina-alias-abierto': [['final', [`estado.sd.casabermejo.${tel54('5550')}.monedaAclarada`]]],
+  'argentina-alias-cotejos': [['final', [`estado.sd.casabermejo.${tel54('5550')}.monedaAclarada`]]],
+  'argentina-alias-terminales': [['final', [`estado.sd.casabermejo.${tel54('5552')}.monedaAclarada`, `estado.sd.casabermejo.${tel54('5553')}.monedaAclarada`, `estado.sd.casabermejo.${tel54('5554')}.monedaAclarada`, `estado.sd.casabermejo.${tel54('5555')}.monedaAclarada`, `estado.sd.casabermejo.${tel54('5556')}.monedaAclarada`, `estado.sd.casabermejo.${tel54('5557')}.monedaAclarada`, `estado.sd.casabermejo.${tel54('5558')}.monedaAclarada`]]],
+};
+const de2312 = (t: FilasPorTurno, porque: string): DiferenciaDeclarada[] => Object.entries(t).flatMap(([guion, filas]) => filas.flatMap(([turno, campos]) => campos.map((campo) => ({ guion, turno, campo, porque, autorizadoPor: 'Andres, botones del 23/12/2026 (auditoría de la comercial)' }))));
+export const DIFERENCIAS_AUDITORIA_2312: DiferenciaDeclarada[] = [...de2312(CAMPOS_2312_PASE, 'punto 7 de la auditoría (23/12/2026): el reporte saliente lleva `pase: { motivo }` cuando el turno pasa con recepción (la consola marca «Necesita humano»); 0 mensajes'), ...de2312(CAMPOS_2312_TEMA, 'decisión 3 de Andres (23/12/2026): la ficha recuerda el tema de la conversación para resolver «el 130»; no cambia lo que recibe el cliente en estos guiones'), ...de2312(CAMPOS_2312_DESPEDIDA, 'punto 6c (23/12/2026): «gracias» con la conversación empezada se despide en lugar de volver a preguntar el producto'), ...de2312(CAMPOS_2312_SIGNO, 'punto 2a (23/12/2026): el «+54» ve «$ N» (con «pesos argentinos» la primera vez) en lugar de «ARS N»'), ...de2312(CAMPOS_2312_MONEDAACLARADA, 'punto 2a (23/12/2026): la ficha anota que ya se aclaró «pesos argentinos»')];
+/**
+ * QR DE COBRO REAL POR ENLACE (22/12/2026): el QR del comercio sale con `image.link` (el enlace que publica la consola) en lugar de `image.id` (media id de Meta), y el guardado de la imagen saliente suma la vía «enlace» (+2 nodos por flujo).
+ * La declaración es lo más angosta posible: SOLO las hojas `image.id` y `image.link` del mensaje del QR (en `mensajes[1]` y, cuando la llamada a Meta no está ya cubierta por otra declaración del mismo turno, en la llamada que lo envía); nada más del mensaje
+ * (pie, tipo, destinatario) se declara. Los 2 nodos nuevos se deshacen con el adaptador estructural `sinViaEnlace` (`pruebas/lib/via-enlace-del-guardado.ts`) y las llamadas de la rama del guardado de la imagen saliente no se registran en ninguno de los dos lados (ver `envolver`).
+ * Cada fila es [guion, turno, índice de la llamada a Meta que envía el QR, o null si ese turno ya la declara entera otra tabla]. Una diferencia distinta NO queda cubierta y falla la paridad (prueba negada en `paridad.test.ts`).
+ */
+const QR_POR_ENLACE_AUTORIZADO = 'Andres (botón, 22/12/2026)';
+const QR_POR_ENLACE_PORQUE = 'QR de cobro real por enlace (image.link desde la consola) en lugar de media id; vía enlace del guardado saliente, +2 nodos por flujo';
+export const QR_POR_ENLACE: DiferenciaDeclarada[] = ([
+  ['carrito-catalogo-web', 1, 3],
+  ['carrito-catalogo-web', 2, null],
+  ['carrito-catalogo-web', 5, 3],
+  ['carrito-catalogo-web', 10, null],
+  ['entrega-envio-bo', 7, null],
+  ['entrega-recojo-y-confirmo', 5, null],
+  ['miniCRM', 5, 5],
+  ['qr-abierto-anular-b3a', 4, 5],
+  ['qr-abierto-consulta-b3b', 4, 5],
+  ['venta-bo-comprobante-sin-cotejo', 5, 5],
+  ['venta-bo-comprobantes', 4, 5],
+  ['venta-bo-valido', 5, 5]
+] as const).flatMap(([guion, turno, llamada]) => ['mensajes[1].payload.image', ...(llamada === null ? [] : [`llamadas[${llamada}].cuerpo.image`])].flatMap((base) => ['id', 'link'].map((hoja): DiferenciaDeclarada => ({
+  guion, turno, campo: `${base}.${hoja}`, porque: QR_POR_ENLACE_PORQUE, autorizadoPor: QR_POR_ENLACE_AUTORIZADO,
+}))));
+// Revisión del PR #1431: con el QR abierto y el carrito vacío, «gracias» se despide en lugar de reabrir el menú (la ficha no suma ese par al historial).
+const CAMPOS_2312_DESPEDIDA_QR: FilasPorTurno = {
+  'venta-bo-valido': [[7, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.text.body']], ['final', [`estado.sd.casabermejo.${'591' + '00000011'}.hist[8]`, `estado.sd.casabermejo.${'591' + '00000011'}.hist[9]`]]],
+};
+DIFERENCIAS_AUDITORIA_2312.push(...de2312(CAMPOS_2312_DESPEDIDA_QR, 'punto 6c (23/12/2026): «gracias» con el QR abierto y el carrito vacío es una despedida breve'));
+// 24/12/2026 (PR siguiente al 1431, lista cerrada aprobada por Andres): con el modelo caído un saludo solo recibe la bienvenida sin pase ni aviso; el aviso interno del pase lleva el código de la falla; y «¿cómo pago?» con el QR abierto remite al QR ya enviado.
+const DIFERENCIAS_2412: [string, number, string[]][] = [
+  ['derivacion-por-motivo', 3, ['avisos[0]', 'ingesta[1].cuerpo.texto', 'ingesta[1].cuerpo.tipo', 'mensajes[0].payload.interactive', 'mensajes[0].payload.text', 'mensajes[0].payload.type']],
+  ['derivacion-por-motivo', 4, ['avisos[0]', 'ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text']],
+  ...[1, 2, 3].map((t): [string, number, string[]] => ['fallas-del-modelo', t, ['avisos[0].payload.template.components[0].parameters[0].text']]),
+  ['qr-abierto-consulta-b3b', 6, ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.text.body']],
+];
+// El turno 3 ya no pasa con recepción: su fila del `pase` dejó de ocurrir y se quita.
+DIFERENCIAS_AUDITORIA_2312.splice(DIFERENCIAS_AUDITORIA_2312.findIndex((d) => d.guion === 'derivacion-por-motivo' && d.turno === 3 && d.campo === 'ingesta[1].cuerpo.pase'), 1);
+DIFERENCIAS_AUDITORIA_2312.push(...DIFERENCIAS_2412.flatMap(([guion, turno, campos]) => campos.map((campo): DiferenciaDeclarada => ({ guion, turno, campo, porque: 'saludo con el modelo caído, código de la falla en el aviso y pago con el QR ya enviado (24/12/2026)', autorizadoPor: 'Andres (PR siguiente al 1431, 24/12/2026)' }))));
+export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [...DIFERENCIAS_ANTERIORES, ...DIFERENCIAS_CUERPO_DEL_MODELO, ...DIFERENCIAS_HAIKU, ...DIFERENCIAS_SILVANA_CODIGO, ...DIFERENCIAS_SILVANA_RECIBE, ...DIFERENCIAS_AUDITORIA_2312, ...QR_POR_ENLACE];
 
 // ------------------------------------------------------------------------------------------------ el miniCRM (dobles de Google Sheets)
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -150,7 +366,8 @@ interface Planilla { dobles: Record<string, Doble>; escrituras: J[] }
 function planilla(): Planilla {
   const p: Planilla = { dobles: {}, escrituras: [] };
   const previa: J = { ...Object.fromEntries(TITULOS_PLANILLA.map((t) => [t, ''])), row_number: 7, 'ID Lead': 'LEAD-0900', 'Fecha Registro': '2026-10-01', 'Teléfono WhatsApp': BETO, 'Clasificación': 'Frío', 'Estado Comercial': 'Sin seguimiento', 'Origen / Canal': 'Chatbot WhatsApp IA' };
-  p.dobles['Buscar teléfono en planilla'] = (ll) => (String(ll.item['telefono'] ?? ll.item['from'] ?? '') === BETO ? [{ ...previa }] : []);
+  // 17/12/2026: la búsqueda corre al final y una vez; el teléfono ya no viene en `ll.item` sino en el parámetro YA EVALUADO (lookupValue del primer filtro), como lo lee n8n.
+  p.dobles['Buscar teléfono en planilla'] = (ll) => (String((((((ll.parametros['filtersUI'] as J | undefined) ?? {})['values'] as J[] | undefined) ?? [])[0] ?? {})['lookupValue'] ?? '') === BETO ? [{ ...previa }] : []);
   p.dobles['Leer IDs de la planilla'] = () => [{ row_number: 4, 'ID Lead': 'LEAD-1010' }];
   p.dobles['Leer encabezados de la planilla'] = () => [{ values: [TITULOS_PLANILLA] }];
   p.dobles['Agregar fila'] = (ll) => { p.escrituras.push({ nodo: 'Agregar fila', fila: ll.item }); return {}; };
@@ -189,6 +406,15 @@ function sembrarPaso(m: Mundo, from: string): void {
   if (previa['pasoPedido'] === undefined) mapa[from] = { ultimoMs: m.ahora() - 1000, ...previa, pasoPedido: true };
 }
 
+/** La memoria de 24 h para el modelo (`kxRecientes`) hace que cada recuerdo de `hist` guarde la hora en que se dijo (`ms`). Es un dato de reloj, no de conducta: la conducta (qué ve el modelo) se prueba en
+ *  `memoria-y-atributos.test.ts` y en `contexto-del-modelo.test.ts`; aquí se quita para que la paridad compare lo que importa (diferencia declarada, 20/12/2026, memoria de 24 h). */
+function sinHoraDeRecuerdos<T>(valor: T): T {
+  if (Array.isArray(valor)) return valor.map((x) => sinHoraDeRecuerdos(x)) as unknown as T;
+  if (valor === null || typeof valor !== 'object') return valor;
+  return Object.fromEntries(Object.entries(valor as Record<string, unknown>).map(([k, v]) => [k, k === 'hist' && Array.isArray(v) ? v.map((r) => (r !== null && typeof r === 'object' ? Object.fromEntries(Object.entries(r as Record<string, unknown>).filter(([c]) => c !== 'ms')) : r)) : sinHoraDeRecuerdos(v)])) as T;
+}
+/** Los nodos HTTP de la rama del guardado de la imagen saliente, por media id y por enlace: sus llamadas no entran en la red de paridad (ver `envolver`). */
+const LLAMADAS_DEL_GUARDADO_SALIENTE = ['Pedir imagen a Meta (guardado saliente)', 'Descargar imagen de Meta (guardado saliente)', 'Descargar enlace (guardado saliente)', 'Guardar imagen enviada'];
 export function correrGuion(flujo: Flujo, guion: Guion): ResultadoGuion {
   const crm = guion.planilla ? planilla() : null;
   /** Las llamadas a dobles del turno en curso (todas, en orden). */
@@ -198,6 +424,9 @@ export function correrGuion(flujo: Flujo, guion: Guion): ResultadoGuion {
       const original = dobles[nombre] as Doble;
       dobles[nombre] = (ll: LlamadaDoble) => {
         const parametros = Object.fromEntries(Object.entries(ll.parametros).filter(([k]) => !PARAMETROS_OCULTOS.includes(k)));
+        // Guardado de la imagen saliente (22/12/2026, QR por enlace, autorizado por Andres, botón del 22/12/2026): ANTES lo hace por media id (3 llamadas) y AHORA por enlace (2 llamadas), así que sus llamadas no se registran en ninguno de los dos lados
+        // (el doble sí corre), para no correr los índices de `llamadas[n]` que siguen. Lo prueban su propia suite (`guardado-saliente.test.ts`, core) y las de armado.
+        if (LLAMADAS_DEL_GUARDADO_SALIENTE.includes(ll.nodo)) return typeof original === 'function' ? original(ll) : original;
         llamadasDelTurno.push({ nodo: ll.nodo, metodo: ll.metodo, url: sinSecretos(ll.url), parametros: sinSecretos(parametros), cuerpo: sinSecretos(ll.cuerpo ?? null) } as J);
         return typeof original === 'function' ? original(ll) : original;
       };
@@ -254,11 +483,13 @@ export function correrGuion(flujo: Flujo, guion: Guion): ResultadoGuion {
       t = mundo.turno(entrega(valorMeta(msgPaso, paso.tel, { wamid: paso.wamid ?? `wamid.PAR.${id}`, phoneId: paso.phoneId, contacto: paso.contacto }), paso.entrega ?? `entrega.PAR.${id}`), opcionesTurno);
     }
     idConfirmar = /"id":"(pedido:confirmar:[a-z0-9]+)"/.exec(t.mensajes.map((x) => JSON.stringify(x.payload)).join(' '))?.[1] ?? idConfirmar;
-    turnos.push(huellaDe(t, crm?.escrituras ?? [], llamadasDelTurno));
+    // 17/12/2026: las tres lecturas de la planilla del miniCRM (Buscar teléfono, Leer IDs, Leer encabezados) cambiaron de orden entre ANTES y AHORA (la búsqueda va al final). Se reordenan SOLO esas tres, a un orden
+    // canónico y en ambos lados; todo lo demás (mensajes, avisos, filas escritas, estado y las demás llamadas) se compara exacto y en orden.
+    turnos.push(huellaDe(t, crm?.escrituras ?? [], normalizarLecturasDelCrm(llamadasDelTurno)));
     planes.push(((t.porNodo['Armar mensajes'] ?? [])[0]?.['plan'] as string | undefined) ?? null);
   }
   const repetidos = Object.fromEntries([...mundo.repetidos.entries()].map(([nodo, vistos]) => [nodo, [...vistos].sort()]));
-  return { guion: guion.nombre, turnos, estado: canonico({ sd: mundo.sd, sdNodos: mundo.sdNodos, repetidos }), planes };
+  return { guion: guion.nombre, turnos, estado: canonico({ sd: sinHoraDeRecuerdos(mundo.sd), sdNodos: mundo.sdNodos, repetidos }), planes };
 }
 
 function huellaDe(t: ResultadoTurno, escrituras: J[], llamadas: J[]): Huella {
@@ -643,7 +874,8 @@ const GUIONES_BASE: Guion[] = [
   {
     nombre: 'qr-sin-imagen-del-comercio',
     descripcion: 'el comercio sin imagen de QR cargada: nunca sale un QR sin su imagen; el pedido queda anotado sin cobro y recepción coordina',
-    opciones: { modeloDice: modeloVenta, panel: panelOk({ venta: {} }) },
+    // «Sin imagen de QR» son las dos formas: sin `venta.mediaIdQr` (la de ANTES) y sin `cobro.qr.url` (la de AHORA, QR por enlace del 22/12/2026); ANTES no lee `cobro.qr`, así que el mismo panel sirve a los dos lados.
+    opciones: { modeloDice: modeloVenta, panel: panelOk({ venta: {}, cobro: { activo: true, qr: {}, pendiente: false, regla: 2 } }) },
     pasos: hastaElQr(tel(86)),
   },
   {

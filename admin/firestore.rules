@@ -1288,6 +1288,9 @@ service cloud.firestore {
             // Solo imágenes en línea. Sin esto, `datos` podría ser cualquier
             // texto y la consola lo pondría en un `src`.
             && d.datos.matches('^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$')
+            // El `tipo` declarado es de una lista cerrada y coincide con el de `datos`.
+            && d.tipo is string && d.tipo in ['image/webp', 'image/jpeg', 'image/png']
+            && d.datos.matches('^data:' + d.tipo + ';base64,.*')
             && d.ancho is int && d.ancho > 0 && d.ancho <= 4000
             && d.alto is int && d.alto > 0 && d.alto <= 4000
             && d.bytes is int && d.bytes > 0 && d.bytes <= 210000
@@ -2095,6 +2098,12 @@ service cloud.firestore {
         allow read, write: if false;
       }
 
+      // /versionesAsistente/{n} — las versiones de los datos del asistente en vivo (vía sin PR). Solo el servidor
+      // (Admin SDK): ni el comercio ni el propietario las leen o las escriben desde el navegador.
+      match /versionesAsistente/{version} {
+        allow read, write: if false;
+      }
+
       // /campanasSalientes/{campanaId} (+ /destinatarios/{wa_tel}) — la cola propia de la campaña saliente del chat (Core, PR-C,
       // 27/11/2026): la campaña (estado, tanda, conteos) y un destinatario por contacto. La escribe SOLO el servidor (Admin SDK:
       // los scripts de NovuChat, `reclamarSalidaPersona` y `confirmarSalidaPersona`). Ni el administrador, ni el operador, ni el
@@ -2140,7 +2149,8 @@ service cloud.firestore {
                       && !request.resource.data.keys().hasAny(['turno', 'envioPersona',
                                                                'ultimoSalientePersonaEn', 'ultimoEntrantePausadoEn', 'phoneNumberId', 'ultimaRetomadaEn', 'ultimaRetomadaMensajeId',
                                                                'rescate', 'riesgoEn', 'bloqueada', 'bloqueadaPor', 'bloqueadaEn',
-                                                               'ultimoPedido', 'campanaRespuesta', 'campanaEnviada']);
+                                                               'ultimoPedido', 'campanaRespuesta', 'campanaEnviada',
+                                                               'necesitaHumano', 'necesitaHumanoEn']);
         allow delete: if false;
 
         // Dos ramas de actualización disjuntas:
@@ -2158,7 +2168,8 @@ service cloud.firestore {
                           && !request.resource.data.diff(resource.data).affectedKeys()
                                 .hasAny(['turno', 'envioPersona', 'ultimoSalientePersonaEn', 'ultimoEntrantePausadoEn', 'phoneNumberId', 'ultimaRetomadaEn', 'ultimaRetomadaMensajeId',
                                          'rescate', 'riesgoEn', 'bloqueada', 'bloqueadaPor', 'bloqueadaEn',
-                                         'ultimoPedido', 'campanaRespuesta', 'campanaEnviada']))
+                                         'ultimoPedido', 'campanaRespuesta', 'campanaEnviada',
+                                         'necesitaHumano', 'necesitaHumanoEn']))
                       || (esPersonaDelNegocio(tenantId)
                           && tenantOperativo(tenantId)
                           // `noContactar` es la lista de no molestar (bloque 4): una
@@ -2188,6 +2199,9 @@ service cloud.firestore {
         function conversacionValida() {
           let d = request.resource.data;
           return d.keys().hasOnly([
+                   // El pase a recepción lo escribe el servidor (SDK Admin): se tolera su presencia para que la ingesta
+                   // por SDK cliente pueda seguir actualizando el resumen. Ningún cliente lo crea ni lo cambia.
+                   'necesitaHumano', 'necesitaHumanoEn',
                    'telefono', 'nombreContacto', 'ultimoMensaje', 'ultimoEn',
                    'canal', 'mensajesTotal', 'etiquetas', 'atendidaPor',
                    'notaInterna',
@@ -2862,6 +2876,14 @@ service cloud.firestore {
       match /salida/{clave} {
         allow read, write: if false;
       }
+
+      // Módulo crm-externo: bandeja de salida hacia el CRM (teléfono y nombre, TTL 7 días) y su destino. Solo el servidor.
+      match /salidaCrm/{eventoId} {
+        allow read, write: if false;
+      }
+      match /crmExterno/{documento} {
+        allow read, write: if false;
+      }
     }
 
     // =========================================================================
@@ -3123,6 +3145,11 @@ service cloud.firestore {
     // escribe SOLO esa callable, con el SDK Admin, dentro de la transacción que crea el mensaje. Ni la
     // persona, ni la ingesta, ni el propietario: quien pudiera borrar su contador se quitaría el tope.
     match /topesDeEnvio/{contador} {
+      allow read, write: if false;
+    }
+
+    // /crmClaves/{keyId}: qué comercio es dueño de cada clave del CRM externo. Lo escribe solo el script de alta.
+    match /crmClaves/{keyId} {
       allow read, write: if false;
     }
 

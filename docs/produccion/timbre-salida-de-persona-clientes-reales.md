@@ -14,7 +14,7 @@ ejecuta nada: cada paso que escribe lo corre Claude con el «sí» de Andres.
   nombre **y tipo** exactos (ingesta y relé: `httpHeaderAuth`; envío:
   `whatsAppApi`), exige exactamente una y asigna esa al nodo que corresponde
   (`Reclamar` y `Confirmar` con la de ingesta; `Enviar por Graph` con la de envío;
-  `Enviar por el relé` con la del relé). Si falta, está repetida o es de otro tipo,
+  `Enviar por el relé`, `Subir al relé` y `Enviar adjunto por el relé` con la del relé). Si falta, está repetida o es de otro tipo,
   aborta sin escribir. Los nombres pueden llevar apóstrofo o espacios; el **alias**
   no (`^[A-Za-z][A-Za-z0-9]{1,29}$`).
 - Siguen en pie los cerrojos: los tres nombres distintos entre sí y distintos del
@@ -133,7 +133,7 @@ Cartera lee en el paso P0. Ejemplos de forma, sin valor real: `NovuChat ingesta
 | 6 | Bandera `consolaConversaciones` y roles (paquete de encendido de «Tomar») | Cartera | **Sí** (Firestore, Auth) | Una por acción |
 | R | Reversión: `--quitar --aplicar` (o, tras una recarga, revertir el JSON versionado y volver a correr `--recargar`); `nube-salida-persona.sh --quitar-alias <ALIAS> --aplicar` y redespliegue; bandera a `clasica` | Cartera / Rearquitectura | **Sí** | Una por acción |
 
-**Recarga de todos los alias con un solo procedimiento: `--credenciales-del-vivo`.** Los nombres de las credenciales no siguen ninguna convención entre comercios («NovuChat ingesta (Q'Taco)», «WhatsApp QTaco 3727 (envio)», «Graph WhatsApp Dra. Emma (Bearer)»…) y varios alias se cargaron con relé inerte sin credencial propia de relé. En lugar de adivinarlos, `--recargar --credenciales-del-vivo` (sin `--cred-*`; no se combinan) los toma del flujo **vivo** del alias, ya validado como propio: ingesta en «Reclamar», «Leer adjunto» y «Confirmar»; envío en «Enviar por Graph», «Subir a Meta» y «Enviar adjunto por Graph»; relé en «Enviar por el relé». El nombre y el tipo salen de la lista viva de credenciales **por id** (el nombre guardado en el nodo puede estar viejo) y el seco los **imprime** (los nombres no son secretos; ids, rutas y claves no se imprimen). Después se aplica exactamente la misma validación y atadura al número del alias que con `--cred-*`: no se relaja ningún cerrojo. Sale 2 sin escribir si un rol no tiene credencial en el vivo o si dos nodos del mismo rol citan credenciales distintas, y lo dice. Si el relé del vivo es `http://relay-inerte.invalid`, hay que repetir `--rele-inerte --canal-graph` (como hoy) y se acepta la credencial que el vivo ya cita en «Enviar por el relé», aunque no se llame «Relé inerte (<ALIAS>)».
+**Recarga de todos los alias con un solo procedimiento: `--credenciales-del-vivo`.** Los nombres de las credenciales no siguen ninguna convención entre comercios («NovuChat ingesta (Q'Taco)», «WhatsApp QTaco 3727 (envio)», «Graph WhatsApp Dra. Emma (Bearer)»…) y varios alias se cargaron con relé inerte sin credencial propia de relé. En lugar de adivinarlos, `--recargar --credenciales-del-vivo` (sin `--cred-*`; no se combinan) los toma del flujo **vivo** del alias, ya validado como propio: ingesta en «Reclamar», «Leer adjunto» y «Confirmar»; envío en «Enviar por Graph», «Subir a Meta» y «Enviar adjunto por Graph»; relé en «Enviar por el relé», «Subir al relé» y «Enviar adjunto por el relé». El nombre y el tipo salen de la lista viva de credenciales **por id** (el nombre guardado en el nodo puede estar viejo) y el seco los **imprime** (los nombres no son secretos; ids, rutas y claves no se imprimen). Después se aplica exactamente la misma validación y atadura al número del alias que con `--cred-*`: no se relaja ningún cerrojo. Sale 2 sin escribir si un rol no tiene credencial en el vivo o si dos nodos del mismo rol citan credenciales distintas, y lo dice. Si el relé del vivo es `http://relay-inerte.invalid`, hay que repetir `--rele-inerte --canal-graph` (como hoy) y se acepta la credencial que el vivo ya cita en «Enviar por el relé», aunque no se llame «Relé inerte (<ALIAS>)».
 
 Procedimiento para recargar todos los alias (lo ejecuta Claude, uno por vez, con el botón de Andres por acción):
 
@@ -194,9 +194,81 @@ Se corre primero cada uno **sin** `--aplicar` y se lee entero.
 El relé deja de ser inerte cuando la sesión de WhatsApp-Modular emite la clave real
 (con «sí» de Andres) y `rutasWhatsApp/{numero}.canalSalida` pasa a `rele`. Ese día
 se actualiza **el valor** de la credencial del relé (no su nombre) y se recarga el
-flujo con `--recargar` **sin** `--rele-inerte`, con la fila del relé en la tabla. Ningún script
-escribe hoy `canalSalida`: lo prepara Cartera aparte, y antes del corte se devuelven
-las conversaciones tomadas.
+flujo con `--recargar` **sin** `--rele-inerte`, con la fila del relé en la tabla. `canalSalida` lo
+escribe `admin/scripts/plataforma/aplicar-canal-salida.mjs` (seco por omisión), solo con las
+banderas de persona apagadas; antes del corte se devuelven las conversaciones tomadas. Si la
+línea **solo** envía por el relé, se sigue la sección siguiente.
+
+## Línea que solo envía por el relé
+
+Es la línea cuyo asistente publicado envía por el relé y no usa Graph. **Caso de origen:** con el
+flujo cargado con relé inerte y la ruta sin `canalSalida`, lo que escribía una persona salió por
+Graph con la credencial del relé y Meta respondió 401 (código 190).
+
+**Qué cambia.** `cargar-timbre-n8n.sh --solo-rele` (al cargar, `--recargar` y `--activar`) arma del
+mismo JSON una variante **sin los tres nodos de Graph** (`Enviar por Graph`, `Subir a Meta` y
+`Enviar adjunto por Graph`). Pide dos credenciales, `--cred-ingesta` y
+`--cred-rele` (la real, nunca una «Relé inerte…»), y no admite `--cred-envio`, `--rele-inerte`,
+`--canal-graph`, `--tabla-demo-a` ni un alias de ensayo. Lo que llegue marcado `graph` sale
+**rechazado** con `NV-CANAL` (reintentable, nunca incierto). Un flujo cargado así se recarga y se
+activa siempre con `--solo-rele`; sin la opción, el script sale con 2.
+
+**Adjuntos y notas de voz: salen por el relé** (todavía sin probar en producción). La cadena del
+adjunto se conserva en la variante: `Leer adjunto` → `Subir al relé` (bytes, con
+`Idempotency-Key` = `claveRele` + `.medio`) → `Enviar adjunto por el relé` (por `id`, con
+`claveRele`; nunca `link`). El servidor entrega un adjunto de una ruta `rele` solo a un flujo cuyo
+`Reclamar` manda `X-NovuChat-Adjuntos: 1` **y** `X-NovuChat-Adjuntos-Rele: 1`; sin la segunda queda
+retenido, a los 2 minutos caduca (rechazado) y ya gastó el cupo de envío. La bandera es
+`personaPuedeEnviarMedios`, con el orden de la subsección «Adjuntos».
+
+**Antes:** la credencial del relé ya tiene su clave real (la emite la sesión dueña del relé) y la
+cita el flujo **activo** del asistente de ese número, que lleva el número en un nodo Set; el flujo
+propio de salida de persona no sirve de atadura.
+
+**Orden de las escrituras en producción.** Cada paso se corre primero en seco y después con el
+«sí» de Andres. Si alguna bandera de persona (`personaPuedeEscribir`, `personaPuedeEnviarMedios`,
+`personaPuedeRetomar`) está encendida, se apaga **antes** (`aplicar-persona-puede-*.mjs --valor
+false`): con una en `true`, la ruta no se cambia.
+
+| # | Paso | Cómo | Cómo se revierte |
+|---|---|---|---|
+| 1 | Fila del relé en la tabla local: `REEMPLAZAR_URL_INTERNA_DEL_RELE_<ALIAS>` (en mayúsculas), `http` interno con puerto opcional, **sin ruta** | `marcador-local.sh`, valor por `MARCADOR_VALOR` (`--reemplazar` si ya existe) | Reponer el valor anterior con `--reemplazar`; la fila sola no cambia nada en producción |
+| 2 | Ruta: `canalSalida` = `rele` | Desde `admin/`: `node scripts/plataforma/aplicar-canal-salida.mjs --proyecto <id> --tenant <tenant> --alias <alias> --valor rele`; para escribir, `--aplicar --respaldo <ruta> --confirmo-produccion <tenant>` | El mismo script con `--revertir --respaldo <ruta>` (tenant, alias, proyecto, `--aplicar` y confirmación), con las banderas apagadas; si el campo no existía, lo elimina |
+| 3 | Recarga del flujo | `cargar-timbre-n8n.sh --alias <alias> --env .env --cred-ingesta "<NOMBRE_INGESTA>" --cred-rele "<NOMBRE_RELE>" --solo-rele --recargar`, y después `--aplicar --confirmo produccion`. El relé puede pasar de inerte a real; ningún otro cambio de URL | **No hay recarga hacia atrás.** `--quitar --aplicar` borra el flujo y la credencial del timbre; cargar otra vez pide una entrega nueva (`--quitar-alias` y `--agregar-alias`) |
+| 4 | Puerta (solo lectura) | `verificar-salida-persona.mjs --proyecto <id> --alias <alias> --tenant <tenant> --env .env`, **sin `--medios`**; 1a a 4e y 4h en OK | No escribe |
+| 5 | Banderas | `aplicar-persona-puede-escribir.mjs --valor true` y, solo si la línea tiene plantilla registrada, `aplicar-persona-puede-retomar.mjs`; la de medios, con el orden de «Adjuntos» | `--revertir` con el respaldo de cada una, o `--valor false` |
+| 6 | Prueba real | Desde la consola: Tomar, escribir un texto a un teléfono de prueba autorizado, verlo llegar, ver el mensaje como enviado y Devolver (cuesta un mensaje de WhatsApp) | El mensaje no se retira; si falla, apagar las banderas |
+
+- En el paso 3, `--credenciales-del-vivo` no sirve si el flujo vivo tiene el relé inerte: esa
+  credencial no es la real. Se dan los dos nombres.
+- **Línea todavía sin flujo de salida:** pasos 1 y 2 y después `encender-conversacion.mjs
+  --solo-rele --cred-ingesta "<NOMBRE_INGESTA>" --cred-rele "<NOMBRE_RELE>"` (alias, carga,
+  activación, puerta y banderas; sin relé inerte; la puerta va con `--medios` y la bandera de medios
+  entra en el juego). No se usa para una línea ya cargada con Graph: esa se recarga (paso 3).
+
+### Adjuntos y notas de voz por el relé
+
+**Orden obligatorio en producción** para una línea ya cargada con `--solo-rele`. Cada escritura se
+corre antes en seco y lleva el «sí» de Andres. `personaPuedeEscribir` tiene que estar en `true`.
+
+| # | Paso | Cómo | Escribe |
+|---|---|---|---|
+| 1 | Desplegar el servidor (etiqueta con `enviarAdjuntoComoPersona` y `reclamarSalidaPersona` nuevos); las Functions `enviarAdjuntoComoPersona` y `leerAdjuntoPersona` abiertas a invocación | Despliegue a producción. Sin los pasos siguientes no cambia nada: la bandera está apagada y el flujo vivo no manda la cabecera nueva | Sí |
+| 2 | Recargar el flujo de salida | Desde la raíz: `./scripts/cargar-timbre-n8n.sh --alias <ALIAS> --env .env --recargar --solo-rele --credenciales-del-vivo`, y después con `--aplicar --confirmo produccion` | Sí (n8n) |
+| 3 | Verificar | Desde `admin/`: `node scripts/plataforma/verificar-salida-persona.mjs --proyecto <id> --alias <ALIAS> --tenant <tenant> --env .env --medios` (4f en OK) | No |
+| 4 | Encender la bandera | Desde `admin/`: `node scripts/plataforma/aplicar-persona-puede-enviar-medios.mjs --proyecto <id> --tenant <tenant> --valor true --alias <ALIAS> --env .env`, y después con `--aplicar --respaldo <ruta> --confirmo-produccion <tenant>`. El script corre él mismo la verificación con `--medios` en cada alias por relé del comercio; si una falla, sale 2 y no escribe | Sí (Firestore) |
+| 5 | Prueba real | Desde la consola, a un teléfono de prueba autorizado: imagen, documento y nota de voz (que llegue como voz); después Devolver (cada adjunto cuesta un mensaje de WhatsApp) | Sí |
+
+**Apagar nunca exige verificación** (`--valor false`).
+
+**Reactivar una ruta por relé:** el encendido solo mira las rutas activas. Antes de volver a
+`activo` una ruta por relé de un comercio con la bandera encendida, se corre el verificador
+con `--medios` para su alias; si el flujo vivo es anterior, sus adjuntos se retienen y
+caducan a los 2 minutos (observación de la revisión de seguridad del PR 1450).
+
+**Reversión, en este orden:** (1) la bandera a `false` (o `--revertir` con su respaldo), que corta
+los adjuntos nuevos; (2) el flujo, con `--recargar --solo-rele` desde la versión anterior del
+repositorio (no probado); (3) volver a la etiqueta anterior del servidor.
 
 ## Decisión pendiente
 

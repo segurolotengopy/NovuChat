@@ -60,9 +60,9 @@ describe('los secretos de las Functions caen en un prefijo de la condición de I
     expect(cubierto('ALERTA_OPERATIVA_HMAC', prefijos)).toBe(false);
     expect(cubierto('RESEND_API_KEY_ALERTAS', prefijos)).toBe(false);
     expect(prefijos.every((p) => /^[A-Z0-9_]+$/.test(p) && !p.includes('*'))).toBe(true);
-    // Si la condición perdiera ALERTAS_, los dos secretos de hoy quedarían fuera.
+    // Si la condición perdiera ALERTAS_, los tres secretos de hoy quedarían fuera.
     const sinAlertas = prefijos.filter((p) => p !== 'ALERTAS_');
-    expect(declarados.filter((d) => !cubierto(d.nombre, sinAlertas)).map((d) => d.nombre).sort()).toEqual(['ALERTAS_HMAC', 'ALERTAS_RESEND_API_KEY']);
+    expect(declarados.filter((d) => !cubierto(d.nombre, sinAlertas)).map((d) => d.nombre).sort()).toEqual(['ALERTAS_HMAC', 'ALERTAS_PING_VENCIMIENTOS', 'ALERTAS_RESEND_API_KEY']);
   });
 
   it('el prefijo ALERTAS_ es EXACTO y el mismo en preparar-staging.sh y en nube-alertas.sh', () => {

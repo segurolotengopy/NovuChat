@@ -93,21 +93,27 @@ interface Evento {
  */
 export async function registrar(tenantId: string, evento: Evento): Promise<void> {
   try {
-    await getFirestore().collection(`tenants/${tenantId}/bitacora`).add({
+    await getFirestore().collection(`tenants/${tenantId}/bitacora`).add(datosDeEvento(evento));
+  } catch {
+    console.error(`No se pudo registrar en la bitacora de ${tenantId}: ${evento.tipo}`);
+  }
+}
+
+/** El documento de un evento. Aparte de `registrar` para quien escribe la línea dentro de su propia transacción. */
+export function datosDeEvento(evento: Evento): Record<string, unknown> {
+  return {
       ts: Timestamp.now(),
       tipo: evento.tipo,
       resultado: evento.resultado,
       canal: evento.canal ?? 'whatsapp',
       ...(evento.telefono ? { destinoEnmascarado: enmascarar(evento.telefono) } : {}),
       ...(evento.conversacionId ? { conversacionId: evento.conversacionId.slice(0, 80) } : {}),
-      ...(evento.codigo ? { codigo: String(evento.codigo).slice(0, 24) } : {}),
+      // El motivo de un pase admite 40 caracteres (`motivoDeTransferencia`); los demás códigos, 24.
+      ...(evento.codigo ? { codigo: String(evento.codigo).slice(0, evento.tipo === 'transferencia_humano' ? 40 : 24) } : {}),
       ...(evento.detalle ? { detalle: evento.detalle.slice(0, 120) } : {}),
       ...(typeof evento.tamanoTexto === 'number'
         ? { tamanoTexto: Math.max(0, Math.min(100000, Math.trunc(evento.tamanoTexto))) } : {}),
       ...(typeof evento.latenciaMs === 'number'
         ? { latenciaMs: Math.max(0, Math.min(600000, Math.trunc(evento.latenciaMs))) } : {}),
-    });
-  } catch {
-    console.error(`No se pudo registrar en la bitacora de ${tenantId}: ${evento.tipo}`);
-  }
+  };
 }

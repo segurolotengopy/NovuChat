@@ -62,7 +62,17 @@ const CM_PROHIBIDOS_ENVIO = new RegExp([
   String.raw`\b(?:cobr\w*|pag\w*|cubr\w*|asum\w*|regal\w*)(?: \w+){0,2} (?:el|la|los|las|tu|su|del|al|de) ` + CM_NOMBRE_ENVIO + String.raw`\b`,
 ].join('|'));
 // Solo se ofrece lo que se cumple: ninguna promesa de avisar, llamar, escribir ni contactar después, tampoco en la forma de usted (el filtro común mira sobre todo la de tú). Texto NORMALIZADO.
-const CM_PROMESAS_USTED = /\b(?:le|lo|la|les) (?:aviso|avisamos|avisaremos|avisare|llamamos|llamaremos|llamare|escribiremos|escribire|contaremos|contare|confirmaremos|confirmare|contactaremos|contactare|haremos saber|hare saber|informaremos|informare|notificaremos|estaremos avisando|estaremos informando|mantendremos informad\w*)\b|\b(?:apenas|en cuanto|cuando) (?:tengamos|sepamos) (?:novedades|noticias|respuesta|informacion)\b|\b(?:nos comunicaremos|nos pondremos en contacto|se comunicara|se pondra en contacto|nos contactaremos|le devolveremos la llamada)\b/;
+// Tercera persona y formas de contacto (revisión del PR #1395): «le confirmará…», «nuestro equipo le escribirá», «se pondrá en contacto», «dejo anotado para que ella lo revise». Sin respaldo no se promete; un falso rechazo cae en el texto fijo.
+const CM_PROMESAS_USTED_TERCERA = [
+  String.raw`\b(?:le|les|te|lo|la|los|las) (?:confirm|escrib|llam|avis|contact|inform|notific|respond)(?:ar|er|ir)(?:a|an)\b`,
+  String.raw`\bse (?:comunicar|pondr)(?:a|an)\b`,
+  String.raw`\b(?:nos pondremos|nos pondra|(?:le|les|te) pondremos|(?:le|les|te) pongo) en contacto\b`,
+  String.raw`\b(?:equipo|encargad[oa]|recepcion|recepcionista|alguien|asesor\w*|personal|administrador\w*|gerente|vendedor\w*|dueno|duena|responsable) (?:\w+ ){0,2}?(?:confirm|escrib|llam|avis|contact|respond|comunic)(?:ar|er|ir)(?:a|an)\b`,
+  String.raw`\b(?:lo|la|los|las|le) (?:dejo|dejamos|registro|registramos|anoto|anotamos|apunto|apuntamos)(?: \w+){0,3} para que\b`,
+  String.raw`\bdejar(?:lo|la|los|las|le)? (?:\w+ ){0,2}?(?:anotad|registrad|apuntad)[oa]s?\b|\b(?:lo|la|los|las) dejo (?:anotad|registrad|apuntad)[oa]s?\b`,
+  String.raw`\bpara que (?:\w+ ){0,3}?(?:lo|la|los|las|le|les|te) (?:revise|revisen|vea|vean|confirme|confirmen|contacte|contacten|llame|llamen|escriba|escriban|atienda|atiendan)\b`,
+].join('|');
+const CM_PROMESAS_USTED = new RegExp('\\b(?:le|lo|la|les) (?:aviso|avisamos|avisaremos|avisare|llamamos|llamaremos|llamare|escribiremos|escribire|contaremos|contare|confirmaremos|confirmare|contactaremos|contactare|haremos saber|hare saber|informaremos|informare|notificaremos|estaremos avisando|estaremos informando|mantendremos informad\\w*)\\b|\\b(?:apenas|en cuanto|cuando) (?:tengamos|sepamos) (?:novedades|noticias|respuesta|informacion)\\b|\\b(?:nos comunicaremos|nos pondremos en contacto|se comunicara|se pondra en contacto|nos contactaremos|le devolveremos la llamada)\\b|' + CM_PROMESAS_USTED_TERCERA);
 // Piezas del catálogo que el filtro de pagos confunde con una billetera digital: la expresión del módulo de venta digital, con su excepción («digital», «móvil»…), ahora también con tilde y en plural («billeteras digitales»), que antes se enmascaraban. Se cachea por contenido de la lista.
 let CM_PIEZAS_CACHE = null;
 function cmEnmascararPiezas(texto, lista) {

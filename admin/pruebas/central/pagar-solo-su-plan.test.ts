@@ -57,7 +57,7 @@ describe('Pagar en demostración: no ofrece pagar, y no promete nada (opción B,
   });
 
   it('con la cuenta en demostración muestra el texto en lugar del formulario, y dice quién hace el paso', () => {
-    expect(pagar).toMatch(/cuenta !== null && cuentaEnDemostracion\(cuenta\)\s*\?\s*\(\s*<p className="ayuda">\s*La cuenta está en demostración, sin costo: desde acá no se paga nada\. El paso a\s*prueba o a producción lo hace NovuChat\./);
+    expect(pagar).toMatch(/cuenta !== null && cuentaEnDemostracion\(cuenta\)\s*\?\s*\(\s*<p className="ayuda">\s*La cuenta está en demostración, sin costo: desde aquí no se paga nada\. El paso a\s*prueba o a producción lo hace NovuChat\./);
   });
 });
 

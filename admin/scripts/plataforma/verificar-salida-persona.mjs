@@ -16,20 +16,28 @@
  *   2  secreto `SALIDA_PERSONA_RUTAS` (versión fijada de la Function)
  *   3  las cinco Functions ACTIVE
  *   4a flujo n8n activo y publicado  4b credenciales por rol y tipo  4c ingesta distinta de envío
+ *   4h canal de la ruta (`canalSalida`) = canal del flujo de salida y del asistente publicado de ese número. En una ruta
+ *      `rele` no se exige el nodo `Enviar por Graph` (4b, 4c). En una ruta
+ *      `rele` es NO SE PUDO que no haya un asistente que decida (ninguno, ambos canales, cambios sin publicar o sin versión
+ *      publicada informada); en una ruta `graph`, eso es OK con aviso.
  *   4d el timbre coincide con la ruta del secreto  4e phoneNumberId del flujo = id de la ruta
- *   5a ejecuciones recientes sin error (un flujo que no guarda ejecuciones da NO SE PUDO con ese motivo)
+ *   5a ejecuciones recientes sin error (un flujo que no guarda ejecuciones da NO SE PUDO con ese motivo, informativo:
+ *      no entra en el veredicto)
  *   5b sin 401 de reclamarSalidaPersona (10 min)
  *   4f el flujo publicado lleva la rama de adjuntos (cabecera `X-NovuChat-Adjuntos: 1` en `Reclamar` y los
  *      nodos `Leer adjunto` y `Subir a Meta` conectados). SIEMPRE se evalúa y se informa; solo con `--medios`
  *      su fallo hace fallar el veredicto (un comercio puede tener texto sin adjuntos). Con `--medios`, 1b
  *      informa además `personaPuedeEnviarMedios` de hoy. Antes de encender esa bandera
  *      (`aplicar-persona-puede-enviar-medios.mjs`), correr con `--medios`.
+ *      En una ruta `rele` la cadena es otra: `Reclamar` manda además `X-NovuChat-Adjuntos-Rele: 1`; `Por canal`, `Leer
+ *      adjunto`, `Subir al relé` y `Enviar adjunto por el relé` activos y encadenados (sin pasar por `Reclamar`) hasta el
+ *      nodo final; y los dos nodos nuevos con la MISMA credencial (id y tipo) que `Enviar por el relé`.
  *   6  (solo con --probar-timbre) clave equivocada => 403
  *   4g la salida publicada admite plantillas (Retomar: cabecera `x-novuchat-plantillas: 1` en `Reclamar`). SIEMPRE se
  *      evalúa y se informa; solo con `--plantillas` su fallo hace fallar el veredicto. Antes de encender
  *      `personaPuedeRetomar` (`aplicar-persona-puede-retomar.mjs`), correr con `--plantillas`.
  *
- * Los chequeos 1 a 4e son OBLIGATORIOS para `--encender`; 4f, 4g, 5 y 6 informan.
+ * Los chequeos 1 a 4e y 4h son OBLIGATORIOS para `--encender`; 4f, 4g, 5 y 6 informan.
  *
  * SOLO LECTURA. Cero escrituras en Firestore, n8n y Secret Manager. Las únicas llamadas con efecto son
  * (a) `--probar-timbre`: UN POST sin datos con la clave EQUIVOCADA (nunca la correcta: podría disparar un
@@ -180,7 +188,7 @@ const noSePudo = (id, titulo, motivo) => res(id, titulo, NO_SE_PUDO, motivo);
 
 /** 1a y 1b. Devuelve también el id del documento de la ruta (es el phoneNumberId; no es un secreto, pero no se imprime). */
 export async function chequeoFirestore(cfg, db, env = process.env) {
-  const salida = { resultados: [], phoneId: null };
+  const salida = { resultados: [], phoneId: null, canal: null };
   let rutas;
   let ficha;
   try {
@@ -206,6 +214,7 @@ export async function chequeoFirestore(cfg, db, env = process.env) {
     if (fallas.length) salida.resultados.push(res('1a', 'Ruta del número', FALLA, fallas.join('; ')));
     else {
       salida.phoneId = docs[0].id;
+      salida.canal = canal === 'rele' ? 'rele' : 'graph';
       salida.resultados.push(res('1a', 'Ruta del número', OK, `tenant coincide, activa, alias coincide, canal de salida ${canal === 'rele' ? 'relé' : 'graph'}`,
         canal === 'rele' ? { aviso: 'el canal de salida es el relé, no graph: confirme que es lo deseado' } : {}));
     }
@@ -328,29 +337,135 @@ const credDe = (nodo) => {
   return { tipo: tipos[0], id: String(ref?.id ?? ''), nombre: String(ref?.name ?? '') };
 };
 
-/** 4a a 4e, 5a. `n8n(ruta)` devuelve `{ status, json }` (solo GET). */
-export async function chequeoN8n(cfg, n8n, rutaDelSecreto, phoneId, ahora = Date.now()) {
-  const R = [];
-  const todos = (motivo) => ['4a', '4b', '4c', '4d', '4e', '4f', '4g', '5a'].map((id) => noSePudo(id, TITULOS_N8N[id], motivo));
+/** La lista completa de flujos (solo GET, con paginación). `{ ok: true, lista }` o `{ ok: false, motivo }`. */
+export async function leerListaDeFlujos(n8n) {
   let lista = [];
   let cursor = null;
   try {
     for (let pagina = 0; pagina < 10; pagina++) {
       const r = await n8n(`/workflows?limit=250${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
-      if (r.status !== 200 || !Array.isArray(r.json?.data)) return { resultados: todos(`n8n no respondió como se esperaba (HTTP ${r.status || 'sin respuesta'})`), flujoId: null };
+      if (r.status !== 200 || !Array.isArray(r.json?.data)) return { ok: false, motivo: `n8n no respondió como se esperaba (HTTP ${r.status || 'sin respuesta'})` };
       lista = lista.concat(r.json.data);
       cursor = r.json.nextCursor ?? null;
       if (!cursor) break;
     }
-    if (cursor) return { resultados: todos('la lista de flujos de n8n no terminó en 10 páginas'), flujoId: null };
+    if (cursor) return { ok: false, motivo: 'la lista de flujos de n8n no terminó en 10 páginas' };
   } catch {
-    return { resultados: todos('n8n no es accesible'), flujoId: null };
+    return { ok: false, motivo: 'n8n no es accesible' };
   }
+  return { ok: true, lista };
+}
+
+const PREFIJO_SALIDA = 'NovuChat — Salida de persona';
+
+/** El número como lo lee `_digitos` del cargador: quita espacios y un `=` inicial de n8n, admite enteros; si no son dígitos, null. */
+function digitos(valor) {
+  let v;
+  if (typeof valor === 'number') { if (!Number.isSafeInteger(valor)) return null; v = String(valor); }
+  else if (typeof valor === 'string') { v = valor.trim(); if (v.startsWith('=')) v = v.slice(1).trim(); }
+  else return null;
+  return /^[0-9]+$/.test(v) ? v : null;
+}
+
+/** ¿Algún nodo Set del flujo fija un `phoneNumberId*` / `phone_number_id` IGUAL a `phoneId`? */
+function fijaElNumero(nodos, phoneId) {
+  const buscado = digitos(phoneId);
+  if (buscado === null) return false;
+  return nodos.some((n) => {
+    if (!String(n?.type ?? '').endsWith('.set')) return false;
+    const asig = [n.parameters?.assignments?.assignments, n.parameters?.values?.string].filter(Array.isArray).flat();
+    return asig.some((a) => (/^phonenumberid/i.test(String(a?.name ?? '')) || a?.name === 'phone_number_id') && digitos(a?.value) === buscado);
+  });
+}
+
+/**
+ * Por dónde envía el asistente PUBLICADO (activo) de un número: 'rele' | 'graph' | 'ambos' | null. Puro. No mira el flujo de
+ * salida (`idSalida`) ni ninguna «Salida de persona».
+ *
+ * La lista de n8n trae el BORRADOR: si un asistente activo del número tiene `versionId` distinto de `activeVersionId` (o le
+ * falta alguno) devuelve 'sin-publicar'. Si la lista no trae `activeVersionId` en ningún flujo (n8n viejo), no se puede saber
+ * si lo leído es lo publicado: 'sin-version'.
+ */
+export function canalDelAsistente(lista, phoneId, idSalida) {
+  const flujos = Array.isArray(lista) ? lista : [];
+  const delNumero = flujos.filter((w) => w?.active === true && !(idSalida !== null && idSalida !== undefined && w.id === idSalida)
+    && !String(w.name ?? '').startsWith(PREFIJO_SALIDA) && Array.isArray(w.nodes) && Boolean(phoneId) && fijaElNumero(w.nodes, phoneId));
+  if (!delNumero.length) return null;
+  if (!flujos.some((w) => hay(w, 'activeVersionId'))) return 'sin-version';
+  if (delNumero.some((w) => !w.versionId || !w.activeVersionId || w.versionId !== w.activeVersionId)) return 'sin-publicar';
+  let rele = false;
+  let graph = false;
+  for (const n of delNumero.flatMap((w) => w.nodes)) {
+    if (n?.disabled === true || !String(n?.type ?? '').endsWith('.httpRequest')) continue;
+    const url = String(n.parameters?.url ?? '');
+    if (url.includes('/v1/envio/mensajes/')) rele = true;
+    // El host se compara anclado al inicio de la URL (o de la expresión `=https://…`), no por subcadena: este script solo LEE flujos, nunca llama a Graph.
+    else if (/^=?https:\/\/graph\.facebook\.com\//i.test(url.trim()) && url.includes('/messages')) graph = true;
+  }
+  if (rele && graph) return 'ambos';
+  return rele ? 'rele' : graph ? 'graph' : null;
+}
+
+/** Por qué `canalDelAsistente` no decide el canal; null si decide ('rele' o 'graph'). */
+export function motivoSinDecidir(asistente) {
+  if (asistente === 'rele' || asistente === 'graph') return null;
+  if (asistente === 'sin-publicar') return 'el asistente tiene cambios sin publicar';
+  if (asistente === 'sin-version') return 'n8n no informa la versión publicada del asistente: no decide el canal';
+  if (asistente === 'ambos') return 'el asistente de este número envía por el relé y por Graph: no decide el canal';
+  return 'no encontré un asistente activo de este número que envíe: no decide el canal';
+}
+
+const RELE_INERTE = 'relay-inerte.invalid';
+
+/** 4h. Puro. El canal de la ruta, el del flujo de salida y el del asistente publicado tienen que decir lo mismo. */
+export function chequeoCanal({ canal, nodos, lista, phoneId, idSalida }) {
+  const t = TITULOS_N8N['4h'];
+  if (canal !== 'rele' && canal !== 'graph') return noSePudo('4h', t, 'sin el canal de la ruta (ver 1a)');
+  if (!phoneId) return noSePudo('4h', t, 'sin el id de la ruta (ver 1a)');
+  const f = [];
+  const porRele = nodoPor(nodos, 'Enviar por el relé');
+  const porGraph = nodoPor(nodos, 'Enviar por Graph');
+  if (canal === 'rele') {
+    const asig = nodoPor(nodos, 'Config base')?.parameters?.assignments?.assignments;
+    const base = Array.isArray(asig) ? asig.find((a) => a?.name === 'releBaseUrl')?.value : undefined;
+    if (!porRele || porRele.disabled === true) f.push('la ruta es «rele» y el flujo de salida no tiene activo el nodo Enviar por el relé');
+    if (typeof base !== 'string' || base === '') f.push('la ruta es «rele» y Config base no tiene la URL del relé');
+    else if (base.includes(RELE_INERTE)) f.push('la ruta es «rele» y el relé del flujo de salida es el INERTE');
+    else if (/REEMPLAZAR/.test(base)) f.push('la ruta es «rele» y la URL del relé conserva un marcador');
+    const cred = credDe(porRele);
+    if (cred && /^Relé inerte/.test(cred.nombre)) f.push('la ruta es «rele» y Enviar por el relé usa la credencial inerte');
+    else if (cred && /REEMPLAZAR/.test(cred.nombre)) f.push('la ruta es «rele» y la credencial del relé conserva un marcador');
+  } else {
+    if (!porGraph || porGraph.disabled === true) f.push('la ruta es «graph» y el flujo de salida no tiene activo el nodo Enviar por Graph');
+    else {
+      const g = credDe(porGraph);
+      const r = credDe(porRele);
+      if (g && r && ((g.id !== '' && g.id === r.id) || (g.nombre !== '' && g.nombre === r.nombre))) f.push('la ruta es «graph» y Enviar por Graph usa la MISMA credencial que el relé');
+    }
+  }
+  const asistente = canalDelAsistente(lista, phoneId, idSalida);
+  if (asistente === 'rele' && canal === 'graph') f.push('el asistente de este número envía por el relé y la ruta dice «graph»');
+  if (asistente === 'graph' && canal === 'rele') f.push('el asistente de este número envía por Graph y la ruta dice «rele»');
+  const sinDecidir = motivoSinDecidir(asistente);
+  const aviso = sinDecidir === null ? {} : { aviso: asistente === 'sin-publicar' && canal === 'graph' ? `${sinDecidir}; no se pudo cotejar el canal` : sinDecidir };
+  if (f.length) return res('4h', t, FALLA, f.join('; '), aviso);
+  // Solo una ruta «rele» exige un asistente que decida: por Graph, un borrador sin publicar no corta a un comercio sano.
+  if (sinDecidir !== null && canal === 'rele') return noSePudo('4h', t, sinDecidir);
+  return res('4h', t, OK, `la ruta es «${canal}» y el flujo de salida${asistente === canal ? ' y el asistente publicado coinciden' : ' coincide'}`, aviso);
+}
+
+/** 4a a 4e, 4h y 5a. `n8n(ruta)` devuelve `{ status, json }` (solo GET). */
+export async function chequeoN8n(cfg, n8n, rutaDelSecreto, phoneId, ahora = Date.now(), canal = null) {
+  const R = [];
+  const todos = (motivo) => IDS_N8N.map((id) => noSePudo(id, TITULOS_N8N[id], motivo));
+  const leida = await leerListaDeFlujos(n8n);
+  if (!leida.ok) return { resultados: todos(leida.motivo), flujoId: null };
+  const { lista } = leida;
   const nombre = nombreDelFlujo(cfg.alias);
   const coinciden = lista.filter((w) => w?.name === nombre);
   if (coinciden.length !== 1) {
     const m = coinciden.length === 0 ? 'no existe el flujo de este alias' : 'hay más de un flujo con ese nombre';
-    return { resultados: [res('4a', TITULOS_N8N['4a'], FALLA, m), ...['4b', '4c', '4d', '4e', '4f', '4g'].map((id) => noSePudo(id, TITULOS_N8N[id], 'sin flujo que revisar')), noSePudo('5a', TITULOS_N8N['5a'], 'sin flujo que revisar')], flujoId: null };
+    return { resultados: [res('4a', TITULOS_N8N['4a'], FALLA, m), ...IDS_N8N.filter((id) => id !== '4a').map((id) => noSePudo(id, TITULOS_N8N[id], 'sin flujo que revisar'))], flujoId: null };
   }
   let w;
   try {
@@ -372,7 +487,9 @@ export async function chequeoN8n(cfg, n8n, rutaDelSecreto, phoneId, ahora = Date
     ['Enviar por el relé', ['httpHeaderAuth']], ['Enviar por Graph', ['whatsAppApi', 'httpHeaderAuth']]];
   const f4b = [];
   const creds = {};
-  for (const [nom, tipos] of esperado) {
+  // Una línea que solo envía por el relé se carga SIN los nodos de Graph: no se exige lo que no debe estar.
+  const sinGraph = canal === 'rele' && !nodoPor(nodos, 'Enviar por Graph');
+  for (const [nom, tipos] of esperado.filter(([nom]) => !(sinGraph && nom === 'Enviar por Graph'))) {
     const n = nodoPor(nodos, nom);
     if (!n) { f4b.push(`falta el nodo ${nom}`); continue; }
     const c = credDe(n);
@@ -383,9 +500,10 @@ export async function chequeoN8n(cfg, n8n, rutaDelSecreto, phoneId, ahora = Date
   }
   const tipoEnvio = creds['Enviar por Graph']?.tipo;
   R.push(f4b.length ? res('4b', TITULOS_N8N['4b'], FALLA, f4b.join('; '))
-    : res('4b', TITULOS_N8N['4b'], OK, `las cinco credenciales por nombre y tipo; tipo de la del rol envío: ${tipoEnvio}`, { tipoEnvio }));
+    : sinGraph ? res('4b', TITULOS_N8N['4b'], OK, 'las cuatro credenciales por nombre y tipo; sin rol de envío por Graph (la ruta es «rele»)')
+      : res('4b', TITULOS_N8N['4b'], OK, `las cinco credenciales por nombre y tipo; tipo de la del rol envío: ${tipoEnvio}`, { tipoEnvio }));
   // 4c
-  if (!creds['Reclamar'] || !creds['Confirmar'] || !creds['Enviar por Graph'] || !creds['Enviar por el relé']) R.push(noSePudo('4c', TITULOS_N8N['4c'], 'faltan credenciales que comparar (ver 4b)'));
+  if (!creds['Reclamar'] || !creds['Confirmar'] || (!sinGraph && !creds['Enviar por Graph']) || !creds['Enviar por el relé']) R.push(noSePudo('4c', TITULOS_N8N['4c'], 'faltan credenciales que comparar (ver 4b)'));
   else {
     const ing = creds['Reclamar'];
     const f = [];
@@ -393,6 +511,9 @@ export async function chequeoN8n(cfg, n8n, rutaDelSecreto, phoneId, ahora = Date
     for (const rol of ['Enviar por Graph', 'Enviar por el relé', 'Timbre']) {
       if (creds[rol] && (creds[rol].id === ing.id || creds[rol].nombre === ing.nombre)) f.push(`${rol} usa la credencial de ingesta`);
     }
+    const g = creds['Enviar por Graph'];
+    const rl = creds['Enviar por el relé'];
+    if (canal === 'rele' && g && (g.id === rl.id || g.nombre === rl.nombre)) f.push('Enviar por Graph usa la credencial del relé');
     R.push(f.length ? res('4c', TITULOS_N8N['4c'], FALLA, f.join('; ')) : res('4c', TITULOS_N8N['4c'], OK, 'la credencial de ingesta no es la de envío, ni la del relé, ni la del timbre'));
   }
   // 4d
@@ -417,10 +538,12 @@ export async function chequeoN8n(cfg, n8n, rutaDelSecreto, phoneId, ahora = Date
     : res('4e', TITULOS_N8N['4e'], FALLA, 'el phoneNumberId del flujo NO coincide con la ruta'));
   // 4f
   if (f4a.some((m) => /versión publicada|borrador/.test(m))) R.push(noSePudo('4f', TITULOS_N8N['4f'], 'el borrador no es lo publicado (ver 4a)'));
-  else R.push(chequeoAdjuntos(nodos, w.connections, cfg.medios === true));
+  else R.push(chequeoAdjuntos(nodos, w.connections, cfg.medios === true, canal));
   // 4g
   if (f4a.some((m) => /versión publicada|borrador/.test(m))) R.push(noSePudo('4g', TITULOS_N8N['4g'], 'el borrador no es lo publicado (ver 4a)'));
   else R.push(chequeoPlantillas(nodos, cfg.plantillas === true));
+  // 4h
+  R.push(chequeoCanal({ canal, nodos, lista, phoneId, idSalida: coinciden[0].id }));
   // 5a
   try {
     const r = await n8n(`/executions?workflowId=${encodeURIComponent(String(coinciden[0].id))}&limit=50`);
@@ -430,9 +553,10 @@ export async function chequeoN8n(cfg, n8n, rutaDelSecreto, phoneId, ahora = Date
       const malas = recientes.filter((x) => x.status === 'error' || x.status === 'crashed').length;
       // Un flujo con éxitos y fallas en «none» (D-B3-1, 13/11/2026) no deja ejecución que listar: no es que el barrido esté detenido.
       const sinRegistro = w?.settings?.saveDataSuccessExecution === 'none' && w?.settings?.saveDataErrorExecution === 'none';
-      if (recientes.length === 0) R.push(noSePudo('5a', TITULOS_N8N['5a'], sinRegistro
-        ? 'el flujo no guarda ejecuciones (ajustes «none»): una falla se busca en el registro del contenedor de n8n y en el estado del mensaje'
-        : 'no hay ejecuciones en la última hora (el barrido corre cada minuto)'));
+      // Sin registro posible no hay nada que comprobar: se muestra como NO SE PUDO pero no entra en el veredicto.
+      if (recientes.length === 0) R.push(sinRegistro
+        ? res('5a', TITULOS_N8N['5a'], NO_SE_PUDO, 'el flujo no guarda ejecuciones (ajustes «none»): una falla se busca en el registro del contenedor de n8n y en el estado del mensaje', { informativo: true })
+        : noSePudo('5a', TITULOS_N8N['5a'], 'no hay ejecuciones en la última hora (el barrido corre cada minuto)'));
       else R.push(malas ? res('5a', TITULOS_N8N['5a'], FALLA, `${malas} de ${recientes.length} ejecuciones de la última hora terminaron en error`)
         : res('5a', TITULOS_N8N['5a'], OK, `${recientes.length} ejecuciones en la última hora, ninguna con error`));
     }
@@ -443,6 +567,8 @@ export async function chequeoN8n(cfg, n8n, rutaDelSecreto, phoneId, ahora = Date
 }
 
 const CABECERA_ADJUNTOS = 'X-NovuChat-Adjuntos';
+const CABECERA_ADJUNTOS_RELE = 'X-NovuChat-Adjuntos-Rele';
+const NODOS_ADJUNTO_RELE = ['Subir al relé', 'Enviar adjunto por el relé'];
 const NODO_REPARTO = 'Por canal';
 const NODOS_FINALES = ['Resultado del envío', 'Confirmar'];
 const nota4f = ' (informativo: sin --medios no cuenta para el veredicto)';
@@ -470,8 +596,12 @@ function alcanzables(nodos, conexiones, origen) {
  * Exige: `Reclamar` activo con `sendHeaders === true` y `X-NovuChat-Adjuntos: 1`; `Leer adjunto` y `Subir a Meta` activos;
  * y la cadena real: `Leer adjunto` alcanzable desde `Por canal`, `Subir a Meta` alcanzable desde `Leer adjunto` y,
  * desde `Subir a Meta`, el envío y la confirmación (`Resultado del envío` o `Confirmar`), todo por nodos existentes y activos.
+ * Con `canal === 'rele'` exige además `X-NovuChat-Adjuntos-Rele: 1`, la cadena por el relé (`Por canal` → `Leer adjunto` →
+ * `Subir al relé` → `Enviar adjunto por el relé` → nodo final) y la credencial de `Enviar por el relé` en los dos nodos nuevos.
  */
-export function chequeoAdjuntos(nodos, conexiones, medios) {
+export function chequeoAdjuntos(nodos, conexiones, medios, canal = null) {
+  const porRele = canal === 'rele';
+  const [subida, envio] = porRele ? NODOS_ADJUNTO_RELE : ['Subir a Meta', null];
   const f = [];
   const reclamar = nodoPor(nodos, 'Reclamar');
   if (!reclamar) f.push('falta el nodo Reclamar');
@@ -479,27 +609,43 @@ export function chequeoAdjuntos(nodos, conexiones, medios) {
     if (reclamar.disabled === true) f.push('el nodo Reclamar está desactivado');
     if (reclamar.parameters?.sendHeaders !== true) f.push('Reclamar no envía cabeceras (sendHeaders no es true)');
     const cab = reclamar.parameters?.headerParameters?.parameters;
-    const h = Array.isArray(cab) ? cab.find((x) => String(x?.name ?? '').toLowerCase() === CABECERA_ADJUNTOS.toLowerCase()) : undefined;
-    if (!h) f.push(`Reclamar no manda la cabecera ${CABECERA_ADJUNTOS}`);
-    else if (String(h.value) !== '1') f.push(`la cabecera ${CABECERA_ADJUNTOS} de Reclamar no vale 1`);
+    for (const nombre of porRele ? [CABECERA_ADJUNTOS, CABECERA_ADJUNTOS_RELE] : [CABECERA_ADJUNTOS]) {
+      const h = Array.isArray(cab) ? cab.find((x) => String(x?.name ?? '').toLowerCase() === nombre.toLowerCase()) : undefined;
+      if (!h) f.push(`Reclamar no manda la cabecera ${nombre}`);
+      else if (String(h.value) !== '1') f.push(`la cabecera ${nombre} de Reclamar no vale 1`);
+    }
   }
-  for (const nom of [NODO_REPARTO, 'Leer adjunto', 'Subir a Meta']) {
+  for (const nom of [NODO_REPARTO, 'Leer adjunto', subida, ...(envio ? [envio] : [])]) {
     const n = nodoPor(nodos, nom);
     if (!n) f.push(`falta el nodo ${nom}`);
     else if (n.disabled === true) f.push(`el nodo ${nom} está desactivado`);
   }
-  if (!f.length) {
-    if (!alcanzables(nodos, conexiones, NODO_REPARTO).includes('Leer adjunto')) f.push(`Leer adjunto no es alcanzable desde ${NODO_REPARTO}`);
+  if (porRele) {
+    const base = credDe(nodoPor(nodos, 'Enviar por el relé'));
+    if (!base || base.id === '') f.push('Enviar por el relé no tiene una credencial con la que comparar');
     else {
-      const desdeLeer = alcanzables(nodos, conexiones, 'Leer adjunto');
-      if (!desdeLeer.includes('Subir a Meta')) f.push('Subir a Meta no es alcanzable desde Leer adjunto');
-      else if (!NODOS_FINALES.some((x) => alcanzables(nodos, conexiones, 'Subir a Meta').includes(x))) f.push('la salida de Subir a Meta no llega al envío ni a la confirmación');
+      for (const nom of NODOS_ADJUNTO_RELE) {
+        const n = nodoPor(nodos, nom);
+        const c = credDe(n);
+        if (n && (!c || c.id !== base.id || c.tipo !== base.tipo)) f.push(`${nom} no usa la misma credencial que Enviar por el relé`);
+      }
     }
+  }
+  if (!f.length) {
+    // Por el relé la cadena se recorre sin `Reclamar`: el bucle del barrido volvería a `Por canal` y un corte no se notaría.
+    const red = porRele ? nodos.filter((n) => n?.name !== 'Reclamar') : nodos;
+    const llega = (de, a) => alcanzables(red, conexiones, de).includes(a);
+    if (!llega(NODO_REPARTO, 'Leer adjunto')) f.push(`Leer adjunto no es alcanzable desde ${NODO_REPARTO}`);
+    else if (!llega('Leer adjunto', subida)) f.push(`${subida} no es alcanzable desde Leer adjunto`);
+    else if (envio && !llega(subida, envio)) f.push(`${envio} no es alcanzable desde ${subida}`);
+    else if (!NODOS_FINALES.some((x) => llega(envio ?? subida, x))) f.push(`la salida de ${envio ?? subida} no llega al ${envio ? 'nodo final' : 'envío ni a la confirmación'}`);
   }
   const t = TITULOS_N8N['4f'];
   const extra = { obligatorio: false, informativo: !medios };
+  const cadena = [NODO_REPARTO, 'Leer adjunto', subida, ...(envio ? [envio] : [])].join(' → ');
+  const cabeceras = porRele ? `${CABECERA_ADJUNTOS}: 1 y ${CABECERA_ADJUNTOS_RELE}: 1` : `${CABECERA_ADJUNTOS}: 1`;
   return f.length ? res('4f', t, FALLA, f.join('; '), extra)
-    : res('4f', t, OK, `Reclamar manda ${CABECERA_ADJUNTOS}: 1 y la cadena ${NODO_REPARTO} → Leer adjunto → Subir a Meta → confirmación está conectada y activa`, extra);
+    : res('4f', t, OK, `Reclamar manda ${cabeceras} y la cadena ${cadena} → confirmación está conectada y activa`, extra);
 }
 
 const CABECERA_PLANTILLAS = 'x-novuchat-plantillas';
@@ -528,9 +674,10 @@ export function chequeoPlantillas(nodos, plantillas) {
     : res('4g', t, OK, `Reclamar manda ${CABECERA_PLANTILLAS}: 1; la salida publicada admite plantillas`, extra);
 }
 
+const IDS_N8N = ['4a', '4b', '4c', '4d', '4e', '4f', '4g', '4h', '5a'];
 const TITULOS_N8N = {
   '4a': 'Flujo n8n activo y publicado', '4b': 'Credenciales por rol y tipo', '4c': 'Ingesta distinta de envío',
-  '4d': 'Timbre = ruta del secreto', '4e': 'phoneNumberId del flujo = ruta', '4f': 'El flujo publicado lleva la rama de adjuntos', '4g': 'El flujo publicado admite plantillas (Retomar)', '5a': 'Ejecuciones recientes sin error',
+  '4d': 'Timbre = ruta del secreto', '4e': 'phoneNumberId del flujo = ruta', '4f': 'El flujo publicado lleva la rama de adjuntos', '4g': 'El flujo publicado admite plantillas (Retomar)', '4h': 'Canal de la ruta = canal del flujo', '5a': 'Ejecuciones recientes sin error',
 };
 
 /** 5b. Solo conteos. Primero las solicitudes TOTALES (el barrido corre cada minuto): con 0 el filtro no sirve. */
@@ -588,11 +735,11 @@ export async function verificar(cfg, deps) {
 
   let rN8n;
   if (!deps.n8nEntorno?.base || !deps.n8nEntorno?.clave) {
-    rN8n = { resultados: ['4a', '4b', '4c', '4d', '4e', '4f', '4g', '5a'].map((id) => noSePudo(id, TITULOS_N8N[id], 'faltan N8N_BASE_URL o N8N_API_KEY válidas')) };
+    rN8n = { resultados: IDS_N8N.map((id) => noSePudo(id, TITULOS_N8N[id], 'faltan N8N_BASE_URL o N8N_API_KEY válidas')) };
   } else if (sec.hostAjeno === true || (sec.ruta !== null && new URL(sec.ruta).host !== new URL(deps.n8nEntorno.base).host)) {
-    rN8n = { resultados: ['4a', '4b', '4c', '4d', '4e', '4f', '4g', '5a'].map((id) => noSePudo(id, TITULOS_N8N[id], 'el host de N8N_BASE_URL no es el de la ruta del secreto: no se envía la clave de la API')) };
+    rN8n = { resultados: IDS_N8N.map((id) => noSePudo(id, TITULOS_N8N[id], 'el host de N8N_BASE_URL no es el de la ruta del secreto: no se envía la clave de la API')) };
   } else {
-    rN8n = await chequeoN8n(cfg, deps.n8n, sec.ruta, fs.phoneId, deps.ahora ?? Date.now());
+    rN8n = await chequeoN8n(cfg, deps.n8n, sec.ruta, fs.phoneId, deps.ahora ?? Date.now(), fs.canal);
   }
   R.push(...rN8n.resultados);
   R.push(chequeoLogs(cfg, deps));

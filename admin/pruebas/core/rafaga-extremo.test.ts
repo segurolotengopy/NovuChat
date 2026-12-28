@@ -59,8 +59,10 @@ describe('rafaga de punta a punta: Walisuma (flujo real + cableado mínimo, piez
   it('DOS textos: el primero se calla; el segundo manda UN solo mensaje y «Decidir turno» y el modelo reciben AMBOS textos, en orden', () => {
     const m = crear({ flujo: conRafaga(), modeloDice: modelo('Anotado: 2 cajas grandes para mañana.') });
     const alModelo: unknown[] = [];
-    const respuesta = m.dobles['Conversar con el modelo'];
-    m.dobles['Conversar con el modelo'] = (ll) => { alModelo.push(ll.cuerpo); return respuesta(ll); };
+    // Con Claude (Walisuma, 20/12/2026) la petición al modelo es la del nodo HTTP de Anthropic; el nodo final solo entrega la respuesta.
+    const llamada = 'Conversar con el modelo (Anthropic)' in m.dobles ? 'Conversar con el modelo (Anthropic)' : 'Conversar con el modelo';
+    const respuesta = m.dobles[llamada];
+    m.dobles[llamada] = (ll) => { alModelo.push(ll.cuerpo); return respuesta(ll); };
     m.dobles['Consultar ráfaga'] = () => hilo(UNO, DOS);
 
     const t1 = hablar(m, ANA, mTexto(UNO), { wamid: 'wamid.A' });
@@ -87,8 +89,10 @@ describe('rafaga de punta a punta: Walisuma (flujo real + cableado mínimo, piez
   it('TRES textos: los dos primeros callan y el tercero responde con los TRES, en orden, en un solo envío', () => {
     const m = crear({ flujo: conRafaga(), modeloDice: modelo('Anotado.') });
     const alModelo: unknown[] = [];
-    const respuesta = m.dobles['Conversar con el modelo'];
-    m.dobles['Conversar con el modelo'] = (ll) => { alModelo.push(ll.cuerpo); return respuesta(ll); };
+    // Con Claude (Walisuma, 20/12/2026) la petición al modelo es la del nodo HTTP de Anthropic; el nodo final solo entrega la respuesta.
+    const llamada = 'Conversar con el modelo (Anthropic)' in m.dobles ? 'Conversar con el modelo (Anthropic)' : 'Conversar con el modelo';
+    const respuesta = m.dobles[llamada];
+    m.dobles[llamada] = (ll) => { alModelo.push(ll.cuerpo); return respuesta(ll); };
     m.dobles['Consultar ráfaga'] = () => hilo(UNO, DOS, TRES);
     const t1 = hablar(m, ANA, mTexto(UNO), { wamid: 'wamid.A' });
     const t2 = hablar(m, ANA, mTexto(DOS), { wamid: 'wamid.B' });

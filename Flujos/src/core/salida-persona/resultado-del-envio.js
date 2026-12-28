@@ -12,9 +12,9 @@
 //   adjunto: lectura o subida fallida (NV-ADJUNTO-*) .. rechazado reintentable, no entrego nada
 // El texto del mensaje nunca sale de este nodo.
 //
-// Este nodo es el verificador de los envios 'Enviar por el relé', 'Enviar por Graph'
-// y 'Enviar adjunto por Graph'
-// (ambos con continueRegularOutput, unidos por 'Juntar salidas'): lee el estado HTTP y el
+// Este nodo es el verificador de los envios 'Enviar por el relé', 'Enviar por Graph',
+// 'Enviar adjunto por Graph' y 'Enviar adjunto por el relé'
+// (todos con continueRegularOutput, unidos por 'Juntar salidas'): lee el estado HTTP y el
 // id de la respuesta de cada uno y decide aceptado / rechazado / incierto.
 const p = $('Planificar lote').item.json;
 const r = $input.item.json;
@@ -34,7 +34,7 @@ if (r.error !== undefined && r.statusCode === undefined) return incierto();
 // Ni error ni respuesta: el nodo de envio no devolvio nada. El mensaje pudo salir, asi que es
 // `incierto` (nunca se reenvia) con una marca para el registro, sin texto ni telefono. Un item
 // raro NO tumba la confirmacion de los demas del lote.
-const origen = p.canal === 'rele' ? 'Enviar por el relé' : p.ruta === 'adjunto' ? 'Enviar adjunto por Graph' : 'Enviar por Graph';
+const origen = p.canal === 'rele' ? (p.ruta === 'adjunto' ? 'Enviar adjunto por el relé' : 'Enviar por el relé') : p.ruta === 'adjunto' ? 'Enviar adjunto por Graph' : 'Enviar por Graph';
 if (r.statusCode === undefined) return { json: { ...incierto().json, aviso: 'sin-respuesta', origen } };
 
 const estado = Number(r.statusCode);

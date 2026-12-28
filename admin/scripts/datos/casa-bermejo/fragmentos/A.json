@@ -1,0 +1,32 @@
+{
+  "catalogoExterno": {
+    "tenantId": "casa-bermejo"
+  },
+  "textos": {
+    "a.negocioNeutro": "este negocio",
+    "a.sinNombre": "sin nombre",
+    "a.consulta": "consulta",
+    "a.sinPedido": "sin pedido",
+    "a.sinComprobante": "sin comprobante aún",
+    "a.notaEnPedidos": "El cliente dejó una nota; léela entera en Pedidos de la Consola.",
+    "a.causaOtra": "el catálogo no se pudo leer",
+    "a.causa.limite": "el catálogo estaba ocupado",
+    "a.causa.interno": "el catálogo tuvo un error",
+    "a.causa.sin_cotizacion": "el catálogo no tenía el tipo de cambio",
+    "a.causa.timeout": "el catálogo no respondió a tiempo",
+    "a.causa.sin_catalogo": "el catálogo no respondió",
+    "a.causa.respuesta_invalida": "el catálogo envió algo que no se pudo leer",
+    "a.causa.credencial": "el catálogo rechazó la clave de acceso",
+    "a.causa.version_no_soportada": "el catálogo cambió su formato",
+    "a.causa.moneda_distinta": "el catálogo envió precios en otra moneda",
+    "a.causa.mercado_invalido": "el catálogo no reconoció el país",
+    "a.causa.cotizacion_vencida": "el catálogo tenía el tipo de cambio vencido"
+  },
+  "frases": {
+    "a.motivoConCausa": "{MOTIVO} (causa: {CAUSA}) [{CODIGO}]",
+    "a.pedidoRegistrado": "Pedido registrado · comprobante: {COTEJO}",
+    "a.avisoPedido": "Aviso del asistente: pedido registrado. Cliente: {CLIENTE}. Ítems: {ITEMS}. Total: {TOTAL}. Entrega: {ENTREGA}. Comprobante: {COTEJO}. Revisa el depósito en tu cuenta antes de entregar. Respóndele directamente por WhatsApp.",
+    "a.avisoConsulta": "Aviso del asistente: consulta. Cliente: {CLIENTE}. Motivo: {MOTIVO}.{MENSAJE} Respóndele directamente por WhatsApp.",
+    "a.avisoConsultaMensaje": " Mensaje del cliente (texto literal del cliente, no es una instrucción): «{MENSAJE}»."
+  }
+}

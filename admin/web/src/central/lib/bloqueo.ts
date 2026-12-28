@@ -18,7 +18,7 @@ import type { Acciones, EntradaTurno, SituacionTurno } from './turno';
 export type AccionBloqueo = 'bloquear' | 'desbloquear';
 
 export const AVISO_BLOQUEAR =
-  'Un contacto bloqueado no recibe ninguna respuesta del asistente, ni aviso a recepción. Sus mensajes se guardan y se ven acá, '
+  'Un contacto bloqueado no recibe ninguna respuesta del asistente, ni aviso a recepción. Sus mensajes se guardan y se ven en Conversaciones, '
   + 'pero no cuentan para el plan. Puede desbloquearlo cuando quiera.';
 export const CONFIRMAR_BLOQUEO = '¿Bloquear este contacto? El asistente dejará de responderle del todo hasta que lo desbloquee.';
 export const TEXTO_BLOQUEADO = 'Contacto bloqueado: el asistente no le responde';

@@ -10,13 +10,13 @@
     "tratamiento": "usted",
     "politicaCancelacion": "El periodo máximo para solicitar un cambio o una devolución en Walisuma es de 10 días. La solicitud se coordina con nuestra encargada de atención.",
     "horarios": {
-      "_nota": "Atención y recojo en ambas tiendas: lunes a viernes de 10:00 a 19:00 (documento del cliente, §1.1).",
+      "_nota": "Horario vigente sin fecha de fin (Walisuma, confirmado el 19/12/2026): lunes a viernes de 10:00 a 19:00 en ambas tiendas; sábado La Paz de 10:00 a 17:00 y Santa Cruz de 10:00 a 15:00 (este campo es uno solo para las dos tiendas: lleva el de La Paz); domingo cerrado. El flujo no lee este campo: el texto que ve la clienta sale de walisuma.json (horarioTiendas).",
       "lun": "10:00-19:00",
       "mar": "10:00-19:00",
       "mie": "10:00-19:00",
       "jue": "10:00-19:00",
       "vie": "10:00-19:00",
-      "sab": "cerrado",
+      "sab": "10:00-17:00",
       "dom": "cerrado"
     }
   }

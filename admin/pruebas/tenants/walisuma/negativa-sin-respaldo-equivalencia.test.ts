@@ -9,17 +9,43 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RAIZ_REPO } from '../../core/fuente-vm';
+import type { J } from '../../lib/flujo';
+import { sinElControl } from './mundo';
 
 const leer = (r: string): string => readFileSync(join(RAIZ_REPO, r), 'utf8');
 const sha = (t: string): string => createHash('sha256').update(t).digest('hex');
 const esc = (t: string): string => JSON.stringify(t).slice(1, -1); // el texto como va dentro de una cadena del JSON
 const NUEVA = leer('Flujos/src/core/texto/negativa-sin-respaldo.js').trimEnd();
 const VIEJA = leer('admin/pruebas/fixtures/negativa-sin-respaldo.main-2026-12-10.js').trimEnd();
+// 27/12/2026: el control de respaldo se compara aparte (`control-de-respaldo.test.ts`). Sin sus nodos, su dato y su pieza de venta, los bytes son los de antes de encenderlo: las huellas no se tocan.
+const PIEZA_DEL_CONTROL = leer('Flujos/src/modulos/venta-digital/respaldo-en-el-turno.js').trimEnd();
+const sinElControlEncendido = (json: string): string => {
+  const f = sinElControl(JSON.parse(json));
+  for (const n of f.nodes) {
+    const p = n.parameters as J;
+    if (typeof p['jsCode'] === 'string') p['jsCode'] = (p['jsCode'] as string).split(`${PIEZA_DEL_CONTROL}\n\n`).join('');
+  }
+  return JSON.stringify(f, null, 2) + '\n';
+};
 // Huellas de main tras el PR 1278 (cobroAbierto), en grupos de 8 con guiones: el saneo del repositorio público rechaza 10 o más dígitos seguidos.
 const HUELLAS_DE_MAIN: Record<string, string> = {
   // 14/12/2026: actualizadas por B3 bloque 2 (textos de instrucción al modelo de core en positivo; «Preparar imagen» y la configuración común); 14/12/2026, bloque 3: la línea «MODOS DE ENTREGA» de `venta-digital/motor.js` en positivo.
-  'walisuma.json': '6481a1c7-b3f4d5ad-a38fe92c-cbf914fe-fceb3394-07174e36-96c8bc60-472b9c2c'.replace(/-/g, ''),
-  'walisuma.prueba.json': '4d2881d8-e6da2053-834dfca2-d72cbef8-0f08130e-ef832ca4-ca501e67-33ab2f0c'.replace(/-/g, ''),
+  // 17/12/2026: re-fijadas SOLO por el nuevo orden de lecturas de la rama del miniCRM («Buscar teléfono» al final, una vez); comprobado que el JSON de origin/main daba las huellas anteriores.
+  // 19/12/2026: re-fijadas SOLO por el horario de Walisuma con el sábado (`horarioTiendas`, `horarioDias`), el rótulo propio de `contactoAviso` y tres frases en positivo (`fueraDeHorario`, `imagenSinCoincidencia`, `consultaSinDato`); comprobado que el JSON de HEAD (632ef817) con la pieza vuelta daba las huellas anteriores.
+  // 19/12/2026: re-fijadas por la tanda 2 de Walisuma (T1 a T6, Andres, botones del 19/12/2026): Walisuma cambia de conducta a propósito (ubicación ampliada, pieza negada, fotos, freno, pin, sábado, piezas destacadas, EE. UU.); la pieza común y el JSON cambian de bytes, y lo declarado está en `paridad.ts`.
+  // 19/12/2026, revisión ronda 1: re-fijadas por el arreglo de P6 en `pedidos/tiendas.js` («dirección» en singular y dirección con datos = la del cliente).
+  // 20/12/2026: re-fijadas SOLO por Haiku 5.5 para todos los clientes de Walisuma (orden de Andres): +2 nodos de la cadena de Claude, el reintento (2 intentos, 1000 ms) del nodo de Gemini y el bloque de voz de Silvana (`promptVoz`, commit 42cf4bcd).
+  // 21/12/2026: re-fijadas SOLO por la ronda 2 del PR #1395: el filtro común de promesas (tercera persona y contacto) y, en el módulo de venta, el rescate que sigue el pedido; Walisuma además existencias en positivo y cantidades en palabras por dato.
+  // 21/12/2026: re-fijadas por la tanda 5 de Walisuma (Andres, botones del 21/12/2026; incluye la ronda de corrección de la revisión previa): pieza común `promesa-diferida.js` incluida, promesa del modelo a pase real, existencias solo del dato, pieza de «¿cuántas quedan?», regateo por `temasAdicionales` y «Ya pagué» con `pidaComprobante`.
+  // 22/12/2026: re-fijadas SOLO por el dato `frases.qrSoloPiezas` de Walisuma, que pasa a «El QR es solo por las piezas.» (orden de Andres del 22/12/2026 de terminar Walisuma (frase del costo de envío repetida); diferencias a confirmar con el botón de fusión del PR): en el resumen con envío a cotizar la frase del costo del envío salía dos veces seguidas. Comprobado que el JSON de HEAD (824d3e49) con la pieza vuelta daba las huellas anteriores; cada JSON cambia en esa sola línea.
+  // 23/12/2026: re-fijadas por el QR de cobro real por enlace, autorizado por Andres, botón, 22/12/2026: cambian los nodos de cobro y de guardado saliente de cada JSON (+2 nodos por flujo, 0 mensajes por conversación); incluye además la lista blanca de la imagen del QR real y las marcas del guion en una pasada.
+  // 23/12/2026: re-fijadas SOLO por la ficha vigente del anuncio (módulo campanas): +2 nodos en producción y sus conexiones, el bloque de la ficha en «Decidir turno» y el dato `fichaDelAnuncio`; comprobado que no cambia ningún otro nodo.
+  // 24/12/2026: re-fijadas SOLO por la ficha del anuncio (el bloque va después del mensaje del cliente, con `faConBloque`, y el saneo quita las palabras de promoción): en cada JSON cambia únicamente «Decidir turno»; las conexiones son las mismas.
+  // 25/12/2026: re-fijadas SOLO por el QR vencido con envío por enlace (defecto H2 de la revisión de seguridad del PR 1427): cambian el cobro común, el cobro del panel, el motor, el pedido y «Decidir turno»; 0 mensajes en el camino normal.
+  // 26/12/2026: re-fijadas SOLO por conectar la vía de datos en vivo, apagada: la pieza `datos-en-vivo.js` en «Config del negocio» y la superposición de `datosVivos` en `cnPrimero`; y, tras la revisión, por el comercio propio (`tenantId`), las formas de los datos vivos y el guion en blanco; además, todos los «{NEGOCIO}» del guion se llenan (antes, solo el primero); sin cambio de nodos ni de mensajes por conversación.
+  // 26/12/2026: re-fijadas SOLO por los datos de Configuración en cada turno, apagados (`datos-de-consola.js`, `voz-del-guion.js`, las marcas del guion y `vozDeConsola`); con el interruptor apagado, mensajes y prompt iguales (`datos-de-consola-flujo.test.ts`); sin cambio de nodos ni de mensajes por conversación.
+  'walisuma.json': 'a449c213-ff81f819-64d8c30f-f79c1b39-ca494080-7b9e127d-db431d83-2ff8abbc'.replace(/-/g, ''),
+  'walisuma.prueba.json': 'f9d48aac-7901b0fb-a2bc7dce-0695adc3-da3536d4-d1e1ab00-4ab02feb-fcb93d74'.replace(/-/g, ''),
 };
 
 describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
@@ -27,7 +53,7 @@ describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa si
     it(`${archivo}: con el texto viejo de la pieza vuelve a ser el de main (huella)`, () => {
       const hoy = leer(`Flujos/clientes/walisuma/${archivo}`);
       expect(hoy.split(esc(NUEVA)).length - 1, 'la pieza nueva está incluida').toBeGreaterThan(0);
-      const devuelto = hoy.split(esc(NUEVA)).join(esc(VIEJA));
+      const devuelto = sinElControlEncendido(hoy).split(esc(NUEVA)).join(esc(VIEJA));
       expect(sha(devuelto)).toBe(huella);
     });
     it(`NIEGA: ${archivo} ya no es el de main (la pieza cambió de texto) y no quedó el texto viejo`, () => {

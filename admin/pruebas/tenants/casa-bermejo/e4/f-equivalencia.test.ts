@@ -20,7 +20,9 @@ const AQUI = dirname(fileURLToPath(import.meta.url));
 const GOLDEN = join(AQUI, 'f.golden.json');
 // E4 (integración): las frases de la pieza viven ya en la «Config base» del comercio (`procedimiento*` y `trasDerivar*`), no en un fragmento aparte.
 const CONFIG = JSON.parse(readFileSync(join(AQUI, '../../../../scripts/datos/casa-bermejo/config-base.json'), 'utf8')) as { frases: Record<string, string> };
-const DATOS = { frases: Object.fromEntries(Object.entries(CONFIG.frases).filter(([k]) => k.startsWith('procedimiento') || k.startsWith('trasDerivar'))) as Record<string, string> };
+// Orden de Andres del 23/12/2026 («quita el alias de pagos para Bermejo, coloca el mensaje de comunicación con recepción»): el dato de Argentina cambió. Esta suite compara la LÓGICA contra las bm* de antes (que llevan el texto viejo), así que fija aquí el texto de antes; el nuevo lo prueban `argentina-pago-con-recepcion-23-12.test.ts` y `nota-carrito-preguntas.test.ts`.
+const DE_ANTES = { procedimientoPagoArgentinaTu: 'al confirmar te indico cómo pagar', procedimientoPagoArgentinaUsted: 'al confirmar le indico cómo pagar' };
+const DATOS = { frases: { ...(Object.fromEntries(Object.entries(CONFIG.frases).filter(([k]) => k.startsWith('procedimiento') || k.startsWith('trasDerivar'))) as Record<string, string>), ...DE_ANTES } };
 const src = (r: string): string => join(RAIZ_REPO, 'Flujos', r);
 // Las MISMAS rutas de `septima-ronda.test.ts` (el viejo se carga con todo lo que `bm-venta.js` necesita).
 const RUTAS_VIEJAS = [

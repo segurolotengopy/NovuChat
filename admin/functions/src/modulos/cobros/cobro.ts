@@ -27,12 +27,14 @@
  */
 import { onCall, onRequest, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { REGION } from '../../core/region.js';
 import { validarQrSimple } from './qrSimple.js';
 import type { ProblemaQr } from './qrSimple.js';
 import { dibujarQr } from './dibujoQr.js';
 import { documentoDeCobro, modulosDeFicha } from '../../registro.js';
+import { consolaOcultaDeFicha } from '../../central/consola-oculta.js';
+import { hoyEnLaPaz, motivosDePausa, textosDeMotivos } from './activacion.js';
 
 const db = () => getFirestore();
 const ID_TENANT = /^[a-z0-9][a-z0-9-]{2,59}$/;
@@ -130,12 +132,49 @@ export const registrarQrDeCobro = onCall({ region: REGION }, async (peticion: Ca
   // desde el navegador: la lista blanca de las reglas —de `venta` y de
   // `agendamiento`— no incluye `cobroReal`. La única puerta es esta función,
   // que es la que valida.
-  await db().doc(`tenants/${tenantId}/config/${documento}`).set({
-    cobroReal: {
-      // Se registra APAGADO. Encenderlo es un acto aparte y deliberado: entre
-      // registrar un QR y empezar a cobrar de verdad con él tiene que haber
-      // una decisión, no un efecto secundario de guardar un formulario.
-      activo: false,
+  //
+  // COBRA AL GUARDAR (Andres, 22/12/2026, opción A). Antes se registraba APAGADO y
+  // NovuChat lo encendía a mano; el comercio guardaba el QR y su asistente seguía sin
+  // cobrar. Ahora el QR empieza a cobrar si pasa las mismas comprobaciones que el script
+  // de activación (`motivosParaNoActivar`); si no, queda guardado en pausa y se dice por
+  // qué. Si NovuChat apagó el cobro a propósito, guardar otro QR no lo reenciende. Se lee
+  // y se escribe en UNA transacción: la decisión se toma sobre el documento que se pisa.
+  const ref = db().doc(`tenants/${tenantId}/config/${documento}`);
+  const hoy = hoyEnLaPaz(ahora);
+  const { activo, motivos, codigos } = await db().runTransaction(async (tx) => {
+    // TODAS las lecturas primero. Se relee lo que importa AHORA, dentro de la transacción: el
+    // comercio pudo suspenderse, o quitarse a esta persona, o ocultarse el reemplazo del QR,
+    // entre que se firmó el token y se guarda.
+    const [previoDoc, fichaDoc, miembroDoc] = await Promise.all([
+      tx.get(ref),
+      tx.get(db().doc(`tenants/${tenantId}`)),
+      tx.get(db().doc(`tenants/${tenantId}/miembros/${uid}`)),
+    ]);
+    // Mismo criterio que `tenantOperativo` de `firestore.rules`: solo `estado == 'activo'`.
+    if (!fichaDoc.exists || fichaDoc.get('estado') !== 'activo') {
+      throw new HttpsError('failed-precondition',
+        'Este negocio no está operativo en este momento, así que no se puede guardar el QR. '
+        + 'Escriba a NovuChat desde «Reclamos».');
+    }
+    // El claim del token puede estar vencido: la ficha de miembro es el espejo vigente.
+    if (!miembroDoc.exists || miembroDoc.get('rol') !== 'admin' || miembroDoc.get('estado') !== 'activo') {
+      throw new HttpsError('permission-denied', 'Solo el administrador del negocio.');
+    }
+    const previo = previoDoc.get('cobroReal') as
+      { activo?: unknown; cargaUtil?: unknown; cuentas?: unknown; pausadoPorNovuChat?: unknown;
+        apagadoEn?: unknown; activadoEn?: unknown; motivosPausa?: unknown } | undefined;
+    // «EL CAMBIO LO HACE NOVUCHAT»: si NovuChat ocultó el reemplazo del QR para este comercio
+    // (`tenants/{id}.consolaOculta` con `reemplazoQr`) y el cobro ya está ACTIVO, el servidor lo
+    // rechaza; antes solo lo escondía la pantalla (`reemplazoQrOculto`). Es la misma condición que
+    // la pantalla: el PRIMER QR y el de un cobro en pausa siguen pudiendo guardarse, o un QR
+    // vencido no podría renovarse.
+    if (consolaOcultaDeFicha({ consolaOculta: fichaDoc.get('consolaOculta') }).includes('reemplazoQr')
+        && previo?.activo === true) {
+      throw new HttpsError('permission-denied',
+        'Para cambiar el QR comuníquese con NovuChat desde «Reclamos»: así el cobro no se corta '
+        + 'mientras se reemplaza.');
+    }
+    const nuevoCobro = {
       cargaUtil,
       nombreCuenta,
       nombreEnElQr: resultado.datos?.nombreEnElQr ?? '',
@@ -147,21 +186,44 @@ export const registrarQrDeCobro = onCall({ region: REGION }, async (peticion: Ca
       venceEl,
       moneda: resultado.datos?.moneda ?? '',
       montoFijo: resultado.datos?.montoFijo ?? null,
-      // Ficha pública de la imagen. Va un valor al azar y no el identificador
-      // del comercio, para que la dirección de la imagen no se pueda adivinar
-      // recorriendo la cartera de clientes.
-      ficha: randomBytes(16).toString('hex'),
-      registradoPor: uid,
-      registradoEn: Timestamp.now(),
-    },
-  }, { merge: true });
-
-  await db().collection(`tenants/${tenantId}/auditoria`).add({
-    accion: 'registrar_qr_cobro', uid, en: Timestamp.now(),
-    nombreCuenta, venceEl, banco, documento,
+    };
+    const { motivos: codigos, cambiaCuenta } = motivosDePausa({
+      documento, cobroReal: nuevoCobro, senaImporte: previoDoc.get('senaImporte'), hoy, previo,
+    });
+    const cobra = codigos.length === 0;
+    const ahoraTs = Timestamp.now();
+    tx.set(ref, {
+      cobroReal: {
+        ...nuevoCobro,
+        activo: cobra,
+        // Los códigos de por qué está en pausa (vacía si cobra): la pantalla los traduce al recargar.
+        motivosPausa: codigos,
+        // `activadoEn` marca el momento en que empezó a cobrar; si ya cobraba, no se mueve.
+        ...(cobra && previo?.activo !== true ? { activadoEn: ahoraTs } : {}),
+        // Ficha pública de la imagen. Va un valor al azar y no el identificador
+        // del comercio, para que la dirección de la imagen no se pueda adivinar
+        // recorriendo la cartera de clientes.
+        ficha: randomBytes(16).toString('hex'),
+        registradoPor: uid,
+        registradoEn: ahoraTs,
+      },
+    }, { merge: true });
+    // AUDITORÍA: lo que permite reconstruir quién cambió a qué cuenta. El `sha256` identifica el
+    // código sin guardarlo de nuevo en la auditoría.
+    tx.create(db().collection(`tenants/${tenantId}/auditoria`).doc(), {
+      accion: 'registrar_qr_cobro', uid, en: ahoraTs,
+      nombreCuenta, venceEl, banco, documento,
+      cuentas: nuevoCobro.cuentas,
+      sha256: createHash('sha256').update(cargaUtil).digest('hex'),
+      cuentasPrevias: Array.isArray(previo?.cuentas) ? previo.cuentas : [],
+      activoPrevio: previo?.activo === true,
+      cambiaCuenta,
+      activo: cobra, motivoPausa: codigos.join(','),
+    });
+    return { activo: cobra, motivos: textosDeMotivos(codigos), codigos };
   });
 
-  return { registrado: true, problemas: [], advertencias, datos: resultado.datos, documento };
+  return { registrado: true, problemas: [], advertencias, datos: resultado.datos, documento, activo, motivos, motivosPausa: codigos };
 });
 
 /**

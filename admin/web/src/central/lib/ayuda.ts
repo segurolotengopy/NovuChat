@@ -125,19 +125,19 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     titulo: 'Inicio',
     roles: TODOS,
     resumen: [
-      'Es la primera pantalla después de ingresar. El administrador ve de un vistazo cómo va su asistente: las conversaciones del mes (lo que cuenta en su plan), los mensajes enviados y recibidos, las personas atendidas y los clientes que pasaron a su equipo por llegar al límite de respuestas del asistente.',
+      'Es la primera pantalla después de ingresar. El administrador ve de un vistazo cómo va su asistente: las conversaciones del mes (lo que cuenta en su plan), los mensajes enviados y recibidos, las personas atendidas y las veces que una conversación pasó a una persona de su equipo.',
       'Todos ven si su negocio está abierto hoy según el horario cargado, cuántos servicios o productos sabe ofrecer el asistente y, el administrador, el estado de su cuenta.',
     ],
     elementos: [
-      { nombre: 'Hoy', que: 'Junto con «7 días» y «30 días», cambia el período de los mensajes y de los clientes que pasaron a su equipo. Las conversaciones del mes siempre van por mes.' },
-      { nombre: 'Pasaron a su equipo por muchas respuestas', que: 'Cuenta los clientes que llegaron al límite de respuestas del asistente en el período y quedaron para una persona de su equipo. No cuenta los casos en que usted tomó la conversación.' },
+      { nombre: 'Hoy', que: 'Junto con «7 días» y «30 días», cambia el período de los mensajes y de las veces que una conversación pasó a su equipo. Las conversaciones del mes siempre van por mes.' },
+      { nombre: 'Pasaron a su equipo', que: 'Cuenta las veces que, en el período, el asistente pasó una conversación a una persona de su equipo o esta llegó al límite de respuestas. No cuenta los casos en que usted tomó la conversación.' },
       { nombre: 'Lo que el asistente sabe ofrecer', que: 'Cuántos servicios o productos tiene cargados. Si su asistente ofrece el catálogo de su tienda en línea, la tarjeta lo dice.' },
       { nombre: 'Ver el consumo', que: 'Abre el detalle mes a mes.' },
       { nombre: 'Ver conversaciones', que: 'Abre la lista de conversaciones.' },
       { nombre: 'Ver detalle', que: 'Abre el estado de su cuenta.' },
     ],
     consejos: [
-      'Un cliente que pasó a su equipo por muchas respuestas espera a una persona: revise «Necesita humano» en Conversaciones.',
+      'Un cliente que pasó a su equipo espera a una persona: revise «Necesita humano» en Conversaciones.',
       'Si no cargó un horario, la tarjeta dice «Sin horario fijo».',
     ],
   },
@@ -147,7 +147,7 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     roles: TODOS,
     resumen: [
       'Aquí está cada conversación de WhatsApp de su negocio, la más reciente arriba. Usted ve lo que el asistente responde y decide cuándo atender en persona.',
-      'Cada conversación muestra el nombre del cliente, su último mensaje y la fecha. El número verde indica mensajes que nadie de su equipo leyó todavía. «Necesita humano» reúne las conversaciones que llegaron al límite de respuestas del asistente en sus 24 horas y esperan a su equipo. «Ventana cerrada» significa que pasaron más de 24 horas desde el último mensaje del cliente.',
+      'Cada conversación muestra el nombre del cliente, su último mensaje y la fecha. El número verde indica mensajes que nadie de su equipo leyó todavía. «Necesita humano» reúne las conversaciones que el asistente pasó a una persona o que llegaron a su límite de respuestas, con actividad en las últimas 24 horas. «Ventana cerrada» significa que pasaron más de 24 horas desde el último mensaje del cliente.',
       'WhatsApp permite escribirle libremente a un cliente durante las 24 horas siguientes a su último mensaje: esa es la ventana. La consola le muestra cuánto tiempo queda.',
     ],
     pasos: [
@@ -218,7 +218,10 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     consejos: [
       'Mantener estos datos al día es la mejor forma de que el asistente responda bien.',
     ],
-    siFalla: ['Si un dato no se guarda, la pantalla indica cuál revisar. Corríjalo y toque «Guardar» otra vez.'],
+    siFalla: [
+      'Si un dato no se guarda, la pantalla indica cuál revisar. Corríjalo y toque «Guardar» otra vez.',
+      'Si «Guardar» aparece deshabilitado, debajo del botón se indica el motivo: no hay conexión a internet, los datos de su negocio todavía están cargando o no se pudieron leer (en ese caso, recargue la página).',
+    ],
   },
   {
     id: 'catalogo',
@@ -229,7 +232,7 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
       'Si la pantalla le avisa que su asistente todavía no ofrece desde esta lista, lo que cargue queda guardado y se usa en su catálogo web si lo tiene encendido. Si le avisa que su asistente ofrece el catálogo de su tienda en línea, los cambios de productos, precios y existencias se hacen en su tienda.',
     ],
     pasos: [
-      'Para agregar: complete el formulario del pie de la pantalla y toque «Agregar».',
+      'Para agregar: toque «Agregar producto» o «Agregar servicio» arriba de la lista, complete los campos y toque «Agregar». La foto puede subirla desde su equipo o pegar la dirección de una foto publicada.',
       'Para cambiar un ítem: toque «Editar» en su fila.',
       'Para dejar de ofrecerlo: toque «Dar de baja». El ítem conserva su historial y puede volver a ofrecerse con «Volver a ofrecer».',
     ],
@@ -238,10 +241,16 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
       { nombre: 'Ordenar por', que: 'Ordena por nombre, precio, existencias o fecha de cambio.' },
       { nombre: 'Precio (déjelo vacío si se cotiza)', que: 'Con Agenda, si lo deja vacío el asistente dice que el precio se da en consulta. Sin Agenda, si lo deja vacío el asistente no ofrece el producto y no aparece en su catálogo web: para que se ofrezca, cargue su precio. No ponga cero: cero significa gratis.' },
       { nombre: 'Foto (opcional)', que: 'La dirección de una foto que ya tenga publicada (su web, su Drive con enlace público, su Instagram). Se muestra en su catálogo web desde donde está; si la borra de allá, deja de verse. Tiene que empezar con https://.' },
-      { nombre: 'Subir foto', que: 'Carga la foto del ítem desde su equipo. Se muestra entera, sin recortes.' },
+      { nombre: 'Cancelar', que: 'Cierra el formulario de alta y descarta lo escrito.' },
+      { nombre: 'Subir foto', que: 'Carga la foto desde su equipo, al agregar o en la fila del ítem. Se muestra entera, sin recortes.' },
       { nombre: 'Importar o exportar en lote', que: 'Carga o descarga muchos ítems de una vez con una planilla.' },
       { nombre: 'Descargar el catálogo actual', que: 'Baja la planilla con su catálogo, lista para corregir y volver a subir.' },
       { nombre: 'Cómo lo ve su cliente', que: 'Muestra su página de catálogo web como la ve el cliente, solo para mirar. No se publica lo que no tiene precio ni lo que está agotado.' },
+    ],
+    siFalla: ['Si «Agregar» no se habilita, la pantalla indica el motivo junto al botón: el tope de ítems de su plan, o una foto que todavía se está preparando.'],
+    consejos: [
+      'El área se guarda con la forma que ya usan sus otros ítems. Si varios ítems comparten un área, cambiarle las mayúsculas o las tildes en una sola fila con «Editar» no la cambia: esa fila vuelve a escribirse como las demás.',
+      '«Quitar» en la foto subida pide confirmación: toque «Sí, quitar» para borrarla o «Cancelar» para dejarla. Una foto quitada no se recupera; si fue un error, vuelva a subirla con «Subir foto».',
     ],
   },
   {
@@ -264,7 +273,7 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
       { nombre: 'Agregar Ad ID', que: 'Asocia el identificador del anuncio de Meta (solo números, de 8 a 32 dígitos), para reconocerlo aunque el cliente cambie el texto.' },
     ],
     consejos: ['Mayúsculas, tildes, signos y emojis dan igual; una palabra de más o de menos, sí cuenta.'],
-    siFalla: ['Si «Agregar campaña» no se habilita, la pantalla muestra debajo qué falta: un titular, el texto o un Ad ID, y fechas válidas.'],
+    siFalla: ['Si «Agregar campaña» o «Guardar cambios» no se habilita, la pantalla muestra junto al botón qué falta: un titular, el texto o un Ad ID, y fechas válidas.'],
   },
   {
     id: 'agenda',
@@ -309,7 +318,7 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     porModulo: true,
     resumen: [
       'Aquí carga el QR de cobro de su banco y los datos con los que el servidor coteja los comprobantes (titular y cuenta destino), y la fecha de vencimiento del QR.',
-      'Un QR guardado queda en pausa hasta que NovuChat active el cobro real para su negocio. Solo entonces el asistente lo usa para pedir la seña de una cita o cobrar un pedido. El estado se ve en esta pantalla: «Guardado, todavía sin cobrar» o «Cobrando».',
+      'Un QR guardado empieza a cobrar si pasa las comprobaciones del servidor: que no esté vencido, que sea de monto abierto en una venta y que, en una agenda con seña, tenga el mismo importe que la seña. Si alguna falla, queda guardado en pausa y la pantalla le dice por qué. El estado se ve en esta pantalla: «Guardado, todavía sin cobrar» o «Cobrando».',
     ],
     pasos: [
       'En «Cargar mi QR», suba la imagen del QR que le da la aplicación de su banco.',
@@ -317,8 +326,8 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
       'Toque «Guardar mi QR».',
     ],
     elementos: [
-      { nombre: '¿Qué día vence el QR?', que: 'Lo dice la aplicación de su banco al generarlo. Antes de esa fecha, cargue aquí el QR nuevo y avise a NovuChat desde «Reclamos» para activarlo.' },
-      { nombre: 'Cambiar el QR', que: 'Guardar un QR nuevo deja el cobro en pausa hasta que NovuChat lo active: si su cobro está activo, la pantalla le pide marcar una casilla para confirmarlo. En algunos negocios el cambio lo hace NovuChat.' },
+      { nombre: '¿Qué día vence el QR?', que: 'Lo dice la aplicación de su banco al generarlo. Antes de esa fecha, cargue aquí el QR nuevo: si pasa las comprobaciones, empieza a cobrar al guardarlo.' },
+      { nombre: 'Cambiar el QR', que: 'Guardar un QR nuevo que pasa las comprobaciones sigue cobrando; si no las pasa, el cobro queda en pausa y la pantalla le dice por qué. Si NovuChat pausó su cobro, es NovuChat quien lo reanuda. En algunos negocios el cambio lo hace NovuChat.' },
       { nombre: 'Imagen del QR que administra NovuChat', que: 'Es una imagen de QR que NovuChat cargó para su asistente y administra. Para cambiarla, escríbanos desde «Reclamos». Aparece solo en negocios con venta.' },
       { nombre: 'Importe de la seña', que: 'En bolivianos redondos. Con 0 no se pide seña: el asistente agenda la cita directamente. Se guarda con el botón de su propio bloque.', campo: 'sena' },
       { nombre: 'Minutos que se retiene el horario', que: 'Entre 5 y 180. Pasado ese tiempo sin comprobante, la cita retenida se libera sola.', campo: 'sena' },
@@ -403,7 +412,7 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
       'Marque «Es el contacto comercial» en la persona de referencia de su negocio para NovuChat.',
       'Toque «Guardar contacto».',
     ],
-    consejos: ['«Quitar» borra el contacto de inmediato, sin pedir confirmación.'],
+    consejos: ['«Quitar» pide confirmación: toque «Sí, quitar» para borrar el contacto o «Cancelar» para dejarlo. Un contacto quitado no se recupera; si fue un error, vuelva a cargarlo en «Agregar».'],
   },
   {
     id: 'bloqueados',

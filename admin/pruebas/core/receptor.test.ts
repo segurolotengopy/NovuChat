@@ -7,11 +7,12 @@
  *   C. El adaptador `evento-como-trigger.js`: entrega a «¿Es un mensaje?» el MISMO `$json` que daba el WhatsApp Trigger.
  *   D. El Demo B real, por el ensamblador: 106 nodos (105 + el «Menú por código»), ningún `whatsAppTrigger`, ninguna ruta ni URL literal (la condición 1 de CEAMI).
  */
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import vm from 'node:vm';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { sinValoresReales } from '../lib/copia-de-flujos';
 import { ensamblarEnMemoria, RAIZ_FLUJOS, verificarFlujo } from '../../scripts/ensamblar-flujo.mjs';
 import {
   FORMA_DEL_MARCADOR_DE_RUTA, NODOS_DEL_RECEPTOR, ORIGEN_DEL_RECEPTOR, injertarReceptor, leerReceptorDeOrigen, quitarReceptor, validarOpciones,
@@ -22,7 +23,9 @@ type J = Record<string, any>;
 const DEMO_B = 'clientes/demo-b/demo-b-venta-cobro.json';
 const ADAPTADOR = join(RAIZ_FLUJOS, 'src/core/receptor/evento-como-trigger.js');
 const dirs: string[] = [];
-afterAll(() => { for (const d of dirs) rmSync(d, { recursive: true, force: true }); });
+// Cada copia se borra al terminar su caso, no al final de la suite: en muchas máquinas `/tmp` es memoria (25/12/2026).
+afterEach(() => { while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true }); });
+const copiarComunes = (dir: string): void => { for (const c of ['src', 'prompts', 'manifiestos']) cpSync(join(RAIZ_FLUJOS, c), join(dir, c), { recursive: true, filter: sinValoresReales }); };
 const copia = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 
 const OPC: OpcionesDelReceptor = {
@@ -279,7 +282,9 @@ describe.each([
   it('el JSON versionado es idéntico a lo generado; editarlo a mano (un «Continue on Fail» en el verificador) lo hace diferir', () => {
     expect(verificarFlujo(flujo).estado).toBe('identico');
     const dir = mkdtempSync(join(tmpdir(), 'receptor-raiz-')); dirs.push(dir);
-    cpSync(RAIZ_FLUJOS, dir, { recursive: true, filter: (src) => !src.endsWith('.local.json') });
+    // Lo que lee el ensamblador para ESTE flujo: las tres carpetas comunes, el flujo y su lienzo (el Demo B).
+    copiarComunes(dir);
+    for (const f of [flujo, DEMO_B]) { mkdirSync(dirname(join(dir, f)), { recursive: true }); cpSync(join(RAIZ_FLUJOS, f), join(dir, f)); }
     const j = JSON.parse(readFileSync(join(RAIZ_FLUJOS, flujo), 'utf8')) as J;
     j.nodes.find((n: J) => n.name === 'Verificar firma con el receptor').onError = 'continueRegularOutput';
     writeFileSync(join(dir, flujo), JSON.stringify(j, null, 2) + '\n');
@@ -315,7 +320,7 @@ describe('D. El Demo B real, por el ensamblador', () => {
   it('el JSON versionado es idéntico a lo ensamblado; editarlo a mano (un «Continue on Fail» en el verificador) lo hace diferir', () => {
     expect(verificarFlujo(DEMO_B).estado).toBe('identico');
     const dir = mkdtempSync(join(tmpdir(), 'receptor-raiz-')); dirs.push(dir);
-    for (const c of ['src', 'prompts', 'manifiestos']) cpSync(join(RAIZ_FLUJOS, c), join(dir, c), { recursive: true });
+    copiarComunes(dir);
     mkdirSync(join(dir, 'clientes/demo-b'), { recursive: true });
     const j = JSON.parse(readFileSync(join(RAIZ_FLUJOS, DEMO_B), 'utf8')) as J;
     j.nodes.find((n: J) => n.name === 'Verificar firma con el receptor').onError = 'continueRegularOutput';
@@ -359,7 +364,7 @@ describe('E. El Demo A real, por el ensamblador', () => {
   it('el JSON versionado es idéntico a lo ensamblado; un `onError` puesto a mano en el verificador lo hace diferir por «receptor»', () => {
     expect(verificarFlujo(DEMO_A).estado).toBe('identico');
     const dir = mkdtempSync(join(tmpdir(), 'receptor-raiz-a-')); dirs.push(dir);
-    for (const c of ['src', 'prompts', 'manifiestos']) cpSync(join(RAIZ_FLUJOS, c), join(dir, c), { recursive: true });
+    copiarComunes(dir);
     mkdirSync(join(dir, 'clientes/demo-a'), { recursive: true });
     const j = JSON.parse(readFileSync(join(RAIZ_FLUJOS, DEMO_A), 'utf8')) as J;
     j.nodes.find((n: J) => n.name === 'Verificar firma con el receptor').onError = 'continueRegularOutput';

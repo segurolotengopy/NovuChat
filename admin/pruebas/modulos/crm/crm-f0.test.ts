@@ -190,7 +190,10 @@ describe('ramaCrm: 8 nodos generados', () => {
       for (const salida of c.main) for (const d of salida) expect(nombres).toContain(d.node);
     }
   });
-  it('«Leer encabezados» va antes de «Decidir fila»', () => expect(rama.connections[NODO_ENCABEZADOS].main[0][0].node).toBe('Decidir fila de la planilla'));
+  it('«Buscar teléfono» es la última lectura, pegada a «Decidir fila»; «Leer encabezados» va justo después del prospecto (17/12/2026)', () => {
+    expect(rama.connections['Buscar teléfono en planilla'].main[0].map((d: { node: string }) => d.node)).toEqual(['Decidir fila de la planilla']);
+    expect(rama.connections['Prospecto para la planilla'].main[0].map((d: { node: string }) => d.node)).toEqual([NODO_ENCABEZADOS]);
+  });
   it('sin credencial calculada (@@cred:) no se genera', () => {
     for (const mala of [undefined, '', 'Google Sheets miniCRM (crm-otro)', '@@cred:otra', '@@cred:crm2', 7]) expect(() => ramaCrm({ credencial: mala })).toThrow(/@@cred/);
   });
@@ -292,10 +295,10 @@ describe('hallazgosCrm: el nodo de decidir y su conexión', () => {
     const f = { nodes: [nodoDecidir("const CRM_ADAPTADOR = {}; $('Leer IDs de la planilla').all()")], connections: {}, settings };
     expect(hallazgosCrm(f, MAPA).join(' ')).toMatch(/exige el nodo/);
   });
-  it('se NIEGA «Leer encabezados» que no está conectado a Decidir', () => {
+  it('se NIEGA la última lectura («Buscar teléfono») que no está conectada a Decidir', () => {
     const rama = ramaCrm({ credencial: '@@cred:crm' });
     const nodos = rama.nodes.map((n: { name: string; parameters: { jsCode?: string } }) => (n.name === 'Decidir fila de la planilla' ? { ...n, parameters: { ...n.parameters, jsCode: "const CRM_ADAPTADOR = {}; $('Leer IDs de la planilla').all()" } } : n));
-    const f = { nodes: nodos, connections: { ...rama.connections, [NODO_ENCABEZADOS]: { main: [[]] } }, settings };
-    expect(hallazgosCrm(f, MAPA).join(' ')).toMatch(/conectado despues/);
+    const f = { nodes: nodos, connections: { ...rama.connections, 'Buscar teléfono en planilla': { main: [[]] } }, settings };
+    expect(hallazgosCrm(f, MAPA).join(' ')).toMatch(/conectado solo a/);
   });
 });

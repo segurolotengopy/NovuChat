@@ -189,6 +189,12 @@ la credencial llega como token `@@cred:`), `hallazgosCrm` (rango que llega a la 
 
 **PR-F2 (02/11/2026), Emma (`rroca-emma`).** Misma rama de 8 nodos y mismas reglas que Evy (53 y 48 nodos, DP1; mapa `crm` A..I y N..T del bot, J..M y U del equipo; `evProspectoCrm` en su `ev.js`; `guardarPlanilla` nunca con riesgo, baja, nada, suspendido, uso extendido, etapa de prueba ni id vacío; la prueba lleva el id vacío). Mensajes por conversación: 0. Pruebas: `admin/pruebas/tenants/rroca-emma/crm.test.ts` y Emma en `crm-hallazgos-flujos.test.ts`.
 
+## Quién más lee la hoja (26/12/2026)
+
+La réplica del módulo `crm-externo` (ver `crm-externo.md`) lee la hoja en solo lectura con la cuenta `crm-<tenant>`, desde
+la pasada horaria de editores, solo en los comercios con ese módulo. Nunca pide la columna de diagnóstico. Si se mueven o
+renombran columnas, la réplica de ese comercio se detiene hasta cargar el mapa nuevo (`alta-crm-externo.mjs --planilla`).
+
 ## Cuenta de servicio por cliente (PR-C)
 
 **Qué resuelve.** Cada subcuenta tiene su planilla del miniCRM. Compartirlas todas con una sola cuenta
@@ -219,6 +225,8 @@ se comparte cada planilla lo hace una persona en Google. Runbook: `docs/runbook-
 script. PR-F debe agregar una prueba de CI que recorra `Flujos/clientes/<tenant>/` y falle si un nodo
 con credencial `googleApi` usa una distinta de «Google Sheets miniCRM (crm-<tenant>)». Mientras esa
 prueba no exista, el aislamiento depende de revisión humana.
+
+**El teléfono se busca al final (17/12/2026, PR #1358).** Orden de la rama: Prospecto → Leer encabezados → Leer IDs → Buscar teléfono → Decidir fila. Dos mensajes seguidos corren cada uno su ejecución; si las dos buscan el teléfono antes de que la otra agregue, las dos agregan la fila. Con la búsqueda como última lectura, entre buscar y agregar solo queda el código de «Decidir fila». **Reduce la ventana, no la cierra** (Sheets no tiene escritura condicional). No se usa una espera: alarga la ejecución y los flujos que guardan el estado del turno al final de la ejecución perderían la última escritura. «Buscar teléfono» corre una vez y toma el teléfono de «Prospecto para la planilla» por nombre; `hallazgosCrm` exige el orden, el `executeOnce` y esa expresión (`crm-fila-repetida.test.ts`).
 
 **Revisión de #733 (31/10/2026).** «Decidir fila» pide los IDs por nombre (`$('Leer IDs de la planilla')`), no por `$input`: con «Leer encabezados» en medio, `$input` son los encabezados y se repetirían los ID. `hallazgosCrm` exige ahora también ese origen, el nodo «Leer encabezados» con el paquete de señales y su conexión a «Decidir fila». **Decisión DP5 (aprobada por Andres):** la planilla debe tener al menos una fila de datos (la fila semilla); con la fila 4 vacía el bot no agrega filas nuevas y cierra en falla, a propósito. Los rangos que fija `ramaCrm` (`A3:J`, `A3:J4`) son provisorios: `injertarCrm` los reemplaza con el mapa del tenant y la prueba del injerto los exige.
 

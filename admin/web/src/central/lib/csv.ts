@@ -344,7 +344,9 @@ export function validarFilas(
       fila: {
         nombre,
         descripcion: celda(f, 'descripcion').slice(0, 300),
-        area: celda(f, 'area').toLowerCase().slice(0, 40),
+        // Como la escribió el comercio: la forma final la decide `areasCanonicas`
+        // al guardar, contra las áreas que ya existen. Antes se pasaba a minúsculas.
+        area: celda(f, 'area').slice(0, 40),
         precio, moneda, duracionMin, imagenUrl, activo, cantidad,
       },
       problemas, advertencias,

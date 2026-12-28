@@ -16,6 +16,9 @@ export interface OpcionesDelIndicador {
   configBase?: string;
   credencial?: Credencial;
   posicion?: [number, number];
+  canal?: 'graph' | 'rele';
+  cliente?: string;
+  releUrl?: string;
 }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type FlujoN8n = any;

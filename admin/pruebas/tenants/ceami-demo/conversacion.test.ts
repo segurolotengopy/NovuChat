@@ -9,6 +9,7 @@
  * Lo que NO se mide aquí (va en el informe): la respuesta real del modelo a «¿eres una persona?» y a «¿cuánto cuesta?» (aquí se prueba que el
  * agente RECIBE la regla y los precios, y que el código no los dice); la prueba en la línea real (punto 13).
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { leerFlujo, nodo, type Flujo, type J } from '../../lib/flujo.ts';
 import { crearDemoB, payload, panelSimulado, texto, toqueFila, TEL } from '../../lib/demo-b-mundo.ts';
@@ -448,5 +449,33 @@ describe('Reclamo de Andres (01/12/2026): respuestas en positivo y botón «Escr
     expect(codigo).toContain("display_text: 'Escribir a recepción'");
     expect(codigo).not.toContain('Escribir al negocio');
     expect('Escribir a recepción'.length).toBeLessThanOrEqual(20);
+  });
+});
+
+describe('Defecto 4 (22/12/2026): el nombre, la dirección y el horario salen de la consola, no del guion ni del menú', () => {
+  const NOMBRE = 'Otro Nombre S.A.';
+  const DIRECCION = 'Avenida Nueva 456, Cochabamba';
+  const panelOtro = (): J => panelSimulado({ catalogo: [], datosDelNegocio: { nombreNegocio: NOMBRE, direccion: DIRECCION }, operacion: { moneda: 'BOB', horarioAtencion: 'sábados de 09:00 a 12:00' } });
+  it('NIEGA: ningún texto del menú ni del guion lleva escritos fijos el nombre, la dirección ni el horario de la base', () => {
+    const base = JSON.parse(readFileSync(new URL('../../../scripts/datos/ceami-demo/config-base.json', import.meta.url), 'utf8')) as J;
+    const texto = JSON.stringify([DATOS['instruccionesExtra'], DATOS['menu']]).toLowerCase();
+    for (const k of ['nombreNegocio', 'direccion', 'horarioAtencion']) expect(texto, k).not.toContain(String(base[k]).toLowerCase());
+    for (const marca of ['{NEGOCIO}', '{DIRECCION}', '{HORARIO}']) expect(texto, marca).toContain(marca.toLowerCase());
+  });
+  it('con otro nombre en la consola, el saludo, el título y una fila lo llevan, con la dirección y el horario de la consola', () => {
+    const w = crearDemoB(CEAMI, { panel: panelOtro, enlace: () => ({ statusCode: 409, body: { error: 'catalogo web apagado' } }) });
+    const saludo = w.mundo.turno(texto('Hola'));
+    expect(saludo.fallo).toBeNull();
+    const lista = JSON.stringify(saludo.mensajes.map((m) => m.payload));
+    expect(lista).toContain(`asistente virtual de ${NOMBRE}`);
+    expect(lista).toContain(`"title":"${NOMBRE}"`);
+    expect(lista).not.toMatch(/CEAMI Calacoto/);
+    const guarderia = JSON.stringify(w.mundo.turno(toque('guarderia')).mensajes.map((m) => m.payload));
+    expect(guarderia).toContain(`En ${NOMBRE} somos una gran familia`);
+    expect(guarderia).toContain(DIRECCION);
+    expect(guarderia).not.toMatch(/CEAMI Calacoto|Julio Patiño/);
+    const otra = JSON.stringify(w.mundo.turno(toque('otra')).mensajes.map((m) => m.payload));
+    expect(otra).toContain('sábados de 09:00 a 12:00');
+    expect(otra).not.toContain('08:00 a 16:30');
   });
 });

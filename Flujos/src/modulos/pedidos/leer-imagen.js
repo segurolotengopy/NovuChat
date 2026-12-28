@@ -99,7 +99,10 @@ function liLeer(salida) {
 // Las piezas que la imagen nombra. El nombre de una pieza empieza por QUÉ ES («Individual tejido…», «Billetera de cuero», «Llavero de llama»): una pieza coincide si la imagen
 // nombra ESA palabra (el tipo de pieza) o DOS palabras distintas de su nombre. Una sola palabra suelta del material («cuero») no basta: un sillón de cuero no es una billetera.
 // Las palabras de la categoría y la descripción de la pieza suman al orden, pero nunca bastan solas.
-function liCoincidencias(lectura, vendibles) {
+// Con `opc.tresNiveles` (dato `imagenesDeProducto.tresNiveles`) solo hay coincidencia CLARA: DOS o más palabras del nombre, o el nombre entero si tiene una sola palabra. La palabra del tipo sola («Cartera») es débil y no basta:
+// sin la opción rige la regla de siempre (la palabra del tipo basta).
+function liCoincidencias(lectura, vendibles, opc) {
+  const tres = !!opc && typeof opc === 'object' && opc.tresNiveles === true;
   if (!lectura || lectura.ok !== true || !Array.isArray(lectura.partes) || !lectura.partes.length || !Array.isArray(vendibles) || !vendibles.length) return [];
   const imagen = new Set(lectura.partes);
   const fichas = vendibles.map((v) => ({ id: v.id, nombre: liPalabras(v.nombre), resto: liPalabras((v.area || '') + ' ' + (v.descripcion || '')) }));
@@ -110,7 +113,7 @@ function liCoincidencias(lectura, vendibles) {
     if (!f.nombre.length) continue;
     const enNombre = f.nombre.filter((p) => imagen.has(p));
     const enResto = f.resto.filter((p) => imagen.has(p) && f.nombre.indexOf(p) < 0);
-    if (!(imagen.has(f.nombre[0]) || enNombre.length >= 2)) continue;
+    if (tres ? !(enNombre.length >= 2 || (f.nombre.length === 1 && enNombre.length === 1)) : !(imagen.has(f.nombre[0]) || enNombre.length >= 2)) continue;
     let puntaje = 0;
     for (const p of enNombre) puntaje += 3 / Math.max(1, df.get(p) || 1) + 1;
     for (const p of enResto) puntaje += 0.5 / Math.max(1, df.get(p) || 1);
@@ -144,7 +147,7 @@ function liEscenaQueCoincide(lectura, escenas) {
   }
   return mejor && !empate ? mejor.e : null;
 }
-// El plan de una imagen que no es un comprobante: las escenas y, si ninguna aplica, el cruce palabra por palabra. `opc` = { cobroAbierto, enlace, soloPiezaUnica } (`soloPiezaUnica`: ver `liSoloPiezaUnica`; con un cobro real abierto las escenas no se usan: el camino de siempre).
+// El plan de una imagen que no es un comprobante: las escenas y, si ninguna aplica, el cruce palabra por palabra. `opc` = { cobroAbierto, enlace, soloPiezaUnica, tresNiveles } (`soloPiezaUnica`: ver `liSoloPiezaUnica`; con un cobro real abierto las escenas no se usan: el camino de siempre).
 //   piezas       → { tipo: 'imagen_piezas', piezas: [ids] } con las piezas de la escena que SÍ están en `vendibles`; ninguna → { tipo: 'derivar', motivo: 'imagen_sin_coincidencia' } (nunca cae al cruce: así la «Muñeca» no se vuelve otra figura);
 //   a_recepcion  → { tipo: 'derivar', motivo } (el texto de la pieza única es el del motivo, dato del comercio); sin precio ni teléfono;
 //   empaque      → { tipo: 'catalogo_web', enlace, textoFijo } (el texto fijo del comercio más el botón del catálogo); sin enlace del catálogo no se usa la escena.
@@ -152,6 +155,7 @@ function liEscenaQueCoincide(lectura, escenas) {
 function liPlanDeImagen(lectura, escenas, vendibles, opc) {
   const o = opc && typeof opc === 'object' ? opc : {};
   const plan = liPlanDeImagenBase(lectura, escenas, vendibles, o);
+  if (o.tresNiveles === true) return liTresNiveles(plan, lectura, o);
   return liSoloPiezaUnica(plan, lectura, o);
 }
 function liPlanDeImagenBase(lectura, escenas, vendibles, o) {
@@ -159,7 +163,7 @@ function liPlanDeImagenBase(lectura, escenas, vendibles, o) {
   // LO ESCRITO MANDA: si el texto escrito de la imagen (no la descripción libre) ya coincide con piezas del catálogo y ninguna es de la escena, gana el cruce de siempre («Llavero salteña» con una argolla no es el llavero de lagarto).
   // Excepción: la escena declara `noEs` (piezas que NUNCA debe ser, p. ej. la muñeca no es Michiq): si el cruce trae varias y entre ellas está una de esas, gana la escena. Un nombre propio escrito (una sola pieza) sigue mandando.
   if (e) {
-    const cruce = liCoincidencias(lectura, vendibles).map((x) => x.id);
+    const cruce = liCoincidencias(lectura, vendibles, o).map((x) => x.id);
     const noEs = Array.isArray(e.noEs) ? e.noEs : [];
     const enEscena = Array.isArray(e.piezas) ? e.piezas : [];
     if (cruce.length && !cruce.some((id) => enEscena.indexOf(id) >= 0) && !(cruce.length > 1 && cruce.some((id) => noEs.indexOf(id) >= 0))) return { tipo: 'imagen_piezas', piezas: cruce };
@@ -171,7 +175,7 @@ function liPlanDeImagenBase(lectura, escenas, vendibles, o) {
     const ids = (Array.isArray(e.piezas) ? e.piezas : []).filter((id, i, a) => typeof id === 'string' && a.indexOf(id) === i && Array.isArray(vendibles) && vendibles.some((v) => v.id === id)).slice(0, LI_MAX_PIEZAS_ESCENA);
     return ids.length ? { tipo: 'imagen_piezas', piezas: ids } : { tipo: 'derivar', motivo: 'imagen_sin_coincidencia', descripcion: lectura.descripcion };
   }
-  const piezas = liCoincidencias(lectura, vendibles).map((x) => x.id);
+  const piezas = liCoincidencias(lectura, vendibles, o).map((x) => x.id);
   return piezas.length ? { tipo: 'imagen_piezas', piezas: piezas } : null;
 }
 
@@ -183,6 +187,14 @@ function liSoloPiezaUnica(plan, lectura, o) {
   const variasPiezas = !!plan && plan.tipo === 'imagen_piezas' && Array.isArray(plan.piezas) && plan.piezas.length > 1;
   const sinCoincidencia = !plan || (plan.tipo === 'derivar' && plan.motivo === 'imagen_sin_coincidencia');
   return variasPiezas || sinCoincidencia ? { tipo: 'catalogo_web', enlace: o.enlace, textoFijo: 'imagenAlCatalogo' } : plan;
+}
+
+// FOTOS EN TRES NIVELES (dato del comercio `imagenesDeProducto.tresNiveles`, 19/12/2026): coincidencia CLARA (ver `liCoincidencias`) → las piezas con su precio (una o varias, en lista); coincidencia débil o nula →
+// pasar con nuestra encargada (`derivar` / `imagen_sin_coincidencia`: aviso con su guarda de 30 minutos y botón), NUNCA el catálogo ni una pieza adivinada por una sola palabra. Sustituye a `soloPiezaUnica`.
+// Con un cobro real abierto, o una lectura que falló o habla de un pago, queda lo de siempre (null o el plan base): un comprobante nunca se toma por una foto sin coincidencia.
+function liTresNiveles(plan, lectura, o) {
+  if (plan || o.cobroAbierto === true || !lectura || lectura.ok !== true || lectura.mencionaPago === true) return plan;
+  return { tipo: 'derivar', motivo: 'imagen_sin_coincidencia', descripcion: lectura.descripcion };
 }
 
 // LA FOTO EXACTA (07/12/2026): la Function `compararFotoDeReferencia` dice QUÉ referencia del comercio es la foto del cliente (la misma toma, aunque llegue recortada, recomprimida o en una captura); lo que sale es lo que el

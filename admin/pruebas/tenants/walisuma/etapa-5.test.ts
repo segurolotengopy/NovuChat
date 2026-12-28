@@ -10,13 +10,15 @@ import vm from 'node:vm';
 import { leerFuentes } from '../../core/fuente-vm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Flujo, J } from '../../lib/flujo';
+import { PRODUCCION_GEMINI } from './gemini-de-antes';
 import { ANA, CARPETA, ENTREGA, PID, PRODUCCION, crear, hablar, mTexto, modelo, panelOk, textos } from './mundo';
-import { DIFERENCIAS_DECLARADAS, GUIONES, compararConDetalle, correrTodos, type ResultadoGuion } from './paridad';
+import { DIFERENCIAS_DECLARADAS, GUIONES, compararConDetalle, conLosDatosDeHoy, correrTodos, type ResultadoGuion } from './paridad';
 
-const ANTES_F = JSON.parse(readFileSync(new URL('../../fixtures/walisuma.main-congelado-2026-11-29.json', import.meta.url), 'utf8')) as Flujo;
+// Los datos del comercio cambiados a propósito (horario, 19/12/2026) van puestos también en el ANTES: el código es el de la copia congelada (`paridad.ts`, `conLosDatosDeHoy`).
+const ANTES_F = conLosDatosDeHoy(JSON.parse(readFileSync(new URL('../../fixtures/walisuma.main-congelado-2026-11-29.json', import.meta.url), 'utf8')) as Flujo);
 let ANTES: ResultadoGuion[] = [];
 let AHORA: ResultadoGuion[] = [];
-beforeAll(() => { ANTES = correrTodos(ANTES_F); AHORA = correrTodos(PRODUCCION); }, 240_000);
+beforeAll(() => { ANTES = correrTodos(ANTES_F); AHORA = correrTodos(PRODUCCION_GEMINI); }, 240_000);
 
 describe('1 · la paridad de la etapa: la única diferencia es la declarada (P2)', () => {
   it('ANTES y AHORA difieren SOLO en lo declarado, y cada declarada sigue ocurriendo', () => {
@@ -36,7 +38,7 @@ describe('1 · la paridad de la etapa: la única diferencia es la declarada (P2)
   };
   it('cada diferencia declarada es EXACTAMENTE el cambio de nombre: «Pieza fantasma» pasa a «una pieza» y no cambia ni una letra más', () => {
     const r = compararConDetalle(ANTES, AHORA);
-    for (const d of r.descontadas.filter((x) => x.guion.startsWith('carrito-') && !/responseSchema|systemInstruction/.test(x.campo)) /* la llamada al modelo suma `productoBuscado` (reclamo de Silvana, ronda 2): se declara aparte */) expect(soloElNombre(String(d.antes), String(d.ahora)), `${d.guion}/${d.turno}/${d.campo}`).toBe(true);
+    for (const d of r.descontadas.filter((x) => x.guion.startsWith('carrito-') && !/responseSchema|systemInstruction/.test(x.campo) && !/\.image\.(id|link)$/.test(x.campo) /* el QR por enlace (22/12/2026) se declara aparte: `QR_POR_ENLACE` */) /* la llamada al modelo suma `productoBuscado` (reclamo de Silvana, ronda 2): se declara aparte */) expect(soloElNombre(String(d.antes), String(d.ahora)), `${d.guion}/${d.turno}/${d.campo}`).toBe(true);
   });
   it('NEGADO: lo que NO es ese cambio (otro texto, otro monto, un nombre que no era el de la carga) no pasa por «solo el nombre»', () => {
     const antes = 'Este es su pedido:\n\n1 × Billetera clásica — Bs 450\nTotal: Bs 450\n\nNo incluimos en el pedido: Pieza fantasma (no está disponible para pedir por aquí).';
@@ -73,22 +75,26 @@ describe('3 · cero mensajes por conversación agregados o quitados', () => {
   it('cada turno de cada guion envía los mismos mensajes al cliente y los mismos avisos al comercio', () => {
     for (const [i, g] of AHORA.entries()) {
       const a = ANTES[i]!;
-      expect(g.turnos.map((t) => [t.mensajes.length, t.avisos.length]), g.guion).toEqual(a.turnos.map((t) => [t.mensajes.length, t.avisos.length]));
+      // 21/12/2026, tanda 5 (botones de Andres del 21/12/2026): `fallas`, turnos 3 y 4 (índices 2 y 3), el modelo promete («Te aviso luego…», «Un asesor se comunicará contigo») y sale el pase real: el MISMO mensaje al cliente (con botón) y UN aviso más al comercio. Declarado en `TANDA5` de `paridad.ts`.
+      const avisoDeLaTanda5 = (guion: string, turno: number): number => (guion === 'fallas' && (turno === 2 || turno === 3) ? 1 : 0);
+      expect(g.turnos.map((t) => [t.mensajes.length, t.avisos.length]), g.guion).toEqual(a.turnos.map((t, n) => [t.mensajes.length, t.avisos.length + avisoDeLaTanda5(g.guion, n)]));
     }
   });
 });
 
 describe('4 · P1: el comprobante que no coincide sigue IGUAL que hoy', () => {
   it('los planes de cada turno de cada guion son los mismos (pedir otro, y la encargada al tercer intento)', () => {
-    for (const [i, g] of AHORA.entries()) expect(g.planes, g.guion).toEqual(ANTES[i]!.planes);
+    // 21/12/2026, tanda 5 (botones de Andres del 21/12/2026): `fallas`, turnos 3 y 4 (índices 2 y 3): la promesa del modelo pasa a `derivar` (pase real con botón y aviso) en vez de `modelo`. Declarado en `TANDA5` de `paridad.ts`.
+    for (const [i, g] of AHORA.entries()) expect(g.planes, g.guion).toEqual(g.guion === 'fallas' ? ANTES[i]!.planes.map((p, n) => (n === 2 || n === 3 ? 'derivar' : p)) : ANTES[i]!.planes);
     const g = AHORA.find((x) => x.guion === 'comprobante-por-corregir')!;
     expect(g.planes.filter((p) => p === 'comprobante_pedir').length).toBeGreaterThanOrEqual(2);
     expect(g.planes).toContain('derivar');
   });
   it('los textos del comprobante que no coincide son los mismos letra por letra, en cada turno', () => {
-    const cuerpo = (t: ResultadoGuion['turnos'][number]): string => t.mensajes.map((m) => JSON.stringify((m['payload'] as J) ?? {})).join('|');
+    const cuerpo = (t: ResultadoGuion['turnos'][number]): string => t.mensajes.map((m) => JSON.stringify((m['payload'] as J) ?? {})).join('|').replace(/"(?:id":"media-qr-1|link":"https:\/\/us-east1-demo-novuchat-pruebas\.cloudfunctions\.net\/imagenDeCobro\?f=a{32})"/g, '"qr":"(referencia de la imagen del QR, declarada: QR_POR_ENLACE)"');
     const a = ANTES.find((x) => x.guion === 'comprobante-por-corregir')!; const b = AHORA.find((x) => x.guion === 'comprobante-por-corregir')!;
-    expect(b.turnos.map(cuerpo)).toEqual(a.turnos.map(cuerpo));
+    // El turno 1 (el pedido, con el texto del modelo rechazado) cambió a propósito el 21/12/2026 (`RESCATE_SIGUE_EL_PEDIDO` de `paridad.ts`); del comprobante en adelante, letra por letra.
+    expect(b.turnos.slice(1).map(cuerpo)).toEqual(a.turnos.slice(1).map(cuerpo));
     expect(b.turnos.map(cuerpo).join('\n')).toMatch(/Envíenos el comprobante correcto/);
   });
 });

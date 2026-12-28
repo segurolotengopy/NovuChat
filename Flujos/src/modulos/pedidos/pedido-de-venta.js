@@ -88,10 +88,11 @@ function pedCrear(d) {
     const total = vcTotalCentavos(lineas);
     const monto = total === null || total <= 0 ? null : cbTotalValido(total / 100);
     if (monto === null) return Object.assign(d.derivar(c, 'monto_invalido'), { lineas: lineas, entrega: entrega, cierre: base.cierre });
-    if (c.cobro.modo !== 'real') {
+    // Con el QR VENCIDO (`qrVencido`) tampoco se emite: mismo camino que sin QR; el recordatorio de un QR abierto con el mismo pedido no cambia.
+    if (c.cobro.modo !== 'real' || (c.cobro.qrVencido === true && !(abierto && !cambioConQr))) {
       const umbralSc = pvUmbralBs(c.base);
       // Sin QR de cobro real: el pedido queda anotado y lo coordina la encargada (aviso + botón). El aviso lo manda «Armar avisos» con «sin comprobante aún».
-      return Object.assign(base, { tipo: 'pedido_sin_cobro', total: total, envio: d.envio.envioDe(entrega, total, umbralSc), umbralBs: umbralSc, resumen: vcResumen(lineas), cierre: false, aviso: { tipo: 'pedido', clave: 'pedido', lineas: lineas, total: total, entrega: entrega, cotejo: 'sin comprobante aún', repetido: false }, patch: { carrito: [], entrega: peEntregaBase(), cierre: false, qrCarrito: [], mostrados: [], desdeCatalogo: false } });
+      return Object.assign(base, { tipo: 'pedido_sin_cobro', total: total, envio: d.envio.envioDe(entrega, total, umbralSc), umbralBs: umbralSc, resumen: vcResumen(lineas), cierre: false, aviso: { tipo: 'pedido', clave: 'pedido', lineas: lineas, total: total, entrega: entrega, cotejo: 'sin comprobante aún', repetido: false }, cancelarCobro: cambioConQr, patch: { carrito: [], entrega: peEntregaBase(), cierre: false, qrCarrito: [], mostrados: [], desdeCatalogo: false } });
     }
     if (abierto && !cambioConQr) return Object.assign(base, { tipo: 'qr_pendiente', total: total });
     // Un ENVÍO sin la ubicación del pin (GPS obligatorio, también en el interior): NO se emite el QR; se pide la ubicación con el botón (+1 mensaje por pedido).
@@ -103,7 +104,7 @@ function pedCrear(d) {
     const avisoEnvio = envio === 'cotizar' && E.esEnvio(entrega.modo) && !cambioConQr
       ? { tipo: 'pedido', clave: 'pedido', lineas: lineas, total: total, entrega: entrega, cotejo: 'QR emitido o por emitir, sin comprobante aún; COTIZAR ENVÍO por fuera', repetido: false } : null;
     return Object.assign(base, {
-      tipo: 'qr', envio: envio, umbralBs: umbral, aviso: avisoEnvio, total: total, monto: monto, pedidoId: pedIdPedido(c.ahora, f.pedidos + 1, d.prefijoInterno()), mediaId: c.cobro.mediaId, resumen: vcResumen(lineas), cambioDePedido: cambioConQr,
+      tipo: 'qr', envio: envio, umbralBs: umbral, aviso: avisoEnvio, total: total, monto: monto, pedidoId: pedIdPedido(c.ahora, f.pedidos + 1, d.prefijoInterno()), qrUrl: c.cobro.qrUrl, resumen: vcResumen(lineas), cambioDePedido: cambioConQr,
       cancelarCobro: cambioConQr, cierre: false,
     });
   }
@@ -204,7 +205,9 @@ function pedCrear(d) {
     const abiertoAhora = abierto(c);
     const cambioConQr = abiertoAhora && !vcMismoCarrito(pedConNombres(f.qrCarrito, c.vendibles), lineas);
     if (cambioConQr && c.cancelo === false) return Object.assign(base, { tipo: 'derivar', motivo: 'no_cancelo', aviso: null, cancelarCobro: true });
-    const cerrado = f.cierre && lineas.length ? cerrar(c, base, abiertoAhora, cambioConQr) : null;
+    // Con la opción `pinReemplazaDireccion`, el pin que COMPLETA la entrega (antes faltaba solo la dirección) cierra el pedido aunque el cliente no haya dicho «pagar»: el QR sale en este turno. Un pedido del catálogo web sigue su propio camino.
+    const completaConElPin = typeof E.pinReemplazaDireccion === 'function' && E.pinReemplazaDireccion() && c.cobro.modo === 'real' && f.desdeCatalogo !== true && lineas.length > 0 && E.entregaCompleta(entrega) && !E.entregaCompleta(f.entrega);
+    const cerrado = (f.cierre || completaConElPin) && lineas.length ? cerrar(c, Object.assign(base, { cierre: f.cierre || completaConElPin }), abiertoAhora, cambioConQr) : null;
     if (cerrado) return cerrado;
     return { tipo: 'ubicacion', aviso: null, entrega: entrega, patch: { entrega: entrega } };
   }

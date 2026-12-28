@@ -90,6 +90,9 @@ if (puerta.ruta === 'sigue') {
     msgs = [cmMensaje('cliente', cmEnlace(cuerpoCat, 'Ver catálogo', String(d.enlace || '')), cuerpoCat, cuerpoCat + '\n\n' + String(d.enlace || ''), { tipoReporte: 'interactive', conBoton: true })];
   } else if (tipoDePlan === 'pago_info') {
     msgs = [texto(conSaludo(vdTextoFijo('pagoInfo')))];
+  } else if (tipoDePlan === 'pedir_comprobante') {
+    // «Ya pagué»: el texto fijo del comercio pide la foto del comprobante; sin aviso ni cambio de ficha (un solo mensaje, 0 agregados).
+    msgs = [texto(conSaludo(vdTextoFijo('pidaComprobante')))];
   } else if (tipoDePlan === 'identidad') {
     msgs = [texto(vdTextoFijo('identidad').replace('{NEGOCIO}', negocio))];
   } else if (tipoDePlan === 'audio_fijo') {
@@ -134,6 +137,16 @@ if (puerta.ruta === 'sigue') {
       : vdFrase('piezasConPrecio', { INTRO: vdTextoFijo('anuncioPiezas'), PIEZAS: piezas.map((v) => '• ' + v.nombre + ': ' + vcMonto(v.precioCentavos)).join('\n') });
     msgs = [texto(conSaludo(cuerpo))];
     if (piezas.length) { nuevos.mostrados = piezas.map((v) => v.id).concat(fichaAntes.mostrados.filter((x) => !piezas.some((v) => v.id === x))).slice(0, 15); ev.mostrados = fichaAntes.mostrados; }
+  } else if (tipoDePlan === 'piezas_destacadas') {
+    // «Precio» o «Más información…» sin anuncio conocido: las piezas destacadas del comercio (dato `piezasDestacadas`) con nombre y precio VIVOS del catálogo, POR CÓDIGO. Sin ninguna vendible, recepción (no debería pasar: «Decidir turno» ya las filtró).
+    const piezas = (Array.isArray(d.piezas) ? d.piezas : []).map((id) => c.vendibles.find((x) => x.id === id)).filter((v) => !!v);
+    if (piezas.length > 0) {
+      msgs = [texto(conSaludo(vdFrase('piezasConPrecio', { INTRO: vdTextoFijo('piezasDestacadas'), PIEZAS: piezas.map((v) => '• ' + v.nombre + ': ' + vcMonto(v.precioCentavos)).join('\n') })))];
+      nuevos.mostrados = piezas.map((v) => v.id).concat(fichaAntes.mostrados.filter((x) => !piezas.some((v) => v.id === x))).slice(0, 15); ev.mostrados = fichaAntes.mostrados;
+    } else {
+      tipoDePlan = 'derivar';
+      msgs = [conRecepcion(conSaludo(vdTextoDerivacion('sin_precio', false)))];
+    }
   } else if (tipoDePlan === 'ubicacion') {
     // El pin guardado (sin pedido confirmado todavía): un agradecimiento fijo; responde a su mensaje (0 mensajes extra).
     msgs = [texto(conSaludo(vdTextoFijo('ubicacionRecibida')))];
@@ -201,9 +214,9 @@ if (puerta.ruta === 'sigue') {
     if (d.patch) Object.assign(nuevos, d.patch); if (d.recepcion === true && salio === true) { nuevos.avisoConsultaMs = ahora; ev.avisoConsultaMs = fichaAntes.avisoConsultaMs; } // fuera de catálogo: la guarda de 30 minutos de las consultas
     for (const k of ['carrito', 'entrega', 'cierre', 'mostrados', 'hist', 'qrHastaMs', 'qrCarrito']) ev[k] = fichaAntes[k];
   } else if (tipoDePlan === 'qr') {
-    // Nunca un QR sin monto del carrito, sin id de medio o sin un id de pedido válido: se pasa con recepción (sin decir que se avisó: aquí no hay aviso).
+    // Nunca un QR sin monto del carrito, sin URL segura del QR o sin un id de pedido válido: se pasa con recepción (sin decir que se avisó: aquí no hay aviso).
     const lineas = pedConNombres(d.lineas, c.vendibles);
-    if (!Number.isSafeInteger(d.total) || d.total <= 0 || d.monto !== d.total / 100 || !/^[A-Za-z0-9_-]{5,100}$/.test(String(d.mediaId || '')) || !/^[A-Za-z0-9_-]{3,40}$/.test(String(d.pedidoId || ''))) {
+    if (!Number.isSafeInteger(d.total) || d.total <= 0 || d.monto !== d.total / 100 || !cbUrlSegura(d.qrUrl) || !/^[A-Za-z0-9_-]{3,40}$/.test(String(d.pedidoId || ''))) {
       tipoDePlan = 'derivar';
       msgs = [conRecepcion(conSaludo(vdIntro('monto_invalido') + ' ' + vdFrase('escribaleConElBoton')))];
     } else {
@@ -226,7 +239,7 @@ if (puerta.ruta === 'sigue') {
       const resumen = cabeza + filas.concat(omitidas > 0 ? [vdFrase('yMas', { N: omitidas })] : [], filaTotal ? [filaTotal] : []).join('\n') + cola;
       const pie = vdSeguro(vdFrase('pieDelQr', { MONTO: vcMonto(d.total), PEDIDO: d.pedidoId }));
       const respaldo = vdSeguro(vdFrase('respaldoDelQr'));
-      const imagen = cmMensaje('cliente', Object.assign(cmBase('image'), { image: { id: d.mediaId, caption: pie } }), pie, respaldo, { tipoReporte: 'image' });
+      const imagen = cmMensaje('cliente', Object.assign(cmBase('image'), { image: { link: d.qrUrl, caption: pie } }), pie, respaldo, { tipoReporte: 'image' });
       // El evento que ABRE el cobro: `qr_enviado`, con `referencia` (el pedido) y `monto` (el del carrito, en bolivianos). Cobro real: regla 2 (15 minutos, 3 intentos).
       imagen.evento = 'qr_enviado'; imagen.reglaCobro = 2; imagen.referencia = String(d.pedidoId); imagen.monto = d.monto;
       // Para que el servidor cree el pedido `wa_<referencia>`: solo ids, cantidades y entrega (el servidor recalcula precios y total desde el catálogo).
@@ -272,12 +285,31 @@ if (puerta.ruta === 'sigue') {
   }
 }
 
+// LA RESPUESTA DEL CÓDIGO A UNA PIEZA ENTRA A LA MEMORIA DEL MODELO: cuando la foto, el anuncio o las piezas destacadas se responden por código («Sí, tenemos X: Bs N. ¿Cuántas unidades desea?»), el cliente contesta a ESA pregunta
+// («quiero 1 unidad») y el modelo, que no la veía, preguntaba «¿qué pieza?» (reclamo del 21/12/2026). Se agrega el par (lo del cliente, lo que dijo el código) a `hist`, igual que un turno del modelo; 0 mensajes.
+if (puerta.ruta === 'sigue' && msgs.length === 1 && ['imagen_piezas', 'anuncio', 'anuncio_meta', 'piezas_destacadas'].indexOf(tipoDePlan) >= 0 && Array.isArray(nuevos.mostrados) && typeof msgs[0].texto === 'string' && msgs[0].texto !== '') {
+  // Sin el saludo de la primera vez: lo útil para el modelo es la pieza y la pregunta, y el recuerdo es corto.
+  const dicho = vdParaMemoria(saluda && msgs[0].texto.indexOf(saludo + '\n\n') === 0 ? msgs[0].texto.slice(saludo.length + 2) : msgs[0].texto);
+  if (dicho !== '') {
+    const delCliente = vdParaMemoria(c.plan.textoCliente) || 'Envié la imagen de una pieza.';
+    nuevos.hist = fichaAntes.hist.concat([{ r: 'u', t: delCliente }, { r: 'm', t: dicho }]).slice(-VD_RECUERDOS);
+    ev.hist = fichaAntes.hist;
+  }
+}
+
+// FRENO A LA RÁFAGA DE IMÁGENES (dato `imagenesDeProducto.frenoMinutos`, 1 a 60): la respuesta a una imagen SIN coincidencia (pasar con recepción, o el texto `imagenAlCatalogo`) abre la ventana; «Decidir turno» no responde otra
+// imagen sin coincidencia hasta que termine. Solo si el mensaje salió; una imagen con coincidencia, un comprobante y un texto no la abren. Sin la clave, nada cambia.
+if (puerta.ruta === 'sigue' && t.esMedioVisual === true && msgs.length > 0 && ((tipoDePlan === 'derivar' && d.motivo === 'imagen_sin_coincidencia') || (tipoDePlan === 'catalogo_web' && d.textoFijo === 'imagenAlCatalogo'))) {
+  const baseFreno = typeof base.imagenesDeProducto === 'string' && base.imagenesDeProducto !== '' ? vdDato('imagenesDeProducto') : {};
+  if (Number.isInteger(baseFreno.frenoMinutos) && baseFreno.frenoMinutos >= 1 && baseFreno.frenoMinutos <= 60) { nuevos.imagenFrenoHastaMs = ahora + baseFreno.frenoMinutos * 60 * 1000; ev.imagenFrenoHastaMs = fichaAntes.imagenFrenoHastaMs; }
+}
+
 // EL CATÁLOGO SE OFRECE (MD, puntos 16, 22 y 54-60; orden de Andres del 23/11/2026): el botón «Ver catálogo» va en el MISMO mensaje de texto del saludo, de la respuesta a un anuncio y de la primera pregunta por una pieza,
 // UNA vez por conversación (`catalogoOfrecido`), sin pedido en curso y solo si la consola mandó el enlace (`catalogoWeb.enlace` activo). 0 mensajes extra: el mensaje de texto se vuelve el mismo mensaje con botón.
 {
   const enlaceCat = cwEnlaceCatalogo(c.panel);
   const enCurso = (Array.isArray(fichaAntes.carrito) && fichaAntes.carrito.length > 0) || fichaAntes.qrHastaMs > ahora;
-  const ocasion = saluda || tipoDePlan === 'anuncio' || tipoDePlan === 'anuncio_meta' || tipoDePlan === 'imagen_piezas' || (tipoDePlan === 'modelo' && Array.isArray(nuevos.mostrados) && nuevos.mostrados.length > 0);
+  const ocasion = saluda || tipoDePlan === 'anuncio' || tipoDePlan === 'anuncio_meta' || tipoDePlan === 'imagen_piezas' || tipoDePlan === 'piezas_destacadas' || (tipoDePlan === 'modelo' && Array.isArray(nuevos.mostrados) && nuevos.mostrados.length > 0);
   // Foto exacta, o dato `imagenesDeProducto.catalogoSiempre`: con una imagen de producto el botón sale aunque el catálogo ya se haya ofrecido (sigue sin salir con un pedido en curso ni con más de un mensaje).
   const baseImg = typeof base.imagenesDeProducto === 'string' && base.imagenesDeProducto !== '' ? vdDato('imagenesDeProducto') : {};
   const catalogoSiempre = (d.exacta === true || baseImg.catalogoSiempre === true) && tipoDePlan === 'imagen_piezas';
@@ -317,7 +349,7 @@ if (prueba) numero = telPrueba;
 const sale = msgs.length > 0 && numero !== '';
 resumen.mensajes = sale ? msgs.length : 0;
 if (!sale) return sinSalida(resumen);
-const salida = msgs.map((m, i) => {
+const salida = vdSinEmojis(msgs, base).map((m, i) => {
   m.payload.to = numero;
   const item = {
     para: numero, destino: m.para, payload: m.payload, texto: m.texto, respaldo: m.respaldo,

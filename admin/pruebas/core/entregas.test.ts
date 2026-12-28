@@ -647,7 +647,7 @@ export function violaciones(f: Flujo): Violacion[] {
 
 export const clave = (archivo: string, regla: number, nodo: string): string => `${archivo}#${regla}#${nodo}`;
 
-export interface Excepcion { porque: string; vence: string }
+export interface Excepcion { porque: string; vence: string; renovada?: true }
 
 /**
  * ATENCIÓN: cambiar esta línea, `TOPE_DE_EXCEPCIONES` o cualquier `vence` EXIGE pasar por el agente `seguridad`
@@ -655,8 +655,20 @@ export interface Excepcion { porque: string; vence: string }
  *
  * La fecha de alta del mapa: ninguna excepción vence más de 90 días después (2026-10-03 + 90 = 2027-01-01). */
 export const ALTA_DE_EXCEPCIONES = '2026-10-03';
+/**
+ * ATENCIÓN: cambiar esta fecha, `ARCHIVOS_RENOVADOS` o `TOPE_DE_RENOVADAS` EXIGE pasar por el agente `seguridad`.
+ *
+ * RENOVACIÓN ÚNICA (decisión de Andres por botón, 28/12/2026): 26 excepciones de flujos que no atienden a nadie (descartado, apagado o
+ * histórico) no llegaban a cerrarse antes del 2027-01-01 y habrían dejado en rojo el CI de main. Solo las marcadas `renovada: true` cuentan
+ * sus 90 días desde aquí (2026-12-28 + 90 = 2027-03-28); el resto sigue contando desde el alta, que no se mueve. No hay segunda renovación.
+ */
+export const RENOVACION_DE_EXCEPCIONES = '2026-12-28';
+/** Los únicos flujos cuyas excepciones pueden llevar `renovada`. Ninguno está en vivo: si alguno vuelve a estarlo, primero se cierran las suyas. */
+export const ARCHIVOS_RENOVADOS: readonly string[] = ['bellido-agendamiento.json', 'clientes/demo-a/demo-a-agendamiento.json', 'novuchat-onboarding.json'];
+/** Cuántas se renovaron. SOLO BAJA. */
+export const TOPE_DE_RENOVADAS = 26; // 13 de Bellido A, 12 del Demo A y 1 del onboarding
 /** ATENCIÓN: cambiar este tope exige pasar por el agente `seguridad`. Cuántas excepciones hay hoy. SOLO BAJA: una excepción nueva exige bajar otra, o un PR que cambie este tope y lo justifique. */
-export const TOPE_DE_EXCEPCIONES = 33; // 49 menos las 2 de Venta mínima (PR-7) y las 2 del Demo B (PR-4, #391), menos las 12 de Platinum, baja del 11/11/2026
+export const TOPE_DE_EXCEPCIONES = 26; // 49 menos las 2 de Venta mínima (PR-7) y las 2 del Demo B (PR-4, #391), las 12 de Platinum (baja del 11/11/2026) y las 7 de Bellido B (28/12/2026)
 
 /**
  * `archivo#regla#nodo` → { por qué; qué PR la cierra, y hasta cuándo vale }. EMPIEZA con cada
@@ -664,136 +676,134 @@ export const TOPE_DE_EXCEPCIONES = 33; // 49 menos las 2 de Venta mínima (PR-7)
  */
 export const EXCEPCIONES: Record<string, Excepcion> = {
   'bellido-agendamiento.json#1#Enviar ubicación': {
-    porque: 'flujo A de Bellido, descartado el 01/10 (corre B); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
-    vence: '2027-01-01',
+    porque: 'flujo A de Bellido, DESCARTADO y congelado desde el 01/10: no corre (en vivo está B, agenda mínima); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
+    vence: '2027-01-29',
+    renovada: true,
   },
   'bellido-agendamiento.json#2#Enviar ubicación': {
-    porque: 'flujo A de Bellido, descartado el 01/10 (corre B); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
-    vence: '2027-01-01',
+    porque: 'flujo A de Bellido, DESCARTADO y congelado desde el 01/10: no corre (en vivo está B, agenda mínima); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
+    vence: '2027-01-29',
+    renovada: true,
   },
   'bellido-agendamiento.json#1#Enviar contacto': {
-    porque: 'flujo A de Bellido, descartado el 01/10 (corre B); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
-    vence: '2027-01-01',
+    porque: 'flujo A de Bellido, DESCARTADO y congelado desde el 01/10: no corre (en vivo está B, agenda mínima); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
+    vence: '2027-01-29',
+    renovada: true,
   },
   'bellido-agendamiento.json#2#Enviar contacto': {
-    porque: 'flujo A de Bellido, descartado el 01/10 (corre B); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
-    vence: '2027-01-01',
+    porque: 'flujo A de Bellido, DESCARTADO y congelado desde el 01/10: no corre (en vivo está B, agenda mínima); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
+    vence: '2027-01-29',
+    renovada: true,
   },
   'bellido-agendamiento.json#2#Enviar QR de la seña': {
-    porque: 'flujo A de Bellido, descartado el 01/10 (corre B); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
-    vence: '2027-01-01',
+    porque: 'flujo A de Bellido, DESCARTADO y congelado desde el 01/10: no corre (en vivo está B, agenda mínima); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
+    vence: '2027-01-29',
+    renovada: true,
   },
   'bellido-agendamiento.json#1#Redes del doctor': {
-    porque: 'flujo A de Bellido, descartado el 01/10 (corre B); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
-    vence: '2027-01-01',
+    porque: 'flujo A de Bellido, DESCARTADO y congelado desde el 01/10: no corre (en vivo está B, agenda mínima); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
+    vence: '2027-01-29',
+    renovada: true,
   },
   'bellido-agendamiento.json#2#Redes del doctor': {
-    porque: 'flujo A de Bellido, descartado el 01/10 (corre B); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
-    vence: '2027-01-01',
+    porque: 'flujo A de Bellido, DESCARTADO y congelado desde el 01/10: no corre (en vivo está B, agenda mínima); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
+    vence: '2027-01-29',
+    renovada: true,
   },
   'bellido-agendamiento.json#1#Avisar al doctor (texto)': {
-    porque: 'flujo A de Bellido, descartado el 01/10 (corre B); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
-    vence: '2027-01-01',
+    porque: 'flujo A de Bellido, DESCARTADO y congelado desde el 01/10: no corre (en vivo está B, agenda mínima); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
+    vence: '2027-01-29',
+    renovada: true,
   },
   'bellido-agendamiento.json#3#Reportar ubicación (saliente)::Enviar ubicación': {
-    porque: 'flujo A de Bellido, descartado el 01/10 (corre B); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
-    vence: '2027-01-01',
+    porque: 'flujo A de Bellido, DESCARTADO y congelado desde el 01/10: no corre (en vivo está B, agenda mínima); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
+    vence: '2027-01-29',
+    renovada: true,
   },
   'bellido-agendamiento.json#3#Reportar contacto (saliente)::Enviar contacto': {
-    porque: 'flujo A de Bellido, descartado el 01/10 (corre B); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
-    vence: '2027-01-01',
+    porque: 'flujo A de Bellido, DESCARTADO y congelado desde el 01/10: no corre (en vivo está B, agenda mínima); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
+    vence: '2027-01-29',
+    renovada: true,
   },
   'bellido-agendamiento.json#3#Reportar redes (saliente)::Redes del doctor': {
-    porque: 'flujo A de Bellido, descartado el 01/10 (corre B); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
-    vence: '2027-01-01',
+    porque: 'flujo A de Bellido, DESCARTADO y congelado desde el 01/10: no corre (en vivo está B, agenda mínima); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
+    vence: '2027-01-29',
+    renovada: true,
   },
   'bellido-agendamiento.json#5#Procesar respuesta::aviso': {
-    porque: 'flujo A de Bellido, descartado el 01/10 (corre B); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
-    vence: '2027-01-01',
+    porque: 'flujo A de Bellido, DESCARTADO y congelado desde el 01/10: no corre (en vivo está B, agenda mínima); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
+    vence: '2027-01-29',
+    renovada: true,
   },
   'bellido-agendamiento.json#6#AI Agent (Sofía)::avisa-que-un-humano': {
-    porque: 'flujo A de Bellido, descartado el 01/10 (corre B); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
-    vence: '2027-01-01',
+    porque: 'flujo A de Bellido, DESCARTADO y congelado desde el 01/10: no corre (en vivo está B, agenda mínima); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
+    vence: '2027-01-29',
+    renovada: true,
   },
   'clientes/demo-a/demo-a-agendamiento.json#1#Enviar ubicación': {
-    porque: '«Enviar contacto/ubicación» (continueErrorOutput) con la salida de error sin conectar: el texto dice «toca el botón» y no hay botón; la cierra PR-5 (Demo A)',
-    vence: '2027-01-01',
+    porque: '«Enviar contacto/ubicación» (continueErrorOutput) con la salida de error sin conectar: el texto dice «toca el botón» y no hay botón; la cierra PR-5 (Demo A). Demo A APAGADO desde el 01/12/2026: no se vuelve a encender sin cerrar las suyas',
+    vence: '2027-02-26',
+    renovada: true,
   },
   'clientes/demo-a/demo-a-agendamiento.json#2#Enviar ubicación': {
-    porque: 'el fallo del envío no llega al cliente (el aviso o nada, sin texto de respaldo con botón); la cierra PR-5 (Demo A)',
-    vence: '2027-01-01',
+    porque: 'el fallo del envío no llega al cliente (el aviso o nada, sin texto de respaldo con botón); la cierra PR-5 (Demo A). Demo A APAGADO desde el 01/12/2026: no se vuelve a encender sin cerrar las suyas',
+    vence: '2027-02-26',
+    renovada: true,
   },
   'clientes/demo-a/demo-a-agendamiento.json#1#Enviar contacto': {
-    porque: '«Enviar contacto/ubicación» (continueErrorOutput) con la salida de error sin conectar: el texto dice «toca el botón» y no hay botón; la cierra PR-5 (Demo A)',
-    vence: '2027-01-01',
+    porque: '«Enviar contacto/ubicación» (continueErrorOutput) con la salida de error sin conectar: el texto dice «toca el botón» y no hay botón; la cierra PR-5 (Demo A). Demo A APAGADO desde el 01/12/2026: no se vuelve a encender sin cerrar las suyas',
+    vence: '2027-02-26',
+    renovada: true,
   },
   'clientes/demo-a/demo-a-agendamiento.json#2#Enviar contacto': {
-    porque: 'el fallo del envío no llega al cliente (el aviso o nada, sin texto de respaldo con botón); la cierra PR-5 (Demo A)',
-    vence: '2027-01-01',
+    porque: 'el fallo del envío no llega al cliente (el aviso o nada, sin texto de respaldo con botón); la cierra PR-5 (Demo A). Demo A APAGADO desde el 01/12/2026: no se vuelve a encender sin cerrar las suyas',
+    vence: '2027-02-26',
+    renovada: true,
   },
   'clientes/demo-a/demo-a-agendamiento.json#2#Enviar QR de la seña': {
-    porque: 'el fallo del envío no llega al cliente (el aviso o nada, sin texto de respaldo con botón); la cierra PR-5 (Demo A)',
-    vence: '2027-01-01',
+    porque: 'el fallo del envío no llega al cliente (el aviso o nada, sin texto de respaldo con botón); la cierra PR-5 (Demo A). Demo A APAGADO desde el 01/12/2026: no se vuelve a encender sin cerrar las suyas',
+    vence: '2027-02-26',
+    renovada: true,
   },
   'clientes/demo-a/demo-a-agendamiento.json#3#Reportar ubicación (saliente)::Enviar ubicación': {
-    porque: 'el reporte saliente cuelga del envío sin puerta que lea el id; la cierra PR-5 (Demo A)',
-    vence: '2027-01-01',
+    porque: 'el reporte saliente cuelga del envío sin puerta que lea el id; la cierra PR-5 (Demo A). Demo A APAGADO desde el 01/12/2026: no se vuelve a encender sin cerrar las suyas',
+    vence: '2027-02-26',
+    renovada: true,
   },
   'clientes/demo-a/demo-a-agendamiento.json#3#Reportar contacto (saliente)::Enviar contacto': {
-    porque: 'el reporte saliente cuelga del envío sin puerta que lea el id; la cierra PR-5 (Demo A)',
-    vence: '2027-01-01',
+    porque: 'el reporte saliente cuelga del envío sin puerta que lea el id; la cierra PR-5 (Demo A). Demo A APAGADO desde el 01/12/2026: no se vuelve a encender sin cerrar las suyas',
+    vence: '2027-02-26',
+    renovada: true,
   },
   'clientes/demo-a/demo-a-agendamiento.json#5#Procesar respuesta::aviso': {
-    porque: '«Un humano tomará el chat» sale antes de que el aviso a recepción salga y no depende de él (R4); la cierra PR-5 (Demo A)',
-    vence: '2027-01-01',
+    porque: '«Un humano tomará el chat» sale antes de que el aviso a recepción salga y no depende de él (R4); la cierra PR-5 (Demo A). Demo A APAGADO desde el 01/12/2026: no se vuelve a encender sin cerrar las suyas',
+    vence: '2027-02-26',
+    renovada: true,
   },
   'clientes/demo-a/demo-a-agendamiento.json#6#AI Agent (Sofía)::a-continuacion-llega': {
-    porque: 'el prompt promete un mecanismo (QR, contacto, aviso) sin respaldo de entrega; la cierra PR-5 (Demo A)',
-    vence: '2027-01-01',
+    porque: 'el prompt promete un mecanismo (QR, contacto, aviso) sin respaldo de entrega; la cierra PR-5 (Demo A). Demo A APAGADO desde el 01/12/2026: no se vuelve a encender sin cerrar las suyas',
+    vence: '2027-02-26',
+    renovada: true,
   },
   'clientes/demo-a/demo-a-agendamiento.json#6#AI Agent (Sofía)::avisa-que-un-humano': {
-    porque: 'el prompt promete un mecanismo (QR, contacto, aviso) sin respaldo de entrega; la cierra PR-5 (Demo A)',
-    vence: '2027-01-01',
+    porque: 'el prompt promete un mecanismo (QR, contacto, aviso) sin respaldo de entrega; la cierra PR-5 (Demo A). Demo A APAGADO desde el 01/12/2026: no se vuelve a encender sin cerrar las suyas',
+    vence: '2027-02-26',
+    renovada: true,
   },
   'clientes/demo-a/demo-a-agendamiento.json#6#AI Agent (Sofía)::le-pasas-el-contacto': {
-    porque: 'el prompt promete un mecanismo (QR, contacto, aviso) sin respaldo de entrega; la cierra PR-5 (Demo A)',
-    vence: '2027-01-01',
+    porque: 'el prompt promete un mecanismo (QR, contacto, aviso) sin respaldo de entrega; la cierra PR-5 (Demo A). Demo A APAGADO desde el 01/12/2026: no se vuelve a encender sin cerrar las suyas',
+    vence: '2027-02-26',
+    renovada: true,
   },
   'clientes/demo-a/demo-a-agendamiento.json#6#AI Agent (Sofía)::se-lo-mandas-de-nuevo': {
-    porque: 'el prompt promete un mecanismo (QR, contacto, aviso) sin respaldo de entrega; la cierra PR-5 (Demo A)',
-    vence: '2027-01-01',
-  },
-  'clientes/agenda-minima/agenda-minima.v0.json#1#Enviar a WhatsApp': {
-    porque: 'Bellido B (agenda mínima): ¿Falló el envío? mira solo $json.error, el respaldo no tiene último recurso (error visible) y el reporte saliente no verifica el id; la cierra PR-6 (Bellido B, ventana 2 a 3)',
-    vence: '2027-01-01',
-  },
-  'clientes/agenda-minima/agenda-minima.v0.json#1#Enviar respaldo': {
-    porque: 'Bellido B (agenda mínima): ¿Falló el envío? mira solo $json.error, el respaldo no tiene último recurso (error visible) y el reporte saliente no verifica el id; la cierra PR-6 (Bellido B, ventana 2 a 3)',
-    vence: '2027-01-01',
-  },
-  'clientes/agenda-minima/agenda-minima.v0.json#2#Enviar respaldo': {
-    porque: 'Bellido B (agenda mínima): ¿Falló el envío? mira solo $json.error, el respaldo no tiene último recurso (error visible) y el reporte saliente no verifica el id; la cierra PR-6 (Bellido B, ventana 2 a 3)',
-    vence: '2027-01-01',
-  },
-  'clientes/agenda-minima/agenda-minima.v0.json#3#Reportar mensaje (saliente)::Enviar respaldo': {
-    porque: 'Bellido B (agenda mínima): ¿Falló el envío? mira solo $json.error, el respaldo no tiene último recurso (error visible) y el reporte saliente no verifica el id; la cierra PR-6 (Bellido B, ventana 2 a 3)',
-    vence: '2027-01-01',
-  },
-  'clientes/agenda-minima/agenda-minima.v0.json#3#Reportar mensaje (saliente)::Enviar a WhatsApp': {
-    porque: 'Bellido B (agenda mínima): ¿Falló el envío? mira solo $json.error, el respaldo no tiene último recurso (error visible) y el reporte saliente no verifica el id; la cierra PR-6 (Bellido B, ventana 2 a 3)',
-    vence: '2027-01-01',
-  },
-  'clientes/agenda-minima/agenda-minima.v0.json#5#Config del negocio::aviso': {
-    porque: 'Bellido B: «Ya le avisé al doctor» sale en la misma tanda que la plantilla de emergencia y no depende de que salga (gravedad alta, emergencia clínica); D4 con el doctor; la cierra PR-6 (Bellido B, ventana 2 a 3)',
-    vence: '2027-01-01',
-  },
-  'clientes/agenda-minima/agenda-minima.v0.json#5#Armar mensajes::aviso': {
-    porque: 'Bellido B: «Ya le avisé al doctor» sale en la misma tanda que la plantilla de emergencia y no depende de que salga (gravedad alta, emergencia clínica); D4 con el doctor; la cierra PR-6 (Bellido B, ventana 2 a 3)',
-    vence: '2027-01-01',
+    porque: 'el prompt promete un mecanismo (QR, contacto, aviso) sin respaldo de entrega; la cierra PR-5 (Demo A). Demo A APAGADO desde el 01/12/2026: no se vuelve a encender sin cerrar las suyas',
+    vence: '2027-02-26',
+    renovada: true,
   },
   'novuchat-onboarding.json#5#Traspaso a un asesor::aviso': {
-    porque: 'captación: «Ya le pasé tus datos» sale antes del aviso a NovuChat y no depende de él (R4); la cierra PR-8 (captación R4, después del traspaso)',
-    vence: '2027-01-01',
+    porque: 'captación: «Ya le pasé tus datos» sale antes del aviso a NovuChat y no depende de él (R4); la cierra PR-8 (captación R4, después del traspaso). HISTÓRICO sin fila en versiones-por-cliente: el chat de NovuChat corre clientes/novuchat desde el 10/10',
+    vence: '2027-01-29',
+    renovada: true,
   },
 };
 
@@ -819,10 +829,12 @@ export function problemasDeExcepciones(
   alta: string = ALTA_DE_EXCEPCIONES,
 ): string[] {
   const p: string[] = [];
-  const limite = new Date(`${alta}T00:00:00Z`).getTime() + 90 * 86_400_000;
-  for (const [k, { porque, vence }] of Object.entries(excepciones)) {
+  for (const [k, { porque, vence, renovada }] of Object.entries(excepciones)) {
     const [archivo = '', regla = '', ...resto] = k.split('#');
     const nodo = resto.join('#');
+    if (renovada && !ARCHIVOS_RENOVADOS.includes(archivo)) p.push(`${k}: «renovada» no vale para este archivo`);
+    const desde = renovada ? RENOVACION_DE_EXCEPCIONES : alta;
+    const limite = new Date(`${desde}T00:00:00Z`).getTime() + 90 * 86_400_000;
     const vivas = hoy.get(archivo);
     if (!vivas) { p.push(`${k}: nombra un archivo que no existe`); continue; }
     if (!nodoDeClave(regla, nodo).every((n) => existeNodo(archivo, n))) { p.push(`${k}: nombra un nodo que no existe`); continue; }
@@ -830,7 +842,7 @@ export function problemasDeExcepciones(
     if (!/\bPR-\d+\b/.test(porque)) p.push(`${k}: no dice qué PR la cierra (PR-N)`);
     const t = /^\d{4}-\d{2}-\d{2}$/.test(vence) ? new Date(`${vence}T00:00:00Z`).getTime() : NaN;
     if (Number.isNaN(t)) p.push(`${k}: «vence» no es una fecha AAAA-MM-DD`);
-    else if (t > limite) p.push(`${k}: vence ${vence}, a más de 90 días del alta (${alta})`);
+    else if (t > limite) p.push(`${k}: vence ${vence}, a más de 90 días ${renovada ? 'de la renovación' : 'del alta'} (${desde})`);
     else if (ahora.getTime() > t) p.push(`${k}: VENCIÓ el ${vence}: o se cierra el PR que la quita, o se renueva con una decisión de Andres`);
   }
   return p;
@@ -883,6 +895,7 @@ describe('Entregas: los flujos del disco', () => {
 
   it('el mapa de excepciones solo puede bajar', () => {
     expect(Object.keys(EXCEPCIONES).length).toBeLessThanOrEqual(TOPE_DE_EXCEPCIONES);
+    expect(Object.values(EXCEPCIONES).filter((e) => e.renovada).length).toBeLessThanOrEqual(TOPE_DE_RENOVADAS);
   });
 });
 
@@ -1130,6 +1143,19 @@ describe('Entregas: contrapruebas (cada una falla nombrando el nodo)', () => {
     expect(prob('a.json#2#Enviar QR', { ...ok, vence: '2027-01-01' })).toEqual([]);
     // Al pasar la fecha, la suite falla: una excepción no es un cheque en blanco.
     expect(prob('a.json#2#Enviar QR', ok, new Date('2027-01-01T00:00:00Z'))).toEqual([expect.stringContaining('VENCIÓ')]);
+  });
+
+  it('excepciones renovadas: 90 días desde la renovación, solo en los archivos renovados, y también vencen', () => {
+    const a = 'novuchat-onboarding.json';
+    const hoy = new Map([[a, [{ regla: 2, nodo: 'Enviar QR', detalle: 'x' }]], ['a.json', [{ regla: 2, nodo: 'Enviar QR', detalle: 'x' }]]]);
+    const antes = new Date('2026-12-29T00:00:00Z');
+    const prob = (archivo: string, e: Excepcion, ahora = antes) => problemasDeExcepciones(hoy, { [`${archivo}#2#Enviar QR`]: e }, () => true, ahora);
+    const e: Excepcion = { porque: 'falla; la cierra PR-5', vence: '2027-03-28', renovada: true };
+    expect(prob(a, e)).toEqual([]);
+    expect(prob(a, { ...e, vence: '2027-03-29' })).toEqual([expect.stringContaining('más de 90 días de la renovación')]);
+    expect(prob(a, { porque: e.porque, vence: e.vence })).toEqual([expect.stringContaining('más de 90 días del alta')]);
+    expect(prob('a.json', e)).toEqual([expect.stringContaining('no vale para este archivo')]);
+    expect(prob(a, e, new Date('2027-03-28T00:00:01Z'))).toEqual([expect.stringContaining('VENCIÓ')]);
   });
 
   it('regla 2, sonda A: la réplica del 03/10 con un «Responder al cliente» colgado de la salida de ÉXITO sigue fallando', () => {

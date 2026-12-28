@@ -19,23 +19,19 @@ export const LINEA_DE_BASE: Readonly<Record<string, number>> = {
   'src/central/paginas/Consumo.tsx#jsx-a11y/click-events-have-key-events': 2,
   'src/central/paginas/Consumo.tsx#jsx-a11y/no-noninteractive-element-interactions': 1,
   'src/central/paginas/Consumo.tsx#jsx-a11y/no-static-element-interactions': 1,
-  'src/modulos/captacion/Captacion.tsx#jsx-a11y/label-has-associated-control': 2,
-  'src/modulos/cobros/Cobros.tsx#jsx-a11y/click-events-have-key-events': 2,
-  'src/modulos/cobros/Cobros.tsx#jsx-a11y/no-noninteractive-element-interactions': 1,
-  'src/modulos/cobros/Cobros.tsx#jsx-a11y/no-static-element-interactions': 1,
 };
 
 /** Total de violaciones admitidas. Solo baja. */
-export const TOPE = 16;
+export const TOPE = 10;
 
 /** Desglose por regla (suma `TOPE`). Solo baja. */
 export const TOPE_POR_REGLA: Readonly<Record<string, number>> = {
-  'jsx-a11y/click-events-have-key-events': 4,
-  'jsx-a11y/label-has-associated-control': 3,
+  'jsx-a11y/click-events-have-key-events': 2,
+  'jsx-a11y/label-has-associated-control': 1,
   'jsx-a11y/media-has-caption': 2,
-  'jsx-a11y/no-noninteractive-element-interactions': 4,
+  'jsx-a11y/no-noninteractive-element-interactions': 3,
   'jsx-a11y/no-noninteractive-tabindex': 1,
-  'jsx-a11y/no-static-element-interactions': 2,
+  'jsx-a11y/no-static-element-interactions': 1,
 };
 
 /** Compara lo encontrado con la base. Devuelve los problemas legibles; `[]` si coinciden exactamente. Pura. */

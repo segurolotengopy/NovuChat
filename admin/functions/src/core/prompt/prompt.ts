@@ -431,6 +431,17 @@ export interface Funcionario {
   porDefecto: boolean;
 }
 
+/**
+ * El horario propio de un funcionario solo cuenta si es un mapa con al menos un día.
+ * Un `{}` (lo que escribía la consola al crearlo), una lista, un texto o `null` no
+ * son un horario: el funcionario hereda el del negocio.
+ */
+function horarioPropio(v: unknown): Record<string, unknown> | null {
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return null;
+  const mapa = v as Record<string, unknown>;
+  return Object.keys(mapa).length > 0 ? mapa : null;
+}
+
 export function resolverFuncionarios(
   crudos: Array<{ id: string; datos: Record<string, unknown> }>,
   negocio: Record<string, unknown>,
@@ -461,7 +472,7 @@ export function resolverFuncionarios(
         // Si quedó vacío, hereda el del comercio: un funcionario sin agenda
         // propia no puede quedar sin agenda ninguna.
         || String(negocio['calendarioId'] ?? ''),
-      horarioTrabajo: horarioParaFlujos(f.datos['horarioTrabajo'] ?? negocio['horarios']),
+      horarioTrabajo: horarioParaFlujos(horarioPropio(f.datos['horarioTrabajo']) ?? negocio['horarios']),
       // REFERENCIAS COLGADAS. Las reglas solo pudieron comprobar que `servicios`
       // es una lista de hasta 50 elementos, no que esos identificadores existan.
       // Un servicio borrado del catálogo deja la referencia atrás. Se descartan

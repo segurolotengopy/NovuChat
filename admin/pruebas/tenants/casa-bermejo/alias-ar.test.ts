@@ -1,6 +1,7 @@
 /**
  * ARGENTINA: EL COBRO POR ALIAS EN EL FLUJO DE CASA BERMEJO (B9). Contratos: `pedirAliasArs` y `cotejarAliasArs` (módulo Cobros). Se prueba NEGANDO, con el n8n de mentira:
  * el servidor es un doble; el código de los nodos es el real.
+ * Orden de Andres del 23/12/2026: Casa Bermejo apagó el alias (`cobroPorAliasAr: false`, ver `argentina-pago-con-recepcion-23-12.test.ts`). Estas pruebas siguen probando la pieza común con el dato ENCENDIDO.
  *   - El alias llega en el TURNO SIGUIENTE al pedido (el cliente escribe «pagar»): 0 mensajes agregados; la llamada es del nodo «Avisar al servidor» y el cotejo, del nodo «Cotejar en el servidor».
  *   - `telefono` sale de messages[0].from, jamás del texto ni del modelo; las frases son fijas; NUNCA «pago acreditado/verificado/recibimos tu pago».
  *   - Alias apagado (409 `cerrado`): vuelve el comportamiento de antes, sin prometer nada.
@@ -31,7 +32,7 @@ const conBoton = (t: ReturnType<typeof hablar>) => t.mensajes.some((x) => JSON.s
 /** El modelo sano de Argentina: agrega la billetera y devuelve el nombre en el paso del nombre y el DNI (nunca el modo: lo fija el botón «Envío»; el DNI y el destino los lee el código). */
 const modeloAr = (texto = 'Con gusto, lo anoto.', extra: Record<string, unknown> = {}): ((ll: LlamadaDoble) => Record<string, unknown>) => (ll) => modelo(texto, { lineas: [{ id: BIL, cantidad: 1 }], ...extra, entrega: textoAlModelo(ll) === 'Ana Pérez 30123456' ? { nombre: 'Ana Pérez' } : {} });
 function conPedido(o: Opciones = {}) {
-  const m = crear({ catalogo: catAr(), modeloDice: modeloAr(), medio: { clasificacion: { ...COMPROBANTE, monto: '450.000,00', cuentaDestino: '', alias: ALIAS, operacion: 'OP123456' } }, ...o });
+  const m = crear({ catalogo: catAr(), modeloDice: modeloAr(), medio: { clasificacion: { ...COMPROBANTE, monto: '450.000,00', cuentaDestino: '', alias: ALIAS, operacion: 'OP123456' } }, ...o, base: { cobroPorAliasAr: true, ...(o.base ?? {}) } });
   // La entrega se captura de verdad (botón «Envío» y un mensaje de datos validado por el código); el resumen sale con «Confirmar pedido» y «Corregir datos», y recién el «pagar» escrito (con el pedido ya completo) lo cierra.
   hablar(m, ARG, mTexto('una billetera'));
   hablar(m, ARG, mToque('entrega:envio', 'Envío'));
@@ -115,7 +116,7 @@ describe('«pagar» pide el alias (turno siguiente)', () => {
     const texto = textos(t).join(' ');
     expect(t.mensajes).toHaveLength(1);
     expect(texto).toContain(ALIAS);
-    expect(texto).toMatch(/ARS 450\.000/);
+    expect(texto).toMatch(/\$ 450\.000/   /* 23/12/2026, 2a: el «+54» ve «$» */);
     expect(texto).toMatch(/\b(29|30) minutos/);
     expect(texto).toMatch(/foto del comprobante/);
     expect(t.avisos).toHaveLength(0);
@@ -135,7 +136,7 @@ describe('«pagar» pide el alias (turno siguiente)', () => {
     const { m } = conPedido();
     servidor(m, () => abierto(m, { venceEn: new Date(m.ahora() + 10 * 60_000).toISOString(), reutilizado: true }));
     const t = hablar(m, ARG, mTexto('quiero pagar'));
-    expect(textos(t).join(' ')).toMatch(/\b(9|10) minutos/);
+    expect(textos(t).join(' ')).toMatch(/\b(9|10|11) minutos/);   // la espera de la ráfaga (2 s, tramo 3b, 18/12/2026) mueve el reloj de mentira y el redondeo cae un minuto más arriba
     expect(textos(t).join(' ')).toContain(ALIAS);
   });
   it('NEGADO (alias apagado): 409 cerrado vuelve al comportamiento de antes —el pago lo coordina recepción, con el botón— sin alias, sin aviso nuevo y sin prometer', () => {
@@ -259,7 +260,7 @@ describe('el comprobante de Argentina: cotejarAliasArs', () => {
   });
   it('monto_distinto: dice los dos montos y pide el correcto; sin aviso', () => {
     const t = foto(conAlias(), codigo('monto_distinto', { montoLeidoCentavos: 5000000 }));
-    expect(textos(t).join(' ')).toMatch(/el comprobante dice ARS 50\.000 y tu pedido es de ARS 450\.000/);
+    expect(textos(t).join(' ')).toMatch(/el comprobante dice \$ 50\.000 y tu pedido es de \$ 450\.000/);
     expect(textos(t).join(' ')).toMatch(/comprobante correcto/);
     expect(t.avisos).toHaveLength(0);
     for (const x of todo(t)) expect(x).not.toMatch(PROHIBIDO);
@@ -304,13 +305,14 @@ describe('el comprobante de Argentina: cotejarAliasArs', () => {
     expect(llamadas).toHaveLength(0);
     expect(t.avisos).toHaveLength(1);
     expect(conBoton(t)).toBe(true);
-    expect(textos(t).join(' ')).toMatch(/no tengo un pago por alias abierto/);
+    // Orden de Andres del 23/12/2026 («quita el alias de pagos para Bermejo, coloca el mensaje de comunicación con recepción»): el texto del comercio ya no nombra el alias.
+    expect(textos(t).join(' ')).toMatch(/el pago en Argentina lo revisa recepción/);
   });
   it('NEGADO: Bolivia sigue cotejando contra cotejarComprobanteVenta con el cuerpo de siempre (telefono, legible, leido de seis campos, idMeta, ruta)', () => {
     const m = crear({ entregaPrevia: ENTREGA, modeloDice: modelo('Con gusto.', { lineas: [{ id: BIL, cantidad: 1 }] }), medio: { clasificacion: { ...COMPROBANTE, alias: 'no.debe.viajar', operacion: 'OPNOVIAJA' } } });
     hablar(m, ANA, mTexto('una billetera'));
     hablar(m, ANA, mTexto('quiero pagar'));
-    m.dobles['Traer configuración'] = () => ({ statusCode: 200, body: { tenantId: 'casa-bermejo', estadoComercio: 'activo', datosDelNegocio: { nombreNegocio: 'Tienda de prueba' }, operacion: { numeroRecepcion: '59100000031', prefijosPermitidos: ['591', '54'] }, atencion: { estado: 'normal' }, catalogo: CATALOGO.map((c) => ({ ...c })), venta: { mediaIdQr: 'media-qr-1' }, cobroReal: { nombreCuenta: 'Cuenta', banco: 'Banco' }, cobro: { activo: true, qr: { url: 'https://qr.example.com/q.png' }, pendiente: true, monto: 450, pedido: 'WL1', regla: 2 } } });
+    m.dobles['Traer configuración'] = () => ({ statusCode: 200, body: { tenantId: 'casa-bermejo', estadoComercio: 'activo', datosDelNegocio: { nombreNegocio: 'Tienda de prueba' }, operacion: { numeroRecepcion: '59100000031', prefijosPermitidos: ['591', '54'] }, atencion: { estado: 'normal' }, catalogo: CATALOGO.map((c) => ({ ...c })), venta: { mediaIdQr: 'media-qr-1' }, cobroReal: { nombreCuenta: 'Cuenta', banco: 'Banco' }, cobro: { activo: true, qr: { url: 'https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }, pendiente: true, monto: 450, pedido: 'WL1', regla: 2 } } });
     servidor(m, () => ({ statusCode: 200, body: { estado: 'valido', importe: 450, avisarComercio: true } }));
     hablar(m, ANA, mImagen({ caption: '' }));
     const ll = llamadas.find((x) => /cotejar/.test(x.url));
@@ -384,8 +386,8 @@ describe('piezas puras y guardias', () => {
       expect(t).toMatch(/alias\s+el ALIAS/);
     }
   });
-  it('el flujo sigue en 72 nodos (producción, con el webhook del carrito) y 66 (prueba): 57 y 52 más los 2 del indicador de escritura (21/11/2026), los 4 de la rama del guardado de la imagen saliente y los 8 de la rama del miniCRM (14/12/2026)', () => {
-    expect((PRODUCCION.nodes as unknown[]).length).toBe(72);
-    expect((PRUEBA.nodes as unknown[]).length).toBe(66);
+  it('el flujo tiene 90 nodos (producción, con el webhook del carrito) y 82 (prueba), con los 7 del control de respaldo (26/12/2026), con los 4 de la ráfaga y los 2 de Claude Haiku 5.5 (18/12/2026): 57 y 52 más los 2 del indicador de escritura (21/11/2026), los 4 de la rama del guardado de la imagen saliente y los 8 de la rama del miniCRM (14/12/2026)', () => {
+    expect((PRODUCCION.nodes as unknown[]).length).toBe(90);
+    expect((PRUEBA.nodes as unknown[]).length).toBe(82);
   });
 });

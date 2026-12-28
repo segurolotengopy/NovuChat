@@ -13,7 +13,6 @@ import type { LlamadaDoble, ResultadoTurno } from '../../lib/n8n-de-mentira';
 import { ANA, CATALOGO, REC, catalogoOk, completarEnvio, crear, hablar, mLista, mTexto, mToque, modelo, type Opciones } from './mundo';
 import { ENLACE_CATALOGO, electro } from './catalogo-electro';
 
-const NO_TENEMOS = /no tenemos|no encuentro|no contamos|no disponemos|no manejamos|no vendemos|no hay /i;
 interface Op { usted?: boolean; enlace?: string; modeloDice?: (ll: LlamadaDoble) => J; items?: J[] }
 const abrir = (op: Op = {}) => crear({
   catalogo: catalogoOk({}, (op.items ?? electro()) as never), enlaceCatalogo: op.enlace === undefined ? ENLACE_CATALOGO : op.enlace,
@@ -47,7 +46,7 @@ describe('F-A: con un pedido en curso, ningún texto del modelo que niegue exist
   const CON_VERBO = [(x: string) => `¿tienen ${x}?`, (x: string) => `tienen ${x}`, (x: string) => `¿hay ${x}?`, (x: string) => `${x} hay?`, (x: string) => `¿venden ${x}?`, (x: string) => `también quiero saber si venden ${x}`, (x: string) => `quisiera saber si tienen ${x}`, (x: string) => `¿y tienen ${x}?`];
   const SIN_VERBO = [(x: string) => `¿y ${x}?`, (x: string) => `${x}?`, (x: string) => `¿${x}?`, (x: string) => `y ${x}?`];
   for (const usted of [false, true]) {
-    it(`${usted ? 'usted' : 'tú'}: 40 formas al azar (semilla 1151), con un televisor en el pedido: «no figura» + botón, sin aviso, sin el texto del modelo, pedido intacto; con verbo, sin llamar al modelo`, () => {
+    it(`${usted ? 'usted' : 'tú'}: 40 formas al azar (semilla 1151), con un televisor en el pedido: va al modelo y su negación de lo que no figura sale (Silvana prevalece, 18/12/2026), sin aviso ni «agotado», pedido intacto`, () => {
       const r = azar(1151);
       for (let i = 0; i < 40; i++) {
         const pieza = elegir(r, PIEZAS);
@@ -63,13 +62,13 @@ describe('F-A: con un pedido en curso, ningún texto del modelo que niegue exist
         const frase = forma(x);
         const t = decir(m, frase);
         const ctx = `«${frase}» / modelo «${neg(pieza)}»`;
+        // «Silvana prevalece», orden de Andres del 18/12/2026 (casos 3 y 4 de su n.º 5, y el n.º 9 también con un pedido en curso): la pregunta por algo que NO figura va al MODELO,
+        // y su negación de algo que el catálogo vivo no tiene SALE. Lo que no cambia: sin aviso, sin «agotado» y el pedido intacto. (Antes, F-A del #1151: «no figura» del código, sin modelo.)
         expect(t.avisos, ctx).toHaveLength(0);
-        expect(todo(t), ctx).toContain('es lo que ofrecemos');
-        expect(todo(t), ctx).not.toMatch(NO_TENEMOS);
-        expect(todo(t), ctx).not.toMatch(/pero tenemos televisores|por el momento|solo electrodom/i);
-        expect(conBotonAparte(t) || hayLista(t), ctx).toBe(true);
+        expect(modeloLlamado(t), ctx).toBe(true);
+        expect(todo(t), ctx).toContain(neg(pieza).split(/[.;,]/)[0]!);
+        expect(todo(t), ctx).not.toMatch(/agotad/i);
         expect((ficha(m)['carrito'] as J[]).length, ctx).toBe(1);
-        if (conVerbo) expect(modeloLlamado(t), `${ctx}: lo resuelve el código antes del modelo`).toBe(false);
       }
     });
   }
@@ -175,7 +174,9 @@ describe('(m) «Una vez»: el botón aparte «Ver catálogo» sale con la PRIMER
     const t4 = decir(m, '¿tienen bicicletas?');
     const t5 = decir(m, '¿qué venden?');
     expect(conBotonAparte(t1)).toBe(true);
-    for (const t of [t2, t3, t4, t5]) { expect(hayLista(t)).toBe(true); expect(conBotonAparte(t)).toBe(false); expect(t.mensajes).toHaveLength(1); }
+    for (const t of [t2, t3, t4]) { expect(hayLista(t)).toBe(true); expect(conBotonAparte(t)).toBe(false); expect(t.mensajes).toHaveLength(1); }
+    // Decisión 2 de Andres (23/12/2026): «¿qué venden?» con el catálogo ya ofrecido sale en UN mensaje de texto con las categorías y el botón.
+    expect(hayLista(t5)).toBe(false); expect(t5.mensajes).toHaveLength(1); expect(JSON.stringify(t5.mensajes.map((x) => x.payload))).toContain('cta_url');
     expect(todo(t4)).toContain('Sobre "bicicletas", esto es lo que ofrecemos');
     expect([t1, t2, t3, t4, t5].flatMap((t) => t.mensajes).length).toBe(6);   // 5 respuestas + 1 botón
   });

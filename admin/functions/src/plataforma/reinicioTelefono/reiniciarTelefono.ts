@@ -30,7 +30,7 @@ import { exigirPropietario, exigirSesionReciente } from '../../core/seguridad/au
 import { almacenDeMedios } from '../../core/medios/almacen.js';
 import { ID_TENANT, auditar, db, texto } from '../../central/comunes.js';
 import {
-  TENANTS_RESERVADOS, clave, esFlujoDelTenant, fichaConFlujo, leerTodo, limpiar, nodosProhibidos, resumen, validarBaseUrl,
+  RESERVADO_CON_REINICIO, TENANTS_RESERVADOS, clave, esFlujoDelTenant, fichaConFlujo, leerTodo, limpiar, nodosProhibidos, resumen, validarBaseUrl,
   type CfgNucleo, type DatosRespaldo, type N8nNucleo, type ResultadoLimpieza, type VeredictoReinicio,
 } from './nucleo.js';
 
@@ -167,7 +167,9 @@ export const reiniciarTelefono = onCall({ timeoutSeconds: 540, secrets: [REINICI
   const firestore = db();
   const conf = leerConfiguracion((await firestore.doc(RUTA_CONFIG).get()).data());
   if (!conf) throw error('failed-precondition', 'reinicio-sin-configurar', 'El reinicio de teléfonos no está configurado.');
-  if (TENANTS_RESERVADOS.includes(tenantId) || /^(novuchat.*|ensayo|demo(-.*)?)$/.test(tenantId) || conf.excluidos.includes(tenantId)) {
+  const reservado = tenantId !== RESERVADO_CON_REINICIO
+    && (TENANTS_RESERVADOS.includes(tenantId) || /^(novuchat.*|ensayo|demo(-.*)?)$/.test(tenantId));
+  if (reservado || conf.excluidos.includes(tenantId)) {
     throw error('permission-denied', 'comercio-no-reiniciable', 'Ese comercio no admite reinicio de teléfonos.');
   }
   const ficha = await firestore.doc(`tenants/${tenantId}`).get();

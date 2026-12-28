@@ -17,7 +17,7 @@ const releListo = /^http:\/\/[A-Za-z0-9._-]+(:[0-9]{2,5})?$/.test(releBase);
 // ADJUNTOS (B3): un mensaje con `tipo` image|audio|document se planifica aparte. Se valida la
 // FORMA del reclamo (el servidor ya la valida; esto es el cinturon) y sale con `ruta: 'adjunto'`
 // y `cuerpoAdjunto` SIN el id de Meta: el id lo pone `Preparar envío del adjunto` tras la subida.
-// NUNCA hay `link`: el medio se sube a Meta con `/media` y se envia por `id`.
+// NUNCA hay `link`: el medio se sube (a Meta con `/media`, o al rele) y se envia por `id`.
 const MIMES = {
   image: { 'image/jpeg': 'jpg', 'image/png': 'png' },
   audio: { 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/aac': 'aac' },
@@ -35,14 +35,32 @@ const TOPES = { image: 5 * 1024 * 1024, audio: 16 * 1024 * 1024, document: 16 * 
 const NOMBRE_MALO = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb/\\]/;
 let adjuntosEnLote = 0;
 
+// SOLO canal `rele`: el rele es mas estricto con el nombre que el servidor (un U+202F de una captura pasa la subida y
+// falla en el envio). Espacios raros -> espacio comun; fuera controles, formato, sin asignar, separadores de linea y
+// barras (tambien las de ancho completo); maximo 240 unidades UTF-16 cortando por puntos de codigo, con su extension.
+function nombreParaRele(nombre, ext) {
+  const limpio = nombre
+    .replace(/[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, ' ')
+    .replace(/[\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Cs}\p{Zl}\p{Zp}\/\\\uff0f\uff3c]/gu, '')
+    .trim();
+  const conExt = limpio.toLowerCase().endsWith('.' + ext);
+  const sufijo = conExt ? limpio.slice(-(ext.length + 1)) : '';
+  const letras = Array.from(conExt ? limpio.slice(0, -(ext.length + 1)) : limpio);
+  while (letras.join('').length + sufijo.length > 240) letras.pop();
+  const base = letras.join('').trim();
+  return base === '' ? 'documento.' + ext : base + sufijo;
+}
+
 function planAdjunto(p, tipo, mensajeId, conversacionId, to, canal, claveRele, texto) {
   const a = p.adjunto;
   let sinEnvio = '';
   let reintentable = false;
   if (!mensajeId || !conversacionId) sinEnvio = 'NV-RECLAMO';
   else if (!Object.prototype.hasOwnProperty.call(MIMES, tipo)) sinEnvio = 'NV-TIPO';
-  else if (canal !== 'graph') sinEnvio = 'NV-ADJUNTO-CANAL';
+  else if (canal !== 'graph' && canal !== 'rele') sinEnvio = 'NV-ADJUNTO-CANAL';
   else if (!/^[0-9]{8,15}$/.test(to)) sinEnvio = 'NV-DESTINO';
+  else if (canal === 'rele' && !/^[A-Za-z0-9_.:-]{16,128}$/.test(claveRele)) sinEnvio = 'NV-CLAVE';
+  else if (canal === 'rele' && !releListo) { sinEnvio = 'NV-RELE-CONFIG'; reintentable = true; }
   else {
     let forma = false;
     if (a === null || typeof a !== 'object' || Array.isArray(a)) forma = true;
@@ -61,7 +79,7 @@ function planAdjunto(p, tipo, mensajeId, conversacionId, to, canal, claveRele, t
   if (sinEnvio) return { json: { ...base, adjunto: null, cuerpoAdjunto: null } };
   const medio = {};
   if (a.leyenda !== undefined) medio.caption = a.leyenda;
-  if (tipo === 'document' && a.nombre !== undefined) medio.filename = a.nombre;
+  if (tipo === 'document' && a.nombre !== undefined) medio.filename = canal === 'rele' ? nombreParaRele(a.nombre, MIMES[tipo][a.mime]) : a.nombre;
   if (tipo === 'audio' && a.voz === true) medio.voice = true;
   return { json: {
     ...base,

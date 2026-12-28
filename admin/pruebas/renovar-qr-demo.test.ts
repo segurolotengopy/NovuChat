@@ -107,7 +107,9 @@ describe('renovar-qr-demo.mjs', () => {
     expect(d.get('cobroReal')).toEqual({ activo: true, banco: 'x' });
     expect(d.get('costoDelivery')).toBe(7);
     expect(Object.keys(d.data() ?? {}).sort())
-      .toEqual(['actualizadoEn', 'actualizadoPor', 'cobroReal', 'costoDelivery', 'mediaIdQr']);
+      .toEqual(['actualizadoEn', 'actualizadoPor', 'cobroReal', 'costoDelivery', 'mediaIdQr', 'mediaIdQrEscritoEn']);
+    // La fecha de escritura la lee el control de vencimientos: sin ella no hay cuenta de los 30 días.
+    expect(d.get('mediaIdQrEscritoEn')?.toMillis?.()).toBeGreaterThan(Date.now() - 120_000);
     // Ningún otro documento de config se creó.
     expect((await db.collection(`tenants/${DEMO}/config`).get()).size).toBe(1);
     const aud = await db.collection(`tenants/${DEMO}/auditoria`).get();

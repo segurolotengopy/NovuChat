@@ -5,7 +5,7 @@ import { useSesion } from '../../core/lib/contexto';
 import {
   IDS_CAMPOS, camposVisibles, variantesDeFicha,
 } from '../../../../functions/src/central/campos-del-asistente';
-import type { IdCampo, IdVariante } from '../../../../functions/src/central/campos-del-asistente';
+import type { FichaConVariantes, IdCampo, IdVariante } from '../../../../functions/src/central/campos-del-asistente';
 
 /**
  * Los campos de Configuración que el asistente de ESTE comercio usa
@@ -21,14 +21,16 @@ export function useCamposDelAsistente(tenantId: string | undefined):
   { visibles: ReadonlySet<IdCampo> | null; ocultosPorVariante: IdCampo[] } {
   const { permisos } = useSesion();
   const [variantes, setVariantes] = useState<IdVariante[] | null | undefined>(undefined);
+  const [ficha, setFicha] = useState<FichaConVariantes | undefined>(undefined);
   useEffect(() => {
     if (!tenantId) { setVariantes(undefined); return; }
     setVariantes(undefined);
+    setFicha(undefined);
     return onSnapshot(doc(db, 'tenants', tenantId),
-      (d) => setVariantes(variantesDeFicha(d.data())),
+      (d) => { setFicha(d.data()); setVariantes(variantesDeFicha(d.data())); },
       () => setVariantes(null));
   }, [tenantId]);
   if (variantes === undefined) return { visibles: null, ocultosPorVariante: [] };
-  const visibles = permisos.propietario ? new Set<IdCampo>(IDS_CAMPOS) : camposVisibles(variantes);
+  const visibles = permisos.propietario ? new Set<IdCampo>(IDS_CAMPOS) : camposVisibles(variantes, ficha);
   return { visibles, ocultosPorVariante: IDS_CAMPOS.filter((c) => !visibles.has(c)) };
 }

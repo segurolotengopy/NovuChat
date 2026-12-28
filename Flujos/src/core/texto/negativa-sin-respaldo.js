@@ -2,6 +2,7 @@
 // Regla (Andres, 08/12/2026): las consultas se responden en afirmativo y lo que no se sabe se pasa a recepción. El prompt no es una barrera: esta pieza lo hace cumplir en código; quien la llama quita la oración y responde con la derivación.
 // op = { norm, oraciones, respaldos, temas, consulta }:
 //   temas            → (opcional) expresión (sobre texto normalizado, sin las banderas g ni y) con los temas de servicio PROPIOS del comercio; se suma a los temas de servicio de la pieza. Sin ella, la conducta es la de siempre;
+//   formasAdicionales→ (opcional) expresión (sobre texto normalizado, sin las banderas g ni y) con formas de negativa PROPIAS del comercio («no disponemos»); se suma a las formas de la pieza. Sin ella, la conducta es la de siempre y la lista de formas no cambia;
 //   consulta         → (opcional) el texto del cliente al que responde el modelo; permite reconocer la negativa suelta («Por ahora no.»);
 //   norm(texto)      → texto en minúsculas y sin tildes (el normalizador del flujo);
 //   oraciones(texto) → lista de oraciones del texto (el partidor del flujo, en el orden y con el formato del original);
@@ -30,6 +31,8 @@ function ctNegativaSinRespaldo(texto, op) {
   const respaldos = op.respaldos !== null && typeof op.respaldos === 'object' && typeof op.respaldos.test === 'function' ? op.respaldos : null;
   const temas = op.temas !== null && op.temas !== undefined ? op.temas : null;
   if (temas !== null && (typeof temas.test !== 'function' || temas.global || temas.sticky)) throw new Error('ctNegativaSinRespaldo: temas debe ser una expresion sin las banderas g ni y');
+  const formasExtra = op.formasAdicionales !== null && op.formasAdicionales !== undefined ? op.formasAdicionales : null;
+  if (formasExtra !== null && (typeof formasExtra.test !== 'function' || formasExtra.global || formasExtra.sticky)) throw new Error('ctNegativaSinRespaldo: formasAdicionales debe ser una expresion sin las banderas g ni y');
   const esTema = (n) => CT_TEMA_DE_SERVICIO.test(n) || (temas !== null && temas.test(n));
   const consulta = typeof op.consulta === 'string' ? op.norm(op.consulta) : '';
   const consultaDeServicio = esTema(consulta) && !CT_PIDE_DATOS.test(consulta);
@@ -39,7 +42,7 @@ function ctNegativaSinRespaldo(texto, op) {
     const n = op.norm(o);
     const pregunta = /^[\s¿¡]*¿/.test(o) || /\?\s*$/.test(o);
     if (pregunta || CT_CORTESIAS_SIN_NEGATIVA.test(n) || CT_PIDE_DATOS.test(n) || (respaldos !== null && respaldos.test(n))) return false;
-    if (esTema(n) && CT_FORMAS_DE_NEGATIVA.some((re) => re.test(n))) return true;
+    if (esTema(n) && (CT_FORMAS_DE_NEGATIVA.some((re) => re.test(n)) || (formasExtra !== null && formasExtra.test(n)))) return true;
     return consultaDeServicio && (CT_NEGATIVA_SUELTA.test(n) || (consultaNiega && CT_SOLO_CONFIRMA.test(n)));
   };
   const marcas = lista.map(esNegativa);

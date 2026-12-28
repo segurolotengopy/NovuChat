@@ -1062,6 +1062,12 @@ describe('cbEstadoParaAviso simulado y la red del texto simulado', () => {
 });
 
 describe('cbQrVencido y el texto del QR vencido', () => {
+  it('es la MISMA función que la del cobro común de las ventas digitales (dos sitios, un solo criterio)', () => {
+    const cuerpo = (t: string): string => /function cbQrVencido\(cobro, ahoraMs\) \{[\s\S]*?\n\}/.exec(t)?.[0] ?? '';
+    const comun = readFileSync(join(RAIZ, '../../../src/modulos/venta-digital/cobro.js'), 'utf8');
+    expect(cuerpo(LIB)).not.toBe('');
+    expect(cuerpo(comun)).toBe(cuerpo(LIB));
+  });
   const real = (venceEl: unknown) => ({ modo: 'real', activo: true, qrUrl: URL_QR, venceEl });
   const FIN_5 = Date.UTC(2026, 9, 6, 3, 59, 59); // 05/10/2026 23:59:59 en La Paz (UTC-4)
   it('vale hasta las 23:59:59 de La Paz del último día y desde ese segundo está vencido (igual que `imagenDeCobro`)', () => {

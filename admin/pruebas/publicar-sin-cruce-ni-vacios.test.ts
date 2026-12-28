@@ -112,6 +112,22 @@ describe('credenciales: ninguna termina en otro comercio', () => {
     expect(enviadas).toContain('Guardar imagen enviada=NovuChat ingesta (cliente10)');
     for (const e of enviadas) expect(e).not.toMatch(/Walisuma|cliente09/);
   });
+  it('un nodo NUEVO con la llave del rele del PROPIO alias («AAB1 envío · cliente10») entra con esa credencial, sin cruce', () => {
+    const RELE = { id: 'r10', name: 'AAB1 envío · cliente10' };
+    const origen = flujo([...vivo.nodes, nodo('Ficha del anuncio', {}, { [H]: RELE })]);
+    const { r, out, enviado } = publicar(vivo, [...TODAS, RELE], origen, ['--aplicar']);
+    expect(r.status, out).toBe(0);
+    expect(out).not.toContain('CRUZA comercios');
+    expect(nombresEnviados(enviado)).toContain('Ficha del anuncio=AAB1 envío · cliente10');
+  });
+  it('NEGADO: un nodo NUEVO con la llave del rele de OTRO alias («AAB1 envío · cliente09») falla cerrado y no envia nada', () => {
+    const RELE_OTRA = { id: 'r09', name: 'AAB1 envío · cliente09' };
+    const origen = flujo([...vivo.nodes, nodo('Ficha del anuncio', {}, { [H]: RELE_OTRA })]);
+    const { r, out, enviado } = publicar(vivo, [...TODAS, RELE_OTRA], origen, ['--aplicar']);
+    expect(r.status).not.toBe(0);
+    expect(out).toContain('CRUZA comercios');
+    expect(enviado).toBeNull();
+  });
   it('un nodo NUEVO sin candidata unica del propio comercio: falla cerrado y no envia nada', () => {
     // el vivo tiene DOS credenciales de ingesta propias con el mismo proposito: no hay una unica
     const vivoDoble = flujo([nodo('Guardar medio', {}, { [H]: INGESTA }), nodo('Otro envio', {}, { [H]: { id: 'i11', name: 'NovuChat ingesta (cliente10) bis' } })]);
@@ -284,5 +300,30 @@ describe('--valores-del-vivo en la Config', () => {
     const { r, texto } = preparar(ver, vacio, ['| `REEMPLAZAR_NOMBRE_DEL_NEGOCIO` | Tienda De Otro |']);
     expect(r.status).toBe(0);
     expect(texto()).toContain('Tienda De Otro');
+  });
+});
+
+describe('--conservar-credencial-tipo: el vivo conserva su credencial de ese tipo (variante de prueba con su Gemini de pruebas, 18/12/2026)', () => {
+  const G = 'googlePalmApi';
+  const PRUEBAS = { id: 'gp1', name: 'Gemini de pruebas (ficticia)' };
+  const PROD = { id: 'gp2', name: 'Gemini de produccion (ficticia)' };
+  const creds = [{ ...PRUEBAS, tipo: G }, { ...PROD, tipo: G }];
+  const vivo = flujo([nodo('Describir imagen', {}, { [G]: PRUEBAS }), nodo('Transcribir audio', {}, { [G]: PRUEBAS })]);
+  const origen = flujo([nodo('Describir imagen', {}, { [G]: PROD }), nodo('Transcribir audio', {}, { [G]: PROD }), nodo('Nodo nuevo Gemini', {}, { [G]: PROD })]);
+  const enviadas = (e: ReturnType<typeof flujo> | null) => (e?.nodes ?? []).flatMap((x) => Object.values(x.credentials ?? {}).map((c) => `${x.name}=${c.name}`));
+  it('con la opción: los nodos del vivo conservan la de pruebas y el diagnóstico lo dice; un nodo NUEVO recibe la nombrada', () => {
+    const { r, out, enviado } = publicar(vivo, creds, origen, ['--aplicar', '--conservar-credencial-tipo', G]);
+    expect(r.status, out).toBe(0);
+    expect(out).toContain('credencial conservada por tipo (googlePalmApi): Describir imagen');
+    const e = enviadas(enviado);
+    expect(e).toContain('Describir imagen=Gemini de pruebas (ficticia)');
+    expect(e).toContain('Transcribir audio=Gemini de pruebas (ficticia)');
+    expect(e).toContain('Nodo nuevo Gemini=Gemini de produccion (ficticia)');
+  });
+  it('NEGADO: sin la opción, gana la credencial que el JSON nombra (comportamiento de siempre)', () => {
+    const { r, out, enviado } = publicar(vivo, creds, origen, ['--aplicar']);
+    expect(r.status, out).toBe(0);
+    expect(out).not.toContain('credencial conservada por tipo');
+    expect(enviadas(enviado)).toContain('Describir imagen=Gemini de produccion (ficticia)');
   });
 });

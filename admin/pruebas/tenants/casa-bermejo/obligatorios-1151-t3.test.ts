@@ -34,24 +34,24 @@ describe('O5 (F-A): con un pedido en curso, una pieza que no existe la contesta 
   // El modelo ADVERSO: en el primer turno agrega un televisor; después niega todo («No tenemos bicicletas»).
   const adverso = (): ((ll: LlamadaDoble) => J) => { let n = 0; return () => { n++; return n === 1 ? modelo('Anotado.', { lineas: [{ id: 'televisores-1', cantidad: 1 }] }) : modelo('No tenemos bicicletas, lo siento.'); }; };
   for (const usted of [false, true]) {
-    it(`${usted ? 'usted' : 'tú'}: «¿tienen bicicletas?» con un televisor en el pedido: «no figura» + categorías + botón, sin modelo y sin «No tenemos»`, () => {
+    it(`${usted ? 'usted' : 'tú'}: «¿tienen bicicletas?» con un televisor en el pedido: va al modelo y su negación de lo que no figura sale (Silvana prevalece, 18/12/2026), sin aviso y sin tocar el pedido`, () => {
       const m = abrir({ usted, modeloDice: adverso() });
       const t0 = decir(m, 'me llevo el televisor samsung de 30 pulgadas');
       expect(t0.fallo).toBeFalsy();
       const ficha0 = ((m.sd['casabermejo'] as Record<string, J>)[ANA] as J);
       expect((ficha0['carrito'] as J[]).length, 'el pedido en curso existe').toBe(1);
       const t = decir(m, '¿tienen bicicletas?');
-      expect(modeloLlamado(t), 'no llega al modelo').toBe(false);
-      expect(t.avisos, 'sin aviso: ya no deriva (F-A)').toHaveLength(0);
-      expect(todoTexto(t)).toContain('Sobre "bicicletas", esto es lo que ofrecemos');
-      expect(tipos(t)).toBe('list+cta_url');
-      expect(todoTexto(t)).not.toMatch(NO_TENEMOS);
+      // «Silvana prevalece», orden de Andres del 18/12/2026 (casos 3 y 4 de su n.º 5 y el n.º 9 con un pedido en curso; antes F-A del #1151, por código): llega al modelo y su negación de algo que NO figura sale.
+      expect(modeloLlamado(t), 'llega al modelo').toBe(true);
+      expect(t.avisos, 'sin aviso').toHaveLength(0);
+      expect(todoTexto(t)).toContain('No tenemos bicicletas');
+      expect(todoTexto(t)).not.toMatch(/agotad/i);
       const ficha1 = ((m.sd['casabermejo'] as Record<string, J>)[ANA] as J);
       expect((ficha1['carrito'] as J[]).length, 'el pedido en curso no se toca').toBe(1);
     });
   }
   it('NEGADO: sin pedido en curso sigue como siempre (la pieza común dice «no figura» y salen las categorías, sin recepción)', () => {
-    const t = decir(abrir(), '¿tienen bicicletas?');
+    const t = decir(abrir({ modeloDice: () => modelo('No encuentro eso en nuestro catálogo.') }), '¿tienen bicicletas?');   // el texto del modelo no pasa: responde la red del código (18/12/2026)
     expect(t.avisos).toHaveLength(0);
     expect(todoTexto(t)).not.toMatch(NO_TENEMOS);
     expect(todoTexto(t)).toContain('Sobre "bicicletas", esto es lo que ofrecemos');

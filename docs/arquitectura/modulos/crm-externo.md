@@ -1,0 +1,178 @@
+# Módulo `crm-externo`: aviso firmado de NovuChat hacia el CRM propio
+
+Versión 1 (PR 1, 21/12/2026) con el emisor desplegable y la réplica del miniCRM (26/12/2026). Interruptor: `crm-externo`
+en `tenants/{t}.modulos`. Sin dependencias (`dependeDe: []`), Function propia `emitirEventoCrm`, 0 mensajes de WhatsApp
+por conversación. **Apagado por omisión:** sin el módulo y sin destino no cambia nada en ningún comercio.
+
+> **Orden para encender.** (1) secreto `CRM_SALIDA_CLAVES` creado ANTES de fusionar (staging) y antes de la etiqueta
+> (producción); (2) despliegue; (3) `--url-base`, clave del comercio en el secreto y REDESPLIEGUE; (4) alta del destino
+> y de la planilla; (5) recién entonces `aplicar-modulos-tenant.mjs --acepto-diferencias crm-externo`.
+
+## Qué hace
+
+Cuando el comercio tiene el módulo, la ingesta anota en `tenants/{t}/salidaCrm/{eventId}`, DENTRO de su
+transacción (`tx.set(..., { merge: true })`, sin lecturas ni red nuevas), los eventos que el turno produjo. Un
+emisor (`emisor.ts`, `procesarEventoCrm`) los firma y los envía al CRM. Lo invoca `emitirEventoCrm`
+(`disparador.ts`, `onDocumentCreated`).
+
+## Contrato de eventos (`alTurno.ts`, puro)
+
+| Tipo | Condición | Ancla del `eventId` | Campos |
+|---|---|---|---|
+| `contact.seen` | turno contado, entrante, conversación nueva | inicio de la conversación | `fuente` (`meta_ad` si viene de anuncio, si no `whatsapp`), `adId` si es anuncio |
+| `consent.updated` (no contactar) | turno contado y evento `no_contactar` | `nc:` + id de Meta | `noContactar: true` |
+| `consent.updated` (permiso) | SOLO turno contado, respuesta «sí» con resultado `respuesta` | `si:` + envío de campaña | `optInMarketing: true` |
+| `consent.updated` (baja) | CUALQUIER rama, respuesta «no» de campaña con resultado `baja` | `no:` + envío de campaña | `optInMarketing: false` |
+| `handoff.requested` | turno contado con aviso de uso extendido | `op:` + inicio de la conversación | `motivo: uso_extendido` |
+
+El `eventId` es el SHA-256 de `tenant|tipo|teléfono|ancla`: determinista (un reintento de Meta no duplica). Es un
+seudónimo del teléfono, no una protección. Sin `idMeta` ni campaña, el ancla es el inicio de la conversación; si tampoco hay, no se emite.
+
+**Permiso de marketing (decisión de Andres, 27/12/2026).** Un «sí» de campaña en un turno contado genera
+`consent.updated` con `opt_in_marketing: true`; `lead.synced` nunca lo lleva. Justo antes de enviarlo se releen
+`bajas/wa_<tel>` y la conversación: con baja, «no contactar» o `riesgoEn` vigentes no sale (`superado`, no cuenta como
+consentimiento perdido). Caduca a las 24 h; las bajas insisten hasta 6 días. Los `retenido` antiguos no se reviven.
+
+Todo evento lleva `nombre` (nombre de perfil de WhatsApp, saneado, hasta 160) si existe. La baja
+protege a la persona y viaja en toda rama. La marca de crisis y el texto del cliente nunca entran.
+
+## Cuerpo y firma (`contrato.ts`)
+
+Cuerpo JSON con claves en orden fijo: `event_id`, `event_type`, `occurred_at` (ISO), `contact` (`phone_e164`,
+`full_name`, `source`, `referral_data`, `opt_in_marketing`, `no_contactar`) y `metadata` (`motivo`). Firma
+HMAC-SHA256 hexadecimal con prefijo `sha256=` sobre `${timestamp}.${cuerpo}`. Cabeceras `X-NovuChat-Key-Id`,
+`X-NovuChat-Timestamp` (segundos) y `X-NovuChat-Signature`. Tiempo máximo de 5 s; no se siguen redirecciones.
+
+## Dónde vive cada dato
+
+- `tenants/{t}/salidaCrm/{eventId}`: la bandeja (teléfono y nombre; TTL de 7 días en `vence`). La escribe la ingesta, en su transacción. No lleva `estado` al nacer: lo agrega el emisor al procesarla. Cerrada a todo cliente.
+- `tenants/{t}/crmExterno/destino`: `{ keyId, activo }`. Fuera de `config/` (que lee todo miembro). Cerrado. Lo escribe el script de alta.
+- `crmClaves/{keyId}`: quién es dueño de cada clave. Cerrada. La escribe el script de alta.
+- `plataforma/crmExterno`: `{ urlBase }`, la dirección del CRM. Nunca en el repositorio. La escribe el script de alta (`--url-base`; contra producción exige `--confirmo-produccion crm-externo-url`).
+- `tenants/{t}/crmExterno/destino` admite además `telefonosExcluidos` (teléfonos de prueba: nunca salen).
+- `tenants/{t}/crmExterno/planilla`: el mapa de columnas para la réplica. Sin la columna `equipo.diagnostico`.
+- `tenants/{t}/crmExterno/replica`: `{ datos, revBase, falsoEn, conteos, fallasSeguidas, ultimoCodigo, consentimientosSinEntregar }`. `datos` es un texto JSON `ref -> { r, h, n?, p?, i?, e?, x?, f?, k? }` (revisión, huella, cuándo se envió «no contactar», huella del teléfono, envío incierto, alguna vez enviada, rechazada, falló, fallas seguidas); `conteos` son solo números (`sin_id`, `sin_telefono`, `excluidas`, `riesgo`, `repetidas`, `tope_de_filas`). Sin datos personales. Cerrados como el resto.
+- El script es `scripts/modulos/crm-externo/alta-crm-externo.mjs` (seco por omisión; modos destino, `--planilla`, `--url-base`, `--revertir`). CEAMI se rechaza en el alta y también al resolver el destino. `--revertir` borra destino, clave, planilla y `replica`, de la que solo conserva `revBase`. Nunca escribe `salidaCrm`. Al cambiar la `keyId` de un comercio borra, en la misma transacción, la clave anterior de ESE comercio.
+- Secreto único `CRM_SALIDA_CLAVES`: JSON `keyId -> clave de webhook` (la misma `keyId` del alta: no hay alias que pueda cruzar las claves de dos comercios). Lo carga `scripts/nube-crm-claves.sh` (la clave se pide por entrada estándar o sin eco; nunca como argumento). No es la clave del ticket «Abrir CRM».
+
+## Estados del evento
+
+`enviado` (2xx), `duplicado` (200 `duplicate_ignored`), `rechazado` (3xx, 401 con su motivo, otro 4xx, destino
+privado), `caducado` (más de 24 h; un `consent.updated`, más de 6 días), `sin_destino`, `clave_ajena`, `sin_secreto`,
+`superado` (permiso con una baja o marca de riesgo vigentes), `excluido` (teléfono de prueba, o conversación con `riesgoEn` salvo
+la baja, que sale sin motivo). 429, 5xx, DNS que no resuelve, error de red o tiempo agotado suman `intentos`, dejan
+`porReintentar` y los toma la pasada horaria; en un `consent.updated` también 401, 403 y la falta de secreto. Un
+consentimiento que termina sin entregarse suma `consentimientosSinEntregar` y registra `consentimiento_sin_entregar`.
+La pasada toma además los eventos sin `estado` de entre 5 minutos y 26 horas de creados (por `vence`). Un 5xx de un evento
+no frena a los de atrás (se detiene tras cinco seguidos); 429 y red sí. El disparador NO usa `retry: true`: el despliegue
+no interactivo exigiría `--force`. Antes de enviar, una transacción reserva el evento (`reservadoHasta`, 60 s). La demora de
+un reintento es de hasta una hora.
+
+## Réplica del miniCRM (`replicar.ts`, `planilla.ts`, `hoja.ts`)
+
+Cuelga de `reconciliarEditoresCrm` (cada hora, minuto 17; la une `ganchos.ts`), después de la reconciliación de editores.
+Lee la hoja con la cuenta `crm-<tenant>` y el alcance `spreadsheets.readonly`: primero la fila de encabezados y, solo si
+coincide letra por letra, las filas. Envía `lead.synced` por cada fila nueva o cambiada.
+
+| Campo | Contenido |
+|---|---|
+| `event_id` | sha256(tenant, `lead.synced`, `external_ref`, rev, huella) |
+| `contact` | `phone_e164`, `full_name`, `company`, `source` (cerrado, ver abajo), `no_contactar` (`true`; `false` una sola vez si se quitó la marca después de enviada). Nunca un permiso de marketing (ese viaja solo en `consent.updated`) |
+| `row` | `external_ref` (sha256 de tenant, ID y teléfono), `stage`, `amount` y `currency` (solo `BOB` o `USD`; si no, `fields.valor` como texto), `created_at`, `last_interaction_at`, `fields.*` (claves en `snake_case`) |
+| `summary` | el resumen de la hoja |
+
+### Reglas que exige el receptor (27/12/2026)
+
+La prueba `contrato-receptor.test.ts` valida los eventos armados desde los seis mapas versionados contra una copia mínima del
+esquema del receptor (`esquema-receptor.ts`).
+
+- **Origen:** el receptor solo admite `whatsapp`, `meta_ad`, `referral`, `manual` o `import`. NovuChat manda `meta_ad` si el
+  texto de la hoja habla de un anuncio de Meta, `whatsapp` si habla de WhatsApp o del chatbot, y **ningún `source`** en otro
+  caso. El texto original va siempre en `fields.origen`.
+- **Claves de `fields`:** el nombre interno pasa a `snake_case` solo al armar el evento (`quePidio` es `que_pidio`,
+  `campana_fechaEnvio` es `campana_fecha_envio`). La configuración guardada no cambia; dos columnas que darían la misma
+  clave invalidan la planilla.
+- **Fecha ilegible:** la celda no se pierde; viaja como `fields.fecha` o `fields.ultima_interaccion`. Son claves de reserva:
+  el alta del CRM no las declara, así que se guardan sin rótulo.
+- **Etapa vigente en otra columna:** el archivo de datos puede declarar, FUERA del bloque `crm` (que se inyecta en el flujo),
+  `crmExterno.campoDeEtapa` con el nombre de una columna del mapa. `row.stage` sale de ella (vacía: no se manda etapa), la de
+  ingreso va en `fields.etapa_inicial` y la columna elegida no se repite en `fields`.
+  Un nombre que no es una columna, o una clave desconocida en `crmExterno`, hace fallar el alta. Cambiar la declaración exige
+  volver a correr el alta con `--planilla`.
+- **Moneda:** `Bs` o `BOB` viajan como `BOB`; `$us`, `US$` o `USD`, como `USD`. Con cualquier otra declarada, el valor va en
+  `fields.valor` como texto seguido de la moneda, sin convertir.
+- **Valor del comercio interno de NovuChat:** la columna se titula «Valor Estimado ($)» y no hay moneda declarada, así que el
+  valor viaja como texto en `fields.valor`. El signo `$` del título no dice si son dólares o bolivianos: no se declara
+  `config/crm.moneda` mientras el equipo no lo confirme.
+- **Longitudes:** el receptor cuenta unidades UTF-16. El recorte, sin partir un emoji, se aplica solo a lo que viaja en el evento.
+- **Celdas vaciadas:** un campo vacío se omite del evento, y el CRM conserva el valor anterior.
+
+- **Bajas:** `no_contactar` sale si lo dice la hoja, `tenants/{t}/bajas` o `conversaciones.noContactar == true` (se leen solo
+  esos documentos). Va dentro de la huella: una baja posterior reenvía la fila.
+- **Riesgo, por teléfono:** si cualquier fila de un teléfono está marcada, o su conversación lo está, ninguna fila suya sale
+  y nunca sale un `false`. Antes de cada envío se releen la conversación y la baja.
+- **Cuándo el CRM «ya sabe» de una baja:** antes de todo `no_contactar: false` se guarda `falsoEn[huella del teléfono]`
+  con el instante del envío. El CRM «ya sabe» solo por un evento `enviado` o `duplicado`, o por un `true` de fila
+  confirmado y no descartado por repetido, posteriores a ese instante; ante la duda se vuelve a decir `true`.
+- **Bajas que la fila no puede llevar:** si el CRM pudo recibir el contacto y todavía no sabe de la baja, sale un
+  `consent.updated` común, por la bandeja. Si ese evento termina rechazado o caducado, o se abandona, se suma a
+  `consentimientosSinEntregar` cuando corresponde y la pasada siguiente lo vuelve a decir con otro evento.
+- **Fila repetida** (mismo ID y teléfono): vale solo la última.
+- **Orden:** delante las filas cuyo «no contactar» cambió, que conservan la prioridad en sus dos primeras fallas; al final
+  las demás que fallaron (5xx, corte o espera agotada). En la bandeja, primero las bajas con menos de tres intentos y
+  después todo por intentos: una baja que siempre falla pasa atrás y no deja sin salir a los demás eventos.
+- **Marca puesta y quitada entre dos pasadas:** si salió por un evento de la bandeja, la pasada manda el `false` y anota
+  `desdicho` en el evento. Antes de todo `false` se releen la baja y la conversación.
+- **Nombre de la hoja:** el alta exige `--hoja` si el mapa no lo declara o trae un marcador.
+- **No salen:** `equipo.diagnostico` (ni se pide a la hoja), teléfonos de `telefonosExcluidos`, contactos con `riesgoEn` en
+  su conversación, filas con marca de riesgo (la frase de campaña del mapa, o «riesgo» en etapa, estado, clasificación,
+  calificación, derivación, próxima acción o notas del equipo) y filas sin ID o sin teléfono con código de país. El motivo no se registra.
+- **Límites:** 150 envíos por comercio y pasada, 400 ms entre envíos, 300 s de pasada (la Function tiene 540), repartidos
+  entre los comercios que faltan; el primero rota cada hora. Con seis comercios y 0,7 s por envío entran unas 70 filas por
+  comercio y pasada en la carga inicial; en el peor caso (5 s por envío), unas 9. Lo demás sigue en la pasada siguiente.
+- **Errores:** 429, red, DNS, 401, 403 y 3xx detienen a ese comercio. Un 5xx salta la fila y sigue (se detiene tras cinco
+  seguidos; las que fallaron van al final). Otro 4xx marca la fila y la insiste a las 24 h; cinco rechazos seguidos detienen
+  al comercio. Cuenta como falla toda pasada sin avanzar o con alguna fila atascada; a la tercera se registra
+  `replica_fallando` (solo en los registros: no hay aviso a una persona).
+- **Envío incierto:** tras un 5xx, un corte o una espera agotada la fila se reenvía con otra revisión aunque haya vuelto al
+  contenido anterior (A, B perdida, A).
+- **Tamaño:** cada respuesta de Google se mide mientras llega, hasta 8 MiB (`hoja_demasiado_grande`); 5000 filas, y al
+  llegar se registra `tope_de_filas`.
+- **Depuración:** tras una lectura completa sin errores se olvidan las marcas de filas que ya no están (salvo las que tienen
+  un «no contactar» enviado). `revBase` hace que una fila que vuelve no repita `event_id`; la tarjeta es la misma porque
+  `external_ref` no cambia.
+- **Límites conocidos:** si el proceso muere antes de guardar las marcas, el CRM puede quedar con un valor intermedio hasta
+  el cambio siguiente de esa fila; el evento de la bandeja vive 7 días, así que un `false` que no pueda salir en ese plazo
+  se pierde; tras `--revertir` no se sabe qué filas tenía el CRM; un teléfono sin fila en la hoja con la marca puesta y
+  quitada entre dos pasadas no se desdice; borrar una fila de la hoja (o marcarla en riesgo después de enviada) no borra la tarjeta en el CRM;
+  una fila excluida no lleva su baja en la réplica (solo por el evento `consent.updated`); si la pasada se corta
+  a mitad se pueden repetir o perder las marcas de las últimas diez filas; un evento sin `estado` de más de 26 horas no se
+  retoma; una fila quitada de la hoja (y por eso olvidada) que vuelve y ya no puede salir antes de reenviarse no lleva
+  la baja.
+
+## Costo
+
+Mensajes de WhatsApp: 0. Comercios sin el módulo: 0; la pasada horaria suma **una consulta** (`tenants` con el módulo),
+vacía = 1 lectura. Con el módulo, en la ingesta: 0 lecturas nuevas y +1 escritura por evento. Emisor, por evento: 1
+transacción (1 lectura, 1 escritura), 3 lecturas (una más, la conversación, salvo en una baja), 1 escritura final y 1 invocación. Pasada, por comercio y
+hora: unas 10 lecturas de documentos, más las conversaciones con `riesgoEn` o `noContactar`, las bajas y los eventos de la
+bandeja de las últimas 26 horas y marcados (hasta 500 y 200), 2 lecturas de Sheets y 1 token; escribe solo si envió algo o
+cambiaron los conteos o la cuenta de fallas. Trabajos programados nuevos: 0.
+
+## Lo que no hace
+
+`lead.captured` (devolvería la tarjeta a la etapa inicial), `conversation.summary`, el evento `transferido` (PR 2; hoy el único origen de
+`handoff.requested` es el uso extendido), el sentido CRM → WhatsApp y la consola.
+
+## Exigencias del PR del disparador (PR 1b): estado
+
+- Hecho: `onDocumentCreated` con reserva transaccional.
+- Hecho: la dirección se valida al conectar (`lookup` propio, `envio.ts`), con prueba de DNS que cambia.
+- Hecho, con cambio: un secreto único `CRM_SALIDA_CLAVES`; lo declaran `emitirEventoCrm` y `reconciliarEditoresCrm`. Las
+  Functions comparten `sa-functions`, así que el `secretAccessor` es de esa cuenta, no de una sola Function.
+- Hecho: rangos reservados adicionales (`esDestinoDelCrm`, sobre `esDestinoPublico`, sin tocar Central).
+- Evaluado: TTL de la bandeja. 48 h alcanzan (un evento caduca a las 24 h) y reducirían la retención del teléfono y el
+  nombre; no se cambió en este PR.
+- Contrato del receptor (CRM): aceptar `lead.synced` (202, o 200 `duplicate_ignored`), firma en tiempo constante, ventana de
+  ±300 s, duplicados por `event_id`, no pisar lo editado en el CRM, orden por `occurred_at` en el consentimiento y escape
+  de fórmulas al exportar.

@@ -175,17 +175,12 @@ describe('(1) Los dos modos son EXCLUYENTES, y lo decide el servidor', () => {
     expect(cfg['captionQr']).not.toBe('Cobro SIMULADO: no cobra ni mueve dinero.');
   });
 
-  it('EL FALLO POR OMISIÓN CAE DEL LADO DEL RÓTULO, en los cuatro caminos', () => {
+  it('EL FALLO POR OMISIÓN CAE DEL LADO DEL RÓTULO, en los tres caminos sin `cobroReal`', () => {
     const base = configBase(f);
     const caidas: [string, unknown][] = [
       ['el panel no contesta', {}],
       ['el panel contesta 500', { statusCode: 500, body: {} }],
       ['el comercio está suspendido', { statusCode: 409, body: { estado: 'suspendido' } }],
-      ['cobro real sin la dirección del QR', (() => {
-        const r = real();
-        (r['body'] as J)['cobro'] = { activo: true, qr: null, pendiente: false };
-        return r;
-      })()],
     ];
     for (const [caso, respuesta] of caidas) {
       const cfg = fusionar(respuesta);
@@ -195,10 +190,57 @@ describe('(1) Los dos modos son EXCLUYENTES, y lo decide el servidor', () => {
     }
   });
 
-  it('un QR real sin `https://` no se usa: se cobra simulado', () => {
-    const cfg = fusionar(real({ qr: { url: 'http://inseguro/qr.png', nombreCuenta: 'X', banco: 'Y' } }));
-    expect(cfg['cobroRealActivo']).toBe('');
-    expect(cfg['rotuloDemo']).toBe(configBase(f)['rotuloDemo']);
+  it('NEGADO: con `cobroReal` y sin una imagen usable (sin `qr` o sin `https://`) NO se cae al simulado: sigue en real y sin QR', () => {
+    const sinQr = real();
+    (sinQr['body'] as J)['cobro'] = { activo: true, qr: null, pendiente: false };
+    for (const respuesta of [sinQr, real({ qr: { url: 'http://inseguro/qr.png', nombreCuenta: 'X', banco: 'Y' } })]) {
+      const cfg = fusionar(respuesta);
+      expect(cfg['cobroRealActivo']).toBe('si');
+      for (const clave of ['cobroQrUrl', 'qrUrl', 'qrMediaId', 'rotuloDemo', 'captionQr', 'textoPagoSimulado']) {
+        expect(cfg[clave], clave).toBe('');
+      }
+    }
+  });
+});
+
+describe('(1 bis) La imagen del QR real tiene lista blanca (revisión de seguridad, 22/12/2026)', () => {
+  const FICHA = 'a'.repeat(32);
+  const HOST = 'us-east1-novuchat-demo.cloudfunctions.net';
+  it('NEGADO: otro anfitrión, con puerto, otra ruta o una ficha de otro largo: el QR real no se envía ni se descarga', () => {
+    for (const mala of [
+      `https://x.test/imagenDeCobro?f=${FICHA}`, `https://${HOST}.x.test/imagenDeCobro?f=${FICHA}`, `https://${HOST}:8443/imagenDeCobro?f=${FICHA}`,
+      `https://${HOST}/otraRuta?f=${FICHA}`, `https://${HOST}/imagenDeCobro?f=${'a'.repeat(31)}`, `https://${HOST}/imagenDeCobro?f=${'a'.repeat(33)}`,
+    ]) {
+      const cfg = fusionar(real({ qr: { url: mala, nombreCuenta: 'X', banco: 'Y' } }));
+      expect(cfg['cobroRealActivo'], mala).toBe('si');
+      expect(cfg['cobroQrUrl'], mala).toBe('');
+      expect(cfg['qrUrl'], mala).toBe('');
+      expect(cfg['qrMediaId'], mala).toBe('');
+      expect(JSON.stringify(cfg), mala).not.toContain(mala);
+    }
+  });
+
+  it('NEGADO: en Demo B y CEAMI, el turno que pide el QR no envía ninguno (ni el de demostración) y pasa con una persona en un solo mensaje', () => {
+    for (const ruta of ['clientes/demo-b/demo-b-venta-cobro.json', 'clientes/ceami-demo/ceami-demo.json']) {
+      const flujo = leerFlujo(ruta);
+      const cfg = ejecutar(codigoDe(flujo, 'Config del negocio'),
+        [real({ pendiente: true, qr: { url: `https://x.test/imagenDeCobro?f=${FICHA}`, nombreCuenta: 'X', banco: 'Y' } }) as J],
+        { 'Config base': configBase(flujo) })[0] ?? {};
+      for (const [numero, marca] of [['59170000009', '[ENVIAR_QR]'], ['59170000009', '[REENVIAR_QR]'], ['', '[ENVIAR_QR]']] as const) {
+        const ent = { ...cfg, numeroDueno: numero, from: '59170000001', userInput: 'quiero pagar', ventaApagada: false, menu: '' };
+        const s = ejecutar(codigoDe(flujo, 'Procesar respuesta'), [{ output: `Tu total es 350 Bs. ${marca}` }],
+          { 'Normalizar entrada': [ent] }, { $getWorkflowStaticData: () => ({}) })[0] ?? {};
+        const caso = `${ruta} ${marca} ${numero === '' ? 'sin número del negocio' : 'con número'}`;
+        expect(s['enviarQr'], caso).toBe(false);
+        expect(s['reenviarQr'], caso).toBe(false);
+        expect(s['textoEnElQr'], caso).toBe(false);
+        expect(s['pedidoConfirmado'], caso).toBe(false);
+        expect(s['transferir'], caso).toBe(numero !== '');
+        expect(s['respuesta'], caso).toBe(numero !== ''
+          ? 'El QR de tu pedido lo coordina una persona del negocio: te paso con ella.'
+          : 'La imagen del QR de tu pedido quedó sin enviarse.');
+      }
+    }
   });
 });
 

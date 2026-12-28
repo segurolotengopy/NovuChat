@@ -22,8 +22,8 @@ const INDIVIDUALES = 'mesa con individuales tejidos beige con flecos y platos bl
 // ------------------------------------------------------------------------------------------------ Parte C: el nodo «Comparar con fotos de referencia» en el flujo
 const NODO = 'Comparar con fotos de referencia';
 const exacta = (o: Record<string, unknown> = {}) => ({ ok: true, ref: 'camp-llavero', tipo: 'piezas', piezas: ['llavero-de-lagarto'], sugerencia: null, motivo: null, texto: null, ...o });
-const conNodo = (respuesta: unknown, clasificacion: Record<string, unknown> = imagen({ descripcion: 'un sillón de cuero en una sala' }), p = panel()) => {
-  const m = crear({ panel: p, medio: { clasificacion } as never, dobles: { [NODO]: () => respuesta as never } });
+const conNodo = (respuesta: unknown, clasificacion: Record<string, unknown> = imagen({ descripcion: 'un sillón de cuero en una sala' }), p = panel(), base?: Record<string, unknown>) => {
+  const m = crear({ panel: p, medio: { clasificacion } as never, dobles: { [NODO]: () => respuesta as never }, ...(base ? { base } : {}) });
   return { m, t: hablar(m, ANA, mImagen({ caption: 'es de ustedes?' })) };
 };
 const decision = (t: ReturnType<typeof hablar>) => (t.salidas['Decidir turno']?.[0]?.[0] ?? {}) as Record<string, unknown>;
@@ -85,7 +85,7 @@ describe('la foto exacta en el flujo: lo que el comercio asignó a esa foto, por
   });
   it('NEGADO: una salida que no vale (ref sin forma, tipo raro, ok:false) no se usa: sigue lo de siempre', () => {
     for (const s of [exacta({ ref: '<script>' }), exacta({ tipo: 'otro' }), exacta({ ok: false }), { ok: true, ref: null, motivo: 'sin_coincidencia' }]) {
-      const { t } = conNodo(s);
+      const { t } = conNodo(s, undefined, undefined, { imagenesDeProducto: JSON.stringify({ soloPiezaUnica: true, catalogoSiempre: true }) }); // sin `tresNiveles` (tanda 2): con él, el sillón pasa con recepción
       expect(cuerpo(t), JSON.stringify(s)).not.toContain('Sí, es nuestro');
       expect(plan(t), JSON.stringify(s)).toBe('catalogo_web'); // el sillón no es ninguna pieza: el catálogo, no un aviso
     }

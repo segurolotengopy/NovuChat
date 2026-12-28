@@ -89,7 +89,7 @@ function vdFraseConfirmado() {
 //   carrito (lo que el cliente va pidiendo: SOLO {id, cantidad, detalle}; los precios y el total se recalculan con el catálogo en cada turno), entrega ({modo, ciudad, direccion, nombre, telefono, ubicacion}; en el recojo `ciudad` es la tienda; fichas viejas sin `telefono` se leen con ''; `ubicacion` es {lat,lng} del pin de WhatsApp o null),
 //   ultimoPedido ({codigo, ref, ms, factura}: el último pedido confirmado, para el segundo aviso con los datos de factura; `factura` es 'pedida', 'dada' o 'sin'; NUNCA la razón social ni el NIT),
 //   cierre (dijo que quiere pagar), pedidos (contador para el id del pedido), qrHastaMs (guarda del QR abierto: lo dice el servidor; esto evita abrir dos seguidos), qrCarrito (el carrito CON precios del QR emitido,
-//   para saber si cambió), comprobanteMs, mostrados (ids de los productos de los que se habló), hist (memoria de la charla, sin números largos) y avisoConsultaMs (a lo más una consulta al comercio cada 30 minutos).
+//   para saber si cambió), comprobanteMs, mostrados (ids de los productos de los que se habló), hist (memoria de la charla, sin números largos) avisoConsultaMs (a lo más una consulta al comercio cada 30 minutos) e imagenFrenoHastaMs (hasta cuándo se frena la ráfaga de imágenes sin coincidencia; ausente = sin freno).
 // -----------------------------------------------------------------------------
 const VD_RECUERDOS = 15;          // mensajes de la charla que el modelo recuerda
 const VD_LARGO_RECUERDO = 200;    // caracteres por mensaje recordado
@@ -154,6 +154,8 @@ function vdFichaVigente(e, ahoraMs) {
     avisoComprobanteMs: fvNumero(e.avisoComprobanteMs),
     // El pedido en curso viene del catálogo web: mientras sea así, completar la entrega NO emite el QR por sí solo (el paso final es `pedCarritoListoParaConfirmar`).
     desdeCatalogo: e.desdeCatalogo === true,
+    // Freno a la ráfaga de imágenes (dato `imagenesDeProducto.frenoMinutos`): hasta cuándo otra imagen sin coincidencia no se responde.
+    ...(fvNumero(e.imagenFrenoHastaMs) > 0 ? { imagenFrenoHastaMs: fvNumero(e.imagenFrenoHastaMs) } : {}), // solo si hay ventana: sin el dato, la ficha es idéntica a la de siempre
   };
 }
 // Lo que dice el nombre del negocio en el prompt y en el saludo: el de la Consola; sin él, una forma neutra.

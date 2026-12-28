@@ -559,7 +559,7 @@ function SeccionPrueba(p: PanelEjesProps) {
       <tr>
         <th>Prueba</th>
         <td className="text-muted">
-          Solo en modalidad prueba: primero se cambia la modalidad, y después se fijan acá su último mes y su bolsa.
+          Solo en modalidad prueba: primero se cambia la modalidad, y después se fijan aquí su último mes y su bolsa.
         </td>
       </tr>
     );

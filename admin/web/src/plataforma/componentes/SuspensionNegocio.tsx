@@ -33,7 +33,7 @@ export function SuspensionNegocio({ ficha, ocupado, onSuspender, onReactivar }: 
     return (
       <section>
         <h3>Servicio</h3>
-        <p className="situacion alerta">Dado de baja. No se reactiva desde acá: es un alta nueva.</p>
+        <p className="situacion alerta">Dado de baja. No se reactiva desde aquí: es un alta nueva.</p>
       </section>
     );
   }

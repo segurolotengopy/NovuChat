@@ -263,6 +263,23 @@ permiso **sobre el comercio pedido**, nunca «el primero del token»:
   solo en producción, y la callable usada antes de que el suyo esté `READY` responde
   `unavailable`.
 
+## 6 bis. La pausa automática por persona (tanda 3 de Walisuma, 20/12/2026)
+
+- **Qué es.** Con `tenants/{id}.pausaAutomaticaPorPersona === true` (booleano exacto), quien puede escribir como
+  persona ya no necesita «Tomar» primero. «Enviar» sin turno toma la conversación y envía en la MISMA transacción de
+  `enviarComoPersona`, y queda auditado como `conversacion_tomada` con `automatica: true`. La consola muestra el campo
+  de escribir aunque nadie tenga el turno.
+- **Qué no cambia.**
+  - El turno vigente de OTRA persona sigue rechazando (`ocupada`).
+  - El bloqueo de 45 s después de un entrante sin responder sigue igual.
+  - También siguen igual la ventana de 24 h, el contacto bloqueado y las banderas `personaPuedeEscribir` y la consola nueva.
+- **Cuánto dura.** Igual que «Tomar»: la inactividad de la persona, el fin de la ventana o «Devolver».
+  - La inactividad es `pausaPorPersonaMin` de la ficha: un entero entre 5 y 1.440.
+  - Sin dato, o con un valor fuera de rango, son 30 min (`inactividadMsDeFicha`, `core/conversacion/turno.ts`).
+- **Quién la enciende.** Solo `admin/scripts/plataforma/aplicar-pausa-automatica.mjs`. Es seco por omisión, guarda respaldo y audita. Sale APAGADA para todos.
+- **Qué no ve.** Lo que la encargada conteste FUERA de la consola (desde el número de recepción o la app) no pausa nada: el sistema no lo recibe (prohibiciones 5 y 7).
+- **Mensajes.** 0 por conversación: el asistente manda menos. Cuando toma automáticamente, hay +1 escritura de turno y +1 auditoría, en la misma transacción.
+
 ## 7. La pantalla nueva y la bandera `consolaConversaciones`
 
 - **La bandera** es `tenants/{id}.consolaConversaciones`, con dos valores:
@@ -454,7 +471,26 @@ documento no lo duplica. En una línea por tema:
   false), igual que los medios entrantes: una fallida dejaría en n8n el binario y la leyenda. Se pierde
   diagnóstico: la comprobación 5a del verificador ya no ve las fallas (dirá que no hay ejecuciones); una
   falla se busca en el registro del contenedor de n8n y en el estado del mensaje en Firestore; el aviso sale
-  por `settings.errorWorkflow` (flujo de alertas, resuelto por nombre al cargar).
+  por `settings.errorWorkflow` (flujo de alertas, resuelto por nombre al cargar). En el verificador, ese 5a
+  (sin ejecuciones y los dos ajustes en «none») se muestra como NO SE PUDO pero es **informativo**: no entra
+  en el veredicto. Una ejecución reciente en error sigue siendo FALLA, y cualquier otro NO SE PUDO corta.
+- **Canal de salida (4h)**: `rutasWhatsApp/{n}.canalSalida` (`rele` o `graph`; ausente es `graph`) lo escribe
+  `scripts/plataforma/aplicar-canal-salida.mjs` (seco por omisión, respaldo, auditoría `canal_salida_cambiado`,
+  solo con las banderas de persona apagadas). La comprobación **4h** de `verificar-salida-persona.mjs`, obligatoria,
+  exige que la ruta, el flujo «Salida de persona» y el asistente activo de ese número digan el mismo canal; si no
+  hay un asistente que lo decida, avisa. Origen: un 401 de Meta (código 190) al enviar por Graph con la credencial
+  del relé.
+- **Línea que solo envía por el relé: adjuntos y notas de voz por el relé** (sin probar en producción). El flujo
+  se carga con `cargar-timbre-n8n.sh --solo-rele`, sin los tres nodos de Graph y con la cadena `Leer adjunto` →
+  `Subir al relé` → `Enviar adjunto por el relé` (envío por `id`; la subida y el envío usan claves de idempotencia
+  distintas). El servidor ya no rechaza el adjunto de una ruta `rele`: la barrera es la bandera
+  `personaPuedeEnviarMedios` más la cabecera `X-NovuChat-Adjuntos-Rele: 1`, que solo manda el flujo nuevo (además de
+  `X-NovuChat-Adjuntos: 1`). Sin ella el reclamo retiene el adjunto, que caduca a los 2 minutos (rechazado,
+  reintentable) y ya gastó cupo de envío. Para encender la bandera en una ruta `rele`, su script corre
+  `verificar-salida-persona.mjs --medios` en cada alias por relé y no escribe si falla; apagar nunca lo exige. En
+  una ruta `rele`, 4b y 4c no exigen `Enviar por Graph`, y 4f con `--medios` exige las dos cabeceras, la cadena por
+  el relé y la credencial de `Enviar por el relé` en los dos nodos nuevos. Orden y reversión:
+  `docs/produccion/timbre-salida-de-persona-clientes-reales.md`, «Línea que solo envía por el relé».
 - **Pausa**: con `turno.responde === 'persona'`, la ingesta y `configuracionFlujo`
   devuelven `atencion: { estado: 'bloqueado' }` y aviso vacío, sin escribir
   `bloqueado` en `atencionEstado`.

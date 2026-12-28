@@ -11,10 +11,12 @@ type Qd = {
   qdEsPregunta: (crudo: string, n: string) => boolean;
   qdConsulta: (n: string, crudo: string, hayPedido: boolean) => string;
   qdTexto: (clave: string, base: unknown) => string;
+  qdSinPreguntaFinal: (texto: unknown) => string;
   qdTextoSeguimiento: (lineas: unknown) => string;
   qdMotivoAviso: (clave: string) => string;
   qdTraeCompra: (n: string, nombraPieza: boolean) => boolean;
   qdPreguntaPago: (n: string) => boolean;
+  qdContesta: (clave: string, texto: string) => boolean;
   qdTextoPago: (medio: string, usted: boolean) => string;
   vcNorm: (t: string) => string;
 };
@@ -25,7 +27,7 @@ const qd = cargarFuente<Qd>(
     'Flujos/src/core/conversacion/respuesta-coherente.js',
     'Flujos/src/modulos/pedidos/consultas-del-cliente.js',
   ],
-  ['qdPideDescuento', 'qdEsPregunta', 'qdConsulta', 'qdTexto', 'qdTextoSeguimiento', 'qdMotivoAviso', 'qdTraeCompra', 'qdPreguntaPago', 'qdTextoPago', 'vcNorm'],
+  ['qdPideDescuento', 'qdEsPregunta', 'qdConsulta', 'qdTexto', 'qdSinPreguntaFinal', 'qdTextoSeguimiento', 'qdMotivoAviso', 'qdTraeCompra', 'qdPreguntaPago', 'qdTextoPago', 'vcNorm', 'qdContesta'],
 );
 const c = (t: string, hay = false) => qd.qdConsulta(qd.vcNorm(t), t, hay);
 
@@ -109,6 +111,11 @@ describe('qdTexto, qdTextoSeguimiento y qdMotivoAviso', () => {
     expect(qd.qdTexto('envios', { textoEnvios: 'a'.repeat(900) }).length).toBe(600);
     expect(qd.qdTexto('envios', { textoEnvios: 12 })).toBe('');
   });
+  it('qdTexto: el dato que termina en una pregunta sale sin ella (la invitación la pone el código detrás; conversación real del 20/12/2026)', () => {
+    expect(qd.qdTexto('envios', { textoEnvios: 'Enviamos a todo el país. ¿Qué te interesa?' })).toBe('Enviamos a todo el país.');
+    expect(qd.qdTexto('confianza', { textoConfianza: 'Tienda con garantía 😊 ¿Te ayudo con algo?' })).toBe('Tienda con garantía 😊');
+    expect(qd.qdTexto('envios', { textoEnvios: '¿Hacen envíos? Sí, a todo el país.' })).toBe('¿Hacen envíos? Sí, a todo el país.');
+  });
   it('qdTextoSeguimiento arma el resumen del carrito y no inventa estado', () => {
     const t = qd.qdTextoSeguimiento([{ id: 'a1', nombre: 'Parlante Zeta', cantidad: 2, precioCentavos: 15000 }]);
     expect(t.startsWith('Tu último pedido por este chat:\n\n')).toBe(true);
@@ -130,6 +137,28 @@ describe('qdConsulta: confianza y plazo (revisión del 15/12/2026)', () => {
   });
   it('negada: preguntar el plazo no es confianza', () => {
     for (const f of ['¿cuándo me llega?', '¿me llega hoy?', '¿en cuántos días me llega?', '¿a qué hora me llega el parlante?']) expect(c(f), f).not.toBe('confianza');
+  });
+});
+
+describe('21/12/2026: la pregunta por la garantía con error de tipeo y el verbo en medio (caso de Silvana del 20/12)', () => {
+  it('se reconoce como confianza: tipeo de la palabra y/o verbo en medio, con o sin «?» (también si llega en otra línea)', () => {
+    for (const f of ['Estos productos tienen garantiaM', 'Estos productos tienen garantiaM\n?', 'Estos productos tienen garantía', 'la tele tiene garantía', 'vienen con garantía?', 'incluye garantía', 'cuentan con garantias', 'estos tienen garantia?', 'tienen garntia', 'tienen grantia', 'tienen garanti']) expect(c(f), f).toBe('confianza');
+  });
+  it('NEGADO: un reclamo con la palabra garantía no es confianza', () => {
+    for (const f of ['compré la tele y no funciona, tiene garantía', 'el aire llegó roto, viene con garantía', 'recibí la billetera con falla, incluye garantía']) expect(c(f), f).not.toBe('confianza');
+  });
+  it('NEGADO: palabras que solo se parecen a «garantía» no la son', () => {
+    for (const f of ['Garantizado que llego', 'estos productos tienen garantizado el envío', 'los productos tienen grandes descuentos', 'los productos tienen gracias']) expect(c(f), f).not.toBe('confianza');
+    expect(c('Garantizado que llego')).toBe('');
+  });
+  it('NEGADO: nombrar la garantía sin preguntar y sin verbo («qué bueno la garantía») no interrumpe', () => {
+    expect(c('la garantía me da igual')).toBe('');
+  });
+  it('revisión del PR #1400: «garnatia», «hay garantía», la palabra sola y «cuánto dura» también son confianza', () => {
+    for (const f of ['tienen garnatia', 'hay garantia', 'Hay garantía?', 'garantía', 'Garantia', 'y la garantía', 'la garantia cuanto dura', '¿cuánto dura la garantía?', 'cuanto tiempo dura la garantia', 'de cuánto es la garantía']) expect(c(f), f).toBe('confianza');
+  });
+  it('NEGADO (revisión del PR #1400): la palabra sola dentro de otra frase, un reclamo o una palabra parecida no son confianza', () => {
+    for (const f of ['gracias', 'garantizado', 'la garantía me da igual', 'hay garantía? se me rompió', 'la garantía no funciona, cuánto dura la garantía', 'tienen grandes descuentos']) expect(c(f), f).not.toBe('confianza');
   });
 });
 
@@ -169,4 +198,37 @@ describe('16/12/2026: errores de tipeo y la pregunta del pago', () => {
       expect(/\b(su|le)\b/.test(x)).toBe(u);
     }
   });
+});
+
+describe('qdSinPreguntaFinal: el dato del comercio antepuesto no cierra con su propia pregunta', () => {
+  const f = (t: unknown): string => qd.qdSinPreguntaFinal(t);
+  it('AFIRMADA: se quita la pregunta (o las preguntas) que cierran el texto cuando son una oración propia', () => {
+    expect(f('Enviamos a todo el país. ¿Qué te interesa?')).toBe('Enviamos a todo el país.');
+    expect(f('¡Sí, enviamos a todo el país! 🚚 Despachamos por flota. El costo depende del destino. ¿Qué producto te interesa?')).toBe('¡Sí, enviamos a todo el país! 🚚 Despachamos por flota. El costo depende del destino.');
+    expect(f('¡Sí, enviamos! 🚚 ¿Qué buscas?')).toBe('¡Sí, enviamos! 🚚');   // un emoji cierra la oración anterior
+    expect(f('Enviamos. ¿Te interesa? 😊')).toBe('Enviamos.');   // el emoji detrás de la pregunta se va con ella
+    expect(f('Enviamos a todo el país.\n\n¿Qué buscas?')).toBe('Enviamos a todo el país.');
+    expect(f('Enviamos a todo el país\n¿Qué buscas?')).toBe('Enviamos a todo el país');   // un salto de línea también separa
+    expect(f('Enviamos. ¿Te interesa? ¿Quieres ver el catálogo?')).toBe('Enviamos.');
+    expect(f('  Enviamos. ¿Qué buscas?  ')).toBe('Enviamos.');
+  });
+  it('NEGADA: sin pregunta al final, con la pregunta en medio o pegada a la oración anterior, el texto queda igual', () => {
+    for (const t of ['Enviamos a todo el país.', '¿Hacen envíos? Sí, a todo el país.', 'Enviamos a todo el país, ¿verdad?', 'Enviamos a todo el país y ¿qué buscas?', 'Enviamos. Te interesa?', 'Hola 😊']) expect(f(t), t).toBe(t);
+  });
+  it('NEGADA: un texto que es solo preguntas va entero (nunca queda vacío) y lo que no es texto da vacío', () => {
+    expect(f('¿Hacen envíos?')).toBe('¿Hacen envíos?');
+    expect(f('¿Te interesa? ¿Quieres verlo?')).toBe('¿Te interesa? ¿Quieres verlo?');
+    expect(f('')).toBe('');
+    expect(f(null)).toBe('');
+    expect(f(undefined)).toBe('');
+  });
+});
+
+describe('qdContesta de confianza (revisión del PR #1431): «seguro» suelto no contesta', () => {
+  for (const f of ['Es una compra segura, con garantía.', 'Es totalmente seguro comprar aquí.', 'Somos importadores.', 'Puedes confiar en nosotros.']) {
+    it(`AFIRMADA: «${f}»`, () => expect(qd.qdContesta('confianza', f)).toBe(true));
+  }
+  for (const f of ['Seguro te va a gustar.', 'Es seguro que te va a encantar.', 'La billetera es de cuero, seguro la quieres.']) {
+    it(`NEGADA: «${f}»`, () => expect(qd.qdContesta('confianza', f)).toBe(false));
+  }
 });

@@ -214,19 +214,24 @@ export async function rutasActivasDelComercio(db, tenant) {
   const snap = await db.collection('rutasWhatsApp').where('tenantId', '==', tenant).get();
   return snap.docs
     .filter((d) => { const e = d.get('estado'); return e === undefined || e === null || e === 'activo'; })
-    .map((d) => ({ id: d.id, plantilla: d.get('plantillas.retomar'), alias: d.get('aliasSecreto') }));
+    .map((d) => ({ id: d.id, plantilla: d.get('plantillas.retomar'), alias: d.get('aliasSecreto'), canal: d.get('canalSalida') }));
 }
 
 /** Rutas sin C1 válido (puro). */
 export const rutasSinPlantilla = (rutas) => rutas.filter((r) => !plantillaRetomarValida(r.plantilla));
 
 /**
- * Verifica la salida publicada con `verificar-salida-persona.mjs --plantillas` (solo lectura) como proceso hijo.
- * Sale 0 si 1a a 4e y 4g están en OK. Nunca imprime valores: el verificador ya no los muestra.
+ * Verifica la salida publicada con `verificar-salida-persona.mjs` (solo lectura) como proceso hijo. `opcion` elige qué
+ * chequeo cuenta además de 1a a 4e: `--plantillas` (4g, por omisión) o `--medios` (4f, adjuntos).
+ * Sale 0 si todo eso está en OK. Nunca imprime valores: el verificador ya no los muestra.
  */
-export function verificarSalidaReal(cfg, { log = (t) => console.log(t) } = {}) {
-  const args = [join(AQUI, 'verificar-salida-persona.mjs'), '--proyecto', cfg.proyecto, '--alias', cfg.alias, '--tenant', cfg.tenant,
-    '--env', cfg.envArchivo, '--plantillas', ...(cfg.sinRedespliegue ? ['--sin-redespliegue'] : [])];
+export function argumentosDelVerificador(cfg, opcion = '--plantillas') {
+  return [join(AQUI, 'verificar-salida-persona.mjs'), '--proyecto', cfg.proyecto, '--alias', cfg.alias, '--tenant', cfg.tenant,
+    '--env', cfg.envArchivo, opcion, ...(cfg.sinRedespliegue ? ['--sin-redespliegue'] : [])];
+}
+
+export function verificarSalidaReal(cfg, { log = (t) => console.log(t), opcion = '--plantillas' } = {}) {
+  const args = argumentosDelVerificador(cfg, opcion);
   const r = spawnSync(process.execPath, args, { cwd: join(AQUI, '..', '..', '..'), encoding: 'utf8', env: process.env, maxBuffer: 32 * 1024 * 1024, timeout: 15 * 60_000 });
   const salida = `${r.stdout ?? ''}${r.stderr ?? ''}`.trimEnd();
   if (salida) log(salida);

@@ -68,7 +68,7 @@ describe('I-4 «Solo escribe el código»: tras derivar el texto del modelo no s
       expect(tras(texto)).toBe(FIJO);
     }
     for (const x of [...cortesia, ...oferta, ...afirma, ...pregunta]) expect(tras(x, { base: { tratamiento: 'usted' } })).toBe(FIJO_USTED);
-  });
+  }, 120_000);   // 93 conversaciones completas: mismo motivo que la otra PROPIEDAD
   it('NEGADO: tras derivar, cuando falla la redacción sale el texto fijo, NUNCA la pregunta fija del código ni coincidencias que invitan a comprar', () => {
     for (const rotas of ['Tenemos descuento del 20 % en billeteras.', 'Te dejo el enlace al catálogo web.']) {
       const t = tras(rotas);
@@ -132,7 +132,7 @@ describe('I-1 «Regla estricta»: con el pedido vacío el texto del modelo sale 
       expect(t).not.toContain(texto);
       expect(ficha(m).carrito).toEqual([]);
     }
-  });
+  }, 120_000);   // 153 conversaciones completas: ~16 s en local; el plazo general de 20 s lo vencía en el CI con la máquina cargada (revisión del PR #1400)
   it('salen: la información de coincidencias reales («¿tienen billeteras?» muestra la pieza); ninguna pregunta del modelo (decisión del 28/11)', () => {
     expect(textos(hablar(conv('¿Qué otra pieza le interesa?'), ANA, mTexto('quiero ver algo'))).join(' ')).toBe('¿Qué producto buscas?');
     expect(textos(hablar(conv('Tenemos Billetera de cuero a Bs 450. ¿Le interesa?'), ANA, mTexto('¿tienen billeteras?'))).join(' ')).toContain('Tenemos Billetera de cuero a Bs 450');

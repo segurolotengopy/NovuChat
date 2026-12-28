@@ -11,25 +11,33 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { alOrdenViejo } from '../../modulos/crm/orden-de-lecturas';
 import type { Flujo, J } from '../../lib/flujo';
-import { PRODUCCION, CARPETA } from './mundo';
+import { CARPETA } from './mundo';
+import { PRODUCCION_GEMINI, conGemini, sinViaEnlace } from './gemini-de-antes';
 import { TABLA_DE_PLANES } from './derivacion';
 import {
-  DIFERENCIAS_DECLARADAS, GUIONES, GUIONES_PENDIENTES, canonico, comparar, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
-  type DiferenciaDeclarada, type Huella, type ResultadoGuion,
+  DIFERENCIAS_DECLARADAS, GUIONES, QR_POR_ENLACE, GUIONES_PENDIENTES, canonico, comparar, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
+  asignacionesConLosDatosDeHoy, conLosDatosDeHoy, VALOR_CIERRES_POR_TIENDA, type DiferenciaDeclarada, type Huella, type ResultadoGuion,
 } from './paridad';
 
 // ------------------------------------------------------------------------------------------------ las dos copias
 const BYTES_CONGELADOS = readFileSync(new URL('../../fixtures/walisuma.main-congelado-2026-11-29.json', import.meta.url));
 /** El sha256 de `Flujos/clientes/walisuma/walisuma.json` en origin/main 58806f6c (29/11/2026). La copia congelada NO se actualiza durante la migración. */
 const SHA256_CONGELADO = '7e5d86307f23990fdd866f91e19277f708ee43367727d009c02ea65a2dd9d745';
-const ANTES_F = JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo;
-const AHORA_F: Flujo = PRODUCCION;
+/** El código de ANTES es el de la copia congelada; los datos del comercio cambiados a propósito el 19/12/2026 (horario, `paridad.ts`) van puestos también en el ANTES: cada guion compara código contra código con el mismo dato. */
+const ANTES_F = conLosDatosDeHoy(JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo);
+const AHORA_F: Flujo = PRODUCCION_GEMINI; // el código de la conversación contra la copia congelada; la cadena de Claude (20/12/2026) la prueban modelo-claude.test.ts y haiku-*
 const clonar = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 // ------------------------------------------------------------------------------------------------ lo que la Etapa 2 declara que cambia en los bytes
 /** Los datos del comercio que salieron del código a «Config base» (Etapa 2, 30/11/2026), las claves `opcionesComunes` (Etapa 3a) y `frases` (Etapa 3b), 01/12/2026, y `ficha` (Etapa 6, 02/12/2026: la clave de la ficha y el pin de ubicación, que salen del código) y `redaccion` (Etapa 7a, 03/12/2026: tope, oraciones y piezas que parecen pago de la redacción del modelo), en el orden del manifiesto. */
-const CLAVES_DE_LA_ETAPA = ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'marcaParaNegacion', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases', 'tiendas', 'codigosDelPedido', 'piezasDelPedidoNuevo', 'unidadesCorporativas', 'ficha', 'redaccion', 'escenasDeCampana', 'imagenesDeProducto', 'identidad'];
+const CLAVES_DE_LA_ETAPA = ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'marcaParaNegacion', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases', 'tiendas', 'codigosDelPedido', 'piezasDelPedidoNuevo', 'unidadesCorporativas', 'ficha', 'redaccion', 'escenasDeCampana', 'imagenesDeProducto', 'identidad', 'piezasDestacadas', 'envioExterior', 'fichaDelAnuncio', 'vozDeConsola'];
+// 26/12/2026: la vía de datos en vivo agrega al final el comercio propio y las claves que este comercio deja fuera de lo vivo; con otro valor se delata.
+const ASIGNACIONES_DE_LA_VIA_EN_VIVO = [
+  { id: 'dv-tenantId', name: 'tenantId', type: 'string', value: 'walisuma' },
+  { id: 'dv-clavesSinDatosEnVivo', name: 'clavesSinDatosEnVivo', type: 'string', value: 'horarioTiendas,horarioDias,horarioApertura,horarioCierre,horarioCierresPorTienda' },
+];
 /** Los nodos cuyo CÓDIGO cambia: los que llevan pegada la librería `wl.js` (que ya no trae los datos). Ningún otro nodo ni ninguna otra propiedad cambia. */
 const NODOS_CON_CODIGO_DECLARADO = ['Carga de entrada', 'Config del negocio', 'Normalizar entrada', 'Puerta del turno', 'Armar mensajes', 'Resumen del turno', 'Decidir turno', 'Interpretar lectura', 'Armar avisos'];
 const DATOS_DE_LA_ETAPA = JSON.parse(readFileSync(new URL('../../../scripts/datos/walisuma/config-base.json', import.meta.url), 'utf8')) as Record<string, unknown>;
@@ -87,7 +95,8 @@ function sinLaFotoExacta(flujo: Flujo): Flujo {
   return x as unknown as Flujo;
 }
 function diferenciasConLaCopia(ahoraConFoto: Flujo): string[] {
-  const ahora = sinLaFotoExacta(ahoraConFoto);
+  // 17/12/2026: admite SOLO el nuevo orden de lecturas del miniCRM (conexiones de esos cuatro nodos, posición, executeOnce y los dos lookupValue); `alOrdenViejo` lo deshace y nada más.
+  const ahora = alOrdenViejo(sinLaFotoExacta(ahoraConFoto));
   const antes = JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo;
   const d: string[] = [];
   const { nodes: nA, ...restoA } = antes as unknown as { nodes: J[] } & J;
@@ -99,6 +108,8 @@ function diferenciasConLaCopia(ahoraConFoto: Flujo): string[] {
     const y = nB[i] as J;
     const nombre = String(x['name']);
     const { parameters: pA, ...rA } = x; const { parameters: pB, ...rB } = y;
+    // 20/12/2026 (Haiku 5.5, orden de Andres): «Conversar con el modelo» suma SOLO el reintento de la llamada (2 intentos, 1000 ms; el nodo de Anthropic lo hereda). Cualquier otra propiedad, o otro valor, se delata.
+    if (nombre === 'Conversar con el modelo') { const { retryOnFail, maxTries, waitBetweenTries, ...resto } = rB as J; if (retryOnFail === true && maxTries === 2 && waitBetweenTries === 1000) for (const k of Object.keys(rB)) if (!(k in resto)) delete (rB as J)[k]; }
     if (jsonDe(rA) !== jsonDe(rB)) d.push(`${nombre}: cambió una propiedad del nodo fuera de sus parámetros`);
     const a = (pA ?? {}) as J; const b = (pB ?? {}) as J;
     if (jsonDe(Object.keys(a)) !== jsonDe(Object.keys(b))) d.push(`${nombre}: cambió la lista de parámetros`);
@@ -108,11 +119,19 @@ function diferenciasConLaCopia(ahoraConFoto: Flujo): string[] {
       // Excepción del PR 1195: el código común del miniCRM embebido; solo si el nodo lo llevaba y lo sigue llevando.
       if (k === 'jsCode' && esNodoDelCrm(String(a[k])) && esNodoDelCrm(String(b[k]))) continue;
       if (nombre === 'Config base' && k === 'assignments') {
-        const la = ((a[k] as J)['assignments'] as J[]); const lb = ((b[k] as J)['assignments'] as J[]);
+        const la = ((a[k] as J)['assignments'] as J[]);
+        // 19/12/2026 (tanda 2, P8): admite UNA asignación más, `horarioCierresPorTienda` (el cierre del sábado por tienda), con el valor de los datos de hoy y entre las de la configuración; se quita para comparar el resto igual que siempre.
+        const todas = ((b[k] as J)['assignments'] as J[]);
+        const cierres = todas.filter((x) => x['name'] === 'horarioCierresPorTienda');
+        if (cierres.length !== 1 || jsonDe(cierres[0]) !== jsonDe({ id: 'cb_horarioCierresPorTienda', name: 'horarioCierresPorTienda', type: 'string', value: VALOR_CIERRES_POR_TIENDA })) d.push('Config base: la asignación nueva `horarioCierresPorTienda` no es exactamente la declarada');
+        const lb = todas.filter((x) => x['name'] !== 'horarioCierresPorTienda');
         if (jsonDe({ ...(a[k] as J), assignments: [] }) !== jsonDe({ ...(b[k] as J), assignments: [] })) d.push('Config base: cambió algo de las asignaciones fuera de la lista');
-        if (jsonDe(la) !== jsonDe(lb.slice(0, la.length))) d.push('Config base: cambió una asignación que ya existía');
+        // 19/12/2026: SOLO `contactoAviso`, `horarioTiendas` y `horarioDias` pueden valer lo que dicen los datos de hoy (horario con el sábado); cualquier otro valor existente, o esos tres con otro valor, se delata.
+        if (jsonDe(asignacionesConLosDatosDeHoy(la)) !== jsonDe(lb.slice(0, la.length))) d.push('Config base: cambió una asignación que ya existía');
         const nuevas = lb.slice(la.length);
-        const esperadas = CLAVES_DE_LA_ETAPA.map((c) => ({ id: `dt-${c}`, name: c, type: 'string', value: jsonDe(DATOS_DE_LA_ETAPA[c]) }));
+        // Un booleano (`fichaDelAnuncio`, 23/12/2026) va como booleano; el resto, como texto JSON.
+        const esperadas = CLAVES_DE_LA_ETAPA.map((c) => { const v = DATOS_DE_LA_ETAPA[c]; return { id: `dt-${c}`, name: c, type: typeof v === 'boolean' ? 'boolean' : 'string', value: typeof v === 'boolean' ? v : jsonDe(v) }; });
+        esperadas.push(...ASIGNACIONES_DE_LA_VIA_EN_VIVO);
         if (jsonDe(nuevas) !== jsonDe(esperadas)) d.push(`Config base: las asignaciones nuevas no son exactamente las declaradas (${CLAVES_DE_LA_ETAPA.map((c) => `dt-${c}`).join(', ')}): ${nuevas.map((n) => String(n['id'])).join(', ')}`);
         continue;
       }
@@ -174,6 +193,7 @@ describe('1 · la copia congelada de origin/main (29/11/2026)', () => {
     expect(cambiar((x) => { const a = ((nodo(x, 'Config base').parameters['assignments'] as J)['assignments'] as { name: string; value: unknown }[]); a.find((y) => y.name === 'nombreNegocio')!.value = 'Otro'; }).join('\n')).toMatch(/Config base/);
     // …una asignación de más, o un dato movido con otro valor…
     expect(cambiar((x) => { ((nodo(x, 'Config base').parameters['assignments'] as J)['assignments'] as J[]).push({ id: 'dt-extra', name: 'extra', type: 'string', value: 'x' }); }).join('\n')).toMatch(/Config base/);
+    expect(cambiar((x) => { const a = ((nodo(x, 'Config base').parameters['assignments'] as J)['assignments'] as { id: string; value: string }[]); a.find((y) => y.id === 'dv-tenantId')!.value = 'otro-comercio'; }).join('\n')).toMatch(/Config base/);
     expect(cambiar((x) => { const a = ((nodo(x, 'Config base').parameters['assignments'] as J)['assignments'] as { id: string; value: string }[]); a.find((y) => y.id === 'dt-textos')!.value = '{}'; }).join('\n')).toMatch(/dt-textos/);
     // …el cuerpo del reporte entrante: solo se admite el cambio de la flecha del enmascarado; cualquier otra edición del cuerpo, o quitar el prefijo del código de pedido, se delata.
     expect(cambiar((x) => { const p = nodo(x, 'Reportar mensaje (entrante)').parameters; p['jsonBody'] = String(p['jsonBody']).replace("direccion: 'entrante'", "direccion: 'saliente'"); }).join('\n')).toMatch(/Reportar mensaje \(entrante\)/);
@@ -191,6 +211,13 @@ describe('1 · la copia congelada de origin/main (29/11/2026)', () => {
     expect(cambiar((x) => { nodo(x, 'Decidir fila de la planilla').parameters['jsCode'] = 'return [];'; }).join('\n')).toMatch(/Decidir fila de la planilla/);
     expect(cambiar((x) => { nodo(x, 'Prospecto para la planilla').parameters['notes'] = 'x'; }).join('\n')).toMatch(/Prospecto para la planilla/);
   });
+  it('20/12/2026 · NEGADO: de «Conversar con el modelo» solo se admite el reintento declarado (2 intentos, 1000 ms); otro valor u otra propiedad se delatan', () => {
+    const cambiar = (f: (n: J) => void): string[] => { const x = clonar(AHORA_F); f(x.nodes.find((y) => y.name === 'Conversar con el modelo') as unknown as J); return diferenciasConLaCopia(x); };
+    expect(cambiar(() => undefined)).toEqual([]);
+    expect(cambiar((n) => { n['maxTries'] = 3; }).join('\n')).toMatch(/Conversar con el modelo: cambió una propiedad/);
+    expect(cambiar((n) => { n['waitBetweenTries'] = 5000; }).join('\n')).toMatch(/Conversar con el modelo: cambió una propiedad/);
+    expect(cambiar((n) => { n['notes'] = 'otra'; }).join('\n')).toMatch(/Conversar con el modelo: cambió una propiedad/);
+  });
   it('B3 bloque 2 · NEGADO: «Preparar imagen» solo se acepta con las sustituciones declaradas; cualquier otro cambio o una sustitución a medias se delata', () => {
     const cambiar = (f: (c: string) => string): string[] => {
       const x = clonar(AHORA_F);
@@ -205,7 +232,9 @@ describe('1 · la copia congelada de origin/main (29/11/2026)', () => {
   });
   it('el JSON versionado en disco es el AHORA que se compara (y no la copia congelada)', () => {
     const disco = JSON.parse(readFileSync(`${CARPETA}/walisuma.json`, 'utf8')) as Flujo;
-    expect(JSON.stringify(disco)).toBe(JSON.stringify(AHORA_F));
+    // Desde el 20/12/2026 el JSON en disco trae además la cadena de Claude (+2 nodos): sin ella es el AHORA que se compara (código contra código).
+    expect(disco.nodes.some((n) => n.name === 'Conversar con el modelo (Anthropic)')).toBe(true);
+    expect(JSON.stringify(sinViaEnlace(conGemini(disco)))).toBe(JSON.stringify(AHORA_F));
     expect(readFileSync(`${CARPETA}/walisuma.json`).equals(BYTES_CONGELADOS)).toBe(false);
   });
 });
@@ -469,6 +498,7 @@ const AFIRMACIONES: Record<string, (g: ResultadoGuion) => void> = {
     expect(textos(turno(g, 2))).toMatch(/Entrega: La Paz · Envío en La Paz\. El envío no tiene costo\.\n\nAbajo va el QR para pagar\./);
     expect(textos(turno(g, 3))).toMatch(/Recoge su pedido en: Calle Claudio Aliaga 1231, San Miguel, Lunes a sábado, 10:00 a 19:00\. Ubicación: https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=-16\.542254/);
     expect(textos(turno(g, 4))).toMatch(/Entrega: Santa Cruz · Recojo en tienda\. Recoge su pedido en: Av\. Marcelo Terceros/);
+    // Medido sobre el ANTES (copia congelada): dice el texto de antes de `qrSoloPiezas`. El de hoy («El QR es solo por las piezas.», 22/12/2026) está declarado en `paridad.ts` (QR_SOLO_PIEZAS) y lo prueba `entrega.test.ts`.
     expect(textos(turno(g, 6))).toMatch(/El QR es solo por las piezas; el costo del envío se lo indicará y cobrará nuestra encargada\./);
     expect(boton(turno(g, 6))).toBe(true);
     expect(avisosTxt(turno(g, 6))).toMatch(/COTIZAR ENVÍO/);
@@ -697,5 +727,32 @@ describe('6 · el comparador y las diferencias declaradas', () => {
       expect(d.porque.length).toBeGreaterThan(10);
       expect(d.autorizadoPor.length).toBeGreaterThan(3);
     }
+  });
+});
+
+describe('7 · el QR por enlace (22/12/2026): la declaración es angosta', () => {
+  const qr = (g: ResultadoGuion[], nombre: string, t: number): J => ((g.find((x) => x.guion === nombre)!.turnos[t - 1] as Huella).mensajes[1]!['payload'] as J)['image'] as J;
+  it('lo declarado es SOLO la referencia al QR (image.id y image.link), autorizado por Andres, y el AHORA la cambia de verdad (id → link)', () => {
+    expect(QR_POR_ENLACE.length).toBeGreaterThan(0);
+    for (const d of QR_POR_ENLACE) {
+      expect(d.campo, d.guion).toMatch(/^(mensajes\[1\]\.payload|llamadas\[\d+\]\.cuerpo)\.image\.(id|link)$/);
+      expect(d.autorizadoPor).toBe('Andres (botón, 22/12/2026)');
+    }
+    expect(qr(ANTES, 'venta-completa-texto', 4)['id']).toBe('media-qr-1');
+    expect(qr(AHORA, 'venta-completa-texto', 4)['link']).toBe('https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    expect(qr(AHORA, 'venta-completa-texto', 4)['id']).toBeUndefined();
+  });
+  it('NEGADO: una diferencia distinta de la declarada sigue haciendo fallar la paridad (otra hoja del mismo mensaje, otro turno, otro guion)', () => {
+    const base = comparar(ANTES, AHORA);
+    expect(base).toEqual([]);
+    const tocar = (hacer: (g: ResultadoGuion[]) => void): string[] => { const x = clonar(AHORA); hacer(x); return comparar(ANTES, x).map((d) => `${d.guion}·${d.turno}·${d.campo}`); };
+    // otra hoja del mismo mensaje del QR: el pie de la imagen
+    expect(tocar((g) => { qr(g, 'venta-completa-texto', 4)['caption'] = 'otro pie'; })).toEqual(['venta-completa-texto·4·mensajes[1].payload.image.caption']);
+    // el enlace del QR apunta a otro lado en un turno donde no hay QR declarado: el mensaje de texto de otro turno cambia
+    expect(tocar((g) => { (((g.find((x) => x.guion === 'venta-completa-texto')!.turnos[2] as Huella).mensajes[0] as J)['payload'] as J)['type'] = 'image'; }).length).toBeGreaterThan(0);
+    // el mismo cambio de id → link, pero en un guion que no lo declara
+    expect(tocar((g) => { const t = (g.find((x) => x.guion === 'medios')!.turnos[0] as Huella); (t.mensajes[0]!['payload'] as J)['image'] = { link: 'https://x.example.com/otro.png' }; }).length).toBeGreaterThan(0);
+    // sin la declaración, la referencia al QR sí es una diferencia (la declaración hace algo)
+    expect(comparar(ANTES, AHORA, DIFERENCIAS_DECLARADAS.filter((d) => !QR_POR_ENLACE.includes(d))).length).toBe(QR_POR_ENLACE.length);
   });
 });

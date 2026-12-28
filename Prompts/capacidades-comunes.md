@@ -1,5 +1,10 @@
 # Capacidades comunes en todos los flujos — el error de arquitectura del 25/09/2026
 
+> **Rutas de su fecha (revisado el 25/12/2026).** `Flujos/src/comun/` y
+> `Flujos/src/reservas/` son hoy `Flujos/src/core/` (medios en
+> `core/medios/`); el flujo del Demo B está en `Flujos/clientes/demo-b/`; la
+> suite y los flujos de Platinum ya no existen.
+
 > **TENANT de verificación:** el flujo conversacional sobre el que se prueba cada
 > bloque con teléfono real. Andres lo indica al lanzar la sesión; su
 > configuración vive en la consola y en `CLIENTES/<TENANT>/`. Es una instancia:
@@ -98,8 +103,8 @@ referencia.
   `origin/main`**; un PR por bloque; nunca cambiar de rama en `~/NovuChat` ni
   `git add -A`. `admin/` se instala con **pnpm**.
 - Andres autoriza; tú operas. Nunca le pases comandos. La etiqueta de
-  despliegue la crea él, con `scripts/etiquetar-version.sh vX.Y.Z --commit
-  <sha>` (buscar en `scripts/` antes de dar cualquier comando).
+  despliegue la creas tú con el botón de Andres, con
+  `scripts/etiquetar-version.sh vX.Y.Z --commit <sha>`.
 - **Publicar solo desde `origin/main`**, con el diagnóstico en seco de
   `publicar-flujo.sh` leído entero; **ensayar primero en el número del Demo A**
   (memoria `ensayo-antes-de-produccion`). Ningún comercio está en modalidad

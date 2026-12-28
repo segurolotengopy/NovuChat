@@ -54,8 +54,12 @@
 // CONSTANTES (con nombre: ninguna cifra suelta en el código que las usa)
 // ---------------------------------------------------------------------------
 
-/** Plazo de devolución por inactividad: 30 minutos (constante en H2; configurable, después). */
+/** Plazo de devolución por inactividad: 30 minutos. Es el valor por defecto; un comercio puede fijar el suyo con
+ *  `pausaPorPersonaMin` (tanda 3 de Walisuma, 20/12/2026; ver `inactividadMsDeFicha`). */
 export const INACTIVIDAD_MS = 30 * 60_000;
+/** Rango admitido para `pausaPorPersonaMin` (minutos, entero). Fuera del rango rige `INACTIVIDAD_MS`. */
+export const PAUSA_MIN_MINUTOS = 5;
+export const PAUSA_MAX_MINUTOS = 1440;
 /** La ventana de atención de Meta: 24 horas desde el último mensaje del cliente. */
 export const VENTANA_META_MS = 24 * 3_600_000;
 /** Margen con el que `enviarComoPersona` (H2-2) considera cerrada la ventana: 60 s antes. */
@@ -204,7 +208,9 @@ export function ventanaDeMetaAbierta(ultimoEntranteEn: unknown, ahoraMs: number,
  * @param conversacion  de la conversación, solo `ultimoEntranteEn` (el de ANTES del mensaje que
  *                      llega, que es el que la transacción de la ingesta tiene leído).
  */
-export function turnoVigente(turno: unknown, conversacion: ConversacionParaTurno | null | undefined, ahoraMs: number): Veredicto {
+export function turnoVigente(
+  turno: unknown, conversacion: ConversacionParaTurno | null | undefined, ahoraMs: number, inactividadMs: number = INACTIVIDAD_MS,
+): Veredicto {
   const lectura = leerTurno(turno);
   if (lectura.estado === 'ausente') return { responde: 'asistente', motivo: 'sin_turno' };
   if (lectura.estado === 'ilegible' || !Number.isFinite(ahoraMs)) return { responde: 'asistente', motivo: 'ilegible' };
@@ -217,7 +223,7 @@ export function turnoVigente(turno: unknown, conversacion: ConversacionParaTurno
   }
   // Lo mismo para `retomadoEn`: un retomar del futuro lejano es un dato malo (falla hacia el asistente).
   if (t.retomadoEn !== undefined && t.retomadoEn > ahoraMs + MARGEN_RELOJ_MS) return { responde: 'asistente', motivo: 'ilegible' };
-  const venceInactividad = t.actividadPersonaEn + INACTIVIDAD_MS;
+  const venceInactividad = t.actividadPersonaEn + (Number.isFinite(inactividadMs) && inactividadMs > 0 ? inactividadMs : INACTIVIDAD_MS);
 
   const ultimo = milisegundosDeMomento(conversacion?.ultimoEntranteEn);
   if (ultimo === null) return { responde: 'asistente', motivo: 'ventana' }; // sin dato = cerrada
@@ -248,9 +254,9 @@ export function turnoVigente(turno: unknown, conversacion: ConversacionParaTurno
  * hay turno o está ilegible.
  */
 export function turnoEfectivo(
-  turno: unknown, conversacion: ConversacionParaTurno | null | undefined, ahoraMs: number,
+  turno: unknown, conversacion: ConversacionParaTurno | null | undefined, ahoraMs: number, inactividadMs: number = INACTIVIDAD_MS,
 ): { veredicto: Veredicto; turno: Turno | null } {
-  const veredicto = turnoVigente(turno, conversacion, ahoraMs);
+  const veredicto = turnoVigente(turno, conversacion, ahoraMs, inactividadMs);
   const lectura = leerTurno(turno);
   if (lectura.estado !== 'ok') return { veredicto, turno: null };
   if (veredicto.motivo === 'inactividad' || veredicto.motivo === 'ventana') {
@@ -340,3 +346,28 @@ export const ErroresDeTurno = {
 } as const;
 
 export type ClaveDeError = keyof typeof ErroresDeTurno;
+
+// ---------------------------------------------------------------------------
+// PAUSA AUTOMÁTICA POR PERSONA (tanda 3 de Walisuma; decisión de Andres del 19/12/2026)
+// ---------------------------------------------------------------------------
+
+/**
+ * ¿«Enviar» sin turno TOMA la conversación y envía en la misma transacción? SOLO si la ficha tiene
+ * `pausaAutomaticaPorPersona === true` (booleano exacto; ausente, `false`, `'true'`, `1` o ficha ilegible = no: sale
+ * APAGADA para todos). Se exige además todo lo de siempre para escribir (`personaPuedeEscribir`, consola nueva). Pura y
+ * sin `import`: la usan el servidor (`enviarComoPersona`) y la consola, para que no haya dos defaults.
+ */
+export function pausaAutomaticaDeFicha(ficha: { readonly pausaAutomaticaPorPersona?: unknown } | null | undefined): boolean {
+  return !!ficha && ficha.pausaAutomaticaPorPersona === true;
+}
+
+/**
+ * El plazo de inactividad de la persona para ESE comercio, en ms: `pausaPorPersonaMin` si es un entero dentro de
+ * [`PAUSA_MIN_MINUTOS`, `PAUSA_MAX_MINUTOS`]; cualquier otra cosa (ausente, texto, decimal, fuera de rango, ficha
+ * ilegible) = `INACTIVIDAD_MS` (30 min, el de siempre). Pura y sin `import`, como las banderas de arriba.
+ */
+export function inactividadMsDeFicha(ficha: { readonly pausaPorPersonaMin?: unknown } | null | undefined): number {
+  const m = ficha ? ficha.pausaPorPersonaMin : undefined;
+  if (typeof m !== 'number' || !Number.isInteger(m) || m < PAUSA_MIN_MINUTOS || m > PAUSA_MAX_MINUTOS) return INACTIVIDAD_MS;
+  return m * 60_000;
+}

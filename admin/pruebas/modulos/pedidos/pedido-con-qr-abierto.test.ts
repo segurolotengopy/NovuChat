@@ -168,3 +168,12 @@ describe('qaAnulaConQr: con el QR abierto, anular el pedido entero', () => {
     for (const f of ['el llavero ya no lo quiero', 'quita la billetera', 'no anules mi pedido', 'ya no quiero nada mas gracias', 'quiero cancelar el pedido', 'como pago', 'ya pague', '']) expect(qa.qaAnulaConQr(f, DOS), f).toBe(false);
   });
 });
+
+describe('«ya no quiero nada» fuerza el vaciado (19/12/2026, variante de prueba en vivo: el modelo repetía las líneas)', () => {
+  it('afirmada: «ya no quiero nada», «ya no quiero ninguno», «no, ya no quiero nada por ahora» fuerzan, con o sin QR', () => {
+    for (const f of ['ya no quiero nada', 'ya no quiero ninguno', 'no ya no quiero nada por ahora']) for (const qr of [true, false]) expect(qa.qaPideVaciar(f, NOMBRES, qr), f).toBe('forzar');
+  });
+  it('negada: «ya no quiero nada más» (terminar) y un cambio («ya no quiero nada de eso, mejor otro») no fuerzan', () => {
+    for (const f of ['ya no quiero nada mas', 'ya no quiero nada mas gracias', 'ya no quiero nada de eso mejor otro']) expect(qa.qaPideVaciar(f, NOMBRES, false), f).not.toBe('forzar');
+  });
+});

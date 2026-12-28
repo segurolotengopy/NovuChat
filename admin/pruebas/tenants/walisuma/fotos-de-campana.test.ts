@@ -41,7 +41,7 @@ describe('cada escena de campaña resuelve a sus piezas con el precio del CATÁL
       const { t } = turno(imagen({ descripcion: c.descripcion }));
       const x = cuerpo(t);
       for (const nombre of c.piezas) { expect(x).toContain(nombre); expect(x).toMatch(bs(precioDe(nombre))); }
-      expect(x).not.toMatch(/no la encontramos|parece ser/);
+      expect(x).not.toMatch(/no la encontramos|identificar esa pieza con precisión|parece ser/);
       sinModelo(t);
       expect(t.mensajes).toHaveLength(1);
     });
@@ -67,7 +67,7 @@ describe('la muñeca con llamita NUNCA es Michiq', () => {
     const { t } = turno(imagen({ descripcion: MUNECA }));
     const x = cuerpo(t);
     expect(x).not.toMatch(/Michiq|\b870\b|Ita|1\.080/);
-    expect(x).toMatch(/no la encontramos/);
+    expect(x).toMatch(/identificar esa pieza con precisión/);
     expect(t.avisos).toHaveLength(1);
     expect(t.mensajes[0]?.payload['interactive']).toBeTruthy();
   });
@@ -113,7 +113,7 @@ describe('la bolsa kraft es el empaque: texto fijo y botón del catálogo', () =
   it('NEGADO: sin enlace del catálogo la escena no se usa y la foto sigue el camino de siempre', () => {
     const x = cuerpo(turno(imagen({ descripcion: 'bolsa de papel kraft con la letra W' }), panel({ catalogoWeb: { activo: false, enlace: ENLACE } })).t);
     expect(x).not.toMatch(/presentación con la que entregamos/);
-    expect(x).toMatch(/no la encontramos/);
+    expect(x).toMatch(/identificar esa pieza con precisión/);
   });
 });
 
@@ -121,7 +121,7 @@ describe('lo que NO cambia', () => {
   it('una escena cuyas piezas no están en el catálogo pasa con recepción (aviso y botón), nunca otra pieza', () => {
     const sin = sinEnlace({ catalogo: CATALOGO_REAL.filter((c) => !/^(Dopp kit|Sunrise)/.test(String(c['nombre']))) });
     const { t } = turno(imagen({ descripcion: 'neceser de cuero rectangular con cierre' }), sin);
-    expect(cuerpo(t)).toMatch(/no la encontramos/); expect(cuerpo(t)).not.toMatch(/Dopp|Bs \d/);
+    expect(cuerpo(t)).toMatch(/identificar esa pieza con precisión/); expect(cuerpo(t)).not.toMatch(/Dopp|Bs \d/);
     expect(t.avisos).toHaveLength(1);
   });
   it('una pieza de la escena que no está en el catálogo se ignora y salen las demás', () => {
@@ -154,7 +154,7 @@ describe('lo que NO cambia', () => {
   });
   it('una descripción que no es de ninguna escena ni pieza sigue yendo a recepción como siempre', () => {
     const { t } = turno(imagen({ descripcion: 'un sillón de cuero en una sala' }));
-    expect(cuerpo(t)).toMatch(/no la encontramos/);
+    expect(cuerpo(t)).toMatch(/identificar esa pieza con precisión/);
   });
 });
 

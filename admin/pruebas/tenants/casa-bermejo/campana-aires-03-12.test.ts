@@ -68,7 +68,8 @@ describe('M3.1 y M3.2: la campaña dispara y responde con la guía', () => {
     const m = mundo({ catalogo: cat(AIRES('ARS', 150), { mercado: 'AR', moneda: 'ARS' }) });
     const t = hablar(m, ARGENTINO, mTexto(TEXTO));
     const c = todo(t);
-    expect(c, c).toContain('ARS 517.650');
+    expect(c, c).toContain('$ 517.650 pesos argentinos');   // 23/12/2026 (punto 2a): el «+54» ve «$», no «ARS»
+    expect(c, c).not.toMatch(/\bARS\b/);
     expect(c, c).not.toMatch(/\bBs\b/);
   });
   it('con «usted» el texto sale en usted', () => {

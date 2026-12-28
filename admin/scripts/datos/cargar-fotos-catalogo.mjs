@@ -162,7 +162,7 @@ function prepararImagen(ruta, tope) {
   const datos = `data:${tipo};base64,${buf.toString('base64')}`;
   if (datos.length > tope) {
     return { problema: `${Math.round(datos.length / 1024)} KB en base64, y el tope es `
-      + `${Math.round(tope / 1024)} KB. Recórtela o baje la calidad antes de cargarla.` };
+      + `${Math.round(tope / 1024)} KB. Achíquela (menos píxeles) o bájele la calidad antes de cargarla; la foto se muestra entera, sin recortes.` };
   }
   return { datos, tipo, ancho: m.ancho, alto: m.alto, bytes: buf.length };
 }

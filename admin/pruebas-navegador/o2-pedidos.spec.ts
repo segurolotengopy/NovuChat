@@ -102,7 +102,7 @@ test.describe('PED-01: la lista de pedidos en vivo, con sesión de operador', ()
     await ingresar(page, OPERADOR_O2.correo);
     await abrirPedidos(page);
     await expect(page.getByText('Aparecen los pedidos del catálogo web y los que el asistente toma por WhatsApp con QR.')).toBeVisible();
-    await expect(page.getByText('Las conversaciones sin QR no aparecen acá: están en «Conversaciones».')).toBeVisible();
+    await expect(page.getByText('Las conversaciones sin QR no aparecen aquí: están en «Conversaciones».')).toBeVisible();
   });
 
   // La consulta de la pantalla es POR LA RUTA del comercio; el aislamiento real (que un operador no lea el comercio de otro) lo prueban las reglas

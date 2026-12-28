@@ -1110,6 +1110,37 @@
     "labels": {},
     "callableTrigger": {}
   },
+  "emitirEventoCrm": {
+    "availableMemoryMb": null,
+    "timeoutSeconds": 30,
+    "minInstances": null,
+    "maxInstances": 5,
+    "ingressSettings": null,
+    "concurrency": null,
+    "serviceAccountEmail": "sa-functions@demo-test.iam.gserviceaccount.com",
+    "vpc": null,
+    "platform": "gcfv2",
+    "region": [
+      "us-east1"
+    ],
+    "secretEnvironmentVariables": [
+      {
+        "key": "CRM_SALIDA_CLAVES"
+      }
+    ],
+    "labels": {},
+    "eventTrigger": {
+      "eventType": "google.cloud.firestore.document.v1.created",
+      "eventFilters": {
+        "database": "(default)",
+        "namespace": "(default)"
+      },
+      "eventFilterPathPatterns": {
+        "document": "tenants/{tenantId}/salidaCrm/{eventId}"
+      },
+      "retry": false
+    }
+  },
   "enlaceCatalogo": {
     "availableMemoryMb": null,
     "timeoutSeconds": null,
@@ -2148,6 +2179,11 @@
     "region": [
       "us-east1"
     ],
+    "secretEnvironmentVariables": [
+      {
+        "key": "CRM_SALIDA_CLAVES"
+      }
+    ],
     "labels": {},
     "scheduleTrigger": {
       "schedule": "17 * * * *",
@@ -2565,6 +2601,9 @@
     "secretEnvironmentVariables": [
       {
         "key": "ALERTAS_RESEND_API_KEY"
+      },
+      {
+        "key": "ALERTAS_PING_VENCIMIENTOS"
       }
     ],
     "labels": {},

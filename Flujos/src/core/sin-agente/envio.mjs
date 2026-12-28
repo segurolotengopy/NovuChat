@@ -181,9 +181,28 @@ function soloCodigo(js) {
       if (i < s.length) { o += c; i++; }
       continue;
     }
+    if (c === '/' && empiezaRegex(o)) {
+      // Un literal de expresión regular trae llaves y comillas que no son código: se vacía igual que una cadena.
+      o += c; i++;
+      for (let clase = false; i < s.length && s[i] !== '\n' && (clase || s[i] !== '/'); i++) {
+        if (s[i] === '\\') { o += ' '; i++; } else if (s[i] === '[') clase = true; else if (s[i] === ']') clase = false;
+        o += ' ';
+      }
+      if (i < s.length) { o += s[i]; i++; }
+      continue;
+    }
     o += c; i++;
   }
   return o;
+}
+/**
+ * ¿Una «/» después de este código abre una expresión regular (y no divide)? Lo decide lo último escrito: un operador, una apertura o `return`. Después de `}`,
+ * `++` o `--` es ambiguo y se toma como división: un error así deja llaves o comillas de más y la guardia RECHAZA, en vez de ocultar el `return` final.
+ */
+function empiezaRegex(previo) {
+  const t = previo.slice(-200).trimEnd();
+  if (/(?:\+\+|--)$/.test(t)) return false;
+  return t === '' || /[(,=:[!&|?{;+\-*%<>~^]$/.test(t) || /(?:^|[^A-Za-z0-9_$.])(?:return|typeof|case)$/.test(t);
 }
 
 /**
@@ -272,7 +291,7 @@ export const NODOS_DEL_ENVIO_RELE = ['¿Enviar de verdad?', 'Enviar a WhatsApp',
 /** Las claves del cuerpo que el relé acepta (el resto se descarta). */
 export const CLAVES_DEL_CUERPO_RELE = ['messaging_product', 'recipient_type', 'to', 'type', 'text', 'interactive', 'template', 'reaction', 'image', 'audio', 'video', 'document', 'sticker'];
 export const LIMITE_DEL_CUERPO_RELE = 64 * 1024;
-export const ROLES_DE_CLAVE_RELE = ['enviar', 'respaldo', 'aviso', 'avisoguardado'];
+export const ROLES_DE_CLAVE_RELE = ['enviar', 'respaldo', 'aviso', 'avisoguardado', 'indicador'];
 
 const AQUI_ENVIO = dirname(fileURLToPath(import.meta.url));
 export const FUENTE_CODIGOS_RELE = readFileSync(join(AQUI_ENVIO, '../rele/codigos.js'), 'utf8').trimEnd();

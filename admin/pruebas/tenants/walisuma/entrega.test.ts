@@ -49,7 +49,7 @@ describe('el envío es gratis desde 500 Bs (incluido) y bajo el umbral va a rece
     expect(hayQr(t)).toBe(true);
     expect(montoQr(t)).toBe(499.99);
     expect(t.mensajes[0]?.cuerpo).not.toMatch(/no tiene costo/);
-    expect(t.mensajes[0]?.cuerpo).toMatch(/El QR es solo por las piezas; el costo del envío se lo indicará y cobrará nuestra encargada/);
+    expect(t.mensajes[0]?.cuerpo).toMatch(/El QR es solo por las piezas\.\n\nEl costo del envío se lo indicará y cobrará nuestra encargada/);
     expect(t.mensajes[0]?.cuerpo).toMatch(/Pasamos .* a nuestra encargada/);
     expect(t.mensajes[0]?.payload['interactive']).toBeTruthy();
     expect(t.avisos).toHaveLength(1);
@@ -122,13 +122,14 @@ describe('el envío es gratis desde 500 Bs (incluido) y bajo el umbral va a rece
     expect(vars[4]).toMatch(/contacto 71234567/);
     expect(vars[6]).toBe('Av. Arce 2345, Sopocachi · GPS -16.5, -68.12');
   });
+  // Con Claude (20/12/2026) los mensajes seguidos del cliente van en UN solo turno de usuario: el último texto es la última parte.
   it('un cambio de pedido con el QR abierto no avisa (el aviso se arma antes de saber si el cobro se cerró): el texto manda al botón', () => {
-    const m = crear({ panel: panelBorde(), modeloDice: (ll) => modelo('Con gusto.', { lineas: [{ id: 'pieza-100', cantidad: /mejor cuatro/.test(String((ll.cuerpo as any)?.contents?.slice(-1)[0]?.parts?.[0]?.text)) ? 4 : 3 }], entrega: ENVIO }) }); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const m = crear({ panel: panelBorde(), modeloDice: (ll) => modelo('Con gusto.', { lineas: [{ id: 'pieza-100', cantidad: /mejor cuatro/.test(String((ll.cuerpo as any)?.contents?.slice(-1)[0]?.parts?.slice(-1)[0]?.text)) ? 4 : 3 }], entrega: ENVIO }) }); // eslint-disable-line @typescript-eslint/no-explicit-any
     hablar(m, ANA, mTexto('tres piezas'));
     hablar(m, ANA, mTexto('quiero pagar'));
     const t1 = hablar(m, ANA, { type: 'location', location: { latitude: -16.5, longitude: -68.12 } });
     expect(t1.avisos).toHaveLength(1);
-    m.dobles['Traer configuración'] = () => panelOk({ catalogo: [...CATALOGO, ...BORDE].map((c) => ({ ...c })), cobro: { activo: true, qr: { url: 'https://qr.example.com/q.png' }, pendiente: true, monto: 300, pedido: 'WL1', regla: 2 } });
+    m.dobles['Traer configuración'] = () => panelOk({ catalogo: [...CATALOGO, ...BORDE].map((c) => ({ ...c })), cobro: { activo: true, qr: { url: 'https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }, pendiente: true, monto: 300, pedido: 'WL1', regla: 2 } });
     const t2 = hablar(m, ANA, mTexto('mejor cuatro'));
     expect(hayQr(t2)).toBe(true);
     expect(t2.avisos).toHaveLength(0);
@@ -149,8 +150,10 @@ describe('bajo el umbral el resumen cabe en el botón (1.024) sin perder la pol�
     const cuerpo = String(((t.mensajes[0]?.payload['interactive'] as any).body.text)); // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(cuerpo.length).toBeLessThanOrEqual(1024);
     expect(cuerpo).toMatch(/… y \d+ más/);
+    // Reclamo del 21/12 (prueba real): la frase del costo del envío salía dos veces seguidas en el resumen. Una sola vez.
+    expect(cuerpo.match(/el costo del envío se lo indicará y cobrará nuestra encargada/gi)?.length).toBe(1);
     expect(cuerpo).toMatch(/Total: Bs 60/);
-    expect(cuerpo).toMatch(/El QR es solo por las piezas; el costo del envío se lo indicará y cobrará nuestra encargada/);
+    expect(cuerpo).toMatch(/El QR es solo por las piezas\.\n\nEl costo del envío se lo indicará y cobrará nuestra encargada/);
     expect(cuerpo).toMatch(/Pasamos su pedido a nuestra encargada; también puede escribirle directamente con el botón/);
     expect(cuerpo).toMatch(/Abajo va el QR para pagar\./);
   });
@@ -239,7 +242,9 @@ describe('el modelo no dice el costo del envío: lo dice el código', () => {
     it(`NEGADO con 300 Bs: «${falso}» no sale; sale el texto fijo`, () => {
       const m = crear({ panel: panelBorde(), modeloDice: entregaEnElSegundoTurno(modelo(falso, { lineas: [{ id: 'pieza-100', cantidad: 3 }], entrega: ENVIO })) }); // la entrega llega en el 2.º turno: con ella completa el QR sale solo (Andres, 23/11/2026)
       const t = hablar(m, ANA, mTexto('quiero tres piezas'));
-      expect(textos(t).join(' ')).toMatch(/Cuéntenos un poco más de lo que busca/);
+      // Ronda 2 del PR #1395: con un pedido que cambió en el turno, el rescate sigue el pedido (lo que falta de la entrega) y ya no es el genérico «Cuéntenos un poco más…».
+      expect(textos(t).join(' ')).toMatch(/Para completar su pedido necesitamos:/);
+      expect(textos(t).join(' ')).not.toMatch(/Cuéntenos un poco más de lo que busca/);
       expect(textos(t).join(' ')).not.toContain(falso);
     });
   }

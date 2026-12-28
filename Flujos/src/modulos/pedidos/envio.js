@@ -11,19 +11,54 @@ function pvUmbralBs(base) {
   return Number.isSafeInteger(v) && v > 0 ? v : 0;
 }
 // «Fuera de horario»: fuera de los días y horas de las tiendas (dato del comercio, hora de La Paz, UTC-4 fijo) la confirmación agrega una frase fija. Sin datos válidos: nunca.
-function pvFueraDeHorario(ahoraMs, base) {
+// Tercer parámetro OPCIONAL: la clave de la tienda del pedido. Con el dato `horarioCierresPorTienda` («día:ClaveTienda:HH:MM», separados por coma; día 0=domingo … 6=sábado) ese día esa tienda cierra a esa hora en vez de la general;
+// una tienda sin entrada, una clave vacía o ausente, o un dato mal formado, y rige el cierre general (la conducta de siempre). Los días y la apertura siguen siendo los generales.
+function pvFueraDeHorario(ahoraMs, base, claveTienda) {
   const b = cbEsObjeto(base) ? base : {};
+  const porConsola = pvFueraDelDia(ahoraMs, b, claveTienda);
+  if (porConsola !== null) return porConsola;
   const dias = String(b.horarioDias === undefined ? '' : b.horarioDias).split(',').map((x) => x.trim()).filter((x) => /^[0-6]$/.test(x)).map(Number);
   const hm = (v) => { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(v === undefined ? '' : v).trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
   const desde = hm(b.horarioApertura); const hasta = hm(b.horarioCierre);
   if (!dias.length || desde === null || hasta === null || hasta <= desde || !Number.isFinite(Number(ahoraMs))) return false;
   const d = new Date(Number(ahoraMs) - 4 * 60 * 60 * 1000);
   const min = d.getUTCHours() * 60 + d.getUTCMinutes();
-  return dias.indexOf(d.getUTCDay()) < 0 || min < desde || min >= hasta;
+  let cierre = hasta;
+  const clave = typeof claveTienda === 'string' ? claveTienda : '';
+  if (clave !== '' && typeof b.horarioCierresPorTienda === 'string') {
+    for (const e of b.horarioCierresPorTienda.split(',')) {
+      const m = /^\s*([0-6]):([A-Za-z0-9]{1,40}):((?:[01]\d|2[0-3]):[0-5]\d)\s*$/.exec(e);
+      const h = m ? hm(m[3]) : null;
+      if (m && m[2] === clave && Number(m[1]) === d.getUTCDay() && h !== null && h > desde) cierre = h;
+    }
+  }
+  return dias.indexOf(d.getUTCDay()) < 0 || min < desde || min >= cierre;
+}
+// El horario de Configuración (`horarioPorDia`: { "0": "cerrado", "1": "09:00-13:00,14:00-19:00", … }, 0 = domingo): dentro de alguno de los tramos del día
+// está abierto; el cierre por tienda recorta todos sus tramos. Sin ese dato, o ilegible, `null` y rige lo de siempre.
+function pvFueraDelDia(ahoraMs, b, claveTienda) {
+  if (typeof b.horarioPorDia !== 'string' || !Number.isFinite(Number(ahoraMs))) return null;
+  const d = new Date(Number(ahoraMs) - 4 * 60 * 60 * 1000);
+  let dia;
+  try { dia = JSON.parse(b.horarioPorDia)[String(d.getUTCDay())]; } catch (e) { return null; }
+  if (typeof dia !== 'string') return null;
+  if (dia === 'cerrado') return true;
+  const hm = (v) => { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(v); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  const tramos = dia.split(',').map((t) => t.split('-').map(hm));
+  if (tramos.some((t) => t.length !== 2 || t[0] === null || t[1] === null)) return null;
+  const clave = typeof claveTienda === 'string' ? claveTienda : '';
+  let cierre = null;
+  for (const e of clave !== '' && typeof b.horarioCierresPorTienda === 'string' ? b.horarioCierresPorTienda.split(',') : []) {
+    const m = /^\s*([0-6]):([A-Za-z0-9]{1,40}):(\d\d:\d\d)\s*$/.exec(e);
+    const h = m ? hm(m[3]) : null;
+    if (m && m[2] === clave && Number(m[1]) === d.getUTCDay() && h !== null) cierre = h;
+  }
+  const min = d.getUTCHours() * 60 + d.getUTCMinutes();
+  return (cierre !== null && min >= cierre) || !tramos.some((t) => min >= t[0] && min < t[1]);
 }
 // El horario de las tiendas que lee el cliente (dato); '' si no hay o es un marcador.
 function pvHorarioTiendas(base) {
-  const t = cbEsObjeto(base) && typeof base.horarioTiendas === 'string' ? cbLinea(base.horarioTiendas, 80) : '';
+  const t = cbEsObjeto(base) && typeof base.horarioTiendas === 'string' ? cbLinea(base.horarioTiendas, 300) : '';
   return /^REEMPLAZAR_/.test(t) ? '' : t;
 }
 // ¿El cliente PREGUNTA por el costo, la gratuidad, las condiciones o la cobertura del envío? Solo entonces el código agrega la política (reclamo de Silvana, 04/12/2026): elegir el modo de entrega («envío en La Paz»,

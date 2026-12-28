@@ -26,7 +26,12 @@
  *    `cuentaVigenteDe`: a diferencia de tomar y devolver, escribir le habla a un cliente de verdad en
  *    nombre del comercio, y un operador dado de baja con el token todavía vivo (hasta una hora) no puede
  *    hacerlo. Cuesta una lectura de Auth por envío; se acepta.
- *  - El TURNO de ESA persona, vigente (no vencido por inactividad ni por ventana).
+ *  - El TURNO de ESA persona, vigente (no vencido por inactividad —30 min o `pausaPorPersonaMin` — ni por ventana).
+ *    PAUSA AUTOMÁTICA (tanda 3 de Walisuma, 20/12/2026; APAGADA por defecto): con `pausaAutomaticaPorPersona === true`
+ *    en la ficha, escribir sin turno vigente de nadie (ausente, devuelto, vencido o ilegible: las condiciones de
+ *    «Tomar») toma la conversación en la misma transacción (turno nuevo de la persona y auditoría
+ *    `conversacion_tomada` con `{previo, automatica: true}`). El turno vigente de OTRA persona sigue siendo
+ *    `ocupada`; la ventana, el bloqueo del contacto y el de 45 s se aplican igual. Apagada: `sinTurno`.
  *  - Texto de 1 a 1.000 caracteres, sin controles; clave de 16 a 128 caracteres.
  *  - La ventana: `ultimoEntranteEn` + 24 h con margen de 60 s. NUNCA `atencion.ventanaVenceEn` (esa es la
  *    de facturación). Sin dato, cerrada. Enviar NO abre ni extiende la ventana de Meta.
@@ -82,17 +87,18 @@ import { cuentaVigenteDe } from '../seguridad/vigencia.js';
 import { exigirComercioHabilitado, exigirRolDePersona, type RolDePersona } from './accesoPersona.js';
 import { camposDeMensajeIndexado } from './derivados.js';
 import {
-  BLOQUEO_DE_CARRERA_MS, CLAVE_DE_ENVIO, SECRETO_DE_SALIDA_PERSONA, TEXTO_MAXIMO, canalDeSalidaDe,
+  BLOQUEO_DE_CARRERA_MS, CLAVE_DE_ENVIO, SECRETO_DE_SALIDA_PERSONA, TEXTO_MAXIMO,
   huellaDeEnvio, tocarTimbre as tocarTimbreReal, type TocarTimbre,
 } from './salidaPersona.js';
 import {
   ID_CONVERSACION, MARGEN_ENVIO_MS, personaPuedeEnviarMediosDeFicha, personaPuedeEscribirDeFicha, VENTANA_META_MS,
-  milisegundosDeMomento, turnoEfectivo, ventanaDeMetaAbierta,
+  inactividadMsDeFicha, milisegundosDeMomento, pausaAutomaticaDeFicha, turnoEfectivo, ventanaDeMetaAbierta, type Turno,
 } from './turno.js';
 import { estaBloqueada } from './pausa.js';
 import {
-  auditarEnTransaccion, codigoDe, errorDeTurno, opcionesDeTurno, registrar, type ContextoDeTurno, type NombreDeCallableDeTurno,
+  auditarEnTransaccion, codigoDe, errorDeTurno, escribirTomaEnTransaccion, opcionesDeTurno, registrar, turnoAFirestore, turnoNuevoDePersona, type ContextoDeTurno, type NombreDeCallableDeTurno,
 } from './turnoServidor.js';
+import { limpiezaDePase } from '../turno/transferencia.js';
 
 // ---------------------------------------------------------------------------
 // LO QUE LLEGA POR INYECCIÓN (lo arma `index.ts`)
@@ -130,8 +136,6 @@ export const ErroresDeEnvio = {
   // Solo los adjuntos (11/11/2026). El texto nunca los lanza.
   /** Falta la bandera `personaPuedeEnviarMedios` (decisión D-A10): se exigen las DOS. */
   sinMedios: { code: 'permission-denied', message: 'El envío de archivos no está activo para su negocio.' },
-  /** El número sale por el relé, que todavía no lleva archivos (decisión D-A13). */
-  adjuntoPorRele: { code: 'failed-precondition', message: 'Este número todavía no admite el envío de archivos.' },
   topeAdjuntosDia: { code: 'resource-exhausted', message: 'El comercio llegó al tope diario de archivos enviados.' },
   topeBytesDia: { code: 'resource-exhausted', message: 'El comercio llegó al tope diario de volumen de archivos enviados.' },
 } as const;
@@ -254,9 +258,23 @@ export async function crearMensajeDePersona(
 
     // 2. EL TURNO de ESA persona, vigente.
     const ultimoEntranteEn: unknown = conv.get('ultimoEntranteEn');
-    const { veredicto, turno } = turnoEfectivo(conv.get('turno'), { ultimoEntranteEn }, ahoraMs);
+    //    PAUSA AUTOMÁTICA (tanda 3 de Walisuma, 20/12/2026): con `pausaAutomaticaPorPersona === true` en la ficha,
+    //    escribir sin turno vigente de nadie TOMA la conversación en esta misma transacción (las mismas condiciones
+    //    en que «Tomar» permite tomar: turno ausente, devuelto, vencido o ilegible). El turno de OTRA persona vigente
+    //    sigue siendo `ocupada`. La ventana, el bloqueo del contacto y el bloqueo de 45 s se comprueban igual, y
+    //    todo lo que se escribe va abajo, en el paso 6. Apagada (por defecto): `sinTurno`, como siempre.
+    const datosDeFicha = fichaComercio?.data();
+    const { veredicto, turno: turnoLeido } = turnoEfectivo(conv.get('turno'), { ultimoEntranteEn }, ahoraMs, inactividadMsDeFicha(datosDeFicha));
     if (veredicto.motivo === 'ventana') throw errorDeTurno('ventanaCerrada');
-    if (veredicto.motivo !== 'tomado' || turno === null) throw errorDeEnvio('sinTurno');
+    let turno: Turno;
+    let tomaAutomatica = false;
+    if (veredicto.motivo === 'tomado' && turnoLeido !== null) {
+      turno = turnoLeido;
+    } else {
+      if (!pausaAutomaticaDeFicha(datosDeFicha)) throw errorDeEnvio('sinTurno');
+      turno = turnoNuevoDePersona(c);
+      tomaAutomatica = true;
+    }
     if (turno.tomadoPor !== uid) throw errorDeTurno('ocupada');
 
     // 3. LA VENTANA de Meta (con margen de 60 s), contada desde el último ENTRANTE.
@@ -361,11 +379,14 @@ export async function crearMensajeDePersona(
     tx.update(ref, {
       ultimoMensaje: d.clase === 'texto' ? d.texto.slice(0, 300) : (textoDelMensaje !== '' ? textoDelMensaje.slice(0, 300) : rotuloDe(d.adjunto)),
       ultimoEn: ts, ultimoSalientePersonaEn: ts,
-      'turno.actividadPersonaEn': ts,
+      ...(tomaAutomatica ? { turno: turnoAFirestore(turno) } : { 'turno.actividadPersonaEn': ts }),
+      // Escribe una persona (con el turno ya tomado o por la toma automática): el pase a recepción queda atendido.
+      ...limpiezaDePase(conv),
       envioPersona: { desde: Timestamp.fromMillis(desdeVentana), n: enVentana + 1 },
     });
     tx.set(refUsuario, { min: minuto, n: uMin + 1, actualizadoEn: ts });
     tx.set(refComercio, { min: minuto, nMin: tMin + 1, dia, nDia: tDia + 1, actualizadoEn: ts });
+    if (tomaAutomatica) escribirTomaEnTransaccion(tx, c, turno, veredicto.motivo, { automatica: true }, { sinTurnoEnDocumento: true });
     if (d.clase === 'texto') {
       auditarEnTransaccion(tx, c, 'mensaje_persona_creado', { mensajeId: d.clave, largo: d.texto.length });
     } else {
@@ -407,9 +428,6 @@ export async function canalDe(
   const r = activas[0]!;
   return { canal: { phoneNumberId: r.id, alias: String(r.get('aliasSecreto')) }, ruta: r.data() };
 }
-
-/** El camino de salida de una ruta (para que el adjunto rechace el relé sin importar `salidaPersona` por otro lado). */
-export const canalDeEnvio = canalDeSalidaDe;
 
 /** Quién llama, para el registro del fallo inesperado (lo llena `prepararEnvio` a medida que lo sabe). */
 export interface QuienEnvia { uid?: string; rol?: RolDePersona }

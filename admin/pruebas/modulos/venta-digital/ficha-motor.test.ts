@@ -8,7 +8,7 @@ import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { RAIZ_REPO, leerFuentes } from '../../core/fuente-vm';
 
-const LIBS = ['Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/core/texto/frase.js', 'Flujos/src/core/sin-agente/ficha-venta.js', 'Flujos/src/modulos/venta-digital/ficha.js', 'Flujos/src/modulos/venta-digital/motor.js'];
+const LIBS = ['Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/venta-digital/voz-del-guion.js', 'Flujos/src/core/texto/frase.js', 'Flujos/src/core/sin-agente/ficha-venta.js', 'Flujos/src/modulos/venta-digital/ficha.js', 'Flujos/src/modulos/venta-digital/motor.js'];
 const FICHA = readFileSync(join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital/ficha.js'), 'utf8');
 const MOTOR = readFileSync(join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital/motor.js'), 'utf8');
 const sinComentarios = (c: string): string => c.split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '$1')).join('\n');

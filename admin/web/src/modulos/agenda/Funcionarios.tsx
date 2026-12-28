@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { collection, doc, onSnapshot, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router-dom';
 import { auth, db } from '../../core/lib/firebase';
 import { TextoSeguro } from '../../central/componentes/TextoSeguro';
+import { capacidadesDeConsola, useModulos } from '../../central/lib/flujos';
 import { limitesDeCuenta } from '../../central/lib/planes';
 import { Pista } from '../../central/componentes/Pista';
 import {
@@ -16,7 +17,11 @@ interface Funcionario {
   calendarioId?: unknown;
   servicios?: unknown;
   activo?: unknown;
+  horarioTrabajo?: unknown;
 }
+/** Un horario propio solo se conserva si es un mapa con al menos un día; `{}` no es un horario. */
+const esMapaConDias = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) && Object.keys(v).length > 0;
 interface Servicio { id: string; nombre?: unknown }
 
 /**
@@ -63,9 +68,20 @@ export function calendarioInvalido(id: string): string | null {
  * El teléfono y el correo del funcionario NO se editan acá: son datos personales
  * de un tercero y viven en un documento aparte que solo ve el administrador
  * (`/funcionarios/{id}/privado/datos`).
+ *
+ * LA RUTA EXIGE EL MÓDULO (mismo patrón que Inventario). Sin el módulo `agenda`,
+ * la ruta lleva al inicio y NO abre ninguna lectura; mientras la ficha carga, no
+ * muestra el contenido. Es cosmético: el servidor es quien manda.
  */
 export function Funcionarios() {
   const { tenantId = '' } = useParams();
+  const modulos = useModulos(tenantId);
+  if (modulos === null) return <section><h2>Agenda</h2><p>Cargando…</p></section>;
+  if (!capacidadesDeConsola(modulos).conAgenda) return <Navigate to="/" replace />;
+  return <AgendaDelNegocio tenantId={tenantId} />;
+}
+
+function AgendaDelNegocio({ tenantId }: { tenantId: string }) {
   const [funcionarios, setFuncionarios] = useState<Funcionario[]>([]);
   const [servicios, setServicios] = useState<Servicio[]>([]);
   const [nuevo, setNuevo] = useState({
@@ -136,7 +152,7 @@ export function Funcionarios() {
     setEstado(null);
     try {
       await escribir(`f${Date.now()}`, {
-        ...nuevo, horarioTrabajo: {}, activo: true,
+        ...nuevo, activo: true,
         actualizadoPor: auth.currentUser?.uid ?? '',
         actualizadoEn: serverTimestamp(),
       }, '', despues);
@@ -159,7 +175,7 @@ export function Funcionarios() {
         nombre: String(f.nombre ?? ''),
         especialidad: String(f.especialidad ?? ''),
         calendarioId: String(f.calendarioId ?? ''),
-        horarioTrabajo: {},
+        ...(esMapaConDias(f.horarioTrabajo) ? { horarioTrabajo: f.horarioTrabajo } : {}),
         servicios: Array.isArray(f.servicios) ? f.servicios : [],
         activo: f.activo !== true,
         actualizadoPor: auth.currentUser?.uid ?? '',

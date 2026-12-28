@@ -115,8 +115,9 @@ describe('(2) una pregunta no es una orden: «¿confirmo?» no emite el QR ni pi
     });
   }
   const itemAr = { ...CATALOGO[1], moneda: 'ARS', precio: 450000, precioCentavos: 45000000, stock: 10, disponible: true };
+  // Orden de Andres del 23/12/2026 («quita el alias de pagos para Bermejo, coloca el mensaje de comunicación con recepción»): aquí se prueba la pieza del alias con el dato ENCENDIDO; apagado, `argentina-pago-con-recepcion-23-12.test.ts`.
   const arSembrado = (f: Record<string, unknown>): Mund => {
-    const m = crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [itemAr] as never), modeloDice: MODELOS['sano']!() });
+    const m = crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [itemAr] as never), modeloDice: MODELOS['sano']!(), base: { cobroPorAliasAr: true } });
     m.sd['casabermejo'] = { [ARGENTINO]: { ultimoMs: m.ahora() - 1000, carrito: [], ...f } };
     return m;
   };

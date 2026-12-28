@@ -6,7 +6,7 @@
  * Bajar `TOPE_MAXIMO` cuando baje el tope real es lo esperado.
  */
 export const ALTA_FIJADA = '2026-11-13';
-export const TOPE_MAXIMO = 16;
+export const TOPE_MAXIMO = 10;
 
 /** Lo mismo para la línea de base del MOTOR (`linea-de-base-motor.ts`, pruebas con axe-core). */
 export const ALTA_MOTOR_FIJADA = '2026-11-13';

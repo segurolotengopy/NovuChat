@@ -80,7 +80,7 @@ export function pruebasDeConfiguracionDeQr(): void {
       expect(llamadas).toHaveLength(0);
       expect(await page.getByLabel('¿A nombre de quién está la cuenta?').evaluate((i: HTMLInputElement) => i.validity.valueMissing)).toBe(true);
       expect(await page.getByLabel('Número de la cuenta que recibe el dinero').evaluate((i: HTMLInputElement) => i.validity.valueMissing)).toBe(true);
-      await expect(page.getByText('QR guardado y verificado')).toHaveCount(0);
+      await expect(page.getByText('QR guardado')).toHaveCount(0);
     });
 
     test('NEGATIVA: una imagen sin ningún código dice qué hacer y no llama al servidor', async ({ page }) => {
@@ -99,7 +99,7 @@ export function pruebasDeConfiguracionDeQr(): void {
       await page.getByRole('button', { name: 'Guardar mi QR' }).click();
       await expect(page.getByRole('alert').or(page.getByRole('status')).first()).toBeVisible();
       expect(llamadas).toHaveLength(0);
-      await expect(page.getByText('QR guardado y verificado')).toHaveCount(0);
+      await expect(page.getByText('QR guardado')).toHaveCount(0);
     });
 
     test('NEGATIVA: una imagen de más de 12 MB se rechaza con el consejo de sacar una captura', async ({ page }) => {
@@ -116,7 +116,7 @@ export function pruebasDeConfiguracionDeQr(): void {
       await abrirQr(page);
       await llenar(page, qrEnPng(TEXTO_DEL_QR));
       await page.getByRole('button', { name: 'Guardar mi QR' }).click();
-      await expect(page.getByText('QR guardado y verificado')).toBeVisible();
+      await expect(page.getByText('QR guardado')).toBeVisible();
       expect(llamadas).toHaveLength(1);
       expect(llamadas[0]).toMatchObject({
         tenantId: FOGON, cargaUtil: TEXTO_DEL_QR, nombreCuenta: 'Q Taco de Prueba SRL', cuentaDeclarada: '123456789',
@@ -133,7 +133,7 @@ export function pruebasDeConfiguracionDeQr(): void {
       await page.getByRole('button', { name: 'Guardar mi QR' }).click();
       await expect(page.locator('#error-cuentaDeclarada')).toContainText('La cuenta no coincide con la del QR.');
       await expect(page.locator('#campo-cuentaDeclarada')).toHaveAttribute('aria-invalid', 'true');
-      await expect(page.getByText('QR guardado y verificado')).toHaveCount(0);
+      await expect(page.getByText('QR guardado')).toHaveCount(0);
     });
 
     test('NEGATIVA: sin permiso del servidor dice que salga y vuelva a entrar (no un consejo falso)', async ({ page }) => {

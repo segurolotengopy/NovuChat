@@ -118,7 +118,7 @@ export function Reclamos() {
                     onChange={(e) => setTexto(e.target.value)} />
         </label>
         <p className="ayuda aviso-datos">
-          <strong>Por favor no escriba acá datos de sus clientes</strong> —nombres,
+          <strong>Por favor no escriba aquí datos de sus clientes</strong> —nombres,
           teléfonos, direcciones— ni contraseñas ni números de documento. Para
           referirse a una conversación, indíquenos la fecha y la hora: nosotros la
           ubicamos en el sistema. Un resumen de este reclamo se envía por correo a

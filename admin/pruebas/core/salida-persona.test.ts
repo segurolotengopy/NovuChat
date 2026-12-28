@@ -690,17 +690,49 @@ describe('adjuntos: confirmar y contar igual que un texto', () => {
 // ===========================================================================
 // Correcciones de la revisión de B2
 // ===========================================================================
-describe('reclamar: el relé no lleva adjuntos, y el orden dentro de una conversación se respeta', () => {
-  it('un adjunto cuya ruta pasó a `rele` NO se entrega (queda pendiente y caduca); los textos de esa línea siguen saliendo (de otra conversación)', async () => {
+describe('reclamar: el relé exige las dos cabeceras para un adjunto, y el orden dentro de una conversación se respeta', () => {
+  const SOLO_RELE = { 'x-novuchat-adjuntos-rele': '1' };
+  const LAS_DOS = { ...CON_ADJUNTOS, ...SOLO_RELE };
+  const porRele = () => db.doc(`rutasWhatsApp/${NUM_A}`).update({ canalSalida: 'rele' });
+
+  it('NEGATIVA: en una ruta `rele`, solo la cabecera vieja NO entrega el adjunto (queda pendiente y caduca); los textos de otra conversación salen', async () => {
     await sembrarAdjunto(CLAVE(1), { ts: Timestamp.fromMillis(Date.now() - 30_000) });
     await sembrar(CLAVE(2), { ts: Timestamp.fromMillis(Date.now() - 20_000) }, A, CONV2);
-    await db.doc(`rutasWhatsApp/${NUM_A}`).update({ canalSalida: 'rele' });
+    await porRele();
     const r = entregados(await reclamar(NUM_A, TOKEN_A, {}, CON_ADJUNTOS));
     expect(r.map((m) => m.mensajeId)).toEqual([CLAVE(2)]);
     expect((await msg(CLAVE(1)))['estadoEnvio']).toBe('pendiente');
     await refMsg(CLAVE(1)).update({ ts: Timestamp.fromMillis(Date.now() - 10 * MIN) });
     await reclamar(NUM_A, TOKEN_A, {}, CON_ADJUNTOS);
     expect(await msg(CLAVE(1))).toMatchObject({ estadoEnvio: 'rechazado', codigoEnvio: 'caducado', reintentable: true });
+  });
+
+  it('NEGATIVA: solo la cabecera nueva, o la nueva con otro valor que «1», tampoco', async () => {
+    await sembrarAdjunto(CLAVE(1));
+    await porRele();
+    expect(entregados(await reclamar(NUM_A, TOKEN_A, {}, SOLO_RELE))).toEqual([]);
+    for (const v of ['0', 'true', '', '2']) {
+      expect(entregados(await reclamar(NUM_A, TOKEN_A, {}, { ...CON_ADJUNTOS, 'x-novuchat-adjuntos-rele': v })), v).toEqual([]);
+    }
+    expect((await msg(CLAVE(1)))['estadoEnvio']).toBe('pendiente');
+  });
+
+  it('con LAS DOS en «1» sale UNO por lote, con `canal: rele` y `claveRele` de 48 hex', async () => {
+    await sembrarAdjunto(CLAVE(1), { ts: Timestamp.fromMillis(Date.now() - 40_000) });
+    await sembrarAdjunto(CLAVE(2), { ts: Timestamp.fromMillis(Date.now() - 30_000) });
+    await porRele();
+    const r = entregados(await reclamar(NUM_A, TOKEN_A, {}, LAS_DOS)) as unknown as Array<Record<string, unknown>>;
+    expect(r.map((m) => m['mensajeId'])).toEqual([CLAVE(1)]);
+    expect(r[0]).toMatchObject({ tipo: 'image', canal: 'rele', texto: '' });
+    expect(r[0]!['claveRele']).toMatch(/^[0-9a-f]{48}$/);
+    expect((await msg(CLAVE(1)))['estadoEnvio']).toBe('enviando');
+    expect((await msg(CLAVE(2)))['estadoEnvio']).toBe('pendiente');
+  });
+
+  it('la ruta `graph` no necesita la cabecera nueva', async () => {
+    await sembrarAdjunto(CLAVE(1));
+    const [m] = entregados(await reclamar(NUM_A, TOKEN_A, {}, CON_ADJUNTOS)) as unknown as Array<Record<string, unknown>>;
+    expect(m).toMatchObject({ mensajeId: CLAVE(1), canal: 'graph' });
   });
 
   it('A1, A2, T3 en una conversación: el lote 1 entrega A1 (y no A2 ni T3); el 2, A2 y T3 EN ORDEN; los textos de OTRA conversación salen en el lote 1', async () => {

@@ -23,6 +23,8 @@ const FLUJOS: { flujo: string; json: string; datos: string }[] = [
   { flujo: 'casa-bermejo (prueba)', json: 'Flujos/clientes/casa-bermejo/casa-bermejo.prueba.json', datos: 'admin/scripts/datos/casa-bermejo/casa-bermejo.json' },
   { flujo: 'agenda-minima (Bellido)', json: 'Flujos/clientes/agenda-minima/agenda-minima.v0.json', datos: 'admin/scripts/datos/bellido/crm.json' },
   { flujo: 'agenda-minima (Bellido, prueba)', json: 'Flujos/clientes/agenda-minima/agenda-minima.prueba.json', datos: 'admin/scripts/datos/bellido/crm.json' },
+  { flujo: 'shady-curi', json: 'Flujos/clientes/shady-curi/shady-curi.json', datos: 'admin/scripts/datos/shady-curi/shady-curi.json' },
+  { flujo: 'shady-curi (prueba)', json: 'Flujos/clientes/shady-curi/shady-curi.prueba.json', datos: 'admin/scripts/datos/shady-curi/shady-curi.json' },
 ];
 
 describe('barreras del miniCRM en cada flujo versionado', () => {

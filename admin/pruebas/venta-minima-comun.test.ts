@@ -1714,9 +1714,9 @@ describe('I1, I2 y S-1: la red de prohibidas y el saneo del texto de terceros', 
       expect(sinProhibidas(t), t).toBe(t);
     }
     // Las dos cadenas de la tabla de confusables tienen la misma longitud.
-    const m = /const VM_CONFUSABLES_DE = '([^']+)' \+ '([^']+)';\nconst VM_CONFUSABLES_A = '([^']+)' \+ '([^']+)';/.exec(COMUN)!;
-    expect(Array.from(m[1]!).length).toBe(m[3]!.length);
-    expect(Array.from(m[2]!).length).toBe(m[4]!.length);
+    // (19/12/2026: una sola cadena por lado, la tabla de `core/texto/plegado.js`; su igualdad byte a byte la exige `core/plegado.test.ts`.)
+    const m = /const VM_CONFUSABLES_DE = '([^']+)';\nconst VM_CONFUSABLES_A = '([^']+)';/.exec(COMUN)!;
+    expect(Array.from(m[1]!).length).toBe(m[2]!.length);
   });
   it('S-1: `vmLinea` quita los controles C1 (no los cambia por un espacio) y el resultado sigue atrapado', () => {
     expect(L.vmLinea('vali\u0090dado')).toBe('validado');

@@ -6,6 +6,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sinControlDeRespaldo } from '../../../../Flujos/src/core/modelo/control-de-respaldo.mjs';
+import { cargarFuente } from '../../core/fuente-vm';
 import type { Flujo, J } from '../../lib/flujo';
 import { doblesDelGuardado } from '../../lib/doble-guardado';
 import { crearMundo, type Doble, type LlamadaDoble, type Mundo, type ResultadoTurno } from '../../lib/n8n-de-mentira';
@@ -46,8 +48,29 @@ export const mDocumento = (op: J = {}): J => ({ type: 'document', document: { id
 export const mSticker = (): J => ({ type: 'sticker', sticker: { id: 'st-1' } });
 
 // ------------------------------------------------------------------------------ el mundo
+/** El flujo SIN el control de respaldo (la pieza común quita sus nodos) y sin su dato de «Config base»: para comparar lo demás con `main`. */
+export const sinElControl = (f: Flujo): Flujo => {
+  const c = sinControlDeRespaldo(f as never) as unknown as Flujo;
+  const a = (c.nodes.find((n) => n.name === 'Config base')!.parameters as J)['assignments'] as J;
+  a['assignments'] = (a['assignments'] as J[]).filter((x) => x['name'] !== 'controlDeRespaldo');
+  return c;
+};
+
+/** Qué contesta el servicio de revisión del control de respaldo (27/12/2026): 'aprueba' (por omisión, así la suite prueba las redes de código sobre lo que dice el modelo), 'rechaza' las dos vueltas, o 'caida'. */
+export type Revision = 'aprueba' | 'rechaza' | 'caida';
+const rsFinal = cargarFuente<Record<string, (...a: unknown[]) => J>>(['Flujos/src/core/modelo/control-de-respaldo.js'], ['rsFinal'])['rsFinal']!;
+const revisionDice = (r: Revision): J => (r === 'caida' ? { error: { message: 'sobrecargado', httpCode: '529' } }
+  : { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'responder', input: r === 'aprueba' ? { fragmento: 'ninguno', veredicto: 'respaldada' } : { fragmento: 'lo rechazado', veredicto: 'sin_respaldo' } }] });
+/** La respuesta con forma de Gemini, como la entregaría Anthropic. */
+const comoAnthropic = (r: J): J => {
+  const t = (r['content'] as J | undefined)?.['parts']?.[0]?.['text'];
+  if (typeof t !== 'string') return r;
+  let input: unknown; try { input = JSON.parse(t); } catch { return { stop_reason: 'end_turn', content: [{ type: 'text', text: t }] }; }
+  return { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'responder', input }] };
+};
 export interface Opciones {
   flujo?: Flujo;
+  revision?: Revision;
   /** Lo que contesta la ingesta al entrante (puede traer `atencion`). */
   ingesta?: J;
   /** La consola: un código y un cuerpo, o 'cae'. */
@@ -58,6 +81,11 @@ export interface Opciones {
   telefonosDePrueba?: string;
   /** Lo que escribe el modelo de conversación: el JSON de salida, un texto crudo, null (sin texto), 'cae' (error de servicio) o una función. */
   modeloDice?: J | string | null | 'cae' | ((ll: LlamadaDoble) => J | string);
+  /**
+   * Con esta opción el mundo corre el flujo con la cadena de Claude Haiku 5.5 (la trae el flujo versionado; si falta, falla) y el doble del nodo HTTP
+   * «Conversar con el modelo (Anthropic)» es esta función: recibe `ll.cuerpo` (el cuerpo Anthropic real, ya armado por el flujo) y devuelve la respuesta Anthropic cruda. Sustituye a `modeloDice`.
+   */
+  modeloAnthropic?: (ll: LlamadaDoble) => J;
   /** Lo que contesta `cotejarComprobanteVenta`, `guardarComprobante` y la ingesta al evento `cobro_cancelado`: un código y un cuerpo, o 'cae'. */
   cotejo?: { statusCode: number; body: J } | 'cae';
   guardado?: { statusCode: number; body: J } | 'cae';
@@ -89,12 +117,12 @@ export const panelOk = (extra: J = {}): { statusCode: number; body: J } => ({
     catalogo: CATALOGO.map((c) => ({ ...c })),
     venta: { mediaIdQr: MEDIA_QR },
     cobroReal: { nombreCuenta: 'Cuenta del comercio', banco: 'Banco' },
-    cobro: { activo: true, qr: { url: 'https://qr.example.com/q.png' }, pendiente: false, regla: 2 },
+    cobro: { activo: true, qr: { url: 'https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }, pendiente: false, regla: 2 },
     ...extra,
   },
 });
 /** El panel con un QR abierto (lo dice el servidor): monto del pedido y regla 2. */
-export const panelConQr = (monto: number, extra: J = {}): { statusCode: number; body: J } => panelOk({ cobro: { activo: true, qr: { url: 'https://qr.example.com/q.png' }, pendiente: true, monto, pedido: 'WL1', regla: 2 }, ...extra });
+export const panelConQr = (monto: number, extra: J = {}): { statusCode: number; body: J } => panelOk({ cobro: { activo: true, qr: { url: 'https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }, pendiente: true, monto, pedido: 'WL1', regla: 2 }, ...extra });
 /** El panel sin cobro real (sin `cobroReal`): no hay QR utilizable. */
 export const panelSinCobro = (): { statusCode: number; body: J } => { const p = panelOk(); const { cobroReal: _c, cobro: _o, ...resto } = p.body as J; return { statusCode: 200, body: resto }; };
 export const RUTA_GUARDADA = { statusCode: 200, body: { ruta: 'tenants/walisuma/comprobantes/2026-10-05/abc_1.jpg' } };
@@ -127,6 +155,22 @@ export const entregaEnElSegundoTurno = (d: J): ((ll: LlamadaDoble) => J) => (ll)
 export const ENTREGA = { modo: 'Recojo en tienda', ciudad: 'La Paz', direccion: '', nombre: 'Ana Pérez', telefono: '71234567' };
 /** Envío a domicilio en La Paz: nombre completo, teléfono y dirección exacta. */
 export const ENVIO = { modo: 'Envío en La Paz', ciudad: 'La Paz', direccion: 'Av. Arce 2345, Sopocachi', nombre: 'Ana Pérez', telefono: '71234567' };
+/** El cuerpo de Anthropic con la forma de Gemini que leen las suites de siempre: `systemInstruction.parts[0].text` (los bloques de sistema juntos) y `contents` (los mensajes). */
+const aGemini = (e: unknown): unknown => (Array.isArray(e) ? e.map(aGemini) : e && typeof e === 'object' ? Object.fromEntries(Object.entries(e as J).map(([k, v]) => [k, k === 'type' && typeof v === 'string' ? v.toUpperCase() : aGemini(v)])) : e);
+const deAnthropicAGemini = (c: J): J => ({
+  ...c,
+  generationConfig: { responseMimeType: 'application/json', maxOutputTokens: c['max_tokens'], ...(((c['tools'] ?? []) as J[])[0] ? { responseSchema: aGemini(((c['tools'] as J[])[0] as J)['input_schema']) } : {}) },
+  systemInstruction: { parts: [{ text: ((c['system'] ?? []) as J[]).map((b) => String(b['text'] ?? '')).join('') }] },
+  contents: ((c['messages'] ?? []) as J[]).map((m) => ({ role: m['role'] === 'assistant' ? 'model' : 'user', parts: ((m['content'] ?? []) as J[]).map((b) => ({ text: String(b['text'] ?? '') })) })),
+});
+export const NODO_ANTHROPIC = 'Conversar con el modelo (Anthropic)';
+/** El flujo con la cadena de Claude Haiku 5.5, en memoria (sin tocar el JSON versionado). Si ya la trae, se devuelve tal cual. */
+// El flujo versionado de Walisuma ya trae la cadena de Claude (construir.mjs, opción `modelo`). No se injerta aquí: importar el
+// armador del módulo desde este mundo haría que las pruebas de core que lo usan importen hacia arriba (fronteras.test.ts).
+export const conHaiku = (flujo: Flujo): Flujo => {
+  if (!flujo.nodes.some((n) => n.name === NODO_ANTHROPIC)) throw new Error(`el flujo no trae «${NODO_ANTHROPIC}»: se arma con construir.mjs`);
+  return flujo;
+};
 export function crear(o: Opciones = {}): Mundo {
   const envio = o.envio ?? {};
   const m = o.medio ?? {};
@@ -172,10 +216,32 @@ export function crear(o: Opciones = {}): Mundo {
     'Enviar respaldo': enviar('Enviar respaldo'),
     // La ráfaga (pieza común): por omisión el servidor no ve ningún otro texto del hilo (`fragmentos: []`) y cada texto responde solo, como antes de la pieza. `rafaga.test.ts` pone su propio servidor.
     'Consultar ráfaga': () => ({ rafaga: { v: 1, fragmentos: [] } }),
+    // La ficha vigente del anuncio (23/12/2026): por omisión el relé no la tiene (404) y el turno sigue con el `referral`. `ficha-del-anuncio-flujo.test.ts` pone su propia respuesta.
+    'Ficha del anuncio': () => ({ statusCode: 404, body: {} }),
+    // La cadena del control de respaldo (sus Code e IF corren de verdad).
+    'Revisar respuesta (Anthropic)': () => revisionDice(o.revision ?? 'aprueba'),
+    'Revisar segunda respuesta (Anthropic)': () => revisionDice(o.revision ?? 'aprueba'),
     ...(o.dobles ?? {}),
   };
+  const flujo = o.modeloAnthropic ? conHaiku(o.flujo ?? CON_CONTRATOS) : (o.flujo ?? CON_CONTRATOS);
+  if (o.modeloAnthropic) { delete dobles['Conversar con el modelo']; dobles[NODO_ANTHROPIC] = o.modeloAnthropic; }
+  else if (flujo.nodes.some((n) => n.name === NODO_ANTHROPIC) && !(o.dobles && NODO_ANTHROPIC in o.dobles)) {
+    // El flujo YA corre con Haiku (el JSON versionado trae la cadena de Claude): las suites que declaran `modeloDice` siguen como siempre. El nodo HTTP de Anthropic le pasa a la función de la suite el cuerpo con la
+    // forma de siempre (`systemInstruction`, `contents`, reconstruido desde el pedido de Anthropic) y guarda lo que contesta; el nodo final «Conversar con el modelo» entrega esa respuesta (el doble tiene prioridad sobre el Code).
+    const gemini = dobles['Conversar con el modelo'] as (ll: LlamadaDoble) => J;
+    let pendiente: J = {};
+    dobles[NODO_ANTHROPIC] = (ll) => { pendiente = gemini({ ...ll, cuerpo: ll.cuerpo ? deAnthropicAGemini(ll.cuerpo) : ll.cuerpo }); return comoAnthropic(pendiente); };
+    dobles['Rehacer respuesta (Anthropic)'] ??= () => comoAnthropic(pendiente);
+    // Con el control de respaldo la salida del nodo final la arma el `rsFinal` REAL (con su dato `respaldo`).
+    const conControl = flujo.nodes.some((n) => n.name === 'Revisar respuesta (Anthropic)');
+    dobles['Conversar con el modelo'] = (ll) => {
+      if (!conControl) return pendiente;
+      const it = (ll.item ?? {}) as J;
+      return typeof it['decision'] === 'string' ? rsFinal({ decision: it['decision'], respuesta: pendiente }, null) : rsFinal({ respuesta: pendiente }, { respuesta: pendiente, pedidoModelo: {} }, it);
+    };
+  }
   return crearMundo({
-    flujo: o.flujo ?? CON_CONTRATOS,
+    flujo,
     dobles,
     roles: { ingesta: ['Reportar mensaje (entrante)', 'Reportar mensaje (saliente)', 'Avisar al servidor'] },
     ahoraMs: o.ahoraMs ?? AHORA,

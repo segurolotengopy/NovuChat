@@ -1,0 +1,13 @@
+{
+  "flujo": "subir-medios-rele.json",
+  "conservanMarcadores": {
+    "Config base": "REEMPLAZAR_",
+    "Recibir PDF": "REEMPLAZAR_",
+    "Subir al relé": "REEMPLAZAR_"
+  },
+  "codigo": {
+    "Validar subida": "core/subir-medios/validar-subida.js",
+    "Armar respuesta": "core/subir-medios/armar-respuesta.js"
+  },
+  "prompts": {}
+}

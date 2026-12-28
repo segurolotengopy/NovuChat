@@ -193,6 +193,8 @@ export interface ContextoDeTurno {
   ahoraMs: number;
   /** `tenants/{t}/conversaciones/{wa_...}`, armada bajo el comercio pedido. */
   ref: DocumentReference;
+  /** La ficha del comercio que `atenderTurno` ya leyó (sin lecturas nuevas): de ella sale el plazo `pausaPorPersonaMin`. */
+  ficha?: Record<string, unknown>;
 }
 
 /**
@@ -202,7 +204,7 @@ export interface ContextoDeTurno {
  * acá (la referencia o la escritura) la transacción entera falla y el turno no cambia.
  */
 export function auditarEnTransaccion(
-  tx: Transaction, c: ContextoDeTurno, accion: AccionDeTurno, detalle: Record<string, string | number | null> = {},
+  tx: Transaction, c: ContextoDeTurno, accion: AccionDeTurno, detalle: Record<string, string | number | boolean | null> = {},
   opciones: { sinTelefono?: boolean } = {},
 ): void {
   const ref = c.db.collection(`tenants/${c.tenantId}/auditoria`).doc();
@@ -249,6 +251,25 @@ export function escribirDevolucion(tx: Transaction, c: ContextoDeDevolucion, efe
     rol: c.actor.rol, telefono4: ultimos4(c.conversacionId) ?? null, resultado: 'ok',
     motivo, tomadoPor: efectivo.tomadoPor,
   });
+}
+
+/** El turno recién tomado por quien llama: igual para «Tomar» y para la toma automática al enviar. */
+export function turnoNuevoDePersona(c: ContextoDeTurno): Turno {
+  return { responde: 'persona', tomadoPor: c.uid, tomadoEn: c.ahoraMs, actividadPersonaEn: c.ahoraMs };
+}
+
+/**
+ * Escribe, DENTRO de la transacción, el turno nuevo y la auditoría `conversacion_tomada` (HELPER COMÚN de
+ * `tomarConversacion` y de la toma automática de `enviarComoPersona`, tanda 3 de Walisuma, 20/12/2026). `extra` va
+ * a la auditoría (`tomadoPorAnterior`, `automatica`). Con `sinTurnoEnDocumento` no escribe el turno (lo escribe el
+ * llamador junto con sus otros campos del mismo `update`) y solo audita.
+ */
+export function escribirTomaEnTransaccion(
+  tx: Transaction, c: ContextoDeTurno, nuevo: Turno, previo: string,
+  extra: Record<string, string | number | boolean | null> = {}, opciones: { sinTurnoEnDocumento?: boolean } = {},
+): void {
+  if (opciones.sinTurnoEnDocumento !== true) tx.update(c.ref, { turno: turnoAFirestore(nuevo) });
+  auditarEnTransaccion(tx, c, 'conversacion_tomada', { previo, ...extra });
 }
 
 /** Un `Turno` (ms) a los campos de Firestore. Los opcionales ausentes no se escriben. */
@@ -307,8 +328,9 @@ export async function atenderTurno<S = SalidaDeTurno>(
     //    Devolver y (des)bloquear no envían nada, así que no la exigen.
     //    VA ANTES DEL TOPE (25/10/2026): un rechazo por falta de salida no debe escribir nada, y el tope escribe
     //    su contador. Costo: quien tiene rol en un comercio no habilitado puede forzar lecturas de UNA ficha.
+    let ficha: Record<string, unknown>;
     try {
-      await exigirComercioHabilitado(t, db, { exigirSalida: funcion === 'tomarConversacion' });
+      ficha = await exigirComercioHabilitado(t, db, { exigirSalida: funcion === 'tomarConversacion' });
     } catch (e) {
       registrar(funcion, e instanceof HttpsError ? e.code : 'unavailable', { tenantId: t, uid, rol });
       throw e;
@@ -323,7 +345,7 @@ export async function atenderTurno<S = SalidaDeTurno>(
     const ref = db.doc(`tenants/${t}/conversaciones/${conversacionId}`);
     let salida: S;
     try {
-      salida = await transaccion({ db, tenantId: t, conversacionId, uid, rol, ahoraMs, ref });
+      salida = await transaccion({ db, tenantId: t, conversacionId, uid, rol, ahoraMs, ref, ficha });
     } catch (e) {
       if (e instanceof HttpsError) registrar(funcion, e.code, { tenantId: t, uid, rol, conversacionId });
       throw e;

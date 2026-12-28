@@ -19,7 +19,8 @@ const LINEA_BASE: Array<[string, number, number]> = [
   // Bellido: 73 + 4 de la ráfaga (25/11/2026, +4 nodos autorizados por Andres: «Sí, +4 nodos por flujo») = 77. Los 4 son IF, Wait, HTTP al servidor de NovuChat y Code: ninguno envía a Meta (los emisores siguen en 5).
   ['../clientes/agenda-minima/agenda-minima.prueba.json', 77, 5], ['../clientes/agenda-minima/agenda-minima.v0.json', 77, 5],
   ['captacion-minima/captacion-minima.novuchat.json', 52, 5], ['captacion-minima/captacion-minima.prueba.json', 52, 5],
-  ['../clientes/novuchat/chat-novuchat.novuchat.json', 78, 5], ['../clientes/novuchat/chat-novuchat.prueba.json', 78, 5],
+  // Chat NovuChat: 78 + 2 de la ficha del anuncio (25/12/2026): un IF y un GET al relé, que no envían a Meta (los emisores siguen en 5).
+  ['../clientes/novuchat/chat-novuchat.novuchat.json', 80, 5], ['../clientes/novuchat/chat-novuchat.prueba.json', 80, 5],
   // Los 8 JSON de Rubén y sus subcuentas (rroca-*) salieron el 29/11/2026 con el cliente (dado de baja el 23/11): de 15 a 7.
   ['../clientes/venta-minima/venta-minima.qtaco-3727.json', 86, 7],
 ];

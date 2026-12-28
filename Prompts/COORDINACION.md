@@ -1,5 +1,9 @@
 # Coordinación: la rearquitectura por capas (F-1 a F6, E y S)
 
+> **HISTÓRICO.** Tablero de septiembre y octubre de 2026 (rearquitectura, cerrada
+> el 08/12/2026). No describe el estado actual: ver `ESTADO.md` y la bitácora
+> del mes.
+
 > Tablero de la sesión **operadora** (`Prompts/rearquitectura-por-capas.md`),
 > reescrito desde cero el 25/09/2026 para este frente. El tablero anterior
 > (prepago y modularización, del 20 al 25/09) vive en la historia de git de

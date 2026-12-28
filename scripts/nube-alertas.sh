@@ -70,7 +70,8 @@ ayuda() { awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' 
 readonly PREFIJO="ALERTAS_"
 readonly SECRETO_HMAC="ALERTAS_HMAC"
 readonly SECRETO_RESEND="ALERTAS_RESEND_API_KEY"
-readonly SECRETOS=("$SECRETO_HMAC" "$SECRETO_RESEND")
+readonly SECRETO_PING_VENCIMIENTOS="ALERTAS_PING_VENCIMIENTOS"
+readonly SECRETOS=("$SECRETO_HMAC" "$SECRETO_RESEND" "$SECRETO_PING_VENCIMIENTOS")
 readonly SERVICIO_ALERTAS="alertaoperativa"
 
 APLICAR=0; CONFIRMO=""; MODO="preparar"; ARCHIVO=""

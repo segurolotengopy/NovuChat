@@ -9,13 +9,14 @@
  *
  *  - NO ENVÍA A META. Valida el archivo, lo guarda en Storage, deja el mensaje `pendiente` y toca el timbre del
  *    flujo «Salida de persona»; el flujo lo reclama (con la cabecera `X-NovuChat-Adjuntos: 1`), pide los bytes a
- *    `leerAdjuntoPersona`, los sube a Graph y lo confirma. Acá no hay token de Meta.
+ *    `leerAdjuntoPersona`, los sube por el canal de la ruta (Graph o el relé) y lo confirma. Acá no hay token de Meta.
  *  - ENTRADA EXACTA: `{tenantId, conversacionId, clave, adjunto: {base64, mime, nombre}, leyenda?}`. UN solo adjunto
  *    (decisión D-A3: ni listas ni `adjuntos`); ningún teléfono, ruta ni destino; cualquier otra clave es
  *    `invalid-argument`.
  *  - DOS BANDERAS (D-A10): `personaPuedeEscribir` Y `personaPuedeEnviarMedios`, ambas `=== true`, de la ficha del
  *    comercio, que escribe solo Plataforma. Sin la segunda: `ErroresDeEnvio.sinMedios`.
- *  - NÚMEROS POR EL RELÉ (D-A13): se rechaza con `failed-precondition`; nunca se crea un mensaje que no puede salir.
+ *  - NÚMEROS POR EL RELÉ (D-A13): el adjunto se acepta igual y sale por el canal de la ruta; por el relé solo lo entrega
+ *    el reclamo a un flujo que además manda `X-NovuChat-Adjuntos-Rele: 1` (sin ella queda `pendiente` y caduca).
  *  - EL ARCHIVO: `validarAdjunto` (`core/medios/salientes.ts`) decide por los BYTES, no por el mime ni la extensión
  *    declarados. Un rechazo es `invalid-argument` con `details.motivo` (el código de `validarAdjunto`). La leyenda
  *    (1 a 1.000 caracteres, sin controles) solo va en imagen y documento; en audio es `leyenda_en_audio` (D-A4: la
@@ -26,7 +27,7 @@
  *    `topesDeEnvio/a_{comercio}`, dentro de la transacción y DESPUÉS de los del plan. Un rechazo no consume cupo.
  *  - STORAGE: `tenants/{t}/mediosEnviados/{díaLaPaz}/{hash}.{ext}`. El hash sale de (conversación, mensaje): ni el
  *    teléfono, ni el nombre del archivo, ni la leyenda aparecen en Storage ni en los registros ni en la auditoría.
- *  - ORDEN: (1) pasos previos comunes; (2) bandera, relé y archivo; (3) ENSAYO de la transacción, que corre todas
+ *  - ORDEN: (1) pasos previos comunes; (2) bandera y archivo; (3) ENSAYO de la transacción, que corre todas
  *    las comprobaciones sin escribir; (4) subir a Storage (solo si el mensaje es nuevo); (5) la transacción real, que
  *    vuelve a comprobar todo. Si (5) falla tras subir, el objeto queda huérfano y lo borra la purga a los 30 días.
  *  - CLAVE REPETIDA: con los mismos bytes, leyenda y nombre devuelve lo guardado SIN subir de nuevo; con otros, rechaza.
@@ -46,7 +47,7 @@ import { ID_COMERCIO } from './acceso.js';
 import { TOPE_DE_ADJUNTO, validarAdjunto } from '../medios/salientes.js';
 import { MB, contentTypeDeObjeto } from '../medios/tipos.js';
 import {
-  CONTROLES, argumentoInvalido, canalDeEnvio, crearMensajeDePersona, errorDeEnvio, esObjeto, prepararEnvio, registrarRechazoDeEnvio,
+  CONTROLES, argumentoInvalido, crearMensajeDePersona, errorDeEnvio, esObjeto, prepararEnvio, registrarRechazoDeEnvio,
   tocarTimbreDeEnvio, type DatosDeAdjunto, type DependenciasDeEnvio, type EntornoDeEnvio, type QuienEnvia, type SalidaDeEnvio,
 } from './enviarComoPersona.js';
 import { SECRETO_DE_SALIDA_PERSONA, TEXTO_MAXIMO, huellaDeAdjunto, tocarTimbre as tocarTimbreReal } from './salidaPersona.js';
@@ -113,13 +114,7 @@ export async function atenderAdjunto(
       registrarRechazo('permission-denied', 'sin_medios');
       throw errorDeEnvio('sinMedios');
     }
-    // 3. El relé todavía no lleva archivos (D-A13).
-    if (canalDeEnvio(e0.encontrado.ruta) === 'rele') {
-      registrarRechazo('failed-precondition', 'rele');
-      throw errorDeEnvio('adjuntoPorRele');
-    }
-
-    // 4. El archivo, por sus bytes.
+    // 3. El archivo, por sus bytes.
     const forma = e0.forma;
     const bytesEntrantes = Buffer.from(forma.base64, 'base64');
     const v = validarAdjunto(bytesEntrantes, { mime: forma.mime, nombre: forma.nombre });
@@ -132,7 +127,7 @@ export async function atenderAdjunto(
       throw argumentoInvalido({ motivo: 'leyenda_en_audio' });
     }
 
-    // 5. Lo que se guarda.
+    // 4. Lo que se guarda.
     const leyenda = forma.leyenda ?? '';
     const nombre = v.tipo === 'document' ? v.nombre : '';
     const sha256 = createHash('sha256').update(v.bytes).digest('hex');
@@ -148,7 +143,7 @@ export async function atenderAdjunto(
     };
     const seguridad = { adjuntosDia: TOPE_DIARIO_DE_ADJUNTOS, bytesDia: TOPE_DIARIO_DE_BYTES_ENVIADOS };
 
-    // 6. El ENSAYO: todas las comprobaciones, sin escribir. Dice si el mensaje ya existe (no se vuelve a subir).
+    // 5. El ENSAYO: todas las comprobaciones, sin escribir. Dice si el mensaje ya existe (no se vuelve a subir).
     let ensayo;
     try {
       ensayo = await crearMensajeDePersona(e0.ctx, datosDeEnvio, e0.encontrado.canal, e0.limites, { ...seguridad, soloComprobar: true });
@@ -157,7 +152,7 @@ export async function atenderAdjunto(
       throw e;
     }
 
-    // 7. Storage, solo si el mensaje es nuevo (si `repetido`, el objeto ya se subió en el primer envío: no se vuelve a subir).
+    // 6. Storage, solo si el mensaje es nuevo (si `repetido`, el objeto ya se subió en el primer envío: no se vuelve a subir).
     const almacen = entorno.almacen ?? almacenDeMedios();
     let creoElObjeto = false;
     if (!ensayo.repetido) {
@@ -181,7 +176,7 @@ export async function atenderAdjunto(
       }
     }
 
-    // 8. La transacción real (vuelve a comprobar todo).
+    // 7. La transacción real (vuelve a comprobar todo).
     let creado;
     try {
       creado = await crearMensajeDePersona(e0.ctx, datosDeEnvio, e0.encontrado.canal, e0.limites, seguridad);
@@ -193,7 +188,7 @@ export async function atenderAdjunto(
       throw e;
     }
 
-    // 9. El TIMBRE, solo si el mensaje es nuevo. Su fallo no falla el envío.
+    // 8. El TIMBRE, solo si el mensaje es nuevo. Su fallo no falla el envío.
     const timbre = await tocarTimbreDeEnvio(e0, creado, tocar);
     registrar(funcion, 'ok', { tenantId, uid, rol, motivo: timbre });
     return {

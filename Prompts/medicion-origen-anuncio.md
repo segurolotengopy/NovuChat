@@ -123,8 +123,8 @@ pruebas que lo cubren, y que no se publica ni se despliega nada.
 
 ### Bloque 3 — Publicación y prueba real (½ jornada, con autorización)
 
-1. Desplegar Functions (etiqueta `vX.Y.Z`, que **crea Andres** con
-   `scripts/etiquetar-version.sh`).
+1. Desplegar Functions (etiqueta `vX.Y.Z`, que **crea Claude** con el
+   botón de Andres y `scripts/etiquetar-version.sh`).
 2. Publicar los cinco flujos con `publicar-flujo.sh`, **a todos o a ninguno**, y
    dentro de la **ventana de mantenimiento de 23:30 a 01:30 (hora de Bolivia)** (regla del 24/09).
 3. **Probar contra un teléfono real**, idealmente uno que entre desde un anuncio

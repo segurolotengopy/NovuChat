@@ -20,7 +20,7 @@ import { ANA, crear, hablar, mLista, modeloSano, mTexto, mToque } from './mundo'
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const FLUJOS = join(AQUI, '../../../../Flujos/experimental');
 const RUTAS = [
-  '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
+  '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/detalle-del-modelo.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
   '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/negativa-sin-respaldo.js','../src/core/texto/filtro-redaccion-opciones.js', '../src/modulos/venta-digital/texto-del-modelo.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../src/modulos/pedidos/pedido-con-qr-abierto.js', '../src/modulos/pedidos/destino-unico.js', '../src/modulos/catalogo-web/moneda-del-carrito.js', '../src/modulos/pedidos/envio.js', '../src/core/conversacion/respuesta-coherente.js', '../src/modulos/pedidos/consultas-del-cliente.js', ...RUTAS_RELATIVAS_E3, '../clientes/casa-bermejo/src/lib/externo-base.js', '../clientes/casa-bermejo/src/lib/externo-motor.js', '../clientes/casa-bermejo/src/lib/externo-pedido.js', '../clientes/casa-bermejo/src/lib/externo-resolver.js', '../clientes/casa-bermejo/src/lib/externo-modelo.js', '../src/modulos/venta-digital/nodos/_comun.js',
   '../src/core/texto/frase.js', '../src/modulos/venta-digital/datos-del-comercio.js',   // E4: los rótulos del documento son dato del comercio (`vdDato`)
 ].map((r) => join(FLUJOS, r));
@@ -136,7 +136,10 @@ describe('LOW seguridad: la respuesta de la tienda no vuelve al modelo desde la 
   it('«Armar mensajes» guarda en `hist` una marca fija, nunca el texto de la tienda (que volvería al prompt sin <<< >>>)', () => {
     const fuente = readFileSync(join(AQUI, '../../../../Flujos/clientes/casa-bermejo/src/nodos/armar-mensajes.js'), 'utf8');
     expect(fuente).not.toMatch(/\+\s*\(uAntes !== '' \? ' ' \+ uAntes : ''\)\)/);
-    expect((fuente.match(/respuesta de la tienda enviada/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    // E5 · G (18/12/2026): la marca fija es la frase `g.memoriaTienda` de los datos del comercio (el fragmento G hasta que el integrador lo junte en «Config base»); el nodo la usa en las dos memorias (modelo y derivación).
+    expect((fuente.match(/' ' \+ fg\('memoriaTienda'\)/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    const datos = (r: string): Record<string, string> => (JSON.parse(readFileSync(join(AQUI, '../../../scripts/datos/casa-bermejo/' + r), 'utf8')) as { frases: Record<string, string> }).frases;
+    expect({ ...datos('fragmentos/G.json'), ...datos('config-base.json') }['g.memoriaTienda']).toBe('(respuesta de la tienda enviada)');
   });
   it('el texto de la tienda no queda en la memoria tras un turno que la contesta', () => {
     const m = crear({ modeloDice: modeloSano(), base: { ubicacionTienda: 'Calle Sucre 12', horarioTienda: 'lunes a sábado de 9 a 19' } });

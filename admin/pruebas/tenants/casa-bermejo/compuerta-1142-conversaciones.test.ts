@@ -53,7 +53,7 @@ describe('G1 a G5: el saludo vago cuenta como 1.º; la pieza pedida se atiende n
       expect(ts[ts.length - 1]!.txt).toContain(COINC);
     });
   }
-  for (const [id, msgs] of [['G1', ['hola', 'qué tal', 'estoy buscando algo para regalar', 'una billetera']], ['G5', ['hola', 'gracias', 'quiero ver opciones', 'una billetera']]] as Array<[string, string[]]>) {
+  for (const [id, msgs] of [['G1', ['hola', 'qué tal', 'estoy buscando algo para regalar', 'una billetera']], /* 23/12/2026, punto 6c: «gracias» tras el saludo ya es una despedida (respuestas-23-12.test.ts); el vago de este guion es «ok» */ ['G5', ['hola', 'ok', 'quiero ver opciones', 'una billetera']]] as Array<[string, string[]]>) {
     it(`${id}: «${msgs.join('» / «')}»: 1.º pregunta fija, 2.º categorías sin recepción, 3.º recepción SIN ventana, y «una billetera» se atiende normal`, () => {
       const ts = charla(mundo(), msgs);
       expect(ts[0]!.txt).toContain(P);
@@ -220,13 +220,19 @@ describe('R2: el contador solo existe con el pedido VACÍO y FUERA de la ventana
     expect(ts.map((t) => t.avisos)).toEqual([0, 0, 1]);   // pasados 30 min el contador corre normal: recepción al 3.º
   });
   it('(k) con el pedido vacío la marca quiereHablar del modelo ante un texto vago («hmm») no deriva ni abre la ventana; el pedido real lo decide el código', () => {
-    const m = mundo({ modeloDice: () => modelo('Lo verá una persona.', { quiereHablar: true }) });
+    // La MARCA sigue sin decidir nada. Un TEXTO de gestión («Lo verá una persona.») sí pasa con recepción: decisión de Andres por botón del 18/12/2026, «Pasar siempre con recepción» (opción B del método «solo sale lo que informa»), que para este punto reemplaza a la undécima ronda del #1142; se prueba abajo, en «(k-B)».
+    const m = mundo({ modeloDice: () => modelo('Claro.', { quiereHablar: true }) });
     const ts = charla(m, ['hola', 'hmm', 'una billetera']);
     expect(ts.map((t) => t.avisos)).toEqual([0, 0, 0]);
     expect(ficha(m).derivadoMs ?? 0).toBe(0);
     expect(ts[2]!.txt).toContain(COINC);
     const real = charla(mundo({ modeloDice: () => modelo('Lo verá una persona.', { quiereHablar: true }) }), ['quiero hablar con una persona']);
     expect(real[0]!.avisos).toBe(1);
+  });
+  it('(k-B) con el pedido vacío, un TEXTO de gestión del modelo («Lo verá una persona.») ante una consulta pasa con recepción, con aviso y botón, y la promesa no sale (decisión de Andres por botón del 18/12/2026, «Pasar siempre con recepción» (opción B del método «solo sale lo que informa»), que para este punto reemplaza a la undécima ronda del #1142; costo: +1 aviso a recepción por turno)', () => {
+    const [t] = charla(mundo({ modeloDice: () => modelo('Lo verá una persona.', { quiereHablar: false }) }), ['¿hacen descuento por cantidad?']);   // «hmm» lo contesta el código sin el modelo (contador R2)
+    expect(t!.avisos).toBe(1);
+    expect(t!.txt).not.toMatch(/Lo verá una persona/);
   });
 });
 
@@ -255,8 +261,10 @@ describe('G12 y G13: después del pago el cliente que agradece no deriva', () =>
     for (const t of ts) { expect(t.avisos, t.x).toBe(0); expect(t.txt, t.x).not.toMatch(/persona del equipo|pidió hablar/); }
     expect(ficha(m).derivadoMs ?? 0).toBe(0);
   });
+  // Orden de Andres del 23/12/2026: el alias está apagado en Casa Bermejo (`argentina-pago-con-recepcion-23-12.test.ts`); este caso prueba la pieza común con el dato ENCENDIDO.
+  const ALIAS_ENCENDIDO = { cobroPorAliasAr: true };
   it('G13 (AR): pedido anotado con el botón «Pagar» → «gracias» / «ok» no derivan', () => {
-    const m = crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, REAL_AR as never), ...U, modeloDice: (ll: LlamadaDoble) => (/gracias|ok/i.test(textoAlModelo(ll)) ? modelo('Con gusto.') : modelo('Con gusto, lo anoto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] })) });
+    const m = crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, REAL_AR as never), base: { ...U.base, ...ALIAS_ENCENDIDO }, modeloDice: (ll: LlamadaDoble) => (/gracias|ok/i.test(textoAlModelo(ll)) ? modelo('Con gusto.') : modelo('Con gusto, lo anoto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] })) });
     hablar(m, ARGENTINO, mTexto('una billetera'));
     hablar(m, ARGENTINO, mToque('entrega:envio', 'Envío'));
     completarEnvio(m, ARGENTINO, 'AR');
@@ -269,7 +277,7 @@ describe('G12 y G13: después del pago el cliente que agradece no deriva', () =>
     m.dobles['Avisar al servidor'] = () => ({ statusCode: 200, body: { estado: 'abierto', alias: ALIAS, montoCentavos: 45000000, moneda: 'ARS', venceEn: new Date(m.ahora() + 30 * 60_000).toISOString(), reutilizado: false } }) as never;
     const pago = hablar(m, ARGENTINO, mToque('pedido:alias', 'Pagar'));
     expect(textos(pago).join(' ')).toContain(ALIAS);
-    const apagado = crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, REAL_AR as never), ...U, modeloDice: (ll: LlamadaDoble) => (/gracias|ok/i.test(textoAlModelo(ll)) ? modelo('Con gusto.') : modelo('Con gusto, lo anoto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] })) });
+    const apagado = crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, REAL_AR as never), base: { ...U.base, ...ALIAS_ENCENDIDO }, modeloDice: (ll: LlamadaDoble) => (/gracias|ok/i.test(textoAlModelo(ll)) ? modelo('Con gusto.') : modelo('Con gusto, lo anoto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] })) });
     hablar(apagado, ARGENTINO, mTexto('una billetera'));
     hablar(apagado, ARGENTINO, mToque('entrega:envio', 'Envío'));
     completarEnvio(apagado, ARGENTINO, 'AR');
@@ -400,7 +408,7 @@ describe('R1: con el pedido vacío ningún texto del modelo llega al cliente (pr
 // R1 reforzada (undécima ronda): con el pedido vacío el TEXTO del modelo no decide nada: ni la salida ni el parche de la ficha (`sinAvance`, `fallos`, ventana, avisos). Ninguna regla que mire el texto del modelo (R59 «precios actualizados», afirmaciones, promesas, enlaces…) corre.
 describe('R1 reforzada: la salida y el parche de la ficha son idénticos para CUALQUIER texto del modelo con el pedido vacío', () => {
   const TEXTOS = ['Hola.', 'Los precios están actualizados al día de hoy.', 'Precios verificados y vigentes.', 'Catálogo actualizado.', 'Acabamos de actualizar los precios del catálogo.', 'Tenemos 3 Billetera de cuero.', 'Agregué la billetera.',
-    'Te envío el enlace del catálogo web.', 'Tenemos un 10% de descuento por tiempo limitado.', '¿Le gustaría ver más piezas?', 'Ya está en tu pedido.', 'Soy una persona real.', 'Lo verá una persona del equipo.'];
+    'Te envío el enlace del catálogo web.', 'Tenemos un 10% de descuento por tiempo limitado.', '¿Le gustaría ver más piezas?', 'Ya está en tu pedido.', 'Soy una persona real.'];   // sin «Lo verá una persona del equipo.»: un texto de GESTIÓN sí cambia la salida (pasa con recepción): decisión de Andres por botón del 18/12/2026, «Pasar siempre con recepción» (opción B del método «solo sale lo que informa»), que para este punto reemplaza a la undécima ronda del #1142. Se prueba en «R1-B».
   const ESTADO = ['sinAvance', 'fallos', 'derivadoMs', 'saludado', 'carrito', 'mostrados', 'pide', 'avisoConsultaMs', 'avisoSinAvanceMs', 'comprobanteMs', 'qrHastaMs', 'cierre'];
   const huella = (m: ReturnType<typeof crear>, tel: string): string => JSON.stringify(ESTADO.map((k) => ficha(m, tel)[k]));
   const corrida = (dice: string, guion: string[], o: Opciones, tel: string): Array<{ txt: string; avisos: number; estado: string }> => {
@@ -426,6 +434,11 @@ describe('R1 reforzada: la salida y el parche de la ficha son idénticos para CU
       expect(base[4]!.avisos).toBe(1);
     });
   }
+  it('R1-B: un texto de GESTIÓN del modelo («Lo verá una persona del equipo.») con el pedido vacío pasa con recepción y nunca sale (decisión de Andres por botón del 18/12/2026, «Pasar siempre con recepción» (opción B del método «solo sale lo que informa»), que para este punto reemplaza a la undécima ronda del #1142)', () => {
+    const r = corrida('Lo verá una persona del equipo.', ['¿tienen billeteras?', 'hmm'], {}, ANA);
+    for (const t of r) expect(t.txt).not.toMatch(/Lo verá una persona/);
+    expect(r.reduce((a, t) => a + t.avisos, 0)).toBeGreaterThanOrEqual(1);
+  });
   it('el guion de «hola» con el texto «Los precios están actualizados…»: nunca «Los precios que le indico…»', () => {
     for (const o of [{}, { base: {} }]) {
       const ts = charla(crear({ catalogo: catalogoOk({}, REAL as never), ...U, ...o, modeloDice: () => modelo('Los precios están actualizados al día de hoy.') }), ['hola', 'hmm', 'hmm']);
@@ -449,7 +462,7 @@ describe('REGLA ÚNICA: modelo adversario = modelo neutro con el pedido vacío',
   it('texto, líneas y marcas arbitrarias (incluida quiereHablar) no cambian la salida ni la ficha: 12 guiones al azar en usted, tú y Argentina', () => {
     const r = azar(SEM);
     const una = <T,>(xs: T[]): T => xs[Math.floor(r() * xs.length)]!;
-    const textosM = ['Los precios están actualizados al día de hoy.', 'Tenemos 3 Billetera de cuero a Bs 41,48.', 'Agregué la lavadora.', 'Hay una en la tienda. ¿Le interesa?', 'Te envío el enlace del catálogo web.', 'Lo verá una persona del equipo.', 'Soy una persona real.', '¡Hola! ¿En qué puedo ayudarle?'];
+    const textosM = ['Los precios están actualizados al día de hoy.', 'Tenemos 3 Billetera de cuero a Bs 41,48.', 'Agregué la lavadora.', 'Hay una en la tienda. ¿Le interesa?', 'Te envío el enlace del catálogo web.', 'Soy una persona real.', '¡Hola! ¿En qué puedo ayudarle?'];   // sin textos de GESTIÓN: esos pasan con recepción (decisión de Andres por botón del 18/12/2026, «Pasar siempre con recepción» (opción B del método «solo sale lo que informa»), que para este punto reemplaza a la undécima ronda del #1142; «R1-B»). Las MARCAS siguen sin decidir nada.
     const escenarios: Array<[Opciones, string, J[]]> = [[{}, ANA, REAL], [{ base: {} }, ANA, REAL], [{ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, REAL_AR as never) }, ARGENTINO, REAL_AR]];
     for (let i = 0; i < 12; i++) {
       const [o, tel] = una(escenarios);
@@ -465,8 +478,11 @@ describe('REGLA ÚNICA: modelo adversario = modelo neutro con el pedido vacío',
     const [t] = charla(mundo({ modeloDice: () => modelo('') }), ['hola']);
     expect(t!.avisos).toBe(0);
     expect(t!.txt).toContain(P);
-    const [caido] = charla(mundo({ modeloDice: 'cae' }), ['hola']);
+    const [caido] = charla(mundo({ modeloDice: 'cae' }), ['quiero una billetera']);
     expect(caido!.avisos).toBe(1);
+    // Lista aprobada por Andres (24/12/2026): un saludo solo, sin pedido en curso, lo contesta el código aunque el modelo falle.
+    const [saludo] = charla(mundo({ modeloDice: 'cae' }), ['hola']);
+    expect(saludo!.avisos).toBe(0);
   });
   it('(2) un pedido real de persona NUNCA se ignora (formas variadas, con y sin tildes y mayúsculas); los vagos no lo activan', () => {
     for (const x of ['quiero hablar con alguien', 'Pásame con una persona', 'pasame con una persona', 'atención humana', 'ATENCION HUMANA', 'un asesor', '¿Me atiende alguien?', 'me atiende alguien', 'necesito un humano', 'comunícame con un vendedor']) {
@@ -776,7 +792,8 @@ describe('G3: pedidos reales de una persona (híbrido)', () => {
   }
   for (const x of ['hmm', 'hola buenas tardes', 'alguien sabe el precio?', 'hola', 'es un regalo', 'hay alguien?']) {
     it(`NEGADO: «${x}» NO deriva aunque el modelo marque quiereHablar`, () => {
-      const m = mundo({ modeloDice: () => modelo('Lo verá una persona.', { quiereHablar: true }) });
+      const m = mundo({ modeloDice: () => modelo('Claro.', { quiereHablar: true }) });
+      // La MARCA no deriva. Con un TEXTO de gestión sí pasaría con recepción: decisión de Andres por botón del 18/12/2026, «Pasar siempre con recepción» (opción B del método «solo sale lo que informa»), que para este punto reemplaza a la undécima ronda del #1142 («(k-B)» y «R1-B»).
       const [t] = charla(m, [x]);
       expect(t!.avisos, x).toBe(0);
       expect(t!.derivado, x).toBe(0);

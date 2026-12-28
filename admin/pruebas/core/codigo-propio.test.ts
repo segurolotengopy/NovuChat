@@ -45,7 +45,7 @@ const DECLARACION = 'NO USA LA NUEVA ARQUITECTURA';
  * por Andres, `CLAUDE.md`). Agregar una línea aquí es justo lo que la revisión debe rechazar.
  */
 const EXCEPCIONES_DE_HECHO: Readonly<Record<string, number>> = {
-  'agenda-minima': 3246,
+  'agenda-minima': 2848,
   'casa-bermejo': 2092,
   'novuchat': 3067,
   'qtaco-redireccion': 63,
@@ -53,7 +53,7 @@ const EXCEPCIONES_DE_HECHO: Readonly<Record<string, number>> = {
   'rroca-emma': 2590,
   'rroca-evy': 2617,
   'rroca-ruben': 2822,
-  'venta-minima': 9161,
+  'venta-minima': 8554,
 };
 const NIEGA_EL_BOTON = /sin\s+bot[oó]n/i;
 const QUE_HACER =

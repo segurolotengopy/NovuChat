@@ -48,6 +48,7 @@ export const SUITES_PURAS = [
   'pruebas/modulos/pedidos/nota-saneo.test.ts',
   'pruebas/modulos/agenda/omitir-contactos-bloqueados.test.ts',
   'pruebas/modulos/agenda/solicitud-del-turno-metricas.test.ts',
+  'pruebas/modulos/agenda/agenda-exige-modulo.test.ts',
   'pruebas/core/ingesta-solo-puertos.test.ts',
   'pruebas/central/cuenta-activa.test.ts',
   'pruebas/central/menu-lateral.test.ts',
@@ -82,11 +83,18 @@ export const SUITES_PURAS = [
   'pruebas/chat-novuchat-flujo.test.ts',
   'pruebas/chat-novuchat-modelo.test.ts',
   'pruebas/core/modelo-proveedor.test.ts',
+  'pruebas/core/control-de-respaldo.test.ts',
   'pruebas/chat-novuchat-bateria.test.ts',
+  'pruebas/chat-novuchat-calendario.test.ts',
   'pruebas/comun-sin-agente-sesion.test.ts',
   'pruebas/core/origen-chat-congelado.test.ts',
   'pruebas/venta-digital-base.test.ts',
   'pruebas/modulos/venta-digital/construir-venta.test.ts',
+  // La opción `modelo` del armador de venta digital (Claude, 17/12/2026): lee los JSON versionados y evalúa el código de los nodos; sin emulador ni red.
+  'pruebas/modulos/venta-digital/modelo-claude.test.ts',
+  // Datos en vivo en los JSON de venta digital y consulta (26/12/2026): n8n de mentira; sin emulador ni red.
+  'pruebas/modulos/venta-digital/datos-en-vivo-flujo.test.ts',
+  'pruebas/modulos/venta-digital/datos-de-consola-flujo.test.ts',
   'pruebas/modulos/venta-digital/ficha-motor.test.ts',
   // E4 de la migración de Casa Bermejo (16/12/2026): las piezas comunes nuevas y sus pruebas, puras (leen archivos y evalúan fuentes; sin emulador ni red).
   'pruebas/modulos/pedidos/tienda-del-catalogo.test.ts',
@@ -96,9 +104,14 @@ export const SUITES_PURAS = [
   'pruebas/modulos/venta-digital/catalogo-externo-complemento.test.ts',
   'pruebas/modulos/catalogo-web/nota-del-sitio.test.ts',
   'pruebas/core/nombre-y-documento.test.ts',
+  'pruebas/core/codigo-alcanzable.test.ts',
   'pruebas/modulos/pedidos/entrega-por-pasos.test.ts',
   'pruebas/modulos/venta-digital/detectores-de-venta.test.ts',
+  'pruebas/modulos/venta-digital/decision-del-turno.test.ts',   // E5/E6 (agente F, 18/12/2026): la decisión del turno, pura
+  'pruebas/modulos/venta-digital/comprobante-en-revision.test.ts',
+  'pruebas/modulos/venta-digital/entrega-del-turno.test.ts',
   'pruebas/core/sin-nombres-de-cliente-en-flujos-src.test.ts',
+  'pruebas/core/sin-nombres-reales.test.ts',
   'pruebas/core/ficha-venta.test.ts',
   'pruebas/venta-digital-carrito-moneda.test.ts',
   'pruebas/core/normalizar-entrada-venta-digital.test.ts',
@@ -171,6 +184,8 @@ export const SUITES_PURAS = [
   'pruebas/core/datos-del-tenant.test.ts',
   // Menú interactivo por datos y cobro de demostración (B2, 29/11/2026): el JSON del Demo B con el n8n de mentira; sin emulador ni red.
   'pruebas/modulos/menu-interactivo/menu-por-codigo.test.ts',
+  'pruebas/core/marcas-del-guion.test.ts',
+  'pruebas/core/datos-en-vivo.test.ts',
   // CEAMI (demostración, 29/11/2026): el lienzo del Demo B más los datos de `ceami-demo`, con el n8n de mentira; sin emulador ni red.
   'pruebas/tenants/ceami-demo/conversacion.test.ts',
   'pruebas/core/receptor-entrada.test.ts',
@@ -190,6 +205,9 @@ export const SUITES_PURAS = [
   'pruebas/core/texto-identidad.test.ts', 'pruebas/core/ux-identidad.test.ts',
   'pruebas/core/marcador-local-reemplazar.test.ts',
   'pruebas/core/horario-funcionario-ilegible.test.ts',
+  'pruebas/core/horario-funcionario-vacio.test.ts',
+  'pruebas/modulos/agenda/funcionarios-sin-horario-vacio.test.ts',
+  'pruebas/modulos/cobros/activacion.test.ts',
   // La campaña por Ad ID y por texto en todos los esqueletos (17/11/2026): código de los JSON y n8n de mentira; sin emulador ni red.
   'pruebas/campana-ad-id.test.ts', 'pruebas/core/campana-por-texto.test.ts',
   'pruebas/campanas-consola.test.ts',
@@ -202,11 +220,13 @@ export const SUITES_PURAS = [
   'pruebas/calendario-fechas-en-el-nodo.test.ts',
   'pruebas/capacidades-comunes.test.ts',
   'pruebas/core/receptor.test.ts',
+  'pruebas/core/copias-de-flujos.test.ts',
   'pruebas/url-de-entrada.test.ts',
   'pruebas/modulos/captacion/captacion.test.ts',
   'pruebas/modulos/crm/crm.test.ts',
   'pruebas/modulos/crm/editores-crm.test.ts',
   'pruebas/modulos/crm/crm-flujo.test.ts',
+  'pruebas/modulos/crm/crm-fila-repetida.test.ts',
   'pruebas/modulos/crm/crm-servicio-agendo.test.ts',
   'pruebas/modulos/catalogo-web/carrito-podado.test.ts',
   'pruebas/modulos/catalogo-web/retencion-fichas.test.ts',
@@ -294,6 +314,7 @@ export const SUITES_PURAS = [
   'pruebas/modulos/campanas/salientes.test.ts',
   'pruebas/modulos/campanas/minicrm-n8n.test.ts',
   'pruebas/core/niega-ia.test.ts',
+  'pruebas/core/texto-niega-ia-implicita-amplia.test.ts',   // la variante opt-in de la identidad (18/12/2026), pura
   'pruebas/core/texto-pregunta-pendiente.test.ts',
   'pruebas/core/venta-salida.test.ts',
   'pruebas/estado-comercio.test.ts',
@@ -336,7 +357,32 @@ export const SUITES_PURAS = [
   'pruebas/senas-vencidas.test.ts',
   'pruebas/umbrales-atencion.test.ts',
   'pruebas/modulos/productos/xlsx.test.ts',
+  'pruebas/modulos/productos/area-canonica.test.ts',
   'pruebas/parametros-del-despliegue.test.ts',
+  'pruebas/central/contactos-quitar.test.ts',
+  'pruebas/central/quitar-usuario-a-si-mismo.test.ts',
+  'pruebas/central/invitar-usuario-a-si-mismo.test.ts',
+  'pruebas/central/motivo-guardar.test.ts',
+  'pruebas/central/textos-de-la-consola.test.ts',
+  'pruebas/modulos/productos/foto-textos.test.ts',
+  'pruebas/modulos/campanas/motivo-campana.test.ts',
+  // Subida de medios al relé (23/12/2026): el script con un curl falso y el JSON del flujo; sin emulador ni red.
+  'pruebas/core/subir-medios-rele.test.ts',
+  // Shady Curi y el catálogo consultable del módulo captación (23/12/2026): JSON versionado y n8n de mentira; sin emulador ni red (la de Haiku real solo con HAIKU_API_REAL=1).
+  'pruebas/tenants/shady-curi/datos.test.ts',
+  'pruebas/tenants/shady-curi/armado.test.ts',
+  'pruebas/tenants/shady-curi/recorrido.test.ts',
+  'pruebas/tenants/shady-curi/crm.test.ts',
+  'pruebas/tenants/shady-curi/haiku-api-real.test.ts',
+  'pruebas/modulos/captacion/consulta.test.ts',
+  'pruebas/modulos/captacion/construir-consulta.test.ts',
+  // Campañas en línea: pieza pura y el injerto de la ficha del anuncio (sin Firestore).
+  'pruebas/modulos/campanas/ficha-del-anuncio.test.ts',
+  // Datos del asistente en vivo (vía sin PR): el validador del servidor y los datos versionados; sin emulador.
+  'pruebas/central/datos-asistente.test.ts',
+  // Datos de Configuración en cada turno: la función del servidor y la acción `consola` del script, con una base en memoria.
+  'pruebas/central/datos-de-consola.test.ts',
+  'pruebas/plataforma/datos-de-consola-script.test.ts',
 ];
 
 // Una entrada de SUITES_PURAS que no existe no falla sola: la suite movida sale
@@ -351,6 +397,8 @@ if (perdidas.length) {
 export default defineConfig({
   test: {
     testTimeout: 20000,
+    // Ninguna suite copia `Flujos/` a un temporal con sus `.local.json` (valores reales). Su prueba: `pruebas/core/copias-de-flujos.test.ts`.
+    setupFiles: ['pruebas/lib/guardia-copias-de-flujos.ts'],
     hookTimeout: 30000,
     // El emulador es un recurso compartido: las suites no corren en paralelo
     // porque cada una limpia Firestore entre pruebas. Se hereda en los dos

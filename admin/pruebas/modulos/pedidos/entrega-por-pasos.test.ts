@@ -284,6 +284,22 @@ describe('lo que este turno agrega a la entrega: un dato por paso, solo lo que e
     expect(ep.ciudadYAclaracion('Provincia', [])).toEqual({ ciudad: '', aclaracion: '' });
     expect(ep.ciudadYAclaracion('Villa Uno 55', [])).toEqual({ ciudad: '', aclaracion: '' });
   });
+  it('el RÓTULO antepuesto a la ciudad se quita («la ciudad es La Paz» → «La Paz»), sin tocar la escritura de la ciudad ni los nombres reales; sin ciudad tras el rótulo, se repregunta', () => {
+    const c = (t: string): string => ep.ciudadYAclaracion(t, []).ciudad;
+    const CON_ROTULO: [string, string][] = [
+      ['La ciudad es La Paz', 'La Paz'], ['mi ciudad es Oruro', 'Oruro'], ['La ciudad de destino es La Paz', 'La Paz'], ['ciudad: La Paz', 'La Paz'], ['Ciudad de destino: Tarija', 'Tarija'],
+      ['es La Paz', 'La Paz'], ['Es en El Alto', 'El Alto'], ['sería Sucre', 'Sucre'], ['seria Sucre', 'Sucre'], ['a La Paz', 'La Paz'], ['En Santa Cruz de la Sierra', 'Santa Cruz de la Sierra'],
+      ['para Villa Montes', 'Villa Montes'], ['hasta Puerto Suárez', 'Puerto Suárez'], ['a la ciudad de Cochabamba', 'Cochabamba'], ['Envíalo a La Paz', 'La Paz'], ['mándalo a El Alto', 'El Alto'], ['LA CIUDAD ES la paz', 'la paz'],
+    ];
+    for (const [entra, sale] of CON_ROTULO) expect(c(entra), entra).toBe(sale);
+    // NEGADO: los nombres reales quedan intactos.
+    for (const real of ['La Paz', 'El Alto', 'Ciudad del Este', 'Ciudad de México', 'Santa Cruz de la Sierra', 'Villa Montes', 'Puerto Suárez', 'San Ignacio de Velasco', 'Las Lomas', 'Esquel', 'Entre Ríos']) expect(c(real), real).toBe(real);
+    // El rótulo sin ciudad no deja nada (se repregunta), como el texto vacío.
+    for (const vacio of ['la ciudad es', 'Ciudad:', 'es', 'a', 'en']) expect(ep.ciudadYAclaracion(vacio, []), vacio).toEqual({ ciudad: '', aclaracion: '' });
+    // La aclaración sigue funcionando junto al rótulo.
+    expect(ep.ciudadYAclaracion('La ciudad es La Paz, oficina Zona Sur', [])).toEqual({ ciudad: 'La Paz', aclaracion: 'oficina Zona Sur' });
+    expect(ep.ciudadYAclaracion('en Oruro oficina Centro', [])).toEqual({ ciudad: 'Oruro', aclaracion: 'oficina Centro' });
+  });
   it('la leyenda del sitio no es una elección: «envío» dentro de ella no cambia nada', () => {
     const r = T({}, E({}), 'El precio final y el envio se confirman por WhatsApp', { modoPedido: true });
     expect(r.entrega).toEqual({});

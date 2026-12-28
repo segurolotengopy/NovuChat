@@ -87,6 +87,7 @@ describe('preparar-staging.sh alertas', () => {
     expect(r.salida).toContain('set-iam-policy');
     expect(r.salida).toContain('gcloud secrets create ALERTAS_HMAC');
     expect(r.salida).toContain('gcloud secrets create ALERTAS_RESEND_API_KEY');
+    expect(r.salida).toContain('gcloud secrets create ALERTAS_PING_VENCIMIENTOS');
     expect(escrituras()).toEqual([]);
     expect(expresion()).toBe(VIEJA);
   });
@@ -96,7 +97,7 @@ describe('preparar-staging.sh alertas', () => {
     expect(expresion()).toBe(`${VIEJA} || ${CLAUSULA}`);
     expect(expresion()).not.toContain('*');
     expect(llamadas().filter((l) => /projects (add|remove)-iam-policy-binding/.test(l))).toEqual([]);
-    for (const n of ['ALERTAS_HMAC', 'ALERTAS_RESEND_API_KEY']) {
+    for (const n of ['ALERTAS_HMAC', 'ALERTAS_RESEND_API_KEY', 'ALERTAS_PING_VENCIMIENTOS']) {
       expect(leer(`secreto-${n}`)).toMatch(/^[0-9a-f]{64}$/);
       expect(r.salida).not.toContain(leer(`secreto-${n}`));
       expect(llamadas().some((l) => new RegExp(`secrets add-iam-policy-binding ${n} .*--member=serviceAccount:sa-functions@.*--role=roles/secretmanager.secretAccessor`).test(l))).toBe(true);

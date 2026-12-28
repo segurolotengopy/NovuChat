@@ -30,7 +30,7 @@ no en core, porque necesita piezas de otros módulos y core no puede importarlas
 
 Lo que no está en esta lista no bloquea ese PR.
 
-1. `venta-digital` está al final de `IDS_MODULOS` y tiene un manifiesto con `dependeDe: productos, cobros, pedidos, catalogo-web, crm` y todo lo demás vacío (sin documentos, colecciones, pestañas, límites, Functions ni ganchos).
+1. `venta-digital` está al final de `IDS_MODULOS` y tiene un manifiesto con `dependeDe: productos, cobros, pedidos, catalogo-web, crm` y todo lo demás vacío (sin documentos, colecciones, pestañas, límites, Functions ni ganchos). Desde el 23/12/2026 `dependeDe` suma `campanas` (opción `fichaDelAnuncio` del armador: la ficha vigente del anuncio).
 2. `registro.test.ts`, `fronteras.test.ts`, `consola-registro.test.ts` y `modulos-del-turno.test.ts` en verde.
 3. `functions:build` y `web:build` compilan.
 4. El id no se enciende para ningún tenant: ningún dato, regla, flujo ni script lo activa. `aplicar-modulos-tenant.mjs` pasa a aceptarlo como módulo conocido y nada más.

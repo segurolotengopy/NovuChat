@@ -12,9 +12,14 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Flujo } from '../../lib/flujo';
-import { PRODUCCION } from './mundo';
+import { alOrdenViejo } from '../../modulos/crm/orden-de-lecturas';
+import { hallazgosDeLaRafaga, NODOS_DE_LA_RAFAGA, quitarRafaga } from '../../../../Flujos/src/core/rafaga/rafaga.mjs';
+// @ts-expect-error — el armador es un módulo .mjs sin tipos
+import { OPCIONES_DE_LA_RAFAGA } from '../../../../Flujos/clientes/casa-bermejo/construir.mjs';
+import { sinViaEnlace } from '../../lib/via-enlace-del-guardado';
+import { PRODUCCION, sinElControl } from './mundo';
 import {
-  DIFERENCIAS_DECLARADAS, GUIONES, GUIONES_PENDIENTES, canonico, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
+  DIFERENCIAS_ANTERIORES, DIFERENCIAS_AUDITORIA_2312, DIFERENCIAS_CUERPO_DEL_MODELO, DIFERENCIAS_DECLARADAS, DIFERENCIAS_HAIKU, DIFERENCIAS_SILVANA_CODIGO, DIFERENCIAS_SILVANA_RECIBE, GUIONES, QR_POR_ENLACE, GUIONES_PENDIENTES, canonico, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
   type DiferenciaDeclarada, type ResultadoGuion,
 } from './paridad';
 
@@ -23,7 +28,88 @@ const BYTES_CONGELADOS = readFileSync(new URL('../../fixtures/casa-bermejo.main-
 /** El sha256 de `Flujos/clientes/casa-bermejo/casa-bermejo.json` en origin/main dc756498 (14/12/2026, 72 nodos, con la rama crm del miniCRM). La copia congelada NO se actualiza durante la migración. */
 const SHA256_CONGELADO = '64412b1ccd9547d5b5653bd5ba5ecc3ce46fe0ab3f493a1069bdf227a4625d60';
 const ANTES_F = JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo;
-const AHORA_F: Flujo = PRODUCCION;
+/** El flujo del disco SIN la ráfaga (tramo 3b, 18/12/2026): la ráfaga espera y consulta al servidor en cada texto, y eso cambia las llamadas y el reloj de TODOS los guiones por construcción; su conducta se prueba aparte (sección 6 de esta suite y `bateria-silvana-14.test.ts`, caso 14). El resto de la comparación es la de siempre. */
+/** Deshace SOLO el nodo «Traer catálogo del otro mercado» (19/12/2026, excepción autorizada por Andres: +1 nodo para dar el precio en la otra moneda cuando el cliente la pide): lo quita y vuelve a conectar «Traer catálogo» con su destino de ANTES. Su conducta se prueba aparte (`catalogo-otro-mercado.test.ts`). */
+const sinOtroMercado = (f: Flujo): Flujo => {
+  const c = JSON.parse(JSON.stringify(f)) as Flujo;
+  const NOMBRE = 'Traer catálogo del otro mercado';
+  const conex = c.connections as Record<string, { main: { node: string; type: string; index: number }[][] }>;
+  const destino = conex[NOMBRE]?.main[0] ?? [];
+  c.nodes = c.nodes.filter((n) => n.name !== NOMBRE);
+  delete conex[NOMBRE];
+  if (conex['Traer catálogo'] && destino.length) conex['Traer catálogo'].main[0] = destino;
+  return c;
+};
+/** Deshace SOLO los dos nodos de la ficha vigente del anuncio (24/12/2026): los quita y vuelve a conectar «¿Bajar medio?» (salida «no») con «Decidir turno». Su conducta se prueba aparte (`ficha-del-anuncio-flujo.test.ts`). En la variante sin ellos no hace nada. */
+const sinFicha = (f: Flujo): Flujo => {
+  const c = JSON.parse(JSON.stringify(f)) as Flujo;
+  const [PREGUNTA, FICHA] = ['¿Pedir la ficha del anuncio?', 'Ficha del anuncio'] as const;
+  const conex = c.connections as Record<string, { main: { node: string; type: string; index: number }[][] }>;
+  const destino = conex[PREGUNTA]?.main[1]?.[0];
+  if (!destino) return c;
+  c.nodes = c.nodes.filter((n) => n.name !== PREGUNTA && n.name !== FICHA);
+  delete conex[PREGUNTA];
+  delete conex[FICHA];
+  for (const salidas of Object.values(conex)) for (const lista of salidas.main ?? []) for (const d of lista ?? []) if (d.node === PREGUNTA) d.node = destino.node;
+  return c;
+};
+// El control de respaldo (encendido el 26/12/2026, +7 nodos) también se quita: su conducta se prueba aparte (`control-de-respaldo-flujo.test.ts`).
+const sinRafaga = (f: Flujo): Flujo => sinFicha(sinOtroMercado(quitarRafaga(sinElControl(f)) as Flujo));
+/** Orden de Andres del 23/12/2026 (quitar el alias de pagos en Argentina): deshace SOLO su cambio de DATOS (los textos de Argentina vuelven a los de antes y `cobroPorAliasAr` se enciende) para que la red siga midiendo el CÓDIGO.
+ * La conducta con el dato apagado y los textos nuevos se prueba en `argentina-pago-con-recepcion-23-12.test.ts`. Cada texto nuevo tiene que estar en «Config base»: si cambia, esto falla. */
+const TEXTOS_DEL_23_12: [nuevo: string, antes: string][] = [
+  ['  - Argentina: en Pesos Argentinos (ARS), con el total antes del despacho; el pago lo coordina recepción con el botón.',
+    '  - Argentina: únicamente transferencia por alias en Pesos Argentinos (ARS).'],
+  // 24/12/2026 (batería con Haiku real, CB-21): la línea de Argentina pasó a ser la frase dictada, que la red de pago afirmado deja pasar.
+  ['    «Sobre el pago: por este chat no manejamos tarjeta, cuotas ni pago contra entrega. Trabajamos en pesos argentinos, únicamente con pago total confirmado antes del despacho, y lo coordina nuestro equipo de recepción.»',
+    '  - Si el cliente pide pago contra entrega (pagar al recibir), crédito o cuotas, pago con tarjeta, adelanto parcial o compra mayorista, aclara con calidez que por el chat trabajamos con transferencia por alias, con pago total confirmado y ofrece derivarlo directamente con nuestro equipo de recepción para evaluar su caso.'],
+  ['> ¡Sí! En Argentina el pago es en pesos argentinos, el total antes del despacho, y lo coordina recepción: al confirmar tu pedido te sale el botón para escribirle. Sobre el TCL 12.000 BTU Inverter, trae el kit completo con cañerías de cobre, es frío/calor y tiene Wi-Fi, pero la mano de obra de instalación no está incluida.',
+    '> ¡Sí! En Argentina el pago es por transferencia con alias en pesos (pago total confirmado antes del despacho). Sobre el TCL 12.000 BTU Inverter, trae el kit completo con cañerías de cobre, es frío/calor y tiene Wi-Fi, pero la mano de obra de instalación no está incluida.'],
+  ['El plazo para pagar este pedido ya venció.',
+    'El plazo para pagar por alias de este pedido ya venció.'],
+  ['Tu pago quedó en revisión de recepción.',
+    'Tu pago por alias quedó en revisión de recepción.'],
+  ['No pude abrir el pago de tu pedido.',
+    'No pude abrir el pago por alias de tu pedido.'],
+  ['Recibí una imagen que parece un comprobante; el pago en Argentina lo revisa recepción.',
+    'Recibí una imagen que parece un comprobante, pero no tengo un pago por alias abierto a tu nombre.'],
+  ['el pago lo coordina recepción, con el botón',
+    'al confirmar te indico cómo pagar'],
+  ['el pago lo coordina recepción, con el botón',
+    'al confirmar le indico cómo pagar'],
+  ['¡Sí! Para Argentina el pago es en pesos argentinos (ARS), el total antes del despacho, y lo coordina recepción: al confirmar el pedido te doy el botón para escribirle.',
+    '¡Sí! Para Argentina el pago es por transferencia a alias en pesos argentinos (ARS), con pago total antes del despacho (apenas confirmes el pedido te paso los datos para pagar).'],
+  ['¡Sí! Para Argentina el pago es en pesos argentinos (ARS), el total antes del despacho, y lo coordina recepción: al confirmar el pedido le doy el botón para escribirle.',
+    '¡Sí! Para Argentina el pago es por transferencia a alias en pesos argentinos (ARS), con pago total antes del despacho (apenas confirme el pedido le paso los datos para pagar).'],
+];
+const conAliasEncendido = (f: Flujo): Flujo => {
+  const c = JSON.parse(JSON.stringify(f)) as Flujo;
+  const asignaciones = ((c.nodes.find((n) => n.name === 'Config base')!.parameters as Record<string, Record<string, unknown>>)['assignments']!['assignments']) as { name: string; value: unknown }[];
+  const dato = asignaciones.find((x) => x.name === 'cobroPorAliasAr');
+  if (dato?.value !== false) throw new Error('paridad: «cobroPorAliasAr» tiene que estar apagado en «Config base»');
+  dato.value = true;
+  for (const [nuevo, antes] of TEXTOS_DEL_23_12) {
+    const x = asignaciones.find((a) => typeof a.value === 'string' && a.value.includes(JSON.stringify(nuevo).slice(1, -1)));
+    if (!x) throw new Error('paridad: falta en «Config base» el texto del 23/12: ' + nuevo.slice(0, 60));
+    x.value = (x.value as string).replace(JSON.stringify(nuevo).slice(1, -1), () => JSON.stringify(antes).slice(1, -1));
+  }
+  return c;
+};
+const AHORA_F: Flujo = conAliasEncendido(sinViaEnlace(sinRafaga(PRODUCCION)));
+
+/** Deshace SOLO la cadena de Claude de la opción `modelo` (18/12/2026): quita «Preparar pedido (Conversar con el modelo)» y «Conversar con el modelo (Anthropic)», pone el nodo de Gemini de ANTES y vuelve a conectar su entrada. Lo demás queda como está. */
+function alModeloViejo(f: Flujo, antes: Flujo): Flujo {
+  const PREPARAR = 'Preparar pedido (Conversar con el modelo)';
+  const HTTP = 'Conversar con el modelo (Anthropic)';
+  const c = JSON.parse(JSON.stringify(f)) as Flujo;
+  const viejo = antes.nodes.find((n) => n.name === 'Conversar con el modelo');
+  if (!viejo) throw new Error('el ANTES no trae «Conversar con el modelo»');
+  c.nodes = c.nodes.filter((n) => n.name !== PREPARAR && n.name !== HTTP).map((n) => (n.name === 'Conversar con el modelo' ? (JSON.parse(JSON.stringify(viejo)) as typeof n) : n));
+  delete c.connections[PREPARAR];
+  delete c.connections[HTTP];
+  for (const salidas of Object.values(c.connections)) for (const lista of salidas['main'] ?? []) for (const d of lista ?? []) if (d.node === PREPARAR) d.node = 'Conversar con el modelo';
+  return c;
+}
 
 /** Todos los textos de un valor JSON (cadenas), a cualquier profundidad. */
 const cadenas = (v: unknown, salida: string[] = []): string[] => {
@@ -35,7 +121,7 @@ const cadenas = (v: unknown, salida: string[] = []): string[] => {
 /** Lo que el cliente y el comercio LEEN: el cuerpo completo de cada mensaje y de cada aviso enviado a Meta. */
 const salientes = (r: ResultadoGuion): string[] => r.turnos.flatMap((t) => cadenas([t.mensajes, t.avisos]));
 /** Las claves de `datosDelTenant` del manifiesto de Casa Bermejo (E2): las únicas asignaciones nuevas admitidas en «Config base». */
-const DATOS_DEL_TENANT = ['promptVoz', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos'];
+const DATOS_DEL_TENANT = ['esperaRafagaSeg', 'promptVoz', 'promptVozB', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos', 'marcaParaNegacion', 'palabrasNoNombre', 'textoLibreParaTodos', 'cobroPorAliasAr', 'fichaDelAnuncio', 'vozDeConsola'];   // las dos últimas: la negación implícita de ser una IA en el texto libre (compuerta 2 del #1371, 18/12/2026)
 const NUNCA_ACREDITADO = /acreditad|verificad[oa] (el|tu|su) pago|recibimos (tu|su) pago/i;
 
 let ANTES: ResultadoGuion[];
@@ -65,7 +151,11 @@ describe('1. la copia congelada es la que se dice', () => {
       return { ...n, parameters: p };
     }) }));
     const ahoraF = JSON.parse(disco.toString('utf8')) as Flujo;
-    expect(sinCodigoNiDatos(ahoraF)).toEqual(sinCodigoNiDatos(ANTES_F));
+    // 17/12/2026: admite SOLO el nuevo orden de lecturas del miniCRM (conexiones de esos cuatro nodos, posición, executeOnce y los dos lookupValue); `alOrdenViejo` lo deshace y nada más.
+    // 18/12/2026: sin los 4 nodos de la ráfaga (sección 6) y (Haiku 5.5) admitiendo SOLO la cadena de Claude en lugar de la llamada a Gemini (`alModeloViejo`).
+    // 23/12/2026 (punto 7): el reporte saliente suma SOLO `pase` (contrato del servidor); `sinPase` quita esa sentencia y nada más.
+    const sinPase = (f: Flujo): Flujo => JSON.parse(JSON.stringify(f).split(' if (m.pase) r.pase = m.pase;').join('')) as Flujo;
+    expect(sinCodigoNiDatos(alModeloViejo(alOrdenViejo(sinViaEnlace(sinRafaga(sinPase(ahoraF)))), ANTES_F))).toEqual(sinCodigoNiDatos(ANTES_F));
     // «Config base»: cada asignación de ANTES sigue con el mismo nombre, tipo y valor; las únicas nuevas son los datos del tenant (`datosDelTenant` del manifiesto).
     const asignaciones = (f: Flujo): Record<string, unknown>[] => (((f.nodes.find((n) => n.name === 'Config base')!.parameters as Record<string, unknown>)['assignments'] as Record<string, unknown>)['assignments']) as Record<string, unknown>[];
     const sinId = (x: Record<string, unknown>): unknown => ({ name: x['name'], type: x['type'], value: x['value'] });
@@ -73,7 +163,11 @@ describe('1. la copia congelada es la que se dice', () => {
     for (const x of asignaciones(ANTES_F)) expect(sinId(ahoraPorNombre.get(x['name']) ?? {}), String(x['name'])).toEqual(sinId(x));
     const antesNombres = new Set(asignaciones(ANTES_F).map((x) => x['name']));
     const nuevas = asignaciones(ahoraF).map((x) => String(x['name'])).filter((n) => !antesNombres.has(n)).sort();
-    expect(nuevas).toEqual([...DATOS_DEL_TENANT].sort());
+    // 26/12/2026: además, el comercio propio que declara la vía de datos en vivo.
+    // y el dato que enciende el control de respaldo.
+    expect(nuevas).toEqual([...DATOS_DEL_TENANT, 'tenantId', 'controlDeRespaldo'].sort());
+    expect(ahoraPorNombre.get('controlDeRespaldo')?.['value']).toBe('true');
+    expect(ahoraPorNombre.get('tenantId')?.['value']).toBe('casa-bermejo');
     expect(disco.equals(BYTES_CONGELADOS)).toBe(false);
   });
   it('lleva la rama crm del miniCRM (8 nodos) y el webhook «Carrito del catálogo»', () => {
@@ -185,15 +279,81 @@ describe('4. el comparador tiene dientes (cada mutación sembrada en el AHORA lo
 
 describe('5. la tabla de diferencias declaradas solo puede achicarse', () => {
   it('hoy tiene la fila del reclamo del nombre (14/12) y las de los reclamos de la auditoría (15/12), y cada fila exige guion, turno, campo, porqué y quién la autorizó', () => {
+    // E5/E6 (integrador, 18/12/2026): a las filas de antes se suman las del prompt nuevo de Silvana (agente H: solo `systemInstruction`, turno «*») y las de los ajustes del nodo «Decidir turno» (agente F).
+    const delPrompt = DIFERENCIAS_ANTERIORES.filter((d) => d.porque.startsWith('Prompt nuevo de Silvana'));
+    expect(delPrompt).toHaveLength(31);   // 63 − 32: con Haiku 5.5 (18/12/2026) las filas `modelo[0].systemInstruction` ya no ocurren y las cubre `DIFERENCIAS_HAIKU`; quedan las `llamadas[N].cuerpo.systemInstruction`
+    for (const d of delPrompt) { expect(d.turno).toBe('*'); expect(d.campo).toMatch(/^llamadas\[\d+\]\.cuerpo\.systemInstruction$/); }
+    const deF = DIFERENCIAS_ANTERIORES.filter((d) => /^(?:Ajuste de Silvana n\.º [25],|«Persona real»)/.test(d.porque));
+    expect(deF).toHaveLength(12);   // − 3 del n.º 5 en b13 (ingesta, mensajes, estado): compuerta «solo números de prueba», 19/12/2026   // agente F (18/12/2026): n.º 2, n.º 5 y «persona real» (17, menos 2 que la variante amplia de la identidad, del integrador, dejó sin uso)
+    const silvanaPrevalece = DIFERENCIAS_ANTERIORES.filter((d) => d.porque.startsWith('Casos 3 y 4 de Silvana n.º 5'));
+    expect(silvanaPrevalece).toHaveLength(4);
+    for (const d of silvanaPrevalece) expect(['llamadas', 'modelo']).toContain(d.campo);   // solo la llamada al modelo: los mensajes son los de antes (la red del código)   // integrador (18/12/2026): «¿tienen X?» de algo que no figura va al modelo (orden de Andres, «Silvana prevalece»)
+    const compuerta2 = DIFERENCIAS_ANTERIORES.filter((d) => d.porque.startsWith('Compuerta 2 del #1371'));
+    expect(compuerta2).toEqual([]);   // compuerta «solo números de prueba» (19/12/2026): los guiones de paridad no son teléfonos de prueba; la compuerta 2 ya no difiere de main   // la promesa de gestión pasa con recepción: solo ese turno
+    const DE_ANTES = DIFERENCIAS_ANTERIORES.filter((d) => !delPrompt.includes(d) && !deF.includes(d) && !silvanaPrevalece.includes(d) && !compuerta2.includes(d));
     // Reclamos de la auditoría (botones e instrucción de Andres del 15/12/2026): un guion nuevo por punto, más «derivacion-por-motivo» (B13, segundo caso: el corporativo abre la ventana; decisión directa del 15/12).
-    expect([...new Set(DIFERENCIAS_DECLARADAS.map((d) => d.guion))].sort()).toEqual(['consultas-confianza-b15', 'consultas-envios-b9', 'corporativo-abre-ventana-b13', 'derivacion-por-motivo', 'destino-unico-b19', 'especificaciones-b11', 'estado-del-pedido-b20', 'moneda-del-carrito-b18', 'nombre-pedido-sin-bucle-14-12', 'pregunta-en-datos-b4', 'qr-abierto-anular-b3a', 'qr-abierto-consulta-b3b', 'recojo-limpia-destino-b8a', 'sitio-reemplaza-armado-b8b', 'texto-del-modelo-b5-b6', 'varios-productos-b10']);
-    expect(DIFERENCIAS_DECLARADAS).toHaveLength(4 + 80);
+    expect([...new Set(DE_ANTES.map((d) => d.guion))].sort()).toEqual(['consultas-confianza-b15', 'consultas-envios-b9', 'corporativo-abre-ventana-b13', 'derivacion-por-motivo', 'destino-unico-b19', 'especificaciones-b11', 'estado-del-pedido-b20', 'moneda-del-carrito-b18', 'nombre-pedido-sin-bucle-14-12', 'pregunta-en-datos-b4', 'qr-abierto-anular-b3a', 'qr-abierto-consulta-b3b', 'recojo-limpia-destino-b8a', 'sitio-reemplaza-armado-b8b', 'texto-del-modelo-b5-b6', 'varios-productos-b10']);
+    expect(DE_ANTES).toHaveLength(4 + 79);   // − 1 de B3a (`avisos`): botón de Andres del 18/12/2026, «Anula el asistente» (agente F)
     // De los guiones que ya existían, solo «derivacion-por-motivo» cambia, y solo en el estado final (derivadoMs).
-    expect(DIFERENCIAS_DECLARADAS.filter((d) => d.guion === 'derivacion-por-motivo').map((d) => `${d.turno}·${d.campo}`)).toEqual(['final·estado']);
-    for (const d of DIFERENCIAS_DECLARADAS) { expect(d.porque.length).toBeGreaterThan(20); expect(d.autorizadoPor.length).toBeGreaterThan(3); expect(GUIONES.map((g) => g.nombre)).toContain(d.guion); }
+    expect(DE_ANTES.filter((d) => d.guion === 'derivacion-por-motivo').map((d) => `${d.turno}·${d.campo}`)).toEqual(['final·estado']);
+    for (const d of DIFERENCIAS_ANTERIORES) { expect(d.porque.length).toBeGreaterThan(20); expect(d.autorizadoPor.length).toBeGreaterThan(3); expect(GUIONES.map((g) => g.nombre)).toContain(d.guion); }
+  });
+  it('los ajustes de Silvana n.º 6 y n.º 2 (18/12/2026) declaran SOLO el cuerpo del modelo (`llamadas` y `modelo`), en 130 turnos, y nada de lo que reciben el cliente o el comercio', () => {
+    expect(DIFERENCIAS_CUERPO_DEL_MODELO).toHaveLength(130 * 2);
+    expect(DIFERENCIAS_DECLARADAS).toHaveLength(DIFERENCIAS_ANTERIORES.length + DIFERENCIAS_CUERPO_DEL_MODELO.length + DIFERENCIAS_HAIKU.length + DIFERENCIAS_SILVANA_CODIGO.length + DIFERENCIAS_SILVANA_RECIBE.length + DIFERENCIAS_AUDITORIA_2312.length + QR_POR_ENLACE.length);
+    expect(DIFERENCIAS_SILVANA_RECIBE).toHaveLength(24);   // batería de Silvana CB-34: «Recibe:» en el resumen de Argentina (12 turnos × 2 campos)
+    expect(DIFERENCIAS_SILVANA_CODIGO).toHaveLength(0);   // el saludo del Live solo sale con señal del Live: sin diferencias del grupo
+    expect([...new Set(DIFERENCIAS_CUERPO_DEL_MODELO.map((d) => d.campo))].sort()).toEqual(['llamadas', 'modelo']);
+    for (const d of DIFERENCIAS_CUERPO_DEL_MODELO) { expect(typeof d.turno).toBe('number'); expect(d.porque).toMatch(/Ajuste de Silvana n\.º 6 y n\.º 2, botón de Andres 17\/12\/2026/); expect(GUIONES.map((g) => g.nombre)).toContain(d.guion); }
+  });
+  it('Claude Haiku 5.5 (18/12/2026, orden de Andres) declara SOLO la llamada al modelo (`llamadas` y `modelo`), en los mismos 130 turnos, con su motivo y su autor, y nada de lo que reciben el cliente o el comercio', () => {
+    expect(DIFERENCIAS_HAIKU).toHaveLength(130 * 2);
+    expect([...new Set(DIFERENCIAS_HAIKU.map((d) => d.campo))].sort()).toEqual(['llamadas', 'modelo']);
+    for (const d of DIFERENCIAS_HAIKU) { expect(typeof d.turno).toBe('number'); expect(d.porque).toMatch(/^Haiku 5\.5, orden de Andres 18\/12\/2026/); expect(d.autorizadoPor).toMatch(/Andres, orden del 18\/12\/2026/); expect(GUIONES.map((g) => g.nombre)).toContain(d.guion); }
+    expect(new Set(DIFERENCIAS_HAIKU.map((d) => `${d.guion}|${d.turno}`))).toEqual(new Set(DIFERENCIAS_CUERPO_DEL_MODELO.map((d) => `${d.guion}|${d.turno}`)));
   });
   it('NEGADO: una declarada que NO ocurre se delata como «sin uso» (la tabla no puede acumular filas muertas)', () => {
     const c = compararConDetalle(ANTES, AHORA, [{ guion: 'venta-bo-valido', turno: 1, campo: 'mensajes[0].payload.text.body', porque: 'prueba de una fila muerta de la tabla', autorizadoPor: 'la prueba' }]);
     expect(c.sinUso).toHaveLength(1);
+  });
+});
+
+describe('6. la ráfaga (tramo 3b, 18/12/2026) se declara aparte: es la única diferencia estructural y se quita limpia', () => {
+  it('el flujo del disco lleva los 4 nodos de la ráfaga, sin hallazgos, y quitarla devuelve los 76 nodos (los 72 de la copia congelada más los 2 de Claude Haiku 5.5, sección HAIKU, y los 2 de la vía «enlace» del QR, 22/12/2026)', () => {
+    const nombres = PRODUCCION.nodes.map((n) => n.name);
+    for (const n of NODOS_DE_LA_RAFAGA as string[]) expect(nombres, n).toContain(n);
+    // Con las mismas opciones con que lo arma `construir.mjs` (sin ellas la pieza común no termina: anotado para el revisor).
+    expect(hallazgosDeLaRafaga(PRODUCCION, { exigir: true, campos: OPCIONES_DE_LA_RAFAGA.campos, fuente: OPCIONES_DE_LA_RAFAGA.fuente, consumidor: OPCIONES_DE_LA_RAFAGA.consumidor })).toEqual([]);
+    expect(sinRafaga(PRODUCCION).nodes).toHaveLength(76);
+    expect(PRODUCCION.nodes).toHaveLength(90);   // + los 7 del control de respaldo (26/12/2026), + los dos de la ficha del anuncio (24/12/2026) y + «Traer catálogo del otro mercado» (19/12/2026), que `sinRafaga` también deshace
+  });
+});
+
+describe('7. el QR por enlace (22/12/2026): la declaración es angosta', () => {
+  const imagenDelQr = (g: ResultadoGuion[], nombre: string, t: number): Record<string, unknown> => (((g.find((x) => x.guion === nombre)!.turnos[t - 1]!.mensajes[1] as Record<string, unknown>)['payload'] as Record<string, unknown>)['image']) as Record<string, unknown>;
+  const nuevas = (g: ResultadoGuion[]): string[] => compararConDetalle(ANTES, g, DIFERENCIAS_DECLARADAS).nuevas.map((d) => `${d.guion}·${d.turno}·${d.campo}`);
+  it('lo declarado es SOLO la referencia al QR (image.id y image.link), autorizado por Andres, y el AHORA la cambia de verdad (id → link)', () => {
+    expect(QR_POR_ENLACE.length).toBeGreaterThan(0);
+    for (const d of QR_POR_ENLACE) {
+      expect(d.campo, d.guion).toMatch(/^(mensajes\[1\]\.payload|llamadas\[\d+\]\.cuerpo)\.image\.(id|link)$/);
+      expect(d.autorizadoPor).toBe('Andres (botón, 22/12/2026)');
+    }
+    expect(imagenDelQr(ANTES, 'venta-bo-valido', 5)['id']).toBe('media-qr-1');
+    expect(imagenDelQr(AHORA, 'venta-bo-valido', 5)['link']).toBe('https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    expect(imagenDelQr(AHORA, 'venta-bo-valido', 5)['id']).toBeUndefined();
+  });
+  it('NEGADO: una diferencia distinta de la declarada sigue haciendo fallar la paridad (otra hoja del mismo mensaje, otro guion)', () => {
+    expect(nuevas(AHORA)).toEqual([]);
+    const x = JSON.parse(JSON.stringify(AHORA)) as ResultadoGuion[];
+    imagenDelQr(x, 'venta-bo-valido', 5)['caption'] = 'otro pie';
+    expect(nuevas(x)).toEqual(['venta-bo-valido·5·mensajes[1].payload.image.caption']);
+    const y = JSON.parse(JSON.stringify(AHORA)) as ResultadoGuion[];
+    (y.find((g) => g.guion === 'medios')!.turnos[0]!.mensajes[0] as Record<string, unknown>)['payload'] = { type: 'image', image: { link: 'https://x.example.com/otro.png' } };
+    expect(nuevas(y).length).toBeGreaterThan(0);
+  });
+  it('sin la declaración, la referencia al QR sí es una diferencia (la declaración hace algo y cada fila ocurre)', () => {
+    const c = compararConDetalle(ANTES, AHORA, DIFERENCIAS_DECLARADAS.filter((d) => !QR_POR_ENLACE.includes(d)));
+    expect(c.nuevas.length).toBe(QR_POR_ENLACE.length);
+    expect(c.nuevas.every((d) => /image\.(id|link)$/.test(d.campo))).toBe(true);
   });
 });

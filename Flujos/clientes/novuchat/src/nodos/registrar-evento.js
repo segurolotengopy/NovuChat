@@ -33,12 +33,15 @@ if (!ev) {
 }
 // LA PROMO de temporada (vigente): el mensaje trae la campaña por su anuncio, por la frase o una variante, o por el flyer (dos señales en lo leído de la imagen). Se marca el EVENTO;
 // la ficha queda «de la campaña» al aplicar el turno. Lo leído en la imagen se mira aunque la imagen parezca un comprobante: el flyer no lo es.
+const ref = t.pedirFicha ? cnPrimero('Carga de entrada').messages[0].referral : null; // (hay `pedirFicha` solo con `referral`). La ficha del relé (pieza común `faDeLaRespuesta`); sin ficha quedan el título y el texto del `referral` (decisión de Andres del 25/12/2026), que también cuentan para la promo.
+const ad = ref ? faDeLaRespuesta(cnPrimero('Ficha del anuncio'), t.pedirFicha, ref) : null;
 if (cfg.promo && ev) {
   const crudoPromo = (t.tipo === 'image' || t.tipo === 'document') && t.esVisual ? (cnPrimero('Describir documento') || cnPrimero('Describir imagen')) : null;
   const lecturaPromo = crudoPromo ? cnJsonDeGemini(crudoPromo) : null;
   const textoPromo = t.tipo === 'text' ? ev.c : (t.tipo === 'audio' ? ev.c : t.pie);
-  if (chEsDeLaPromo(cfg, { texto: textoPromo, lectura: lecturaPromo && typeof lecturaPromo.texto === 'string' ? lecturaPromo.texto : '', campanaId: t.campana && t.campana.id })) {
-    ev = Object.assign({}, ev, { promo: true, promoImagen: (t.tipo === 'image' || t.tipo === 'document') && !chEsDeLaPromo(cfg, { texto: t.pie, campanaId: t.campana && t.campana.id }) });
+  const porAnuncio = !!ad && chEsDeLaPromo(cfg, { texto: ref.headline + ' ' + ref.body });
+  if (porAnuncio || chEsDeLaPromo(cfg, { texto: textoPromo, lectura: lecturaPromo && typeof lecturaPromo.texto === 'string' ? lecturaPromo.texto : '', campanaId: t.campana && t.campana.id })) {
+    ev = Object.assign({}, ev, { promo: true, promoImagen: (t.tipo === 'image' || t.tipo === 'document') && !porAnuncio && !chEsDeLaPromo(cfg, { texto: t.pie, campanaId: t.campana && t.campana.id }) });
   }
 }
 // El estado sobre el que se registra: en la 1.ª pasada el que leyó «Traer configuración»; en las otras, el ESTADO GANADOR del conflicto anterior.
@@ -49,6 +52,8 @@ const version = pasada === 1 ? cfg.sesion.version : previo.version;
 const f = chFichaVigente(base, t.ahoraMs);
 // Meta reenvió este mensaje y otra ejecución ya lo registró: esa responde.
 if (pasada > 1 && chYaVisto(f, t.mensajeId)) return [];
+// EL ANUNCIO: el intento se anota aunque falle (no se vuelve a pedir). El texto ya sale saneado de la pieza: la ficha y el `referral`, o solo el `referral`.
+if (t.pedirFicha) f.fichaAnuncio = { id: t.pedirFicha, t: ad ? ad.texto : '' };
 f.seq += 1;
 const saneado = chEventoSaneado(Object.assign({}, ev, { seq: f.seq, id: t.mensajeId, ms: t.ahoraMs }));
 if (!saneado) return sin();

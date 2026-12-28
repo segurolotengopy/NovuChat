@@ -17,6 +17,7 @@ import { runInNewContext } from 'node:vm';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
+import { sinValoresReales } from './lib/copia-de-flujos';
 import { entornoDelEmulador } from './core/entorno-del-hijo.ts';
 import { ejecutar } from './lib/flujo';
 
@@ -544,6 +545,32 @@ describe('chDecidir: lo que resuelve el CÓDIGO y lo que cae en el modelo', () =
 });
 
 // ================================================================================================
+// El nombre y el negocio de la ficha viajan al modelo: nombrarlos no es sistema ajeno. Escritas negando: sin ficha, o con un sistema conocido, siguen rechazadas.
+describe('chValidacion: los nombres de la ficha son propios; la API oficial de WhatsApp también', () => {
+  const val = (texto: string, ficha: J | undefined): string => {
+    const base = 'NovuChat atiende tu WhatsApp en segundos, agenda citas sin cruces y te ayuda a no perder ventas fuera de horario. ';
+    return f('chValidarMensaje')(base + texto, f('chValidacion')({ cfg: CFG, plan: { contexto: 'general', rubroElegido: '' }, eventos: [{ k: 'texto', c: 'hola' }], precios: false, ficha }));
+  };
+  const FICHA = { nombre: 'Ana Pérez', empresa: 'Salón Rosa' };
+  it('con la ficha, «¡Buena pregunta, Ana!» y «En Salón Rosa» pasan; sin ficha, `sistema`', () => {
+    for (const x of ['¡Buena pregunta, Ana! ¿Te parece bien?', 'Para tu caso, en Salón Rosa funciona muy bien. ¿Te parece bien?']) {
+      expect(val(x, FICHA), x).toBe('');
+      expect(val(x, undefined), x + ' (sin ficha)').toBe('sistema');
+    }
+  });
+  it('una empresa escrita en minúscula en la ficha también cuenta', () => {
+    expect(val('Para tu caso, en Salon Rosa funciona muy bien. ¿Te parece bien?', { empresa: 'salon rosa' })).toBe('');
+  });
+  it('una ficha con empresa «Stripe» NO habilita «se integra con Stripe»', () => {
+    expect(val('Se integra con Stripe. ¿Te parece bien?', { empresa: 'Stripe' })).toBe('sistema');
+  });
+  it('la API oficial de WhatsApp (Business) y de Meta pasa; la API de Stripe no', () => {
+    for (const x of ['Funciona con la API oficial de WhatsApp Business. ¿Te parece bien?', 'Funciona con la API de WhatsApp. ¿Te parece bien?', 'Funciona con la API oficial de Meta. ¿Te parece bien?']) expect(val(x, undefined), x).toBe('');
+    expect(val('Funciona con la API de Stripe. ¿Te parece bien?', undefined)).toBe('sistema');
+    for (const x of ['Funciona con la API de WhatsApp de contifico.', 'Funciona con la api de whatsapp de contifico.', 'Se integra con la api oficial de meta de bsale.', 'Se integra con la API de WhatsApp de tu banco.']) expect(val(x + ' ¿Te parece bien?', undefined), x).toBe('sistema');
+  });
+});
+
 describe('chValidarMensaje: cada guardia, con su caso que falla y el que pasa', () => {
   const v = (extra: J = {}): J => ({ cfg: CFG, contexto: 'general', precios: false, permitidas: ['65', '125', '25'], textoCliente: '', textos: [], rubroId: '', planesOk: false, equipoOk: false, rubroActual: '', ...extra });
   const valida = (t: string, extra: J = {}): string => f('chValidarMensaje')(t, v(extra));
@@ -1713,7 +1740,7 @@ describe('construir.mjs: lo versionado coincide con lo que se arma, y no escribe
     expect(r.huerfanos).toEqual([]);
     // 53 de antes (44 + los 9 de la rama común del guardado de medios) y los 20 del estado de la conversación en el servidor (PR-4c2).
     // (con un modelo `claude-*` la cadena de Anthropic agrega 4 nodos: 2 por cada llamada al modelo)
-    const nodos = String(NOVUCHAT['modelo']).startsWith('claude-') ? 82 : 78;
+    const nodos = String(NOVUCHAT['modelo']).startsWith('claude-') ? 84 : 80;
     expect(r.resultado.map((x) => x.nodos)).toEqual([nodos, nodos, nodos]);
   });
   it('un dato cambiado, un archivo borrado a mano o una guardia violada a mano hacen fallar `--verificar` en una copia temporal; un JSON sin datos es un huérfano', () => {
@@ -1722,9 +1749,9 @@ describe('construir.mjs: lo versionado coincide con lo que se arma, y no escribe
     const carpeta = join(dir, 'flujos', 'experimental', 'chat-novuchat');
     const datos = join(dir, 'datos');
     mkdirSync(join(dir, 'flujos', 'experimental'), { recursive: true });
-    cpSync(CARPETA, carpeta, { recursive: true, filter: (s) => !/fuentes|herramientas/.test(s) });
-    cpSync(join(EXPERIMENTAL, '../src/core/sin-agente'), join(dir, 'flujos', 'src', 'core', 'sin-agente'), { recursive: true });
-    for (const c of ['rele', 'medios']) cpSync(join(EXPERIMENTAL, '../src/core', c), join(dir, 'flujos', 'src', 'core', c), { recursive: true }); // `envio.mjs` y `guardado.mjs` leen sus fuentes de ahí
+    cpSync(CARPETA, carpeta, { recursive: true, filter: (s) => sinValoresReales(s) && !/fuentes|herramientas/.test(s) });
+    cpSync(join(EXPERIMENTAL, '../src/core/sin-agente'), join(dir, 'flujos', 'src', 'core', 'sin-agente'), { recursive: true, filter: sinValoresReales });
+    for (const c of ['rele', 'medios']) cpSync(join(EXPERIMENTAL, '../src/core', c), join(dir, 'flujos', 'src', 'core', c), { recursive: true, filter: sinValoresReales }); // `envio.mjs` y `guardado.mjs` leen sus fuentes de ahí
     cpSync(DATOS_DIR, datos, { recursive: true });
     mkdirSync(join(dir, 'flujos', 'src', 'core', 'texto'), { recursive: true });
     cpSync(join(aqui, '../../Flujos/src/core/texto/tipeo.js'), join(dir, 'flujos', 'src', 'core', 'texto', 'tipeo.js'));
@@ -1734,9 +1761,10 @@ describe('construir.mjs: lo versionado coincide con lo que se arma, y no escribe
     cpSync(join(aqui, '../../Flujos/src/core/texto/negativa-sin-respaldo.js'), join(dir, 'flujos', 'src', 'core', 'texto', 'negativa-sin-respaldo.js'));
     mkdirSync(join(dir, 'flujos', 'src', 'core', 'conversacion'), { recursive: true });
     cpSync(join(aqui, '../../Flujos/src/core/conversacion/baja.js'), join(dir, 'flujos', 'src', 'core', 'conversacion', 'baja.js'));
+    cpSync(join(EXPERIMENTAL, '../src/modulos/campanas'), join(dir, 'flujos', 'src', 'modulos', 'campanas'), { recursive: true, filter: sinValoresReales }); // la ficha del anuncio (se incluye y se injerta desde el módulo)
     // El módulo crm (se INCLUYE, no se copia al flujo) y su adaptador de captación.
     mkdirSync(join(dir, 'flujos', 'src', 'modulos', 'captacion'), { recursive: true });
-    cpSync(join(aqui, '../../Flujos/src/modulos/crm'), join(dir, 'flujos', 'src', 'modulos', 'crm'), { recursive: true });
+    cpSync(join(aqui, '../../Flujos/src/modulos/crm'), join(dir, 'flujos', 'src', 'modulos', 'crm'), { recursive: true, filter: sinValoresReales });
     cpSync(join(aqui, '../../Flujos/src/modulos/captacion/crm-captacion.js'), join(dir, 'flujos', 'src', 'modulos', 'captacion', 'crm-captacion.js'));
     const tope = join(dir, 'flujos');
     const armar = (): { resultado: J[]; huerfanos: string[] } => CONSTRUIR.construir({ carpeta, datos, verificar: true, tope });
@@ -1816,7 +1844,7 @@ describe('lo común se incluye desde su fuente, byte a byte', () => {
     }
     expect(revisados).toBeGreaterThanOrEqual(3);
     expect(marca('Armar mensajes')).toBe('@@todo+mensajes+filtro+tipeo+sesion+baja+identidad+parrafos+negativa:nodos/armar-mensajes.js');
-    expect(marca('Armar turno')).toBe('@@todo+tipeo+sesion+baja:nodos/armar-turno.js');
+    expect(marca('Armar turno')).toBe('@@todo+tipeo+sesion+baja+ficha-anuncio:nodos/armar-turno.js');
   });
   it('la cadena de envío (enviar, respaldo en texto, reporte saliente) es la de `comun-sin-agente/src/envio.mjs`, injertada sin cambios', async () => {
     const { nodosDeEnvio } = (await import(/* @vite-ignore */ join(EXPERIMENTAL, '../src/core/sin-agente/envio.mjs'))) as { nodosDeEnvio: Fn };
@@ -2102,7 +2130,7 @@ describe('ajustes del 09/10 (R1 a R6): la biblioteca', () => {
     expect(c.payload.interactive.header).toBeUndefined(); // sin imagen: no repite la de los planes
     expect(c.payload.interactive.action.buttons.map((b: J) => b.reply.id)).toEqual(['equipo']);
     const otra = f('chMensajeComplemento')(CFG, { vez: 1 });
-    expect(otra.texto).toMatch(/^En resumen 😊: Setup estándar USD 65, Setup a medida desde USD 125, planes mensuales desde USD 25\. /);
+    expect(otra.texto).toMatch(/^En resumen 😊: Setup estándar USD 65, Setup a medida desde USD 125, planes mensuales: Impulso \*USD 25\/mes\*, Crecimiento \*USD 50\/mes\* y Pro \*USD 90\/mes\*\. /); // (18/12/2026, QA 1: la mensualidad de CADA plan)
     expect(otra.texto.endsWith(CIERRE_PRECIOS)).toBe(true);
     expect(f('chMensajeComplemento')(cfg({ cargosUnicos: [], planes: [] }), { vez: 1 }).texto).toMatch(/Ya te compartí el detalle de los planes/); // sin cifras de la consola, no se inventa un resumen
     expect(f('chSimilitud')(c.texto, otra.texto)).toBeLessThan(0.5);
@@ -3251,5 +3279,173 @@ describe('ajustes del 17/12/2026: lo que el modelo puede decir (casos 3, 4, 6 y 
     expect(t({ plan: { ruta: 'modelo' }, res: { origen: 'modelo', causas: ['cifra'] } })).toBe('LLM:retry_ok');
     expect(t({ plan: { ruta: 'modelo' }, res: { origen: 'respaldo', causas: ['corto', 'cifra'] } })).toBe('LLM:fallback:R34');
     expect(t({ plan: { ruta: 'modelo' }, res: { origen: 'respaldo', causas: [] } })).toBe('LLM:fallback:sin_respuesta');
+  });
+});
+
+// ================================================================================================
+// ARREGLO DEL 18/12/2026 (PR #1361; alcance recortado y respuesta fija, decidido por Andres por botón el 18/12/2026): el resumen de planes trae la mensualidad de CADA plan (QA 1), y la
+// pregunta por la vigencia de la promo (QA 3), cuando el filtro rechaza la respuesta del modelo por `oferta`, recibe un texto FIJO correcto en vez del respaldo general. El filtro NO cambió.
+describe('arreglo del 18/12/2026: resumen con 25 / 50 / 90 y respuesta fija de la vigencia de la promo', () => {
+  const D18 = Date.parse('2026-12-18T07:00:00-04:00');
+  const ENE = Date.parse('2027-01-02T12:00:00-04:00');
+  const P_ENERO = '¿Y sin la promo, si contrato en enero cuánto me costaría?';
+  const lec = (mensaje: string): J => ({ ok: true, mensaje, accion: 'ninguna', rubro: '', necesidad: '', nombre: '', empresa: '', descarte: '' });
+  const rechazado = (): J => ({ lectura: lec('Sin la Promo Navideña, a partir del 1 de enero el Setup vuelve a su tarifa habitual.'), causa: 'oferta' });
+  const resolver = (c: J, textos: string[], intentos: J[] = [rechazado(), rechazado()], contexto = 'general'): J => f('chResolver')({ plan: { ruta: 'modelo', fijo: '', contexto, rubroElegido: '', temas: [], hechos: {} }, intentos, cfg: c, ficha: fichaBase(), eventos: textos.map((t, i) => ({ k: 'texto', c: t, t, seq: i + 1 })) });
+  const FIJO = 'Sobre la Promo Navideña 🎄: es *50% de descuento en la instalación* (Setup), para quien acepte y pague hasta el 31 de diciembre. Desde el 1 de enero la instalación vuelve a su precio regular (Setup Estándar USD 65). Las mensualidades no tienen descuento: Impulso *USD 25/mes*, Crecimiento *USD 50/mes* y Pro *USD 90/mes*.';
+  it('QA 1: el resumen (3.ª vez) con la promo trae el Setup con descuento y la mensualidad de cada plan', () => {
+    const t = f('chMensajeComplemento')(f('chConPromo')(cfg(), D18), { vez: 1 }).texto as string;
+    expect(t).toMatch(/^En resumen 🎄: Setup estándar USD 32,50 con la Promo Navideña \(antes USD 65\), Setup a medida desde USD 62,50 \(antes desde USD 125\), mensualidades sin descuento: Impulso \*USD 25\/mes\*, Crecimiento \*USD 50\/mes\* y Pro \*USD 90\/mes\*\./);
+    expect(f('chSimilitud')(t, f('chMensajeComplemento')(f('chConPromo')(cfg(), D18), { vez: 0 }).texto)).toBeLessThan(0.75); // (R6: no calca el complemento anterior)
+  });
+  it('QA 3 (1): la pregunta de enero con la promo vigente y la respuesta del modelo rechazada por «oferta» recibe el texto fijo, con 25 / 50 / 90 y «31 de diciembre»', () => {
+    const r = resolver(f('chConPromo')(cfg(), D18), [P_ENERO]);
+    expect(r.causas).toEqual(['oferta', 'oferta']);
+    expect(r.origen).toBe('respaldo');
+    expect(r.texto.startsWith(FIJO)).toBe(true);
+    for (const x of [/USD 25\/mes/, /USD 50\/mes/, /USD 90\/mes/, /31 de diciembre/, /1 de enero/]) expect(r.texto).toMatch(x);
+    expect(r.texto.endsWith('Si quieres, puedo conectarte directo con alguien de nuestro equipo 🤝.')).toBe(true); // (la oferta del equipo, que sale con su botón: evento de `CH_SIN_RESPUESTA`)
+    expect(r.evento).toBe('complemento');
+    expect(r.texto).not.toMatch(/ver (?:nuestros )?planes|se comunique/);
+    expect(r.texto).not.toMatch(/Para darte la información exacta/);
+  });
+  it('QA 3 (1b): las cifras salen de la consola (cambian si la consola cambia) y la fecha, del dato de la promo', () => {
+    const c = f('chConPromo')(cfg({ planes: clonar(CFG['planes']).map((p: J) => (p.nombre === 'Pro' ? { ...p, precioUsd: 99 } : p)) }), D18);
+    expect(resolver(c, [P_ENERO]).texto).toMatch(/Pro \*USD 99\/mes\*/);
+    const d = clonar(c); d['datos']['promo']['hasta'] = '2026-12-30T23:59:59-04:00';
+    expect(resolver(d, [P_ENERO]).texto).toMatch(/hasta el 30 de diciembre\. Desde el 31 de diciembre/);
+    const sin = clonar(c); delete sin['datos']['promo']['hasta'];
+    expect(resolver(sin, [P_ENERO]).texto).not.toMatch(/Promo Navideña 🎄: es/); // sin la fecha del dato no se inventa una: respaldo de siempre
+  });
+  it('QA 3 (2): sin promo vigente (01/01/2027) NO sale el texto fijo: el respaldo es el de siempre, byte a byte', () => {
+    const vencida = f('chConPromo')(cfg(), ENE);
+    expect(vencida['promo']).toBeUndefined();
+    const r = resolver(vencida, [P_ENERO]);
+    expect(r.texto).not.toMatch(/Promo Navideña|50% de descuento/);
+    expect(r.texto).toBe(resolver(cfg(), [P_ENERO]).texto); // (la base, sin capa de promo)
+    expect(r.texto).toBe(f('chSustituir')(CFG['datos']['respaldos']['sinDato'], cfg())); // (el de siempre: `sinDato`)
+  });
+  it('QA 3 (3): rechazo por «oferta» cuando el cliente pregunta otra cosa, o rechazo por otra causa: el respaldo de siempre', () => {
+    const c = f('chConPromo')(cfg(), D18);
+    const sinFijo = clonar(c); delete sinFijo['datos']['promo']['respaldos']['vigenciaPromo'];
+    for (const t of ['¿Atienden los domingos?', 'Quiero saber cómo se conecta mi agenda']) expect(resolver(c, [t]).texto, t).toBe(resolver(sinFijo, [t]).texto);
+    const otra: J[] = [{ lectura: lec('Sin la Promo Navideña, a partir del 1 de enero.'), causa: 'corto' }, { lectura: lec('x'), causa: 'corto' }];
+    expect(resolver(c, ['¿Atienden los domingos?'], otra).texto).toBe(resolver(sinFijo, ['¿Atienden los domingos?'], otra).texto); // (otra causa, pregunta ajena: el respaldo de siempre; con la pregunta de la promo, ver «toda causa»)
+  });
+  // (18/12/2026, prueba real de las 14:33) el texto fijo sale ante CUALQUIER causa de rechazo, vacío, tras `yaOfrecio` y en `datos` sin nombre ni negocio; no se repite; sin promo, byte a byte
+  it.each(['sistema', 'cifra', 'oferta', 'corto', 'repite', 'funcion_inventada'])('toda causa (%s): la pregunta de la promo recibe el texto fijo con el evento `complemento`', (causa) => {
+    const c = f('chConPromo')(cfg(), D18);
+    const r = resolver(c, [P_ENERO], [{ lectura: lec('x'), causa }, { lectura: lec('x'), causa }]);
+    expect(r.texto).toMatch(/^Sobre la Promo Navideña/); expect(r.evento).toBe('complemento');
+  });
+  it('toda causa: sin respuesta del modelo (sin intentos) y con el mensaje anterior que ya ofrecía al equipo (`yaOfrecio`) sale el texto fijo, no el respaldo corto', () => {
+    const c = f('chConPromo')(cfg(), D18);
+    const ficha = { ...fichaBase(), historial: [{ r: 'u', t: 'precios' }, { r: 'a', t: 'Planes. Si quieres, puedo conectarte directo con alguien de nuestro equipo.' }] };
+    const run = (cf: J, intentos: J[]): J => f('chResolver')({ plan: { ruta: 'modelo', fijo: '', contexto: 'general', rubroElegido: '', temas: [], hechos: {} }, intentos, cfg: cf, ficha, eventos: [{ k: 'texto', c: P_ENERO, t: P_ENERO, seq: 1 }] });
+    for (const intentos of [[], [{ lectura: { ...lec(''), ok: false }, causa: 'vacio' }]]) expect(run(c, intentos).texto, JSON.stringify(intentos)).toMatch(/^Sobre la Promo Navideña/);
+    expect(run(f('chConPromo')(cfg(), ENE), []).texto).toBe(run(cfg(), []).texto); // (promo vencida: idéntico a la base)
+  });
+  it('en `datos` (tras los planes) solo si el cliente no dio nombre ni negocio; y no se repite si el mensaje anterior ya fue el texto fijo (recortado a 300)', () => {
+    const c = f('chConPromo')(cfg(), D18);
+    expect(resolver(c, [P_ENERO], undefined, 'datos').texto).toMatch(/^Sobre la Promo Navideña/);
+    expect(resolver(c, ['Soy Ana Pérez, de Panadería Luna. ' + P_ENERO], undefined, 'datos').texto).not.toMatch(/^Sobre la Promo Navideña/);
+    const ficha = { ...fichaBase(), historial: [{ r: 'u', t: P_ENERO }, { r: 'a', t: f('chSustituirPromo')(c['datos']['promo']['respaldos']['vigenciaPromo'], c).slice(0, 300) }] };
+    const r = f('chResolver')({ plan: { ruta: 'modelo', fijo: '', contexto: 'general', rubroElegido: '', temas: [], hechos: {} }, intentos: [rechazado()], cfg: c, ficha, eventos: [{ k: 'texto', c: P_ENERO, t: P_ENERO, seq: 1 }] });
+    expect(r.texto).not.toMatch(/^Sobre la Promo Navideña/);
+  });
+  it('QA 3 (4): el texto fijo cabe en un mensaje y sale UNA sola vez, sin ser rechazado de nuevo por el filtro del modelo', () => {
+    const r = resolver(f('chConPromo')(cfg(), D18), [P_ENERO]);
+    expect(r.texto.length).toBeLessThanOrEqual(1000 /* CH_MAX_MENSAJE */);
+    expect(r.texto.split('Sobre la Promo Navideña').length).toBe(2);
+    expect(r.texto.split('Impulso').length).toBe(2);
+  });
+  // (revisión de b3cdd4f7, B2) la pregunta de la promo: sí con una palabra de la promo no negada o con la vigencia junto a precio/instalación; no con las demás, que reciben el respaldo de siempre (`sinDato`, evento `sin_dato`)
+  it.each([
+    ['¿La promo sigue en enero?', true], ['¿Hasta cuándo es el descuento?', true], [P_ENERO, true], ['¿El descuento de Navidad vence pronto?', true],
+    ['¿El bot sigue funcionando si se corta el internet?', false], ['Tengo 50 mesas, ¿me sirve?', false], ['Abro mi local en enero, ¿me sirve?', false], ['¿Atienden en febrero por vacaciones?', false],
+    ['¿Hasta cuándo atienden hoy?', false], ['¿Sigue disponible el plan Pro?', false], ['¿El contrato vence cada mes?', false], ['No me interesa la promo, ¿qué hace el bot?', false],
+  ])('QA 3 (B2): «%s» → texto fijo: %s', (t, fijo) => {
+    const c = f('chConPromo')(cfg(), D18);
+    const r = resolver(c, [t]);
+    if (fijo) { expect(r.texto).toMatch(/^Sobre la Promo Navideña/); expect(r.evento).toBe('complemento'); }
+    else { expect(r.texto).toBe(f('chSustituir')(c['datos']['respaldos']['sinDato'], c)); expect(r.evento).toBe('sin_dato'); }
+  });
+});
+describe('tanda «batería limpia» (21/12/2026): cada relajación con su negación', () => {
+  const v = (extra: J = {}): J => ({ cfg: CFG, contexto: 'general', precios: false, permitidas: ['65', '125', '25'], textoCliente: '', textos: [], rubroId: '', planesOk: false, equipoOk: false, rubroActual: '', ...extra });
+  const MARCO = (x: string): string => 'NovuChat atiende tu WhatsApp en segundos y te ayuda a no perder ventas fuera de horario, todos los días de la semana. ' + x + ' ¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝';
+  const causa = (x: string, extra: J = {}): string => f('chValidarMensaje')(MARCO(x), v(extra));
+  const VARIANTES: J[] = [{}, { precios: true }, { precios: true, contexto: 'rubro', rubroId: 'salud' }];
+  const rechazaSiempre = (frases: string[], esperada?: string, extra: J = {}): void => {
+    for (const x of frases) for (const e of VARIANTES) {
+      const c = causa(x, { ...e, ...extra });
+      expect(c, `«${x}» con ${JSON.stringify(e)} debía rechazarse`).not.toBe('');
+      if (esperada && !('contexto' in e)) expect(c, x).toBe(esperada);
+    }
+  };
+  const pasaSiempre = (frases: string[], extra: J = {}): void => {
+    for (const x of frases) for (const e of VARIANTES.slice(0, 2)) expect(causa(x, { ...e, ...extra }), `«${x}» con ${JSON.stringify(e)} debía pasar`).toBe('');
+  };
+
+  it('promesas de llamada sin respaldo (7b) se rechazan como `promesa`; el uso legítimo de «llamada» y «especialista» pasa', () => {
+    rechazaSiempre(['Te haré una llamada.', 'Podemos agendar una llamada con el equipo.', 'Te hacemos una llamada mañana.', 'Agendaremos una llamada con un asesor.', 'Recibirás la llamada de un asesor.', 'Coordinamos una videollamada contigo.',
+      'Un especialista te llamará mañana.', 'Nuestro equipo te contactará hoy.', 'El especialista llamará esta tarde.', 'El especialista responderá tu consulta mañana.', 'El especialista visitará tu negocio mañana.', 'Cada especialista contactará contigo hoy.', 'Cuando alguien de nuestro equipo te escriba, te explicará todo.'], 'promesa');
+    expect(causa('¿Te parece si hacemos una llamada?')).toBe('promesa');
+    pasaSiempre(['Cada cita perdida o llamada sin contestar es tiempo y dinero.', 'Aunque tengas llamadas perdidas, te ayuda.', 'Podemos ayudarte a no perder llamadas de clientes.']);
+  });
+
+  it('marcas ajenas con «a/al/en» y todas las formas del verbo (7a), aunque el cliente las haya dicho; lo común pasa', () => {
+    const c = { textoCliente: 'Uso Bsale y contifico', textos: ['Uso Bsale y contifico'] };
+    rechazaSiempre(['Tu asistente se integra a Bsale para el inventario.', 'Lo conectamos a tu Bsale.', 'Se sincroniza en Bsale.', 'Se integra a contifico sin problema.', 'Lo conectamos a tu contifico.', 'Sincroniza en contifico los pedidos.',
+      'Se integra a tu agenda y a bsale.', 'Integramos con contifico.', 'Funciona con la api de whatsapp para bsale ¿Te parece bien?', 'Se conecta a Telegram.', 'Se integra con Shopify.'], 'sistema', c);
+    pasaSiempre(['Se conecta a tu Google Calendar, así que ve tu disponibilidad real.', 'Se sincroniza en tiempo real con tu Google Calendar.', 'Se integra a tu día a día sin complicaciones.', 'Se conecta a tus clientes por WhatsApp.',
+      'Se integra a la perfección con tu WhatsApp.', 'Puedo conectarte directo con alguien de nuestro equipo con el botón de abajo.', 'Funciona con la API oficial de WhatsApp Business.'], c);
+  });
+
+  it('participios descriptivos del producto pasan; «tu cita/llamada/pago» sigue como `afirma` o `banco`/`funcion_inventada`', () => {
+    pasaSiempre(['Así las citas quedan agendadas en tu calendario.', 'Cada cita queda registrada en tu Google Calendar.', 'Ves las citas agendadas en tu Google Calendar.', 'Las citas confirmadas aparecen en tu calendario.',
+      'El pedido llega a cocina con las notas registradas.', 'Envía un recordatorio para que el paciente confirme su asistencia.']);
+    rechazaSiempre(['Tu cita con el equipo quedó agendada.', 'Listo, tu llamada quedó agendada.', 'Tus citas con nuestro equipo quedan agendadas.', 'Te agendé la demo.', 'Tu pago quedó confirmado.', 'Los pagos quedan confirmados por el banco.',
+      'Quedó agendada tu cita para mañana.', 'Tu cita quedó confirmada.', 'Tus pedidos ya quedaron registrados.', 'Tus citas quedaron agendadas.', 'Sus citas quedaron confirmadas.', 'Las citas quedaron agendadas para mañana.', 'Tus reservas quedan confirmadas para el sábado.', 'Las citas quedan agendadas hoy.', 'Las citas ya quedan agendadas.']);
+    rechazaSiempre(['Tus clientes pagan por QR y el pago queda verificado.']);
+  });
+
+  it('«Somos NovuChat», terceros que escriben, mayúsculas comunes y «24/7» pasan; la identidad falsa, la promesa y la cifra de consumo siguen', () => {
+    pasaSiempre(['Somos NovuChat, un asistente de WhatsApp con inteligencia artificial para negocios de Bolivia.', 'Cuando una clienta te escribe a medianoche, tu asistente responde al instante.', 'Te ayuda a responder a cada persona que te escribe.',
+      'Se conecta con tu Calendario de Google.', 'Ves todo en la Consola desde tu celular.', 'Atiende en La Paz, Santa Cruz y toda Bolivia.', 'Atiende 24/7 a tus clientes.', 'Atiende 24/7, sin perder clientes.']);
+    rechazaSiempre(['Somos personas reales que te atienden.', 'Somos NovuChat, un equipo de personas.', 'Somos NovuChat, gente real que te atiende.', 'Somos NovuChat y somos humanos.', 'Somos un equipo de asesoras que te atiende.', 'Soy una persona real.', 'No soy un bot.'], 'persona');
+    rechazaSiempre(['Atiende 24/7 hasta 500 clientes.', 'Atiende hasta 100 conversaciones al mes.'], 'consumo');
+    expect(f('CH_CIFRA_DE_CONSUMO').test('24/7 a tus clientes')).toBe(true); // (la constante común no se toca: igual a la de captación)
+  });
+
+  it('la repetición se mide con los dos textos cortados igual', () => {
+    const pitch = 'NovuChat es un asistente de WhatsApp para tu negocio: ordena tus mensajes, muestra tu catálogo y toma pedidos a cualquier hora del día, con respuestas claras y siempre amables para tus clientes. '.repeat(5).trim();
+    const ultimo = f('chLinea')(pitch, 300);
+    expect(f('chValidarMensaje')(pitch, v({ ultimoAsistente: ultimo }))).toBe('repite');
+    const otro = 'Cuéntame un poco de tu negocio para recomendarte el plan que mejor se ajusta: qué vendes, cuántas personas te escriben al día y en qué horarios sueles estar disponible, así evitamos que pierdas ventas. '.repeat(3).trim();
+    expect(f('chValidarMensaje')(otro, v({ ultimoAsistente: ultimo }))).not.toBe('repite');
+  });
+
+  it('declinar en plural: «no los tengo documentados» ofrece al equipo; lo contrario no', () => {
+    expect(f('chDeclinaTexto')('Los reportes por sede no los tengo documentados a la mano, así que no quiero darte un dato que no sea exacto.')).toBe(true);
+    expect(f('chDeclinaTexto')('No tengo documentados los reportes por sede.')).toBe(true);
+    for (const x of ['Sí lo tengo documentado: lo ves en tu consola.', 'Todo queda documentado en tu consola.']) expect(f('chDeclinaTexto')(x), x).toBe(false);
+  });
+
+  it('empresa: una descripción no es un nombre; los nombres de verdad se conservan', () => {
+    for (const x of ['pizzería en Sopocachi', 'una pizzería en Sopocachi', 'Tienda de ropa', 'mi tienda de ropa', 'Farmacia en El Alto']) expect(f('chNombreDeEmpresa')(x, true), x).toBe('');
+    for (const x of ['Pizzería Napoli', 'Salón Rosa', 'Panadería Luna', 'Casa de Ana', 'Pizzería del Centro', 'Mi Tiendita', 'Café con Leche', 'Una Pizca de Sal', 'Restaurante El Fogón']) expect(f('chNombreDeEmpresa')(x, true), x).toBe(x);
+    expect(f('chNombreYEmpresaDelTexto')('Ana Pérez, Salón Rosa')).toMatchObject({ nombre: 'Ana Pérez', empresa: 'Salón Rosa' });
+  });
+
+  it('necesidad: se conserva con las palabras del cliente; lo inventado, personal o escueto se descarta', () => {
+    const cliente = ['¿Y se puede agendar con varios doctores a la vez en mi clínica?'];
+    const base = { mensaje: 'hola', accion: 'ninguna', rubro: 'ninguno', nombre: '', empresa: '', descarte: 'ninguno' };
+    const nec = (necesidad: string, textos: string[] = cliente): string => f('chLeerModelo')({ ...base, necesidad }, { cfg: CFG, textos }).necesidad;
+    expect(nec('agendar citas con varios doctores a la vez')).toBe('agendar con varios doctores a la vez');
+    expect(nec('gestionar la agenda de varios doctores')).toBe('la agenda de varios doctores');
+    expect(nec('quiere un descuento')).toBe('');
+    expect(nec('agendar con varios doctores, mi teléfono es 71234567')).toBe('');
+    expect(nec('gestionar doctores')).toBe('');
   });
 });

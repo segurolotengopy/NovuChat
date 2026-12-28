@@ -1,0 +1,19 @@
+{
+  "catalogoExterno": {
+    "tenantId": "casa-bermejo"
+  },
+  "frases": {
+    "f.grupoDisparadores": "grupo whatsapp | link grupo | enlace grupo | unirme grupo | agregar grupo | agregame grupo | su grupo",
+    "f.catalogoExcluir": "buenos aires | pasero | paseo | aguas blancas | grupo | link | live | antes pedido | calor | tarjeta | transferencia",
+    "f.notaDelCarritoAlModelo": "Acabo de enviar mi pedido desde el catálogo web con esta nota para la tienda: {NOTA}"
+  },
+  "textos": {
+    "identidad": "Soy el asistente virtual de {NEGOCIO}, una inteligencia artificial. Puedo mostrarte los modelos del catálogo y armar tu pedido. Si prefieres hablar con una persona del equipo, escríbeme «quiero hablar con una persona» y aviso a recepción."
+  },
+  "derivacionIntros": {
+    "pago_especial": "Por este chat el pago es total, por transferencia o QR. El pago contra entrega, a crédito o en cuotas y con tarjeta lo evalúa directamente una persona del equipo."
+  },
+  "motivosAviso": {
+    "pago_especial": "consulta por pago contra entrega, a crédito o en cuotas, o con tarjeta"
+  }
+}

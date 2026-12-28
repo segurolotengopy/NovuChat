@@ -6,6 +6,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sinControlDeRespaldo } from '../../../../Flujos/src/core/modelo/control-de-respaldo.mjs';
+import { cargarFuente } from '../../core/fuente-vm';
 import type { Flujo, J } from '../../lib/flujo';
 import { doblesDelGuardado } from '../../lib/doble-guardado';
 import { crearMundo, type Doble, type LlamadaDoble, type Mundo, type ResultadoTurno } from '../../lib/n8n-de-mentira';
@@ -15,6 +17,13 @@ export const CARPETA = join(AQUI, '../../../../Flujos/clientes/casa-bermejo');
 export const leerFlujo = (a: string): Flujo => JSON.parse(readFileSync(join(CARPETA, a), 'utf8')) as Flujo;
 export const PRODUCCION = leerFlujo('casa-bermejo.json');
 export const PRUEBA = leerFlujo('casa-bermejo.prueba.json');
+/** El mismo flujo SIN el control de respaldo (26/12/2026) ni su dato en «Config base»: lo que comparan las pruebas de equivalencia con la versión anterior. */
+export const sinElControl = (f: Flujo): Flujo => {
+  const c = sinControlDeRespaldo(f as never) as unknown as Flujo;
+  const a = (c.nodes.find((n) => n.name === 'Config base')!.parameters as J)['assignments'] as J;
+  a['assignments'] = (a['assignments'] as J[]).filter((x) => x['name'] !== 'controlDeRespaldo');
+  return c;
+};
 
 export const PID = '59100000042'; // phone_number_id del número del negocio
 export const ANA = '59100000011';
@@ -52,6 +61,8 @@ export interface Opciones {
   panel?: { statusCode: number; body: J } | 'cae';
   /** El catálogo de la plataforma de la tienda: un código y un cuerpo, o 'cae'. */
   catalogo?: { statusCode: number; body: J } | 'cae';
+  /** El catálogo del OTRO mercado («Traer catálogo del otro mercado», 19/12/2026): sin él, el nodo cae como si no hubiera respondido. */
+  otroCatalogo?: { statusCode: number; body: J } | 'cae';
   /** Cómo contesta Meta: 'acepta', 'error' o 'lanza'. Por nodo de envío. */
   envio?: Partial<Record<'Enviar a WhatsApp' | 'Enviar respaldo', 'acepta' | 'error' | 'lanza'>>;
   verificador?: (ll: LlamadaDoble) => J;
@@ -60,6 +71,8 @@ export interface Opciones {
   enlaceCatalogo?: string;
   /** Lo que escribe el modelo de conversación: el JSON de salida, un texto crudo, null (sin texto), 'cae' (error de servicio) o una función. */
   modeloDice?: J | string | null | 'cae' | ((ll: LlamadaDoble) => J | string);
+  /** El control de respaldo (26/12/2026): qué contesta el servicio de revisión. Por omisión 'aprueba': así la suite prueba las redes de código sobre lo que dice el modelo (con 'caida' nada de eso sale). 'rechaza' rechaza las dos vueltas. */
+  revision?: Revision;
   /** Lo que contesta `cotejarComprobanteVenta`, `guardarComprobante` y la ingesta al evento `cobro_cancelado`: un código y un cuerpo, o 'cae'. */
   cotejo?: { statusCode: number; body: J } | 'cae';
   guardado?: { statusCode: number; body: J } | 'cae';
@@ -74,9 +87,15 @@ export interface Opciones {
   conPasoDePedido?: boolean;
   /** Valores de «Config base» que la prueba quiera cambiar. */
   base?: Record<string, unknown>;
+  /** Dobles que reemplazan a los del mundo, por nombre de nodo (por ejemplo, la ficha del anuncio). */
+  dobles?: Record<string, Doble>;
   /** Lo que devuelven los medios. */
   medio?: { bytes?: number; url?: string; mime?: string; transcripcion?: string | null; clasificacion?: J | null };
 }
+export type Revision = 'caida' | 'aprueba' | 'rechaza';
+const rsFinal = cargarFuente<Record<string, (...a: unknown[]) => J>>(['Flujos/src/core/modelo/control-de-respaldo.js'], ['rsFinal'])['rsFinal']!;
+const revisionDice = (r: Revision): J => (r === 'caida' ? { error: { message: 'sobrecargado', httpCode: '529' } }
+  : { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'responder', input: r === 'aprueba' ? { fragmento: 'ninguno', veredicto: 'respaldada' } : { fragmento: 'lo rechazado', veredicto: 'sin_respaldo' } }] });
 /** El catálogo de PRUEBA (no es el real): piezas con precio, una pieza sin precio (no se vende) y una apagada. */
 export const CATALOGO = [
   { id: 'bufanda-vicuna', nombre: 'Bufanda de vicuña', descripcion: 'Punto diagonal, 100 % vicuña.', area: 'Accesorios · Bufandas y chales', precio: 7795, moneda: 'BOB', activo: true },
@@ -102,12 +121,12 @@ export const panelOk = (extra: J = {}): { statusCode: number; body: J } => ({
     catalogo: CATALOGO.map((c) => ({ ...c })),
     venta: { mediaIdQr: MEDIA_QR },
     cobroReal: { nombreCuenta: 'Cuenta del comercio', banco: 'Banco' },
-    cobro: { activo: true, qr: { url: 'https://qr.example.com/q.png' }, pendiente: false, regla: 2 },
+    cobro: { activo: true, qr: { url: 'https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }, pendiente: false, regla: 2 },
     ...extra,
   },
 });
 /** El panel con un QR abierto (lo dice el servidor): monto del pedido y regla 2. */
-export const panelConQr = (monto: number, extra: J = {}): { statusCode: number; body: J } => panelOk({ cobro: { activo: true, qr: { url: 'https://qr.example.com/q.png' }, pendiente: true, monto, pedido: 'WL1', regla: 2 }, ...extra });
+export const panelConQr = (monto: number, extra: J = {}): { statusCode: number; body: J } => panelOk({ cobro: { activo: true, qr: { url: 'https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }, pendiente: true, monto, pedido: 'WL1', regla: 2 }, ...extra });
 /** El panel sin cobro real (sin `cobroReal`): no hay QR utilizable. */
 export const panelSinCobro = (): { statusCode: number; body: J } => { const p = panelOk(); const { cobroReal: _c, cobro: _o, ...resto } = p.body as J; return { statusCode: 200, body: resto }; };
 export const RUTA_GUARDADA = { statusCode: 200, body: { ruta: 'tenants/casa-bermejo/comprobantes/2026-10-05/abc_1.jpg' } };
@@ -122,6 +141,15 @@ export const ENTREGA = { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documen
 /** Un envío YA completo (sembrado): Bolivia y Argentina. */
 export const ENVIO_BO = { modo: 'Envío', departamento: 'dep:cb', ciudad: 'Cochabamba', aclaracion: 'oficina Zona Sur', nombre: 'Ana Pérez', documento: '4412345', celular: CELULAR_BO };
 export const ENVIO_AR = { modo: 'Envío', provincia: 'Córdoba', ciudad: 'Río Cuarto', direccion: 'Av. Sabattini 120', nombre: 'Ana Pérez', documento: '30123456', celular: CELULAR_AR };
+/** El pedido de Anthropic (`system`, `messages`) en la forma de Gemini (`systemInstruction`, `contents`) que miran las suites. */
+function deAnthropicAGemini(p: J | undefined): J | undefined {
+  if (!p) return undefined;
+  const partes = (c: unknown): J[] => (Array.isArray(c) ? c : []).map((b: J) => ({ text: String(b['text'] ?? '') }));
+  return {
+    systemInstruction: { parts: [{ text: partes(p['system']).map((x) => x['text']).join('\n') }] },
+    contents: ((p['messages'] ?? []) as J[]).map((m) => ({ role: m['role'] === 'assistant' ? 'model' : 'user', parts: partes(m['content']) })),
+  };
+}
 export function crear(o: Opciones = {}): Mundo {
   let mundo: Mundo | undefined;
   const envio = o.envio ?? {};
@@ -134,26 +162,61 @@ export function crear(o: Opciones = {}): Mundo {
     return { messaging_product: 'whatsapp', messages: [{ id: `wamid.OUT${nodo.replace(/\W+/g, '')}${++nEnvios}${ll.n}` }] };
   };
   const gemini = (t: string): J => ({ content: { parts: [{ text: t }] } });
+  const revision: Revision = o.revision ?? 'aprueba';
+  // Lo que «dice el modelo» con la forma de Gemini; `ll.cuerpo` es el pedido del turno, también en esa forma.
+  const dice = (ll: LlamadaDoble): J => {
+    const d = o.modeloDice === undefined ? modelo('Con gusto. ¿Qué pieza te interesa?') : o.modeloDice;
+    if (d === 'cae') return { error: { message: 'servicio no disponible', code: 503 } };
+    if (d === null) return {};
+    const v = typeof d === 'function' ? d(ll) : d;
+    return gemini(typeof v === 'string' ? v : JSON.stringify(v));
+  };
+  // Con el control de respaldo, al nodo final ya no le llega el pedido: se guardan el del último llamado y su respuesta (para no preguntarle dos veces al doble).
+  const conControl = (o.flujo ?? PRODUCCION).nodes.some((n) => n.name === 'Revisar respuesta (Anthropic)');
+  let pedido: J | undefined;
+  let dicho: J | undefined;
+  const comoAnthropic = (r: J): J => {
+    const t = (r['content'] as J | undefined)?.['parts']?.[0]?.['text'];
+    if (typeof t !== 'string') return r;
+    let input: unknown; try { input = JSON.parse(t); } catch { return { stop_reason: 'end_turn', content: [{ type: 'text', text: t }] }; }
+    return { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'responder', input }] };
+  };
   const clasificar = (): J => (m.clasificacion === null ? { error: { message: 'no se pudo describir' } } : gemini(JSON.stringify(m.clasificacion ?? { categoria: 'otro', texto: '' })));
   const dobles: Record<string, Doble> = {
     // La rama común del GUARDADO de medios: el doble del servidor responde «guardado_apagado» (la bandera por defecto), sin mensajes de más.
     ...doblesDelGuardado().dobles,
     'Verificar firma con el receptor': o.verificador ?? ((ll) => ({ valido: true, deliveryId: ll.cuerpo?.['deliveryId'] })),
     'Traer catálogo': () => (o.catalogo === 'cae' ? { statusCode: 503, body: { error: 'sin_cotizacion' } } : (o.catalogo ?? catalogoOk())),
+    'Traer catálogo del otro mercado': () => (o.otroCatalogo === undefined || o.otroCatalogo === 'cae' ? { statusCode: 503, body: {} } : o.otroCatalogo),
     'Traer configuración': () => (o.panel === 'cae' ? { statusCode: 503, body: {} } : (o.panel ?? panelOk())),
     'Reportar mensaje (entrante)': () => o.ingesta ?? { ok: true },
     'Reportar mensaje (saliente)': () => ({ ok: true }),
+    // La ráfaga (E5/E6 tramo 3b): sin textos hermanos en el servidor; el turno responde solo, como un texto aislado.
+    'Consultar ráfaga': () => ({ rafaga: { v: 1, fragmentos: [] } }),
     'Obtener URL del medio (general)': () => ({ id: 'm', url: m.url ?? 'https://lookaside.fbsbx.com/whatsapp_business/attachments/medio-1', mime_type: m.mime ?? 'image/jpeg', file_size: m.bytes ?? 100_000 }),
     'Descargar medio': () => ({ descargado: true }),
     'Guardar comprobante': () => (o.guardado === 'cae' ? { statusCode: 503, body: {} } : (o.guardado ?? RUTA_GUARDADA)),
     'Cotejar en el servidor': () => (o.cotejo === 'cae' ? { statusCode: 503, body: {} } : (o.cotejo ?? COTEJO_VALIDO)),
     'Avisar al servidor': () => (o.cancelar === 'cae' ? { statusCode: 503, body: {} } : (o.cancelar ?? { statusCode: 200, body: { atencion: { estado: 'normal' } } })),
-    'Conversar con el modelo': (ll) => {
-      const d = o.modeloDice === undefined ? modelo('Con gusto. ¿Qué pieza te interesa?') : o.modeloDice;
-      if (d === 'cae') return { error: { message: 'servicio no disponible', code: 503 } };
-      if (d === null) return {};
-      const v = typeof d === 'function' ? d(ll) : d;
-      return gemini(typeof v === 'string' ? v : JSON.stringify(v));
+    // Haiku 5.5 (18/12/2026): la llamada de red es «Conversar con el modelo (Anthropic)» (HTTP) y «Conversar con el modelo» pasó a ser el Code que la lee. «Preparar pedido (Conversar con el modelo)» corre de verdad; este doble recibe el pedido de Anthropic
+    // y lo deja en forma de Gemini (lo que miran las suites: `systemInstruction` y `contents`) para el doble de abajo, que sigue diciendo el contenido de la respuesta.
+    'Conversar con el modelo (Anthropic)': (ll) => {
+      pedido = deAnthropicAGemini(ll.cuerpo);
+      dicho = undefined; // si el doble lanza, no queda la respuesta de un turno anterior
+      dicho = dice({ ...ll, cuerpo: pedido });
+      return { cuerpoGemini: pedido, ...comoAnthropic(dicho) };
+    },
+    // La cadena del control de respaldo (Code e IF corren de verdad). 'rechaza': la segunda respuesta repite la primera y tampoco se aprueba.
+    'Revisar respuesta (Anthropic)': () => revisionDice(revision),
+    'Rehacer respuesta (Anthropic)': () => comoAnthropic(dicho ?? {}),
+    'Revisar segunda respuesta (Anthropic)': () => revisionDice(revision),
+    // El nodo final sigue siendo un doble (las suites lo envuelven y lo reemplazan); con el control, su salida la arma el `rsFinal` REAL.
+    'Conversar con el modelo': (ll0) => {
+      const it = (ll0.item ?? {}) as J;
+      const ll: LlamadaDoble = { ...ll0, cuerpo: (it['cuerpoGemini'] as J | undefined) ?? pedido ?? ll0.cuerpo };
+      const respuesta = dicho ?? dice(ll);
+      if (!conControl) return respuesta;
+      return typeof it['decision'] === 'string' ? rsFinal({ decision: it['decision'], respuesta }, null) : rsFinal({ respuesta }, { respuesta, pedidoModelo: {} }, it);
     },
     'Enviar aviso': (ll) => {
       if (o.aviso === 'lanza') throw new Error('fetch failed: red caída');
@@ -165,6 +228,9 @@ export function crear(o: Opciones = {}): Mundo {
     'Describir documento': clasificar,
     'Enviar a WhatsApp': enviar('Enviar a WhatsApp'),
     'Enviar respaldo': enviar('Enviar respaldo'),
+    // La ficha vigente del anuncio (módulo `campanas`): sin ficha por omisión; el turno sigue con lo que trae el `referral`.
+    'Ficha del anuncio': () => ({ statusCode: 404, body: {} }),
+    ...(o.dobles ?? {}),
   };
   mundo = crearMundo({
     flujo: o.flujo ?? PRODUCCION,
@@ -173,7 +239,7 @@ export function crear(o: Opciones = {}): Mundo {
     ahoraMs: AHORA,
     configBase: {
       phoneNumberIdEsperado: PID, numeroRecepcion: REC, telefonosDePrueba: o.telefonosDePrueba ?? `${ANA},${BETO}`, nombreNegocio: 'Tienda de prueba',
-      contactoAviso: REC, avisoPedidoPlantilla: 'aviso_pedido_equipo', avisoPedidoEstado: 'PENDING', avisoRespaldoPlantilla: 'pedido_registrado', avisoRespaldoEstado: 'APPROVED', avisoPlantillaIdioma: 'es', modosDeEntrega: 'Retiro en tienda, Envío', costoDeEntrega: '', enlaceCatalogo: o.enlaceCatalogo ?? '',
+      textoLibreParaTodos: 'false', contactoAviso: REC, avisoPedidoPlantilla: 'aviso_pedido_equipo', avisoPedidoEstado: 'PENDING', avisoRespaldoPlantilla: 'pedido_registrado', avisoRespaldoEstado: 'APPROVED', avisoPlantillaIdioma: 'es', modosDeEntrega: 'Retiro en tienda, Envío', costoDeEntrega: '', enlaceCatalogo: o.enlaceCatalogo ?? '',
       ...(o.base ?? {}),
     },
   });

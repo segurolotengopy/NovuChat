@@ -50,7 +50,7 @@
  */
 export const IDS_MODULOS = [
   'productos', 'cobros', 'agenda', 'inventario', 'pedidos', 'catalogo-web',
-  'campanas', 'captacion', 'menu-interactivo', 'crm', 'venta-digital',
+  'campanas', 'captacion', 'menu-interactivo', 'crm', 'venta-digital', 'crm-externo',
 ] as const;
 export type IdModulo = (typeof IDS_MODULOS)[number];
 
@@ -490,7 +490,7 @@ export const REGISTRO = [
     modulo: 'venta-digital',
     nombre: 'Venta digital',
     version: 1,
-    dependeDe: ['productos', 'cobros', 'pedidos', 'catalogo-web', 'crm'],
+    dependeDe: ['productos', 'cobros', 'pedidos', 'catalogo-web', 'crm', 'campanas'],
     configuracion: [],
     camposEnNegocio: [],
     colecciones: [],
@@ -504,6 +504,15 @@ export const REGISTRO = [
     flujosProgramados: [],
     ganchos: [],
     mensajes: 0,
+  },
+  {
+    // CRM externo (21/12/2026): aviso firmado de NovuChat hacia el CRM propio. Interruptor: `tenants.modulos`.
+    // Destino en `crmExterno/destino` (fuera de config/: config lo lee todo miembro). Disparador `emitirEventoCrm`; la planilla la replica la pasada horaria.
+    modulo: 'crm-externo', nombre: 'CRM externo', version: 1, dependeDe: [],
+    configuracion: [], camposEnNegocio: [],
+    colecciones: ['salidaCrm', 'crmExterno'], coleccionesRaiz: ['crmClaves'],
+    almacenamiento: [], limites: [], pestanas: [], tablero: [], herramientas: [],
+    functions: ['emitirEventoCrm'], flujosProgramados: [], ganchos: ['despuesDelTurno'], mensajes: 0,
   },
 ] as const satisfies readonly Manifiesto[];
 
@@ -526,7 +535,8 @@ export const REGISTRO = [
 export const COLECCIONES_CERRADAS_DEL_CORE = {
   raiz: ['topesDeBusqueda', 'topesDeTurno', 'topesDeMedios'],
   // `campanasSalientes` (+ `destinatarios`): la cola propia de la campaña saliente del chat (PR-C, 27/11/2026). Solo el servidor.
-  tenant: ['salida', 'cuposDeMedios', 'mediosEnviados', 'bajas', 'campanasSalientes', 'campanasSalientes/destinatarios'],
+  // `versionesAsistente`: las versiones de los datos del asistente en vivo (`central/asistente/datosAsistente.ts`).
+  tenant: ['salida', 'cuposDeMedios', 'mediosEnviados', 'bajas', 'campanasSalientes', 'campanasSalientes/destinatarios', 'versionesAsistente'],
 } as const;
 
 /**

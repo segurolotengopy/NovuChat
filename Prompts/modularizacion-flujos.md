@@ -1,5 +1,8 @@
 # Modularización de los flujos — el código y los prompts salen del JSON
 
+> **Rutas de su fecha (revisado el 25/12/2026).** `platinum-agendamiento.json`
+> ya no existe y el Demo A está en `Flujos/clientes/demo-a/`.
+
 > **TENANT de verificación:** el cliente cuyo flujo se usa para comprobar que
 > lo ensamblado es idéntico a lo que hoy corre. Andres lo indica al lanzar la
 > sesión; su ficha vive en `CLIENTES/<TENANT>/`. Es una instancia: nada de lo
@@ -45,7 +48,7 @@ encontraste antes de abrir la primera rama:
    empieza hasta que cierre** ([[publicar-solo-desde-main]] en la memoria).
 
 Si los números bajaron o el problema se resolvió de otra forma, **dilo y
-proponé cerrar el frente**. Si subieron, sigue con el bloque 1.
+propón cerrar el frente**. Si subieron, sigue con el bloque 1.
 
 ## Las decisiones que no se tocan
 

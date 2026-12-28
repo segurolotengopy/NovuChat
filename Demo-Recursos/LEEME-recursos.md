@@ -5,7 +5,6 @@
 | `calendario-demo-relleno.ics` | 55 eventos "ocupados" (1–12 sep, sin domingos) para el calendario del Demo A |
 | `qr-demo.png` | Imagen del QR de cobro simulado del Demo B, con el rótulo impreso en la propia imagen |
 | `logo-demo-b.webp` | Logo del comercio de demostración del Demo B, para el catálogo web (ver §5) |
-| `prueba-humo-meta.sh` | Verificación del número de Meta desde la terminal, antes de conectar n8n |
 | `checklist-ensayo.md` | Suite de aceptación completa (A, B y casos hostiles) para marcar en el ensayo |
 | `guion-presentacion-demos.md` | Guion del presentador para los demos del 9–10/09 |
 | `Simulador-NovuChat-v2.html` | Plan B offline: los 4 guiones reales animados, con el celular del dueño |
@@ -105,13 +104,13 @@ Si Silvana cambia precios o textos en el System Message de un flujo, se
 actualizan también aquí (están en el objeto `flowsData`, al inicio del script)
 para que el plan B nunca contradiga lo que ve el cliente en vivo.
 
-## 4. Prueba de humo (`prueba-humo-meta.sh`)
+## 4. Prueba del canal de Meta sin n8n
 
-Se ejecuta en la laptop al terminar los Bloques 2–4 de
-`GUIA-META-NOVUCHAT.md`, con un `.env.meta` local (jamás versionado). Prueba
-la plantilla `hello_world` y el texto libre dentro de la ventana de 24 h, con
-los errores típicos explicados. Si las dos pruebas pasan, todo fallo posterior
-está en n8n, no en Meta — eso corta a la mitad el espacio de depuración.
+Desde la raíz del repositorio: `scripts/enviar-plantilla.sh` (plantilla) y
+`scripts/enviar-prueba.sh` (texto libre, dentro de la ventana de 24 h). Los dos
+comprueban de qué app es el token antes de enviar. Si pasan, todo fallo
+posterior está en n8n, no en Meta. El `prueba-humo-meta.sh` que vivía aquí se
+retiró el 28/12/2026: enviaba sin esa comprobación.
 
 ## 5. Logo del catálogo web (`logo-demo-b.webp`)
 

@@ -35,11 +35,16 @@
 function cmPre(s) {
   return String(s).normalize('NFKC').replace(/[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu, '').replace(/\u2800/g, ' ');
 }
+// Letras cirílicas y griegas que se ven como latinas, a su letra latina (la MISMA tabla de `core/texto/plegado.js`, `PG_CONFUSABLES_*`; una prueba lo exige).
+// Una palabra que MEZCLA alfabetos ya se rechaza entera (`cmAlfabetoMixto`); esto cubre la palabra escrita TODA con letras de otro alfabeto («асгеԁітаԁо»).
+const CM_CONFUSABLES_DE = 'авгекмнопрстухьіјѕԁһӏԛԝүөАВЕКМНОРСТУХІЈЅԀҺӀԚԜҮαβγεηικνορστυχωΑΒΕΖΗΙΚΜΝΟΡΤΥΧıᴀɑɐʙᴄᴅᴇɡɢʜɪɩᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢɛɾʋ';
+const CM_CONFUSABLES_A = 'abrekmhonpctyxbijsdhlqwyoabekmhopctyxijsdhlqwyabyenikvopotuxwabezhikmnoptyxiaaabcdegghiijklmnoprstuvwyzerv';
 function cmNorm(t) {
   // NFKC junta el ancho completo; se quitan los invisibles (Default_Ignorable y Cf: U+200B, U+00AD, U+17B4, U+180B…, selectores, tags) que partían
-  // una palabra sin verse, y Braille U+2800 vale como ESPACIO. Todo en copias para comparar.
+  // una palabra sin verse, y Braille U+2800 vale como ESPACIO. Los confusables se pliegan ANTES de las minúsculas (la «Н» cirílica es una «h»). Todo en copias para comparar.
   return String(t === undefined || t === null ? '' : t).normalize('NFKC').replace(/[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu, '').replace(/\u2800/g, ' ').replace(/[。｡]/g, '.')
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u0131\u0250-\u02af\u0370-\u03ff\u0400-\u052f\u1d00-\u1d2b\ua731]/g, (c) => { const i = CM_CONFUSABLES_DE.indexOf(c); return i < 0 ? c : CM_CONFUSABLES_A.charAt(i); })
+    .toLowerCase().replace(/\s+/g, ' ').trim();
 }
 // El texto SIN los guiones, puntos y asteriscos que parten una palabra para esconderla («agen-dada», «a.gen.dé»).
 function cmJunto(n) {
@@ -57,7 +62,17 @@ function cmAlfabetoMixto(texto) {
   return palabras.some((w) => /\p{Script=Latin}/u.test(w) && /[^\p{Script=Latin}\p{M}\p{Script=Common}\p{Script=Inherited}]/u.test(w));
 }
 // «Política: el asistente solo ofrece lo que el flujo cumple»: ninguna promesa sin un mecanismo detrás.
-const CM_PROMESAS = /lo consulto|lo consultar[eé]|consultar[eé]|\b(te|le) avis(o|ar[eé]|amos)\b|\b(te|le) llam(amos|ar[eé]|aremos)\b|te vamos a (llamar|avisar|escribir|contactar)|te van a (llamar|contactar|escribir|avisar)|te escribir[aá]n|te escribiremos|\b(te|le) contactar[eé]|nos comunicaremos|\b(te|le) confirm(o|ar[eé]) (luego|despues|mas tarde|manana)|te confirmar[eé]/;
+// Tercera persona y formas de contacto (revisión del PR #1395): «le confirmará…», «nuestro equipo le escribirá», «se pondrá en contacto», «dejo anotado para que ella lo revise». Sin respaldo no se promete; un falso rechazo cae en el texto fijo.
+const CM_PROMESAS_TERCERA = [
+  String.raw`\b(?:le|les|te|lo|la|los|las) (?:confirm|escrib|llam|avis|contact|inform|notific|respond)(?:ar|er|ir)(?:a|an)\b`,
+  String.raw`\bse (?:comunicar|pondr)(?:a|an)\b`,
+  String.raw`\b(?:nos pondremos|nos pondra|(?:le|les|te) pondremos|(?:le|les|te) pongo) en contacto\b`,
+  String.raw`\b(?:equipo|encargad[oa]|recepcion|recepcionista|alguien|asesor\w*|personal|administrador\w*|gerente|vendedor\w*|dueno|duena|responsable) (?:\w+ ){0,2}?(?:confirm|escrib|llam|avis|contact|respond|comunic)(?:ar|er|ir)(?:a|an)\b`,
+  String.raw`\b(?:lo|la|los|las|le) (?:dejo|dejamos|registro|registramos|anoto|anotamos|apunto|apuntamos)(?: \w+){0,3} para que\b`,
+  String.raw`\bdejar(?:lo|la|los|las|le)? (?:\w+ ){0,2}?(?:anotad|registrad|apuntad)[oa]s?\b|\b(?:lo|la|los|las) dejo (?:anotad|registrad|apuntad)[oa]s?\b`,
+  String.raw`\bpara que (?:\w+ ){0,3}?(?:lo|la|los|las|le|les|te) (?:revise|revisen|vea|vean|confirme|confirmen|contacte|contacten|llame|llamen|escriba|escriban|atienda|atiendan)\b`,
+].join('|');
+const CM_PROMESAS = new RegExp('lo consulto|lo consultar[eé]|consultar[eé]|\\b(te|le) avis(o|ar[eé]|amos)\\b|\\b(te|le) llam(amos|ar[eé]|aremos)\\b|te vamos a (llamar|avisar|escribir|contactar)|te van a (llamar|contactar|escribir|avisar)|te escribir[aá]n|te escribiremos|\\b(te|le) contactar[eé]|nos comunicaremos|\\b(te|le) confirm(o|ar[eé]) (luego|despues|mas tarde|manana)|te confirmar[eé]|' + CM_PROMESAS_TERCERA);
 // Lo que SOLO el código puede afirmar. Por defecto se rechaza todo lo que SUENA a confirmación: un falso rechazo
 // cae en el texto fijo del código (barato); un falso «quedó agendada» es una cita que no existe (CLAUDE.md).
 //   - participios de lo que el código hace o confirma: agendada, reservado, registrado, confirmada, anotado,

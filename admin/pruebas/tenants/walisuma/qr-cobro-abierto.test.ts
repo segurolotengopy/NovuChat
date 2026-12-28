@@ -10,10 +10,12 @@ import { describe, expect, it } from 'vitest';
 import type { Flujo, J } from '../../lib/flujo';
 import { RAIZ_REPO } from '../../core/fuente-vm';
 import { configBaseDeLosDatos } from './datos-del-comercio';
+import { PRODUCCION_GEMINI } from './gemini-de-antes';
 import { ANA, ENVIO, PRODUCCION, crear, hablar, modelo, mTexto, panelConQr, panelOk, textos } from './mundo';
-import { GUIONES, correrGuion } from './paridad';
+import { GUIONES, conLosDatosDeHoy, correrGuion } from './paridad';
 
-const ANTES_F = JSON.parse(readFileSync(new URL('../../fixtures/walisuma.main-congelado-2026-11-29.json', import.meta.url), 'utf8')) as Flujo;
+// Los datos del comercio cambiados a propósito (horario, 19/12/2026) van puestos también en el ANTES: el código es el de la copia congelada (`paridad.ts`, `conLosDatosDeHoy`).
+const ANTES_F = conLosDatosDeHoy(JSON.parse(readFileSync(new URL('../../fixtures/walisuma.main-congelado-2026-11-29.json', import.meta.url), 'utf8')) as Flujo);
 const DATOS = JSON.parse(configBaseDeLosDatos()['textos'] as string) as Record<string, string>;
 const FRASE = 'Su QR sigue abierto por el mismo monto de las piezas.';
 const BIL = [{ id: 'billetera-cuero', cantidad: 1 }];
@@ -23,7 +25,10 @@ const prompt = (t: J): string => ((t['modelo'] as J[])[0] as J)['systemInstructi
 /** (08/12/2026, negativa sin respaldo) la instrucción del envío fuera del país reemplaza a «No uses quiereHablar por una pregunta de envío.»; aquí se devuelve a su forma de antes. */
 const ENVIO_AHORA = 'Si preguntan por el costo de un envío dentro del país, no uses quiereHablar. Si preguntan por un envío FUERA DEL PAÍS, o por cualquier envío que no sabes confirmar, pon quiereHablar en true y nunca digas que no se hace: lo verá nuestra encargada.';
 /** El campo `productoBuscado` (reclamo de Silvana, ronda 2) suma al prompt de AHORA dos trozos: el campo del JSON de salida y su regla. Quitados, el prompt es el de siempre. */
-const sinProductoBuscado = (t: string): string => t.replace(ENVIO_AHORA, 'No uses quiereHablar por una pregunta de envío.').replace(', "productoBuscado": ""', '').replace(/\n- "productoBuscado" es de uso interno[^\n]*/, '').replace('ofreces con gusto las piezas del catálogo más cercanas y preguntas qué busca, sin decir que no lo tienen', 'lo dices con honestidad y preguntas qué busca');
+const sinProductoBuscado = (t: string): string => t.replace(ENVIO_AHORA, 'No uses quiereHablar por una pregunta de envío.').replace(', "productoBuscado": ""', '').replace(/\n- "productoBuscado" es de uso interno[^\n]*/, '').replace('ofreces con gusto las piezas del catálogo más cercanas y preguntas qué busca, sin decir que no lo tienen', 'lo dices con honestidad y preguntas qué busca')
+  // 20/12/2026 (commit 42cf4bcd, bloque de voz de Silvana): la regla de «si algo no figura» remite al bloque nuevo CONSULTAS FUERA DEL CATÁLOGO Y PRECISIÓN; aquí se vuelve a la forma de antes (la frase y el bloque, que es de «Config base»).
+  .replace('no digas que no lo tienen ni ofrezcas en su lugar una pieza parecida de otro precio: sigue la regla de CONSULTAS FUERA DEL CATÁLOGO', 'lo dices con honestidad y preguntas qué busca')
+  .replace(/CONSULTAS FUERA DEL CATÁLOGO Y PRECISIÓN\.\n(?:- [^\n]*\n)+\n/, '');
 
 describe('1 · los datos del comercio: la frase y la instrucción son DATO, no código común', () => {
   it('la frase fija y la instrucción del prompt viven en «textos» de `config-base.json`', () => {
@@ -59,9 +64,12 @@ describe('1 · los datos del comercio: la frase y la instrucción son DATO, no c
   });
 });
 
+// 26/12/2026: el guion llena TODOS sus «{NEGOCIO}»; el ANTES llenaba solo el primero. El nombre sale de la primera línea del propio prompt.
+const conTodoElNombre = (t: string): string => t.split('{NEGOCIO}').join(/atención y ventas de (.+?), casa/.exec(t)![1]!);
+
 describe('2 · el guion `qr-abierto-pide-envio`: ANTES y AHORA difieren SOLO en la frase fija y en la instrucción del prompt', () => {
   const antes = correrGuion(ANTES_F, guion);
-  const ahora = correrGuion(PRODUCCION, guion);
+  const ahora = correrGuion(PRODUCCION_GEMINI, guion);
   const cuerpos = (g: ReturnType<typeof correrGuion>, n: number): string[] => (turnoDe(g, n)['mensajes'] as J[]).map((m) => String(((m['payload'] as J)['text'] as J)['body']));
   it('turnos 3, 4 y 5: el texto de AHORA es el de ANTES con la frase delante, en el MISMO mensaje', () => {
     for (const n of [3, 4, 5]) {
@@ -75,9 +83,9 @@ describe('2 · el guion `qr-abierto-pide-envio`: ANTES y AHORA difieren SOLO en 
     for (const n of [1, 2]) expect(JSON.stringify(turnoDe(ahora, n)['mensajes'])).not.toContain(FRASE);
   });
   it('el prompt de AHORA es el de ANTES más la instrucción, solo con el cobro abierto', () => {
-    for (const n of [3, 4, 5]) expect(sinProductoBuscado(prompt(turnoDe(ahora, n))).replace(`${DATOS['promptCobroAbierto']}\n\n`, ''), `turno ${n}`).toBe(prompt(turnoDe(antes, n)));
+    for (const n of [3, 4, 5]) expect(sinProductoBuscado(prompt(turnoDe(ahora, n))).replace(`${DATOS['promptCobroAbierto']}\n\n`, ''), `turno ${n}`).toBe(conTodoElNombre(prompt(turnoDe(antes, n))));
     for (const n of [3, 4, 5]) expect(prompt(turnoDe(ahora, n)), `turno ${n}`).toContain(`\n\n${DATOS['promptCobroAbierto']}\n\n`);
-    for (const n of [1, 2]) expect(sinProductoBuscado(prompt(turnoDe(ahora, n))), `turno ${n}`).toBe(prompt(turnoDe(antes, n)));
+    for (const n of [1, 2]) expect(sinProductoBuscado(prompt(turnoDe(ahora, n))), `turno ${n}`).toBe(conTodoElNombre(prompt(turnoDe(antes, n))));
   });
   it('con nombre y teléfono se TOMAN los datos (sin el respaldo): el turno 4 pide solo la dirección', () => {
     expect(cuerpos(ahora, 4)[0]).toBe(`${FRASE} Gracias, Juan. ¿me indica la dirección exacta?`);

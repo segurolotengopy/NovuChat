@@ -174,3 +174,40 @@ describe('dvCrear: los textos fijos son dato del comercio', () => {
     expect(() => d('dvCrear')({ frase, esRetiro, esEnvio })).toThrow(/modosPorOmision/);
   });
 });
+
+// ── Variantes OPT-IN (18/12/2026, `detectores-de-venta-variantes.js`): archivo aparte, el de siempre no cambia. Datos ficticios. ──
+const V = cargarFuente<Record<string, Fn>>(
+  [f('src/core/texto/frase.js'), f('src/modulos/venta-digital/carrito.js'), f('src/modulos/venta-digital/detectores-de-venta.js'), f('src/modulos/venta-digital/detectores-de-venta-variantes.js')],
+  ['vcNorm', 'dvAfirmaAgregado', 'dvPideDatoProhibido', 'dvAfirmaAgregadoConTilde', 'dvPideDatoProhibidoEncomienda'],
+);
+describe('dvAfirmaAgregadoConTilde', () => {
+  it('«aparte» (adverbio) no es «aparté»', () => {
+    expect(V['dvAfirmaAgregadoConTilde']!('Aparte del envío, el total no cambia.', false)).toBe(false);
+    expect(V['dvAfirmaAgregadoConTilde']!('Eso va aparte.', false)).toBe(false);
+  });
+  it('«aparté» (hecho) y los demás verbos sí cuentan', () => {
+    expect(V['dvAfirmaAgregadoConTilde']!('Aparté el producto para ti.', false)).toBe(true);
+    expect(V['dvAfirmaAgregadoConTilde']!('Agregué el producto.', false)).toBe(true);
+    expect(V['dvAfirmaAgregadoConTilde']!('La agrego a tu pedido.', true)).toBe(false);
+  });
+  it('el de siempre sigue tomando «aparte» por hecho (no cambió)', () => {
+    expect(V['dvAfirmaAgregado']!('Aparte del envío, el total no cambia.', false)).toBe(true);
+  });
+});
+describe('dvPideDatoProhibidoEncomienda', () => {
+  const pideE = V['dvPideDatoProhibidoEncomienda']!;
+  it('hablar de la encomienda y de la localidad no pide un dato prohibido', () => {
+    for (const t of ['Enviamos por encomienda a todo el país.', '¿Quieres que te cuente cómo funciona la encomienda?', 'El plazo cambia según tu ciudad y la terminal de buses.', '¿Según tu localidad, cuál flota prefieres?']) {
+      expect(pideE(t, V['vcNorm']), t).toBe(false);
+    }
+  });
+  it('sigue rechazando dirección, teléfono, ubicación y transporte pedido', () => {
+    for (const t of ['¿Cuál es tu dirección exacta?', 'Pásame tu teléfono, según tu localidad.', '¿Me compartes tu ubicación para la encomienda?', '¿Qué empresa de transporte prefieres?']) {
+      expect(pideE(t, V['vcNorm']), t).toBe(true);
+    }
+  });
+  it('el de siempre sigue rechazando «encomienda» y «según tu localidad» (no cambió)', () => {
+    expect(V['dvPideDatoProhibido']!('¿Quieres que te cuente cómo funciona la encomienda?', V['vcNorm'])).toBe(true);
+    expect(V['dvPideDatoProhibido']!('¿Según tu localidad, cuál flota prefieres?', V['vcNorm'])).toBe(true);
+  });
+});

@@ -145,7 +145,11 @@ describe('todos los armadores de Flujos/experimental y Flujos/clientes aplican l
   // El armador COMÚN de las ventas digitales (módulo `venta-digital`): el construir.mjs de un negocio que solo declara su manifiesto lo importa y hereda su guardia.
   const ARMADOR_COMUN = 'Flujos/src/modulos/venta-digital/construir-venta.mjs';
   const importaElArmadorComun = (texto: string): boolean => /from '(\.\.\/)+src\/modulos\/venta-digital\/construir-venta\.mjs'/.test(texto) && /crearArmadorDeVenta\(/.test(texto);
-  const aplicaLaGuardia = (r: string): boolean => aplicaDirecto(r) || (importaElArmadorComun(readFileSync(join(RAIZ, r), 'utf8')) && aplicaDirecto(ARMADOR_COMUN));
+  // El armador COMÚN del catálogo consultable (módulo `captacion`): mismo trato que el anterior.
+  const ARMADOR_DE_CONSULTA = 'Flujos/src/modulos/captacion/consulta/construir-consulta.mjs';
+  const importaElArmadorDeConsulta = (texto: string): boolean => /from '(\.\.\/)+src\/modulos\/captacion\/consulta\/construir-consulta\.mjs'/.test(texto) && /crearArmadorDeConsulta\(/.test(texto);
+  const aplicaLaGuardia = (r: string): boolean => aplicaDirecto(r) || (importaElArmadorComun(readFileSync(join(RAIZ, r), 'utf8')) && aplicaDirecto(ARMADOR_COMUN))
+    || (importaElArmadorDeConsulta(readFileSync(join(RAIZ, r), 'utf8')) && aplicaDirecto(ARMADOR_DE_CONSULTA));
   // El flujo de producción representante de cada armador (el primero de su carpeta), que es el que nombran las excepciones.
   const representante = (r: string): string => {
     const carpeta = idDeFlujo(r.replace(/^Flujos\//, '').replace(/construir\.mjs$/, ''));
@@ -178,6 +182,12 @@ describe('todos los armadores de Flujos/experimental y Flujos/clientes aplican l
   it('el armador común aplica la guardia por sí mismo (de él la heredan los negocios que lo importan)', () => {
     expect(aplicaDirecto(ARMADOR_COMUN)).toBe(true);
   });
+  it('contraprueba: acepta importar el armador común del catálogo consultable y rechaza otra ruta o un import sin usarlo', () => {
+    expect(importaElArmadorDeConsulta("import { crearArmadorDeConsulta } from '../../src/modulos/captacion/consulta/construir-consulta.mjs';\ncrearArmadorDeConsulta({});")).toBe(true);
+    expect(importaElArmadorDeConsulta("import { crearArmadorDeConsulta } from '../otro/construir-consulta.mjs';\ncrearArmadorDeConsulta({});")).toBe(false);
+    expect(importaElArmadorDeConsulta("import { x } from '../../src/modulos/captacion/consulta/construir-consulta.mjs';")).toBe(false);
+    expect(aplicaDirecto(ARMADOR_DE_CONSULTA)).toBe(true);
+  });
   for (const r of armadores) {
     it(r, () => {
       const texto = readFileSync(join(RAIZ, r), 'utf8');
@@ -185,7 +195,7 @@ describe('todos los armadores de Flujos/experimental y Flujos/clientes aplican l
         expect(importaLaGuardia(texto)).toBe(true);
         expect(texto).toMatch(/hallazgosDeExpresionesN8n\(flujo/);
       } else {
-        expect(importaElArmadorComun(texto)).toBe(true);
+        expect(importaElArmadorComun(texto) || importaElArmadorDeConsulta(texto)).toBe(true);
       }
     });
   }

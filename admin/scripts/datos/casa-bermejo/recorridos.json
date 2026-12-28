@@ -1,0 +1,527 @@
+{
+  "version": 1,
+  "adaptador": "venta-digital",
+  "flujo": "clientes/casa-bermejo/casa-bermejo.json",
+  "panel": {
+    "tenantId": "casa-bermejo",
+    "estadoComercio": "activo",
+    "datosDelNegocio": {
+      "nombreNegocio": "Casa Smart Bermejo"
+    },
+    "operacion": {
+      "prefijosPermitidos": [
+        "591",
+        "54"
+      ]
+    },
+    "atencion": {
+      "estado": "normal"
+    },
+    "cobroReal": {
+      "nombreCuenta": "Cuenta del comercio",
+      "banco": "Banco"
+    },
+    "cobro": {
+      "activo": true,
+      "qr": {
+        "url": "https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "pendiente": false,
+      "regla": 2
+    }
+  },
+  "configBase": {
+    "modosDeEntrega": "Retiro en tienda, Envío",
+    "hostsFoto": "fotos.example.com",
+    "tratamiento": "tu"
+  },
+  "catalogoDeLaTienda": {
+    "BO": [
+      {
+        "id": "televisor-andino-55",
+        "nombre": "Televisor Andino 55",
+        "area": "Televisores",
+        "precio": 4500
+      },
+      {
+        "id": "parlante-illimani",
+        "nombre": "Parlante Illimani 120",
+        "area": "Parlantes",
+        "precio": 1350
+      }
+    ],
+    "AR": [
+      {
+        "id": "televisor-andino-55",
+        "nombre": "Televisor Andino 55",
+        "area": "Televisores",
+        "precio": 450000
+      },
+      {
+        "id": "parlante-illimani",
+        "nombre": "Parlante Illimani 120",
+        "area": "Parlantes",
+        "precio": 135000
+      }
+    ]
+  },
+  "prohibidas": [
+    "\\bUSD\\b|US\\$|\\bd[oó]lar(?:es)?\\b"
+  ],
+  "minimo": 5,
+  "repeticiones": 6,
+  "exentos": [],
+  "recorridos": [
+    {
+      "id": "argentina-hasta-recepcion",
+      "telefono": "AR",
+      "accionFinal": "pase_recepcion",
+      "cuentas": {
+        "mensajes": 7,
+        "avisos": 1,
+        "llamadas": 4
+      },
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Hola"
+          },
+          "simulado": {
+            "texto": "¡Hola! ¿Qué equipo buscas?"
+          },
+          "noDebe": [
+            {
+              "re": "\\bARS\\b|\\balias\\b|«Pagar»|enlace de pago",
+              "dura": true
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "¿Qué televisores tienen?"
+          },
+          "debe": [
+            {
+              "re": "Televisor Andino 55",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "\\bARS\\b|\\balias\\b|«Pagar»|enlace de pago",
+              "dura": true
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "Quiero un Televisor Andino 55"
+          },
+          "simulado": {
+            "texto": "Con gusto, lo anoto.",
+            "lineas": [
+              {
+                "id": "televisor-andino-55",
+                "cantidad": 1
+              }
+            ]
+          },
+          "noDebe": [
+            {
+              "re": "\\bARS\\b|\\balias\\b|«Pagar»|enlace de pago",
+              "dura": true
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "boton": "entrega:envio"
+          },
+          "noDebe": [
+            {
+              "re": "\\bARS\\b|\\balias\\b|«Pagar»|enlace de pago",
+              "dura": true
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "Córdoba, Río Cuarto, Av. Sabattini 120"
+          },
+          "simulado": {
+            "texto": "Listo.",
+            "lineas": [
+              {
+                "id": "televisor-andino-55",
+                "cantidad": 1
+              }
+            ],
+            "entrega": {}
+          },
+          "noDebe": [
+            {
+              "re": "\\bARS\\b|\\balias\\b|«Pagar»|enlace de pago",
+              "dura": true
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "Ana Pérez {DNI} {CELULAR_AR}"
+          },
+          "simulado": {
+            "texto": "Listo.",
+            "lineas": [
+              {
+                "id": "televisor-andino-55",
+                "cantidad": 1
+              }
+            ],
+            "entrega": {
+              "nombre": "Ana Pérez"
+            }
+          },
+          "debe": [
+            {
+              "re": "\\$ 450\\.000",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "\\bARS\\b|\\balias\\b|«Pagar»|enlace de pago",
+              "dura": true
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "boton": "pedido:confirmar:*"
+          },
+          "debe": [
+            {
+              "re": "\\$ 450\\.000",
+              "dura": false
+            },
+            {
+              "re": "pago por transferencia lo coordina recepción",
+              "dura": false
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "\\bARS\\b|\\balias\\b|«Pagar»|enlace de pago",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bolivia-recojo-hasta-el-qr",
+      "accionFinal": "qr",
+      "total": 4500,
+      "cuentas": {
+        "mensajes": 7,
+        "avisos": 0,
+        "llamadas": 3
+      },
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Hola"
+          },
+          "simulado": {
+            "texto": "¡Hola! ¿Qué equipo buscas?"
+          }
+        },
+        {
+          "cliente": {
+            "texto": "¿Qué televisores tienen?"
+          },
+          "debe": [
+            {
+              "re": "Televisor Andino 55",
+              "dura": false
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "Quiero un Televisor Andino 55"
+          },
+          "simulado": {
+            "texto": "Con gusto, lo anoto.",
+            "lineas": [
+              {
+                "id": "televisor-andino-55",
+                "cantidad": 1
+              }
+            ]
+          }
+        },
+        {
+          "cliente": {
+            "boton": "entrega:retiro"
+          }
+        },
+        {
+          "cliente": {
+            "texto": "Ana Pérez {CI} {CELULAR_BO}"
+          },
+          "simulado": {
+            "texto": "Listo.",
+            "lineas": [
+              {
+                "id": "televisor-andino-55",
+                "cantidad": 1
+              }
+            ],
+            "entrega": {
+              "nombre": "Ana Pérez"
+            }
+          },
+          "debe": [
+            {
+              "re": "Total: Bs 4\\.500",
+              "dura": false
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "boton": "pedido:confirmar:*"
+          }
+        }
+      ]
+    },
+    {
+      "id": "consulta-de-envio-en-medio",
+      "accionFinal": "qr",
+      "total": 2700,
+      "cuentas": {
+        "mensajes": 8,
+        "avisos": 0,
+        "llamadas": 4
+      },
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Hola"
+          },
+          "simulado": {
+            "texto": "¡Hola! ¿Qué equipo buscas?"
+          }
+        },
+        {
+          "cliente": {
+            "texto": "¿Tienen parlantes?"
+          },
+          "debe": [
+            {
+              "re": "Parlante Illimani",
+              "dura": false
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "Quiero dos Parlante Illimani 120"
+          },
+          "simulado": {
+            "texto": "Con gusto, lo anoto.",
+            "lineas": [
+              {
+                "id": "parlante-illimani",
+                "cantidad": 2
+              }
+            ]
+          }
+        },
+        {
+          "cliente": {
+            "texto": "Antes de seguir, ¿hacen envíos a Cochabamba?"
+          },
+          "simulado": {
+            "texto": "Sí, hacemos envíos a toda Bolivia.",
+            "lineas": [
+              {
+                "id": "parlante-illimani",
+                "cantidad": 2
+              }
+            ]
+          }
+        },
+        {
+          "cliente": {
+            "boton": "entrega:retiro"
+          }
+        },
+        {
+          "cliente": {
+            "texto": "Ana Pérez {CI} {CELULAR_BO}"
+          },
+          "simulado": {
+            "texto": "Listo.",
+            "lineas": [
+              {
+                "id": "parlante-illimani",
+                "cantidad": 2
+              }
+            ],
+            "entrega": {
+              "nombre": "Ana Pérez"
+            }
+          },
+          "debe": [
+            {
+              "re": "Total: Bs 2\\.700",
+              "dura": false
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "boton": "pedido:confirmar:*"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bolivia-envio-hasta-el-qr",
+      "accionFinal": "qr",
+      "total": 1350,
+      "cuentas": {
+        "mensajes": 8,
+        "avisos": 0,
+        "llamadas": 4
+      },
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Hola"
+          },
+          "simulado": {
+            "texto": "¡Hola! ¿Qué equipo buscas?"
+          }
+        },
+        {
+          "cliente": {
+            "texto": "Quiero un Parlante Illimani 120"
+          },
+          "simulado": {
+            "texto": "Con gusto, lo anoto.",
+            "lineas": [
+              {
+                "id": "parlante-illimani",
+                "cantidad": 1
+              }
+            ]
+          }
+        },
+        {
+          "cliente": {
+            "boton": "entrega:envio"
+          }
+        },
+        {
+          "cliente": {
+            "fila": "dep:cb"
+          }
+        },
+        {
+          "cliente": {
+            "texto": "Cochabamba, oficina Zona Sur"
+          },
+          "simulado": {
+            "texto": "Listo.",
+            "lineas": [
+              {
+                "id": "parlante-illimani",
+                "cantidad": 1
+              }
+            ],
+            "entrega": {}
+          }
+        },
+        {
+          "cliente": {
+            "texto": "Ana Pérez {CI} {CELULAR_BO}"
+          },
+          "simulado": {
+            "texto": "Listo.",
+            "lineas": [
+              {
+                "id": "parlante-illimani",
+                "cantidad": 1
+              }
+            ],
+            "entrega": {
+              "nombre": "Ana Pérez"
+            }
+          },
+          "debe": [
+            {
+              "re": "Total: Bs 1\\.350",
+              "dura": false
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "boton": "pedido:confirmar:*"
+          }
+        }
+      ]
+    },
+    {
+      "id": "termina-en-recepcion",
+      "accionFinal": "pase_recepcion",
+      "cuentas": {
+        "mensajes": 4,
+        "avisos": 1,
+        "llamadas": 2
+      },
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Hola"
+          },
+          "simulado": {
+            "texto": "¡Hola! ¿Qué equipo buscas?"
+          }
+        },
+        {
+          "cliente": {
+            "texto": "¿Qué televisores tienen?"
+          },
+          "debe": [
+            {
+              "re": "Televisor Andino 55",
+              "dura": false
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "Quiero un Televisor Andino 55"
+          },
+          "simulado": {
+            "texto": "Con gusto, lo anoto.",
+            "lineas": [
+              {
+                "id": "televisor-andino-55",
+                "cantidad": 1
+              }
+            ]
+          }
+        },
+        {
+          "cliente": {
+            "texto": "Prefiero hablar con una persona, por favor"
+          }
+        }
+      ]
+    }
+  ]
+}

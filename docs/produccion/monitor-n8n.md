@@ -134,10 +134,16 @@ registro de la corrida en GitHub.
 ## Número de los demos en Meta
 
 Flujo `Flujos/vigilancia-numero-demos.json` (decisión de Andres, 14/11/2026): cada 6 horas lee
-`GET /{phone-number-id}?fields=status` del Demo A y del Demo B con la credencial de WhatsApp **propia
-de cada demo** (la misma con que ya envían) y avisa a un chequeo de Healthchecks. No envía nada.
+`GET /{phone-number-id}?fields=status` del **Demo A** con su credencial de WhatsApp propia (la misma con
+que ya envía) y avisa a un chequeo de Healthchecks. No envía nada.
 
-| Resultado por demo | Qué es |
+**Solo el Demo A (decisión de Andres por botón, 21/12/2026; cambio en el repositorio, pendiente de publicar).**
+El Demo B salió de la vigilancia: Meta responde `no_existe_o_sin_acceso` para su número desde al menos el 17/12,
+el Demo B está fuera de servicio por decisión de Andres, y el chequeo quedaba en rojo permanente y tapaba una
+falla real del Demo A. El flujo ya no tiene nodo, credencial ni id del Demo B (5 nodos). Si el Demo B vuelve,
+se agrega de nuevo con su prueba; no se reactiva sin decisión.
+
+| Resultado del Demo A | Qué es |
 |---|---|
 | `ok` | HTTP 200, `status` = `CONNECTED` (el único valor que la documentación de Meta garantiza) y el `id` de la respuesta es el del número consultado |
 | `id_no_coincide` | `CONNECTED` pero con el `id` de otro número: una respuesta prestada, no un «bien» |
@@ -148,19 +154,36 @@ de cada demo** (la misma con que ya envían) y avisa a un chequeo de Healthcheck
 | `error_del_nodo` | n8n no pudo armar la consulta (credencial borrada o sin asignar) o dejó pasar su entrada sin respuesta ni error: falla con palabra fija, sin copiar el mensaje. El error de n8n se lee como texto o como objeto |
 | temporal | Red o tiempo agotado, 5xx, 429, errores de Meta 1, 2, 4, 17, 32, 341, 613, 80007 o con `is_transient`: **sin veredicto**, no se manda nada. Un 401 o 403 sin código de Meta cuenta como `token` |
 
-Si algún demo falla, el ping va a `/fail` con el texto `Demo A: <causa> | Demo B: <causa>` (solo
+Si el Demo A falla, el ping va a `/fail` con el texto `Demo A: <causa>` (solo
 palabras de esa lista; nada de lo que dice Meta pasa al aviso). Si todo está bien, ping normal. Si solo
-hubo errores temporales, **silencio**, y el chequeo lo avisa si dura un día entero. Una falla real pesa más
-que la duda del otro demo.
+hubo errores temporales, **silencio**, y el chequeo lo avisa si dura un día entero.
 
 Por qué se comprueba solo `CONNECTED`: las páginas de Meta que se leyeron el 14/11/2026 solo muestran ese
 valor y remiten a la referencia de la API para el resto, y el error 100 con subcódigo 33 no está documentado
 allí (se conoce por experiencia). Una cuenta de prueba no deja leer la WABA con el token de usuario de
 sistema, pero el número sí.
 
-Un «ok» exige además que el `id` de la respuesta sea el del número consultado (`id_no_coincide` si no): un nodo que falla por dentro puede dejar pasar la respuesta del demo anterior, y eso nunca cuenta como «bien». Las credenciales se leyeron del flujo vivo de cada demo el 14/11/2026 con `credenciales-flujo.sh`: «WhatsApp account» (Demo A) y «WhatsApp account 2» (Demo B).
+Un «ok» exige además que el `id` de la respuesta sea el del número consultado (`id_no_coincide` si no): un nodo que falla por dentro puede dejar pasar su entrada, y eso nunca cuenta como «bien». La credencial se leyó del flujo vivo del Demo A el 14/11/2026 con `credenciales-flujo.sh`: «WhatsApp account».
 
 Chequeo de Healthchecks: período 12 horas y gracia 12 horas (silencio de un día = aviso).
+
+## Sonda del modelo (Gemini) (18/12/2026)
+
+Flujo `Flujos/sonda-modelo-gemini.json` (decisión de Andres por botón, 18/12/2026, opción B de FinOps). Origen: ese día la
+credencial prepaga de Gemini se quedó sin saldo y los asistentes fallaron horas sin que nada avisara.
+
+Cada 30 minutos llama a `generateContent` del modelo de «Config base» (`gemini-3.5-flash-lite`) con la credencial `googlePalmApi` de
+producción, con el cuerpo mínimo «ok» y `maxOutputTokens: 8` (unas 1.440 llamadas al mes, centavos). Si no hay HTTP 200 con
+candidato, espera 60 s y reintenta **una sola vez** (el grafo no tiene ciclos; `sonda-modelo-gemini.test.ts` lo prueba). Solo si fallan
+las dos se avisa a su propio chequeo de Healthchecks: ping normal con cuerpo `ok`, o `/fail` con cuerpo `http=<código> status=<PALABRA>`
+(por ejemplo `http=429 status=RESOURCE_EXHAUSTED`). El cuerpo es una lista cerrada: nunca la clave, cabeceras, el mensaje de Google ni la URL.
+
+- Marcador de la URL: `REEMPLAZAR_ID_PING_SONDA_GEMINI`, fila de la tabla local de marcadores (UUID en minúsculas, el mismo
+  control de `marcador-local.sh` y `preparar-import.sh` que el del latido). Es un chequeo DISTINTO del latido y de los demás.
+- Chequeo de Healthchecks: período 30 minutos y gracia 30 minutos (el silencio también avisa: flujo apagado o n8n caído).
+- Sin credencial en el JSON (`id` y `name` vacíos): `publicar-flujo.sh` la toma de la referencia por TIPO, igual que Bellido.
+- 0 mensajes de WhatsApp; no guarda las ejecuciones que salen bien, sí las fallidas. Reversión: desactivar el flujo.
+- Queda a mano, sin manifiesto, como el latido: un monitor no depende de lo que vigila.
 
 ## Pendientes de una persona (04/12/2026)
 

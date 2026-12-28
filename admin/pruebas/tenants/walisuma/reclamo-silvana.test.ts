@@ -157,10 +157,12 @@ describe('(c) un producto que el catálogo no tiene pasa con recepción, en el m
   it('el prompt y el esquema del modelo piden `productoBuscado` (el modelo extrae)', () => {
     const m = crear({ panel: panel(), modeloDice: extrae('') });
     const t = hablar(m, ANA, mTexto('¿tienen abrigos?'));
-    const llamada = t.registro.find((r) => r.nodo === 'Conversar con el modelo');
+    // Haiku 5.5 (20/12/2026): la llamada es la de «Conversar con el modelo (Anthropic)»; el esquema viaja como la herramienta `responder` (`input_schema`, con `productoBuscado` obligatorio) y el prompt lo nombra.
+    const llamada = t.registro.find((r) => r.nodo === 'Conversar con el modelo (Anthropic)');
     const cuerpoLlamada = JSON.stringify(llamada?.cuerpo ?? {});
     expect(cuerpoLlamada).toContain('productoBuscado');
-    expect(cuerpoLlamada).toMatch(/propertyOrdering/);
+    expect(cuerpoLlamada).toMatch(/input_schema/);
+    expect(cuerpoLlamada).toMatch(/"required":\[[^\]]*"productoBuscado"/);
   });
   it('un tipo que SÍ está en el catálogo no pasa con recepción', () => {
     for (const [f, producto] of [['¿Tienen estolas?', 'estolas'], ['¿tienen corredores de mesa?', 'corredores'], ['busco un llavero', 'llavero'], ['¿hay bufandas de vicuña?', 'bufandas'], ['¿tienen carteras?', 'carteras'], ['¿tienen vicuña?', 'vicuña'], ['¿tienen vicuna?', 'vicuna']] as const) {
@@ -195,7 +197,7 @@ describe('(c) un producto que el catálogo no tiene pasa con recepción, en el m
     const m = crear({ panel: panel(), modeloDice: extrae('zapatos', { lineas: [{ id, cantidad: 1 }], entrega: ENTREGA }) });
     const qr = hablar(m, ANA, mTexto('quiero un llavero de lagarto, lo recojo en tienda'));
     expect(plan(qr)).toBe('qr'); // el QR real quedó abierto
-    m.dobles['Traer configuración'] = () => panel({ cobro: { activo: true, qr: { url: 'https://qr.example.com/q.png' }, pendiente: true, monto: 180, pedido: 'WL1', regla: 2 } });
+    m.dobles['Traer configuración'] = () => panel({ cobro: { activo: true, qr: { url: 'https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }, pendiente: true, monto: 180, pedido: 'WL1', regla: 2 } });
     const t = hablar(m, ANA, mTexto('¿tienen zapatos?'));
     expect(plan(t)).toBe('derivar');
     expect(conBoton(t)).toBe(true);

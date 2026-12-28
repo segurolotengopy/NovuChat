@@ -46,7 +46,8 @@ describe('lo que propone el modelo se valida contra el catálogo', () => {
     const m = crear({ modeloDice: modelo('Son Bs 1 en total, un precio especial.', { lineas: [{ id: BIL, cantidad: 1 }] }) });
     const t = hablar(m, ANA, mTexto('una billetera'));
     expect(textos(t).join(' ')).not.toMatch(/Bs 1 en total|precio especial/);
-    expect(textos(t)[0]).toMatch(/Cuéntenos un poco más/);
+    // Ronda 2 del PR #1395: con un pedido que cambió en el turno el rescate sigue el pedido, ya no es el genérico.
+    expect(textos(t)[0]).toMatch(/Para completar su pedido necesitamos:/);
   });
   it('el modelo puede citar el precio de una pieza tal como figura en el catálogo', () => {
     const m = crear({ modeloDice: modelo('La billetera de cuero cuesta Bs 450. ¿Cuántas te gustaría?') });
@@ -93,12 +94,23 @@ describe('del pedido al QR', () => {
     expect(t.mensajes[0]?.cuerpo).toMatch(/Recoge su pedido en: Calle Claudio Aliaga 1231/);
     expect(t.mensajes[0]?.cuerpo).not.toMatch(/envío/i);
     expect(t.mensajes[1]?.tipo).toBe('image');
-    expect((t.mensajes[1]?.payload['image'] as any).id).toBe(MEDIA_QR); // eslint-disable-line @typescript-eslint/no-explicit-any
-    expect(JSON.stringify(t.mensajes[1]?.payload)).not.toMatch(/"link"/);
+    // El QR sale por ENLACE (la imagen que sirve la consola), nunca por el id de medio `venta.mediaIdQr` (22/12/2026).
+    expect((t.mensajes[1]?.payload['image'] as any).link).toBe('https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'); // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect((t.mensajes[1]?.payload['image'] as any).id).toBeUndefined(); // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(JSON.stringify(t.mensajes[1]?.payload)).not.toContain(MEDIA_QR);
     const rep = t.llamadas.ingesta.find((x) => x['evento'] === 'qr_enviado');
     expect(rep).toMatchObject({ evento: 'qr_enviado', reglaCobro: 2, monto: 900 });
     expect(fichas(m)[ANA].qrHastaMs).toBeGreaterThan(m.ahora());
     expect(fichas(m)[ANA].pedidos).toBe(1);
+  });
+  it('NEGADO: con la imagen del QR fuera de la lista blanca no sale ninguna imagen ni se registra `qr_enviado`', () => {
+    const m = crear({ modeloDice: entregaEnElSegundoTurno(pide([{ id: BIL, cantidad: 2 }], { entrega: ENTREGA })) });
+    const panel = panelOk();
+    m.dobles['Traer configuración'] = () => ({ ...panel, body: { ...panel.body, cobro: { activo: true, qr: { url: 'https://qr.example.com/q.png' }, pendiente: false, regla: 2 } } });
+    const t = confirmar(m);
+    expect(t.mensajes.every((x) => x.tipo !== 'image')).toBe(true);
+    expect(JSON.stringify(t.mensajes.map((x) => x.payload))).not.toContain('qr.example.com');
+    expect(t.llamadas.ingesta.some((x) => x['evento'] === 'qr_enviado')).toBe(false);
   });
   it('el reporte del QR lleva ids, cantidades y entrega para el pedido de la Consola; nunca precio, nombre ni total del modelo', () => {
     const m = crear({ modeloDice: entregaEnElSegundoTurno(pide([{ id: BIL, cantidad: 2, precio: 1 }], { entrega: ENTREGA, total: 1 })) });

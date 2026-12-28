@@ -21,6 +21,7 @@ const ENVOLTORIO = join(RAIZ, 'scripts', 'verificar-salida-persona.sh');
 
 type R = { id: string; estado: string; motivo: string; aviso?: string; tipoEnvio?: string };
 const mod = await import('../../scripts/plataforma/verificar-salida-persona.mjs') as unknown as {
+  chequeoAdjuntos: (nodos: unknown[], conexiones: unknown, medios: boolean, canal?: string) => Record<string, unknown>;
   analizarArgumentos: (a: string[], env?: Record<string, string>) => { ok: boolean; problemas?: string[]; cfg?: Record<string, unknown> };
   verificar: (cfg: Record<string, unknown>, deps: Record<string, unknown>) => Promise<number>;
   chequeoTimbre: (ruta: string | null, post: (u: string, c: string) => Promise<number>, real?: string) => Promise<R>;
@@ -42,7 +43,7 @@ const HOST_EMU = '127.0.0.1:1';
 const PROY_DEMO = 'demo-novuchat-pruebas';
 const ALIAS = 'cliente09';
 const TENANT = 'tienda-prueba';
-const PHONE = 'PHONEID-MARCADOR-777';
+const PHONE = '999999000000777'; // sintético: solo dígitos, como un phoneNumberId
 const ENV = { GCP_PROJECT_ID_PROD: M.proyProd, GCP_PROJECT_ID_STAGING: M.proyStg };
 const RUTA = `https://${M.host}/webhook/${M.capacidad}`;
 const MAPA = JSON.stringify({ [ALIAS]: { ruta: RUTA, clave: M.clave } });
@@ -57,7 +58,7 @@ type Over = {
   ruta?: Record<string, unknown> | null; rutas?: number; ficha?: Record<string, unknown> | null; dbFalla?: boolean;
   funciones?: Record<string, string>; gcloudFalla?: boolean; versionSecreto?: string; mapa?: string; mapaLatest?: string; logs?: string; totales?: string;
   workflow?: Record<string, unknown>; n8nCaido?: boolean; ejecuciones?: unknown; n8nEntorno?: { base: string; clave: string };
-  timbre?: number; encenderCodigo?: number;
+  timbre?: number; encenderCodigo?: number; asistentes?: unknown[];
 };
 const nodosOk = () => [
   { name: 'Timbre', parameters: { path: M.capacidad, authentication: 'headerAuth' }, credentials: { httpHeaderAuth: { id: 'c1', name: 'Timbre cred' } } },
@@ -66,6 +67,20 @@ const nodosOk = () => [
   { name: 'Confirmar', credentials: { httpHeaderAuth: { id: 'c2', name: 'Ingesta cred' } } },
   { name: 'Enviar por el relé', credentials: { httpHeaderAuth: { id: 'c3', name: 'Rele cred' } } },
   { name: 'Enviar por Graph', credentials: { whatsAppApi: { id: 'c4', name: 'Graph cred' } } },
+];
+// El asistente PUBLICADO del número (lo que 4h coteja contra la ruta): un Set con el número y un HTTP que envía.
+const URL_RELE = 'http://rele.interno.test:8080';
+const URLS = { rele: `${URL_RELE}/v1/envio/mensajes/123`, graph: 'https://graph.facebook.com/v26.0/123/messages' };
+const asistente = (canal: 'rele' | 'graph', o: { phone?: string; active?: boolean; id?: string; nombre?: string; desactivado?: boolean } = {}) => ({
+  id: o.id ?? 'a1', name: o.nombre ?? 'Asistente sintetico', active: o.active ?? true, versionId: 'av1', activeVersionId: 'av1',
+  nodes: [
+    { name: 'Config base', type: 'n8n-nodes-base.set', parameters: { assignments: { assignments: [{ name: 'phoneNumberIdEsperado', value: o.phone ?? PHONE }] } } },
+    { name: 'Enviar', type: 'n8n-nodes-base.httpRequest', ...(o.desactivado ? { disabled: true } : {}), parameters: { url: URLS[canal] } },
+  ],
+});
+const nodosRele = () => [
+  ...nodosOk().filter((n) => !['Enviar por Graph', 'Config base'].includes(n.name)),
+  { name: 'Config base', parameters: { assignments: { assignments: [{ name: 'phoneNumberId', value: PHONE }, { name: 'releBaseUrl', value: URL_RELE }] } } },
 ];
 const flujoOk = () => ({ id: 'w1', name: `NovuChat — Salida de persona (${ALIAS})`, active: true, versionId: 'v9', activeVersionId: 'v9', nodes: nodosOk() });
 const reciente = (status: string) => ({ status, startedAt: new Date(Date.now() - 60_000).toISOString() });
@@ -104,7 +119,7 @@ function mundo(o: Over = {}) {
   const n8n = async (ruta: string) => {
     llamadas.n8n.push(ruta);
     if (o.n8nCaido) return { status: 0, json: null };
-    if (ruta.startsWith('/workflows?')) return { status: 200, json: { data: [{ id: 'w1', name: `NovuChat — Salida de persona (${ALIAS})` }], nextCursor: null } };
+    if (ruta.startsWith('/workflows?')) return { status: 200, json: { data: [{ id: 'w1', name: `NovuChat — Salida de persona (${ALIAS})` }, ...(o.asistentes ?? [asistente(o.ruta?.['canalSalida'] === 'rele' ? 'rele' : 'graph')])], nextCursor: null } };
     if (ruta.startsWith('/workflows/')) return { status: 200, json: { ...flujoOk(), ...(o.workflow ?? {}) } };
     if (ruta.startsWith('/executions')) return { status: 200, json: { data: o.ejecuciones ?? [reciente('success'), reciente('success')] } };
     return { status: 404, json: null };
@@ -209,7 +224,7 @@ describe('el proceso (sin red: los argumentos malos salen antes de tocar nada)',
 describe('todo en orden', () => {
   it('todos OK, salida 0, y NINGÚN valor sembrado aparece en la salida', async () => {
     const r = await corre();
-    for (const id of ['1a', '1b', '2', '3', '4a', '4b', '4c', '4d', '4e', '5a', '5b']) expect(r.estado(id), id).toBe('OK');
+    for (const id of ['1a', '1b', '2', '3', '4a', '4b', '4c', '4d', '4e', '4h', '5a', '5b']) expect(r.estado(id), id).toBe('OK');
     expect(r.codigo).toBe(0);
     sinSecretos(r.texto);
     expect(r.texto).toContain('produccion');
@@ -247,8 +262,9 @@ describe('1 · Firestore', () => {
     expect((await corre({ rutas: 2 })).estado('1a')).toBe('FALLA');
   });
   it('canal relé: OK con aviso', async () => {
-    const r = await corre({ ruta: { canalSalida: 'rele' } });
+    const r = await corre({ ruta: { canalSalida: 'rele' }, workflow: { nodes: nodosRele() } });
     expect(r.estado('1a')).toBe('OK');
+    expect(r.estado('4h')).toBe('OK');
     expect(r.texto).toContain('aviso');
     expect(r.texto).toContain('relé');
   });
@@ -640,7 +656,7 @@ describe('lector de n8n: la lista de flujos espera más y se repite una vez', ()
     const r = await (await import('../../scripts/plataforma/verificar-salida-persona.mjs') as unknown as { chequeoN8n: (c: unknown, n: unknown, r: string | null, p: string | null) => Promise<{ resultados: R[] }> })
       .chequeoN8n({ alias: 'demoA' }, t.lector, null, null);
     expect(r.resultados.every((x) => x.estado !== 'OK')).toBe(true);
-    expect(r.resultados.length).toBe(8); // 4a a 4g y 5a
+    expect(r.resultados.length).toBe(9); // 4a a 4h y 5a
   });
 });
 
@@ -719,7 +735,7 @@ describe('4f · la rama de adjuntos (B5)', () => {
     expect(r.estado('4f')).toBe('FALLA');
     expect(r.texto).toContain('informativo: sin --medios no cuenta');
     expect(r.codigo).toBe(0);
-    expect(r.texto).toContain('Resumen: 11 OK, 0 FALLA, 0 NO SE PUDO.');
+    expect(r.texto).toContain('Resumen: 12 OK, 0 FALLA, 0 NO SE PUDO.');
   });
 
   it('4f depende de 4a: borrador distinto de lo publicado, o sin versión publicada => NO SE PUDO (aunque la cadena esté bien)', async () => {
@@ -736,7 +752,7 @@ describe('4f · la rama de adjuntos (B5)', () => {
     const r = await corre(flujo(nodosAdj(), cadena(), { versionId: 'v10' }));
     expect(r.estado('4f')).toBe('NO SE PUDO');
     expect(r.texto).toMatch(/4f .*informativo: sin --medios no cuenta/);
-    expect(r.texto).toContain('Resumen: 10 OK, 1 FALLA, 0 NO SE PUDO.');   // solo 4a falla; 4f no entra
+    expect(r.texto).toContain('Resumen: 11 OK, 1 FALLA, 0 NO SE PUDO.');   // solo 4a falla; 4f no entra
   });
 
   it('con n8n caído: sin --medios, código 3 y resumen SIN 4f; con --medios el NO SE PUDO de 4f cuenta', async () => {
@@ -832,5 +848,227 @@ describe('4g · la salida publicada admite plantillas (Retomar, contrato C5)', (
     expect(mod.analizarArgumentos([...buenos, '--plantillas'], ENV).cfg?.['plantillas']).toBe(true);
     expect(mod.analizarArgumentos(buenos, ENV).cfg?.['plantillas']).toBe(false);
     expect(mod.analizarArgumentos([...buenos, '--plantillas', '--plantillas'], ENV).ok).toBe(false);
+  });
+});
+
+// ===========================================================================
+describe('4h · canal de la ruta = canal del flujo (línea que solo envía por el relé)', () => {
+  const RELE = { canalSalida: 'rele' };
+  const rele = (o: Over = {}, cfg: Record<string, unknown> = {}) => corre({ ruta: RELE, workflow: { nodes: nodosRele() }, ...o }, cfg);
+  const conConfig = (valor: string | null) => nodosRele().map((n) => (n.name === 'Config base'
+    ? { name: 'Config base', parameters: { assignments: { assignments: [{ name: 'phoneNumberId', value: PHONE }, ...(valor === null ? [] : [{ name: 'releBaseUrl', value: valor }])] } } } : n));
+
+  it('ruta y flujo de acuerdo en los dos canales: 4h OK, salida 0; en el relé 4b y 4c no exigen Graph', async () => {
+    for (const r of [await corre(), await rele()]) {
+      for (const id of ['4b', '4c', '4h']) expect(r.estado(id), id).toBe('OK');
+      expect(r.codigo).toBe(0);
+      expect(r.texto).not.toContain(URL_RELE);
+      sinSecretos(r.texto);
+    }
+  });
+  it('NEGATIVA: en ruta graph, un flujo sin Enviar por Graph falla en 4b y 4h', async () => {
+    const r = await corre({ workflow: { nodes: nodosRele() } });
+    expect(r.estado('4b')).toBe('FALLA');
+    expect(r.estado('4h')).toBe('FALLA');
+  });
+  it.each([
+    ['relé inerte', conConfig('http://relay-inerte.invalid')],
+    ['URL con marcador', conConfig('REEMPLAZAR_URL_INTERNA_DEL_RELE')],
+    ['sin URL del relé', conConfig(null)],
+    ['sin el nodo del relé', nodosRele().filter((n) => n.name !== 'Enviar por el relé')],
+    ['credencial inerte', nodosRele().map((n) => (n.name === 'Enviar por el relé' ? { ...n, credentials: { httpHeaderAuth: { id: 'c3', name: 'Relé inerte (cliente09)' } } } : n))],
+  ])('NEGATIVA: ruta rele con %s: 4h FALLA', async (_n, nodes) => {
+    const r = await rele({ workflow: { nodes } });
+    expect(r.estado('4h')).toBe('FALLA');
+    expect(r.codigo).toBe(1);
+  });
+  it('NEGATIVA: ruta rele con un nodo de Graph que usa la credencial del relé: 4c FALLA', async () => {
+    const nodes = [...nodosRele(), { name: 'Enviar por Graph', credentials: { httpHeaderAuth: { id: 'c3', name: 'Rele cred' } } }];
+    expect((await rele({ workflow: { nodes } })).estado('4c')).toBe('FALLA');
+  });
+  it('EL CASO REAL: ruta sin canal, Graph con la credencial del relé y asistente por el relé: 4h FALLA y --encender no invoca nada', async () => {
+    const nodes = nodosOk().map((n) => (n.name === 'Enviar por Graph' ? { ...n, credentials: { httpHeaderAuth: { id: 'c3', name: 'Rele cred' } } } : n));
+    const r = await corre({ workflow: { nodes }, asistentes: [asistente('rele')] }, { encender: true, aplicar: true, respaldo: '/r.json', confirmo: TENANT });
+    expect(r.estado('4h')).toBe('FALLA');
+    for (const id of ['1a', '1b', '2', '3', '4a', '4b', '4c', '4d', '4e']) expect(r.estado(id), id).toBe('OK');
+    expect(r.llamadas.encender).toHaveLength(0);
+    expect(r.codigo).not.toBe(0);
+  });
+  it('NEGATIVAS: asistente por relé con ruta graph, y asistente por Graph con ruta rele', async () => {
+    expect((await corre({ asistentes: [asistente('rele')] })).estado('4h')).toBe('FALLA');
+    expect((await rele({ asistentes: [asistente('graph')] })).estado('4h')).toBe('FALLA');
+  });
+  const queNoDeciden = () => [asistente('rele', { active: false }), asistente('rele', { phone: '111111' }), asistente('rele', { desactivado: true }),
+    asistente('rele', { nombre: 'NovuChat — Salida de persona (otro)' }), asistente('rele', { id: 'w1' })];
+  it('ruta graph: un asistente inactivo, de otro número, con el envío desactivado o que es una «Salida de persona» no decide: OK con aviso', async () => {
+    for (const a of [...queNoDeciden(), []].map((x) => [x].flat())) {
+      const r = await corre({ asistentes: a });
+      expect(r.estado('4h')).toBe('OK');
+      expect(r.texto).toContain('no decide el canal');
+    }
+    const ambos = await corre({ asistentes: [asistente('rele'), asistente('graph', { id: 'a2' })] });
+    expect(ambos.estado('4h')).toBe('OK');
+    expect(ambos.texto).toContain('no decide el canal');
+  });
+  it('NEGATIVAS: en ruta rele, lo que no decide (nada, inactivo, otro número, «ambos») es NO SE PUDO y --encender no invoca nada', async () => {
+    const casos = [[], ...queNoDeciden().map((a) => [a]), [asistente('rele'), asistente('graph', { id: 'a2' })]];
+    for (const asistentes of casos) {
+      const r = await rele({ asistentes }, { encender: true });
+      expect(r.estado('4h')).toBe('NO SE PUDO');
+      expect(r.llamadas.encender).toHaveLength(0);
+      expect(r.codigo).toBe(3);
+    }
+  });
+  const BORRADORES = [{ versionId: 'av2' }, { activeVersionId: null }, { versionId: undefined }];
+  it('ruta graph: cambios sin publicar (del asistente o de otro flujo activo del número) NO cortan: OK con aviso', async () => {
+    for (const cambio of BORRADORES) {
+      for (const asistentes of [[{ ...asistente('graph'), ...cambio }], [asistente('graph'), { ...asistente('graph', { id: 'a2' }), ...cambio }]]) {
+        const r = await corre({ asistentes }, { encender: true });
+        expect(r.estado('4h'), JSON.stringify(cambio)).toBe('OK');
+        expect(r.texto).toContain('el asistente tiene cambios sin publicar; no se pudo cotejar el canal');
+        expect(r.llamadas.encender).toHaveLength(1);
+        expect(r.codigo).toBe(0);
+      }
+    }
+  });
+  it('NEGATIVAS: en ruta rele, cambios sin publicar es NO SE PUDO y --encender no invoca nada', async () => {
+    for (const cambio of BORRADORES) {
+      const r = await rele({ asistentes: [{ ...asistente('rele'), ...cambio }] }, { encender: true });
+      expect(r.estado('4h'), JSON.stringify(cambio)).toBe('NO SE PUDO');
+      expect(r.texto).toContain('el asistente tiene cambios sin publicar');
+      expect(r.llamadas.encender).toHaveLength(0);
+      expect(r.codigo).toBe(3);
+    }
+  });
+  it('n8n que no informa activeVersionId en la lista: ruta graph OK con aviso (no corta a un comercio sano); ruta rele NO SE PUDO', async () => {
+    const viejo = (canal: 'rele' | 'graph') => { const { versionId: _v, activeVersionId: _a, ...w } = asistente(canal); return [w]; };
+    const g = await corre({ asistentes: viejo('graph') });
+    expect(g.estado('4h')).toBe('OK');
+    expect(g.codigo).toBe(0);
+    expect(g.texto).toContain('n8n no informa la versión publicada');
+    expect((await rele({ asistentes: viejo('rele') })).estado('4h')).toBe('NO SE PUDO');
+  });
+  it('el número se lee como en el cargador («=», espacios, entero); un texto que no son dígitos no cuenta', async () => {
+    for (const phone of [`=${PHONE}`, `  = ${PHONE} `, Number(PHONE)]) {
+      expect((await corre({ asistentes: [asistente('rele', { phone: phone as string })] })).estado('4h'), String(phone)).toBe('FALLA');
+    }
+    for (const phone of [`${PHONE}x`, `==${PHONE}`, `={{ '${PHONE}' }}`]) {
+      expect((await corre({ asistentes: [asistente('rele', { phone })] })).estado('4h'), phone).toBe('OK');
+    }
+  });
+  it('sin ruta utilizable (1a falla): 4h NO SE PUDO', async () => {
+    expect((await corre({ ruta: null })).estado('4h')).toBe('NO SE PUDO');
+  });
+  it('NEGATIVA: ruta rele con --medios y un flujo SIN la cadena de adjuntos: 4f FALLA y la salida es 1', async () => {
+    const r = await rele({}, { medios: true });
+    expect(r.estado('4f')).toBe('FALLA');
+    expect(r.texto).toContain('falta el nodo Subir al relé');
+    expect(r.codigo).toBe(1);
+  });
+});
+
+// ===========================================================================
+describe('4f · adjuntos por el relé (ruta «rele»)', () => {
+  type Nodo = Record<string, unknown> & { name: string };
+  const RELE = { canalSalida: 'rele' };
+  const CRED = { httpHeaderAuth: { id: 'c3', name: 'Rele cred' } };
+  type Opc = { cabeceras?: Record<string, string | null>; sin?: string[]; desactivar?: string[]; cred?: Record<string, unknown> };
+  const nodos = (o: Opc = {}): Nodo[] => {
+    const cab = { 'X-NovuChat-Adjuntos': '1', 'X-NovuChat-Adjuntos-Rele': '1', ...(o.cabeceras ?? {}) };
+    const lista: Nodo[] = [
+      ...(nodosRele().filter((n) => n.name !== 'Reclamar') as Nodo[]),
+      { name: 'Reclamar', credentials: { httpHeaderAuth: { id: 'c2', name: 'Ingesta cred' } }, parameters: { sendHeaders: true, headerParameters: { parameters:
+        Object.entries(cab).filter(([, v]) => v !== null).map(([name, value]) => ({ name, value })) } } },
+      { name: 'Subir al relé', credentials: CRED }, { name: 'Enviar adjunto por el relé', credentials: CRED },
+      ...['Planificar lote', 'Por canal', 'Leer adjunto', 'Preparar subida', '¿Se sube?', 'Preparar envío del adjunto', '¿Se envía el adjunto?', 'Juntar salidas', 'Resultado del envío'].map((name) => ({ name })),
+    ];
+    return lista.filter((n) => !(o.sin ?? []).includes(n.name)).map((n) => ({
+      ...n,
+      ...((o.desactivar ?? []).includes(n.name) ? { disabled: true } : {}),
+      ...(o.cred && n.name in o.cred ? { credentials: o.cred[n.name] } : {}),
+    }));
+  };
+  const a = (b: string) => ({ main: [[{ node: b, type: 'main', index: 0 }]] });
+  // Con el bucle del barrido entero (Confirmar → Reclamar → Planificar lote → Por canal), como el flujo real.
+  const cadena = (cambios: Record<string, string | null> = {}) => {
+    const c: Record<string, string | null> = {
+      Reclamar: 'Planificar lote', 'Planificar lote': 'Por canal', 'Por canal': 'Leer adjunto', 'Leer adjunto': 'Preparar subida',
+      'Preparar subida': '¿Se sube?', '¿Se sube?': 'Subir al relé', 'Subir al relé': 'Preparar envío del adjunto',
+      'Preparar envío del adjunto': '¿Se envía el adjunto?', '¿Se envía el adjunto?': 'Enviar adjunto por el relé',
+      'Enviar adjunto por el relé': 'Juntar salidas', 'Juntar salidas': 'Resultado del envío', 'Resultado del envío': 'Confirmar', Confirmar: 'Reclamar', ...cambios,
+    };
+    return Object.fromEntries(Object.entries(c).filter(([, v]) => v !== null).map(([k, v]) => [k, a(v as string)]));
+  };
+  const rele = (n: Nodo[], c: unknown, cfg: Record<string, unknown> = { medios: true }) => corre({ ruta: RELE, workflow: { nodes: n, connections: c } }, cfg);
+
+  it('cadena completa: 4f OK con y sin --medios, y con --medios la salida es 0', async () => {
+    for (const cfg of [{}, { medios: true }]) {
+      const r = await rele(nodos(), cadena(), cfg);
+      expect(r.estado('4f'), r.texto).toBe('OK');
+      expect(r.codigo, r.texto).toBe(0);
+      sinSecretos(r.texto);
+    }
+  });
+
+  const rotos: Array<[string, Nodo[], unknown]> = [
+    ['sin la cabecera X-NovuChat-Adjuntos', nodos({ cabeceras: { 'X-NovuChat-Adjuntos': null } }), cadena()],
+    ['sin la cabecera X-NovuChat-Adjuntos-Rele', nodos({ cabeceras: { 'X-NovuChat-Adjuntos-Rele': null } }), cadena()],
+    ['cabecera del relé en 0', nodos({ cabeceras: { 'X-NovuChat-Adjuntos-Rele': '0' } }), cadena()],
+    ['cabecera del relé en true', nodos({ cabeceras: { 'X-NovuChat-Adjuntos-Rele': 'true' } }), cadena()],
+    ...['Por canal', 'Leer adjunto', 'Subir al relé', 'Enviar adjunto por el relé'].flatMap((n): Array<[string, Nodo[], unknown]> => [
+      [`falta ${n}`, nodos({ sin: [n] }), cadena()], [`${n} desactivado`, nodos({ desactivar: [n] }), cadena()]]),
+    ...['Por canal', 'Leer adjunto', 'Preparar subida', '¿Se sube?', 'Subir al relé', 'Preparar envío del adjunto', '¿Se envía el adjunto?', 'Enviar adjunto por el relé']
+      .map((n): [string, Nodo[], unknown] => [`cortada la salida de ${n}`, nodos(), cadena({ [n]: null })]),
+    ['la subida salta directo a Juntar salidas (el bucle no la salva)', nodos(), cadena({ 'Subir al relé': 'Juntar salidas' })],
+    ['Por canal salta directo al envío (el bucle no la salva)', nodos(), cadena({ 'Por canal': 'Juntar salidas' })],
+    ['la cadena sube a Meta y no al relé', [...nodos(), { name: 'Subir a Meta' }], cadena({ '¿Se sube?': 'Subir a Meta', 'Subir a Meta': 'Preparar envío del adjunto' })],
+    ...['Subir al relé', 'Enviar adjunto por el relé'].flatMap((n): Array<[string, Nodo[], unknown]> => [
+      [`${n} con otra credencial`, nodos({ cred: { [n]: { httpHeaderAuth: { id: 'c2', name: 'Ingesta cred' } } } }), cadena()],
+      [`${n} con el mismo id y otro tipo`, nodos({ cred: { [n]: { whatsAppApi: { id: 'c3', name: 'Rele cred' } } } }), cadena()],
+      [`${n} sin credencial`, nodos({ cred: { [n]: undefined } }), cadena()],
+    ]),
+  ];
+  it.each(rotos)('NEGATIVA: 4f FALLA y con --medios la salida es 1: %s', async (_n, n, c) => {
+    const r = await rele(n, c);
+    expect(r.estado('4f'), r.texto).toBe('FALLA');
+    expect(r.codigo).toBe(1);
+    sinSecretos(r.texto);
+  });
+
+  it('SIN --medios un 4f roto por el relé es informativo y no cambia el veredicto', async () => {
+    const r = await rele(nodos({ cabeceras: { 'X-NovuChat-Adjuntos-Rele': null } }), cadena(), {});
+    expect(r.estado('4f')).toBe('FALLA');
+    expect(r.texto).toContain('informativo: sin --medios no cuenta');
+    expect(r.codigo).toBe(0);
+  });
+
+  it('el flujo real versionado, entero y sin los nodos de Graph, pasa 4f por el relé con la credencial puesta', () => {
+    const j = JSON.parse(readFileSync(join(RAIZ, 'Flujos', 'salida-de-persona.json'), 'utf8')) as { nodes: Nodo[]; connections: Record<string, unknown> };
+    const conId = j.nodes.map((n) => {
+      const c = n['credentials'] as Record<string, { name: string }> | undefined;
+      return c ? { ...n, credentials: Object.fromEntries(Object.entries(c).map(([t, v]) => [t, { ...v, id: v.name }])) } : n;
+    });
+    const sinGraph = conId.filter((n) => !['Enviar por Graph', 'Subir a Meta', 'Enviar adjunto por Graph'].includes(n.name));
+    for (const lista of [conId, sinGraph]) expect(mod.chequeoAdjuntos(lista, j.connections, true, 'rele')).toMatchObject({ estado: 'OK' });
+    const sinCabecera = conId.map((n) => (n.name === 'Reclamar' ? { ...n, parameters: { sendHeaders: true, headerParameters: { parameters: [{ name: 'X-NovuChat-Adjuntos', value: '1' }] } } } : n));
+    expect(mod.chequeoAdjuntos(sinCabecera, j.connections, true, 'rele')).toMatchObject({ estado: 'FALLA' });
+  });
+});
+
+describe('5a · flujo que no guarda ejecuciones', () => {
+  const ninguna = { saveDataSuccessExecution: 'none', saveDataErrorExecution: 'none' };
+  it('«none» sin ejecuciones no corta: NO SE PUDO informativo, código 0', async () => {
+    const r = await corre({ ejecuciones: [], workflow: { settings: ninguna } });
+    expect(r.estado('5a')).toBe('NO SE PUDO');
+    expect(r.codigo).toBe(0);
+    expect(r.texto).toContain('0 NO SE PUDO');
+  });
+  it('NEGATIVAS: con una ejecución en error es FALLA; con un solo «none» o un HTTP 500 sigue cortando', async () => {
+    expect((await corre({ ejecuciones: [reciente('error')], workflow: { settings: ninguna } })).codigo).toBe(1);
+    expect((await corre({ ejecuciones: [], workflow: { settings: { saveDataSuccessExecution: 'none' } } })).codigo).toBe(3);
+    const m = mundo({ workflow: { settings: ninguna } });
+    const base = m.deps.n8n;
+    m.deps.n8n = async (ruta: string) => (ruta.startsWith('/executions') ? { status: 500, json: null } : base(ruta));
+    expect(await mod.verificar(cfgBase(), m.deps)).toBe(3);
   });
 });

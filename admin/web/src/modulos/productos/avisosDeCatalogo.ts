@@ -46,6 +46,7 @@ export const AVISO_TIENDA_EN_LINEA = 'Su asistente ofrece el catálogo de su tie
 export const TEXTO_FOTO = 'La dirección de una foto que ya tenga publicada (su web, su Drive con enlace público, '
   + 'su Instagram). Se muestra en su catálogo web desde donde está; si la borra de allá, deja de verse. '
   + 'Tiene que empezar con https://.';
+export const TEXTO_FOTO_SUBIDA = 'O suba la foto desde su equipo: se achica para que cargue rápido y se ve entera, sin recortes.';
 
 /** El texto del precio vacío. Solo afirma lo que hace el asistente cuando este usa la lista. */
 export function textoPrecioVacio(o: { conAgenda: boolean; usaLista: boolean; conCatalogoWeb: boolean }): string {

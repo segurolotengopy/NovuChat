@@ -14,9 +14,10 @@ const mezcla = (t: string): boolean => TU.test(t) && USTED.test(t);
 const itemAr = { ...CATALOGO[1], moneda: 'ARS', precio: 450000, precioCentavos: 45000000, stock: 10, disponible: true };
 const textoDe = (t: { mensajes: { cuerpo: string }[] }): string[] => t.mensajes.map((x) => x.cuerpo);
 
+// Orden de Andres del 23/12/2026: Casa Bermejo apagó el alias (`argentina-pago-con-recepcion-23-12.test.ts`); aquí se prueba la pieza común con el dato ENCENDIDO.
 function camino(mercado: 'BO' | 'AR', usted: boolean): string[] {
   const from = mercado === 'AR' ? ARGENTINO : ANA;
-  const o: Opciones = { modeloDice: modeloDeNombre(), base: usted ? { tratamiento: 'usted' } : {}, ...(mercado === 'AR' ? { catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [itemAr] as never) } : {}) };
+  const o: Opciones = { modeloDice: modeloDeNombre(), base: { cobroPorAliasAr: true, ...(usted ? { tratamiento: 'usted' } : {}) }, ...(mercado === 'AR' ? { catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [itemAr] as never) } : {}) };
   const m = crear(o);
   const out: string[] = [];
   out.push(...textoDe(hablar(m, from, mTexto('quiero una billetera'))));

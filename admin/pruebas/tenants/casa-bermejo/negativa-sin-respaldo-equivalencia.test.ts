@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RAIZ_REPO } from '../../core/fuente-vm';
+import { sinElControl } from './mundo';
 
 const leer = (r: string): string => readFileSync(join(RAIZ_REPO, r), 'utf8');
 const sha = (t: string): string => createHash('sha256').update(t).digest('hex');
@@ -28,8 +29,45 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 16/12/2026 (ronda 1 del PR 1350, y de nuevo al traer el bloque 2 de main): re-fijadas al traer main y sacar lo propio del comercio de la pieza D a dato.
   // 16/12/2026: re-fijadas por la etapa E4 de la migración de Casa Bermejo (integra las piezas comunes D, E, C, B1, B2, A2, A1 y F; el texto de la pieza de negativa no cambia: solo cambia el código propio que la rodea y la equivalencia la prueba `paridad.test.ts`, 0 diferencias nuevas).
   // 17/12/2026: re-fijadas por P0 de E5/E6 (renombre `bm*` → `vx*` y partición de `bm-venta.js` en cinco archivos `externo-*.js`; sin cambio de conducta: lo prueba `paridad.test.ts`, 0 diferencias).
-  'casa-bermejo.json': '829ef19f-c1818295-e2572f50-276b0e43-fb466da2-ce321e67-7bc80bf4-08dd79c3'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': 'cde32934-1230b72a-f5ec9caa-3d9052e5-0321e8fe-62fc7d9d-9ceaca5e-80ced1e5'.replace(/-/g, ''),
+  // 18/12/2026: re-fijadas en la ronda 1 del PR 1366 (nombres inventados en la pieza de nombre completo, intro propia de la anulación fallida y nuevas piezas en la prueba).
+  // 19/12/2026: re-fijadas por la tanda 2 de Walisuma (piezas comunes con opciones apagadas: `entrega.js`, `pedido-de-venta.js`, `intencion-de-pedido.js`, `leer-imagen.js`, `tiendas.js`, `envio.js`, `negativa-sin-respaldo.js`); Casa Bermejo no cambia de conducta: su suite y su paridad estricta siguen sin diferencias declaradas.
+  // 20/12/2026: re-fijadas por la tanda de 29 casos (prompt de Haiku: las Reglas de Oro repiten texto de Silvana; solo cambia `config-base.json`, sin cambio de nodos ni de mensajes por conversación).
+  // 20/12/2026: re-fijadas por los sueltos (plegado de homóglifos del filtro común de pago, tope del catálogo del turno, atributos contra la ficha y lugares como dato; solo cambia el código de los nodos, sin cambio de nodos ni de mensajes por conversación).
+  // 20/12/2026: re-fijadas por la medición de la batería de Silvana sobre producción (una sola bienvenida en el saludo en ráfaga con lugar, y la red de pago afirmado ya no toma «no tengo un dato verificado» por un pago; solo cambia el código de los nodos, sin cambio de nodos ni de mensajes por conversación).
+  // 20/12/2026: re-fijadas por la excepción de la red de pago para «te confirmo el monto … con recepción» y la forma «confirmé» que faltaba (mismo motivo, sin cambio de nodos ni de mensajes por conversación).
+  // 20/12/2026, tarde: re-fijadas por el número del modelo que no es un importe, por «no quiero darte un monto que no esté verificado», por la cantidad de stock, por el catálogo del turno en su orden si cabe y por «$ARS N» → «ARS N» (sin cambio de nodos ni de mensajes por conversación).
+  // 20/12/2026: re-fijadas por la política «el pago total debe estar / tiene que estar / se confirma antes del despacho» en la excepción de la red de pago (sin cambio de nodos ni de mensajes por conversación).
+  // 21/12/2026: re-fijadas por la pregunta por la garantía con error de tipeo en el cierre (`qdSinTipeo` y `qdEsPregunta` de `consultas-del-cliente.js`; sin cambio de nodos ni de mensajes por conversación).
+  // 21/12/2026: re-fijadas por «¿qué televisores smart tienen?» (el rasgo de televisor pasa a consulta libre en `decision-del-turno.js`; solo cambia el código de los nodos, sin cambio de nodos ni de mensajes por conversación).
+  // 21/12/2026: re-fijadas al integrar en una rama las tres correcciones del cierre (garantía con error de tipeo, smart TV y el rótulo de la ciudad).
+  // 21/12/2026: re-fijadas por «Responde y vuelve a pedir» (botón de Andres: una pregunta en el cierre la contesta el asistente y el mismo mensaje repite el paso; solo cambia el código de los nodos, sin cambio de nodos ni de mensajes por conversación).
+  // 21/12/2026: re-fijadas SOLO por la ronda 2 del PR #1395: el filtro común de promesas (tercera persona y contacto) y, en el módulo de venta, el rescate que sigue el pedido; Walisuma además existencias en positivo y cantidades en palabras por dato.
+  // 21/12/2026: re-fijadas al unir main (ronda 2 del PR #1395) con las correcciones del cierre.
+  // 21/12/2026: re-fijadas por la revisión del PR #1400 (en el cierre no sale lo que el modelo diga del envío ni un plazo; más formas de preguntar por la garantía; sin cambio de nodos ni de mensajes por conversación).
+  // 21/12/2026: re-fijadas por la tanda 5 de Walisuma, D9 = A (botón de Andres del 21/12/2026): Casa Bermejo incluye la pieza común `promesa-diferida.js` y, con la compuerta apagada, una promesa diferida del modelo pasa a la encargada con botón y aviso (`externo-modelo.js`, una línea).
+  // 21/12/2026, noche: re-fijadas por la tanda aparte (rango de precios de otra familia, una sola pregunta en envíos, sin segundo saludo del modelo, «equipo» como aparato, red del envío en el cierre y en el pase; sin cambio de nodos ni de mensajes por conversación).
+  // 21/12/2026, noche: re-fijadas al unir main (tanda 5 de Walisuma, PR #1405) con la tanda aparte.
+  // 21/12/2026, noche: re-fijadas por «quiero 1 unidad» con el texto libre (lo ofrecido sale de las piezas que nombra el texto del modelo) y por «Quitar la frase, sin pase» (botón de Andres: la promesa del modelo sobre el costo o el plazo del envío se quita del texto; sin cambio de nodos ni de mensajes por conversación).
+  // 22/12/2026: re-fijadas por la elección entre las piezas ofrecidas (orden de Andres «Sí, corrígelas»: «quiero 1 unidad» anota la pieza que el cliente nombró; «el 130» se resuelve primero entre las ofrecidas; la lista en tú; ronda 2: una pregunta no anota y las dos marcas caducan; ronda 3: la negación no elige; sin cambio de nodos ni de mensajes por conversación).
+  // 23/12/2026: re-fijadas por el botón «Ver catálogo» al volver a saludar y al pedir «catálogo» o «categorías» (`dvPideCatalogo`; reclamo de Andres; sin cambio de nodos ni de mensajes por conversación).
+  // 23/12/2026: re-fijadas por la auditoría de la comercial (puntos 2 a 7 y decisiones 1 a 5 de Andres; sin cambio de nodos ni de mensajes por conversación al cliente).
+  // 23/12/2026: re-fijadas por el QR de cobro real por enlace, autorizado por Andres, botón, 22/12/2026: cambian los nodos de cobro y de guardado saliente de cada JSON (+2 nodos por flujo, 0 mensajes por conversación); incluye además la lista blanca de la imagen del QR real y las marcas del guion en una pasada.
+  // 23/12/2026: re-fijadas al unir main (PR #1426, botón «Ver catálogo», y PR #1428) con el QR por enlace; JSON regenerados con `construir.mjs`.
+  // 23/12/2026: re-fijadas al unir main (PR #1427, QR por enlace) con la auditoría de la comercial; JSON regenerados con `construir.mjs`.
+  // 24/12/2026: re-fijadas por la batería con Haiku real (CB-03, CB-20 y CB-21): solo textos del prompt en `config-base.json`; sin cambio de nodos ni de mensajes por conversación.
+  // 24/12/2026: re-fijadas por el PR siguiente al 1431 (datos dichos antes del pedido, saludo con el modelo caído, envío aparte, pago con el pedido confirmado, anular y línea del pendiente); JSON regenerados con `construir.mjs`, sin cambio de nodos ni de mensajes por conversación.
+  // 25/12/2026: re-fijadas al unir main (PR #1440) con la ficha vigente del anuncio (módulo campanas): en producción, +2 nodos y sus conexiones; en los dos JSON, el bloque de la ficha en «Decidir turno» y el dato `fichaDelAnuncio` en «Config base»; comprobado que no cambia ningún otro nodo.
+  // 25/12/2026: re-fijadas por la duda con marca (PR 1457), que pregunta con dos botones; sin cambio de nodos ni de mensajes por conversación.
+  // 25/12/2026: re-fijadas SOLO por el QR vencido con envío por enlace (defecto H2 de la revisión de seguridad del PR 1427): cambian el cobro común y el cobro del panel; JSON regenerados con `construir.mjs`.
+  // 25/12/2026: re-fijadas al unir main en la rama del QR vencido, con el pedido nuevo con cobro en la ficha (externo-modelo.js): respecto de main solo cambian las líneas de ese PR.
+  // 25/12/2026: re-fijadas porque cada nodo lleva solo el código que alcanza (tamaño del flujo): la pieza sigue incluida entera donde se usa; sin cambio de nodos ni de mensajes.
+  // 25/12/2026: re-fijadas por el control de respaldo, APAGADO (Analisis/52): cambian solo «Armar mensajes» y «Armar avisos», por la librería común y la línea 193 de `externo-modelo.js`; sin cambio de nodos ni de mensajes.
+  // 26/12/2026: re-fijadas SOLO por conectar la vía de datos en vivo, apagada: la pieza `datos-en-vivo.js` en «Config del negocio» y la superposición de `datosVivos` en `cnPrimero`; y, tras la revisión, por el comercio propio (`tenantId`), las formas de los datos vivos y el guion en blanco; sin cambio de nodos ni de mensajes por conversación.
+  // 26/12/2026: re-fijadas por las respuestas del modelo sin respaldo (promesa con el QR abierto o el pedido listo, dólares en palabras); sin cambio de nodos ni de mensajes al cliente.
+  // 26/12/2026: re-fijadas SOLO por los datos de Configuración en cada turno, apagados (`datos-de-consola.js`, `voz-del-guion.js`, las marcas del guion y `vozDeConsola`); con el interruptor apagado, mensajes y prompt iguales (`datos-de-consola-flujo.test.ts`); sin cambio de nodos ni de mensajes por conversación.
+  // 26/12/2026: re-fijadas por el filtro del `detalle` de las líneas que propone el modelo (`detalle-del-modelo.js`) y un comentario del recorte de envío; sin cambio de nodos ni de mensajes.
+  'casa-bermejo.json': '5dec86f3-b9246b7d-bcf4c6c2-f1f69950-ff5bbd31-e43be1e2-a5b53c8b-2a171756'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': 'be8210f2-7e989d68-82a9a2c2-db24893b-8e2b03c6-88542c19-654a4ac8-7dbc298c'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
@@ -37,7 +75,9 @@ describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativ
     it(`${archivo}: con el texto viejo de la pieza vuelve a ser el de main (huella)`, () => {
       const hoy = leer(`Flujos/clientes/casa-bermejo/${archivo}`);
       expect(hoy.split(esc(NUEVA)).length - 1, 'la pieza nueva está incluida').toBeGreaterThan(0);
-      const devuelto = hoy.split(esc(NUEVA)).join(esc(VIEJA));
+      // 26/12/2026: el control de respaldo se compara aparte (`control-de-respaldo-flujo.test.ts`); sin él, los bytes son los de antes de encenderlo.
+      const sinControl = JSON.stringify(sinElControl(JSON.parse(hoy)), null, 2) + '\n';
+      const devuelto = sinControl.split(esc(NUEVA)).join(esc(VIEJA));
       expect(sha(devuelto)).toBe(huella);
     });
     it(`NIEGA: ${archivo} ya no es el de main (la pieza cambió de texto) y no quedó el texto viejo`, () => {

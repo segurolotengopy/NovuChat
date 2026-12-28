@@ -79,11 +79,12 @@ describe('PROPIEDAD: una nota de carrito nunca es una orden, con cualquier frase
 });
 
 describe('F2: la marca `quiereHablar` del modelo no vuelve derivación un carrito del sitio con el pedido YA en curso', () => {
-  it('un segundo carrito pegado con un modelo que marca persona en todo turno: sin aviso, sin ventana, pedido entero', () => {
+  it('un segundo carrito pegado con un modelo que marca persona en todo turno: sin ventana, pedido entero; su TEXTO de gestión («Una persona del equipo se encargará.») pasa con recepción y no sale (decisión de Andres por botón del 18/12/2026, «Pasar siempre con recepción» (opción B del método «solo sale lo que informa»), que para este punto reemplaza a la undécima ronda del #1142)', () => {
     const m = crear({ modeloDice: terco, catalogo: catalogoOk({}, REAL as never) });
     hablar(m, ANA, mTexto(pegado('Entregar en portería')));
     const t = hablar(m, ANA, mTexto(pegado('con el timbre')));
-    expect(t.avisos.length).toBe(0);
+    expect(t.avisos.length).toBe(1);
+    expect(textos(t).join(' ')).not.toMatch(/se encargará/);
     expect(ficha(m)['derivadoMs'] ?? 0).toBe(0);
     expect(ficha(m)['carrito'].map((l: Rep) => l.cantidad)).toEqual([2, 1]);
     expect(ficha(m)['nota']).toBe('con el timbre');
@@ -137,7 +138,10 @@ describe('F3: la nota va desde el PRIMER marcador hasta el final; un marcador po
   }
 });
 
-describe('EL MODELO NO RECIBE LA NOTA: nada de lo que va desde el primer marcador llega en la llamada al modelo', () => {
+// Tramo 3b (18/12/2026, ajuste n.º 2 de Silvana, caso 8 de la batería): la nota del carrito SÍ llega al modelo, para que conteste lo que el cliente preguntó en el primer mensaje, pero solo así:
+// (i) como el turno del cliente, enmarcada en `f.notaDelCarritoAlModelo` y recortada a 500; (ii) NUNCA en la instrucción del sistema ni en la memoria; (iii) el pedido, el total y la baja los decide el código
+// (las pruebas F3 de arriba lo siguen negando con un modelo adverso y uno terco). Antes de este tramo ni siquiera llegaba (diseño del 1151); el cambio se declara para el revisor y para `seguridad`.
+describe('LA NOTA LLEGA AL MODELO SOLO ENMARCADA, como turno del cliente: nunca en la instrucción del sistema ni en la memoria', () => {
   const CENTINELAS = ['zafirouno', 'zafirodos', 'zafirotres'];
   const llamadas = (nota: string): string[] => {
     const vistos: string[] = [];
@@ -146,14 +150,20 @@ describe('EL MODELO NO RECIBE LA NOTA: nada de lo que va desde el primer marcado
     return vistos;
   };
   for (const nota of ['dejar con el portero zafirouno', 'zafirouno. Observación: zafirodos', 'zafirouno; nota: zafirodos', 'zafirouno\nNota: zafirodos\nzafirotres']) {
-    it(`carrito + «Nota: ${nota.replace(/\n/g, ' ⏎ ')}»: el modelo recibe el pedido y NO la nota`, () => {
+    it(`carrito + «Nota: ${nota.replace(/\n/g, ' ⏎ ')}»: el modelo recibe el pedido y la nota enmarcada; la instrucción del sistema no la lleva`, () => {
       const vistos = llamadas(nota);
       expect(vistos.length).toBeGreaterThan(0);                      // el carrito SÍ llama al modelo: sin llamada, la prueba no afirmaría nada
-      const ultimo = textoAlModelo({ cuerpo: JSON.parse(vistos[0]!) } as LlamadaDoble);
+      const cuerpo = JSON.parse(vistos[0]!) as Record<string, unknown>;
+      const ultimo = textoAlModelo({ cuerpo } as LlamadaDoble);
       expect(ultimo).toContain('lavadora-9kg');                       // el pedido sí llega
       expect(ultimo).toContain('Total referencial');
-      for (const v of vistos) for (const c of CENTINELAS) expect(v.toLowerCase()).not.toContain(c);   // ni en el mensaje, ni en la memoria, ni en la instrucción
-      expect(ultimo).not.toMatch(/\bnota\s*:/i);
+      expect(ultimo).toContain('con esta nota para la tienda:');      // la nota va enmarcada
+      expect(ultimo.toLowerCase()).toContain('zafirouno');
+      for (const v of vistos) {
+        const c = JSON.parse(v) as Record<string, unknown>;
+        const sistema = JSON.stringify(c['systemInstruction'] ?? c['system_instruction'] ?? {}).toLowerCase();
+        for (const k of CENTINELAS) expect(sistema, 'la instrucción del sistema no lleva la nota').not.toContain(k);
+      }
     });
   }
 });

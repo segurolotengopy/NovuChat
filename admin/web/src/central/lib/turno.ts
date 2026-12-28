@@ -28,7 +28,7 @@ import { httpsCallable, type Functions } from 'firebase/functions';
 // La regla del turno es de CORE y la consola usa la MISMA que el servidor (Central → Core, hacia abajo): ni una
 // cifra ni una comparación duplicadas. Un turno vencido por inactividad o por la ventana, o con fechas rotas, es «asistente».
 import {
-  INACTIVIDAD_MS, MARGEN_ENVIO_MS, VENTANA_META_MS, leerTurno, personaPuedeEscribirDeFicha, personaPuedeRetomarDeFicha, turnoVigente, ventanaDeMetaAbierta, type Turno,
+  INACTIVIDAD_MS, MARGEN_ENVIO_MS, VENTANA_META_MS, inactividadMsDeFicha, leerTurno, pausaAutomaticaDeFicha, personaPuedeEscribirDeFicha, personaPuedeRetomarDeFicha, turnoVigente, ventanaDeMetaAbierta, type Turno,
 } from '../../../../functions/src/core/conversacion/turno';
 
 // Las cifras de Retomar (topes y precio de la plantilla) son del PLAN y salen de `planes.ts`: la pantalla no escribe ninguna.
@@ -63,8 +63,10 @@ const comoMomento = (ms: number | null) => (ms === null ? undefined : { toMillis
  * responde el asistente por cualquier motivo (sin turno, devuelto, vencido por inactividad o por la ventana, o ilegible).
  * `turnoCrudo` es el campo `turno` tal como vino del documento. Nunca lanza.
  */
-export function turnoDeConversacion(turnoCrudo: unknown, ultimoEntranteEn: number | null, ahora: number): Turno | null {
-  const v = turnoVigente(turnoCrudo, { ultimoEntranteEn: comoMomento(ultimoEntranteEn) }, ahora);
+export function turnoDeConversacion(
+  turnoCrudo: unknown, ultimoEntranteEn: number | null, ahora: number, inactividadMs: number = INACTIVIDAD_MS,
+): Turno | null {
+  const v = turnoVigente(turnoCrudo, { ultimoEntranteEn: comoMomento(ultimoEntranteEn) }, ahora, inactividadMs);
   if (v.responde !== 'persona') return null;
   const l = leerTurno(turnoCrudo);
   return l.estado === 'ok' ? l.turno : null;
@@ -99,11 +101,25 @@ export function textoEstadoTurno(turno: Turno | null, miUid: string | null | und
 }
 
 /** El aviso que acompaña a «Tomar»: lo que pasa con el asistente al tomar y cuándo vuelve. */
-export const AVISO_TOMAR =
+export const avisoTomar = (minutos: number = INACTIVIDAD_DEVOLUCION_MIN): string =>
   'Al tomar la conversación, el asistente deja de responder a este cliente. '
-  + `Si pasan ${INACTIVIDAD_DEVOLUCION_MIN} minutos sin que usted escriba, o se cierra la ventana de 24 h, `
+  + `Si pasan ${minutos} minutos sin que usted escriba, o se cierra la ventana de 24 h, `
   + 'el asistente retoma con el siguiente mensaje del cliente. '
   + 'La pausa rige desde el siguiente mensaje del cliente: una respuesta que el asistente ya estaba enviando sale igual.';
+/** El aviso con el plazo de siempre (30 minutos). */
+export const AVISO_TOMAR = avisoTomar();
+
+/**
+ * La pausa por persona de ESTE comercio (tanda 3 de Walisuma): si la pausa es automática (al escribir, la conversación
+ * queda a cargo de quien escribe) y cuántos minutos de inactividad devuelven la conversación al asistente. Las dos
+ * lecturas son las MISMAS funciones de Core que usa el servidor; un valor inválido da 30.
+ */
+export interface PausaPorPersona { automatica: boolean; inactividadMs: number; minutos: number }
+export const SIN_PAUSA_AUTOMATICA: PausaPorPersona = { automatica: false, inactividadMs: INACTIVIDAD_MS, minutos: INACTIVIDAD_DEVOLUCION_MIN };
+export function pausaDeFicha(ficha: { readonly pausaAutomaticaPorPersona?: unknown; readonly pausaPorPersonaMin?: unknown } | null | undefined): PausaPorPersona {
+  const inactividadMs = inactividadMsDeFicha(ficha);
+  return { automatica: pausaAutomaticaDeFicha(ficha), inactividadMs, minutos: inactividadMs / 60_000 };
+}
 
 /**
  * Lo que se le dice a quien mira como propietario de NovuChat (sesión de Google con el claim `p`): en vez de callar,
@@ -136,6 +152,8 @@ export interface EntradaAcciones {
    * explícita). Falso = fail closed: sin «Tomar» ni cuadro para escribir. Devolver no la necesita (liberar es seguro).
    */
   puedeIntervenir: boolean;
+  /** Pausa automática por persona (`pausaAutomaticaDeFicha`): con ella, escribir con el turno libre lo toma. Ausente = apagada. */
+  pausaAutomatica?: boolean;
   /** `puedeRetomarDeFicha`: las dos banderas de la ficha. Ausente = no (falla cerrada). */
   puedeRetomar?: boolean;
   /** Consta cuándo escribió el cliente por última vez: sin ese dato no se retoma lo que el cliente nunca inició. */
@@ -233,7 +251,9 @@ export function accionesDeTurno(a: EntradaAcciones): Acciones {
       && !a.ventanaAbierta && a.noContactar !== true && a.bloqueada !== true
       && retomadaPendienteDe(a.ultimaRetomadaEn, a.ultimoEntranteEn, a.ahora, a.retomadaIlegible === true),
     verDevolver: a.situacion === 'mio' || (a.situacion === 'ajeno' && a.esAdmin),
-    verEscribir: a.situacion === 'mio' && a.puedeIntervenir,
+    // Con la pausa automática también escribe quien mira cuando NADIE tiene el turno vigente (situación 'asistente':
+    // sin turno, devuelto o vencido); con el turno de otra persona vigente ('ajeno'), no.
+    verEscribir: a.puedeIntervenir && (a.situacion === 'mio' || (a.pausaAutomatica === true && a.situacion === 'asistente')),
     habilitados: a.comercioActivo,
   };
 }

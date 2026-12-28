@@ -42,7 +42,10 @@ normal, y no se activa contra el número de ningún cliente (contrato: `CONTRATO
 |---|---|
 | `flujo.plantilla.json` | El flujo sin el código: cada nodo Code lleva `"jsCode": "@@nodos/<archivo>.js"`. Es lo que se edita |
 | `src/lib/agenda.js` | La librería de agenda (agente A): funciones puras, sin red, sin reloj |
-| `src/nodos/_comun.js` | Utilidades comunes de los nodos (`cn*`): leer otro nodo por nombre, leer el estado, regex de la configuración |
+| `src/nodos/_comun.js` | Encabezado y constantes propias de los nodos (`CN_*`: vencimiento del estado y servicios) |
+| `src/nodos/_estado.js` | El estado por teléfono: forma base, clave válida y lectura con vencimiento |
+| `Flujos/src/core/sin-agente/agenda/utilidades-de-nodo.js` (core) | Utilidades comunes de los nodos (`cn*`, `agmT`): leer otro nodo por nombre, la configuración, normalizar texto, regex de la configuración, respuesta de Gemini |
+| `Flujos/src/core/sin-agente/agenda/atencion-del-telefono.js` (core) | La atención del teléfono (`cnAtencion`) |
 | `src/nodos/*.js` | El código de cada nodo Code |
 | `construir.mjs` | Arma los dos JSON. `--verificar` no escribe y sale 1 si difieren |
 | `agenda-minima.v0.json` | **Producción**: con «WhatsApp Trigger», sin «Entrada de prueba» |
@@ -85,8 +88,9 @@ Entrada de prueba (prueba)┴→ Carga de entrada → ¿Es un mensaje? → Confi
              └no──────────────────────────────┴→ Armar mensajes
   Armar mensajes (un ítem por mensaje) → ¿Enviar de verdad? ─sí→ Enviar a WhatsApp ─┐
                                                           └no───────────────────────┴→ ¿Falló el envío? ─sí→ Enviar respaldo ─┐
-                                                                                                          └no────────────────┴→ ¿Reportar? (saliente) ─sí→ Reportar mensaje (saliente) ─┐
-                                                                                                                                                      └no──────────────────────────────────┴→ Resumen del turno
+                                                                                                          └no────────────────┴→ ¿Reportar? (saliente) ─sí→ Reportar mensaje (saliente)
+  Normalizar entrada ─┬→ ¿Reportar? (entrante) → … todo lo anterior
+                      └→ Resumen del turno   (abajo en el lienzo: corre al final)
 ```
 
 Toda conversación pasa por **Decidir turno → Plan → Resolver → Candado → Armar mensajes**, aunque no
@@ -140,9 +144,9 @@ toque el calendario: hay un solo camino de código y un solo lugar donde se escr
 | Enviar a WhatsApp | httpRequest | Un solo nodo para todo (texto, botones, lista, enlace, plantilla). `phoneNumberId` del mensaje entrante | ¿Enviar de verdad? | ¿Falló el envío? |
 | ¿Falló el envío? | if | Solo mira un campo `error` explícito | ¿Enviar de verdad?, Enviar a WhatsApp | sí: Enviar respaldo · no: ¿Reportar? (saliente) |
 | Enviar respaldo | httpRequest | El mismo contenido como texto, con el enlace adentro. Al doctor: si falla la plantilla, sale el texto | ¿Falló el envío? | ¿Reportar? (saliente) |
-| ¿Reportar? (saliente) | if | Solo lo que va AL PACIENTE, y no en modo prueba | ¿Falló el envío?, Enviar respaldo | sí: Reportar (saliente) · no: Resumen del turno |
-| Reportar mensaje (saliente) | httpRequest | Una llamada a `ingesta` por cada mensaje enviado al paciente, con el hecho (`horarios_ofrecidos`, `no_contactar`) | ¿Reportar? (saliente) | Resumen del turno |
-| Resumen del turno | code | Último nodo. Para la prueba: los mensajes del turno y un resumen. Lee todo por nombre de «Armar mensajes» | ¿Reportar? (saliente), Reportar (saliente) | — |
+| ¿Reportar? (saliente) | if | Solo lo que va AL PACIENTE, y no en modo prueba | ¿Falló el envío?, Enviar respaldo | sí: Reportar (saliente), solo si Meta devolvió `messages[0].id` · no: fin de la rama |
+| Reportar mensaje (saliente) | httpRequest | Una llamada a `ingesta` por cada mensaje enviado al paciente, con el hecho (`horarios_ofrecidos`, `no_contactar`) | ¿Reportar? (saliente) | — |
+| Resumen del turno | code | Último nodo (corre una vez, después de todo). Si algún mensaje del turno (paciente, recepción o doctor) no tiene `messages[0].id` ni por el envío ni por su respaldo, termina en ERROR, sin datos del paciente. Para la prueba: los mensajes del turno y un resumen. Lee todo por nombre de «Armar mensajes» | Normalizar entrada | — |
 
 ## El estado por teléfono
 
@@ -310,7 +314,7 @@ texto: el menú sale una vez por ventana; el «Redes del doctor» sale **solo** 
 
 ## Pedidos del doctor que el flujo cubre
 
-P3 (emergencia: botón y «ya le avisé al doctor», sin 168), P5 (vacunas y cremas al doctor), P8 (huecos cada 30
+P3 (emergencia: botón y aviso al doctor, sin 168; desde el 28/12/2026, por decisión de Andres, el texto al paciente NO afirma que el doctor ya fue avisado), P5 (vacunas y cremas al doctor), P8 (huecos cada 30
 minutos; manda la hora de fin del evento), P9 (el costo solo si preguntan; una pregunta que no está en la
 configuración se transfiere), P10 (tolerancia de 10 minutos dentro de la confirmación, con la frase de la
 configuración), P11 (dos hermanos en dos citas seguidas, una por hermano; cambiado por Andres el 07/11/2026), P12 (desde mañana; hoy solo si lo pide), P13 («Apellidos,
@@ -327,7 +331,8 @@ las palabras de emergencia son las de la configuración, como en Bellido.
    `calendarioForzado`), «¿Reportar?» ×2, «¿Enviar de verdad?», «¿Registrar cierre?», «¿Hay cruce?» (está en el
    contrato), «¿Borrar cita?», «¿Comercio operativo?», «¿Atención normal?», «Comercio no operativo», «Uso
    extendido» y «Resumen del turno». Por eso son 44 nodos y no «unos 30».
-3. **`src/nodos/_comun.js`** va entre la librería y el código del nodo (el contrato decía librería + nodo), y
+3. **Las utilidades comunes** (`src/nodos/_comun.js`, `utilidades-de-nodo.js`, `src/nodos/_estado.js` y `atencion-del-telefono.js`, en ese
+   orden) van entre la librería y el código del nodo (el contrato decía librería + nodo), y
    los nodos que no usan la librería llevan una marca `@@comun:` para no cargarla.
 4. **Campos de estado agregados** (ver arriba). El contrato fija seis; los demás no caben en un id de botón.
 5. **La atención y el comercio operativo salen de la ingesta del entrante si la respuesta los trae** (el
@@ -363,8 +368,11 @@ Corregido en la ronda 3:
   IA: se descarta y sale el texto fijo o la transferencia (`AFIRMA` en «Armar mensajes»).
 - **Audio:** «¿Audio de tamaño aceptable?» corta en 720.000 bytes ANTES de descargar y transcribir; sin tamaño
   conocido tampoco se transcribe (Decidir turno pide que lo escriba).
-- **Emergencia sin número del doctor:** el paciente no lee «ya le avisé al doctor»; el aviso va a recepción,
-  marcado EMERGENCIA.
+- **Emergencia:** el paciente nunca lee «ya le avisé al doctor» (se quita también del texto de «Config base» y de la
+  consola, core `sin-aviso-afirmado.js`; si no queda nada, «Comunícate AHORA con recepción tocando el botón.»).
+  Sin número del doctor, además, el aviso va a recepción marcado EMERGENCIA.
+- **Envío que no sale:** la ejecución termina en error (lo levanta `settings.errorWorkflow`); no se agrega ningún
+  mensaje ni aviso adicional a recepción. Las ejecuciones no se guardan (`saveDataErrorExecution: none`).
 - **Deshacer cita:** tres intentos; un 404 o 410 de Google cuenta como ya borrado; si falla y no hay recepción,
   el aviso va al doctor.
 - **Perfil y teléfono:** el nombre de perfil pierde `<`, `>`, `&` y saltos de línea; la línea «Telefono:» solo se

@@ -13,19 +13,24 @@ function pnlPanelDe(resp) {
   const ok = Number(r.statusCode) === 200 && cbEsObjeto(c) && typeof c.tenantId === 'string';
   return { ok: ok, cuerpo: ok ? c : {} };
 }
-function pnlMediaId(v) {
-  const s = typeof v === 'string' ? v.trim() : '';
-  return /^[A-Za-z0-9_-]{5,100}$/.test(s) ? s : '';
-}
-// El cobro de este teléfono. Solo REAL: `cbCobroReal(cuerpo).activo` (el servidor mandó `cobroReal` y una imagen https). El QR sale SIEMPRE con el id de medio que sirve la consola (`venta.mediaIdQr`): la dirección del QR NUNCA viaja en un mensaje.
-function pnlCobro(panel) {
+// LISTA BLANCA DE LA IMAGEN DEL QR REAL (revisión de seguridad, 22/12/2026): solo la Function `imagenDeCobro` de la consola (`ingesta.ts`, `urlDelQr`), sin puerto y con la ficha de 32 hexadecimales. Cualquier otra dirección deja el modo
+// en 'ninguno': el QR no se envía ni se descarga. La misma expresión está en `core/venta/config-del-negocio.js` (una prueba exige que sean idénticas). `cbUrlSegura` (común) no cambia.
+const PNL_QR_DEL_SERVIDOR = /^https:\/\/[a-z0-9-]+\.cloudfunctions\.net\/imagenDeCobro\?f=[0-9a-f]{32}$/;
+// El cobro de este teléfono. Solo REAL: `cbCobroReal(cuerpo).activo` (el servidor mandó `cobroReal` y una imagen https) y la imagen de la lista blanca. El QR sale SIEMPRE por enlace (`image.link`) con la URL https que manda el servidor (`cobro.qr.url`): la URL va a Meta como enlace de la imagen, NUNCA dentro de un texto.
+// QR VENCIDO (`cbQrVencido`): no sale nunca; `qrUrl` queda vacío y `qrVencido` en true. Sin un cobro abierto el modo es 'ninguno' (el camino de «sin QR»: pedido anotado, aviso y botón de recepción).
+// Con un cobro abierto (pendiente, en revisión o recién vencido) el modo sigue 'real' para que su comprobante se coteje igual. `ahoraMs` es el del turno; sin él, el reloj del nodo.
+function pnlCobro(panel, ahoraMs) {
   const c = panel && panel.ok ? panel.cuerpo : {};
   const cb = cbEsObjeto(c.cobro) ? c.cobro : {};
-  const venta = cbEsObjeto(c.venta) ? c.venta : {};
   const vencido = typeof cb.vencidoHaceMin === 'number' && Number.isFinite(cb.vencidoHaceMin) && cb.vencidoHaceMin >= 0 ? Math.floor(cb.vencidoHaceMin) : null;
   const estado = { pendiente: cb.pendiente === true, monto: cbTotalValido(cb.monto), pedidoRef: typeof cb.pedido === 'string' ? cbLinea(cb.pedido, 120) : '', enRevision: cb.regla === 2 && cb.enRevision === true, vencidoHaceMin: vencido };
-  if (cbCobroReal(c).activo === true && pnlMediaId(venta.mediaIdQr) !== '') return Object.assign({ modo: 'real', mediaId: pnlMediaId(venta.mediaIdQr) }, estado);
-  return Object.assign({ modo: 'ninguno', mediaId: '' }, estado);
+  const real = cbCobroReal(c);
+  if (real.activo === true && PNL_QR_DEL_SERVIDOR.test(real.qrUrl)) {
+    if (!cbQrVencido({ modo: 'real', venceEl: real.venceEl }, Number.isFinite(ahoraMs) ? ahoraMs : Date.now())) return Object.assign({ modo: 'real', qrUrl: real.qrUrl }, estado);
+    const abierto = estado.pendiente || estado.enRevision || estado.vencidoHaceMin !== null;
+    return Object.assign({ modo: abierto ? 'real' : 'ninguno', qrUrl: '', qrVencido: true }, estado);
+  }
+  return Object.assign({ modo: 'ninguno', qrUrl: '' }, estado);
 }
 // ¿El servidor cerró el cobro abierto? 200 y sin la marca de servicio cortado.
 function pnlCobroCerrado(resp) {
@@ -45,7 +50,7 @@ function pnlCodigoPedido(v, prefijo) {
 }
 // d = { frase, textoFijo, textoDerivacion, prefijo, avisoConsulta, conNombres, ventanaConsultaMs, fueraDeHorario, opciones }: `frase(clave, valores)` y `textoFijo(clave)` leen las frases y los textos del comercio,
 // `textoDerivacion(motivo, salio)` es el texto de pasar con la encargada, `prefijo()` el prefijo del código de pedido (dato), `avisoConsulta(c, clave)` el aviso de una consulta, `conNombres(lineas, vendibles)` las líneas con su nombre,
-// `fueraDeHorario(ahoraMs, base)` si el comercio está cerrado, `ventanaConsultaMs` la guarda de las consultas y `opciones()` las opciones del comercio ({ usted }: las diferencias del cotejo vienen en «tú»).
+// `fueraDeHorario(ahoraMs, base, c)` (c, el contexto del turno, para el cierre por tienda) si el comercio está cerrado, `ventanaConsultaMs` la guarda de las consultas y `opciones()` las opciones del comercio ({ usted }: las diferencias del cotejo vienen en «tú»).
 function pnlCrearComprobante(d) {
   // Las opciones del comercio (dato `opcionesComunes.comprobanteDiferencias`): `usted` (booleano, obligatorio: sin él, error; una opción ausente NUNCA vuelve en silencio a la conducta común).
   const opciones = () => {
@@ -123,7 +128,7 @@ function pnlCrearComprobante(d) {
     }
     if (r.resultado === 'cuadra') {
       dif.tipo = 'comprobante'; dif.aviso = pedido('llegó y los datos coinciden');
-      dif.fueraDeHorario = d.fueraDeHorario(c.ahora, c.base);
+      dif.fueraDeHorario = d.fueraDeHorario(c.ahora, c.base, c);
     } else if (r.resultado === 'aproximado') {
       // Un monto distinto es OBSERVADO y se nombra la diferencia (el servidor devuelve el monto leído); sin aviso, como cualquier comprobante por corregir.
       // (Se mantiene para el comercio SIN la bandera `montoExacto`, que todavía responde `aproximado`.)

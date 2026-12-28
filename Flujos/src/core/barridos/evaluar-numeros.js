@@ -1,10 +1,10 @@
-// Clasifica la respuesta de Meta de cada demo con una lista CERRADA de resultados.
+// Clasifica la respuesta de Meta del número del Demo A con una lista CERRADA de resultados.
 // Nada de lo que devuelve Meta (cuerpos, ids, nombres) pasa al texto de salida:
-// solo los nombres fijos «Demo A» y «Demo B» y las palabras de esta lista.
+// solo el nombre fijo «Demo A» y las palabras de esta lista.
 //   ok                      200, status CONNECTED (el único valor que la documentación de Meta garantiza) Y el `id`
 //                           de la respuesta es el del número que se consultó
-//   id_no_coincide          200 y CONNECTED pero de OTRO número (un nodo que falla por dentro puede dejar pasar la
-//                           respuesta del demo anterior: nunca un «ok» prestado)
+//   id_no_coincide          200 y CONNECTED pero de OTRO número (un nodo que falla por dentro puede dejar pasar su
+//                           entrada: nunca un «ok» prestado)
 //   estado_<VALOR>          200 y otro status (solo letras y guion bajo, hasta 30)
 //   no_existe_o_sin_acceso  error 100 de Meta: el número no existe O el token no puede leerlo (Meta usa
 //                           el mismo código para las dos cosas; el subcódigo 33 no las separa)
@@ -17,7 +17,6 @@
 const cfg = $('Config base').first().json;
 const DEMOS = [
   { nombre: 'Demo A', nodo: 'Consultar número Demo A', numero: cfg.phoneNumberIdA },
-  { nombre: 'Demo B', nodo: 'Consultar número Demo B', numero: cfg.phoneNumberIdB },
 ];
 const TEMPORALES = [1, 2, 4, 17, 32, 341, 613, 80007];
 

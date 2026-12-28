@@ -41,8 +41,14 @@
  *   config        nodo con `waGraphVersion` y `modoPrueba` («Config del negocio»)
  *   configBase    nodo con el interruptor («Config base»)
  *   credencial    { tipo: 'httpHeaderAuth' | 'whatsAppApi', nombre } (por defecto la del nodo que envía la respuesta por Graph)
+ *   canal         'graph' (por defecto: nada cambia, ni un byte) o 'rele' (relé B9 de AAB1): POST /v1/envio/mensajes/<phone_number_id> con el MISMO cuerpo,
+ *                 la credencial «AAB1 envío · <alias>» del envío del flujo y su Idempotency-Key (rol «indicador»). Con 'rele' hace falta además:
+ *   cliente       prefijo de la Idempotency-Key («cliente-ejemplo»)
+ *   releUrl       base del relé (por defecto el marcador REEMPLAZAR_URL_INTERNA_DEL_RELE)
  * Devuelve el mismo flujo con los dos nodos y sus conexiones agregados. Lanza si falta algo: no se arma a medias.
  */
+
+import { PREFIJO_CREDENCIAL_RELE, parametrosDeMensajeRele } from '../sin-agente/envio.mjs';
 
 export const NODO_INDICADOR = 'Indicador de escritura';
 export const NODO_INDICADOR_ACTIVO = '¿Indicador de escritura activo?';
@@ -90,6 +96,15 @@ export function nodosDelIndicador(opciones) {
   const N = `$('${normalizador}').first().json`;
   const C = `$('${config}').first().json`;
   const version = `(/^v\\d+\\.\\d$/.test(String(${C}.waGraphVersion)) ? ${C}.waGraphVersion : '${VERSION_GRAPH_POR_DEFECTO}')`;
+  if (o.canal !== undefined && o.canal !== 'graph' && o.canal !== 'rele') throw new Error(`indicador: canal desconocido: ${String(o.canal).slice(0, 20)} (graph o rele)`);
+  const rele = o.canal === 'rele';
+  if (rele && c.tipo !== 'httpHeaderAuth') throw new Error('indicador: por el relé la credencial es httpHeaderAuth');
+  // Por el relé: URL, autenticación e Idempotency-Key salen de la pieza del envío; el cuerpo y el tiempo máximo son los del indicador.
+  const delRele = rele ? parametrosDeMensajeRele({
+    cliente: o.cliente, releUrl: o.releUrl, credenciales: { rele: c.nombre }, rol: 'indicador', nExpresion: '1', payloadExpresion: 'null', destinoExpresion: "''",
+    pnidExpresion: `${C}.modoPrueba === true && ${C}.phoneNumberIdEsperado ? ${C}.phoneNumberIdEsperado : ${N}.phoneNumberId`,
+  }) : null;
+  const cuerpo = `={{ JSON.stringify({ messaging_product: 'whatsapp', status: 'read', message_id: String(${N}.mensajeId), typing_indicator: { type: 'text' } }) }}`;
   const autenticacion = c.tipo === 'whatsAppApi'
     ? { authentication: 'predefinedCredentialType', nodeCredentialType: 'whatsAppApi' }
     : { authentication: 'genericCredentialType', genericAuthType: 'httpHeaderAuth' };
@@ -102,12 +117,12 @@ export function nodosDelIndicador(opciones) {
     {
       id: 'indicador-escritura', name: NODO_INDICADOR, type: 'n8n-nodes-base.httpRequest', typeVersion: 4.2, position: [x + 240, y],
       credentials: { [c.tipo]: { id: '', name: c.nombre } }, onError: 'continueRegularOutput',
-      parameters: {
+      parameters: rele ? { ...delRele, jsonBody: cuerpo, options: { timeout: TIMEOUT_INDICADOR_MS } } : {
         method: 'POST',
         url: `=https://graph.facebook.com/{{ ${version} }}/{{ String(${C}.modoPrueba === true && ${C}.phoneNumberIdEsperado ? ${C}.phoneNumberIdEsperado : ${N}.phoneNumberId).replace(/\\D/g, '') }}/messages`,
         ...autenticacion,
         sendBody: true, specifyBody: 'json',
-        jsonBody: `={{ JSON.stringify({ messaging_product: 'whatsapp', status: 'read', message_id: String(${N}.mensajeId), typing_indicator: { type: 'text' } }) }}`,
+        jsonBody: cuerpo,
         options: { timeout: TIMEOUT_INDICADOR_MS },
       },
       notes: 'Los tres puntos (escribiendo…) y el mensaje como leido: una llamada a Meta por entrante, no es un mensaje (0 por conversacion). Rama lateral: con Continue on Fail y 3 s de tope, si falla el turno sigue igual. Misma credencial que el envio; nunca la de ingesta.',
@@ -134,6 +149,12 @@ const credencialDe = (n) => {
   const e = Object.entries((n && n.credentials) || {});
   return e.length === 1 && TIPOS_DE_CREDENCIAL.includes(e[0][0]) ? { tipo: e[0][0], nombre: String((e[0][1] || {}).name || '') } : null;
 };
+/** La credencial con la que el flujo envía por el relé («Enviar a WhatsApp»), o null si no envía por él. */
+function credencialDeEnvioRele(flujo) {
+  const n = por(flujo, 'Enviar a WhatsApp');
+  const c = n && /\/v1\/envio\/mensajes\//.test(String((n.parameters || {}).url || '')) ? credencialDe(n) : null;
+  return c && c.tipo === 'httpHeaderAuth' && c.nombre.startsWith(PREFIJO_CREDENCIAL_RELE) ? c : null;
+}
 const credencialDeIngesta = (flujo) => credencialDe(por(flujo, ANCLA_REPORTE));
 
 /** La credencial con la que el flujo envía la respuesta por Graph: «Enviar a WhatsApp» y, si no existe, la del primer nodo de envío con credencial. */
@@ -170,7 +191,8 @@ export function injertarIndicador(flujo, opciones) {
   const normalizador = o.normalizador || normalizadorDe(flujo);
   if (!normalizador || !por(flujo, normalizador)) throw new Error('indicador: el flujo no tiene el nodo que normaliza el entrante («Interpretar entrada» o «Normalizar entrada»)');
   for (const n of [o.config || 'Config del negocio', o.configBase || 'Config base']) if (!por(flujo, n)) throw new Error(`indicador: el flujo no tiene «${n}»`);
-  const credencial = o.credencial || credencialDeEnvio(flujo);
+  const credencial = o.credencial || (o.canal === 'rele' ? credencialDeEnvioRele(flujo) : credencialDeEnvio(flujo));
+  if (!credencial && o.canal === 'rele') throw new Error(`indicador: «Enviar a WhatsApp» no envía por el relé con la credencial «${PREFIJO_CREDENCIAL_RELE}<alias>»`);
   if (!credencial) throw new Error('indicador: el flujo no tiene un nodo que envíe por Graph con credencial de WhatsApp de donde tomarla');
   const ingesta = credencialDeIngesta(flujo);
   if (ingesta && ingesta.tipo === credencial.tipo && ingesta.nombre === credencial.nombre) throw new Error('indicador: la credencial de envío es la de ingesta');
@@ -249,9 +271,13 @@ export function hallazgosDelIndicador(flujo, opciones = {}) {
   }
   // Alterado: los dos nodos son los canónicos (se arman con la misma función y la credencial y el normalizador que el propio nodo declara).
   const normalizador = normalizadorDe(flujo);
+  // ¿Por el relé? La base y el prefijo de la clave los declara el propio nodo; la forma canónica se arma con ellos y la pieza los valida.
+  const base = /^=([^]*)\/v1\/envio\/mensajes\//.exec(String((http.parameters || {}).url || ''));
+  const clave = ((((http.parameters || {}).headerParameters || {}).parameters) || []).find((x) => x && x.name === 'Idempotency-Key');
+  const delRele = base ? { canal: 'rele', releUrl: base[1], cliente: (/^=\{\{ '([a-z0-9-]+)-' \+/.exec(String((clave || {}).value || '')) || [])[1] } : {};
   let canonicos;
   try {
-    canonicos = nodosDelIndicador({ credencial: cred, normalizador: normalizador || 'Normalizar entrada', posicion: si.position });
+    canonicos = nodosDelIndicador({ ...delRele, credencial: cred, normalizador: normalizador || 'Normalizar entrada', posicion: si.position });
   } catch (e) { h.push(String(e.message)); return h; }
   const forma = (n) => JSON.stringify({ id: n.id, name: n.name, type: n.type, typeVersion: n.typeVersion, parameters: n.parameters, credentials: n.credentials, onError: n.onError, continueOnFail: n.continueOnFail, retryOnFail: n.retryOnFail, maxTries: n.maxTries, waitBetweenTries: n.waitBetweenTries, alwaysOutputData: n.alwaysOutputData, executeOnce: n.executeOnce, disabled: n.disabled, notes: n.notes });
   for (const [real, canonico] of [[si, canonicos[0]], [http, canonicos[1]]]) {
@@ -262,8 +288,8 @@ export function hallazgosDelIndicador(flujo, opciones = {}) {
   if (si.onError || si.continueOnFail) h.push(`indicador: «${NODO_INDICADOR_ACTIVO}» no lleva Continue on Fail (es solo del nodo HTTP)`);
 
   // Credencial: la de envío del flujo.
-  const envio = enviadoresPorGraph(flujo).map(credencialDe).filter(Boolean);
-  if (!envio.some((c) => c.tipo === cred.tipo && c.nombre === cred.nombre)) h.push(`indicador: «${NODO_INDICADOR}» no usa la credencial con la que el flujo envía la respuesta por Graph`);
+  const envio = (base ? [credencialDeEnvioRele(flujo)] : enviadoresPorGraph(flujo).map(credencialDe)).filter(Boolean);
+  if (!envio.some((c) => c.tipo === cred.tipo && c.nombre === cred.nombre)) h.push(`indicador: «${NODO_INDICADOR}» no usa la credencial con la que el flujo envía la respuesta ${base ? 'por el relé' : 'por Graph'}`);
 
   // Conexiones: ancla → ¿activo? → indicador, y el indicador no devuelve nada al flujo.
   const padres = nodosDe(flujo).filter((n) => [0, 1].some((i) => destinos(flujo, n.name, i).includes(NODO_INDICADOR_ACTIVO)));

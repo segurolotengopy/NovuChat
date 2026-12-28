@@ -17,7 +17,7 @@ import {
   etiquetaDia, horaCorta, iniciales, mismoDia, necesitaHumanoDe, textoRestante, turnoDeFicha, ventanaDeFicha, type Ficha,
 } from '../lib/conversaciones';
 import {
-  AVISO_PROPIETARIO, ROTULO_PLANTILLA, accionesDeTurno, contextoDeAviso, esPlantilla, estadoDeMensaje, retomadoEnDe, mostrarAvisoPropietario, rotuloDeAutor, situacionDeTurno, textoEstadoMensaje, textoEstadoTurno, textoRechazoMeta, vencidoDeEnvio, ventanaAbiertaParaTomar, ventanaDeEnvio,
+  AVISO_PROPIETARIO, ROTULO_PLANTILLA, SIN_PAUSA_AUTOMATICA, type PausaPorPersona, accionesDeTurno, contextoDeAviso, esPlantilla, estadoDeMensaje, retomadoEnDe, mostrarAvisoPropietario, rotuloDeAutor, situacionDeTurno, textoEstadoMensaje, textoEstadoTurno, textoRechazoMeta, vencidoDeEnvio, ventanaAbiertaParaTomar, ventanaDeEnvio,
   type CapaTurno, type EstadoMensajePersona,
 } from '../lib/turno';
 
@@ -218,6 +218,8 @@ export interface PropsDetalle {
   comercioActivo: boolean;
   /** El comercio tiene activa la intervención (`usePersonaPuedeIntervenir`); falso mientras carga o si falla. */
   puedeIntervenir: boolean;
+  /** Pausa por persona del comercio (`usePausaPorPersona`); ausente = apagada y 30 minutos. */
+  pausa?: PausaPorPersona;
   /** Retomar: las dos banderas de la ficha (`usePersonaPuedeRetomar`); falso mientras carga o si falla. */
   puedeRetomar?: boolean;
   /** Retomar: la respuesta de `ejesDeCuenta` (tarifa y números), para el aviso de costo; ausente = no consta. */
@@ -313,10 +315,11 @@ export function DetalleConversacion(p: PropsDetalle) {
 
   const v = ventanaDeFicha(ficha, p.ahora);
   // Quién responde AHORA: el veredicto del servidor (Core), no el campo crudo: un turno vencido ya es del asistente.
-  const turno = turnoDeFicha(ficha, p.ahora);
+  const pausa = p.pausa ?? SIN_PAUSA_AUTOMATICA;
+  const turno = turnoDeFicha(ficha, p.ahora, pausa.inactividadMs);
   const situacion = situacionDeTurno(turno, p.miUid);
   const acciones = accionesSinBloqueadas(accionesDeTurno({
-    situacion, puedeGestionar: p.puedeGestionar, esAdmin: p.esAdmin, comercioActivo: p.comercioActivo, puedeIntervenir: p.puedeIntervenir,
+    situacion, puedeGestionar: p.puedeGestionar, esAdmin: p.esAdmin, comercioActivo: p.comercioActivo, puedeIntervenir: p.puedeIntervenir, pausaAutomatica: pausa.automatica,
     ventanaAbierta: ventanaAbiertaParaTomar(ficha.ultimoEntranteEn, p.ahora),
     puedeRetomar: p.puedeRetomar === true, ventanaConDato: ficha.ultimoEntranteEn !== null,
     noContactar: ficha.noContactar, bloqueada: ficha.bloqueada,
@@ -405,7 +408,7 @@ export function DetalleConversacion(p: PropsDetalle) {
             />
             <BarraTurno
               tenantId={tenantId} conversacionId={ficha.id} turno={turno} situacion={situacion}
-              acciones={acciones} miUid={p.miUid} nombres={p.nombres} capa={p.capa} sinEstado aviso={contextoDeAviso(p.ejes, ficha.phoneNumberId)}
+              acciones={acciones} miUid={p.miUid} nombres={p.nombres} capa={p.capa} sinEstado minutosInactividad={pausa.minutos} aviso={contextoDeAviso(p.ejes, ficha.phoneNumberId)}
             />
             {enlaceWaMe(ficha.telefono) && (
               <div className="cv-wame-bloque">

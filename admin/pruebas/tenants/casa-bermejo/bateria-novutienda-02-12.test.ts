@@ -133,10 +133,11 @@ describe('5. recorrido BO de recojo tras T1', () => {
   });
 });
 
+// Orden de Andres del 23/12/2026: Casa Bermejo apagó el alias (`argentina-pago-con-recepcion-23-12.test.ts`); aquí se prueba la pieza común con el dato ENCENDIDO.
 describe('6. recorrido AR de recojo tras T2', () => {
   it('pide nombre, documento y celular; confirmar → botón Pagar → alias (con y sin titular/enlace)', () => {
     for (const extra of [{ titular: 'Titular De Prueba', enlace: 'https://mpago.la/ejemplo' }, null]) {
-      const m = mundo(catAr([MICRO().ar]), { modeloDice: sano() });
+      const m = mundo(catAr([MICRO().ar]), { modeloDice: sano(), base: { cobroPorAliasAr: true } });
       hablar(m, ARGENTINO, mTexto(T2));
       const e = hablar(m, ARGENTINO, mToque('entrega:retiro', 'Recojo en tienda'));
       expect(cuerpos(e), cuerpos(e)).toMatch(/nombre/i);
@@ -154,7 +155,7 @@ describe('6. recorrido AR de recojo tras T2', () => {
       expect(c, c).toContain('tienda.ejemplo.ar');
       expect(c, c).toContain('262.000');
       expect(c).not.toMatch(SIN_PAGO);
-      if (extra) { expect(c).toContain('Titular De Prueba'); expect(c).toContain('https://mpago.la/ejemplo'); }
+      if (extra) { expect(c).toContain('Titular De Prueba'); expect(c).not.toMatch(/mpago|https:\/\//); }   // 23/12/2026, punto 2b: el enlace de pago no sale
     }
   });
 });
@@ -202,7 +203,7 @@ describe('9. consulta de «aires» con 2 o más modelos', () => {
     expect(bo, bo).toContain('• AIRE TCL 18 BTU — Bs 4.998');
     expect(bo).not.toMatch(/ARS/);
     const ar = cuerpos(hablar(mundo(catAr(aires(true))), ARGENTINO, mTexto('quiero ver aires')));
-    expect(ar, ar).toContain('• AIRE TCL 12 BTU — ARS 345.100');
+    expect(ar, ar).toContain('• AIRE TCL 12 BTU — $ 345.100');
     expect(ar).not.toMatch(/\bBs\b/);
   });
 });

@@ -22,7 +22,9 @@ export { ingesta, configuracionFlujo } from './ingesta.js';
 export { registrarCierre, aprobarTerminoProducto, quitarUsuario, bajaTenant, suspenderTenant } from './ganchos.js';
 // EDICIÓN DEL miniCRM POR GMAIL (03/11/2026): tres callables nuevos; ver `modulos/crm/editoresCrm.ts`. `quitarUsuario` sale de
 // `ganchos.ts` porque revoca además la edición de la hoja.
-export { registrarEditorCrm, quitarEditorCrm, consultarMiEdicionCrm, revocarEditoresAlApagarCrm, reconciliarEditoresCrm } from './modulos/crm/editoresCrm.js';
+export { registrarEditorCrm, quitarEditorCrm, consultarMiEdicionCrm, revocarEditoresAlApagarCrm } from './modulos/crm/editoresCrm.js';
+export { reconciliarEditoresCrm } from './ganchos.js';
+export { emitirEventoCrm } from './modulos/crm-externo/disparador.js';
 export { registrarQrDeCobro, imagenDeCobro } from './modulos/cobros/cobro.js';
 // COMPROBANTE DE PAGO DE VENTA, REGLA 2 (C1b, `cobros.md` §4duodecies.6): el
 // cotejo por plazo e intentos, la imagen guardada en Storage y la purga diaria.
@@ -135,8 +137,8 @@ export { enviarComoPersona, enviarAdjuntoComoPersona } from './central/cuenta/en
 // plantilla de utilidad aprobada (0,0113 USD por envío; topes de `limitesDeRetomar` del plan). Agrega UNA Function, callable,
 // que nace APAGADA: sin `personaPuedeRetomar` en ningún comercio responde «no habilitado» sin escribir ni tocar el timbre.
 // Encenderla por comercio es un botón de Andres, después del ensayo en staging y de registrar la plantilla aprobada; el
-// invocador público va con ese encendido, tras el despliegue de la etiqueta: `scripts/nube-visor.sh` todavía NO lista
-// `retomarConversacion` y hay que agregarla en un PR aparte antes de encender. Sin invocador, Cloud Run responde 403.
+// invocador público va con ese encendido, tras el despliegue de la etiqueta (`scripts/nube-visor.sh` ya lista
+// `retomarconversacion`). Sin invocador, Cloud Run responde 403.
 export { retomarConversacion } from './central/cuenta/enviarComoPersona.js';
 export { reclamarSalidaPersona } from './core/conversacion/reclamarSalidaPersona.js';
 // ADJUNTOS DE PERSONA (B2 de «Envío de medios por consola», 11/11/2026). `enviarAdjuntoComoPersona` (callable, 1 GiB, App Check

@@ -11,7 +11,9 @@ const TM_INTOCABLE = /https?:\/\/[^\s<>"')\]]+|(?<![A-Za-z0-9._%+-])[A-Za-z0-9._
 const TM_SIETE = /([a-záéóúñü])7(?=[a-záéóúñü])/g;
 
 function tmLimpiarTramo(t) {
-  return cmDecodificarEntidades(t).replace(TM_SIETE, '$1í');
+  let x = t;   // hasta punto fijo: «&amp;#x61;» no deja una entidad viva que se decodifique después de las redes
+  for (let i = 0; i < 5; i++) { const y = cmDecodificarEntidades(x); if (y === x) break; x = y; }
+  return x.replace(TM_SIETE, '$1í');
 }
 
 function tmLimpiar(texto) {

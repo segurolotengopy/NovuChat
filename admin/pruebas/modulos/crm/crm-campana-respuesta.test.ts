@@ -79,8 +79,8 @@ describe('el bloque `crm.campanaSaliente`: contrato y validador', () => {
   it('NEGADO: letra repetida, título repetido, columna que falta, campo ajeno y texto con fórmula se rechazan', () => {
     const malo = (f: (m: J & { campanaSaliente: { columnas: Record<string, { letra: string; titulo: string }>; resultados: Record<string, unknown> } }) => void) => { const m = clonar(MAPA_CON) as never; f(m); return validarMapaCrm(m).join(' | '); };
     expect(malo((m) => { m.campanaSaliente.columnas['nombre']!.letra = 'P'; })).toMatch(/la letra P ya la usa/);
-    expect(malo((m) => { m.campanaSaliente.columnas['nombre']!.letra = 'N'; })).toMatch(/la letra N ya la usa/); // pisaría «Responsable» del equipo
-    expect(malo((m) => { m.campanaSaliente.columnas['nombre']!.titulo = 'Notas del equipo'; })).toMatch(/el titulo se repite/);
+    expect(malo((m) => { m.campanaSaliente.columnas['nombre']!.letra = 'N'; })).toMatch(/la letra N ya la usa/); // pisaría la próxima acción del equipo
+    expect(malo((m) => { m.campanaSaliente.columnas['nombre']!.titulo = 'Responsable Comercial'; })).toMatch(/el titulo se repite/);
     expect(malo((m) => { delete m.campanaSaliente.columnas.resultado; })).toMatch(/falta campanaSaliente.columnas.resultado/);
     expect(malo((m) => { m.campanaSaliente.columnas.otra = { letra: 'S', titulo: 'x' }; })).toMatch(/otra no es una columna de campana/);
     expect(malo((m) => { m.campanaSaliente.resultados.si = '=cmd'; })).toMatch(/resultados.si no es un texto valido/);
@@ -95,9 +95,9 @@ describe('el bloque `crm.campanaSaliente`: contrato y validador', () => {
     expect(con.crmEncabezadosEsperados(MAPA_CON)).toEqual(sin.crmEncabezadosEsperados(MAPA_SIN));
     expect(con.crmEncabezadosEsperados(MAPA_CON)).toEqual(TITULOS);
     expect(con.crmEncabezadosCola(MAPA_CON)).toEqual([...sin.crmEncabezadosCola(MAPA_SIN), 'Campaña: fecha de envío', P, Q, 'Campaña: nombre']);
-    // El flujo ARMADO del chat: 78 nodos (+0, sin los 4 del modelo de Claude), el rango de lectura sigue en A3:J y el mapa inyectado lleva el bloque.
+    // El flujo ARMADO del chat: 80 nodos (+2 de la ficha del anuncio, sin los 4 del modelo de Claude), el rango de lectura sigue en A3:J y el mapa inyectado lleva el bloque.
     const armado = JSON.parse(readFileSync(join(RAIZ, 'Flujos', 'clientes', 'novuchat', 'chat-novuchat.novuchat.json'), 'utf8')) as { nodes: Array<{ name: string; parameters: { jsCode?: string; options?: { dataLocationOnSheet?: { values: { range: string } } } } }> };
-    expect(armado.nodes.filter((n) => !NODOS_DEL_MODELO_CLAUDE.includes(n.name))).toHaveLength(78); // (sin los 4 de la cadena de Anthropic del core)
+    expect(armado.nodes.filter((n) => !NODOS_DEL_MODELO_CLAUDE.includes(n.name))).toHaveLength(80); // (sin los 4 de la cadena de Anthropic del core)
     expect(armado.nodes.find((n) => n.name === 'Buscar teléfono en planilla')?.parameters.options?.dataLocationOnSheet?.values.range).toBe('A3:J');
     expect(armado.nodes.find((n) => n.name === 'Releer teléfono antes de agregar')?.parameters.options?.dataLocationOnSheet?.values.range).toBe('A3:J');
     const conMapa = armado.nodes.filter((n) => (n.parameters.jsCode ?? '').includes('const CRM_MAPA = {'));
@@ -130,7 +130,7 @@ describe('`crmDecidirFila`: la señal confirmada se escribe en TODAS las filas d
   });
   it('NEGADO: nunca se escribe una columna del equipo ni la de envío ni la de nombre de campaña', () => {
     const r = decidir(MAPA_CON, [{ telefono: TEL, soloCampana: true, campanaResultado: 'si', campanaRespuestaMs: AHORA, senales: {} }], dos);
-    const prohibidas = ['Próxima acción', 'Notas del equipo', 'Estado Comercial', 'Responsable', 'Campaña: fecha de envío', 'Campaña: nombre'];
+    const prohibidas = ['Valor Estimado ($)', 'Próxima Acción / Fecha', 'Estado Comercial', 'Responsable Comercial', 'Campaña: fecha de envío', 'Campaña: nombre'];
     for (const x of r) for (const k of prohibidas) expect(x).not.toHaveProperty(k);
     expect(r.every((x) => Object.keys(x).sort().join() === ['accionPlanilla', 'veredictoPlanilla', 'row_number', P, Q].sort().join())).toBe(true);
     expect(r[0]).toHaveProperty(P, 'Enviado: Sí, contáctenme');

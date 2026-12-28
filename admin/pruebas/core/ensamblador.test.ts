@@ -29,10 +29,10 @@
  * No necesita emulador: lee archivos y compara bytes.
  */
 import { NODOS_CODE_DEL_GUARDADO, NODOS_DEL_GUARDADO_SALIENTE } from '../../../Flujos/src/core/sin-agente/guardado.mjs';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import {
-  cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync,
+  cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -71,6 +71,7 @@ const MARCADORES_DECLARADOS_APARTE: Record<string, Record<string, string>> = {
   'clientes/ceami-demo/ceami-demo.json': { 'Carrito del catálogo': 'REEMPLAZAR_', 'Entrega del receptor': 'REEMPLAZAR_RUTA_RECEPTOR_', 'Verificar firma con el receptor': 'REEMPLAZAR_' },
   'novuchat-onboarding.json': { '¿Es un mensaje?': 'REEMPLAZAR_' },
   'salida-de-persona.json': { 'Timbre': 'REEMPLAZAR_' },
+  'subir-medios-rele.json': { 'Recibir PDF': 'REEMPLAZAR_', 'Subir al relé': 'REEMPLAZAR_' },
 };
 /** El nodo base que conserva los REEMPLAZAR_* cuando no se llama `Config base`. */
 const NODO_BASE_DE: Record<string, string> = { 'demo-a-recordatorios.json': 'Config base del recordatorio', 'error-envio-incierto.json': 'Armar alerta' };
@@ -81,21 +82,81 @@ const CEAMI = 'clientes/ceami-demo/ceami-demo.json';
 const DEMO_B_LIENZO = 'clientes/demo-b/demo-b-venta-cobro.json';
 const CON_MANIFIESTO_PROPIO = CON_MANIFIESTO.filter((f) => (leerManifiesto(f) as { lienzo?: string }).lienzo === undefined);
 
-/** Una copia de `Flujos/` en un directorio temporal, para romperla sin miedo. */
+/**
+ * LAS COPIAS TEMPORALES. En muchas máquinas `/tmp` es memoria: `Flujos/` entero pesa decenas de MB (y cientos en la carpeta principal, con sus respaldos locales),
+ * y una copia por caso sin borrar hasta el final agotó la memoria el 25/12/2026. Por eso cada copia lleva SOLO lo que el ensamblador lee, se borra al terminar su
+ * caso, y al arrancar se borran los restos de una corrida cortada.
+ */
+const PREFIJO_TEMPORAL = 'novuchat-ensamblador-';
+const DOS_HORAS_MS = 2 * 60 * 60 * 1000;
+/** Borra de `base` los restos de corridas cortadas: carpetas reales (no enlaces) con el prefijo, del mismo usuario y de más de 2 horas. */
+function borrarRestos(base: string, ahora = Date.now()): string[] {
+  const borrados: string[] = [];
+  for (const nombre of readdirSync(base)) {
+    if (!nombre.startsWith(PREFIJO_TEMPORAL)) continue;
+    const ruta = join(base, nombre);
+    try {
+      const st = lstatSync(ruta);
+      if (!st.isDirectory() || st.uid !== process.getuid?.() || ahora - st.mtimeMs <= DOS_HORAS_MS) continue;
+      rmSync(ruta, { recursive: true, force: true });
+      borrados.push(nombre);
+    } catch { /* otra corrida lo borró primero, o no se puede: no es asunto de esta prueba */ }
+  }
+  return borrados;
+}
+borrarRestos(tmpdir());
+
 const temporales: string[] = [];
-function copiaDeFlujos(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'novuchat-ensamblador-'));
-  cpSync(RAIZ_FLUJOS, dir, { recursive: true, filter: (src) => !src.endsWith('.local.json') });
+function carpetaTemporal(sufijo = ''): string {
+  const dir = mkdtempSync(join(tmpdir(), PREFIJO_TEMPORAL + sufijo));
   temporales.push(dir);
   return dir;
 }
-afterAll(() => { for (const d of temporales) rmSync(d, { recursive: true, force: true }); });
+const borrarTemporales = (): void => { while (temporales.length) rmSync(temporales.pop()!, { recursive: true, force: true }); };
+afterEach(borrarTemporales);
+
+/** Copia a `destino` lo que el ensamblador lee de `Flujos/`: `src/`, `prompts/`, `manifiestos/` y los JSON de flujo que lista (los de la raíz y los de subcarpeta con manifiesto). */
+function copiarFlujosA(destino: string): void {
+  const filter = (src: string): boolean => !src.endsWith('.local.json');
+  for (const c of Object.values(carpetas(RAIZ_FLUJOS)).filter((c) => c !== RAIZ_FLUJOS)) cpSync(c, join(destino, relative(RAIZ_FLUJOS, c)), { recursive: true, filter });
+  for (const f of FLUJOS) cpSync(join(RAIZ_FLUJOS, f), join(destino, f));
+}
+/** Una copia de `Flujos/` en un directorio temporal, para romperla sin miedo. */
+function copiaDeFlujos(): string {
+  const dir = carpetaTemporal();
+  copiarFlujosA(dir);
+  return dir;
+}
 
 const bytes = (ruta: string) => readFileSync(ruta);
 
+describe('0. Las copias temporales no se acumulan', () => {
+  it('la copia no lleva nada ajeno al ensamblador: ni respaldos, ni `.local.json`, ni `experimental/`, ni flujos sin manifiesto en subcarpetas', () => {
+    const dir = copiaDeFlujos();
+    expect(readdirSync(dir).sort()).toEqual(['clientes', 'manifiestos', 'prompts', 'src', ...listarFlujos()].sort());
+    const archivos = readdirSync(join(dir, 'clientes'), { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => relative(dir, join(e.parentPath, e.name)));
+    expect(archivos.sort()).toEqual(listarFlujosConManifiestoEnSubcarpetas());
+  });
+  it('la copia del caso anterior ya no existe', () => {
+    expect(temporales).toEqual([]);
+  });
+  it('los restos de más de 2 horas se borran; NIEGA: ni los recientes, ni otro nombre, ni un enlace', () => {
+    const base = carpetaTemporal('restos-');
+    const viejo = new Date(Date.now() - 3 * 60 * 60 * 1000);
+    for (const n of ['novuchat-ensamblador-viejo', 'novuchat-ensamblador-nuevo', 'otra-prueba-vieja']) mkdirSync(join(base, n));
+    writeFileSync(join(base, 'novuchat-ensamblador-viejo', 'x'), 'x');
+    symlinkSync(join(base, 'otra-prueba-vieja'), join(base, 'novuchat-ensamblador-enlace'));
+    for (const n of ['novuchat-ensamblador-viejo', 'otra-prueba-vieja']) utimesSync(join(base, n), viejo, viejo);
+    expect(borrarRestos(base)).toEqual(['novuchat-ensamblador-viejo']);
+    // Con el reloj 3 horas adelante el reciente también cae, y el enlace sigue sin tocarse.
+    expect(borrarRestos(base, Date.now() + 3 * 60 * 60 * 1000)).toEqual(['novuchat-ensamblador-nuevo']);
+    expect(readdirSync(base).sort()).toEqual(['novuchat-ensamblador-enlace', 'otra-prueba-vieja']);
+  });
+});
+
 describe('Inventario: qué flujos tienen manifiesto', () => {
-  it('hay 12 JSON de flujo (11 + CEAMI, generado desde el lienzo del Demo B), y el vertical de reservas (el Demo A) tiene manifiesto', () => {
-    expect(FLUJOS).toHaveLength(12);
+  it('hay 14 JSON de flujo (13 + la subida de medios al relé), y el vertical de reservas (el Demo A) tiene manifiesto', () => {
+    expect(FLUJOS).toHaveLength(14);
     expect(CON_MANIFIESTO).toContain(CEAMI);
     expect(CON_MANIFIESTO).toEqual(expect.arrayContaining([DEMO_A]));
     // Desde el 28/09/2026 el Demo B y la captación también tienen manifiesto,
@@ -105,7 +166,7 @@ describe('Inventario: qué flujos tienen manifiesto', () => {
     expect(CON_MANIFIESTO).toEqual(expect.arrayContaining(['clientes/demo-b/demo-b-venta-cobro.json', 'novuchat-onboarding.json']));
     // Los que no se ensamblan, dichos con nombre. `latido-n8n.json` queda a mano a propósito y para siempre (Andres, botón del 07/12/2026):
     // un monitor no depende de lo que vigila. Los dos barridos de agendamiento tienen manifiesto desde esa fecha.
-    expect(SIN_MANIFIESTO).toEqual(['bellido-agendamiento.json', 'latido-n8n.json']);
+    expect(SIN_MANIFIESTO).toEqual(['bellido-agendamiento.json', 'latido-n8n.json', 'sonda-modelo-gemini.json']);
   });
 
   it('el Demo B y la captación inyectan TODOS sus nodos Code (FL2), sin prompts todavía', () => {
@@ -377,10 +438,12 @@ describe('6. Ningún módulo, prompt ni manifiesto contiene un valor real', () =
     // `modulos/catalogo-web/carrito-del-catalogo.mjs` es el ayudante del `construir.mjs` de cada flujo con catálogo web (nodo Webhook, inclusión de la validación y guardia): no es un módulo inyectable y SÍ se revisa.
     // `modulos/crm/construir-crm.mjs` es el armador del miniCRM que usan los `construir.mjs` de los flujos con CRM (mudado de `experimental/comun-sin-agente/` en la 1b): no es un módulo inyectable y SÍ se revisa.
     // `modulos/venta-digital/construir-venta.mjs` es el armador común de los flujos de venta digital (`crearArmadorDeVenta`, Etapa 1 de la migración de Walisuma): no es un módulo inyectable y SÍ se revisa.
+    // `modulos/captacion/consulta/construir-consulta.mjs` es el armador común del catálogo consultable (`crearArmadorDeConsulta`): no es un módulo inyectable y SÍ se revisa.
     // `core/sin-agente/` trae también el armador de los flujos sin agente (`.mjs`, `.d.mts`): no son módulos inyectables, pero SÍ se revisan en busca de valores reales.
     // `core/datos/` trae el lector común de los datos del tenant (B0: `.mjs`, `.d.mts`): no es un módulo inyectable y SÍ se revisa.
+    // `modulos/campanas/ficha-del-anuncio.mjs` (y su `.d.mts`) es el injerto de la ficha vigente del anuncio que usa el `construir.mjs` de cada flujo con campañas en línea: no es un módulo inyectable y SÍ se revisa.
     // `core/modelo/` trae el proveedor del modelo (Gemini o Claude: `.mjs`, `.d.mts` y el `.js` de sus nodos Code): el `.mjs` no es un módulo inyectable y SÍ se revisa.
-    expect(TODOS.filter((p) => !p.includes('/core/modelo/') && !p.includes('/core/datos/') && !p.includes('/core/sin-agente/') && !p.includes('/core/indicador/') && !p.includes('/core/rafaga/') && !p.includes('/core/receptor/') && !p.includes('/modulos/catalogo-web/carrito-del-catalogo.mjs') && !p.includes('/modulos/crm/construir-crm.mjs') && !p.includes('/modulos/venta-digital/construir-venta.mjs')).every((p) => /\.(js|md|json)$/.test(p))).toBe(true);
+    expect(TODOS.filter((p) => !p.includes('/core/modelo/') && !p.includes('/core/datos/') && !p.includes('/core/sin-agente/') && !p.includes('/core/indicador/') && !p.includes('/core/rafaga/') && !p.includes('/core/receptor/') && !p.includes('/modulos/catalogo-web/carrito-del-catalogo.mjs') && !p.includes('/modulos/crm/construir-crm.mjs') && !p.includes('/modulos/venta-digital/construir-venta.mjs') && !p.includes('/modulos/captacion/consulta/construir-consulta.mjs') && !p.includes('/modulos/campanas/ficha-del-anuncio.')).every((p) => /\.(js|md|json)$/.test(p))).toBe(true);
   });
 
   it.each(REGLAS)('%s', (_nombre, regla) => {
@@ -481,9 +544,8 @@ describe('8. La línea de comandos', () => {
     // El script resuelve `Flujos/` desde su propia ruta (`../../Flujos`), así
     // que se arma un repositorio falso en un temporal: una copia de `Flujos/`
     // y una copia del script en `admin/scripts/`, y se rompe un módulo ahí.
-    const raizFalsa = mkdtempSync(join(tmpdir(), 'novuchat-raiz-'));
-    temporales.push(raizFalsa);
-    cpSync(RAIZ_FLUJOS, join(raizFalsa, 'Flujos'), { recursive: true, filter: (src) => !src.endsWith('.local.json') });
+    const raizFalsa = carpetaTemporal('raiz-');
+    copiarFlujosA(join(raizFalsa, 'Flujos'));
     mkdirSync(join(raizFalsa, 'admin/scripts'), { recursive: true });
     cpSync(SCRIPT, join(raizFalsa, 'admin/scripts/ensamblar-flujo.mjs'));
     // Los datos de los tenants (B0): CEAMI (B3a) los lee al generarse desde su lienzo.
@@ -608,8 +670,7 @@ describe('10. Flujos en subcarpetas: el manifiesto lleva la ruta relativa a Fluj
     const dir = copiaDeFlujos();
     expect(() => verificarFlujo('../fuera.json', dir)).toThrow(/fuera de/);
     expect(() => leerManifiesto('../../fuera.json', dir)).toThrow(/fuera de/);
-    const afuera = mkdtempSync(join(tmpdir(), 'novuchat-afuera-'));
-    temporales.push(afuera);
+    const afuera = carpetaTemporal('afuera-');
     writeFileSync(join(afuera, 'x.json'), '{"nodes":[],"connections":{}}');
     symlinkSync(afuera, join(dir, 'enlace'));
     expect(() => rutaDentroDe(dir, 'enlace/x.json')).toThrow(/enlace simbólico/);
@@ -857,6 +918,7 @@ describe('11. La clave `lienzo` (B3a, 29/11/2026): CEAMI se GENERA desde el JSON
       const dir = copiaDeFlujos();
       escribirManifiestoDe(dir, CEAMI, cambiar);
       expect(() => ensamblarEnMemoria(CEAMI, dir), nombre).toThrow(error);
+      borrarTemporales();
     }
     // Encadenado: el lienzo se arma a su vez desde otro lienzo.
     const dir = copiaDeFlujos();
@@ -956,6 +1018,7 @@ describe('12. La clave `credenciales` (30/11/2026): con `lienzo`, las credencial
       escribirManifiestoDe(dir, CEAMI, cambiar);
       if (romperLienzo) romperLienzo(dir);
       expect(() => ensamblarEnMemoria(CEAMI, dir), nombre).toThrow(error);
+      borrarTemporales();
     }
     // El mensaje nunca repite el valor propio rechazado (podría ser un secreto pegado por error).
     const dirT = copiaDeFlujos();

@@ -312,7 +312,8 @@ describe('D. el Detalle junta las piezas', () => {
     expect(d).toContain('ultimoEntranteEn={ficha.ultimoEntranteEn}');       // la ventana de Meta: NO `ventanaVenceEn` (contrato §2)
     expect(d).not.toMatch(/<PiezasDePersona[^>]*ventanaVenceEn/);
     expect(d).toContain('situacionDeTurno(turno, p.miUid)');
-    expect(d).toContain('const turno = turnoDeFicha(ficha, p.ahora);');
+    expect(d).toContain('const turno = turnoDeFicha(ficha, p.ahora, pausa.inactividadMs);');
+    expect(d).toContain('pausaAutomatica: pausa.automatica');
     expect(d).toContain('ventanaAbierta: ventanaAbiertaParaTomar(ficha.ultimoEntranteEn, p.ahora)');
     expect(d).toContain('puedeGestionar: p.puedeGestionar, esAdmin: p.esAdmin, comercioActivo: p.comercioActivo, puedeIntervenir: p.puedeIntervenir');
   });
@@ -369,5 +370,38 @@ describe('D. el Detalle junta las piezas', () => {
   it('«Necesita humano» sigue leyéndose de `necesitaHumano` (H2 de texto no lo escribe)', () => {
     expect(codigo('web/src/central/lib/conversaciones.ts')).toContain("necesitaHumano: x['necesitaHumano'] === true");
     expect(codigo('web/src/central/componentes/ListaConversaciones.tsx')).toContain('necesitaHumanoDe(f, ahora) && <span className="cv-etiqueta cv-etiqueta--humano">Necesita humano</span>');
+  });
+});
+
+describe('pausa automática por persona: lo que se pinta', () => {
+  function barraConPausa(o: { turno?: unknown; pausa: boolean; minutos?: number }): string {
+    const turno = turnoDeDocumento(o.turno);
+    const situacion = situacionDeTurno(turno, YO);
+    const acciones = accionesDeTurno({
+      situacion, puedeGestionar: true, esAdmin: false, comercioActivo: true, puedeIntervenir: true, ventanaAbierta: true, pausaAutomatica: o.pausa,
+    });
+    return JSON.stringify({ verEscribir: acciones.verEscribir }) + renderToStaticMarkup(createElement(BarraTurno, {
+      tenantId: 'comercio-x', conversacionId: 'wa_59100000047', turno, situacion, acciones, miUid: YO, nombres: new Map(), capa: CAPA,
+      minutosInactividad: o.minutos,
+    }));
+  }
+
+  it('apagada: sin turno no hay cuadro; encendida: sí, y «Tomar» sigue ofrecido', () => {
+    expect(barraConPausa({ pausa: false })).toContain('"verEscribir":false');
+    const h = barraConPausa({ pausa: true });
+    expect(h).toContain('"verEscribir":true');
+    expect(h).toContain('Tomar conversación');
+  });
+
+  it('encendida con el turno de otra persona vigente: no hay cuadro', () => {
+    expect(barraConPausa({ pausa: true, turno: AJENO })).toContain('"verEscribir":false');
+    expect(barraConPausa({ pausa: true, turno: MIO })).toContain('"verEscribir":true');
+  });
+
+  it('el aviso de «Tomar» dice 30 minutos por defecto y el valor del comercio cuando existe', () => {
+    expect(barraConPausa({ pausa: true })).toContain('30 minutos');
+    const h90 = barraConPausa({ pausa: true, minutos: 90 });
+    expect(h90).toContain('90 minutos');
+    expect(h90).not.toContain('30 minutos');
   });
 });

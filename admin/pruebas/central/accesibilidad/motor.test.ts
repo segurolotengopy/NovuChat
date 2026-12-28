@@ -111,8 +111,8 @@ describe('accesibilidad con motor: la App real en ocho pantallas, con axe-core',
     expect(reglasVistas.length).toBeGreaterThanOrEqual(55);
   });
 
-  it('la versión de axe-core es la admitida (4.14.0): cambiarla cambia las reglas y las cuentas', () => {
-    expect(axe.version).toBe('4.14.0');
+  it('la versión de axe-core es la admitida (4.14.1): cambiarla cambia las reglas y las cuentas', () => {
+    expect(axe.version).toBe('4.14.1');
   });
 
   it('las reglas que no se pueden evaluar en jsdom son una lista cerrada de seis y existen en axe', () => {

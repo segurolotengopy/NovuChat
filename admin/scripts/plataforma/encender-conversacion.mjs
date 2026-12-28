@@ -22,9 +22,14 @@
  *                        resto y la corrida termina con salida 5 (el juego quedó encendido salvo Retomar).
  * Ninguna bandera se escribe antes de la puerta, y se corta en el primer paso que falle (salvo el 5 de Retomar).
  *
+ * LÍNEA QUE SOLO ENVÍA POR EL RELÉ (`--solo-rele`, explícito y cotejado contra `rutasWhatsApp.canalSalida`, nunca deducido):
+ * sin el paso 1; el flujo se carga y activa SIN los nodos de Graph (`--cred-ingesta`, `--cred-rele`, `--solo-rele`). La puerta va
+ * con `--medios` y el paso 6 también: por el relé los adjuntos se suben y se envían con la credencial del relé.
+ *
  *   node scripts/plataforma/encender-conversacion.mjs --tenant <id> --env .env [--alias <clienteNN>] \
  *        --cred-ingesta "<nombre>" --cred-envio "<nombre>" [--cred-rele "<nombre>"] --respaldo-dir <ruta> \
  *        [--proyecto <id>] [--aplicar --v1-verificado --confirmo produccion]
+ *   (línea solo relé: `--solo-rele --cred-ingesta "<nombre>" --cred-rele "<nombre>"`, sin `--cred-envio`)
  *   node scripts/plataforma/encender-conversacion.mjs --todos --proyecto <id>       (solo lectura: `faltanDelJuego`)
  *
  *   · `--alias`: si falta, se lee de `rutasWhatsApp` (`aliasSecreto` de la ruta del comercio, que fija
@@ -60,7 +65,10 @@
  *
  * SALVAGUARDAS. Rechaza todo comercio de `COMERCIOS_NO_TOCADOS` (por inclusión, sin tildes ni mayúsculas, en el id y
  * en el nombre de la ficha; `--todos` los salta). Se niega si `rutasWhatsApp.canalSalida` del comercio es `rele`
- * (`--canal-graph` es una afirmación que aquí se comprueba, no se supone). Antes de CADA bandera relee el mapa de
+ * (`--canal-graph` es una afirmación que aquí se comprueba, no se supone); con `--solo-rele`, si ALGUNA ruta no lo es.
+ * Antes de cualquier paso lee los flujos de n8n: si el asistente publicado de un número envía por el otro canal, sale con 2
+ * (si no se pudo leer o, con `--solo-rele`, si el asistente no decide el canal, incluidos los cambios sin publicar: 2 con
+ * `--aplicar`, aviso en seco; sin `--solo-rele`, un asistente que no decide solo avisa). Antes de CADA bandera relee el mapa de
  * alias y corta si el alias desapareció. `--respaldo-dir` se valida con `comprobarRespaldo`. Guardado de medios de un
  * comercio excluido de él va por su propio script (`aplicar-guardar-medios.mjs`), no por este.
  *
@@ -93,6 +101,7 @@ import { COMERCIOS_NO_TOCADOS } from './comercios-no-tocados.mjs';
 import * as escribir from './aplicar-persona-puede-escribir.mjs';
 import * as enviarMedios from './aplicar-persona-puede-enviar-medios.mjs';
 import * as retomar from './aplicar-persona-puede-retomar.mjs';
+import { canalDelAsistente, crearLectorN8n, leerEntornoN8n, leerListaDeFlujos, motivoSinDecidir } from './verificar-salida-persona.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const RAIZ = join(AQUI, '..', '..', '..');
@@ -101,18 +110,20 @@ const ID_TENANT = /^[a-z0-9][a-z0-9-]{2,59}$/;
 const ID_ALIAS = /^[A-Za-z][A-Za-z0-9]{1,29}$/;
 const ARCHIVO_ENV = /^\.env(\.[a-z0-9-]+)?$/;
 const CON_VALOR = ['tenant', 'alias', 'env', 'proyecto', 'cred-ingesta', 'cred-envio', 'cred-rele', 'respaldo-dir', 'confirmo'];
-const BANDERAS = ['aplicar', 'todos', 'v1-verificado'];
+const BANDERAS = ['aplicar', 'todos', 'v1-verificado', 'solo-rele'];
 
 export const USO = '  node scripts/plataforma/encender-conversacion.mjs --tenant <id> --env .env [--alias <clienteNN>] '
   + '--cred-ingesta "<nombre>" --cred-envio "<nombre>" [--cred-rele "<nombre>"] --respaldo-dir <ruta> [--proyecto <id>] '
   + '[--aplicar --v1-verificado --confirmo produccion]\n'
+  + '  (línea que solo envía por el relé: --solo-rele --cred-ingesta "<nombre>" --cred-rele "<nombre>", sin --cred-envio)\n'
   + '  node scripts/plataforma/encender-conversacion.mjs --todos [--proyecto <id>]   (solo lectura)';
 
 /** Quién escribe cada bandera con infraestructura. Si core agrega una a `JUEGO_CON_INFRA` sin escritor aquí, el orquestador se niega. */
 const ESCRITORES = Object.freeze({
   personaPuedeEscribir: { modulo: escribir, script: 'aplicar-persona-puede-escribir.mjs', enSeco: true },
   // Su precondición es `personaPuedeEscribir === true`: en seco solo se corre si la anterior ya dio 0 (ya está en true).
-  personaPuedeEnviarMedios: { modulo: enviarMedios, script: 'aplicar-persona-puede-enviar-medios.mjs', enSeco: false, dependeDe: 'personaPuedeEscribir' },
+  // En una ruta por relé ella misma corre el verificador con `--medios`, así que pide alias y env.
+  personaPuedeEnviarMedios: { modulo: enviarMedios, script: 'aplicar-persona-puede-enviar-medios.mjs', enSeco: false, dependeDe: 'personaPuedeEscribir', conVerificacion: true },
   // Retomar (plantilla fuera de ventana): va DESPUÉS de personaPuedeEscribir. Verifica por sí misma C1 en todas las rutas y la
   // salida publicada con `--plantillas`, así que pide alias y env. Si falta la plantilla sale con 5 (pendiente de Meta).
   personaPuedeRetomar: { modulo: retomar, script: 'aplicar-persona-puede-retomar.mjs', enSeco: false, dependeDe: 'personaPuedeEscribir', conVerificacion: true },
@@ -132,6 +143,10 @@ const camposDelJuego = () => {
   return claves.includes('personaPuedeRetomar') ? claves : [...claves, 'personaPuedeRetomar'];
 };
 
+const CAMPO_MEDIOS = 'personaPuedeEnviarMedios';
+/** Con qué opción corre el verificador que una bandera invoca por sí misma. */
+export const opcionDeVerificacion = (bandera) => (bandera === CAMPO_MEDIOS ? '--medios' : '--plantillas');
+
 // ===========================================================================
 // LOS PASOS (puro)
 // ===========================================================================
@@ -139,10 +154,12 @@ const camposDelJuego = () => {
  * El plan de la corrida, en orden. Puro: no toca red, disco ni reloj. Cada paso dice si escribe, cómo se llama (para
  * `spawnSync`, sin shell) y cómo se revierte. La puerta de verificación va SIEMPRE antes de cualquier bandera.
  */
-export function pasosDelEncendido({ tenant, alias, env, credIngesta, credEnvio, credRele, proyecto, respaldoDir, sello } = {}) {
-  const rele = credRele ?? `Relé inerte (${alias})`;
+export function pasosDelEncendido({ tenant, alias, env, credIngesta, credEnvio, credRele, proyecto, respaldoDir, sello, soloRele = false } = {}) {
+  const rele = soloRele ? (credRele ?? '') : (credRele ?? `Relé inerte (${alias})`);
   const quitarFlujo = `./scripts/cargar-timbre-n8n.sh --alias ${alias} --env ${env} --quitar --aplicar --confirmo produccion`;
-  const conMapa = ['--alias', alias, '--env', env, '--cred-ingesta', credIngesta ?? '', '--cred-envio', credEnvio ?? '', '--cred-rele', rele];
+  const conMapa = soloRele
+    ? ['--alias', alias, '--env', env, '--cred-ingesta', credIngesta ?? '', '--cred-rele', rele, '--solo-rele']
+    : ['--alias', alias, '--env', env, '--cred-ingesta', credIngesta ?? '', '--cred-envio', credEnvio ?? '', '--cred-rele', rele];
   const argsActivar = [...conMapa, '--activar'];
   // `sondeo`: lecturas (nunca `--aplicar`) que dicen si el paso YA está hecho, para reanudar sin repetir.
   const pasos = [
@@ -163,7 +180,7 @@ export function pasosDelEncendido({ tenant, alias, env, credIngesta, credEnvio, 
     {
       id: 'timbre-carga', tipo: 'spawn', titulo: 'carga del flujo de salida (inactivo)', escribe: true, enSeco: false,
       comando: './scripts/cargar-timbre-n8n.sh',
-      args: [...conMapa, '--rele-inerte', '--canal-graph'],
+      args: soloRele ? conMapa : [...conMapa, '--rele-inerte', '--canal-graph'],
       // `--activar` en seco: 0 (activo) o 1 (cargado, falta activar) = el flujo existe y está completo; 2 = no está cargado.
       sondeo: { args: argsActivar, hecho: (codigo) => codigo === 0 || codigo === 1 },
       revertir: quitarFlujo,
@@ -194,13 +211,14 @@ export function pasosDelEncendido({ tenant, alias, env, credIngesta, credEnvio, 
       revertir: `node scripts/plataforma/${escritor.script} --revertir --respaldo ${respaldo ?? '<respaldo>'} --tenant ${tenant} --proyecto <el de producción> --aplicar --confirmo-produccion ${tenant}`,
     });
   }
-  return pasos;
+  return soloRele ? pasos.filter((p) => p.id !== 'rele-inerte') : pasos;
 }
 
 /**
  * Problemas del orden de un plan (puro). Un plan con problemas NO se ejecuta. Reglas: cubre exactamente cada clave de
  * `JUEGO_CON_INFRA` una vez; hay una sola puerta; la puerta va después de todos los pasos de infraestructura y antes de
  * toda bandera; y no hay pasos de tipo desconocido (en particular, ninguno de despliegue: decisión D1).
+ * Vale igual para una línea solo relé: `personaPuedeEnviarMedios` es parte del juego también allí.
  */
 export function validarOrden(pasos) {
   const problemas = [];
@@ -275,6 +293,7 @@ export function analizarArgumentos(argv, env = process.env, opciones = {}) {
   }
   const aplicar = banderas.includes('aplicar');
   const todos = banderas.includes('todos');
+  const soloRele = banderas.includes('solo-rele');
   const proyecto = valores.proyecto ?? (typeof env.GCP_PROJECT_ID_PROD === 'string' && env.GCP_PROJECT_ID_PROD.trim() !== '' ? env.GCP_PROJECT_ID_PROD.trim() : undefined);
 
   const proy = proyecto === undefined ? { ok: false } : escribir.comprobarProyecto(proyecto, env);
@@ -283,6 +302,7 @@ export function analizarArgumentos(argv, env = process.env, opciones = {}) {
 
   if (todos) {
     if (aplicar) problemas.push('--todos es solo lectura: no se combina con --aplicar');
+    if (soloRele) problemas.push('--todos no admite --solo-rele');
     for (const k of ['tenant', 'alias', 'env', 'cred-ingesta', 'cred-envio', 'cred-rele', 'respaldo-dir', 'confirmo']) if (k in valores) problemas.push(`--todos no admite --${k}`);
     if (problemas.length) return { ok: false, problemas };
     return { ok: true, cfg: { todos: true, proyecto, entorno: proy.entorno, aplicar: false } };
@@ -308,7 +328,8 @@ export function analizarArgumentos(argv, env = process.env, opciones = {}) {
   } else if ('confirmo' in valores) {
     problemas.push('--confirmo solo acompaña a --aplicar');
   }
-  for (const k of ['cred-ingesta', 'cred-envio']) if (!(k in valores)) problemas.push(`falta --${k} (sin ella no se puede sondear el flujo ya cargado)`);
+  if (soloRele && 'cred-envio' in valores) problemas.push('--solo-rele no admite --cred-envio: el flujo se carga sin Graph');
+  for (const k of ['cred-ingesta', soloRele ? 'cred-rele' : 'cred-envio']) if (!(k in valores)) problemas.push(`falta --${k} (sin ella no se puede sondear el flujo ya cargado)`);
   if (valores['respaldo-dir'] !== undefined) {
     // Las mismas reglas que los scripts de las banderas (fuera del repo o carpeta ignorada, carpeta 0700, del usuario).
     const r = comprobarRespaldo(join(valores['respaldo-dir'], 'comprobacion.json'), { permitirExistente: false, ...(opciones.respaldo ?? {}) });
@@ -319,7 +340,7 @@ export function analizarArgumentos(argv, env = process.env, opciones = {}) {
     ok: true,
     cfg: {
       todos: false, aplicar, proyecto, entorno: proy.entorno, tenant, alias, env: archivoEnv,
-      credIngesta: valores['cred-ingesta'], credEnvio: valores['cred-envio'], credRele: valores['cred-rele'], respaldoDir: valores['respaldo-dir'],
+      credIngesta: valores['cred-ingesta'], credEnvio: valores['cred-envio'], credRele: valores['cred-rele'], respaldoDir: valores['respaldo-dir'], soloRele,
     },
   };
 }
@@ -444,19 +465,52 @@ export async function aliasDeRutas(db, tenant) {
 
 /**
  * `--canal-graph` es una AFIRMACIÓN del alta (el relé inerte no manda a Meta); aquí se comprueba: si alguna ruta del comercio
- * tiene `canalSalida === 'rele'`, o no hay ruta, se niega. Solo lectura.
+ * tiene `canalSalida === 'rele'`, o no hay ruta, se niega. Con `soloRele`, al revés: se niega si ALGUNA no es `rele`.
+ * Solo lectura. Devuelve además los ids de ruta (`rutas`), que no se imprimen.
  */
-export async function comprobarCanal(db, tenant) {
+export async function comprobarCanal(db, tenant, { soloRele = false } = {}) {
   const snap = await db.collection('rutasWhatsApp').where('tenantId', '==', tenant).get();
   if (snap.docs.length === 0) return { ok: false, motivo: 'el comercio no tiene ruta en rutasWhatsApp: no se puede comprobar el canal de salida' };
-  if (snap.docs.some((d) => d.get('canalSalida') === 'rele')) return { ok: false, motivo: 'el canal de salida de la ruta es «rele»: --canal-graph no es verdad y el relé inerte no debe cargarse. No se escribió nada.' };
-  return { ok: true };
+  if (soloRele) {
+    if (snap.docs.some((d) => d.get('canalSalida') !== 'rele')) return { ok: false, motivo: '--solo-rele no es verdad: hay una ruta del comercio cuyo canal de salida no es «rele». No se escribió nada.' };
+  } else if (snap.docs.some((d) => d.get('canalSalida') === 'rele')) {
+    return { ok: false, motivo: 'el canal de salida de la ruta es «rele»: --canal-graph no es verdad y el relé inerte no debe cargarse (una línea solo relé va con --solo-rele). No se escribió nada.' };
+  }
+  return { ok: true, rutas: snap.docs.map((d) => d.id) };
+}
+
+/**
+ * El asistente PUBLICADO de cada número tiene que enviar por el canal que se va a encender. Solo lectura.
+ * `leerLista()` → `{ ok, lista }` de `leerListaDeFlujos`. Sin lectura: se niega al aplicar, avisa en seco.
+ */
+export async function comprobarAsistente({ rutas, soloRele = false, aplicar = false, leerLista }) {
+  let leida;
+  try { leida = await leerLista(); } catch { leida = { ok: false }; }
+  if (!leida?.ok) {
+    const motivo = 'no pude leer los flujos de n8n: no se puede cotejar el canal del asistente publicado';
+    return aplicar ? { ok: false, motivo: `${motivo}. No se escribió nada.` } : { ok: true, aviso: `${motivo} (al aplicar, esto corta).` };
+  }
+  const canales = rutas.map((id) => canalDelAsistente(leida.lista, id, null));
+  const contrario = soloRele ? 'graph' : 'rele';
+  if (canales.includes(contrario)) {
+    return { ok: false, motivo: `el asistente publicado de un número de este comercio envía por ${contrario === 'rele' ? 'el relé' : 'Graph'}, al contrario de lo que se va a encender${soloRele ? ' con --solo-rele' : ''}. No se escribió nada.` };
+  }
+  // Igual que 4h: solo una línea solo relé sin asistente que decida deja de aplicar; por Graph se avisa y se sigue.
+  const corta = canales.find((c) => soloRele && motivoSinDecidir(c) !== null);
+  if (corta !== undefined) {
+    const motivo = motivoSinDecidir(corta);
+    return aplicar ? { ok: false, motivo: `${motivo}. No se escribió nada.` } : { ok: true, aviso: `${motivo} (al aplicar, esto corta).` };
+  }
+  const dudoso = canales.map(motivoSinDecidir).find((m) => m !== null);
+  return dudoso === undefined ? { ok: true } : { ok: true, aviso: `${dudoso} (la puerta lo vuelve a mirar en 4h).` };
 }
 
 /** `--todos`: qué claves del juego faltan en cada ficha. Solo lectura. */
 export async function repasarTodos(db) {
   const snap = await db.collection('tenants').get();
-  return snap.docs.filter((d) => !esComercioNoTocado(d.id) && !esComercioNoTocado(d.get('nombre'))).map((d) => ({ tenant: d.id, estado: d.get('estado') ?? null, faltan: faltanDelJuego(d.data()) })).sort((a, b) => a.tenant.localeCompare(b.tenant));
+  return snap.docs.filter((d) => !esComercioNoTocado(d.id) && !esComercioNoTocado(d.get('nombre')))
+    .map((d) => ({ tenant: d.id, estado: d.get('estado') ?? null, faltan: faltanDelJuego(d.data()) }))
+    .sort((a, b) => a.tenant.localeCompare(b.tenant));
 }
 
 export function lineasDeTodos(filas) {
@@ -479,7 +533,8 @@ function dependenciasReales({ cfg, db, FieldValue, secretos }) {
       if (aplicar) argv.push('--aplicar', '--respaldo', paso.respaldo, '--confirmo-produccion', cfg.tenant);
       const a = paso.modulo.analizarArgumentos(argv, process.env);
       if (!a.ok) { log(`\n  ✗ ${a.problemas.join('\n  ✗ ')}\n`); return 2; }
-      return paso.modulo.ejecutar(a.cfg, { db, FieldValue, log, env: process.env, verificarSalida: (c) => retomar.verificarSalidaReal(c, { log }) });
+      const opcion = opcionDeVerificacion(paso.bandera);
+      return paso.modulo.ejecutar(a.cfg, { db, FieldValue, log, env: process.env, verificarSalida: (c) => retomar.verificarSalidaReal(c, { log, opcion }) });
     }
     const r = correr(paso, argumentosDelPaso(paso, aplicar));
     if (r.stdout) log(r.stdout.trimEnd());
@@ -517,8 +572,17 @@ async function principal() {
         console.error('\n  ✗ El nombre de la ficha corresponde a un comercio de COMERCIOS_NO_TOCADOS: no se toca. No se escribió nada.\n');
         process.exit(2);
       }
-      const canal = await comprobarCanal(db, cfg.tenant);
+      const canal = await comprobarCanal(db, cfg.tenant, { soloRele: cfg.soloRele });
       if (!canal.ok) { console.error(`\n  ✗ ${canal.motivo}\n`); process.exit(2); }
+      const asistente = await comprobarAsistente({
+        rutas: canal.rutas, soloRele: cfg.soloRele, aplicar: cfg.aplicar,
+        leerLista: async () => {
+          const entorno = leerEntornoN8n(join(RAIZ, cfg.env));
+          return entorno.base && entorno.clave ? leerListaDeFlujos(crearLectorN8n(entorno)) : { ok: false };
+        },
+      });
+      if (!asistente.ok) { console.error(`\n  ✗ ${asistente.motivo}\n`); process.exit(2); }
+      if (asistente.aviso) console.log(censurar(`\n  aviso: ${asistente.aviso}`, secretos));
       let alias = cfg.alias;
       if (alias === undefined) {
         const r = await aliasDeRutas(db, cfg.tenant);

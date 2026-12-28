@@ -160,9 +160,12 @@ export const URL_DESCARGA_GUARDADO = "={{ (String($json.url || '').startsWith('h
  */
 // FALLA CERRADA: si `limite` faltara o no fuera un número (NaN), `tope` no es finito y NO se descarga (antes la comparación `!(x > NaN)` daba verdadero y bajaba sin tope).
 // El tamaño se lee de la respuesta de la info (su ÚLTIMA corrida), no de `$json`.
-export const urlDescargaRele = (releUrl = MARCADOR_URL_DEL_RELE) => `={{ (() => { const p = $('Preparar guardado').first().json; const t = $('Pedir el medio a Meta (guardado)').first().json; const tope = p.tipo === 'image' ? Math.min(Number(p.limite), ${LIMITE_DE_IMAGEN_RELE}) : Number(p.limite); return Number.isFinite(tope) && tope > 0 && Number(t.file_size) > 0 && Number(t.file_size) <= tope; })() ? '${releUrl}/v1/envio/medios/' + String($('Preparar guardado').first().json.mediaId || '').replace(/[^A-Za-z0-9_-]/g, '') + '/contenido' : '' }}`;
+export const NUMERO_DEL_ENTRANTE = "$('Normalizar entrada').first().json.phoneNumberId";
+// El relé exige en los dos GET `?telefono=<phone_number_id>` (solo dígitos); `numero` es la expresión del número del negocio (`numeroDelAncla`).
+const telefonoDelRele = (numero) => `String(${numero}).replace(/\\D/g, '')`;
+export const urlDescargaRele = (releUrl = MARCADOR_URL_DEL_RELE, numero = NUMERO_DEL_ENTRANTE) => `={{ (() => { const p = $('Preparar guardado').first().json; const t = $('Pedir el medio a Meta (guardado)').first().json; const tope = p.tipo === 'image' ? Math.min(Number(p.limite), ${LIMITE_DE_IMAGEN_RELE}) : Number(p.limite); return Number.isFinite(tope) && tope > 0 && Number(t.file_size) > 0 && Number(t.file_size) <= tope; })() ? '${releUrl}/v1/envio/medios/' + String($('Preparar guardado').first().json.mediaId || '').replace(/[^A-Za-z0-9_-]/g, '') + '/contenido?telefono=' + ${telefonoDelRele(numero)} : '' }}`;
 // El id del medio sale de «Preparar guardado» (no de `$json`), así no depende del ítem que llegue.
-export const urlInfoRele = (releUrl = MARCADOR_URL_DEL_RELE) => `=${releUrl}/v1/envio/medios/{{ String($('Preparar guardado').first().json.mediaId || '').replace(/[^A-Za-z0-9_-]/g, '') }}`;
+export const urlInfoRele = (releUrl = MARCADOR_URL_DEL_RELE, numero = NUMERO_DEL_ENTRANTE) => `=${releUrl}/v1/envio/medios/{{ String($('Preparar guardado').first().json.mediaId || '').replace(/[^A-Za-z0-9_-]/g, '') }}?telefono={{ ${telefonoDelRele(numero)} }}`;
 
 export const FUENTE_PREPARAR = readFileSync(join(AQUI, '../medios/guardado-preparar.js'), 'utf8').trimEnd();
 export const FUENTE_CUPO = readFileSync(join(AQUI, '../medios/guardado-cupo.js'), 'utf8').trimEnd();
@@ -275,7 +278,7 @@ export function nodosDelGuardado(opciones) {
     {
       id: 'gm-url', name: 'Pedir el medio a Meta (guardado)', type: 'n8n-nodes-base.httpRequest', typeVersion: 4.2, position: [x + 240, y + 200],
       parameters: rele
-        ? { method: 'GET', url: urlInfoRele(releUrl), ...graph.parametros, options: { timeout: 30000, redirect: { redirect: { followRedirects: false } } } }
+        ? { method: 'GET', url: urlInfoRele(releUrl, numero), ...graph.parametros, options: { timeout: 30000, redirect: { redirect: { followRedirects: false } } } }
         : {
           method: 'GET', url: `=https://graph.facebook.com/{{ ${version} }}/{{ String($json.mediaId || '').replace(/[^A-Za-z0-9_-]/g, '') }}`,
           ...graph.parametros, options: { timeout: 10000 },
@@ -289,7 +292,7 @@ export function nodosDelGuardado(opciones) {
     {
       id: 'gm-descargar', name: 'Descargar medio (guardado)', type: 'n8n-nodes-base.httpRequest', typeVersion: 4.2, position: [x + 480, y + 200],
       parameters: {
-        method: 'GET', url: rele ? urlDescargaRele(releUrl) : URL_DESCARGA_GUARDADO, ...graph.parametros,
+        method: 'GET', url: rele ? urlDescargaRele(releUrl, numero) : URL_DESCARGA_GUARDADO, ...graph.parametros,
         options: { timeout: 60000, redirect: { redirect: { followRedirects: false } }, response: { response: { responseFormat: 'file', outputPropertyName: 'data' } } },
       },
       // Graph: sin reintento (con la URL vacía no hay nada que reintentar). Relé: reintento propio del nodo (GET idempotente; con la URL vacía no sale ninguna llamada).
@@ -554,8 +557,12 @@ export function hallazgosDelGuardado(flujo, opciones = {}) {
     const base = [...bases][0];
     if (base !== undefined && !esBaseDeReleAdmitida(base)) h.push('guardado: la base del relé tiene que ser el marcador REEMPLAZAR_URL_INTERNA_DEL_RELE (solo las pruebas usan un host *.example)');
     if (base !== undefined) {
-      if (String((pedir.parameters || {}).url) !== urlInfoRele(base)) h.push('guardado: «Pedir el medio a Meta (guardado)» no pide GET /v1/envio/medios/<id>');
-      if (String(((por('Descargar medio (guardado)') || {}).parameters || {}).url) !== urlDescargaRele(base)) h.push('guardado: «Descargar medio (guardado)» no pide /contenido solo con file_size dentro del límite');
+      let numero;
+      try { numero = numeroDelAncla(ancla); } catch (e) { h.push(String(e.message)); }
+      if (numero !== undefined) {
+        if (String((pedir.parameters || {}).url) !== urlInfoRele(base, numero)) h.push('guardado: «Pedir el medio a Meta (guardado)» no pide GET /v1/envio/medios/<id>?telefono=<phone_number_id>');
+        if (String(((por('Descargar medio (guardado)') || {}).parameters || {}).url) !== urlDescargaRele(base, numero)) h.push('guardado: «Descargar medio (guardado)» no pide /contenido solo con file_size dentro del límite y con ?telefono=<phone_number_id>');
+      }
     }
     const av = por('Avisar falla del guardado');
     if (!/\/v1\/envio\/mensajes\//.test(String((av.parameters || {}).url || ''))) h.push('guardado: «Avisar falla del guardado» tiene que enviar por POST /v1/envio/mensajes/<phone_number_id>');

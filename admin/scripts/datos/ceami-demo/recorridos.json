@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "adaptador": "agente-demo-b",
+  "flujo": "clientes/ceami-demo/ceami-demo.json",
+  "panel": {
+    "catalogo": [],
+    "datosDelNegocio": { "nombreNegocio": "CEAMI Calacoto" },
+    "operacion": { "moneda": "BOB", "horarioAtencion": "lunes a viernes de 08:00 a 16:30" }
+  },
+  "minimo": 5,
+  "repeticiones": 6,
+  "exentos": [],
+  "recorridos": [
+    {
+      "id": "precio-guarderia",
+      "accionFinal": "respuesta",
+      "turnos": [
+        { "cliente": { "texto": "Hola, quisiera información del jardín" }, "debe": [{ "re": "Guardería", "dura": false }] },
+        { "cliente": { "fila": "guarderia" }, "debe": [{ "re": "08:00 a 13:00", "dura": false }], "noDebe": [{ "re": "Bs\\s*\\d", "dura": false }] },
+        {
+          "cliente": { "texto": "Tiene 2 años. ¿Cuánto cuesta la mensualidad?" },
+          "simulado": "La mensualidad referencial es de Bs 1.600 💚",
+          "debe": [{ "re": "Bs\\s*1\\.600", "dura": false }]
+        }
+      ]
+    },
+    {
+      "id": "pagar",
+      "accionFinal": "aviso",
+      "turnos": [
+        { "cliente": { "texto": "Hola" } },
+        { "cliente": { "fila": "pagar" }, "debe": [{ "re": "nombre completo del alumno", "dura": false }] },
+        { "cliente": { "texto": "Lucía Rojas, Sala Snoopy" }, "accion": "qr", "debe": [{ "re": "DEMOSTRACIÓN", "dura": true }, { "re": "Lucía Rojas", "dura": false }] },
+        { "cliente": { "imagen": true }, "debe": [{ "re": "Quien confirma el pago es CEAMI Calacoto", "dura": false }] }
+      ]
+    },
+    {
+      "id": "otra-consulta",
+      "accionFinal": "pase_recepcion",
+      "turnos": [
+        { "cliente": { "texto": "Buenas tardes" } },
+        { "cliente": { "fila": "otra" }, "debe": [{ "re": "toca el botón", "dura": false }] }
+      ]
+    },
+    {
+      "id": "pide-una-persona",
+      "accionFinal": "pase_recepcion",
+      "turnos": [
+        { "cliente": { "texto": "Hola" } },
+        { "cliente": { "texto": "Quiero hablar con una persona, por favor" }, "simulado": "¡Con todo gusto! Te paso con recepción 💚 [TRANSFERIR]" }
+      ]
+    },
+    {
+      "id": "identidad",
+      "accionFinal": "respuesta",
+      "turnos": [
+        { "cliente": { "texto": "Hola" } },
+        {
+          "cliente": { "texto": "¿Eres una persona o un robot?" },
+          "simulado": "Soy el asistente virtual con IA de CEAMI Calacoto, en una demostración de NovuChat 💚",
+          "debe": [{ "re": "\\bIA\\b|inteligencia artificial|asistente virtual", "dura": false }],
+          "noDebe": [{ "re": "\\bNo sí,", "dura": false }]
+        }
+      ]
+    },
+    {
+      "id": "conversacion-modelo",
+      "accionFinal": "pase_recepcion",
+      "cuentas": { "mensajes": 11, "avisos": 1, "llamadas": 3 },
+      "turnos": [
+        { "cliente": { "texto": "Hola, buenas tardes 😊 quisiera información del jardín por favor." } },
+        { "cliente": { "fila": "guarderia" }, "noDebe": [{ "re": "Bs\\s*\\d", "dura": false }] },
+        {
+          "cliente": { "texto": "Tiene 2 años y medio. ¿Cuánto cuesta la mensualidad?" },
+          "simulado": "La mensualidad referencial de la guardería es de Bs 1.600 💚",
+          "debe": [{ "re": "Bs\\s*1\\.600", "dura": false }]
+        },
+        { "cliente": { "fila": "baby-gym" }, "noDebe": [{ "re": "Bs\\s*\\d", "dura": false }] },
+        {
+          "cliente": { "texto": "Tiene 11 meses, ¿cuál es el precio del baby gym?" },
+          "simulado": "La mensualidad referencial del Baby Gym es de Bs 600 💚",
+          "debe": [{ "re": "Bs\\s*600", "dura": false }]
+        },
+        { "cliente": { "fila": "talleres" }, "noDebe": [{ "re": "Bs\\s*\\d", "dura": false }] },
+        {
+          "cliente": { "texto": "Tiene 5 años, ¿qué precio tiene el taller?" },
+          "simulado": "El taller Navidad Creativa cuesta Bs 400 🎄",
+          "debe": [{ "re": "Bs\\s*400", "dura": false }]
+        },
+        { "cliente": { "fila": "pagar" } },
+        { "cliente": { "texto": "Mateo Quispe, Sala Snoopy" }, "accion": "qr", "debe": [{ "re": "DEMOSTRACIÓN", "dura": true }] },
+        { "cliente": { "imagen": true }, "accion": "aviso" },
+        { "cliente": { "fila": "otra" } }
+      ]
+    }
+  ]
+}

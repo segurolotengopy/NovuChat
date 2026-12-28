@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   ErroresDeTurno, ID_CONVERSACION, INACTIVIDAD_MS, MARGEN_ENVIO_MS, MARGEN_RELOJ_MS, UID_DE_PERSONA, VENTANA_META_MS,
-  leerTurno, milisegundosDeMomento, turnoEfectivo, turnoVigente, ventanaDeMetaAbierta,
+  inactividadMsDeFicha, leerTurno, milisegundosDeMomento, pausaAutomaticaDeFicha, turnoEfectivo, turnoVigente, ventanaDeMetaAbierta,
 } from '../../functions/src/core/conversacion/turno.ts';
 import { personaPuedeEscribirDeFicha, personaPuedeRetomarDeFicha } from '../../functions/src/core/conversacion/turno.ts';
 import {
@@ -480,5 +480,58 @@ describe('las opciones de despliegue', () => {
   it('turno.ts no importa NADA (ni Firebase ni otro archivo)', () => {
     const fuente = readFileSync(join(aqui, '..', '..', 'functions', 'src', 'core', 'conversacion', 'turno.ts'), 'utf8');
     expect(fuente.replace(/\/\*[\s\S]*?\*\//g, '').match(/^\s*import\s/gm)).toBeNull();
+  });
+});
+
+// ===========================================================================
+describe('pausa automática por persona: los lectores de la ficha (20/12/2026)', () => {
+  it('pausaAutomaticaDeFicha: solo `true` exacto', () => {
+    expect(pausaAutomaticaDeFicha({ pausaAutomaticaPorPersona: true })).toBe(true);
+    for (const mal of [undefined, false, 'true', 1, 0, null, {}, []]) {
+      expect(pausaAutomaticaDeFicha({ pausaAutomaticaPorPersona: mal }), String(mal)).toBe(false);
+    }
+    expect(pausaAutomaticaDeFicha({})).toBe(false);
+    expect(pausaAutomaticaDeFicha(null)).toBe(false);
+    expect(pausaAutomaticaDeFicha(undefined)).toBe(false);
+  });
+
+  it('inactividadMsDeFicha: entero de 5 a 1440 minutos; todo lo demás, los 30 de siempre', () => {
+    for (const m of [5, 30, 90, 1440]) expect(inactividadMsDeFicha({ pausaPorPersonaMin: m }), String(m)).toBe(m * MIN);
+    for (const mal of [undefined, 'true', '90', 1, 0, 4, 1441, 30.5, null, NaN, Infinity, -30, {}]) {
+      expect(inactividadMsDeFicha({ pausaPorPersonaMin: mal }), String(mal)).toBe(INACTIVIDAD_MS);
+    }
+    expect(inactividadMsDeFicha({})).toBe(INACTIVIDAD_MS);
+    expect(inactividadMsDeFicha(null)).toBe(INACTIVIDAD_MS);
+    expect(inactividadMsDeFicha(undefined)).toBe(INACTIVIDAD_MS);
+  });
+});
+
+describe('turnoVigente y turnoEfectivo con el plazo de inactividad por comercio', () => {
+  const t = (minSinActividad: number) => guardado({ actividadPersonaEn: ts(AHORA - minSinActividad * MIN) });
+  it('con 90 min: a los 60 sigue tomado, a los 89 también, a los 90 vence por inactividad', () => {
+    expect(turnoVigente(t(60), conv(), AHORA, 90 * MIN)).toMatchObject({ responde: 'persona', motivo: 'tomado' });
+    expect(turnoVigente(t(89), conv(), AHORA, 90 * MIN)).toMatchObject({ responde: 'persona', motivo: 'tomado' });
+    expect(turnoVigente(t(90), conv(), AHORA, 90 * MIN)).toMatchObject({ responde: 'asistente', motivo: 'inactividad' });
+  });
+  it('sin el parámetro (o sin dato): a los 29 min tomado y a los 30 vence, como siempre', () => {
+    expect(turnoVigente(t(29), conv(), AHORA).motivo).toBe('tomado');
+    expect(turnoVigente(t(30), conv(), AHORA).motivo).toBe('inactividad');
+    expect(turnoVigente(t(30), conv(), AHORA, inactividadMsDeFicha({})).motivo).toBe('inactividad');
+    // Y a los 60 min, con 30 por defecto, ya venció (lo que el plazo de 90 evita).
+    expect(turnoVigente(t(60), conv(), AHORA).motivo).toBe('inactividad');
+  });
+  it('un parámetro inválido (0, negativo, NaN) vuelve a 30 min', () => {
+    for (const mal of [0, -5, NaN]) {
+      expect(turnoVigente(t(29), conv(), AHORA, mal).motivo, String(mal)).toBe('tomado');
+      expect(turnoVigente(t(30), conv(), AHORA, mal).motivo, String(mal)).toBe('inactividad');
+    }
+  });
+  it('turnoEfectivo pasa el plazo: con 90 min a los 60 el turno sigue en persona; a los 91 se devuelve con motivo inactividad', () => {
+    expect(turnoEfectivo(t(60), conv(), AHORA, 90 * MIN).turno?.responde).toBe('persona');
+    const v = turnoEfectivo(t(91), conv(), AHORA, 90 * MIN);
+    expect(v.turno).toMatchObject({ responde: 'asistente', motivoDevolucion: 'inactividad' });
+  });
+  it('la ventana de 24 h manda aunque el plazo sea de 1440 min', () => {
+    expect(turnoVigente(t(1), conv(AHORA - 25 * HORA), AHORA, 1440 * MIN).motivo).toBe('ventana');
   });
 });

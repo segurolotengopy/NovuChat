@@ -26,6 +26,11 @@ function peTelefono(v, from) {
 // `paraMemoria(t)` enmascara los números largos (un NIT o un CI no entra a la ficha) y `nombraTienda(texto)` dice si un texto nombra una de las tiendas (`tdCrearTiendas`).
 function peCrearEntrega(d) {
   const norm = d.norm;
+  // OPCIÓN (dato del comercio, `opciones()` opcional → { pinReemplazaDireccion }): con ella verdadera, el pin de WhatsApp (`ubicacion`) cuenta como dirección del envío. Sin `opciones`, sin la clave o distinta de `true`: la conducta de siempre.
+  const pinReemplazaDireccion = () => {
+    const o = typeof d.opciones === 'function' ? d.opciones() : null;
+    return o !== null && typeof o === 'object' && o.pinReemplazaDireccion === true;
+  };
   // El modo: ¿envío (a domicilio o nacional) o recojo en tienda? Se prueba sobre el texto normalizado.
   const esEnvio = (modo) => /\b(envio|envios|domicilio|delivery|courier|encomienda)\b/.test(norm(modo));
   const esRecojo = (modo) => /\b(recojo|recoger|retiro|retirar)\b/.test(norm(modo));
@@ -74,7 +79,7 @@ function peCrearEntrega(d) {
     else if (x.ciudad === '') f.push(d.frase('faltaCiudad'));
     if (x.nombre.split(/\s+/).filter((p) => p !== '').length < 2) f.push(d.frase('faltaNombre'));
     if (!/^\d{8,15}$/.test(x.telefono)) f.push(d.frase('faltaTelefono'));
-    if (esEnvio(x.modo) && !(x.dirCat === true && x.direccion.length >= 5) && !direccionExacta(x.direccion)) f.push(d.frase('faltaDireccion'));
+    if (esEnvio(x.modo) && !(pinReemplazaDireccion() && x.ubicacion !== null) && !(x.dirCat === true && x.direccion.length >= 5) && !direccionExacta(x.direccion)) f.push(d.frase('faltaDireccion'));
     return f;
   }
   const entregaCompleta = (e) => !!e && faltaEntrega(e).length === 0;
@@ -88,5 +93,5 @@ function peCrearEntrega(d) {
     const partes = [x.ciudad, x.modo].filter((p) => p !== '');
     return partes.length ? partes.join(' · ') : d.frase('entregaACoordinar');
   }
-  return { esEnvio, esRecojo, mezclarEntrega, direccionExacta, faltaEntrega, entregaCompleta, faltaUbicacion, entregaTexto };
+  return { pinReemplazaDireccion, esEnvio, esRecojo, mezclarEntrega, direccionExacta, faltaEntrega, entregaCompleta, faltaUbicacion, entregaTexto };
 }

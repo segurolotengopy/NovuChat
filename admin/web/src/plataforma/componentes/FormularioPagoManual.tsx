@@ -210,7 +210,7 @@ export function FormularioPagoManual({ cuenta, tipoCambio, ahoraMs, ocupado, onR
         onChange={(e) => setTcoFecha(e.target.value)} />
       {vigente
         ? <p className="ayuda">Vigente del BCB: {vigente.tco} del {vigente.fecha}{difiereDelVigente && ' · el declarado difiere: hay que decir por qué.'}</p>
-        : <p className="ayuda">No hay tipo de cambio del día cargado: se registra con el que se declare acá.</p>}
+        : <p className="ayuda">No hay tipo de cambio del día cargado: se registra con el que se declare aquí.</p>}
 
       {vista && (
         <table>

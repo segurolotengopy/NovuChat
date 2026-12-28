@@ -21,3 +21,11 @@
 ## PR-3: la venta
 
 El modelo conversa y propone en UNA llamada (JSON); el código valida contra el catálogo, calcula y decide (ver `PROPIO.md`). Cobro real con el QR del comercio; cotejo en el servidor; un aviso por pedido y uno por derivación al contacto designado; solo se ofrece pasar con recepción (aviso más botón). Las ambigüedades que se resolvieron al construir están listadas en `PROPIO.md`; las decisiones abiertas siguen siendo: contacto designado y plantilla `pedido_registrado` aprobada en Meta. Modos y envío (gratis desde 500 Bs, cotización por fuera) y números de otro país (se atienden igual) quedaron resueltos el 10/11/2026.
+
+## Tanda 2 (19/12/2026): el cierre del sábado por tienda (P8)
+
+- **Qué hace.** `vdFueraDeHorario` toma la ciudad de la entrega del pedido, sea retiro en tienda o envío. La compara con las tiendas del dato `tiendas` y usa el cierre del sábado de esa tienda (`horarioCierresPorTienda`). Hoy La Paz cierra a las 17:00 y Santa Cruz a las 15:00.
+- **Envíos.** Es lo buscado: un envío a La Paz el sábado después de las 17:00 se trata como fuera de horario.
+- **Porqué.** El comprobante de un pedido lo revisa el equipo de la tienda de su ciudad. Ese equipo deja de atender a su hora de cierre, haya retiro o envío.
+- **Otras ciudades.** Un envío a una ciudad sin tienda no tiene clave de tienda y se rige por el cierre general (`horarioCierre`).
+- **Si se quiere otra cosa.** Que los envíos usen siempre el cierre general es un cambio de código en `piezas-de-venta.js`, no de dato. Se pide aparte.

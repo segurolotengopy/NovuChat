@@ -15,6 +15,7 @@
  *
  * El modelo simulado de un guion depende del TEXTO del cliente (o del historial que recibe), nunca de un contador compartido entre los dos flujos.
  */
+import { normalizarLecturasDelCrm } from '../../modulos/crm/orden-de-lecturas';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -115,7 +116,179 @@ const TEXTO_DE_RECHAZO = (guion: string, turno: number): DiferenciaDeclarada[] =
   porque: 'el texto fijo de rechazo (`textos.cortes`) dice en positivo lo que el cliente sí puede mandar, sin «solo»',
   autorizadoPor: 'Andres, por botón «Más corto», 10/12/2026 (reclamo sobre el texto de rechazo)',
 }));
+/**
+ * IMAGEN SIN COINCIDENCIA EN POSITIVO (19/12/2026; tanda 1 de datos de Walisuma): el dato `frases.imagenSinCoincidencia` pasa de «Recibimos su imagen (parece ser: …), pero no la encontramos entre las piezas que tenemos disponibles.» a
+ * «Gracias por su imagen (parece ser: …). Nuestra encargada puede ayudarle a identificar esa pieza con precisión.». Un mensaje, igual que antes (0 agregados), con el mismo aviso y el mismo botón; solo cambia ese texto, en el turno 16 del guion.
+ * `leer-imagen.test.ts` prueba la conducta; `etapa-3b.test.ts`, que el código de ahora, con el texto de antes, da el de la copia congelada.
+ */
+const IMAGEN_SIN_COINCIDENCIA = (guion: string, turno: number): DiferenciaDeclarada[] => ['ingesta[1].cuerpo.texto', 'llamadas[8].cuerpo.interactive.body.text', 'llamadas[9].cuerpo.texto', 'mensajes[0].payload.interactive.body.text'].map((campo) => ({
+  guion, turno, campo,
+  porque: 'el texto fijo de la imagen sin coincidencia (`frases.imagenSinCoincidencia`) dice en positivo que la encargada puede identificar la pieza, sin «no la encontramos»',
+  autorizadoPor: 'Andres, orden del 19/12/2026 de aplicar los ajustes de Silvana a Walisuma (tanda 1 de datos; encargo de la Principal del 19/12)',
+}));
+/**
+ * EL QR ES SOLO POR LAS PIEZAS (22/12/2026; orden de Andres del 22/12/2026 de terminar Walisuma (frase del costo de envío repetida); diferencias a confirmar con el botón de fusión del PR): el dato `frases.qrSoloPiezas` pasa de «El QR es solo por las piezas; el costo del envío se lo indicará y cobrará nuestra encargada.» a «El QR es solo por las piezas.».
+ * En el resumen con envío a cotizar y QR, `armar-mensajes.js` agrega esa frase y DESPUÉS la intro de derivación `envio_a_cotizar` («El costo del envío se lo indicará y cobrará nuestra encargada.»): la frase del costo salía dos veces seguidas
+ * (prueba real por WhatsApp del 21/12/2026). Ahora sale una vez. Un mensaje, igual que antes (0 agregados), con el mismo aviso y el mismo botón; solo cambia el texto de ese resumen (cuerpo del botón, su copia en la llamada de envío y en la ingesta).
+ * `entrega.test.ts` prueba la conducta (la frase una sola vez); `etapa-3b.test.ts`, que el código de ahora, con el texto de antes, da el de la copia congelada. Los índices de campo son los medidos en cada turno.
+ */
+const QR_SOLO_PIEZAS = (guion: string, turno: number, ingesta: number, botonYEnvio: [number, number]): DiferenciaDeclarada[] => [`ingesta[${ingesta}].cuerpo.texto`, `llamadas[${botonYEnvio[0]}].cuerpo.interactive.body.text`, `llamadas[${botonYEnvio[1]}].cuerpo.texto`, 'mensajes[0].payload.interactive.body.text'].map((campo) => ({
+  guion, turno, campo,
+  porque: 'el dato `frases.qrSoloPiezas` queda «El QR es solo por las piezas.»: con envío a cotizar, la intro de derivación `envio_a_cotizar` ya dice que el costo del envío lo indica y cobra la encargada, y la frase salía dos veces seguidas en el resumen',
+  autorizadoPor: 'orden de Andres del 22/12/2026 de terminar Walisuma (frase del costo de envío repetida); diferencias a confirmar con el botón de fusión del PR',
+}));
+/**
+ * FRENO A LA RÁFAGA DE IMÁGENES (19/12/2026; tanda 2 de Walisuma, P5): con el dato `imagenesDeProducto.frenoMinutos` el estado por teléfono guarda `imagenFrenoHastaMs` (hasta cuándo se frena una ráfaga de imágenes de ese cliente). Es la ÚNICA diferencia
+ * de la tanda en los guiones: ninguna salida al cliente, aviso, ingesta, llamada al modelo ni fila del miniCRM cambia (0 mensajes agregados); solo aparece esa marca en el estado final de `derivacion-por-motivo`, que manda dos imágenes seguidas.
+ * `tanda2-p5-freno.test.ts` prueba la conducta (con su contraprueba negada).
+ */
+const FRENO_DE_IMAGENES = (guion: string): DiferenciaDeclarada[] => [{
+  guion, turno: 'final', campo: 'estado.sd.walisuma.59100000026.imagenFrenoHastaMs',
+  porque: 'tanda 2, P5: el freno a la ráfaga de imágenes (`imagenesDeProducto.frenoMinutos`) deja en el estado del teléfono la marca `imagenFrenoHastaMs`; ningún mensaje, aviso ni llamada cambia',
+  autorizadoPor: 'Andres, botones del 19/12/2026, tanda 2 de Walisuma (P5)',
+}];
+/**
+ * EL RESCATE SIGUE EL PEDIDO (21/12/2026; PR #1395, ronda 2): cuando el texto del modelo se rechaza en un turno en que el pedido CAMBIÓ («quiero 1 …») o el cliente dio datos de la entrega (sin un QR abierto), el texto fijo ya no es el genérico «Cuéntenos un poco más de lo que busca…»
+ * sino lo que falta del pedido («Para completar su pedido necesitamos: …», `frases.paraCompletar`) o, con la entrega completa, «Este es el resumen de su pedido:» (`frases.resumenDeSuPedido`), con el mismo resumen que el código ya agregaba. Un mensaje, igual que antes
+ * (0 agregados). Cambia ese texto en el turno de la salida (ingesta, llamadas de envío y mensaje) y, DESPUÉS, la memoria de la charla que el modelo recibe en los turnos siguientes (`contents`) y el estado final (`hist`): el modelo
+ * recuerda el texto que se dijo. `r2-stock-y-rescate.test.ts` lo prueba, con su contraprueba negada. La tabla de abajo es exactamente la lista de diferencias medidas (guion, turno, campos).
+ */
+const RESCATE_SIGUE_EL_PEDIDO: [string, number | 'final', string[]][] = [
+  ['venta-completa-texto', 2, ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body']],
+  ['venta-completa-texto', 4, ['llamadas[5].cuerpo.contents[3].parts[0].text', 'modelo[0].contents[3].parts[0].text']],
+  ['venta-completa-texto', 7, ['llamadas[5].cuerpo.contents[3].parts[0].text', 'modelo[0].contents[3].parts[0].text']],
+  ['venta-completa-texto', 'final', ['estado.sd.walisuma.59100000011.hist[3].t']],
+  ['cobro-cambiado-cierra', 1, ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body']],
+  ['cobro-cambiado-cierra', 2, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
+  ['cobro-cambiado-cierra', 3, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
+  ['cobro-cambiado-cierra', 4, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
+  ['cobro-cambiado-cierra', 5, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
+  ['cobro-cambiado-cierra', 'final', ['estado.sd.walisuma.59100000011.hist[1].t']],
+  ['cobro-cambiado-servidor-no-cierra', 1, ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body']],
+  ['cobro-cambiado-servidor-no-cierra', 2, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
+  ['cobro-cambiado-servidor-no-cierra', 3, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
+  ['cobro-cambiado-servidor-no-cierra', 'final', ['estado.sd.walisuma.59100000011.hist[1].t']],
+  ['qr-abierto-pide-envio', 1, ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body']],
+  ['qr-abierto-pide-envio', 2, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
+  ['qr-abierto-pide-envio', 3, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
+  ['qr-abierto-pide-envio', 4, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
+  ['qr-abierto-pide-envio', 5, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
+  ['qr-abierto-pide-envio', 'final', ['estado.sd.walisuma.59100000011.hist[1].t']],
+  ['comprobante-por-corregir', 1, ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body']],
+  ['comprobante-por-corregir', 2, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
+  ['comprobante-por-corregir', 'final', ['estado.sd.walisuma.59100000011.hist[1].t']],
+  ['comprobante-valido', 1, ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body']],
+  ['comprobante-valido', 2, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
+  ['comprobante-valido', 'final', ['estado.sd.walisuma.59100000011.hist[1].t']],
+  ['comprobante-sin-cotejo', 1, ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body']],
+  ['comprobante-sin-cotejo', 2, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
+  ['comprobante-sin-cotejo', 'final', ['estado.sd.walisuma.59100000011.hist[1].t']],
+  ['miniCRM', 2, ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body']],
+  ['miniCRM', 3, ['llamadas[5].cuerpo.contents[3].parts[0].text', 'modelo[0].contents[3].parts[0].text']],
+  ['miniCRM', 'final', ['estado.sd.walisuma.59100000011.hist[3].t']],
+  ['derivacion-por-motivo', 9, ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body']],
+  ['derivacion-por-motivo', 10, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
+  ['derivacion-por-motivo', 'final', ['estado.sd.walisuma.59100000020.hist[1].t']],
+  ['fallas', 6, ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body']],
+  ['fallas', 'final', ['estado.sd.walisuma.59100000084.hist[1].t']],
+  ['textos-del-pedido', 6, ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body']],
+  ['textos-del-pedido', 7, ['ingesta[1].cuerpo.texto', 'llamadas[5].cuerpo.contents[1].parts[0].text', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body', 'modelo[0].contents[1].parts[0].text']],
+  ['textos-del-pedido', 8, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'llamadas[5].cuerpo.contents[3].parts[0].text', 'modelo[0].contents[1].parts[0].text', 'modelo[0].contents[3].parts[0].text']],
+  ['textos-del-pedido', 9, ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body']],
+  ['textos-del-pedido', 10, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
+  ['textos-del-pedido', 11, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'llamadas[5].cuerpo.contents[3].parts[0].text', 'modelo[0].contents[1].parts[0].text', 'modelo[0].contents[3].parts[0].text']],
+  ['textos-del-pedido', 12, ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body']],
+  ['textos-del-pedido', 13, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
+  ['textos-del-pedido', 14, ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body']],
+  ['textos-del-pedido', 15, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
+  ['textos-del-pedido', 16, ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body']],
+  ['textos-del-pedido', 17, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
+  ['textos-del-pedido', 18, ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body']],
+  ['textos-del-pedido', 19, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
+  ['textos-del-pedido', 20, ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body']],
+  ['textos-del-pedido', 21, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
+  ['textos-del-pedido', 22, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
+  ['textos-del-pedido', 27, ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body']],
+  ['textos-del-pedido', 28, ['llamadas[5].cuerpo.contents[1].parts[0].text', 'modelo[0].contents[1].parts[0].text']],
+  ['textos-del-pedido', 'final', ['estado.sd.walisuma.59100000084.hist[1].t', 'estado.sd.walisuma.59100000084.hist[3].t', 'estado.sd.walisuma.59100000085.hist[1].t', 'estado.sd.walisuma.59100000085.hist[3].t', 'estado.sd.walisuma.59100000086.hist[1].t', 'estado.sd.walisuma.59100000087.hist[1].t', 'estado.sd.walisuma.59100000088.hist[1].t', 'estado.sd.walisuma.59100000089.hist[1].t', 'estado.sd.walisuma.59100000095.hist[1].t', 'estado.sd.walisuma.59100000098.hist[1].t']],
+];
+/**
+ * TANDA 5 (21/12/2026): la promesa de acción futura del modelo («Te aviso luego…», «Un asesor se comunicará contigo») se convierte en PASE REAL: el texto del modelo se quita y sale la frase `consultaSinDato` con el botón para escribirle a la
+ * encargada, más el aviso `consulta_sin_dato` al comercio (pieza común `promesa-diferida.js`, dato `redaccion.promesaAPase`). Antes el rescate genérico respondía «Cuéntenos un poco más…» en texto plano y sin aviso. Sigue siendo UN solo mensaje al cliente
+ * (0 mensajes agregados); el comercio recibe un aviso más, aceptado. Los guiones muestran la causa en `fallas` (turnos 3 y 4, con el modelo simulado que promete). En el final, la ficha guarda `avisoConsultaMs` y la charla ya no recuerda el rescate genérico.
+ */
+const TANDA5_AUTORIZADO = 'Andres, por botón, 21/12/2026 («Aceptar con límites»: pase real y existencias solo del dato; texto de «Ya pagué»)';
+const TANDA5_PASE = (guion: string, turno: number): DiferenciaDeclarada[] => ['avisos[0]', 'ingesta[1].cuerpo', 'llamadas[6]', 'llamadas[7]', 'llamadas[8]', 'mensajes[0]'].map((campo) => ({
+  guion, turno, campo,
+  porque: 'Tanda 5: el modelo promete una acción futura de la encargada; el código la quita y responde con la frase `consultaSinDato` + botón de la encargada + aviso `consulta_sin_dato` (un solo mensaje al cliente), en vez del rescate genérico «Cuéntenos un poco más…»',
+  autorizadoPor: TANDA5_AUTORIZADO,
+}));
+const TANDA5_FINAL = (guion: string, telefonos: number[]): DiferenciaDeclarada[] => telefonos.flatMap((n) => [`estado.sd.walisuma.591000000${n}.avisoConsultaMs`, `estado.sd.walisuma.591000000${n}.hist[1]`]).map((campo) => ({
+  guion, turno: 'final' as const, campo,
+  porque: 'Tanda 5: el pase real deja `avisoConsultaMs` (límite de un aviso cada 30 minutos) y la memoria de la charla ya no guarda el rescate genérico «Cuéntenos un poco más…» que antes salía en su lugar',
+  autorizadoPor: TANDA5_AUTORIZADO,
+}));
+export const TANDA5: DiferenciaDeclarada[] = [...TANDA5_PASE('fallas', 3), ...TANDA5_PASE('fallas', 4), ...TANDA5_FINAL('fallas', [81, 82])];
+/**
+ * RECLAMO DE SILVANA (21/12/2026): la respuesta que da el código a una foto de una pieza, a un anuncio de Meta o a las piezas destacadas entra ahora a la memoria del modelo (`hist`), para que el turno siguiente («la quiero», «¿cuánto era?») tenga de qué hablar.
+ * Antes la charla no recordaba ni lo que el cliente envió ni lo que se le respondió. No cambia ningún mensaje, aviso ni llamada: solo la memoria. Guion `medios`, estado final: teléfonos 62 y 64 (foto de una pieza) y 68 (anuncio de Meta).
+ */
+const RECLAMO_SILVANA_AUTORIZADO = 'Andres, por botón, 21/12/2026: reclamo de Silvana';
+const RECLAMO_SILVANA_HIST = ['62', '64', '68'].flatMap((n) => [`estado.sd.walisuma.591000000${n}.hist[0]`, `estado.sd.walisuma.591000000${n}.hist[1]`]).map((campo): DiferenciaDeclarada => ({
+  guion: 'medios', turno: 'final', campo,
+  porque: 'Reclamo de Silvana: la respuesta del código a una foto, a un anuncio de Meta o a las piezas destacadas entra a `hist` (memoria del modelo) con lo que envió el cliente; antes la charla quedaba vacía. Sin cambio en mensajes, avisos ni llamadas',
+  autorizadoPor: RECLAMO_SILVANA_AUTORIZADO,
+}));
+/** Las del cambio de `qrSoloPiezas` (22/12/2026), exportadas: `etapa-3b.test.ts` («los guiones nuevos tienen dientes») corre esos guiones con el texto de ANTES y sin estas filas, para que la declaración no tape otro cambio en el mismo resumen. */
+export const QR_SOLO_PIEZAS_DECLARADAS: DiferenciaDeclarada[] = [
+  ...QR_SOLO_PIEZAS('envio-bajo-umbral-ubicacion', 3, 1, [4, 6]),
+  ...QR_SOLO_PIEZAS('qr-y-pedido', 6, 1, [4, 6]), ...QR_SOLO_PIEZAS('qr-y-pedido', 7, 2, [7, 9]), ...QR_SOLO_PIEZAS('qr-y-pedido', 9, 1, [4, 6]),
+];
+/**
+ * QR DE COBRO REAL POR ENLACE (22/12/2026): el QR del comercio sale con `image.link` (el enlace que publica la consola) en lugar de `image.id` (media id de Meta), y el guardado de la imagen saliente suma la vía «enlace» (+2 nodos por flujo).
+ * La declaración es lo más angosta posible: SOLO las dos hojas `image.id` y `image.link` del mensaje del QR (en `mensajes[1]` y en la llamada a Meta que lo envía), turno por turno; nada más del mensaje (caption, tipo, destinatario) se declara.
+ * Los 2 nodos nuevos se deshacen con el adaptador estructural `sinViaEnlace` (`gemini-de-antes.ts`), y las llamadas de la rama del guardado de la imagen saliente no se registran en ninguno de los dos lados (ver `envolver`).
+ * Cada fila es [guion, turno, índice de la llamada a Meta que envía el QR]. Una diferencia distinta (otra hoja, otro turno, otro guion) NO queda cubierta y falla la paridad (prueba negada en `paridad.test.ts`).
+ */
+const QR_POR_ENLACE_AUTORIZADO = 'Andres (botón, 22/12/2026)';
+const QR_POR_ENLACE_PORQUE = 'QR de cobro real por enlace (image.link desde la consola) en lugar de media id; vía enlace del guardado saliente, +2 nodos por flujo';
+export const QR_POR_ENLACE: DiferenciaDeclarada[] = ([
+  ['carrito-catalogo-web', 2, 7],
+  ['carrito-listo-largo', 5, 7],
+  ['cobro-cambiado-cierra', 2, 7],
+  ['cobro-cambiado-cierra', 3, 8],
+  ['cobro-cambiado-servidor-no-cierra', 2, 7],
+  ['comprobante-por-corregir', 2, 7],
+  ['comprobante-sin-cotejo', 2, 7],
+  ['comprobante-valido', 2, 7],
+  ['envio-bajo-umbral-ubicacion', 3, 5],
+  ['miniCRM', 3, 7],
+  ['qr-abierto-pide-envio', 2, 7],
+  ['qr-y-pedido', 2, 4],
+  ['qr-y-pedido', 3, 7],
+  ['qr-y-pedido', 4, 7],
+  ['qr-y-pedido', 6, 5],
+  ['qr-y-pedido', 7, 8],
+  ['qr-y-pedido', 9, 5],
+  ['qr-y-pedido', 10, 7],
+  ['textos-del-pedido', 21, 7],
+  ['textos-del-pedido', 28, 7],
+  ['venta-completa-texto', 4, 7]
+] as const).flatMap(([guion, turno, llamada]) => ['mensajes[1].payload.image', `llamadas[${llamada}].cuerpo.image`].flatMap((base) => ['id', 'link'].map((hoja): DiferenciaDeclarada => ({
+  guion, turno, campo: `${base}.${hoja}`, porque: QR_POR_ENLACE_PORQUE, autorizadoPor: QR_POR_ENLACE_AUTORIZADO,
+}))));
 export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
+  ...QR_POR_ENLACE,
+  ...TANDA5,
+  ...RECLAMO_SILVANA_HIST,
+  ...RESCATE_SIGUE_EL_PEDIDO.flatMap(([guion, turno, campos]) => campos.map((campo) => ({
+    guion, turno, campo,
+    porque: 'el rescate del texto rechazado del modelo sigue el pedido (qué falta o «Este es el resumen de su pedido:») en vez del genérico «Cuéntenos un poco más…» cuando el pedido cambió en el turno; después, la memoria de la charla recuerda ese texto',
+    autorizadoPor: 'Revisión de la Principal, ronda 2 del PR #1395 (21/12/2026): el rescate genérico no pisa una compra; sobre la orden de Andres del 20/12 de pasar Walisuma a Haiku',
+  }))),
+  ...IMAGEN_SIN_COINCIDENCIA('derivacion-por-motivo', 16),
+  ...QR_SOLO_PIEZAS_DECLARADAS,
+  ...FRENO_DE_IMAGENES('derivacion-por-motivo'),
   ...TEXTO_DE_RECHAZO('medios', 9),
   ...GUIONES_CON_MODELO.flatMap((g) => PRODUCTO_BUSCADO(g, 5)), ...PRODUCTO_BUSCADO('medios', 7),
   ...GUIONES_CON_MODELO.flatMap((g) => PROMPT_EN_POSITIVO(g, 5)), ...PROMPT_EN_POSITIVO('medios', 7),
@@ -160,7 +333,8 @@ function planilla(): Planilla {
   const p: Planilla = { dobles: {}, escrituras: [] };
   // La fila ya escrita lleva TODAS las columnas de la fila 3 (el flujo se niega a escribir si los encabezados leídos no son exactamente los esperados).
   const previa: J = { ...Object.fromEntries(TITULOS_PLANILLA.map((t) => [t, ''])), row_number: 7, 'ID Lead': 'LEAD-0900', 'Fecha Registro': '2026-10-01', 'Teléfono WhatsApp': BETO, 'Clasificación': 'Frío', 'Estado Comercial': 'Sin seguimiento', 'Origen / Canal': 'Chatbot WhatsApp IA' };
-  p.dobles['Buscar teléfono en planilla'] = (ll) => (String(ll.item['telefono'] ?? ll.item['from'] ?? '') === BETO ? [{ ...previa }] : []);
+  // 17/12/2026: la búsqueda corre al final y una vez; el teléfono ya no viene en `ll.item` sino en el parámetro YA EVALUADO (lookupValue del primer filtro), como lo lee n8n.
+  p.dobles['Buscar teléfono en planilla'] = (ll) => (String((((((ll.parametros['filtersUI'] as J | undefined) ?? {})['values'] as J[] | undefined) ?? [])[0] ?? {})['lookupValue'] ?? '') === BETO ? [{ ...previa }] : []);
   p.dobles['Leer IDs de la planilla'] = () => [{ row_number: 4, 'ID Lead': 'LEAD-1010' }];
   p.dobles['Leer encabezados de la planilla'] = () => [{ values: [TITULOS_PLANILLA] }];
   p.dobles['Agregar fila'] = (ll) => { p.escrituras.push({ nodo: 'Agregar fila', fila: ll.item }); return {}; };
@@ -192,6 +366,8 @@ const sinSecretos = (v: unknown): unknown => {
   return v;
 };
 
+/** Los nodos HTTP de la rama del guardado de la imagen saliente, por media id y por enlace: sus llamadas no entran en la red de paridad (ver `envolver`). */
+const LLAMADAS_DEL_GUARDADO_SALIENTE = ['Pedir imagen a Meta (guardado saliente)', 'Descargar imagen de Meta (guardado saliente)', 'Descargar enlace (guardado saliente)', 'Guardar imagen enviada'];
 export function correrGuion(flujo: Flujo, guion: Guion): ResultadoGuion {
   const crm = guion.planilla ? planilla() : null;
   /** Las llamadas a dobles del turno en curso (todas, en orden). */
@@ -204,6 +380,9 @@ export function correrGuion(flujo: Flujo, guion: Guion): ResultadoGuion {
         // Foto exacta (07/12/2026): «Comparar con fotos de referencia» es el único nodo nuevo y no existe en la copia congelada; con el doble por omisión (`sin_referencias`) no cambia nada de lo que ve el cliente. Su llamada
         // no entra en la red de paridad (la prueba su propia suite: `foto-exacta-flujo.test.ts`), para no correr los índices de `llamadas[n]` que declaran las diferencias.
         if (ll.nodo === 'Comparar con fotos de referencia') return typeof original === 'function' ? original(ll) : original;
+        // Guardado de la imagen saliente (22/12/2026, QR por enlace, autorizado por Andres, botón del 22/12/2026): ANTES lo hace por media id (3 llamadas) y AHORA por enlace (2 llamadas), así que sus llamadas no se registran en ninguno de los dos lados
+        // (el doble sí corre), para no correr los índices de `llamadas[n]` que siguen (miniCRM). Lo prueba su propia suite: `guardado-saliente.test.ts` (core) y las de armado.
+        if (LLAMADAS_DEL_GUARDADO_SALIENTE.includes(ll.nodo)) return typeof original === 'function' ? original(ll) : original;
         llamadasDelTurno.push({ nodo: ll.nodo, metodo: ll.metodo, url: sinSecretos(ll.url), parametros: sinSecretos(parametros), cuerpo: sinSecretos(ll.cuerpo ?? null) } as J);
         return typeof original === 'function' ? original(ll) : original;
       };
@@ -242,7 +421,9 @@ export function correrGuion(flujo: Flujo, guion: Guion): ResultadoGuion {
       const id = `${slug(guion.nombre)}.${n}`;
       t = mundo.turno(entrega(valorMeta(paso.msg, paso.tel, { wamid: paso.wamid ?? `wamid.PAR.${id}`, phoneId: paso.phoneId, contacto: paso.contacto }), paso.entrega ?? `entrega.PAR.${id}`), opcionesTurno);
     }
-    turnos.push(huellaDe(t, crm?.escrituras ?? [], llamadasDelTurno));
+    // 17/12/2026: las tres lecturas de la planilla del miniCRM (Buscar teléfono, Leer IDs, Leer encabezados) cambiaron de orden entre ANTES y AHORA (la búsqueda va al final). Se reordenan SOLO esas tres, a un orden
+    // canónico y en ambos lados; todo lo demás (mensajes, avisos, filas escritas, estado y las demás llamadas) se compara exacto y en orden.
+    turnos.push(huellaDe(t, crm?.escrituras ?? [], normalizarLecturasDelCrm(llamadasDelTurno)));
     planes.push(((t.porNodo['Armar mensajes'] ?? [])[0]?.['plan'] as string | undefined) ?? null);
   }
   const repetidos = Object.fromEntries([...mundo.repetidos.entries()].map(([nodo, vistos]) => [nodo, [...vistos].sort()]));
@@ -267,6 +448,27 @@ function huellaDe(t: ResultadoTurno, escrituras: J[], llamadas: J[]): Huella {
   }) as Huella;
 }
 
+// ------------------------------------------------------------------------------------------------ datos del comercio cambiados a propósito (19/12/2026)
+/**
+ * HORARIO DE WALISUMA (19/12/2026; confirmado por el comercio, sin fecha de fin): las dos tiendas abren de lunes a viernes de 10:00 a 19:00 y el sábado La Paz de 10:00 a 17:00 y Santa Cruz de 10:00 a 15:00. Cambian TRES valores que YA existían
+ * en «Config base» de la copia congelada: `horarioTiendas` (el texto que ve la clienta), `horarioDias` (suma el sábado: imprecisión declarada, el sábado de 15:00 o 17:00 a 19:00 cuenta como «en horario») y `contactoAviso` (solo el rótulo de
+ * reemplazo, que pasó a ser propio de Walisuma; las suites lo pisan con `REC`, no se ve en ningún turno). Son DATOS del tenant, no código: la copia congelada es la fuente del código de ANTES, y su ANTES se corre con estos mismos datos
+ * (`conLosDatosDeHoy`), de modo que cada guion compara código contra código con el mismo dato en los dos lados. Nada más se toca: cualquier otro valor de «Config base» sigue pidiendo igualdad exacta (`paridad.test.ts`, negado).
+ */
+const DATOS_DE_HOY = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../scripts/datos/walisuma/walisuma.json'), 'utf8')) as { configBase: Record<string, string> };
+/** El dato nuevo `horarioCierresPorTienda` (tanda 2, P8): una asignación MÁS de «Config base», entre las de la configuración; la prueba de bytes la admite solo con este valor. */
+export const VALOR_CIERRES_POR_TIENDA = String(DATOS_DE_HOY.configBase['horarioCierresPorTienda']);
+export const VALORES_DE_CONFIG_BASE_CAMBIADOS: Record<string, string> = Object.fromEntries(['contactoAviso', 'horarioTiendas', 'horarioDias'].map((k) => [k, String(DATOS_DE_HOY.configBase[k])]));
+/** Las asignaciones de «Config base» con los tres valores declarados puestos a los de hoy (sin tocar el resto). */
+export const asignacionesConLosDatosDeHoy = <T extends { name: string; value: unknown }>(asignaciones: T[]): T[] => asignaciones.map((a) => (a.name in VALORES_DE_CONFIG_BASE_CAMBIADOS ? { ...a, value: VALORES_DE_CONFIG_BASE_CAMBIADOS[a.name] } : a));
+/** La copia congelada (o cualquier flujo de ANTES) con los datos del comercio de hoy en «Config base»; el código es el de ANTES, intacto. */
+export function conLosDatosDeHoy(flujo: Flujo): Flujo {
+  const x = JSON.parse(JSON.stringify(flujo)) as Flujo;
+  const n = x.nodes.find((y) => y.name === 'Config base')!;
+  const a = (n.parameters as J)['assignments'] as { assignments: { name: string; value: unknown }[] };
+  a.assignments = asignacionesConLosDatosDeHoy(a.assignments);
+  return x;
+}
 export const correrTodos = (flujo: Flujo, guiones: Guion[] = GUIONES): ResultadoGuion[] => guiones.map((g) => correrGuion(flujo, g));
 
 // ------------------------------------------------------------------------------------------------ utilidades de los guiones
@@ -628,7 +830,7 @@ export const GUIONES: Guion[] = [
         },
         nota: 'el carrito de un envío sin ciudad conocida: se pide «la ciudad del envío»',
       },
-      med(tel(96), IMG(5), { opciones: { panel: panelOk({ cobro: { activo: true, qr: { url: 'https://qr.example.com/q.png' }, pendiente: true, pedido: 'WL9', regla: 2 } }), medio: { clasificacion: COMPROBANTE_W }, cotejo: cotejoValidoConCodigo(450) }, nota: 'comprobante válido sin total conocido: «Pedido confirmado» sin el monto' }),
+      med(tel(96), IMG(5), { opciones: { panel: panelOk({ cobro: { activo: true, qr: { url: 'https://us-east1-demo-novuchat-pruebas.cloudfunctions.net/imagenDeCobro?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }, pendiente: true, pedido: 'WL9', regla: 2 } }), medio: { clasificacion: COMPROBANTE_W }, cotejo: cotejoValidoConCodigo(450) }, nota: 'comprobante válido sin total conocido: «Pedido confirmado» sin el monto' }),
       med(tel(97), IMG(6), { opciones: { cotejo: { statusCode: 200, body: { estado: 'reintentar', motivo: 'monto_distinto' } } }, nota: 'monto distinto sin los montos del servidor ni total: «no coincide con su pedido»' }),
       msg(tel(98), 'quiero una billetera', { opciones: { panel: panelOk(), base: { modosDeEntrega: 'Envío en La Paz, Envío en Santa Cruz, Envío nacional, Recojo en tienda' } } }),
       msg(tel(98), 'quiero pagar: recojo en tienda', { nota: 'el QR sale' }),

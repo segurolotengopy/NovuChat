@@ -15,7 +15,7 @@
  *   datosDelTenant (lista de claves de `admin/scripts/datos/<tenant>/config-base.json` que se escriben en «Config base» con el lector común B0). Debe incluir `identidad` ({ saludoConIA: false }): sin ella, o con otro valor, el armado falla en voz alta (E2, 15/12/2026: la guardia ya no es transitoria).
  *
  * OPCIONES NUEVAS (etapa E1 de la migración de una segunda venta digital, 14/12/2026): todas OPCIONALES y APAGADAS por omisión (ausente, `null` o `false`); apagadas, el armado es byte a byte el de antes.
- *   catalogoExterno { anfitriones, expresionMercado } | null: el nodo «Traer catálogo» (Bearer del tenant a la plataforma de la tienda): su URL solo puede ser la base (marcador o un anfitrión EXACTO de la lista) + la ruta v1 + `expresionMercado` literal; el dato `catalogoUrl`; las credenciales `catalogo` y `catalogoPrueba`.
+ *   catalogoExterno { anfitriones, expresionMercado, expresionOtroMercado (opcional: el nodo «Traer catálogo del otro mercado») } | null: el nodo «Traer catálogo» (Bearer del tenant a la plataforma de la tienda): su URL solo puede ser la base (marcador o un anfitrión EXACTO de la lista) + la ruta v1 + `expresionMercado` literal; el dato `catalogoUrl`; las credenciales `catalogo` y `catalogoPrueba`.
  *   destinosDelAlias (true): «Cotejar en el servidor» y «Avisar al servidor» pueden llevar la expresión EXACTA de dos destinos fijos (`URL_COTEJAR_EXPR`, `URL_AVISAR_EXPR`).
  *   verificadorInterno (URL) | null: la URL interna del verificador del receptor (constante, no secreta): es el único valor admitido en «Verificar firma con el receptor» y no puede aparecer en ningún otro nodo.
  *   carritoEstricto (true): el dato `carritoMarcador`, la credencial del webhook del carrito igual a la de «Traer configuración» y, en `--publicable`, la ruta ya sustituida.
@@ -23,13 +23,33 @@
  *   local { clavesLocales, formas } | null: `--local --datos <archivo>.local.json [--salida <directorio>]` (datos locales de producción, nunca versionados) y un `--publicable` que además corre las guardias de lo armado.
  *   publicacion.declarado { clave, pendiente } (en vez de `umbralPositivo`): un dato de `configBase` que no puede quedar vacío; publicacion.exigirEnlaceDelCatalogo (true); publicacion.leyendaDeclarado (texto del mensaje de éxito).
  *
+ * OPCIÓN `controlDeRespaldo` (25/12/2026; necesita `modelo`): { reservados }. Declararla no cambia nada: el control se injerta (+7 nodos, 0 mensajes) solo si el dato del comercio `configBase.controlDeRespaldo` es "true" (`core/modelo/control-de-respaldo.mjs`).
+ * OPCIÓN `modelo` (17/12/2026; Andres eligió por botón Claude Haiku 5.5 para Casa Bermejo). APAGADA por omisión (ausente o `null`): «Conversar con el modelo» sigue siendo la llamada HTTP a Gemini y el armado es byte a byte el de antes.
+ *   modelo: { proveedor: 'anthropic', id: 'claude-…', credencial: '<NOMBRE de la credencial anthropicApi de n8n>', credencialPrueba?: '<NOMBRE>' }
+ *   Encendida, la llamada se cambia por la cadena común del core (`core/modelo/modelo.mjs`, `injertarModeloClaude`, la misma del chat de NovuChat): +2 NODOS por variante
+ *     «Preparar pedido (Conversar con el modelo)» (Code) → «Conversar con el modelo (Anthropic)» (HTTP, POST https://api.anthropic.com/v1/messages) → «Conversar con el modelo» (Code)
+ *   El tope de nodos del manifiesto (`topeDeNodos`) tiene que subir 2 en el mismo cambio. 0 mensajes por conversación.
+ *   LA RESPUESTA conserva la forma de Gemini: el Code final se llama igual que el nodo de antes y devuelve `{ candidates: [{ content: { parts: [{ text }] } }] }` (o `{ error }`);
+ *     «Armar avisos» y «Armar mensajes» la leen con `cnPrimero('Conversar con el modelo')` y `cnJsonDeGemini(…)`, que toma `candidates[0].content.parts[0].text`. Ese código no cambia.
+ *   CACHÉ DEL PROMPT: el sistema se parte en `CORTE_DEL_SISTEMA` («\n\nAHORA: »): el bloque ESTABLE (la voz y las reglas del negocio) lleva `cache_control: { type: 'ephemeral' }`; lo del turno (fecha, pedido, catálogo) va en un segundo bloque sin marca.
+ *   El id del modelo va FIJO en el Code que prepara (el ítem sigue trayendo el id de Gemini de «Config base», que la lectura de imágenes y audio sigue usando: Claude no transcribe audio).
+ *   La credencial va por NOMBRE con id vacío (nunca una clave); la de prueba es `credencialPrueba` si se declara, si no la misma. Reintentos y Continue on Fail: los del nodo de Gemini.
+ *   GUARDIAS: con la opción, `api.anthropic.com` se admite SOLO en «Conversar con el modelo (Anthropic)» y con la URL exacta, y la cadena tiene que ser la común (`hallazgosDelModelo`) con la credencial pedida;
+ *   sin la opción, ese anfitrión y toda credencial `anthropicApi` se rechazan.
+ *
+ * OPCIÓN `fichaDelAnuncio` (23/12/2026; módulo `campanas`). APAGADA por omisión (ausente o `null`): el armado es el de antes.
+ *   fichaDelAnuncio: { credencial: 'AAB1 envío · <alias>', posicion: [x, y] }; `datosDelTenant` tiene que incluir `fichaDelAnuncio` (el interruptor, un booleano de «Config base»).
+ *   Encendida, SOLO la variante de PRODUCCIÓN suma +2 NODOS («¿Pedir la ficha del anuncio?» y «Ficha del anuncio», pieza común `campanas/ficha-del-anuncio.mjs`) entre «¿Bajar medio?» (salida «no es un medio») y «Decidir turno»; la de prueba no los lleva.
+ *   «Decidir turno» tiene que traer la pieza pura (`faBloque`). 0 mensajes por conversación.
+ *
  * El armado conserva el orden del flujo original byte a byte: el miniCRM, el receptor, el carrito, los nodos, la cadena de envío, el reporte, los guardados, el indicador, la ráfaga y el mapa del miniCRM.
  */
 import { closeSync, constants, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { armarVariante, leerProyecto } from '../../core/sin-agente/construir.mjs';
+import { soloLoAlcanzable } from '../../core/sin-agente/codigo-alcanzable.mjs';
+import { armarVariante, leerProyecto, pegar } from '../../core/sin-agente/construir.mjs';
 import { injertar } from '../../core/sin-agente/envio.mjs';
 import { hallazgosCrm, injertarCrm, ramaCrm, rutasPaqueteCrmSenales, urlEncabezados, validarMapaCrm } from '../crm/construir-crm.mjs';
 import { hallazgosDelGuardado, injertarGuardado, NODOS_DE_INGESTA_DEL_GUARDADO, URL_DESCARGA_GUARDADO } from '../../core/sin-agente/guardado.mjs';
@@ -38,8 +58,11 @@ import { fuentesDeLaCadenaComun, hallazgosDelGuardadoSaliente, injertarGuardadoS
 import { hallazgosDeLaRafaga, injertarRafaga } from '../../core/rafaga/rafaga.mjs';
 import { textosDeHallazgos as hallazgosDeExpresionesN8n } from '../../core/sin-agente/expresiones.mjs';
 import { problemasDeReferencias } from '../../core/sin-agente/referencias.mjs';
-import { aplicarDatosDelManifiesto } from '../../core/datos/datos-del-tenant.mjs';
+import { aplicarDatosDelManifiesto, declararDatosEnVivo } from '../../core/datos/datos-del-tenant.mjs';
 import { cargaConCarrito, hallazgosDelCarrito, injertarCarrito, marcadorDeRuta, WEBHOOK_DEL_CARRITO } from '../catalogo-web/carrito-del-catalogo.mjs';
+import { hallazgosDelControl, injertarControlDeRespaldo, NODOS_DEL_CONTROL, sinControlDeRespaldo } from '../../core/modelo/control-de-respaldo.mjs';
+import { NODOS_HTTP_DEL_CONTROL, hallazgosDelModelo, ID_DE_MODELO_CLAUDE, injertarModeloClaude, LLAMADA_DE_VENTA, nombreAnthropic, nombrePreparar, TIPO_CREDENCIAL_ANTHROPIC, URL_ANTHROPIC } from '../../core/modelo/modelo.mjs';
+import { hallazgosDeLaFicha, injertarFichaDelAnuncio, MARCADOR_URL, NODO_FICHA, NODO_PREGUNTA, NODOS_DE_LA_FICHA, PREFIJO_CREDENCIAL, RUTA } from '../campanas/ficha-del-anuncio.mjs';
 
 const AQUI_ARMADOR = dirname(fileURLToPath(import.meta.url));
 export const ORIGEN_DEL_RECEPTOR = join(AQUI_ARMADOR, '../../core/receptor/entrada-del-receptor.plantilla.json');
@@ -81,6 +104,22 @@ export const ANFITRION_CONSOLA = 'us-east1-novuchat-demo.cloudfunctions.net';
 const ANFITRIONES_COMUNES = ['graph.facebook.com', 'generativelanguage.googleapis.com', ANFITRION_CONSOLA];
 /** Opción `destinosDelAlias`: las dos llamadas síncronas a la Function del servidor que hacen DOS nodos con destino fijo: la expresión EXACTA de cada URL (dos destinos cada una, ninguna ruta sale de datos). */
 export const URL_COTEJAR_EXPR = `={{ $json.cuerpoAlias ? 'https://${ANFITRION_CONSOLA}/cotejarAliasArs' : 'https://${ANFITRION_CONSOLA}/cotejarComprobanteVenta' }}`;
+/** Opción `modelo`: dónde termina el bloque ESTABLE del sistema (el prompt del turno sigue con «AHORA: <fecha>»): solo lo anterior lleva la marca de caché. */
+export const CORTE_DEL_SISTEMA = '\n\nAHORA: ';
+/** Opción `modelo`: los nodos que suma por variante. */
+export const NODOS_QUE_SUMA_EL_MODELO = 2;
+/** Opción `modelo`: lo que se le pasa a `injertarModeloClaude` y a `hallazgosDelModelo` (las mismas opciones, así la guardia exige exactamente lo que se injertó). */
+export function opcionesDelModeloClaude(modelo, variante = 'produccion') {
+  return { llamadas: [LLAMADA_DE_VENTA], credencial: variante === 'prueba' && modelo.credencialPrueba ? modelo.credencialPrueba : modelo.credencial, modelo: modelo.id, corte: CORTE_DEL_SISTEMA, conservarReintentos: true };
+}
+/**
+ * Opción `modelo` sobre un flujo YA armado (lo que hace `armar`): sin la opción (`null` o ausente) devuelve el flujo SIN tocarlo; con ella cambia «Conversar con el modelo» por la cadena de Claude.
+ * `variante`: 'produccion' | 'prueba' (elige la credencial). Muta y devuelve `flujo`.
+ */
+export function aplicarModeloDeVenta(flujo, modelo, variante = 'produccion') {
+  if (!modelo) return flujo;
+  return injertarModeloClaude(flujo, opcionesDelModeloClaude(modelo, variante));
+}
 export const URL_AVISAR_EXPR = `={{ ($('Armar avisos').first().json.servidor || {}).ruta === 'pedirAliasArs' ? 'https://${ANFITRION_CONSOLA}/pedirAliasArs' : 'https://${ANFITRION_CONSOLA}/ingesta' }}`;
 
 // ----------------------------------------------------------------- lectura y escritura sin seguir enlaces simbólicos
@@ -213,6 +252,22 @@ function validarManifiesto(m) {
   if (m.local != null) {
     if (!esObjeto(m.local) || !Array.isArray(m.local.clavesLocales) || !m.local.clavesLocales.every(esTexto) || !esObjeto(m.local.formas) || !Object.values(m.local.formas).every((f) => typeof f === 'function')) throw new Error('manifiesto incompleto: «local» tiene que ser null o { clavesLocales (lista), formas (funciones por clave) }');
   }
+  if (m.modelo != null) {
+    const o = m.modelo;
+    // Un NOMBRE de credencial de n8n, nunca la clave: se rechaza lo que parece un secreto (y toda forma `sk-…`, la de las claves de Anthropic) y un marcador.
+    const nombre = (v) => esTexto(v) && FORMA_NOMBRE_CREDENCIAL.test(v) && !PARECE_SECRETO.test(v) && !/^sk-/i.test(v) && !MARCADOR.test(v);
+    const extra = esObjeto(o) ? Object.keys(o).filter((k) => !['proveedor', 'id', 'credencial', 'credencialPrueba'].includes(k)) : [];
+    if (!esObjeto(o) || o.proveedor !== 'anthropic' || !ID_DE_MODELO_CLAUDE.test(String(o.id || '')) || !nombre(o.credencial) || (o.credencialPrueba !== undefined && !nombre(o.credencialPrueba)) || extra.length) {
+      throw new Error("manifiesto incompleto: «modelo» tiene que ser null o { proveedor: 'anthropic', id: 'claude-…', credencial: <NOMBRE de la credencial anthropicApi de n8n>, credencialPrueba?: <NOMBRE> } (nunca una clave)");
+    }
+  }
+  if (m.fichaDelAnuncio != null) {
+    const f = m.fichaDelAnuncio;
+    if (!esObjeto(f) || Object.keys(f).some((k) => !['credencial', 'posicion'].includes(k)) || !esTexto(f.credencial) || !f.credencial.startsWith(PREFIJO_CREDENCIAL) || f.credencial.slice(PREFIJO_CREDENCIAL.length).trim() === '' || !Array.isArray(f.posicion) || f.posicion.length !== 2 || !f.posicion.every(Number.isFinite)) {
+      throw new Error(`manifiesto incompleto: «fichaDelAnuncio» tiene que ser null o { credencial: '${PREFIJO_CREDENCIAL}<alias>', posicion: [x, y] }`);
+    }
+    if (!Array.isArray(m.datosDelTenant) || !m.datosDelTenant.includes('fichaDelAnuncio')) throw new Error('manifiesto incompleto: con «fichaDelAnuncio», `datosDelTenant` tiene que incluir «fichaDelAnuncio»');
+  }
   if (m.enmascarado !== null && (!esObjeto(m.enmascarado) || !['archivo', 'constante', 'marca', 'nodo'].every((c) => esTexto(m.enmascarado[c])))) throw new Error('manifiesto incompleto: «enmascarado» tiene que ser null o { archivo, constante, marca, nodo }');
 }
 
@@ -240,6 +295,11 @@ export function crearArmadorDeVenta(manifiesto) {
   const CARRITO_ESTRICTO = manifiesto.carritoEstricto === true;
   const EXIGIR_EN_CODIGO = manifiesto.exigirEnCodigo || [];
   const LOCAL = manifiesto.local || null;
+  const MODELO = manifiesto.modelo || null;
+  const CONTROL = MODELO && manifiesto.controlDeRespaldo ? manifiesto.controlDeRespaldo : null;
+  const opcionesDelControl = (variante) => ({ ...CONTROL, modelo: MODELO.id, credencial: opcionesDelModeloClaude(MODELO, variante).credencial });
+  const FICHA = manifiesto.fichaDelAnuncio || null;
+  const NODO_ANTHROPIC = nombreAnthropic(LLAMADA_DE_VENTA.nodo);
   const EXIGIDO = PUBLICACION.umbralPositivo || PUBLICACION.declarado;
   const FLUJO_PRODUCCION = manifiesto.flujos.produccion;
   const FLUJO_PRUEBA = manifiesto.flujos.prueba;
@@ -410,6 +470,8 @@ export function crearArmadorDeVenta(manifiesto) {
 
   // ----------------------------------------------------------------- las guardias de lo armado
   function anfitrionPermitido(url, nombreDelNodo = '') {
+    // Opción `fichaDelAnuncio`: el nodo de la ficha llama SOLO al relé, con el marcador y la ruta de anuncios (la forma completa la exige `hallazgosDeLaFicha`).
+    if (FICHA && nombreDelNodo === NODO_FICHA) return url.startsWith(`=${MARCADOR_URL}${RUTA}`);
     if (MARCADOR.test(url)) return true;
     // La única excepción: «Descargar medio» baja el medio de la URL que le devuelve Meta (la anterior, «¿Tamaño aceptable?», exige https://lookaside.fbsbx.com/ y un tamaño).
     if (nombreDelNodo === 'Descargar medio' && url === '={{ $json.url }}') return true;
@@ -424,12 +486,15 @@ export function crearArmadorDeVenta(manifiesto) {
       if (url.startsWith(antes) && url.endsWith(despues) && /^[A-Z]+\d+:[A-Z]+\d+$/.test(url.slice(antes.length, url.length - despues.length))) return true;
     }
     // Opción `catalogoExterno`: el catálogo de la plataforma de la tienda: UNA dirección fija (la base que pone quien publica) y la ruta del contrato v1, con el mercado calculado por UNA expresión fija; nada más.
-    if (CATALOGO && nombreDelNodo === 'Traer catálogo') {
+    // El nodo «Traer catálogo del otro mercado» (opción `expresionOtroMercado`, orden de Andres del 19/12/2026) es el mismo contrato con la expresión del mercado invertido.
+    if (CATALOGO && (nombreDelNodo === 'Traer catálogo' || (nombreDelNodo === 'Traer catálogo del otro mercado' && esTexto(CATALOGO.expresionOtroMercado)))) {
       const m = /^=(?:(REEMPLAZAR_URL_CATALOGO)|https:\/\/([a-z0-9.-]+))\/api\/novuchat\/v1\/catalogo\?mercado=(.*)$/is.exec(url);
-      return m !== null && m[3] === CATALOGO.expresionMercado && (m[1] !== undefined || CATALOGO.anfitriones.includes(String(m[2]).toLowerCase()));
+      return m !== null && m[3] === (nombreDelNodo === 'Traer catálogo' ? CATALOGO.expresionMercado : CATALOGO.expresionOtroMercado) && (m[1] !== undefined || CATALOGO.anfitriones.includes(String(m[2]).toLowerCase()));
     }
     // Opción `verificadorInterno`: SOLO en su nodo y SOLO la constante exacta (el marcador ya pasó arriba).
     if (VERIFICADOR && nombreDelNodo === 'Verificar firma con el receptor') return url === VERIFICADOR;
+    // Opción `modelo`: Anthropic SOLO en su nodo y SOLO con la URL exacta. Sin la opción, el anfitrión no está en la lista y se rechaza abajo.
+    if (MODELO && (nombreDelNodo === NODO_ANTHROPIC || (CONTROL && NODOS_HTTP_DEL_CONTROL.includes(nombreDelNodo)))) return url === URL_ANTHROPIC;
     // Opción `destinosDelAlias`: la expresión exacta de las dos llamadas con destino fijo.
     if (ALIAS && nombreDelNodo === 'Cotejar en el servidor' && url === URL_COTEJAR_EXPR) return true;
     if (ALIAS && nombreDelNodo === 'Avisar al servidor' && url === URL_AVISAR_EXPR) return true;
@@ -445,7 +510,8 @@ export function crearArmadorDeVenta(manifiesto) {
     const nombres = new Set(nodos.map((n) => n.name));
     const por = (nombre) => nodos.find((n) => n.name === nombre);
     const p = (n) => (n && n.parameters) || {};
-    const tope = opciones.tope ?? TOPE_DE_NODOS;
+    const conControl = CONTROL !== null && nodos.some((n) => NODOS_DEL_CONTROL.includes(n.name));
+    const tope = opciones.tope ?? TOPE_DE_NODOS + (conControl ? NODOS_DEL_CONTROL.length : 0);
     if (nodos.length > tope) h.push(`tiene ${nodos.length} nodos y el tope es ${tope}: si pasa, se rehace (el tope ya incluye los 9 del guardado de medios, excepción declarada por Andres el 29/10/2026 para el guardado de medios, +9 nodos: docs/versiones-por-cliente.md)`);
     // EL miniCRM (módulo `crm`): la rama completa, la credencial del tenant y las barreras del módulo (rangos que no llegan a la letra del diagnóstico del equipo, retención de ejecuciones en `none`).
     if (CRM) {
@@ -474,7 +540,7 @@ export function crearArmadorDeVenta(manifiesto) {
     // La ráfaga (módulo común): los cuatro nodos canónicos, en línea entre «Puerta del turno» y «¿Bajar medio?», y «Reportar mensaje (entrante)» corriendo antes.
     if (RAFAGA) h.push(...hallazgosDeLaRafaga(flujo || {}, { exigir: true, campos: RAFAGA.campos, fuente: RAFAGA.fuente, consumidor: RAFAGA.consumidor }));
     // El guardado de la imagen SALIENTE del asistente: la rama común completa (vía media), debajo de todo y sin credencial ajena.
-    h.push(...hallazgosDelGuardadoSaliente(flujo || {}, { exigir: true, vias: ['media'] }));
+    h.push(...hallazgosDelGuardadoSaliente(flujo || {}, { exigir: true, vias: ['media', 'enlace'] }));
     // El sandbox de EXPRESIONES de n8n (07/11/2026): ninguna expresión lee prototype/__proto__/constructor ni usa Function, eval, process, require, globalThis o this.
     h.push(...hallazgosDeExpresionesN8n(flujo || {}));
     if (nodos.some((n) => n.type === 'n8n-nodes-base.whatsAppTrigger')) h.push('contiene un WhatsApp Trigger (prohibición 7: reescribe el webhook de toda la app)');
@@ -592,11 +658,32 @@ export function crearArmadorDeVenta(manifiesto) {
     const sinEntradasEsperadas = variante === 'produccion' ? [NODO_RECEPTOR, WEBHOOK_DEL_CARRITO].sort() : [NODO_PRUEBA];
     if (JSON.stringify([...sinEntradas].sort()) !== JSON.stringify(sinEntradasEsperadas)) h.push(`los únicos nodos sin entradas tienen que ser «${sinEntradasEsperadas.join('», «')}» (hoy: ${sinEntradas.join(', ') || 'ninguno'})`);
     for (const n of NODOS_DEL_PR3) if (!nombres.has(n)) h.push(`falta el nodo «${n}» de la conversación, el cotejo y los avisos`);
-    for (const [de, a] of EMPALMES_DEL_PR3) {
+    // Opción `fichaDelAnuncio` (solo producción): la salida «no es un medio» pasa por «¿Pedir la ficha del anuncio?», y este por «no» sigue a «Decidir turno».
+    const conFicha = FICHA !== null && variante === 'produccion';
+    const trasBajarMedio = conFicha ? NODO_PREGUNTA : 'Decidir turno';
+    for (const [de, aOriginal] of EMPALMES_DEL_PR3) {
+      // Opción `modelo`: lo que entraba a la llamada a Gemini ahora entra al Code que prepara el pedido a Anthropic (la cadena hasta «Conversar con el modelo» la exige `hallazgosDelModelo`).
+      let a = MODELO && aOriginal === LLAMADA_DE_VENTA.nodo ? nombrePreparar(LLAMADA_DE_VENTA.nodo) : aOriginal;
+      if (de === '¿Bajar medio?' && aOriginal === 'Decidir turno') a = trasBajarMedio;
       if (nombres.has(de) && nombres.has(a) && !(((conex[de] || {}).main) || []).some((o) => (o || []).some((x) => x.node === a))) h.push(`«${de}» no está conectado a «${a}»`);
     }
     const hay = (n) => nombres.has(n);
-    if (hay('Armar mensajes') && hay('Decidir turno') && !destinosDe('¿Bajar medio?', 1).includes('Decidir turno')) h.push('«¿Bajar medio?» (salida «no es un medio») tiene que ir a «Decidir turno»');
+    if (hay('Armar mensajes') && hay('Decidir turno') && !destinosDe('¿Bajar medio?', 1).includes(trasBajarMedio)) h.push(`«¿Bajar medio?» (salida «no es un medio») tiene que ir a «${trasBajarMedio}»`);
+    if (conFicha) {
+      for (const n of NODOS_DE_LA_FICHA) if (!nombres.has(n)) h.push(`ficha del anuncio: falta el nodo «${n}»`);
+      h.push(...hallazgosDeLaFicha(flujo || {}));
+      const credFicha = (((por(NODO_FICHA) || {}).credentials || {}).httpHeaderAuth || {}).name;
+      if (nombres.has(NODO_FICHA) && credFicha !== FICHA.credencial) h.push(`«${NODO_FICHA}» tiene que usar la credencial declarada en el manifiesto («${FICHA.credencial}»)`);
+      if (nombres.has(NODO_PREGUNTA) && !destinosDe(NODO_PREGUNTA, 1).includes('Decidir turno')) h.push(`«${NODO_PREGUNTA}» (salida «no») tiene que ir a «Decidir turno»`);
+    } else {
+      // Sin la opción, y siempre en la variante de prueba (que no usa la llave real del relé), ninguno de los dos nodos.
+      for (const n of NODOS_DE_LA_FICHA) if (nombres.has(n)) h.push(`ficha del anuncio: «${n}» no va en este flujo (${FICHA ? 'la variante de prueba no lo lleva' : 'el manifiesto no pide «fichaDelAnuncio»'})`);
+    }
+    // La llave del relé solo viaja en «Ficha del anuncio»: en cualquier otro nodo saldría hacia otro anfitrión.
+    if (FICHA) for (const n of ((flujo || {}).nodes || [])) if (n && n.name !== NODO_FICHA && Object.values(n.credentials || {}).some((c) => String((c || {}).name || '').startsWith(PREFIJO_CREDENCIAL))) h.push(`ficha del anuncio: «${n.name}» usa una credencial del relé (solo va en «${NODO_FICHA}»)`);
+    if (FICHA && nombres.has('Decidir turno') && !String(p(por('Decidir turno')).jsCode || '').includes('function faBloque(')) h.push('«Decidir turno» no lleva la pieza común de la ficha del anuncio (`faBloque`)');
+    // Aunque la ficha esté apagada: un «Decidir turno» que llama a `faConBloque` sin traer la pieza lanzaría en cada turno al modelo.
+    if (nombres.has('Decidir turno')) { const cod = String(p(por('Decidir turno')).jsCode || ''); if (cod.includes('faConBloque(') && !cod.includes('function faConBloque(')) h.push('«Decidir turno» llama a `faConBloque` y no trae la pieza común de la ficha del anuncio (paquete `ficha-anuncio`)'); }
     if (hay('Enviar aviso') && !destinosDe('Enviar aviso', 0).includes('Armar mensajes')) h.push('«Enviar aviso» no cuelga de «Armar mensajes»: el aviso tiene que correr ANTES de armar el mensaje que dice si salió');
     const enviarAviso = por('Enviar aviso');
     if (enviarAviso && !((enviarAviso.credentials || {}).httpHeaderAuth || {}).name) h.push('«Enviar aviso» no lleva credencial (httpHeaderAuth)');
@@ -607,7 +694,19 @@ export function crearArmadorDeVenta(manifiesto) {
     const cotejar = por('Cotejar en el servidor');
     if (cotejar && !/cotejarComprobanteVenta$/.test(String(p(cotejar).url || '')) && !(ALIAS && String(p(cotejar).url || '') === URL_COTEJAR_EXPR)) h.push('«Cotejar en el servidor» no llama a cotejarComprobanteVenta');
     const modelo = por('Conversar con el modelo');
-    if (modelo && !/^=?https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\//.test(String(p(modelo).url || ''))) h.push('«Conversar con el modelo» no llama a Gemini');
+    if (MODELO) {
+      // Opción `modelo`: la cadena común de Claude, completa y sin editar, con la credencial PEDIDA (por nombre, id vacío); ninguna otra credencial anthropicApi en el flujo.
+      if (modelo && modelo.type === 'n8n-nodes-base.httpRequest') h.push('la opción «modelo» pide Claude y «Conversar con el modelo» sigue llamando a Gemini');
+      if (modelo) h.push(...hallazgosDelModelo(conControl ? sinControlDeRespaldo(flujo) : flujo, opcionesDelModeloClaude(MODELO, variante)));
+      if (conControl) h.push(...hallazgosDelControl(flujo, opcionesDelControl(variante)));
+      const llamada = por(NODO_ANTHROPIC);
+      if (modelo && (!llamada || llamada.type !== 'n8n-nodes-base.httpRequest' || p(llamada).url !== URL_ANTHROPIC || String(p(llamada).method || '').toUpperCase() !== 'POST')) h.push(`«${NODO_ANTHROPIC}» tiene que ser un POST a ${URL_ANTHROPIC}`);
+      for (const n of nodos) if (n.name !== NODO_ANTHROPIC && !(conControl && NODOS_HTTP_DEL_CONTROL.includes(n.name)) && (Object.keys(n.credentials || {}).includes(TIPO_CREDENCIAL_ANTHROPIC) || p(n).nodeCredentialType === TIPO_CREDENCIAL_ANTHROPIC)) h.push(`«${n.name}» usa una credencial ${TIPO_CREDENCIAL_ANTHROPIC}: solo la lleva «${NODO_ANTHROPIC}»`);
+    } else {
+      if (modelo && !/^=?https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\//.test(String(p(modelo).url || ''))) h.push('«Conversar con el modelo» no llama a Gemini');
+      // Sin la opción `modelo`, una credencial de Anthropic no tiene qué hacer en el flujo (nadie la pidió).
+      for (const n of nodos) if (Object.keys(n.credentials || {}).includes(TIPO_CREDENCIAL_ANTHROPIC) || p(n).nodeCredentialType === TIPO_CREDENCIAL_ANTHROPIC) h.push(`«${n.name}» usa una credencial ${TIPO_CREDENCIAL_ANTHROPIC} y el manifiesto no pide la opción «modelo»`);
+    }
     const avisar = por('Avisar al servidor');
     if (avisar) {
       const cuerpo = String(p(avisar).jsonBody || '');
@@ -637,7 +736,7 @@ export function crearArmadorDeVenta(manifiesto) {
     if (st.executionOrder !== 'v1') h.push('executionOrder tiene que ser «v1» (el orden de las ramas es el del lienzo)');
     if (st.timezone !== 'America/La_Paz') h.push('timezone tiene que ser «America/La_Paz»');
     // `REEMPLAZAR_` solo en «Config base», en el receptor, en la ruta de la entrada de prueba y en los NOMBRES de credencial (`credentials`).
-    const conMarcador = new Set(['Config base', NODO_RECEPTOR, 'Verificar firma con el receptor', NODO_PRUEBA, WEBHOOK_DEL_CARRITO, ...manifiesto.conMarcadorExtra]);
+    const conMarcador = new Set(['Config base', NODO_RECEPTOR, 'Verificar firma con el receptor', NODO_PRUEBA, WEBHOOK_DEL_CARRITO, ...(conFicha ? [NODO_FICHA] : []), ...manifiesto.conMarcadorExtra]);
     for (const n of nodos) {
       if (conMarcador.has(n.name)) continue;
       const { credentials: _c, ...sinCredenciales } = n;
@@ -661,12 +760,13 @@ export function crearArmadorDeVenta(manifiesto) {
     for (const m of new Set(marcasEn(flujo).map((x) => x.toUpperCase()))) h.push(`marcador sin sustituir: ${m}`);
     // Opción `catalogoExterno`: el nodo que lleva el Bearer no puede llevar nada que lo desvíe (ni query ni cabeceras propias, ni proxy, ni certificados sin validar, ni redirecciones seguidas) y su host es uno de la lista cerrada.
     if (CATALOGO) {
-      for (const n of nodos.filter((x) => x.name === 'Traer catálogo')) {
+      const NOMBRES_CATALOGO = ['Traer catálogo', 'Traer catálogo del otro mercado'];
+      for (const n of nodos.filter((x) => NOMBRES_CATALOGO.includes(x.name))) {
         const q = n.parameters || {};
         const o = q.options || {};
-        if (q.sendQuery || q.sendHeaders || o.proxy || o.allowUnauthorizedCerts || (o.redirect && (o.redirect.redirect || {}).followRedirects !== false)) h.push('«Traer catálogo» no puede llevar query, cabeceras propias, proxy, certificados sin validar ni redirecciones: el Bearer solo va a la URL fija');
+        if (q.sendQuery || q.sendHeaders || o.proxy || o.allowUnauthorizedCerts || (o.redirect && (o.redirect.redirect || {}).followRedirects !== false)) h.push(`«${n.name}» no puede llevar query, cabeceras propias, proxy, certificados sin validar ni redirecciones: el Bearer solo va a la URL fija`);
       }
-      for (const n of nodos.filter((x) => x.name === 'Traer catálogo')) if (!anfitrionPermitido(String((n.parameters || {}).url || ''), 'Traer catálogo')) h.push('«Traer catálogo» apunta a un host que no está en la lista de anfitriones de la tienda');
+      for (const n of nodos.filter((x) => NOMBRES_CATALOGO.includes(x.name))) if (!anfitrionPermitido(String((n.parameters || {}).url || ''), n.name)) h.push(`«${n.name}» apunta a un host que no está en la lista de anfitriones de la tienda`);
     }
     const base = nodos.find((n) => n.name === 'Config base');
     const lista = base && base.parameters && base.parameters.assignments && base.parameters.assignments.assignments;
@@ -724,6 +824,9 @@ export function crearArmadorDeVenta(manifiesto) {
       flecha = new RegExp(`\\nconst ${escaparRegex(ENMASCARADO.constante)} = (\\(texto, conservarCelular(?:, prefijoDeCodigo)?\\) => \\{[\\s\\S]*?\\n\\});\\n`).exec(fuenteLib);
       if (!flecha) throw new Error(`${donde}: no se encontró \`${ENMASCARADO.constante}\` en ${ENMASCARADO.archivo}`);
     }
+    // Opción `soloLoQueUsa`: cada nodo lleva solo las declaraciones de las librerías y paquetes que su propio código alcanza (`pegar`, del core). Sin ella, las lleva todas.
+    // La baja por texto va ENTERA donde se use: es del núcleo obligatorio y su barrera la busca byte a byte.
+    const conPoda = { ...proyecto, podar: manifiesto.soloLoQueUsa === true ? soloLoAlcanzable : null, enteras: proyecto.paquetes.baja ?? [] };
     for (const n of plantilla.nodes) {
       if (ENMASCARADO && n.name === ENMASCARADO.nodo && typeof n.parameters.jsonBody === 'string') {
         if (!n.parameters.jsonBody.includes(ENMASCARADO.marca)) throw new Error(`${donde}: «${ENMASCARADO.nodo}» perdió la marca del enmascarado`);
@@ -757,10 +860,13 @@ export function crearArmadorDeVenta(manifiesto) {
       const vd = typeof js === 'string' ? /^@@vd:([a-z0-9-]+)$/.exec(js) : null;
       if (vd) {
         const fuente = proyecto.paquetes[`vd-${vd[1]}`];
-        if (!fuente || fuente.length !== 1) throw new Error(`${donde} · ${n.name}: el config no declara el nodo común «${vd[1]}»`);
+        if (!fuente || fuente.length < 1) throw new Error(`${donde} · ${n.name}: el config no declara el nodo común «${vd[1]}»`);
+        // El ÚLTIMO archivo del paquete es el nodo; los de delante son piezas comunes que solo ese nodo lleva.
+        const piezasDelNodo = fuente.slice(0, -1);
+        const nodoComun = fuente[fuente.length - 1];
         // «Carga de entrada» lleva antepuesta la rama del carrito del catálogo web (módulo catalogo-web; el código común del core no se toca).
-        const codigoNodo = vd[1] === 'carga-de-entrada' ? cargaConCarrito(fuente[0]) : fuente[0];
-        n.parameters.jsCode = [...proyecto.librerias, ...proyecto.comun, codigoNodo].join('\n\n') + '\n';
+        const codigoNodo = vd[1] === 'carga-de-entrada' ? cargaConCarrito(nodoComun) : nodoComun;
+        n.parameters.jsCode = pegar(conPoda, [...proyecto.librerias, ...proyecto.comun, ...piezasDelNodo], [codigoNodo], `${donde} · ${n.name}`);
       }
       // Los nodos del MÓDULO que traen sus paquetes: `@@vd+<paquete>(+<paquete>…):<nodo>` = librerías + comunes + los paquetes pedidos + `venta-digital/nodos/<nodo>.js` (Etapa 7b; antes `@@todo+…:nodos/<nodo>.js` desde el tenant).
       const vdp = typeof js === 'string' ? /^@@vd((?:\+[a-z][a-z0-9-]*)+):([a-z0-9-]+)$/.exec(js) : null;
@@ -769,7 +875,7 @@ export function crearArmadorDeVenta(manifiesto) {
         for (const pk of pedidos) if (!proyecto.paquetes[pk]) throw new Error(`${donde} · ${n.name}: el config no declara el paquete «${pk}»`);
         const codigo = leerSiExiste(join(AQUI_ARMADOR, 'nodos', `${vdp[2]}.js`), `nodos/${vdp[2]}.js`);
         if (codigo === null) throw new Error(`${donde} · ${n.name}: el módulo no trae el nodo «${vdp[2]}»`);
-        n.parameters.jsCode = [...proyecto.librerias, ...proyecto.comun, ...pedidos.flatMap((pk) => proyecto.paquetes[pk]), codigo.trimEnd()].join('\n\n') + '\n';
+        n.parameters.jsCode = pegar(conPoda, [...proyecto.librerias, ...proyecto.comun, ...pedidos.flatMap((pk) => proyecto.paquetes[pk])], [codigo.trimEnd()], `${donde} · ${n.name}`);
       }
     }
     // La cadena de envío común (no se copia), con las credenciales por NOMBRE. Cuelga de «Armar mensajes»; el resumen cuelga aparte y corre al final.
@@ -791,22 +897,39 @@ export function crearArmadorDeVenta(manifiesto) {
     // El GUARDADO de medios (módulo común, nunca copiado): cuelga de «Reportar mensaje (entrante)», debajo de todo; credenciales tomadas por nombre del flujo ya armado.
     injertarGuardado(plantilla, { guardarUrl: `https://${ANFITRION_CONSOLA}/guardarMedio` });
     // El GUARDADO de la imagen que el asistente ENVÍA (QR por media id): módulo común, cuelga de «Reportar mensaje (saliente)» y va debajo de todo (plan del 16/11/2026, bloque 2a).
-    injertarGuardadoSaliente(plantilla, { guardarUrl: `https://${ANFITRION_CONSOLA}/guardarMedio`, vias: ['media'], fuentes: fuentesDeLaCadenaComun() });
+    injertarGuardadoSaliente(plantilla, { guardarUrl: `https://${ANFITRION_CONSOLA}/guardarMedio`, vias: ['media', 'enlace'], fuentes: fuentesDeLaCadenaComun() });
     // El INDICADOR de escritura (los tres puntos; módulo común, nunca copiado): rama lateral ANTES del modelo, con la credencial del envío por Graph, sin Continue on Fail fuera de ese nodo. Excepción a la prohibición 5 autorizada por Andres el 21/11/2026.
     injertarIndicador(plantilla, { ancla: { nodo: '¿Conversar con el modelo?' } });
-    const texto = armarVariante({ ...proyecto, plantilla }, { archivo: v.archivo, nombre: dato(datos, prueba ? 'nombreFlujoPrueba' : 'nombreFlujo', donde), quitar: [] });
-    const flujo = JSON.parse(texto);
+    const texto = armarVariante({ ...conPoda, plantilla }, { archivo: v.archivo, nombre: dato(datos, prueba ? 'nombreFlujoPrueba' : 'nombreFlujo', donde), quitar: [] });
+    let flujo = JSON.parse(texto);
     // Los DATOS del comercio (B0, `admin/scripts/datos/<tenant>/config-base.json`): opción del manifiesto (`datosDelTenant`: lista de claves). Sin ella, «Config base» queda como estaba.
     // Los lee y escribe la pieza común `core/datos/datos-del-tenant.mjs`, igual para todo tenant; este armador no tiene lector propio.
     if (manifiesto.datosDelTenant !== undefined) aplicarDatosDelManifiesto(flujo, { flujo: v.archivo, tenant: TENANT, datosDelTenant: manifiesto.datosDelTenant });
     // D2 (Andres, 03/12/2026): el saludo de este módulo NO dice «con IA». El dato `identidad: { saludoConIA: false }` es OBLIGATORIO; con `true` (la variante todavía no existe) o sin el dato, el armado falla en voz alta.
     // INCONDICIONAL (E2 de Casa Bermejo, 15/12/2026; antes se omitía sin `datosDelTenant` mientras un tenant no tenía datos B0): todo tenant del armador común declara `datosDelTenant` con `identidad`.
     verificarIdentidad(manifiesto.datosDelTenant, flujo, donde);
+    declararDatosEnVivo(flujo, { tenant: TENANT, sinClaves: manifiesto.sinDatosEnVivo });
     // La RÁFAGA de textos (módulo común, nunca copiado): agrupa los textos seguidos del mismo teléfono para que responda UNA sola ejecución (quita n-1 mensajes por ráfaga de n, nunca agrega). Va DESPUÉS de «Reportar mensaje (entrante)» y de «Puerta del turno».
     // Se injerta sobre el flujo YA armado: la pieza valida por código que «Decidir turno» (el consumidor) lee `textoDelTurno`, y eso solo se ve con el código incluido (en la plantilla es una marca `@@`).
     if (RAFAGA) injertarRafaga(flujo, RAFAGA);
+    // La FICHA VIGENTE DEL ANUNCIO (módulo `campanas`, opción `fichaDelAnuncio`): solo en producción, entre «¿Bajar medio?» y «Decidir turno». El id sale vacío (no se consulta) con la puerta cerrada, con el interruptor apagado
+    // o sin un `referral` de tipo anuncio; `source_type` se lee de «Carga de entrada» («Normalizar entrada» no lo emite). La pieza devuelve una copia del flujo.
+    if (FICHA && !prueba) {
+      flujo = injertarFichaDelAnuncio(flujo, {
+        antes: '¿Bajar medio?',
+        salida: 1,
+        despues: 'Decidir turno',
+        expresionId: "={{ (() => { const m = ($('Carga de entrada').first().json.messages || [])[0] || {}; const r = m.referral || {}; const sigue = $('Puerta del turno').first().json.ruta === 'sigue'; return sigue && $('Config base').first().json.fichaDelAnuncio === true && r.source_type === 'ad' ? $('Normalizar entrada').first().json.anuncioId : ''; })() }}",
+        credencial: FICHA.credencial,
+        posicion: FICHA.posicion,
+      });
+    }
     // El mapa de columnas del tenant (dato, no código) dentro de los nodos del módulo y los rangos de lectura de los nodos de Google.
     if (CRM) injertarCrm(flujo, datos.crm);
+    // Opción `modelo`: «Conversar con el modelo» pasa a Claude con la cadena común del core (+2 nodos); el Code final conserva el nombre y la forma de la respuesta de Gemini.
+    aplicarModeloDeVenta(flujo, MODELO, prueba ? 'prueba' : 'produccion');
+    // Opción `controlDeRespaldo` (25/12/2026): solo con el dato del comercio en "true". Ausente o con otro valor, el flujo queda igual (+0 nodos).
+    if (CONTROL && datos.configBase.controlDeRespaldo === 'true') injertarControlDeRespaldo(flujo, opcionesDelControl(prueba ? 'prueba' : 'produccion'));
     if (!sinMarcas(flujo, false)) throw new Error(`${donde}: quedó una marca @@ sin reemplazar`);
     return JSON.stringify(flujo, null, 2) + '\n';
   }
@@ -864,6 +987,28 @@ export function crearArmadorDeVenta(manifiesto) {
     return armados.map((x) => ({ archivo: x.archivo, nodos: x.armado.nodes.length, pendientes }));
   }
 
+  /**
+   * Opción `fichaDelAnuncio`, solo para `--publicable`: el flujo ya preparado trae la base real del relé y la credencial con su alias. Devuelve una COPIA con «Ficha del anuncio» vuelta a la forma versionada
+   * (marcador y credencial declarada) para que las guardias de lo armado la juzguen; cualquier otra forma queda como está y la guardia la rechaza. Sin la opción devuelve el mismo flujo.
+   * La base solo se canoniza si es EXACTAMENTE una de `basesPermitidas` («esquema://host[:puerto]», la lista de `RELE_BASES_PERMITIDAS`, que no vive en el repositorio): la llave del relé
+   * también permite enviar por la línea del comercio, así que una base que nadie declaró (o ninguna lista) queda como está y la guardia la rechaza.
+   * PARA `--publicable` LA VARIABLE SE EXPORTA EN EL ENTORNO: aquí se lee solo del entorno del proceso y no del `.env` del cliente, al que `scripts/preparar-import.sh` sí da prioridad al preparar el JSON.
+   */
+  function conFichaCanonica(flujo, basesPermitidas) {
+    if (FICHA === null) return flujo;
+    const bases = (Array.isArray(basesPermitidas) ? basesPermitidas : []).map((b) => String(b).trim().toLowerCase()).filter((b) => b !== '');
+    const copia = structuredClone(flujo);
+    for (const n of (Array.isArray(copia && copia.nodes) ? copia.nodes : [])) {
+      if (!n || n.name !== NODO_FICHA) continue;
+      const url = /^=(https?:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?)(\/v1\/envio\/anuncios\/\{\{ [\s\S]+ \}\})$/.exec(String((n.parameters || {}).url || ''));
+      if (url && bases.includes(url[1].toLowerCase())) n.parameters.url = `=${MARCADOR_URL}${url[2]}`;
+      const cred = (n.credentials || {}).httpHeaderAuth;
+      const nombreCred = String((cred || {}).name || '');
+      if (nombreCred.startsWith(PREFIJO_CREDENCIAL) && nombreCred.slice(PREFIJO_CREDENCIAL.length).trim() !== '' && FICHA.credencial.includes('REEMPLAZAR_')) cred.name = FICHA.credencial;
+    }
+    return copia;
+  }
+
   // ----------------------------------------------------------------- línea de comandos
   /** `--verificar` | `--publicable [--flujo <json>] [--datos <json>]` | sin argumentos (escribe). Termina el proceso con su código de salida. */
   function lineaDeComandos(args = process.argv.slice(2)) {
@@ -892,7 +1037,7 @@ export function crearArmadorDeVenta(manifiesto) {
         const hallazgos = guardiaDePublicacion({ flujo: flujoJson, datos });
         if (LOCAL) {
           const variante = Array.isArray(flujoJson && flujoJson.nodes) && flujoJson.nodes.some((n) => n && n.name === NODO_PRUEBA) ? 'prueba' : 'produccion';
-          hallazgos.push(...guardias(variante, flujoJson, { mapaCrm: datos.crm, credencialIngesta: datos.credenciales.ingesta, rutaCarritoSustituida: true }));
+          hallazgos.push(...guardias(variante, conFichaCanonica(flujoJson, String(process.env.RELE_BASES_PERMITIDAS || '').split(',')), { mapaCrm: datos.crm, credencialIngesta: datos.credenciales.ingesta, rutaCarritoSustituida: true }));
           if (variante === 'produccion' && (datosLocales || !opcion('--flujo'))) hallazgos.push(...hallazgosDelReceptor(flujoJson, datos));
         }
         if (hallazgos.length) {
@@ -943,7 +1088,7 @@ export function crearArmadorDeVenta(manifiesto) {
     }
   }
 
-  return { CONFIG, cargarDatos, cargarDatosLocal, marcadoresDeLoArmado, reemplazarTextos, leerReceptorDeOrigen, hallazgosDelReceptor, anfitrionPermitido, guardias, guardiaDePublicacion, armar, construir, construirLocal, lineaDeComandos };
+  return { CONFIG, cargarDatos, cargarDatosLocal, marcadoresDeLoArmado, reemplazarTextos, leerReceptorDeOrigen, hallazgosDelReceptor, anfitrionPermitido, guardias, conFichaCanonica, guardiaDePublicacion, armar, construir, construirLocal, lineaDeComandos };
 }
 
 /** Quien ejecuta el archivo como programa (no importado): lo usa el construir.mjs de cada negocio. */

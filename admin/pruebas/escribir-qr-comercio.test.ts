@@ -118,7 +118,9 @@ describe('escribir-qr-comercio.mjs', () => {
     expect(d.get('cobroReal')).toEqual(COBRO);
     expect(d.get('costoDelivery')).toBe(7);
     expect(Object.keys(d.data() ?? {}).sort())
-      .toEqual(['actualizadoEn', 'actualizadoPor', 'cobroReal', 'costoDelivery', 'mediaIdQr']);
+      .toEqual(['actualizadoEn', 'actualizadoPor', 'cobroReal', 'costoDelivery', 'mediaIdQr', 'mediaIdQrEscritoEn']);
+    // La fecha de escritura la lee el control de vencimientos: sin ella no hay cuenta de los 30 días.
+    expect(d.get('mediaIdQrEscritoEn')?.toMillis?.()).toBeGreaterThan(Date.now() - 120_000);
     expect((await db.collection(`tenants/${REAL}/config`).get()).size).toBe(2); // venta + negocio sembrado
     expect((await db.doc(`tenants/${REAL}/config/negocio`).get()).data()).toEqual({ nombreNegocio: `Negocio ${REAL}` });
     const aud = await db.collection(`tenants/${REAL}/auditoria`).get();

@@ -20,6 +20,7 @@
   "pruebaRuta": "REEMPLAZAR_RUTA_DE_PRUEBA",
   "carritoMarcador": "REEMPLAZAR_RUTA_CARRITO_CASA_BERMEJO",
   "configBase": {
+    "controlDeRespaldo": "true",
     "waGraphVersion": "v26.0",
     "phoneNumberIdEsperado": "REEMPLAZAR_PHONE_NUMBER_ID_CASA_BERMEJO",
     "numeroRecepcion": "REEMPLAZAR_NUMERO_RECEPCION_CASA_BERMEJO",
@@ -28,6 +29,7 @@
     "mensajeComercioSuspendido": "En este momento no podemos atenderte por este medio. Gracias por escribirnos.",
     "prefijosPermitidos": "591,54",
     "telefonosDePrueba": "REEMPLAZAR_TELEFONOS_DE_PRUEBA",
+    "textoLibreParaTodos": "true",
     "modelo": "gemini-3.5-flash-lite",
     "temperatura": 0.4,
     "topeEmojis": 4,
@@ -54,7 +56,8 @@
     "grupoEnlace": "",
     "grupoImagen": "",
     "planillaProspectosId": "REEMPLAZAR_PLANILLA_PROSPECTOS_ID_CASA_BERMEJO",
-    "planillaProspectosHoja": "Leads_CRM"
+    "planillaProspectosHoja": "Leads_CRM",
+    "esperaRafagaSeg": 5
   },
   "crm": {
     "_nota": "Mapa de columnas de la planilla miniCRM de Casa Bermejo (plantilla NOVUCHAT_miniCRM_IA, copia en el Drive de NovuChat; hoja Leads_CRM, encabezados en la fila 3). A..I y N..T las escribe el bot; J..M y U son del equipo (el bot no las toca ni lee la U). Los titulos tienen que coincidir letra por letra con la copia viva de la planilla (verificarlo antes del ensayo).",

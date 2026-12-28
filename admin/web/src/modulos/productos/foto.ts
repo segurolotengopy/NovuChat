@@ -61,7 +61,7 @@ const MENSAJES: Record<FallaFoto, string> = {
   original_enorme: 'La foto pesa más de 25 MB. Sáquela de nuevo con menos calidad.',
   no_se_pudo_leer: 'No se pudo leer la imagen. Puede estar dañada o en un formato '
     + 'que este navegador no abre.',
-  no_entra: 'No se pudo achicar esa imagen lo suficiente. Recórtela y vuelva a intentar.',
+  no_entra: 'No se pudo achicar esa imagen lo suficiente. Pruebe con una foto más liviana o más simple (por ejemplo, con fondo liso) y vuelva a intentar.',
 };
 
 export const mensajeDeFalla = (f: FallaFoto): string => MENSAJES[f];

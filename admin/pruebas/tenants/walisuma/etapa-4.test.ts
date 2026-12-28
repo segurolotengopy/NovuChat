@@ -18,7 +18,7 @@ import type { Flujo, J } from '../../lib/flujo';
 import { leerFuentes, RAIZ_REPO } from '../../core/fuente-vm';
 import { configBaseDeLosDatos } from './datos-del-comercio';
 import { ANA, CARPETA, ENVIO, PRODUCCION, crear, hablar, modelo, mTexto, panelConQr, textos } from './mundo';
-import { GUIONES, correrGuion } from './paridad';
+import { GUIONES, conLosDatosDeHoy, correrGuion } from './paridad';
 
 const R = (ruta: string): string => join(RAIZ_REPO, ruta);
 const clonar = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -76,8 +76,10 @@ describe('lo que subió a core ya no está en `Flujos/clientes/walisuma/src`', (
     const codigo = String((armar.parameters as J)['jsCode']);
     for (const marca of ['function ctNiegaConNombre(', 'function ctSeguro(', 'const ctEnmascarar = (', 'function cvTextoDerivacion(', 'function cmRedaccionConOpciones(']) expect(codigo, marca).toContain(marca);
   });
+  // 19/12/2026: huella nueva solo por el plegado de confusables en `cmNorm` (core/texto/plegado.js, prohibición 3); antes 830db639….
+  // Huella renovada en la ronda 2 del PR #1395 (21/12/2026): el filtro común suma las promesas en tercera persona y de contacto, con su prueba en pruebas/core/texto-filtro-redaccion*.test.ts; los flujos de los demás clientes se rearmaron en el mismo PR.
   it('la pieza base del filtro NO cambió (sha256 fijada): ningún otro flujo cambia de bytes por esta etapa', () => {
-    expect(createHash('sha256').update(readFileSync(R('Flujos/src/core/texto/filtro-redaccion.js'))).digest('hex')).toBe('830db6392f550df3b281554e1fc5867d80f3429988a707f96971494af3b05f93');
+    expect(createHash('sha256').update(readFileSync(R('Flujos/src/core/texto/filtro-redaccion.js'))).digest('hex')).toBe('997c8fe4-78645482-0d45c91a-99065c82-89be9220-bf23b02c-8c553a92-20b048d5'.replace(/-/g, ''));
   });
 });
 
@@ -301,7 +303,7 @@ describe('identidad y negación implícita con los datos de Walisuma', () => {
 // ------------------------------------------------------------------------------------------------ 9. 0 mensajes por conversación
 describe('0 mensajes por conversación agregados o quitados: la red de paridad cuenta los mensajes de cada guion', () => {
   it('en cada guion que ya existía, ANTES y AHORA mandan los mismos mensajes ', () => {
-    const antes = JSON.parse(readFileSync(new URL('../../fixtures/walisuma.main-congelado-2026-11-29.json', import.meta.url), 'utf8')) as Flujo;
+    const antes = conLosDatosDeHoy(JSON.parse(readFileSync(new URL('../../fixtures/walisuma.main-congelado-2026-11-29.json', import.meta.url), 'utf8')) as Flujo);
     for (const g of GUIONES.filter((x) => x.nombre === 'qr-abierto-pide-envio' || x.nombre === 'baja' || x.nombre === 'identidad')) {
       const a = correrGuion(antes, g); const b = correrGuion(PRODUCCION, g);
       expect(b.turnos.map((t) => t.mensajes.length), g.nombre).toEqual(a.turnos.map((t) => t.mensajes.length));

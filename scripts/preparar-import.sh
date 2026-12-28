@@ -184,9 +184,9 @@ if MARCADOR_RELE in texto:
     EXCEPCION_SIN_LISTA = "Flujos/salida-de-persona.json"
     # La excepción es por archivo Y solo cubre el marcador como dato suelto: si el archivo lo lleva en una URL del relé (…/v1/envio/…), la lista se exige igual.
     # Para ese archivo la lista se exige SIEMPRE que el texto arme una ruta del relé (`/v1`, `v1/`, `/envio`, sin distinguir mayúsculas, con o sin barra final, con `//` o `/./`,
-    # o partida en una concatenación), sin depender de que esté pegada al marcador. La ÚNICA ocurrencia legítima, la que el archivo real arma con la expresión exacta
-    # `releBaseUrl }}/v1/envio/mensajes/`, se quita antes de mirar: lo que quede con rastro de la ruta exige la lista.
-    resto = texto.replace("releBaseUrl }}/v1/envio/mensajes/", "")
+    # o partida en una concatenación), sin depender de que esté pegada al marcador. Las ocurrencias legítimas son DOS, las que el archivo real arma con las expresiones
+    # exactas `releBaseUrl }}/v1/envio/mensajes/` y `releBaseUrl }}/v1/envio/medios/` (subida del adjunto): se quitan antes de mirar; lo que quede con rastro de la ruta exige la lista.
+    resto = texto.replace("releBaseUrl }}/v1/envio/mensajes/", "").replace("releBaseUrl }}/v1/envio/medios/", "")
     if os.path.normpath(flujo) != EXCEPCION_SIN_LISTA:
         exige_lista = True
     else:

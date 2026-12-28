@@ -30,11 +30,12 @@ describe('el precio sale del catálogo del servidor', () => {
     let prompt = '';
     const m = crear({ modeloDice: (ll) => { prompt = JSON.stringify(ll.cuerpo); return pide([{ id: BIL, cantidad: 1 }]); } });
     hablar(m, ANA, mTexto('una billetera'));
-    expect(prompt).toMatch(/billetera-cuero\|Billetera de cuero\|450/);
+    // Desde el 18/12/2026 la línea del catálogo vivo es `id|nombre|categoría|stock|precio Bs` (ajuste de Silvana n.º 6).
+    expect(prompt).toMatch(/billetera-cuero\|Billetera de cuero\|[^|\\]*\|[^|\\]*\|450 Bs/);
     m.dobles['Traer catálogo'] = () => catalogoOk({}, [item({ precio: 600, precioCentavos: 60000 })]);
     hablar(m, ANA, mTexto('¿cuánto va?'));
-    expect(prompt).toMatch(/billetera-cuero\|Billetera de cuero\|600/);
-    expect(prompt).not.toMatch(/Billetera de cuero\|450/);
+    expect(prompt).toMatch(/billetera-cuero\|Billetera de cuero\|[^|\\]*\|[^|\\]*\|600 Bs/);
+    expect(prompt).not.toMatch(/Billetera de cuero\|[^|\\]*\|[^|\\]*\|450 Bs/);
   });
 });
 
@@ -123,7 +124,8 @@ describe('Argentina (B4a): catálogo en pesos y pedido anotado; el pago por alia
   it('un cliente de Argentina ve precios en pesos y nunca en «Bs»', () => {
     const m = crear({ catalogo: catAr(), modeloDice: pide([{ id: BIL, cantidad: 2 }]) });
     const t = hablar(m, ARG, mTexto('dos billeteras'));
-    expect(textos(t).join(' ')).toMatch(/ARS 900\.000/);
+    expect(textos(t).join(' ')).toMatch(/\$ 900\.000/);   // 23/12/2026 (punto 2a): «$» para el «+54»
+    expect(textos(t).join(' ')).not.toMatch(/\bARS\b/);
     expect(textos(t).join(' ')).not.toMatch(/Bs/);
   });
   it('NEGADO: al confirmar el pedido NO se emite un QR de Bolivia: queda anotado, 1 aviso al comercio con el total en ARS y el botón; nada de «acreditado»', () => {

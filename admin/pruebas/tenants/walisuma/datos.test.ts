@@ -43,28 +43,52 @@ function textosDe(v: unknown): string[] {
 // Las plantillas con marcadores (`frases`, Etapa 3b) se prueban aparte, por trozos literales: sus huecos no existen como texto en el código.
 // Lo que se agregó DESPUÉS de mover los textos del código (fotos de campaña, 03/12/2026) no existe en el código de ANTES: la tabla `escenasDeCampana` y los tres textos nuevos (`pieza_unica` en intros y avisos, `empaqueRegalo`); y, de la foto exacta (07/12/2026), el texto `imagenAlCatalogo`. Su prueba es `fotos-de-campana.test.ts` y `foto-exacta.test.ts`.
 const NUEVOS_DE_CAMPANA = new Set<string>([(DATOS['derivacionIntros'] as J)['pieza_unica'], (DATOS['motivosAviso'] as J)['pieza_unica'], (DATOS['textos'] as J)['empaqueRegalo'], (DATOS['textos'] as J)['imagenAlCatalogo']].map((t) => textosDe(t)[0] ?? ''));
-const TEXTOS = textosDe(Object.fromEntries(Object.entries(DATOS).filter(([k]) => k !== 'frases' && k !== 'escenasDeCampana'))).filter((t) => !NUEVOS_DE_CAMPANA.has(t));
+// Walisuma tanda 2 (19/12/2026): textos NUEVOS que nunca estuvieron en el código congelado (`textos.piezasDestacadas`, P1; `derivacionIntros.envio_exterior` y `motivosAviso.envio_exterior`, P7) y los datos `piezasDestacadas` y `envioExterior`; sus pruebas son `tanda2-p1-destacadas.test.ts` y `tanda2-p7-eeuu.test.ts`.
+const NUEVOS_DE_TANDA2 = new Set<string>([(DATOS['textos'] as J)['piezasDestacadas'], (DATOS['derivacionIntros'] as J)['envio_exterior'], (DATOS['motivosAviso'] as J)['envio_exterior']].map((t) => textosDe(t)[0] ?? ''));
+// Walisuma, bloque de voz de Silvana (20/12/2026, commit 42cf4bcd): el bloque «CONSULTAS FUERA DEL CATÁLOGO Y PRECISIÓN» (su título y sus 4 reglas) y la regla «Solo vendes lo que figura en el CATÁLOGO…», reescrita para remitir a ese bloque, son
+// texto NUEVO de `promptVoz`: nunca estuvieron en el código congelado. Su prueba de conducta es `voz.test.ts` y la batería de Haiku (`haiku-*`).
+// Walisuma, PR #1395 ronda 2 (21/12/2026): `redaccion.existencias` (la respuesta en positivo a «¿cuántas quedan?» y sus expresiones) es un dato NUEVO que nunca estuvo en el código congelado; su prueba es `r2-stock-y-rescate.test.ts`.
+// Walisuma tanda 5 (21/12/2026): `textos.pidaComprobante` (D10, texto de «Ya pagué», autorizado por Andres) es NUEVO: nunca estuvo en el código congelado; su prueba es `tanda5-pase-real.test.ts` (P6).
+const NUEVOS_DE_TANDA5 = new Set<string>(textosDe((DATOS['textos'] as J)['pidaComprobante']));
+const NUEVOS_DE_R2 = new Set<string>(textosDe((DATOS['redaccion'] as J)['existencias']));
+const LINEAS_DE_VOZ = DATOS['promptVoz'] as string[];
+const iBloque = LINEAS_DE_VOZ.findIndex((l) => l.startsWith('CONSULTAS FUERA DEL CATÁLOGO Y PRECISIÓN'));
+const NUEVOS_DE_LA_VOZ = new Set<string>((iBloque >= 0 ? LINEAS_DE_VOZ.slice(iBloque, iBloque + 5) : []).map((l) => textosDe(l)[0] ?? ''));
+// `vozDeConsola` (26/12/2026): las frases de voz por valor de Configuración; datos NUEVOS que nunca estuvieron en el código congelado; su prueba es `datos-de-consola-flujo.test.ts`.
+const TEXTOS = textosDe(Object.fromEntries(Object.entries(DATOS).filter(([k]) => k !== 'vozDeConsola' && k !== 'frases' && k !== 'escenasDeCampana' && k !== 'piezasDestacadas' && k !== 'envioExterior'))).filter((t) => !NUEVOS_DE_CAMPANA.has(t) && !NUEVOS_DE_TANDA2.has(t) && !NUEVOS_DE_LA_VOZ.has(t) && !NUEVOS_DE_R2.has(t) && !NUEVOS_DE_TANDA5.has(t));
 /** Cómo se ve un texto dentro de un literal de comillas simples del código: barra invertida y comilla simple, escapadas. Solo se usa para BUSCAR. */
 const comoLiteralSimple = (t: string): string => t.replace(/[\\']/g, (m) => `\\${m}`);
 
 describe('Etapa 2 · los datos del comercio de Walisuma', () => {
   it('el manifiesto declara las claves y el archivo trae exactamente esas (el lector común las valida: sin teléfonos, sin marcadores, sin claves reservadas)', () => {
-    expect(CLAVES).toHaveLength(21);
+    expect(CLAVES).toHaveLength(25);
     expect(Object.keys(DATOS)).toEqual(CLAVES);
   });
   it('«Config base» de los dos flujos lleva cada clave, como texto JSON del dato', () => {
     for (const c of CLAVES) {
       const a = (((PRODUCCION.nodes.find((n) => n.name === 'Config base')!.parameters as J)['assignments'] as J)['assignments'] as { id: string; name: string; value: string }[]).find((x) => x.name === c);
-      expect(a?.value, c).toBe(JSON.stringify(DATOS[c]));
+      // Un booleano (el interruptor `fichaDelAnuncio`) viaja como booleano; el resto, como texto JSON del dato.
+      expect(a?.value, c).toBe(typeof DATOS[c] === 'boolean' ? DATOS[c] : JSON.stringify(DATOS[c]));
       expect(a?.id, c).toBe(`dt-${c}`);
     }
+  });
+  it('control: el bloque nuevo de la voz está en los datos (si no, la exclusión de arriba no excluiría nada)', () => {
+    expect(iBloque).toBeGreaterThanOrEqual(0);
+    expect(LINEAS_DE_VOZ.slice(iBloque, iBloque + 5)).toHaveLength(5);
+    expect(NUEVOS_DE_LA_VOZ.size).toBe(5);
   });
   it('control: el método de búsqueda encuentra esos textos en el código de ANTES (si no los hallara, la prueba de abajo pasaría en vacío)', () => {
     expect(TEXTOS.length).toBeGreaterThan(60);
     // `textos.cortes` cambió a propósito el 10/12/2026 (texto de rechazo en positivo, `paridad.ts`): se busca su redacción de ANTES, que sí está en el código congelado.
     const NUEVO_CORTES = textosDe((DATOS['textos'] as J)['cortes'])[0];
+    // `derivacionIntros.imagen_sin_coincidencia` cambió a propósito el 19/12/2026 (en positivo, sin «no la encontramos»): se busca su redacción de ANTES, que sí está en el código congelado.
+    const NUEVA_INTRO = textosDe((DATOS['derivacionIntros'] as J)['imagen_sin_coincidencia'])[0];
+    // `textos.piezaNegadaIntro` es un texto NUEVO (Walisuma tanda 2, P2, 19/12/2026): nunca estuvo en el código congelado, así que no cuenta contra la búsqueda.
+    const NUEVO_PIEZA_NEGADA = textosDe((DATOS['textos'] as J)['piezaNegadaIntro'])[0];
     const hallados = TEXTOS.filter((t) => CODIGO_CONGELADO.includes(comoLiteralSimple(t)) || CODIGO_CONGELADO.includes(t)
-      || (t === NUEVO_CORTES && CODIGO_CONGELADO.includes('Recibimos su mensaje, pero por este chat solo podemos leer')));
+      || t === NUEVO_PIEZA_NEGADA
+      || (t === NUEVO_CORTES && CODIGO_CONGELADO.includes('Recibimos su mensaje, pero por este chat solo podemos leer'))
+      || (t === NUEVA_INTRO && CODIGO_CONGELADO.includes('Recibimos su imagen, pero no la encontramos entre las piezas que tenemos disponibles.')));
     expect(hallados.length / TEXTOS.length).toBeGreaterThan(0.95);
   });
   it('NEGADO: ningún texto movido queda en el código de los nodos', () => {
@@ -154,8 +178,12 @@ const FRASES = DATOS['frases'] as Record<string, string>;
 // `fueraDeCatalogo` (reclamo de Silvana, 04/12/2026) es una frase NUEVA: no estaba en el código congelado; su prueba es `reclamo-silvana.test.ts`. Las demás vienen del código de ANTES.
 // `consultaSinDato` (negativa sin respaldo, 08/12/2026) también es NUEVA: su prueba es `reclamo-envio-exterior.test.ts`.
 // `fotoExactaUnaPieza`, `fotoExactaVarias` y `fotoExactaSugerencia` (foto exacta, 07/12/2026) también son NUEVAS: su prueba es `foto-exacta.test.ts`.
+// `imagenSinCoincidencia` cambió a propósito el 19/12/2026 (en positivo, sin «no la encontramos»): su texto de ANTES sí está en el código congelado (el `trozosFueraDeLugar` de abajo lo comprueba con ese texto, `FRASES_DE_ANTES`); su prueba de hoy es `leer-imagen.test.ts`.
 const FRASES_NUEVAS = ['fueraDeCatalogo', 'fotoExactaUnaPieza', 'fotoExactaVarias', 'fotoExactaSugerencia', 'consultaSinDato'];
-const FRASES_DE_ANTES = Object.fromEntries(Object.entries(FRASES).filter(([k]) => !FRASES_NUEVAS.includes(k)));
+const IMAGEN_SIN_COINCIDENCIA_DE_ANTES = 'Recibimos su imagen (parece ser: {DESCRIPCION}), pero no la encontramos entre las piezas que tenemos disponibles.';
+// `qrSoloPiezas` cambió a propósito el 22/12/2026 (orden de Andres del 22/12/2026 de terminar Walisuma (frase del costo de envío repetida); diferencias a confirmar con el botón de fusión del PR): en el resumen con envío a cotizar la frase del costo del envío salía dos veces seguidas (la de `qrSoloPiezas` y la intro de derivación `envio_a_cotizar`); queda «El QR es solo por las piezas.». Su texto de ANTES sí está en el código congelado; su prueba de hoy es `entrega.test.ts`.
+const QR_SOLO_PIEZAS_DE_ANTES = 'El QR es solo por las piezas; el costo del envío se lo indicará y cobrará nuestra encargada.';
+const FRASES_DE_ANTES = { ...Object.fromEntries(Object.entries(FRASES).filter(([k]) => !FRASES_NUEVAS.includes(k))), imagenSinCoincidencia: IMAGEN_SIN_COINCIDENCIA_DE_ANTES, qrSoloPiezas: QR_SOLO_PIEZAS_DE_ANTES };
 const MARCADOR = /\{[A-Z][A-Z0-9_]*\}/g;
 /** Cómo se ve un trozo de plantilla dentro de una cadena de comillas simples del código: barra, comilla y salto de línea, escapados. */
 const comoCadena = (t: string): string => t.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n');
