@@ -3,7 +3,7 @@
  *
  * PURO: recibe lo que la ingesta ya sabe del turno y devuelve la lista de eventos; no lee ni escribe. Con el
  * módulo apagado, o con un teléfono que no es E.164, devuelve `[]`. El tipo de entrada NO tiene `riesgo` ni
- * `texto`: la marca de crisis y el texto del cliente nunca llegan hasta aquí.
+ * `texto`: la protección de la conversación y el texto del cliente nunca llegan hasta aquí.
  */
 import { tieneModulo, type FichaConCapacidades } from '../../registro.js';
 import { idDeEvento, nombreSaneado, VIGENCIA_SALIDA_MS, type DocumentoDeSalida } from './contrato.js';
