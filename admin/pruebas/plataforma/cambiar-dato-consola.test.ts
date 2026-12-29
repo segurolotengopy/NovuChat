@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { motivoDeRechazo } from '../../functions/src/central/asistente/datosAsistente.js';
 import { CAMPOS_DE_TEXTO, datosDeConsolaParaElFlujo, huellaDeTexto, motivoDeMensaje } from '../../functions/src/central/asistente/datosDeConsola.js';
+import { IDS_RESPUESTAS } from '../../functions/src/central/campos-del-asistente.ts';
 import { entornoDelEmulador } from '../core/entorno-del-hijo.ts';
 // @ts-expect-error script sin tipos
 import { CAMPOS, CON_APROBACION, analizarArgumentos, ejecutar, lecturaDelCampo } from '../../scripts/plataforma/cambiar-dato-consola.mjs';
@@ -292,7 +293,7 @@ describe('cambiar-dato-consola: los textos que esperan aprobación', () => {
   const encendida = () => conConsola({ campos: ['mensajeSaludo'], soloPrueba: false, aprobados: { mensajeSaludo: huellaDeTexto(VIEJO) } });
   const viaja = (b: ReturnType<typeof baseFalsa>) => datosDeConsolaParaElFlujo(b.ficha(), b.negocio(), null).datosDeConsola?.mensajeSaludo;
 
-  it('la lista es la del servidor', () => { expect([...CON_APROBACION].sort()).toEqual([...CAMPOS_DE_TEXTO].sort()); });
+  it('la lista es la del servidor', () => { expect([...CON_APROBACION].sort()).toEqual([...CAMPOS_DE_TEXTO, ...IDS_RESPUESTAS.map((id) => `mensajes.${id}`)].sort()); });
 
   it('encendido: el texto nuevo viaja al aplicar y el anterior al volver', async () => {
     const base = encendida();
@@ -378,5 +379,38 @@ describe('cambiar-dato-consola: los textos que esperan aprobación', () => {
     base.db.antesDeLaTransaccion = () => { ((base.ficha()['datosAsistente'] as Doc)['consola'] as Doc)['campos'] = []; };
     expect(await correr(base, 'cambiar', { campo: 'mensajeSaludo', valor: NUEVO, ...aplicar() })).toBe(2);
     expect(base.negocio()['mensajeSaludo']).toBe(VIEJO);
+  });
+});
+
+describe('cambiar-dato-consola: las respuestas fijas (`mensajes.<id>`)', () => {
+  const VIEJA = 'No pude abrir el archivo.';
+  const NUEVA = 'Reenvíe el archivo, por favor.';
+  const conRespuestas = (campos: string[]) => baseFalsa({
+    ficha: { variantesAsistente: ['venta-digital'], datosAsistente: { consola: { campos, soloPrueba: false, aprobados: { archivoNoAbierto: huellaDeTexto(VIEJA), mensajeCierre: 'x' } } } },
+    negocio: { mensajes: { archivoNoAbierto: VIEJA, documento: 'Otro.' } },
+  });
+  const aprobados = (b: ReturnType<typeof baseFalsa>) => ((b.ficha()['datosAsistente'] as Doc)['consola'] as Doc)['aprobados'];
+  const cfgDe = (accion: string, o: Record<string, string | true>) => {
+    const a = analizar(accion, o);
+    expect(a.motivo).toBeUndefined();
+    return a.cfg;
+  };
+
+  it('encendidas: cambia solo ese texto y aprueba solo su huella; volver repone las dos', async () => {
+    const b = conRespuestas(['mensajes']);
+    const respaldo = ruta();
+    const deps = { db: b.db, FieldValue, validador, log: () => {} };
+    expect(await ejecutar(cfgDe('cambiar', { campo: 'mensajes.archivoNoAbierto', valor: NUEVA, ...aplicar(), respaldo }), deps)).toBe(0);
+    expect(b.negocio()['mensajes']).toEqual({ archivoNoAbierto: NUEVA, documento: 'Otro.' });
+    expect(aprobados(b)).toEqual({ archivoNoAbierto: huellaDeTexto(NUEVA), mensajeCierre: 'x' });
+    expect(await ejecutar(cfgDe('volver', { desde: respaldo, ...aplicar() }), deps)).toBe(0);
+    expect(b.negocio()['mensajes']).toEqual({ archivoNoAbierto: VIEJA, documento: 'Otro.' });
+    expect(aprobados(b)).toEqual({ archivoNoAbierto: huellaDeTexto(VIEJA), mensajeCierre: 'x' });
+  });
+  it('NEGADO: apagadas no escribe; una respuesta desconocida, o el mapa entero, no se admite', async () => {
+    const b = conRespuestas(['mensajeCierre']);
+    expect(await ejecutar(cfgDe('cambiar', { campo: 'mensajes.documento', valor: NUEVA, ...aplicar() }), { db: b.db, FieldValue, validador, log: () => {} })).toBe(2);
+    expect(b.negocio()['mensajes']).toEqual({ archivoNoAbierto: VIEJA, documento: 'Otro.' });
+    for (const campo of ['mensajes', 'mensajes.otra', 'mensajes.imagen.x']) expect(analizar('cambiar', { campo, valor: 'x' }).motivo).toMatch(/fuera de la lista/);
   });
 });
