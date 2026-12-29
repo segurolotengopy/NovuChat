@@ -11,7 +11,7 @@ La pieza común `Flujos/src/modulos/pedidos/aviso-plantilla.js` arma los dos avi
 
 - `aviso_consulta_equipo` (5) y `aviso_confirmacion_equipo` (7): en `PENDING` en los datos hasta que Meta las apruebe.
 - `aviso_pedido_equipo` (10), cuyo texto fijo afirma un comprobante: **solo si el comprobante llegó**. Una consulta, jamás.
-- Puente: `pedido_registrado` (4). En una consulta, `{{1}}` empieza con «CONSULTA, no es un pedido: » y `{{4}}` dice «sin comprobante».
+- Puente: `pedido_registrado` (4). En una consulta, `{{1}}` empieza con «CONSULTA, no es un pedido: » y `{{4}}` dice «no aplica, es una consulta; ver el motivo».
 - El segundo aviso con los datos de factura no cambia de plantilla; por texto libre lleva un campo por línea.
 - 0 mensajes por conversación.
 - Banco, operación y estado de factura viajan dentro de «Comprobante» y «Total» (solo si existen). El mensaje completo se topa en 1.024 también en las de 10 y 4 (455 caracteres para las 10 variables y 860 para las 4, leídos en Meta el 29/12/2026).

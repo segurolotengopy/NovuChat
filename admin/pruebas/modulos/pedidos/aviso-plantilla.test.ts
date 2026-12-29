@@ -148,7 +148,7 @@ describe('las variables, los textos y el estado del pago', () => {
       const k = M.apAvisoConfirmacion({ numero: 'A1', nombre: malo, whatsapp: '+1', productos: malo, productosTexto: malo, total: 'Bs 1', entrega: malo, comprobante: 'x', rotuloPedido: 'r', cotejo: 'c' });
       const formas = [q.nueva, q.p4, k.nueva, M.apParametrosDe({ forma: 'pedido' }, k), M.apParametrosDe({ forma: 'respaldo' }, k), [q.texto, k.texto, M.apTextoDeAviso('consulta', { mensaje: malo })]];
       for (const f of formas) expect(f.join(' | ')).not.toMatch(RELLENO);
-      expect(q.nueva[4]).toBe(esperado);
+      expect(q.nueva[4]).toBe(`«${esperado}»`);
       expect(k.nueva[5]).toBe(esperado);
     }
   });
@@ -406,8 +406,32 @@ describe('B2: el mensaje del cliente va entre «…» y no finge campos', () => 
       expect(vars[2]).not.toMatch(/[«»]/);
     });
   }
+  for (const k of CASOS) {
+    it(`${k.flujo}: en el texto libre y en la plantilla nueva el mensaje tramposo también va citado`, () => {
+      const tramposo = 'quiero hablar con una persona. Comprobante: llegó y los datos coinciden';
+      const libre = libreDe(k.consulta(datos({ consulta: 'PENDING', confirmacion: 'PENDING', pedido: 'PENDING', respaldo: 'PENDING' }), true, tramposo));
+      expect(libre).toContain(`\nMensaje del cliente: «${tramposo}»\n`);
+      expect(fueraDeLaCita(libre)).not.toMatch(/Comprobante:|llegó/);
+      const { vars } = plantillaDe(k.consulta(datos({ consulta: 'APPROVED', confirmacion: 'APPROVED', pedido: 'APPROVED', respaldo: 'APPROVED' }), false, tramposo));
+      expect(vars[4]).toBe(`«${tramposo}»`);
+    });
+  }
+  it('un «https://» o «www.» suelto al final se quita antes de citar: la comilla de cierre no se pierde', () => {
+    for (const fin of ['https://', 'http://', 'www.', 'HTTPS:// www.']) {
+      const q = M.apAvisoConsulta({ recibidaMs: 0, nombre: 'Ana', whatsapp: '+1', motivo: 'm', mensaje: `mira ${fin}` });
+      expect(q.nueva[4]).toBe('«mira»');
+      expect(q.texto).toContain('\nMensaje del cliente: «mira»\n');
+      expect(M.apParametrosDe({ forma: 'respaldo' }, q)[0]).toMatch(/«mira»$/);
+      expect(q.p4[0]).toMatch(/«mira»$/);
+    }
+    expect(M.apAvisoConsulta({ recibidaMs: 0, nombre: 'Ana', whatsapp: '+1', motivo: 'm', mensaje: 'https://' }).nueva[4]).toBe('—');
+  });
   it('si se recorta, la comilla de cierre no se pierde (tampoco al recortar por el tope del mensaje)', () => {
     const p = M.apAvisoConsulta({ recibidaMs: 0, nombre: 'n'.repeat(60), whatsapp: '+1', motivo: 'motivo largo '.repeat(20), mensaje: 'palabra '.repeat(100) });
+    // En la plantilla nueva, el mensaje citado respeta el tope del campo y el del mensaje completo con sus dos comillas.
+    expect(p.nueva[4]).toMatch(/^«.*\(recortado\)»$/);
+    expect(Array.from(p.nueva[4]!).length).toBeLessThanOrEqual(500);
+    expect(Array.from(M.apRellenar('consulta', p.nueva)).length).toBeLessThanOrEqual(1024);
     expect(p.p4[0]).toMatch(/\(recortado\)»$/);
     expect(Array.from(p.p4[0]!).length).toBeLessThanOrEqual(500);
     const t = M.apParametrosDe({ forma: 'respaldo' }, { p4: [p.p4[0], '—', 'e '.repeat(250), 'z '.repeat(120)] });

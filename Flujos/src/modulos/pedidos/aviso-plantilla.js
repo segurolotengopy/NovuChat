@@ -159,12 +159,14 @@ function apEstadoDelPago(o) {
 // CONSULTA. `v` = { recibidaMs, nombre, whatsapp, motivo, mensaje }, ya limpios. PUENTE hasta aprobar la nueva: el texto fijo de `pedido_registrado` habla de un pedido, por eso {{1}} empieza diciendo que no lo es,
 // y el mensaje del cliente va entre «…» (sin comillas propias): no puede fingir «Total:» ni «Comprobante:». {{4}} no afirma ni niega un comprobante: la consulta puede tratar de uno. NUNCA hay lista de 10.
 function apAvisoConsulta(v) {
-  const campos = { recibida: apFechaLaPaz(v.recibidaMs), nombre: apSinComillas(v.nombre) || 'sin nombre', whatsapp: v.whatsapp, motivo: v.motivo || 'consulta', mensaje: apSinComillas(v.mensaje) };
+  const campos = { recibida: apFechaLaPaz(v.recibidaMs), nombre: apSinComillas(v.nombre) || 'sin nombre', whatsapp: v.whatsapp, motivo: v.motivo || 'consulta', mensaje: apSinComillas(v.mensaje).replace(/(?:(?:https?:\/\/|www\.)\s*)+$/i, '').trim() };   // un «https://» o «www.» suelto al final se comería la comilla de cierre (filtro de enlaces)
+  // En la plantilla nueva y en el texto libre el mensaje también va citado; el puente (`p4`) arma su propia cita.
+  const citado = Object.assign({}, campos, { mensaje: campos.mensaje === '' ? '' : '«' + campos.mensaje + '»' });
   return {
-    nueva: apVariables('consulta', campos),
+    nueva: apVariables('consulta', citado),
     p4: [apCampo('CONSULTA, no es un pedido: ' + campos.motivo + (campos.mensaje !== '' ? ' · Mensaje del cliente: «' + campos.mensaje + '»' : ''), AP_TOPE_CAMPO), '—',
       'no aplica · cliente: ' + campos.nombre + ' (' + campos.whatsapp + ')', 'no aplica, es una consulta; ver el motivo'],
-    texto: apTextoDeAviso('consulta', campos),
+    texto: apTextoDeAviso('consulta', citado),
   };
 }
 // CONFIRMACIÓN. `v` = { numero, nombre, whatsapp, productos, productosTexto, nota, total, entrega, comprobante, factura, banco, operacion, rotuloPedido, cotejo }, ya limpios.

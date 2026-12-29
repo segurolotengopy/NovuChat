@@ -262,8 +262,8 @@ describe('el aviso a la encargada: pedido, factura y consulta, en 10 variables, 
     expect(q['parametros10']).toEqual([]);
     expect(String(q['parametros4'][0])).toMatch(/^CONSULTA, no es un pedido: quiere hablar/);
     expect(q['texto']).toMatch(/^Motivo: quiere hablar$/m);
-    expect(q['texto']).toMatch(/^Mensaje del cliente: hola/m);   // 28/12/2026: un campo por línea, como la plantilla de consulta
-    expect(String(q['texto']).split('\n').filter((l) => l.includes('NIT'))).toEqual(['Mensaje del cliente: hola NIT 482910301']); // lo que escribe el cliente queda entero en SU línea: no puede fingir otro campo
+    expect(q['texto']).toMatch(/^Mensaje del cliente: «hola/m);   // 28/12/2026: un campo por línea, como la plantilla de consulta
+    expect(String(q['texto']).split('\n').filter((l) => l.includes('NIT'))).toEqual(['Mensaje del cliente: «hola NIT 482910301»']); // lo que escribe el cliente queda entero en SU línea: no puede fingir otro campo
   });
 });
 

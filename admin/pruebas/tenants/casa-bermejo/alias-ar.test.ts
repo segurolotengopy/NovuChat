@@ -412,4 +412,15 @@ describe('el aviso de un pago por alias es una CONFIRMACIÓN, no una consulta (2
     expect(vars[6]).toBe('llegó; falta confirmarlo en el banco');
     expect(JSON.stringify(t.avisos[0]!.payload)).not.toMatch(PROHIBIDO);
   });
+  it('NEGADO: sin la referencia del pedido dice «sin número», nunca el monto', () => {
+    const { m } = conPedido({ base: APROBADAS });
+    servidor(m, () => abierto(m));
+    hablar(m, ARG, mTexto('quiero pagar'));
+    // La ficha pierde la referencia mientras el servidor coteja: el aviso se arma sin ella.
+    servidor(m, () => { fichas(m)[ARG].aliasPedidoId = ''; return codigo('ok'); });
+    const t = hablar(m, ARG, mImagen({ caption: '' }));
+    const vars = ((t.avisos[0]!.payload['template'] as Rep)['components'][0].parameters as { text: string }[]).map((p) => p.text);
+    expect(vars[0]).toBe('sin número');
+    expect(vars[4]).toMatch(/450\.000/);
+  });
 });

@@ -83,7 +83,7 @@ const CONFIG_BASE = {
     'm-no-aceptado': ['../../src/core/medios/medio-no-aceptado.js'],
     // Módulo común de Pedidos: lo que el flujo reporta con `qr_enviado` para que el servidor cree el pedido `wa_<referencia>` (solo ids, cantidades y entrega; nunca precios).
     'pedidos-qr': ['../../src/modulos/pedidos/qr-del-pedido.js', '../../src/modulos/pedidos/contacto-del-pedido.js'],
-    // La plantilla del aviso fuera de la ventana («código para las dos», común con Walisuma): `apPlantillaAviso`, `apParametrosConsulta`.
+    // La plantilla del aviso fuera de la ventana («código para las dos», común con Walisuma): `apPlantillaAviso`.
     'aviso-plantilla': ['../../src/modulos/pedidos/aviso-plantilla.js'],
     // Los nodos comunes neutros (zona venta-digital): se piden con `@@vd:<nodo>`.
     'vd-carga-de-entrada': ['../../src/core/sin-agente/turno/carga-de-entrada.js'],
