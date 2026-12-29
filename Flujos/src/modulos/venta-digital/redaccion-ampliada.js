@@ -567,6 +567,12 @@ function rxConTextoUtil(util, cuerpo) {
   return u !== '' && (u.length + String(cuerpo).length + 2) <= tope ? u + '\n\n' + cuerpo : cuerpo;
 }
 // Lo que SÍ cabe de una respuesta larga delante del pase (28/12/2026: antes se perdía entera): renglones y oraciones completos desde el principio, nunca un trozo de renglón ni de precio. `libre`: los caracteres disponibles. Lo que queda en menos de 80 no se muestra.
+// El cuerpo del pase con recepción en UN mensaje (28/12/2026): entero si cabe en 1.000 caracteres; si no, sin el dato fijo; si tampoco, lo que cabe en renglones y oraciones enteros (`rxUtilQueCabe`). Antes el cliente perdía la respuesta entera. 0 mensajes agregados.
+function rxPaseQueCabe(util, pase, conUtil, conFijo, vestir) {
+  const larga = conFijo.length <= 1000 || conUtil === pase ? conFijo : vestir(conUtil);
+  const cabe = util !== '' && (conUtil === pase || larga.length > 1000) ? rxUtilQueCabe(util, 1000 - vestir(pase).length - 2) : '';
+  return cabe === '' ? larga : vestir(cabe + '\n\n' + pase);
+}
 function rxUtilQueCabe(util, libre) {
   const u = typeof util === 'string' ? util.trim() : '';
   if (u.length <= libre) return u;

@@ -159,7 +159,7 @@ function vxPromptEnPartes(a, b) {
   if (!Array.isArray(b) || b.length === 0 || b.some((l) => typeof l !== 'string')) throw new Error('Falta el dato «promptVozB» (lista de líneas) en los datos del comercio');
   return a.join('\n') + '\n' + b.join('\n');
 }
-let VX_OFRECE_SIN_PASE = null;   // { cliente } si el comercio lo encendió (dato `ofrecimientoSinPase`): un ofrecimiento con condición no es una promesa (`ofrecimiento-de-pase.js`); lo fija `vxContexto`
+let VX_OFRECE_SIN_PASE = null;   // { cliente } si el comercio lo encendió (dato `ofrecimientoSinPase`): un ofrecimiento con condición queda fuera de las promesas (`ofrecimiento-de-pase.js`); lo fija `vxContexto`
 function vxOfreceSinPase(base, cliente) { return base && String(base.ofrecimientoSinPase).trim().toLowerCase() === 'true' ? { cliente: String(cliente || '') } : null; }
 let VX_METODO_LIBRE = false;   // lo fija `vxContexto` (dato `textoLibreParaTodos`)
 function vxSeguroLibre(t, conIA) {
