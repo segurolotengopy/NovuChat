@@ -9,24 +9,29 @@
  * `LIMITE_DE_LA_FUNCTION_MS` desde el inicio de la invocación); el tiempo que queda se reparte entre los comercios que
  * faltan, y el primero rota cada hora. Lo que no entra queda para la pasada siguiente: el estado se guarda por fila.
  */
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 import { FieldValue, Timestamp, type DocumentReference } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { tieneModulo, type FichaConCapacidades } from '../../registro.js';
-import { TIEMPO_MAXIMO_MS, VIGENCIA_SALIDA_MS, decidirTrasRespuesta, idDeEvento, nombreSaneado } from './contrato.js';
+import {
+  MOTIVO_SUPRIMIDO, TIEMPO_MAXIMO_MS, VIGENCIA_SALIDA_MS, decidirTrasRespuesta, horarioDelLote, huellaDeTelefono, idDeEvento,
+  nombreSaneado,
+} from './contrato.js';
 import { documentoDeSalida } from './salida.js';
 import { ErrorDeReintento, procesarEventoCrm } from './emisor.js';
-import { destinoDelComercio, enviarFirmado, type Destino } from './envio.js';
+import { ESPERA_ENTRE_ENVIOS_MS, destinoDelComercio, enviarFirmado, type Destino } from './envio.js';
 import { ErrorDeHoja, type LectorDeHoja } from './hoja.js';
 import {
   COMERCIO_EXCLUIDO, MAX_FILAS_DE_LA_HOJA, cuerpoSincronizado, encabezadosCorrectos, filaParaElCrm, filasPorLetra,
   conNoContactar, rangosDe, validarPlanilla, type ConfigPlanilla, type FilaLista,
 } from './planilla.js';
 import { CAMPO_SIN_PEDIDO, pidioNoContactar } from './pedidoDeBaja.js';
+import {
+  abrirRetiros, cerrarTotales, revisarPendientes, sinRetiros, type OpcionesDeRetiro, type Retiros,
+} from './retiros.js';
 
 export const TOPE_POR_PASADA = 150;
-export const ESPERA_ENTRE_ENVIOS_MS = 400;
 export const PRESUPUESTO_MS = 300_000;
 export const LIMITE_DE_LA_FUNCTION_MS = 420_000;
 export const TOPE_DE_REINTENTOS = 20;
@@ -52,6 +57,8 @@ export interface DepsReplica {
   lectorDe: (tenantId: string) => LectorDeHoja | null;
   /** El id del archivo a partir del enlace validado del comercio. */
   archivoDeEnlace: (enlace: unknown) => string | null;
+  /** Avisa a una persona que hay retiros trabados: recibe solo cuántos. */
+  avisarViejos?: (cuantos: number) => Promise<void>;
 }
 
 /** Solo números y un código fijo. */
@@ -85,6 +92,7 @@ interface Marca {
   x?: number;          // rechazada (4xx): cuándo
   f?: number;          // falló (5xx, corte o espera agotada): cuándo
   k?: number;          // fallas seguidas
+  s?: 1;               // el CRM no la aplicó: ya no guarda ese contacto
 }
 type Marcas = Record<string, Marca>;
 
@@ -160,7 +168,7 @@ async function reintentarBandeja(d: DepsReplica, tenantId: string, plazo: number
 
 async function replicarPlanilla(
   d: DepsReplica, tenantId: string, config: ConfigPlanilla, destino: Extract<Destino, { ok: true }>,
-  plazo: number, r: ResumenDeComercio,
+  plazo: number, r: ResumenDeComercio, retiros: Retiros,
 ): Promise<void> {
   const configCrm = (await d.db.doc(`tenants/${tenantId}/config/crm`).get()).data();
   if (configCrm?.['activo'] === false) return;
@@ -191,7 +199,7 @@ async function replicarPlanilla(
   const opciones = {
     moneda: cruda.length >= 1 && cruda.length <= 5 ? cruda : '',
     excluidos: destino.excluidos,
-    enRiesgo: await telefonos(comercio.orderBy('riesgoEn')),
+    enRiesgo: retiros.enRiesgo ?? await telefonos(comercio.orderBy('riesgoEn')),
     noContactar: conBaja,
   };
   const refEstado = d.db.doc(`tenants/${tenantId}/crmExterno/replica`);
@@ -210,6 +218,8 @@ async function replicarPlanilla(
   for (const cruda_ of filas) {
     const f = filaParaElCrm(tenantId, config, cruda_, opciones);
     if ('ref' in f) {
+      const t = 'contact' in f ? String(f.contact['phone_e164']).replace(/\D/g, '') : f.omitida === 'riesgo' ? f.telefono : null;
+      if (t !== null && retiros.retirado(t) && !retiros.espera(t)) { retiros.totales.filasRetenidas++; continue; }
       if (porRef.has(f.ref)) r.repetidas++;
       porRef.set(f.ref, cruda_);
     } else if (f.omitida === 'sin_id') r.sinId++;
@@ -232,6 +242,16 @@ async function replicarPlanilla(
       refsDe.set(f.telefono, [...(refsDe.get(f.telefono) ?? []), ref]);
     }
   }
+  // Lo que ya salió por filas también cuenta como copiado; con eso, se vuelve a mirar qué falta retirar.
+  const aprender = (): void => {
+    if (!retiros.activo) return;
+    const pudoSalir = (m: Marca | undefined): boolean => m !== undefined && !m.s && Boolean(m.e || m.i);
+    for (const [t, refs] of refsDe) if (refs.some((ref) => pudoSalir(marcas[corto(ref)]))) retiros.copiado(huellaDeTelefono(tenantId, t));
+    for (const m of Object.values(marcas)) if (m.p && pudoSalir(m)) retiros.copiado(m.p);
+  };
+  aprender();
+  await retiros.anotar();
+  await retiros.guardar(); // antes de anotar una baja: el emisor mira esta constancia
   const listas = new Map<string, FilaLista>();
   for (const [ref, cruda_] of porRef) {
     const f = filaParaElCrm(tenantId, config, cruda_, { ...opciones, enRiesgo });
@@ -249,7 +269,7 @@ async function replicarPlanilla(
   // `falsoEn[teléfono]` = cuándo se intentó decir `no_contactar: false`. Todo lo anterior a ese instante (una marca de
   // fila o un evento de la bandeja) deja de probar que el CRM sabe de la baja: ante la duda se vuelve a decir `true`.
   const falsoEn: Record<string, number> = { ...(estado?.['falsoEn'] as Record<string, number> | undefined) };
-  const huellaTel = (t: string): string => corto(createHash('sha256').update(`${tenantId}|${t}`).digest('hex'));
+  const huellaTel = (t: string): string => huellaDeTelefono(tenantId, t);
   const desde = (t: string): number => falsoEn[huellaTel(t)] ?? 0;
   const guardarFalsos = (): Promise<unknown> => refEstado.set({ falsoEn }, { mergeFields: ['falsoEn'] });
   /** La fila prueba que el CRM sabe: un `true` confirmado y posterior a todo `false`. */
@@ -278,6 +298,8 @@ async function replicarPlanilla(
   // Una fila que no sale, pero cuyo contacto el CRM ya tiene: la baja viaja como un `consent.updated` común.
   for (const [t, refs] of refsDe) {
     if (!enRiesgo.has(t) || !conBaja.has(t)) continue;
+    // Con un retiro en camino, la baja sale igual mientras espera su lote; pero solo si consta la copia: no crea el contacto.
+    if ((retiros.protegidos.has(t) || retiros.espera(t)) && !retiros.consta(t)) continue;
     const claves = refs.map((ref) => corto(ref));
     const conMarca = claves.filter((c) => marcas[c]?.e || marcas[c]?.i);
     // Tras intentar un `false`, el CRM pudo recibirlo aunque ninguna marca llegara a guardarse.
@@ -352,6 +374,7 @@ async function replicarPlanilla(
       const cuando = d.ahora();
       // Se anota ANTES de enviar: si el proceso muere o la respuesta se pierde, ya consta que pudo llegar un `false`.
       if (desdecir) { falsoEn[huellaTel(tel)] = cuando; await guardarFalsos(); }
+      await retiros.porSalir(tel);
       const envio = await enviarFirmado(d.fetch, destino, cuerpoSincronizado(tenantId, envio_, rev, cuando), cuando);
       // La marca de un `true` lleva su instante; la de un `false` conserva el anterior: hay que seguir desdiciendo.
       const n = marcada(f) ? cuando : previa?.n ?? (desdecir ? 1 : 0);
@@ -381,7 +404,11 @@ async function replicarPlanilla(
       } else {
         // `duplicado` no dice cuándo se aplicó: tras un `false`, ese `true` no prueba nada y sale con otra revisión.
         const vieja = decision.final === 'duplicado' && desde(tel) > 0;
-        marcas[clave] = { r: rev, h: huella, e: 1, ...(marcada(f) ? { ...conN, ...(vieja ? { i: 1 as const } : {}) } : {}) };
+        const suprimida = decision.motivo === MOTIVO_SUPRIMIDO;
+        marcas[clave] = {
+          r: rev, h: huella, e: 1, ...(marcada(f) ? { ...conN, ...(vieja ? { i: 1 as const } : {}) } : {}), ...(suprimida ? { s: 1 as const } : {}),
+        };
+        if (suprimida) retiros.totales.suprimidas++;
         if (desdecir) {
           await Promise.all((avisados.get(tel) ?? []).map((ref) => ref.update({ desdicho: true }).catch(() => {})));
         }
@@ -411,6 +438,7 @@ async function replicarPlanilla(
       if (sobran.length > 0) { await guardar(); await guardarFalsos(); }
     }
   } finally {
+    aprender();
     await guardar();
   }
 }
@@ -431,7 +459,7 @@ async function anotarFallas(db: Firestore, r: ResumenDeComercio): Promise<void> 
   }
 }
 
-async function replicarComercio(d: DepsReplica, tenantId: string, plazo: number): Promise<ResumenDeComercio | null> {
+async function replicarComercio(d: DepsReplica, tenantId: string, plazo: number, retiro: OpcionesDeRetiro): Promise<ResumenDeComercio | null> {
   const r: ResumenDeComercio = {
     tenantId, enviadas: 0, sinCambios: 0, sinId: 0, sinTelefono: 0, excluidas: 0, riesgo: 0, repetidas: 0, topeDeFilas: 0,
     rechazadas: 0, atascadas: 0, pendientes: 0, reintentados: 0, consentimientosPendientes: 0,
@@ -439,29 +467,43 @@ async function replicarComercio(d: DepsReplica, tenantId: string, plazo: number)
   // Sin destino, no hay nada que hacer (ni reintentos ni hoja).
   const refDestino = await d.db.doc(`tenants/${tenantId}/crmExterno/destino`).get();
   if (refDestino.data()?.['activo'] !== true) return null;
+  let retiros: Retiros | null = null;
   try {
+    // Antes que nada: los retiros. Lo que aquí se anote ya no sale por la bandeja ni por la hoja.
+    retiros = await abrirRetiros(d, tenantId, retiro, plazo);
+    await retiros.anotar();
+    await retiros.enviar();
     await reintentarBandeja(d, tenantId, plazo, r);
     const doc = await d.db.doc(`tenants/${tenantId}/crmExterno/planilla`).get();
-    if (!doc.exists) return r;
     const config = validarPlanilla(doc.data());
+    if (!doc.exists) return r;
     if (!config) r.codigo = 'planilla_invalida';
     else {
       const destino = await destinoDelComercio(d, tenantId);
       if (!destino.ok) r.codigo = destino.motivo ?? destino.estado;
-      else await replicarPlanilla(d, tenantId, config, destino, plazo, r);
+      else await replicarPlanilla(d, tenantId, config, destino, plazo, r, retiros);
     }
   } catch (e) {
     r.codigo = e instanceof ErrorDeHoja ? e.codigo : 'error_interno';
+  } finally {
+    await retiros?.guardar().catch(() => { retiro.totales.porCodigo['copiados_sin_guardar'] = 1; });
   }
   await anotarFallas(d.db, r);
   return r;
 }
 
 export async function replicarTodos(d: DepsReplica, inicioMs: number): Promise<ResumenDeComercio[]> {
+  // Antes de nada y sin mirar el módulo: un comercio desconectado también puede tener retiros pendientes.
+  const revision = await revisarPendientes(d.db, d.ahora());
+  if (revision && revision.viejos > 0) {
+    await d.avisarViejos?.(revision.viejos).catch(() => { logger.error('crm-externo: no se pudo avisar de los retiros pendientes', { codigo: 'aviso_fallido' }); });
+  }
   const fichas = await d.db.collection('tenants').where('modulos', 'array-contains', 'crm-externo').get();
   const comercios = fichas.docs.filter((t) => t.get('estado') === 'activo' && !COMERCIO_EXCLUIDO.test(t.id)
     && tieneModulo(t.data() as FichaConCapacidades, 'crm-externo')).map((t) => t.id).sort();
   if (comercios.length === 0) return [];
+  const plataforma = (await d.db.doc('plataforma/crmExterno').get()).data();
+  const retiro: OpcionesDeRetiro = { activo: plataforma?.['retiroActivo'] === true, horario: horarioDelLote(plataforma), totales: sinRetiros() };
   const fin = Math.min(d.ahora() + PRESUPUESTO_MS, inicioMs + LIMITE_DE_LA_FUNCTION_MS);
   const primero = Math.floor(d.ahora() / 3_600_000) % comercios.length;
   const enOrden = [...comercios.slice(primero), ...comercios.slice(0, primero)];
@@ -470,7 +512,7 @@ export async function replicarTodos(d: DepsReplica, inicioMs: number): Promise<R
     const ahora = d.ahora();
     if (ahora + 2 * TIEMPO_MAXIMO_MS > fin) break;
     try {
-      const r = await replicarComercio(d, tenantId, ahora + Math.floor((fin - ahora) / (enOrden.length - i)));
+      const r = await replicarComercio(d, tenantId, ahora + Math.floor((fin - ahora) / (enOrden.length - i)), retiro);
       if (r) {
         resumen.push(r);
         logger.info('crm-externo: pasada de réplica', { ...r });
@@ -479,5 +521,7 @@ export async function replicarTodos(d: DepsReplica, inicioMs: number): Promise<R
       logger.error('crm-externo: la réplica de un comercio falló', { tenantId, codigo: 'error_interno' });
     }
   }
+  await cerrarTotales(d.db, retiro.totales, retiro.activo, plataforma?.['conteosDeRetiro'], revision?.pendientes)
+    .catch(() => { logger.error('crm-externo: no se pudieron guardar los conteos de retiros', { codigo: 'conteos_sin_guardar' }); });
   return resumen;
 }

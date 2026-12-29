@@ -2901,6 +2901,10 @@ service cloud.firestore {
       match /crmExterno/{documento} {
         allow read, write: if false;
       }
+      // Contactos retirados del CRM. Ni el administrador ni el propietario lo ven: solo el servidor.
+      match /retirosCrm/{contacto} {
+        allow read, write: if false;
+      }
     }
 
     // =========================================================================
