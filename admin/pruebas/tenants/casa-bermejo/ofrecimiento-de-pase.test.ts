@@ -65,6 +65,10 @@ describe('el envío: «si me dices producto y ciudad…», «si quieres el monto
       expect(a!.texto).toContain(t); expect(b!.crudo).toMatch(/Aceptó este ofrecimiento/);
     }
   });
+  it('el tercer pase por texto de la medición: «si buscas precios mayoristas… para cotizarlos» no pasa; con «sí», sí', () => {
+    const [a, b] = charla([['Hola para consultar x los precios de los productos para importar a argentina?', 'Los precios publicados en la web son por unidad (minoristas). Si buscas precios mayoristas, te paso con recepción para cotizarlos.'], ['sí', OTRA]]);
+    expect([a!.avisos, b!.avisos]).toEqual([0, 1]); expect(a!.texto).toContain('para cotizarlos');
+  });
   it('apagado, pasa en el turno: es lo que ocurría', () => { for (const t of [DATO, MONTO]) expect(charla([[PIDE, t]], { ofrecimientoSinPase: '' })[0]!.avisos).toBe(1); });
   it('da primero el producto y después la ciudad: el aviso sale con la ciudad', () => { expect(charla([[PIDE, DATO], ['¿qué precio tiene la billetera?', OTRA], ['a Salta', OTRA]]).map((x) => x.avisos)).toEqual([0, 0, 1]); });
   it('NEGADO: rechaza o cambia de tema: no pasa', () => { for (const c of ['no, gracias', '¿son nuevos?']) expect(charla([[PIDE, MONTO], [c, OTRA], ['sí', OTRA]]).map((x) => x.avisos), c).toEqual([0, 0, 0]); });
