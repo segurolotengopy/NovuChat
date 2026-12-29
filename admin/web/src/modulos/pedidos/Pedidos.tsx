@@ -13,13 +13,19 @@ import { rolEn } from '../../core/lib/sesion';
 import { Pista } from '../../central/componentes/Pista';
 import {
   estaAnulado, estaAnulando, estaConfirmando, leerErrorDeAnular, leerErrorDeConfirmar, puedeAnularse, puedeConfirmarse,
-  rechazoDelPedido, TEXTO_CONFIRMAR_ANULACION, type AvisoDeRechazo, type ResultadoDeError,
+  rechazoDelPedido, TEXTO_CONFIRMAR_ANULACION, venceElConfirmando, type AvisoDeRechazo, type ResultadoDeError,
 } from './confirmar';
 import {
   avisoDeAgotadoHecho, avisoDeAnulacionHecho, leerErrorDeAviso, leerRespuestaDeAviso, puedeAvisarAgotado, puedeAvisarAnulacion,
   puedeReintentarAgotado, puedeReintentarAnulacion, TEXTO_AVISO_SIN_ESTADO, textoDelEstadoDelAviso,
   type EstadoLeido, type ResultadoDeAviso,
 } from './avisos';
+import { ConfirmarConRecibo } from './ConfirmarConRecibo';
+import {
+  datosDeConfirmacion, ESTADO_DE_VENTA_INICIAL, estadoTrasError, reciboActivado, textoDeAnulacionConRecibo, textoDelRecibo,
+  TEXTO_CONFIRMACION_INCIERTA,
+  type EstadoDeVenta,
+} from './recibo';
 
 /**
  * =============================================================================
@@ -83,6 +89,12 @@ interface Pedido {
   conteoAvisoAnulacion?: unknown;
   /** `wa_` + el número: de ahí sale el mensaje del aviso para mostrar su estado. */
   conversacionId?: unknown;
+  /** Los dos los escribe el servidor: un `confirmando` viejo se retoma y un envío sin respuesta se avisa. */
+  confirmandoEn?: unknown;
+  confirmacionIncierta?: unknown;
+  /** Recibo de NovuTienda, o por qué no hay (solo el servidor; solo pedidos confirmados con el recibo encendido). */
+  recibo?: unknown;
+  motivoSinRecibo?: unknown;
 }
 
 /** Los errores de las acciones por `pedidoId`: viven en `Pedidos()`, no en el botón, que se desmonta al cambiar el estado. */
@@ -132,10 +144,12 @@ function BotonConfirmar({ tenantId, pedidoId, alCambiarError }: { tenantId: stri
 }
 
 /** «Anular pedido»: pide confirmación; solo el administrador lo ve. El error va al mapa del padre. */
-function BotonAnular({ tenantId, pedidoId, alCambiarError }: { tenantId: string; pedidoId: string; alCambiarError: CambiarError }) {
+function BotonAnular({ tenantId, pedidoId, textoConRecibo, alCambiarError }: {
+  tenantId: string; pedidoId: string; textoConRecibo: string | null; alCambiarError: CambiarError;
+}) {
   const [enviando, setEnviando] = useState(false);
   const anular = async () => {
-    if (!window.confirm(TEXTO_CONFIRMAR_ANULACION)) return;
+    if (!(textoConRecibo ? window.confirm(textoConRecibo) : window.confirm(TEXTO_CONFIRMAR_ANULACION))) return;
     setEnviando(true); alCambiarError(pedidoId, null);
     try {
       await httpsCallable(funciones, 'anularPedidoExterno')({ tenantId, pedidoId });
@@ -276,6 +290,40 @@ export function Pedidos() {
       () => setError('No se pudieron leer los pedidos.'));
   }, [tenantId]);
 
+  // EL RECIBO (`config/pedidos.ventaANovuTienda`): solo interesa si hay pedidos de catálogo externo. El estado de las
+  // preguntas vive aquí, por comercio y pedido, para que no se pierda cuando la fila se vuelve a dibujar.
+  const hayExternos = pedidos?.some((p) => p.catalogo === 'externo') === true;
+  const [conRecibo, setConRecibo] = useState<string | null>(null);
+  useEffect(() => {
+    if (!tenantId || !hayExternos) return;
+    return onSnapshot(doc(db, 'tenants', tenantId, 'config', 'pedidos'),
+      (d) => setConRecibo(reciboActivado(d.data()) ? tenantId : null), () => setConRecibo(null));
+  }, [tenantId, hayExternos]);
+  // Redibuja cuando un `confirmando` cumple su plazo (con el recibo encendido): sin esto el botón no aparece solo.
+  const [, setReloj] = useState(0);
+  useEffect(() => {
+    if (conRecibo !== tenantId) return;
+    const proximos = (pedidos ?? []).map(venceElConfirmando).filter((v): v is number => v !== null && v > Date.now());
+    if (proximos.length === 0) return;
+    const t = setTimeout(() => setReloj((n) => n + 1), Math.min(...proximos) - Date.now());
+    return () => clearTimeout(t);
+  });
+  const [ventas, setVentas] = useState<ReadonlyMap<string, EstadoDeVenta>>(new Map());
+  const cambiarVenta = (clave: string, siguiente: EstadoDeVenta) => setVentas((previo) => new Map(previo).set(clave, siguiente));
+  const confirmarConRecibo = async (pedidoId: string, con: EstadoDeVenta) => {
+    const datos = datosDeConfirmacion(tenantId, pedidoId, con);
+    if (!datos) return;
+    const clave = `${tenantId}/${pedidoId}`;
+    cambiarVenta(clave, { ...con, enviando: true, mensaje: null });
+    cambiarError(pedidoId, null);
+    try {
+      await httpsCallable(funciones, 'confirmarPedidoExterno')(datos);
+      setVentas((previo) => { const s = new Map(previo); s.delete(clave); return s; });
+    } catch (e) {
+      cambiarVenta(clave, estadoTrasError(con, e));
+    }
+  };
+
   if (error) return <section><h2>Pedidos</h2><p role="alert">{error}</p></section>;
 
   return (
@@ -334,6 +382,12 @@ export function Pedidos() {
               const enlaceMaps = enlaceDelPedido(p);
               const notaCliente = notaDelCliente(p.notaCliente);
               const contacto = contactoDelPedido(p.contacto);
+              const conSuRecibo = conRecibo === tenantId && p.catalogo === 'externo';
+              // El mensaje va fuera de `ConfirmarConRecibo`: mientras está «Confirmando…» ese bloque no se dibuja.
+              const avisoDeVenta = conSuRecibo && (p.estado === 'recibido' || p.estado === 'confirmando')
+                ? ventas.get(`${tenantId}/${p.id}`)?.mensaje
+                  ?? (p.estado === 'recibido' && p.confirmacionIncierta === true ? TEXTO_CONFIRMACION_INCIERTA : null)
+                : null;
               return (
                 <li key={p.id} className="tarjeta pedido">
                   <div className="pedido-cabecera">
@@ -408,6 +462,9 @@ export function Pedidos() {
                   {estaConfirmando(p) && <p className="pedido-entrega">Confirmando…</p>}
                   {estaAnulando(p) && <p className="pedido-entrega">Anulando…</p>}
                   {estaAnulado(p) && <p className="pedido-entrega">Anulado</p>}
+                  {p.catalogo === 'externo' && textoDelRecibo(p) !== null && (
+                    <p className="pedido-entrega"><TextoSeguro valor={textoDelRecibo(p)} maxLargo={200} /></p>
+                  )}
                   {/* El aviso sale del rechazo guardado en el pedido (trae «Qué hacer») o, si no hay, del mapa del padre (error pasajero).
                       El del mapa vale solo mientras el pedido sigue «recibido»: si otro operador lo confirma o anula, no queda un aviso viejo. */}
                   {(() => {
@@ -415,8 +472,18 @@ export function Pedidos() {
                     return aviso ? <AvisoDelPedido aviso={aviso} /> : null;
                   })()}
                   <AvisoAlCliente tenantId={tenantId} p={p} rol={rol} tipo="agotado" />
-                  {puedeConfirmarse(p, rol) && <BotonConfirmar tenantId={tenantId} pedidoId={p.id} alCambiarError={cambiarError} />}
-                  {puedeAnularse(p, rol) && <BotonAnular tenantId={tenantId} pedidoId={p.id} alCambiarError={cambiarError} />}
+                  {avisoDeVenta && <p role="alert" className="pedido-nota"><TextoSeguro valor={avisoDeVenta} maxLargo={300} /></p>}
+                  {(puedeConfirmarse(p, rol) || (conRecibo === tenantId && puedeConfirmarse(p, rol, Date.now()))) && (conRecibo === tenantId ? (
+                    <ConfirmarConRecibo
+                      pedidoId={p.id} items={p.items} moneda={p.moneda}
+                      estado={ventas.get(`${tenantId}/${p.id}`) ?? ESTADO_DE_VENTA_INICIAL}
+                      alCambiar={(siguiente) => cambiarVenta(`${tenantId}/${p.id}`, siguiente)}
+                      alConfirmar={(con) => { void confirmarConRecibo(p.id, con); }}
+                    />
+                  ) : <BotonConfirmar tenantId={tenantId} pedidoId={p.id} alCambiarError={cambiarError} />)}
+                  {puedeAnularse(p, rol) && (
+                    <BotonAnular tenantId={tenantId} pedidoId={p.id} textoConRecibo={textoDeAnulacionConRecibo(p)} alCambiarError={cambiarError} />
+                  )}
                   <AvisoAlCliente tenantId={tenantId} p={p} rol={rol} tipo="anulacion" />
                 </li>
               );
