@@ -19,6 +19,7 @@ const pasa = (t: string, cliente = '¿qué precio tiene?', marca = false): boole
 const queda = (t: string, cliente = '¿qué precio tiene?'): boolean => O['opSinOfrecimientos']!(t, cliente, PALABRAS) === t;
 const MAYOR = 'Si buscas por mayor, te paso con recepción.';
 const RETIENE = [
+  'Los precios publicados en la web son por unidad (minoristas). Si buscas precios mayoristas, te paso con recepción para cotizarlos.',
   'Si buscas compras al por mayor, te paso con nuestro equipo de recepción para cotizarte precios mayoristas según los productos y cantidades que busques.',
   'Si buscas cantidades para negocio o compra mayorista, te paso con recepción para cotizarte precios mayoristas.',
   'Si quieres cotizar compras por cantidad (mayoristas), te paso con nuestro equipo de recepción para darte precios según los productos y cantidades que busques.',

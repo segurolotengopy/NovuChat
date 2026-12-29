@@ -130,7 +130,7 @@ function vxPideAyudaHumana(n) {
   return /\bayuda (?:de|con|por parte de) (?:una |un )?(?:persona|humano|humana|asesor|asesora|alguien|vendedor|vendedora)\b/.test(String(n || ''));
 }
 function vxQuiereHablar(n) {
-  if (vxPideAyudaHumana(n) || opEsperaPersona(n)) return true;
+  if (vxPideAyudaHumana(n)) return true;
   // El mensaje ENTERO «vendedor», «humano», «persona», «una persona», «quiero un vendedor»…: deriva por código, sin depender de que el modelo marque `quiereHablar`.
   if (/^(?:(?:quiero|necesito|busco|pasame con|comunicame con)\s+)?(?:un |una |el |la )?(?:vendedor|vendedora|humano|humana|persona|asesor|asesora)(?: real| humano| humana)?$/.test(String(n || '').trim())) return true;
   // Formas de pedir a una persona (sin tildes, el texto ya viene normalizado): «hablar con alguien», «pásame con una persona», «atención humana», «un asesor», «me atiende alguien», «quiero un humano».
@@ -286,7 +286,7 @@ const VX_ESQUEMA_RESPUESTA = Object.assign({}, FV_ESQUEMA_RESPUESTA, {
 });
 // EL CUERPO de la llamada al modelo (forma de Gemini; `mdPedido`, de `core/modelo/proveedor.js`, lo convierte a Anthropic), repartido para la CACHÉ DE PROMPT (Ajuste de Silvana n.º 6, botón de Andres 17/12/2026): `systemInstruction` lleva SOLO el bloque estable (`vxPromptEstable`) y el
 // último turno del cliente lleva su mensaje (parte 0) y el CONTEXTO DEL TURNO (parte 1, `vxContextoTurno`). El historial del modelo va en el MISMO formato que se le pide (`{"texto": …}`): en texto plano imitaba el texto plano y respondía sin JSON (#1032 de Walisuma).
-function vxSinPases(c) { const i = vdDato('derivacionIntros'); return kxSinPases(kxRecientes(c.ficha.hist, c.ahora, c.ficha.ultimoMs), [i.quiere_hablar, i.modelo_caido, i.sin_avance, i.sin_configuracion], (t) => vxQuiereHablar(vcNorm(t)), vdFrase('b.promptTrasElPase', {})); }
+function vxSinPases(c) { const i = vdDato('derivacionIntros'); return kxSinPases(kxRecientes(c.ficha.hist, c.ahora, c.ficha.ultimoMs), [i.quiere_hablar, i.modelo_caido, i.sin_avance, i.sin_configuracion], (t) => vxQuiereHablar(vcNorm(t)) || opEsperaPersona(t), vdFrase('b.promptTrasElPase', {})); }
 function vxCuerpoModelo(c) {
   const temp = Number(c.base && c.base.temperatura);
   const generacion = { temperature: Number.isFinite(temp) && temp >= 0 && temp <= 1 ? temp : 0.4, maxOutputTokens: 1500, responseMimeType: 'application/json', responseSchema: VX_ESQUEMA_RESPUESTA };
