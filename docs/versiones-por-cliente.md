@@ -743,7 +743,7 @@ el horario frente al de NovuTienda y el del sábado por tienda, aprobar las fras
 (saludo, despedida y aviso de error) viajan solo si coinciden con el texto aprobado al encenderlos. 0 nodos y 0 mensajes por
 conversación. Lo cierra publicar el versionado, con botón de Andres.
 
-**28/12/2026, sin publicar (orden de precios y pase no pedido, `casa-bermejo.json`):** tres cambios de conducta, 0 nodos y 0
+**28/12/2026, sin publicar (orden de precios y pase no pedido, `casa-bermejo.json`):** dos cambios de conducta, 0 nodos y 0
 mensajes agregados.
 (1) Una lista con viñetas que **anuncia** un orden de precio («de menor a mayor precio», «del más caro al más económico») sale en
 ese orden (`rxListaPorPrecio`). Sin ese anuncio no se toca; tampoco con un ordinal, una letra, «Opción», «2 ×», un total, un
@@ -751,7 +751,7 @@ conector, una continuación o un texto que nombra un lugar de la lista.
 (2) «Te recomiendo un equipo de 12.000 BTU» (o «te conviene», «te sugerimos», «te corresponde», «te sirve») deja de leerse como una
 promesa del personal, que pasaba con recepción sin que nadie lo pidiera. Solo si la oración entera habla de capacidad (lista
 cerrada de palabras); con una entrega, una visita, un plazo o una persona pasa con recepción como antes.
-(3) «A (precio) y luego B (precio)» deja de leerse como un plazo, solo ante el nombre de una pieza con su precio al final de la oración.
+«A (precio) y luego B (precio)» sigue pasando con recepción, como en main: la excepción se quitó en la segunda revisión.
 Walisuma, shady-curi y los demás flujos no llevan estas piezas y no cambian. La guía de m² es un dato: va como borrador en
 `admin/scripts/datos/casa-bermejo/borrador-capacidad-por-m2.json`, sin aplicar. Trae las marcas `{TRATO}` y `{EMOJIS}`, que resuelve
 el flujo versionado (`voz-del-guion.js`): se carga **después** de publicarlo. Lo cierra publicar el versionado, con botón de Andres.
@@ -761,7 +761,7 @@ mensajes agregados.
 (1) La garantía que el código comprueba contra la ficha de la **misma** pieza (`rsSinComprobados`) no viaja a la revisión, que la rechazaba
 aunque fuera correcta; la de otra pieza, otro plazo o cualquier duda viaja y se revisa.
 (2) La revisión compara cada afirmación con los datos antes de decidir, con un tope de 800 tokens (antes 300). Lo que aprueba no cambia:
-«respaldada», sin fragmento y con la respuesta completa. Suma unos 370 tokens de salida y cerca de un segundo por revisión.
+«respaldada», sin fragmento y con la respuesta completa. Suma entre 220 y 360 tokens de salida y cerca de un segundo por revisión.
 `walisuma.json` lleva el código común **sin** la opción: su pedido de revisión es idéntico al de antes (con la opción rechazaba una respuesta
 correcta). Lo cierra publicar los dos, con botón de Andres.
 

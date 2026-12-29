@@ -49,9 +49,8 @@ describe('la lista que anuncia un orden de precio la ordena el código', () => {
 });
 
 describe('«equipo» con su medida o su tipo es el aparato que se recomienda, no el personal', () => {
-  it('AFIRMADA: recomendar un equipo y enumerar precios no promete nada', () => {
-    for (const t of ['Para 20 m² te recomiendo un equipo de 12.000 BTU (3.000 frigorías).', 'Te conviene un equipo de 18.000 BTU.', 'Te sirve un equipo inverter.', 'Así te recomiendo el equipo justo para tu espacio.', 'Para 36 m² te corresponde un equipo de 18.000 BTU (4.500 frigorías).',
-      'De menor a mayor: primero IKA 18.000 (Bs 4.380) y luego TCL 18.000 BTU On/Off (Bs 5.170).', 'El orden de precio es IKA 4.380 Bs y luego TCL 5.170 Bs.']) expect(gestion(t), t).toBe(false);
+  it('AFIRMADA: recomendar un equipo no promete nada', () => {
+    for (const t of ['Para 20 m² te recomiendo un equipo de 12.000 BTU (3.000 frigorías).', 'Te conviene un equipo de 18.000 BTU.', 'Te sirve un equipo inverter.', 'Así te recomiendo el equipo justo para tu espacio.', 'Para 36 m² te corresponde un equipo de 18.000 BTU (4.500 frigorías).']) expect(gestion(t), t).toBe(false);
   });
   it.each([
     // las de la revisión
@@ -64,5 +63,10 @@ describe('«equipo» con su medida o su tipo es el aparato que se recomienda, no
     'IKA (Bs 4.380) y luego Recepción te confirma (Bs 5.170).', 'Pagas Bs 4.380 y luego llega el TCL (Bs 5.170).', 'IKA Bs 4.380 y luego TCL Bs 5.170 en tu domicilio.', 'Primero la seña de Bs 50 y luego Ana coordina la entrega.', 'Eliges uno y luego te paso el costo: Bs 50.', 'Primero A (4.380 Bs) y luego un asesor te confirma el envío de Bs 50.',
     '¿Te llamará el encargado?', '¿Te parece si mañana recibirás el equipo?', 'El personal verá los precios de hoy.', 'Hoy te confirmo el precio.', 'El equipo te llama por el aire de 12.000 BTU.', 'Un asesor te recomienda un equipo de 12.000 BTU.', 'Te aviso cuando llegue el equipo de 12.000 BTU.',
     'Consulto con el equipo si queda un equipo de 18.000 BTU.', 'Te enviamos el equipo de instalación.', 'Te recomienda el equipo de ventas.', 'Te envía el equipo una propuesta.', '¿Quieres que lo consulte con recepción?',
+    // segunda revisión: «y luego» entre dos piezas, aunque solo enumere precios, y «mide» (algo que alguien haría)
+    'Un técnico instala el IKA 18.000 (Bs 4.380) y luego TCL 18.000 (Bs 5.170).', 'Te instalamos el IKA 18.000 (Bs 4.380) y luego TCL 18.000 (Bs 5.170).', 'Despachamos el IKA 18.000 (Bs 4.380) y luego TCL 18.000 (Bs 5.170).',
+    'Recepción confirma el IKA 18.000 (Bs 4.380) y luego TCL 18.000 (Bs 5.170).', 'Mañana sale el IKA 18.000 (Bs 4.380) y luego TCL 18.000 (Bs 5.170).', 'De menor a mayor: primero IKA 18.000 (Bs 4.380) y luego TCL 18.000 (Bs 5.170).',
+    'Pagas Bs 4.380 y luego Técnico Bs 300.', 'Pagas Bs 4.380 y luego Recepción Bs 50.', 'Pagas Bs 4.380 y luego Instalación Bs 300.',
+    'Te recomiendo un equipo de 18.000 BTU y te lo mide.', 'Te recomiendo el equipo ideal: te mide el ambiente.', 'Un equipo mide tu sala y te recomiendo el equipo ideal.',
   ])('NEGADA: sigue siendo una gestión: «%s»', (t) => { expect(gestion(t)).toBe(true); });
 });
