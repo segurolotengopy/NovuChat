@@ -3,6 +3,16 @@
 Zona: `Flujos/clientes/casa-bermejo/`. Diseño: `DISENO.md`. Estado: ARMADO, **sin publicar** (el estado vigente está en `docs/arquitectura/migracion.md` y `docs/versiones-por-cliente.md`): `casa-bermejo.json` (90 nodos: los 7 del control de respaldo, encendido el 26/12/2026, `Analisis/52` anexo F; los 63 de siempre, el webhook «Carrito del catálogo», B4, los 8 de la rama del miniCRM del módulo `crm`, 14/12/2026, y los 4 de la ráfaga, pieza común del core, E5/E6 tramo 3b, 18/12/2026, los 2 de la llamada a Claude Haiku 5.5, 18/12/2026, «Traer catálogo del otro mercado», 19/12/2026, excepción autorizada por Andres: la otra moneda solo si el cliente la pide, y los 2 de la vía «enlace» del guardado de la imagen saliente, 22/12/2026, y los 2 de la ficha vigente del anuncio, módulo `campanas`, 24/12/2026, solo en producción, tope autorizado por Andres por botón el 24/12/2026) y `casa-bermejo.prueba.json` (82; en B3c eran 57 y 52, y se sumaron nodos comunes del core), desde `flujo.plantilla.json` y `admin/scripts/datos/casa-bermejo/casa-bermejo.json` (solo marcadores `REEMPLAZAR_*`) con `node Flujos/clientes/casa-bermejo/construir.mjs` (`--verificar` falla si difieren; `--publicable` sale 1 mientras queden marcadores). **No publicable todavía.**
 Regla «Basado en» (01/10/2026): la lista de funcionalidades está en `DISENO.md`; no se copió el flujo de otro cliente. Lo común se INCLUYE desde su fuente; lo propio vive aquí.
 
+## Dos avisos al comercio (28/12/2026), versionado SIN PUBLICAR
+
+La pieza común `Flujos/src/modulos/pedidos/aviso-plantilla.js` arma los dos avisos, «Consulta por atender» y «Pedido confirmado por el cliente», con el mismo texto por plantilla y por texto libre (el orden de variables y el texto están solo ahí). Reemplaza lo que este documento dice más abajo sobre la plantilla del aviso:
+
+- `aviso_consulta_equipo` (5) y `aviso_confirmacion_equipo` (7): en `PENDING` en los datos hasta que Meta las apruebe.
+- `aviso_pedido_equipo` (10), cuyo texto fijo afirma un comprobante: **solo si el comprobante llegó**. Una consulta, jamás.
+- Puente: `pedido_registrado` (4). En una consulta, `{{1}}` empieza con «CONSULTA, no es un pedido: » y `{{4}}` dice «sin comprobante».
+- El segundo aviso con los datos de factura no cambia de plantilla; por texto libre lleva un campo por línea.
+- 0 mensajes por conversación.
+
 ## Común, incluido desde su fuente
 Cobro (`cb*`), avisos (`av*`), conversación (`vd*`), carrito (`vc*`), catálogo externo (`ce*`) en `Flujos/src/modulos/venta-digital/`; mensajes y filtro de redacción (`cm*`) en `Flujos/src/core/sin-agente/`; nodos neutros en `Flujos/src/modulos/venta-digital/nodos/`.
 

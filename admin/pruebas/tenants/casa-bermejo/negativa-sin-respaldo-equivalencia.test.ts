@@ -68,8 +68,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 26/12/2026: re-fijadas SOLO por los datos de Configuración en cada turno, apagados (`datos-de-consola.js`, `voz-del-guion.js`, las marcas del guion y `vozDeConsola`); con el interruptor apagado, mensajes y prompt iguales (`datos-de-consola-flujo.test.ts`); sin cambio de nodos ni de mensajes por conversación.
   // 26/12/2026: re-fijadas por el filtro del `detalle` de las líneas que propone el modelo (`detalle-del-modelo.js`) y un comentario del recorte de envío; sin cambio de nodos ni de mensajes.
   // 28/12/2026: re-fijadas por el orden de precios en código y «equipo» como aparato (`redaccion-ampliada.js`, `texto-libre-del-modelo.js`); sin cambio de nodos ni de mensajes agregados.
-  'casa-bermejo.json': '10bca18e-a9300860-b725d046-d99128ee-49c083f8-4df2597f-8df176d2-41530326'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': 'fb22f0d0-142461b7-29bcf9b5-94da1c66-9d910ada-9ebf2d2c-6b87400a-015a5578'.replace(/-/g, ''),
+  // 28/12/2026: re-fijadas por los dos avisos al comercio (consulta y confirmación): «Armar avisos» y «Config base»; sin cambio de nodos ni de mensajes por conversación.
+  'casa-bermejo.json': '3b3042c2-232eeff4-0cbdb80d-019a4dea-84123fb9-968b18a8-b395dce6-02095355'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '6e40877e-5dab0746-ab064bef-4809e192-91d304c0-97e34956-1c266dc4-401bcf1a'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

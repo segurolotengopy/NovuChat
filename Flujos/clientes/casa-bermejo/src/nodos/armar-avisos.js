@@ -1,10 +1,9 @@
-// ARMAR AVISOS: el aviso al comercio (UN destinatario designado, dato del tenant) por TEXTO LIBRE o por PLANTILLA (`aviso_pedido_equipo` de 10 variables, con el nombre y el WhatsApp del cliente; si no, la de respaldo `pedido_registrado`) según la ventana de servicio de Meta.
+// ARMAR AVISOS: el aviso al comercio (UN destinatario designado, dato del tenant) por TEXTO LIBRE o por PLANTILLA según la ventana de servicio de Meta: DOS avisos, de consulta y de confirmación (28/12/2026).
 //
-//   - DENTRO de 23,5 h del último mensaje que el destinatario le escribió al bot (su ficha, clave = su número): texto libre. FUERA: la plantilla UTILITY, «código para las dos» con Walisuma (módulo común Pedidos, `apPlantillaAviso`): `aviso_pedido_equipo` con 10 variables si es APPROVED
-//       ({{1}} el pedido y el comprobante  {{2}} el total  {{3}} la entrega  {{4}} el NOMBRE  {{5}} el WhatsApp  {{6}} factura «—»  {{7}} «—»  {{8}} los ítems  {{9}} banco «—»  {{10}} operación «—»); si no, la de respaldo
-//       `pedido_registrado` con 4: {{1}} ítems  {{2}} total  {{3}} entrega · nombre (+WhatsApp)  {{4}} cotejo. NUNCA sale un aviso sin el nombre y el teléfono del cliente.
-//     El nombre, el idioma y el estado de la plantilla son DATO de «Config base»: si falta o no es APPROVED, NUNCA se inventa; no sale nada (`plantilla_no_configurada`) y «Armar mensajes» le dice la verdad al cliente.
-//     Una consulta (derivación) usa la misma plantilla: {{1}} el motivo, {{2}} «—», {{3}} «sin pedido», {{4}} «sin comprobante aún».
+//   - DENTRO de 23,5 h del último mensaje que el destinatario le escribió al bot (su ficha, clave = su número): texto libre, un campo por línea, con el MISMO texto de la plantilla nueva de su familia.
+//     FUERA: la plantilla UTILITY que elige `apPlantillaAviso` (módulo común Pedidos) según la familia y si el comprobante llegó: `aviso_consulta_equipo` (consulta, 5 variables), `aviso_confirmacion_equipo` (7),
+//     la anterior `aviso_pedido_equipo` (10, SOLO con comprobante) o la de respaldo de 4. Una consulta JAMÁS usa la de 10. NUNCA sale un aviso sin el nombre y el teléfono del cliente.
+//     El nombre, el idioma y el estado de cada plantilla son DATO de «Config base»: si ninguna es APPROVED, NUNCA se inventa; no sale nada (`plantilla_no_configurada`) y «Armar mensajes» le dice la verdad al cliente.
 //   - Quién avisa: el pedido con su comprobante (cuando llega y se coteja) o el pedido sin cobro; una derivación a recepción (volumen, factura, pieza sin precio, error, comprobante sin cobro…); y el estado «operador» (el
 //     texto de la puerta promete que una persona continúa). La pausa por Tomar (`bloqueado`) NO avisa: cero envíos. A lo más UNA consulta por teléfono cada 30 minutos.
 //   - Un DEFECTO del catálogo (`catalogoAlerta`) cambia el motivo de ESA derivación por la causa y qué hacer (dato `alertasCatalogo`), una vez por causa cada 6 h; el tope se anota en «Armar mensajes» solo si el aviso salió.
@@ -52,16 +51,17 @@ if (prueba) {
 if (!destinatarios.length) return sin({ motivoFallo: 'sin_destinatario', pase: prPase(aviso) });
 
 const nombre = avPrimerNombre(c.t.nombrePerfil) || vdTextoFijo('a.sinNombre');
-const cliente = nombre + ' (+' + c.from + ')';
+// CONFIRMACIÓN o CONSULTA (orden de Andres, 28/12/2026): un pedido es confirmación; también el pago por alias de Argentina cuyo comprobante coincidió (`alias_ok`), que antes viajaba como consulta.
+const esAlias = aviso.tipo === 'consulta' && aviso.clave === 'alias_ok';
 const esPedido = aviso.tipo === 'pedido';
+const esConfirmacion = esPedido || esAlias;
+const comprobante = esAlias || (esPedido && aviso.comprobante === true);
 const lineas = esPedido ? pedConNombres(aviso.lineas, c.vendibles) : [];
 const itemsTexto = esPedido ? vcLineaAviso(lineas) : avLimpio(aviso.motivo, 200) || vdTextoFijo('a.consulta');
 const totalTexto = esPedido && Number.isSafeInteger(aviso.total) && aviso.total > 0 ? vcMonto(aviso.total, Array.isArray(aviso.lineas) && aviso.lineas[0] ? aviso.lineas[0].moneda : undefined) : '—';
 const entregaTexto = esPedido ? vxEntregaTexto(aviso.entrega, true) : vdTextoFijo('a.sinPedido');   // el aviso lleva también el celular de quien recoge (01/12/2026)
 const cotejoTexto = esPedido ? avLimpio(aviso.cotejo, 80) || vdTextoFijo('a.sinComprobante') : vdTextoFijo('a.sinComprobante');
-// El nombre y el WhatsApp del cliente VIAJAN SIEMPRE (reclamo de Andres, 22/11/2026): la plantilla de 10 variables los tiene propios; la de respaldo (4) los lleva empaquetados en {{3}}.
-const mensaje0 = !esPedido && aviso.mensaje ? avLimpio(String(aviso.mensaje).replace(/[«»]/g, ' '), 160) : '';
-const pc = apParametrosConsulta(itemsTexto, nombre, c.from, mensaje0);
+const mensaje0 = !esPedido && aviso.mensaje ? avLimpio(String(aviso.mensaje).replace(/[«»]/g, ' '), 160) : '';   // sin «»: con ellas el cliente podría cerrar la cita y fingir otro campo
 // DECISIÓN DE ANDRES (27/11/2026): el aviso del PEDIDO lleva la nota del cliente, entera (≤500), rotulada «Nota escrita por el cliente (no es un estado de pago): …», sin enlaces, en el MISMO aviso (0 mensajes agregados). Sin nota, el aviso no cambia.
 // Va DESPUÉS de la limpieza del aviso (`avLimpio` cambiaría por «[texto omitido]» una nota que cite un pago): es texto literal del cliente, rotulado como tal.
 const notaAviso = esPedido ? vxNs.notaDelAviso(aviso.nota) : '';
@@ -72,24 +72,21 @@ const itemsCorte = Array.from(itemsTexto).slice(0, 400).join('');
 const notaCabe = notaAviso !== '' && avSinProhibidas(notaAviso) === notaAviso && avParametro(itemsCorte + ' · ' + notaAviso).includes(notaAviso);
 const notaPlantilla = notaAviso === '' ? '' : (notaCabe ? notaAviso : FRASE_NOTA_PEDIDOS);
 const itemsParam = notaPlantilla !== '' ? itemsCorte + ' · ' + notaPlantilla : itemsTexto;
-const parametros10 = esPedido
-  ? [vdFrase('a.pedidoRegistrado', { COTEJO: cotejoTexto }), totalTexto, entregaTexto, nombre, '+' + c.from, '—', '—', itemsParam, '—', '—']
-  : pc.p10;
-const parametros4 = esPedido ? [itemsParam, totalTexto, entregaTexto + ' · ' + cliente, cotejoTexto] : pc.p4;
-
-// El texto libre (dentro de la ventana del destinatario). Las comillas «» del mensaje del cliente se neutralizan: con ellas podría cerrar la cita y fingir otro campo del aviso.
-const mensaje = !esPedido && aviso.mensaje ? avLimpio(String(aviso.mensaje).replace(/[«»]/g, ' '), 160) : '';
-let texto = '';
-if (esPedido) {
-  texto = vdFrase('a.avisoPedido', { CLIENTE: cliente, ITEMS: itemsTexto, TOTAL: totalTexto, ENTREGA: entregaTexto, COTEJO: cotejoTexto });
-} else {
-  texto = vdFrase('a.avisoConsulta', { CLIENTE: cliente, MOTIVO: itemsTexto, MENSAJE: mensaje ? vdFrase('a.avisoConsultaMensaje', { MENSAJE: mensaje }) : '' });
-}
-texto = avLimpio(texto, 900) + (notaAviso !== '' ? ' ' + notaAviso : '');
+// El aviso de un pago por alias no trae las líneas (el pedido ya se cerró): remite a Pedidos y dice el monto del alias; su n.º es `aviso.codigo`.
+const productosAlias = 'pago por alias; ver el detalle en Pedidos de la Consola';
+const estadoPago = apEstadoDelPago({ comprobante: comprobante, resultado: aviso.resultado, diferencias: aviso.diferencias });
+const ref = d.pedidoId || (c.cobro && c.cobro.pedidoRef) || '';   // el n.º del pedido: el código si lo hay; si no, la referencia interna
+const armado = !esConfirmacion
+  ? apAvisoConsulta({ recibidaMs: c.ahora, nombre: nombre, whatsapp: '+' + c.from, motivo: itemsTexto, mensaje: mensaje0 })
+  : apAvisoConfirmacion({ numero: avLimpio(aviso.codigo || (ref ? 'ref. ' + ref : 'sin número'), 60), nombre: nombre, whatsapp: '+' + c.from, productos: esAlias ? productosAlias : itemsParam,
+    productosSiNoCabe: notaAviso !== '' && !esAlias ? itemsCorte.slice(0, 200) + ' · ' + FRASE_NOTA_PEDIDOS : '', productosTexto: esAlias ? productosAlias : avLimpio(itemsTexto, 600) + (notaAviso !== '' ? ' · ' + notaAviso : ''),
+    total: esAlias && c.ficha.aliasMontoCent > 0 ? vcMonto(c.ficha.aliasMontoCent, 'ARS') : totalTexto, entrega: esAlias ? '—' : avLimpio(entregaTexto, 300), comprobante: avLimpio(estadoPago, 400),
+    rotuloPedido: vdFrase('a.pedidoRegistrado', { COTEJO: esAlias ? estadoPago : cotejoTexto }), cotejo: esAlias ? estadoPago : cotejoTexto });
+const texto = armado.texto;
 
 const fichas = cnMapaDeFichas(false).mapa;
 const comun = { phoneNumberId: String(cfg.phoneNumberId || ''), waGraphVersion: cfg.waGraphVersion || 'v26.0', sinAviso: false, plan: d.tipo || '', planeado: true, repetido: false, clave: clave, motivoFallo: '', alertaCatalogo: alertaCatalogo, cancelarCobro: cancelarCobro, llamarServidor: llamarServidor, servidor: servidor, avisoSi: avisoSi, pase: prPase(aviso) };
-const pl = apPlantillaAviso(c.base);
+const pl = apPlantillaAviso(c.base, { familia: esConfirmacion ? 'confirmacion' : 'consulta', comprobante: comprobante });
 const items = [];
 for (const dest of destinatarios) {
   const rec = CN_TENANT.fichaVigente(cnFichaDe(fichas, dest.tel), c.ahora);
@@ -98,7 +95,7 @@ for (const dest of destinatarios) {
     if (!texto) continue;
     items.push({ json: Object.assign({}, comun, { para: dest.tel, rol: dest.rol, canal: 'texto', payload: avTexto(dest.tel, texto) }) });
   } else {
-    const payload = pl ? avPlantilla(dest.tel, pl.nombre, pl.idioma, pl.variables === 10 ? parametros10 : parametros4) : null;
+    const payload = pl ? avPlantilla(dest.tel, pl.nombre, pl.idioma, apParametrosDe(pl, armado)) : null;
     if (!payload) continue;
     items.push({ json: Object.assign({}, comun, { para: dest.tel, rol: dest.rol, canal: 'plantilla', payload: payload }) });
   }

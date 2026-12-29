@@ -391,3 +391,23 @@ describe('piezas puras y guardias', () => {
     expect((PRUEBA.nodes as unknown[]).length).toBe(82);
   });
 });
+
+describe('el aviso de un pago por alias es una CONFIRMACIÓN, no una consulta (28/12/2026)', () => {
+  const APROBADAS = { avisoConsultaPlantilla: 'aviso_consulta_equipo', avisoConsultaEstado: 'APPROVED', avisoConfirmacionPlantilla: 'aviso_confirmacion_equipo', avisoConfirmacionEstado: 'APPROVED' };
+  it('plantilla de confirmación con el monto del alias y «falta confirmarlo en el banco»', () => {
+    const { m } = conPedido({ base: APROBADAS });
+    servidor(m, () => abierto(m));
+    hablar(m, ARG, mTexto('quiero pagar'));
+    servidor(m, () => codigo('ok'));
+    const t = hablar(m, ARG, mImagen({ caption: '' }));
+    expect(t.avisos).toHaveLength(1);
+    const pl = t.avisos[0]!.payload['template'] as Rep;
+    const vars = (pl['components'][0].parameters as { text: string }[]).map((p) => p.text);
+    expect(pl['name']).toBe('aviso_confirmacion_equipo');
+    expect(vars).toHaveLength(7);
+    expect(vars[3]).toMatch(/pago por alias/);
+    expect(vars[4]).toMatch(/450\.000/);
+    expect(vars[6]).toBe('llegó; falta confirmarlo en el banco');
+    expect(JSON.stringify(t.avisos[0]!.payload)).not.toMatch(PROHIBIDO);
+  });
+});

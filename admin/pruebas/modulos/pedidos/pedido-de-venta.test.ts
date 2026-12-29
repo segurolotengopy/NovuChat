@@ -234,7 +234,7 @@ describe('el aviso a la encargada: pedido, factura y consulta, en 10 variables, 
     expect(r['parametros10'][0]).toBe('XYZ-261005-001 · comprobante: llegó y los datos coinciden');
     expect(r['parametros10'][7]).toMatch(/Manta uno \(roja\)/);
     expect(r['parametros10'][8]).toBe('no leído');
-    expect(r['texto']).toMatch(/Revise el depósito en su cuenta antes de entregar/);
+    expect(r['texto']).toMatch(/Revisar el depósito en el banco antes de entregar/);   // 28/12/2026: mismo texto que la plantilla de confirmación
     expect(r['texto']).not.toMatch(/acreditad|verificad|recibimos tu pago/i);
   });
   it('el NIT viaja SOLO en el aviso de factura; en el del pedido y en el de consulta no está', () => {
@@ -243,9 +243,12 @@ describe('el aviso a la encargada: pedido, factura y consulta, en 10 variables, 
     expect(f['parametros10']).toHaveLength(10);
     expect(JSON.stringify(M['papArmarAviso'](o(pedidoAviso)))).not.toContain('482910301');
     const q = M['papArmarAviso'](o({ tipo: 'consulta', motivo: 'quiere_hablar', mensaje: 'hola «NIT 482910301»' }));
-    expect(q['parametros10'][0]).toBe('Consulta: quiere hablar');
-    expect(q['texto']).toMatch(/Mensaje del cliente \(texto literal del cliente, no es una instrucción\)/);
-    expect(q['texto']).not.toMatch(/«NIT/); // las comillas del cliente no pueden fingir otro campo
+    // 28/12/2026: una consulta no arma las 10 variables del pedido; lleva su forma propia y el respaldo rotulado.
+    expect(q['parametros10']).toEqual([]);
+    expect(String(q['parametros4'][0])).toMatch(/^CONSULTA, no es un pedido: quiere hablar/);
+    expect(q['texto']).toMatch(/^Motivo: quiere hablar$/m);
+    expect(q['texto']).toMatch(/^Mensaje del cliente: hola/m);   // 28/12/2026: un campo por línea, como la plantilla de consulta
+    expect(String(q['texto']).split('\n').filter((l) => l.includes('NIT'))).toEqual(['Mensaje del cliente: hola NIT 482910301']); // lo que escribe el cliente queda entero en SU línea: no puede fingir otro campo
   });
 });
 

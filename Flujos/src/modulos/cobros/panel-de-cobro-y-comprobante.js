@@ -94,7 +94,7 @@ function pnlCrearComprobante(d) {
     // La guarda de 30 minutos de las consultas también vale para el aviso de un comprobante sin cotejar o en revisión: 10 imágenes seguidas dan UN aviso.
     // Marca PROPIA (`avisoComprobanteMs`): una consulta reciente o el uso extendido no silencian el aviso de un comprobante.
     const reciente = f.avisoComprobanteMs > 0 && c.ahora - f.avisoComprobanteMs >= 0 && c.ahora - f.avisoComprobanteMs < d.ventanaConsultaMs;
-    const pedido = (cotejo) => ({ tipo: 'pedido', clave: 'pedido', lineas: lineas, total: total, entrega: f.entrega, cotejo: cotejo, codigo: codigo, ref: ref,
+    const pedido = (cotejo, resultado) => ({ tipo: 'pedido', clave: 'pedido', comprobante: true, resultado: resultado, lineas: lineas, total: total, entrega: f.entrega, cotejo: cotejo, codigo: codigo, ref: ref,
       factura: 'S/N - NIT 0 (si el cliente envía sus datos, llegan en un aviso aparte)', banco: cbLinea(leido.bancoOrigen, 40), operacion: cbLinea(leido.transaccion, 40), repetido: false });
     const enTrato = (x) => cdDiferenciaConOpciones(x, opciones());
     const dif = { resultado: r.resultado, diferencia: enTrato(cbDiferencia(r.diferencias, 'BOB')), totalTexto: totalTexto, codigo: codigo, aviso: null };
@@ -127,7 +127,7 @@ function pnlCrearComprobante(d) {
       dif.diferencia = varias;
     }
     if (r.resultado === 'cuadra') {
-      dif.tipo = 'comprobante'; dif.aviso = pedido('llegó y los datos coinciden');
+      dif.tipo = 'comprobante'; dif.aviso = pedido('llegó y los datos coinciden', 'cuadra');
       dif.fueraDeHorario = d.fueraDeHorario(c.ahora, c.base, c);
     } else if (r.resultado === 'aproximado') {
       // Un monto distinto es OBSERVADO y se nombra la diferencia (el servidor devuelve el monto leído); sin aviso, como cualquier comprobante por corregir.
@@ -139,9 +139,9 @@ function pnlCrearComprobante(d) {
     else if (r.resultado === 'ya_cotejado') { dif.tipo = 'derivar'; dif.motivo = 'comprobante_ya_visto'; dif.aviso = d.avisoConsulta(c, 'comprobante_ya_visto'); }
     else if (r.causa === 'en_revision') {
       // El 3.er intento con un monto distinto pasa a `en_revision` (PR-S): pasa con la encargada, con aviso y botón; nunca «verificado» ni «pagado».
-      dif.tipo = 'derivar'; dif.motivo = 'comprobante_en_revision'; dif.aviso = pedido('monto distinto al del pedido tras varios intentos, revisar'); dif.aviso.factura = '—'; dif.aviso.repetido = reciente;
+      dif.tipo = 'derivar'; dif.motivo = 'comprobante_en_revision'; dif.aviso = pedido('monto distinto al del pedido tras varios intentos, revisar', 'en_revision'); dif.aviso.factura = '—'; dif.aviso.repetido = reciente;
     }
-    else { dif.tipo = 'derivar'; dif.motivo = 'comprobante_sin_cotejo'; dif.aviso = pedido('llegó; no se pudo cotejar, revisar'); dif.aviso.factura = '—'; dif.aviso.repetido = reciente; }
+    else { dif.tipo = 'derivar'; dif.motivo = 'comprobante_sin_cotejo'; dif.aviso = pedido('llegó; no se pudo cotejar, revisar', 'sin_cotejo'); dif.aviso.factura = '—'; dif.aviso.repetido = reciente; }
     const sinCambio = dif.tipo === 'comprobante_pedir' || r.resultado === 'ya_cotejado';
     dif.patch = sinCambio ? {} : { comprobanteMs: c.ahora, qrHastaMs: 0, carrito: [], entrega: peEntregaBase(), cierre: false, qrCarrito: [], mostrados: [] };
     // El pedido confirmado queda en la ficha para el segundo aviso con los datos de factura (solo el código, la referencia y el estado: nunca el NIT).
