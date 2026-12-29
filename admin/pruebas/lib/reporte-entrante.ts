@@ -28,7 +28,7 @@ const PIEZA = readFileSync(join(import.meta.dirname, '../../../Flujos/src/core/c
 const PIEZA_APAGADA: readonly (readonly [string, string])[] = [
   [PIEZA + '\n\n', ''],
   // «Decidir turno» de un armador que deja en el nodo solo lo que usa: la misma pieza, sin su última parte (la lectura de un texto entero).
-  [PIEZA.slice(0, PIEZA.indexOf('const PTG_LEIDO = ')).trimEnd() + '\n\n', ''],
+  [PIEZA.slice(0, PIEZA.indexOf('/** El texto o el pie, entero')).trimEnd() + '\n\n', ''],
   [[
     '    // Protección de la conversación (28/12/2026): apagada salvo `true` exacto en los datos del comercio.',
     '    get protegeConversacion() { return leer(\'protegeConversacion\') === true; },',

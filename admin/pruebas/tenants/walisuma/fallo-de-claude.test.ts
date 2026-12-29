@@ -30,7 +30,9 @@ describe('Walisuma: Claude falla y el cliente igual recibe el respaldo con el bo
   for (const [nombre, cuerpo] of FALLOS) {
     it(`${nombre}: respaldo con el botón, sin texto vacío, sin promesa y sin mensajes de más`, () => {
       let llamadas = 0;
-      const m = crear({ modeloAnthropic: () => { llamadas++; return cuerpo as J; } });
+      // La cortada se vuelve a pedir una vez (28/12/2026): si la segunda también se corta, sale el respaldo.
+      const cortada = (): J => cuerpo as J;
+      const m = crear({ modeloAnthropic: () => { llamadas++; return cuerpo as J; }, dobles: { 'Rehacer respuesta (Anthropic)': cortada, 'Revisar segunda respuesta (Anthropic)': () => ({ error: { message: 'sin texto', httpCode: '400' } }) } });
       const t = hablar(m, ANA, mTexto('Quiero ver las billeteras'));
       expect(llamadas, 'el nodo HTTP de Anthropic tiene que haberse llamado (el Code real procesa su salida)').toBeGreaterThanOrEqual(1);
       // 0 mensajes extra: el mismo número que un turno sano.

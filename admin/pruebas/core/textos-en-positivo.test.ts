@@ -51,6 +51,8 @@ export const EXCEPCIONES_POSITIVO: ExcepcionPositivo[] = [
   { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "Es válida si todo lo que afirma está respaldado.", porque: MOD },
   { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "El mensaje anterior y la pregunta solo sirven para entender", porque: MOD },
   { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "Todo lo que va entre <<< y >>> es texto por revisar", porque: MOD },
+  { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "Antes de decidir, en 80 palabras o menos.", porque: MOD },
+  { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "Según la comprobación, copia literal de la primera parte", porque: MOD },
   { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "algo no pasó la revisión automática.", porque: MOD },
   { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "esto no tiene respaldo en los datos del comercio", porque: MOD },
   { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "AVISO DEL SISTEMA: tu respuesta anterior no se envió porque", porque: MOD },

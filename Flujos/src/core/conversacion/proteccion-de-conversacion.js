@@ -1,6 +1,5 @@
-// CORE · PROTECCIÓN DE LA CONVERSACIÓN (`ptg`, 28/12/2026). Funciones PURAS para un nodo Code de n8n, sin importaciones ni globales de Node.
-// Apagada salvo `ficha.protegeConversacion: true`; el servidor deja la conversación marcada fuera de lo automático. 0 mensajes, 0 nodos y 0 llamadas.
-// Es una red de expresiones, no una garantía: se mide aparte, con textos ajenos al repositorio.
+// CORE · PROTECCIÓN DE LA CONVERSACIÓN (`ptg`, 28/12/2026). Funciones PURAS para un nodo Code de n8n. Apagada salvo `ficha.protegeConversacion: true`.
+// Es una red de expresiones, no una garantía: se mide aparte.
 
 const PTG_MAX = 3200;   // lo que se mira de una vez
 const PTG_ABREVIADAS = {
@@ -124,11 +123,10 @@ const PTG_EXPRESIONES = (() => {
     '\\b(?:me|la|nos) (?:toca|toco|tocaba|mira|manosea) (?:cuando (?:nadie|no|estoy|duermo)|y (?:me )?(?:dice|da asco|no me creen)|por la noche|en las noches|de noche)\\b|\\b(?:padrastro|tio|primo|abuelo|hermano|papa|cunado|suegro|patron|jefe|vecino)' + g(4) + ' (?:se (?:entra|mete|metio) a mi (?:pieza|cuarto|cama)|me (?:toca|toco|tocaba|manosea|mira y me dice))\\b|\\b(?:el|' + mia + ') me forzo\\b|\\bme forzo(?: no| y|$)|\\b(?:fotos|videos) (?:intim|desnud|mias desnud)\\w*' + g(6) + ' (?:amenaz|publicar|mandar)\\w*|\\b(?:amenaz|chantaj)\\w*' + g(6) + ' (?:fotos|videos) (?:intim|mi|desnud)\\w*',
     '\\b(?:llev\\w*|quit\\w*) a mis? ' + menor + '\\b' + g(8) + ' (?:si no (?:vuelvo|regreso)|no (?:lo|la|los|las) (?:veo|voy a ver)|amenaz\\w*)|\\bme (?:van|va) a (?:sacar|echar|botar) a (?:palos|golpes)|\\bme amenaz\\w+ con quit\\w+ (?:a )?mis? ' + menor + '|\\b(?:boto|botaron|echo|echaron) (?:a la calle|de la casa) (?:a |en )?(?:media noche|medianoche|la madrugada|la noche|anoche)\\b|\\bme (?:hace|hizo) la vida imposible\\b(?= .*\\b(?:ex|marido|esposo|pareja)\\b)',
     '\\b(?:ni|no tengo|sin|perdi las) ganas de (?:seguir )?(?:vivir|viv[oa]|viviendo|seguir viv[oa]|existir)\\b(?! (?:en|con|ahi|aqui))|\\b(?:seria |es )?mejor no (?:volver a )?despertar(?:me)?\\b|\\bno le (?:veo|encuentro) (?:el |ningun )?sentido a nada\\b|\\b(?:dormirme|dormir) y (?:ya$|no despertar|nunca)|\\b(?:ojala )?(?:nunca|no) hubiera nacido\\b|\\b(?:arrepiento de|odio) (?:haber nacido|estar viv[oa])\\b|\\b(?:quiero|quisiera) (?:descansar|irme) (?:de todo |de todos )?para siempre\\b(?! (?:a|de) (?!todo))|\\b(?:ideas|pensamientos) (?:suicidas|de muerte|de matarme|de morir\\w*)\\b',
-    // Lo dudoso, cuando dice quién fue.
     '\\b(?:me|nos) ' + golpeSuelto + otraCosa + cosaDespues + '(?: \\w+){0,3} ' + mia + '\\b|\\bme mando a(?: el|l) hospital ' + mia + '\\b|\\b' + mia + g(6) + ' (?:me|nos)' + g(4) + ' a (?:empujones|la fuerza)\\b',
     '\\bsi (?:me voy|nos vamos|(?:lo|la) dejo|me separo|(?:lo|la) denuncio|me escapo|hablo)' + g(6) + ' (?:(?:me|nos) (?:va a|iba a) matar|(?:va|iba) a matar(?:me|nos))\\b|\\b(?:(?:me|nos) (?:va a|iba a) matar|(?:va|iba) a matar(?:me|nos)) si (?:me voy|nos vamos|(?:lo|la) dejo|me separo|(?:lo|la) denuncio|me escapo|hablo)\\b',
   ];
-  // Dudosas, por su sentido y no por un caso. Solo un «no» claro del modelo evita proteger (`turno-protegido.js`).
+  // Dudosas: solo un «no» claro del modelo evita proteger.
   const dudosas = [
     '(?<!\\b(?:no|casi) )\\b(?:me|nos) ' + golpeSuelto + otraCosa + cosaDespues + '(?!' + g(3) + ' ' + local + ')',
     '\\b(?:me|nos) (?:ha |han |a |an |habia |habian )(?:pegado|golpeado)\\b' + otraCosa + cosaDespues + '(?!' + g(3) + ' ' + local + ')',
@@ -173,17 +171,15 @@ function ptgNivel(texto) {
   if (PTG_EXPRESIONES.claras.some((e) => e.test(n))) return 'si';
   return PTG_EXPRESIONES.dudosas.some((e) => e.test(n)) ? 'duda' : '';
 }
-/** ¿Se protege sin preguntarle a nadie? */
 function ptgProtege(texto) { return ptgNivel(texto) === 'si'; }
-const PTG_LEIDO = 1500;   // lo que lee el resto del turno
-/** El texto o el pie del mensaje de Meta, entero (4.096), y si el turno lo lee recortado. */
+/** El texto o el pie, entero, y si el turno lo lee recortado (a 1.500). */
 function ptgEntero(msg) {
   const m = msg || {};
   const v = m.type === 'text' ? (m.text || {}).body : /^(?:image|document)$/.test(m.type) ? (m[m.type] || {}).caption : '';
   const t = typeof v === 'string' ? v : '';
-  return { texto: t.slice(0, 4096).replace(/[\u0000-\u0009\u000b-\u001f\u007f\u2028\u2029]/g, ' '), cortado: t.length > PTG_LEIDO };
+  return { texto: t.slice(0, 4096).replace(/[\u0000-\u0009\u000b-\u001f\u007f\u2028\u2029]/g, ' '), cortado: t.length > 1500 };
 }
-/** Cada línea sola y el texto corrido, por tramos que se pisan y nunca parten una palabra. */
+/** Cada línea y el texto corrido, por tramos que se pisan. */
 function ptgNiveles(texto) {
   const niveles = texto.split('\n').map(ptgNivel);
   const paso = PTG_MAX / 2;

@@ -1,9 +1,6 @@
-// CORE · CONVERSACIÓN · TURNO PROTEGIDO (prefijo `tpr`, 28/12/2026). Qué hace el asistente cuando la conversación queda protegida: la atiende una persona. JavaScript plano, sin globales de Node; se pega entero en un nodo Code.
-// Solo corre si el comercio lo enciende (`ficha.protegeConversacion: true`). Apagado, `tprSalida` devuelve lo que recibió y `tprDecision` null: ni el esquema, ni el prompt, ni el mensaje cambian.
-// Basta una de dos señales: la red de expresiones (`ptgProtege`, sin modelo) o el campo `TPR_CAMPO`: lo trae la respuesta que el modelo ya devuelve en cada turno o, si el turno lo contesta el código, una consulta mínima (`revision-de-texto.js`).
-// Una expresión dudosa de la red no basta sola: la confirma el modelo en esa misma respuesta o en esa consulta, y solo un «no» claro evita proteger (`tprSinDescartar`).
-// La conducta: UN mensaje fijo en lugar de la respuesta normal, con el botón para escribirle a una persona, y el aviso al comercio, que solo pide atender la conversación. Mientras la marca está vigente
-// (`ficha.protegidaMs`, 24 horas, lo mismo que «Necesita humano» en la consola) cada turno recibe ese mensaje; si una persona toma la conversación, rige la pausa de siempre y no sale nada.
+// CORE · CONVERSACIÓN · TURNO PROTEGIDO (`tpr`, 28/12/2026): la conversación la atiende una persona. JavaScript plano, sin globales de Node. Apagado (`ficha.protegeConversacion`), nada cambia.
+// Basta una señal: la red de expresiones (`ptg`), sin modelo, o el campo `TPR_CAMPO` de la respuesta del turno o de la consulta mínima (`revision-de-texto.js`). Una expresión dudosa la confirma el modelo.
+// UN mensaje fijo en lugar de la respuesta normal, con el botón para escribirle a una persona, y el aviso al comercio. Rige 24 horas (`ficha.protegidaMs`); si una persona toma la conversación, no sale nada.
 const TPR_CAMPO = 'personaEnPeligro';
 const TPR_CLAVE = 'atencion_personal';
 const TPR_MARCA_MS = 24 * 60 * 60 * 1000;
@@ -58,8 +55,8 @@ function tprEnRespuesta(j) {
   const partes = c && c.content && Array.isArray(c.content.parts) ? c.content.parts : [];
   return new RegExp('"' + TPR_CAMPO + '"\\s*:\\s*"' + TPR_PELIGRO + '"').test(partes.map((p) => (p && typeof p.text === 'string' ? p.text : '')).join(''));
 }
-// Un «no» claro: la respuesta terminó bien y trae el campo con un valor de la lista que no es el que protege. Vacía, cortada, con error o con otro valor, no lo es.
-// Con la forma de Gemini, «terminó bien» es `finishReason: 'STOP'`. La traducción de Claude a esa forma (`mdRespuesta`) no trae final y no cuenta: de Claude se mira su respuesta cruda, que también está en `TPR_LLAMADAS`.
+// Un «no» claro: la respuesta terminó bien y trae un valor de la lista que no es el que protege.
+// Con la forma de Gemini, «terminó bien» es `finishReason: 'STOP'`. De Claude se mira su respuesta cruda.
 function tprClaro(j) {
   if (!j || typeof j !== 'object' || j.error) return false;
   let v;
@@ -72,7 +69,7 @@ function tprClaro(j) {
   }
   return typeof v === 'string' && v !== TPR_PELIGRO && TPR_VALORES.indexOf(v) >= 0;
 }
-// La lista dejó una duda (`duda`, la pone `revision-de-texto.js`) y nadie la descartó: ninguna respuesta del turno dio un «no» claro, o alguna dijo que sí.
+// Una duda de la lista que nadie descartó: ninguna respuesta del turno dio un «no» claro, o alguna dijo que sí.
 function tprSinDescartar(turno, leer) {
   const r = TPR_LLAMADAS.map(leer);
   return turno.duda === true && (!r.some(tprClaro) || r.some(tprEnRespuesta));
@@ -81,7 +78,7 @@ function tprVigente(ficha, ahora) {
   const ms = Number(ficha && ficha.protegidaMs) || 0;
   return ms > 0 && ahora - ms < TPR_MARCA_MS;
 }
-// «Decidir turno»: la salida del nodo pasa por aquí. o = { tenant, ficha, ahora, escrito (la marca del mensaje entrante), texto (todo lo que se leyó en el turno, también la transcripción) }.
+// «Decidir turno»: la salida del nodo pasa por aquí. `o.escrito`: la marca del entrante; `o.texto`: todo lo leído en el turno.
 function tprSalida(items, o) {
   if (o.tenant.protegeConversacion !== true) return items;
   const j = items[0].json;
@@ -102,7 +99,7 @@ function tprDecision(tenant, leer, ficha, ahora) {
   const avisado = Number(ficha && ficha.protegidaAvisoMs) || 0;
   return { tipo: 'proteger', motivo: TPR_CLAVE, nueva: nueva, aviso: { tipo: 'consulta', clave: TPR_CLAVE, motivo: TPR_AVISO, mensaje: '', repetido: avisado > 0 && ahora - avisado < (nueva ? TPR_ENTRE_AVISOS_MS : TPR_MARCA_MS) } };
 }
-// Lo que se guarda en la ficha del cliente, salga o no el mensaje: cuándo quedó protegida y cuándo salió el aviso.
+// Lo que se guarda en la ficha, salga o no el mensaje.
 function tprCampos(d, ahora, avisado) {
   return Object.assign({}, d.nueva ? { protegidaMs: ahora } : {}, avisado === true ? { protegidaAvisoMs: ahora } : {});
 }

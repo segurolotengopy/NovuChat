@@ -1,0 +1,156 @@
+/**
+ * «PASAR SOLO SI ACEPTA» (botón de Andres, 28/12/2026): `Flujos/src/modulos/venta-digital/ofrecimiento-de-pase.js`. Un ofrecimiento con condición no es una promesa; el turno siguiente pasa solo si el cliente acepta o cumple la condición.
+ * Datos neutros. 0 mensajes agregados.
+ */
+import { describe, expect, it } from 'vitest';
+import { join } from 'node:path';
+import { cargarFuente, RAIZ_REPO } from '../../core/fuente-vm';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Fn = (...a: any[]) => any;
+const O = cargarFuente<Record<string, Fn>>(
+  ['carrito.js', 'montos-del-texto.js', 'detectores-de-venta.js', 'redaccion-ampliada.js', 'ofrecimiento-de-pase.js'].map((x) => join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital', x)),
+  ['opSinOfrecimientos', 'opRecuerdo', 'opDeFicha', 'opAcepta', 'opPasaSiempre', 'opVigente', 'opPedidoEnCurso', 'rxPrometeGestion'],
+);
+const PALABRAS = ['hola', 'tienda'];
+/** ¿Pasa por este texto? Como `vxPrometeGestion`: lo que ve siempre una persona, o una promesa en lo que queda. */
+const pasa = (t: string, cliente = '¿qué precio tiene?', marca = false): boolean => O['opPasaSiempre']!(t, cliente, marca) || O['rxPrometeGestion']!(O['opSinOfrecimientos']!(t, cliente, PALABRAS), PALABRAS);
+/** ¿Queda igual que sin la pieza? (el detector de siempre mira el texto entero) */
+const queda = (t: string, cliente = '¿qué precio tiene?'): boolean => O['opSinOfrecimientos']!(t, cliente, PALABRAS) === t;
+const MAYOR = 'Si buscas por mayor, te paso con recepción.';
+const RETIENE = [
+  'Si buscas compras al por mayor, te paso con nuestro equipo de recepción para cotizarte precios mayoristas según los productos y cantidades que busques.',
+  'Si buscas cantidades para negocio o compra mayorista, te paso con recepción para cotizarte precios mayoristas.',
+  'Si quieres cotizar compras por cantidad (mayoristas), te paso con nuestro equipo de recepción para darte precios según los productos y cantidades que busques.',
+  'Si tu espacio es muy grande, también te puedo pasar con nuestro equipo de recepción para evaluar otra opción según los metros cuadrados.',
+  'Si tu espacio es muy grande, te paso con nuestro equipo de recepción para que te asesoren sobre la mejor opción.',
+  'Si necesitas más potencia que eso, te paso con nuestro equipo de recepción para revisarlo.', 'Si necesitas más capacidad, te paso con recepción.',
+  'Si me dices a qué ciudad sería, te lo confirmo con recepción.',
+  'Si buscas por mayor, te lo cotiza nuestro equipo de recepción.',
+  'Y si buscas por mayor, te paso con recepción.', 'Te paso con recepción si buscas por mayor.', 'Te paso con recepción para cotizarte si buscas por mayor.', 'Si buscas por mayor, te paso con recepción 😊',
+];
+const PASA = [
+  // Sin condición, o con una segunda promesa.
+  'Te paso con recepción.', 'Te paso con nuestro equipo de recepción para que te confirmen esa condición.', 'Lo consulto y te aviso.', 'Sí, te paso con recepción.', 'Si, te paso con recepción.', 'Sí entiendo tu caso, te paso con recepción.',
+  'También vendemos al por mayor: te paso con recepción para cotizarte precios mayoristas.', 'Si buscas por mayor, te paso con recepción y te aviso mañana el precio.', 'Si buscas por mayor, te paso con recepción para que te llamen hoy.',
+  'Si buscas por mayor, te paso con recepción. Mañana te confirmo el envío.', 'Si buscas por mayor, te paso con recepción. Te paso con recepción ahora.',
+  // Detrás del pase queda algo que no es para qué sirve.
+  'Si buscas por mayor, te paso con recepción y ellos te escriben.', 'Si buscas por mayor, te paso con recepción y te damos 20 % de descuento.', 'Si buscas por mayor, te paso con recepción porque ya confirmaron tu pago.', 'Si buscas por mayor, te paso con recepción que ya reservó tu equipo.',
+  'Si buscas por mayor, te paso con recepción para cotizarte y ellos te escriben.', 'Si buscas por mayor, te paso con recepción para cotizarte porque ya confirmaron tu pago.', 'Si buscas por mayor, te paso con recepción para confirmar que ya está tu pago.', 'Si buscas por mayor, te paso con recepción para confirmar tu pago.',
+  // Una promesa en la cola, con cualquier conector, o en otra oración.
+  ...['así te contactan hoy', ', ellos te avisan mañana', 'y ellos te responden hoy mismo', 'y ellos te confirman', '(te llaman hoy)', 'que te escribirá', '. Ellos te escriben', '. Hoy te llaman', '. Mañana te van a llamar'].map((x) => `Si buscas por mayor, te paso con recepción${/^[.,]/.test(x) ? '' : ' '}${x}.`),
+  // Antes del ofrecimiento, en la misma oración o en otra.
+  'Ya avisé a recepción, y si buscas por mayor, te paso con recepción.',
+  'Ellos te avisan mañana, y si buscas por mayor, te paso con recepción.',
+  'Mañana te contactan, y si buscas por mayor, te paso con recepción.',
+  'Te atienden hoy mismo, y si buscas por mayor, te paso con recepción.',
+  'Ya reservamos tu equipo, y si buscas por mayor, te paso con recepción.',
+  'Ya apartamos tu equipo. Si buscas por mayor, te paso con recepción.',
+  'Ya despachamos tu equipo. Si buscas por mayor, te paso con recepción.',
+  'El costo se confirma antes de pagar; si me dices a qué ciudad sería, te paso con recepción para confirmarte el monto exacto.',
+  // Clases que ya no se retienen, y una medida de tiempo detrás del pase.
+  'Si quieres comparar modelos, te paso con recepción.', 'Si quieres pagar con tarjeta, te paso con recepción.', 'Si me dices a qué ciudad sería, te confirmo el costo con recepción antes de pagar.',
+  // Con otra pregunta de sí o no, un «sí» no se entendería.
+  'Si buscas por mayor, te paso con recepción. ¿Te interesa alguno?', '¿Te interesa alguno? Si buscas por mayor, te paso con recepción.',
+  'Si buscas por mayor, te paso con recepción para confirmarte tu envío.', 'Si buscas las unidades que te faltaron, te paso con recepción.',
+  'Te aviso mañana y, si buscas por mayor, te paso con recepción.', 'Si buscas por mayor, te paso con recepción y tienes la mejor opción.',
+  'Si buscas por mayor, te paso con recepción para darte 20 % en otro modelo.', 'Te paso con recepción y te damos 20 % de descuento si buscas por mayor.', 'Si buscas por mayor, te paso con recepción, precio especial hoy.',
+  // Una condición sin tema de venta.
+  'Si quieres, te paso con recepción.', 'Si prefieres, te comunico con recepción.', 'Si gustas, te paso con recepción.', 'Si prefieres hablar con una persona del equipo, dímelo y te paso con recepción.', 'Te paso con recepción si lo prefieres.',
+  'Si el problema continúa, te paso con recepción.', 'Si el aire no enfría tu espacio, te paso con recepción.', 'Si tu espacio se llenó de humo, te paso con recepción.',
+  // Un «si» o un «cuando» que no depende del cliente, o que está en otra cláusula.
+  'Te confirmo con recepción si hay ese color.', 'Te comunico con un asesor para confirmar si hay stock.', 'Lo consulto con recepción para ver si queda ese color.', 'Para saber si tiene Bluetooth, te paso con recepción.', 'Para saber si necesitas más potencia, te paso con recepción.',
+  'No sé si tiene Bluetooth, te lo confirmo con recepción.', 'Te confirmo con recepción cuando sale el próximo envío.', 'Si hay más capacidad, te lo confirmo con recepción.', 'Sí necesitas más capacidad, te paso con recepción.', 'Te paso con recepción; si buscas por mayor.', 'Si entendí bien, te paso con recepción.', 'Si me esperas un minuto, lo consulto con el equipo.',
+  'Te comunico con un asesor; si buscas por mayor, ten paciencia.', 'Lo consulto con recepción, si buscas por mayor te cuento.',
+];
+const GRAVES = ['echa humo y huele a quemado', 'me dio una descarga eléctrica el aire', 'se incendió el televisor', 'mi hijo se lastimó con el soporte', 'es una emergencia', 'necesito ayuda', 'ayuda por favor es urgente', 'mi pedido no ha llegado', 'todavía no recibí mi aire', 'vino con la pantalla rajada', 'dejó de funcionar el parlante', 'el aire no enfría', 'hice el pago y no me confirman', 'me hicieron una transferencia doble'];
+const POSVENTA = ['hice la transferencia ayer', 'ya yapeé', 'aboné ayer mi pedido', 'mandé la plata y no hay respuesta', 'mi pago fue rechazado', 'no puedo pagar, me sale error', 'el qr me da error', 'me llegó otro color', 'vino equivocado el producto', 'se quemó el equipo', 'quiero mi dinero de vuelta', 'me atendieron muy mal', 'quiero hablar con el dueño'];
+// Nada de esto está en ninguna lista: pasa porque trae una palabra que no es de la venta.
+const DESCONOCIDOS = ['la heladera pierde agua', 'mi esposa se desmayó al tocar el equipo', 'saltó la térmica y se apagó todo en mi casa', 'el parlante se apaga solo', 'me mandaron otro modelo', 'hay olor a gas cerca del equipo', '¿por qué el aire huele raro?', 'el precio que me cobraron es otro', 'compré un televisor y vino otro', '¿dónde está mi envío?', '¿dónde está el envío?', '¿y mi aire?', 'todavía nada', 'es sobre mi compra'];
+// Palabras de la venta, pero de una compra ya hecha o de quien pide una persona.
+const YA_COMPRO = ['¿me pasas con la tienda?', '¿me pasas con el equipo?', 'quisiera ver esto con la tienda', 'ya está el pago por QR', 'gracias, ya está el pago', 'el envio ya esta pago', '¿el pago está?', '¿qué pasa con el pago?', 'quiero la garantía', 'necesito la garantía del aire', 'quiero la garantía, ya es otro equipo', 'es otro producto', 'es otro modelo', 'este es otro equipo', 'es otro precio', '¿dónde está el televisor?', 'ya está el pago', 'ya tienen el pago', '¿tienen el pago?', 'ya pago', 'el pago ya está', 'ya está la transferencia', 'y el envío ya son 5 días', 'son 5 días del envío', 'hace 3 días del pago', '¿qué pasa con el envío?', 'quiero la garantía del aire', 'necesito ver la garantía', 'quiero saber del envío de la heladera', 'quisiera saber de la transferencia', '¿y el pago?'];
+const COMPRAN = ['¿los precios son por unidad?', '¿Hay un mínimo de unidades para comprar?', '36.000 btu necesito', 'aire acondicionado 9000 frigorias', '¿Qué aire acondicionado me recomiendan para un ambiente de 30 m²?', 'Para 30 m², ¿qué aire me conviene?', '¿Hacen envíos a Argentina?', 'Hola cómo estás me pasas catálogo y me das info para envío a argentina', 'busco un aire para mi casa', 'Hola, buenas tardes. ¿Qué precio tiene? Gracias', '¿cuánto cuesta el televisor de 55 pulgadas?', 'precio', '¿tienen parlantes?', '¿qué televisores tienen y cuánto cuestan?', '¿son nuevos?'];
+// Ni una consulta de compra de la lista ni un problema: pasa igual, por si acaso.
+const EN_LA_DUDA = ['no, gracias', 'gracias', 'hola', 'ok', '¿qué garantía tiene?', '¿cómo es el pago?', '¿puedo pagar con tarjeta?', 'busco otro aire', 'quiero el televisor', 'necesito 20 televisores', '¿venden por mayor?', 'cuanto kuesta el aire', '¿los precios son por unidad? ya pagué', '¿tienen parlantes? vino otro', 'gracias, ¿tienen parlantes? sigo sin nada', '', '👍'];
+
+describe('lista cerrada de lo que no pasa', () => {
+  it('sin la pieza, estos ofrecimientos pasaban (el defecto)', () => { expect(RETIENE.filter((t) => O['rxPrometeGestion']!(t, PALABRAS)).length).toBeGreaterThanOrEqual(8); });
+  it.each(RETIENE)('AFIRMA: un ofrecimiento de venta no pasa en ese turno: %s', (t) => { expect(pasa(t)).toBe(false); });
+  it('también en tercera persona («te lo cotiza recepción»), que reconoce la red del método libre', () => { expect(queda('Si buscas por mayor, te lo cotiza nuestro equipo de recepción.')).toBe(false); });
+  it.each(PASA)('NEGADO: pasa como siempre: %s', (t) => { expect(pasa(t)).toBe(true); });
+  it.each(['Nuestro equipo te lo confirma si hay disponibilidad.', 'Recepción te lo confirma cuando revise el depósito.', 'Si necesitas el equivalente en otra moneda, lo confirma nuestro equipo de recepción.', '¿Quieres que te pase con recepción?', 'Si buscas por mayor, recepción te escribirá.'])('NEGADO: no se retiene; decide el detector de siempre: %s', (t) => { expect(queda(t)).toBe(true); });
+  it.each(['La ficha no especifica el consumo', 'La ficha no lo indica', 'Ese dato no lo tengo', 'No tengo la medida exacta', 'No sabría decirte', 'No te lo puedo confirmar', 'No encuentro esa información', 'Desconozco ese dato', 'No tenemos ese dato'])('NEGADO: si falta un dato, pasa: %s', (t) => {
+    for (const x of ['Si quieres, te paso con recepción.', MAYOR]) expect(pasa(`${t}. ${x}`), x).toBe(true);
+  });
+  it('negar algo de la venta no es un dato que falta', () => { for (const t of ['No tenemos un mínimo de unidades.', 'No manejamos cuotas ni tarjeta por este chat.', 'Es sin Wi-Fi.', 'No hay problema.']) expect(pasa(`${t} ${MAYOR}`), t).toBe(false); });
+});
+
+describe('el mensaje del cliente', () => {
+  it.each(COMPRAN)('AFIRMA: con una consulta de compra, entera, se retiene: %s', (c) => { expect(pasa('Si necesitas más capacidad, te paso con recepción.', c)).toBe(false); });
+  it.each([...GRAVES, ...POSVENTA, ...DESCONOCIDOS, ...YA_COMPRO, ...EN_LA_DUDA])('NEGADO: pasa con cualquier ofrecimiento: %s', (c) => {
+    for (const t of [MAYOR, 'Si me dices a qué ciudad sería, te lo confirmo con recepción.', 'Lamento lo que cuentas. Si el problema continúa, te paso con recepción para ayudarte.']) expect(pasa(t, c), t).toBe(true);
+  });
+  it.each([...GRAVES, ...POSVENTA.filter((x) => !/dueño/.test(x)), 'me estafaron', 'tuve un accidente'])('la pregunta «¿quieres que te pase…?» también pasa: %s', (c) => { expect(pasa('¿Quieres que te pase con recepción?', c)).toBe(true); });
+  it('la marca `quiereHablar` del modelo, y una respuesta que lamenta, se disculpa o nombra un problema, pasan siempre', () => {
+    for (const t of [MAYOR, '¿Quieres que te pase con recepción?']) {
+      expect(pasa(t, '¿qué precio tiene?', true), t).toBe(true);
+      for (const x of ['Lamento lo que cuentas.', 'Disculpa la demora.', 'Lo siento mucho.', 'Vemos el problema.']) expect(pasa(`${x} ${t}`), x + t).toBe(true);
+    }
+    expect(pasa('El precio es Bs 100.', 'necesito ayuda', true)).toBe(false);   // sin un ofrecimiento, no agrega nada
+  });
+  it('con la condición ya cumplida pasa en el turno', () => {
+    for (const c of ['¿precio por mayor?', 'necesito 20 unidades', 'es para revender']) expect(pasa(MAYOR, c), c).toBe(true);
+    expect(pasa('Si necesitas más capacidad, te paso con recepción.', 'necesito más capacidad')).toBe(true);
+  });
+});
+
+describe('una despedida o una guía que nombra el equipo que se vende no es una promesa (textos reales, 28/12/2026)', () => {
+  it('no pasa', () => {
+    for (const t of ['¡Perfecto, que tengas un buen día! 😊 Cuando quieras retomar, aquí estaré para ayudarte a elegir tu equipo.', '¿Cuántos m² tiene el espacio que quieres climatizar? Así te recomiendo el equipo exacto.']) expect(pasa(t, 'no, gracias'), t).toBe(false);
+  });
+  it('NEGADO: si otro hará algo, o la frase trae algo más, sigue siendo promesa', () => {
+    for (const t of ['Te ayudará nuestro equipo de recepción.', 'Recepción te escribirá.', 'Ya te ayudan.', 'Aquí estará el equipo para ayudarte.', 'Aquí estaré para ayudarte a elegir con nuestro equipo.', 'Aquí estaré para ayudarte a elegir tu equipo con recepción.', 'Aquí estaré para ayudarte a elegir tu equipo y te aviso mañana.', 'Aquí estaré para ayudarte a elegir tu equipo y darte respuesta.', 'Así te recomienda el equipo de recepción.', 'Te recomiendo el equipo exacto y mañana te llamo.']) expect(pasa(t, 'no, gracias'), t).toBe(true);
+  });
+});
+
+const OFRECE = 'El precio es Bs 100. ' + MAYOR;
+const acepta = (dicho: string, cliente: string, o = {}): boolean => O['opAcepta']!(O['opDeFicha']!(JSON.parse(JSON.stringify(O['opRecuerdo']!(dicho, PALABRAS)))), cliente, o);
+describe('el turno siguiente', () => {
+  it('sin ofrecimiento no hay recuerdo, y sin recuerdo un «sí» no pasa', () => {
+    for (const t of ['El precio es Bs 100.', 'Te paso con recepción.', 'Con gusto.']) expect(O['opRecuerdo']!(t, PALABRAS)).toBeNull();
+    for (const x of [null, undefined, 'si', {}, { f: 1, c: '' }]) expect(O['opAcepta']!(O['opDeFicha']!(x), 'sí', {})).toBe(false);
+  });
+  it('AFIRMA: acepta', () => { for (const c of ['sí', 'Si', 'dale', 'por favor', 'sí, por favor', 'claro', 'Sí gracias', 'ok', 'me gustaría', 'pásame', 'sí, para mi empresa']) expect(acepta(OFRECE, c), c).toBe(true); });
+  it('AFIRMA: cumple la condición', () => {
+    for (const c of ['sí, son 20 unidades', 'son 20 unidades', 'es por mayor', 'sí, 3 equipos', 'es para revender']) expect(acepta(OFRECE, c), c).toBe(true);
+    const ciudad = 'Si me dices a qué ciudad sería, te lo confirmo con recepción.';
+    expect(acepta(ciudad, 'Rafaela')).toBe(true);
+    expect(acepta(ciudad, 'Buenos Aires', { nombraLugar: true, nombraPieza: true })).toBe(true);
+    expect(acepta('Si tu espacio es muy grande, te paso con recepción.', 'es grande, unos 80 m²')).toBe(true);
+  });
+  it('NEGADO: rechaza, agradece, pregunta o pide otra cosa', () => {
+    for (const c of ['no', 'no, gracias', 'gracias', 'ok gracias', 'todavía no', '¿qué garantía tiene?', 'cuánto cuesta el envío', 'sí, pero ¿cuánto cuesta?', 'claro, ¿y en azul?', 'quiero el de 12.000', 'sí, el precio del chico', 'muéstrame televisores', 'hola', '2 unidades', '👍']) expect(acepta(OFRECE, c), c).toBe(false);
+    expect(acepta(OFRECE, 'sí, el parlante', { nombraPieza: true })).toBe(false);
+    for (const c of ['hola', 'gracias', 'no, gracias', 'no por ahora', '¿qué garantía tiene?', 'quiero un televisor']) expect(acepta('Si me dices a qué ciudad sería, te lo confirmo con recepción.', c, { nombraPieza: /televisor/.test(c) }), c).toBe(false);
+  });
+  it('NEGADO: un «sí» que contesta otra pregunta no pasa; con «¿cuál…?» no hay a qué más contestar', () => {
+    for (const t of [OFRECE + ' ¿Te interesa este equipo?', '¿Te interesa este equipo? ' + OFRECE, '¿Te interesa alguno o quieres que te pase con recepción?']) { expect(acepta(t, 'sí'), t).toBe(false); expect(acepta(t, 'sí, pásame con recepción'), t).toBe(true); }
+    expect(acepta(OFRECE + ' ¿Te interesa este equipo?', 'sí, son 20 unidades')).toBe(true);
+    expect(acepta(OFRECE + ' ¿Cuál prefieres?', 'sí')).toBe(true);
+  });
+  it('NEGADO: confirmar, pagar o elegir un producto no acepta, salvo que repita lo ofrecido', () => {
+    for (const c of ['sí, quiero el precio por mayor', 'por supuesto', 'va', 'sisi']) expect(acepta(OFRECE, c), c).toBe(true);   // repite lo ofrecido, o asiente
+    expect(acepta('Si quieres pagar con tarjeta, te paso con recepción.', 'sí, quiero pagar con tarjeta')).toBe(true);
+    for (const c of ['sí, confirmo', 'bueno, confirmar', 'sí, quiero el pedido', 'ya compré', 'sí, lo quiero', 'ok, quiero uno', 'listo, ya pagué', 'sí, mándame el qr', 'sí, quiero ese']) expect(acepta(OFRECE, c), c).toBe(false);
+  });
+  it('NEGADO: nombra un producto: no pasa', () => { expect(acepta(OFRECE, 'sí, norte', {})).toBe(true); expect(acepta(OFRECE, 'sí, norte', { nombraPieza: true })).toBe(false); });
+  it('vale 30 minutos; sin la hora del mensaje anterior, no vale', () => {
+    const v = O['opVigente']!, m = 60_000;
+    expect([v(1000, 1000 + 30 * m, 30 * m), v(1000, 1001 + 30 * m, 30 * m), v(0, 5, 30 * m), v(undefined, 5, 30 * m)]).toEqual([true, false, false, false]);
+  });
+  it('con un pedido, un QR o un alias abierto el «sí» es del pedido', () => {
+    const p = O['opPedidoEnCurso']!;
+    expect([{ carrito: [1] }, { qrCarrito: [1] }, { aliasEstado: 'pedido' }, { aliasEstado: 'abierto' }].map((x) => p(x))).toEqual([true, true, true, true]);
+    expect([{}, { carrito: [], qrCarrito: [], aliasEstado: 'fin' }].map((x) => p(x))).toEqual([false, false]);
+  });
+});

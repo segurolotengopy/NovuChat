@@ -13,7 +13,7 @@ import { LLAMADA_DE_VENTA, NODO_REVISAR_TEXTO, nodosDeLaLlamada } from '../model
 const FUENTE = readFileSync(new URL('../conversacion/revision-de-texto.js', import.meta.url), 'utf8').trimEnd();
 // La lectura de un texto entero, de la pieza común. Un armador que deja en el nodo solo lo que usa (`podar`) la quita, porque quien la usa es el código que se pega aquí.
 const COMUN = readFileSync(new URL('../conversacion/proteccion-de-conversacion.js', import.meta.url), 'utf8').trimEnd();
-const ENTERO = COMUN.slice(COMUN.indexOf('const PTG_LEIDO = '));
+const ENTERO = COMUN.slice(COMUN.indexOf('/** El texto o el pie, entero'));
 const PREGUNTA = '¿Revisar el texto?';
 const ANTES = '¿Conversar con el modelo?';
 const DESPUES = 'Armar avisos';
