@@ -98,7 +98,7 @@ export const esperaSuLote = (x: DocumentData, ahoraMs: number): boolean => x['es
 export async function formaCopiada(db: Firestore, tenantId: string, telefono: string): Promise<string | null> {
   const formas = formasDelTelefono(telefono);
   const copiados = leerCopiados((await db.doc(`tenants/${tenantId}/crmExterno/copiados`).get()).data());
-  const eventos = await db.collection(`tenants/${tenantId}/salidaCrm`).where('telefono', 'in', formas).select('telefono', 'estado', 'motivo', 'pudoLlegar').get();
+  const eventos = await db.collection(`tenants/${tenantId}/salidaCrm`).where('telefono', 'in', formas).select('telefono', 'estado', 'motivo', 'pudoLlegar', 'noLlego').get();
   const entregados = new Set(eventos.docs.filter((x) => pudoEntregarse(x.data())).map((x) => x.get('telefono')));
   return formas.find((t) => entregados.has(t) || copiados.has(huellaCorta(huellaDeTelefono(tenantId, t)))) ?? null;
 }
@@ -159,7 +159,7 @@ export async function abrirRetiros(d: DepsRetiros, tenantId: string, { activo, h
   // Lo que la bandeja entregó (o pudo entregar) desde la pasada anterior. Lo recién tocado se vuelve a leer: no se pierde un empate.
   let consulta = d.db.collection(`tenants/${tenantId}/salidaCrm`).orderBy('actualizadoEn');
   if (hasta) consulta = consulta.startAt(hasta);
-  const cosecha = (await consulta.limit(TOPE_DE_COSECHA).select('telefono', 'estado', 'motivo', 'pudoLlegar', 'actualizadoEn').get()).docs;
+  const cosecha = (await consulta.limit(TOPE_DE_COSECHA).select('telefono', 'estado', 'motivo', 'pudoLlegar', 'noLlego', 'actualizadoEn').get()).docs;
   if (cosecha.length >= TOPE_DE_COSECHA) {
     logger.warn('crm-externo: la lectura de la bandeja llegó al tope; sigue en la próxima pasada', { tenantId, codigo: 'cosecha_al_tope' });
   }

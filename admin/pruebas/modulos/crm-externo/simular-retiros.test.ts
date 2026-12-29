@@ -32,6 +32,7 @@ describe('simular-retiros', () => {
     await de(`retirosCrm/${huellaDeTelefono(T, tel(1))}`).set({ estado: 'hecho' });
     await de('salidaCrm/x').set({ telefono: tel(2), estado: 'enviado' });
     await de('salidaCrm/y').set({ telefono: tel(6), estado: 'excluido' });
+    await de('salidaCrm/z').set({ telefono: tel(5), pudoLlegar: true, noLlego: true });
     await de('crmExterno/copiados').set({ datos: huellaCorta(huellaDeTelefono(T, tel(3))) });
     await de('crmExterno/replica').set({ datos: JSON.stringify({ a: { r: 1, e: 1, n: 5, p: huellaDeTelefono(T, tel(4)) } }) });
     const foto = async () => JSON.stringify((await Promise.all((await db.doc(`tenants/${T}`).listCollections()).map((c) => c.get()))).flatMap((q) => q.docs.map((x) => [x.ref.path, x.updateTime.toMillis()])));

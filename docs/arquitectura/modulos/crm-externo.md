@@ -206,6 +206,7 @@ sin motivo ni nombre. El CRM borra el contacto y desde entonces ignora lo que ll
 - **Qué cuenta como copiado:** una fila o un evento que llegó o pudo llegar. Las huellas se guardan en `crmExterno/copiados`,
   porque la bandeja vence a los 7 días. Antes de enviar la primera fila de un contacto se anota en `enVuelo`; y un evento con una
   reserva vencida se marca `pudoLlegar`: si el proceso muere entre enviar y guardar, no se pierde la constancia.
+  Un 401, 403 o 429 no cuenta (`noLlego`), salvo un envío previo de resultado incierto.
 - **El teléfono es el mismo que se copió.** En un móvil de Argentina la hoja puede traerlo sin el 9 y la conversación con él: se
   retira cada forma que se haya copiado, y ninguna de las dos vuelve a salir.
 - **`event_id`:** al azar, se guarda antes de enviar y todo reintento lo repite.

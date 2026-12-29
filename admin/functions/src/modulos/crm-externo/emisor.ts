@@ -68,9 +68,9 @@ async function reservar(db: Firestore, ref: DocumentReference, ahoraMs: number):
     const idEnvio = typeof doc['idEnvio'] === 'string' ? doc['idEnvio'] : intentado ? ref.id : idDeEnvio();
     tx.update(ref, {
       reservadoHasta: Timestamp.fromMillis(ahoraMs + RESERVA_MS), porReintentar: true, idEnvio,
-      ...(murio ? { pudoLlegar: true, actualizadoEn: FieldValue.serverTimestamp() } : {}),
+      ...(murio ? { pudoLlegar: true, noLlego: FieldValue.delete(), actualizadoEn: FieldValue.serverTimestamp() } : {}),
     });
-    return { ...doc, idEnvio };
+    return { ...doc, idEnvio, ...(murio ? { pudoLlegar: true, noLlego: false } : {}) };
   });
 }
 
@@ -94,7 +94,7 @@ export async function procesarEventoCrm(d: DepsEmisor): Promise<void> {
     }
   };
   const reintentar = async (codigo: string): Promise<never> => {
-    await reintento(ref, tenantId, tipo, codigo);
+    await reintento(ref, tenantId, tipo, codigo, doc['pudoLlegar'] === true && doc['noLlego'] !== true);
     throw new ErrorDeReintento(codigo);
   };
   const esBaja = doc['noContactar'] === true || doc['optInMarketing'] === false;
@@ -164,12 +164,14 @@ export async function procesarEventoCrm(d: DepsEmisor): Promise<void> {
   await marcar(decision.final, decision.motivo);
 }
 
-async function reintento(ref: DocumentReference, tenantId: string, tipo: string, codigo: string): Promise<void> {
+async function reintento(ref: DocumentReference, tenantId: string, tipo: string, codigo: string, yaPudo: boolean): Promise<void> {
   await ref.update({
     intentos: FieldValue.increment(1), ultimoCodigo: codigo, actualizadoEn: FieldValue.serverTimestamp(),
     reservadoHasta: FieldValue.delete(),
-    // La petición salió y pudo llegar (no es así si faltó el secreto o no resolvió el nombre).
-    ...(codigo === 'sin_secreto' || codigo === 'dns_sin_respuesta' || codigo === 'DnsSinRespuesta' ? {} : { pudoLlegar: true }),
+    // La petición salió y pudo llegar (no es así si faltó el secreto o no resolvió el nombre). `noLlego`: el CRM contestó que no la
+    // aplicó, así que no prueba una copia; un intento anterior de resultado incierto pesa más. La réplica solo mira `pudoLlegar`.
+    ...(codigo === 'sin_secreto' || codigo === 'dns_sin_respuesta' || codigo === 'DnsSinRespuesta' ? {}
+      : { pudoLlegar: true, noLlego: /^http_(401|403|429)$/.test(codigo) && !yaPudo }),
   });
   logger.warn('crm-externo: reintento', { tenantId, tipo, estado: 'reintentar', codigo });
 }

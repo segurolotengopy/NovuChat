@@ -654,4 +654,77 @@ describe('bajas, con el interruptor encendido', () => {
     await emitir('baja');
     expect(bajas().map((c) => c.contact.phone_e164)).toEqual([recibidos[0]!.c.contact.phone_e164]);
   });
+  const consentir = (id: string, extra: Record<string, unknown> = {}) => evento(id, tel(1), { tipo: 'consent.updated', noContactar: true, ...extra });
+  const previoYBaja = async (tipo: 'visto' | 'consentimiento', respuestas: Respuesta[], cosechar: boolean) => {
+    await sembrar(A, [], false);
+    if (tipo === 'visto') await evento('previo', tel(1)); else await consentir('previo');
+    for (const r of respuestas) { responder = () => r; await emitir('previo').catch(() => {}); }
+    responder = normal;
+    await proteger(tel(1));
+    if (cosechar) await pasada();
+    intentos = [];
+    await baja(1);
+  };
+  it.each([
+    ['contact.seen con 429', 'visto', 429, false], ['contact.seen con 429, ya cosechado', 'visto', 429, true],
+    ['contact.seen con 401', 'visto', 401, false], ['contact.seen con 403', 'visto', 403, false],
+    ['una baja con 429', 'consentimiento', 429, false], ['una baja con 401', 'consentimiento', 401, true], ['una baja con 403', 'consentimiento', 403, true],
+  ] as const)('NIEGA: lo único previo fue %s: la baja no crea el contacto, ni hay retiro', async (_n, tipo, status, cosechar) => {
+    await previoYBaja(tipo, [{ status }, { status }], cosechar);
+    await anotarYEnviar();
+    expect(intentos).toEqual([]);
+    expect((await db.collection(`tenants/${A}/retirosCrm`).get()).size).toBe(0);
+  });
+  it.each([
+    ['corte y después 429', ['corte', { status: 429 }]], ['503 y después 429', [{ status: 503 }, { status: 429 }]], ['429 y después 503', [{ status: 429 }, { status: 503 }]],
+    ['503, 429 y 429', [{ status: 503 }, { status: 429 }, { status: 429 }]],
+  ] as Array<[string, Respuesta[]]>)('un envío previo de resultado incierto pesa más: %s', async (_n, respuestas) => {
+    await previoYBaja('visto', respuestas, false);
+    expect(intentos.map((c) => c.event_type)).toEqual(['consent.updated']);
+    await anotarYEnviar();
+    expect(retiros()).toHaveLength(1);
+  });
+  it('un proceso que murió tras un 429 vuelve a dejar la duda, también si el intento siguiente da 429', async () => {
+    await sembrar(A, [], false);
+    const muerto = { reservadoHasta: Timestamp.fromMillis(reloj - 1), porReintentar: true, pudoLlegar: true, noLlego: true };
+    await evento('previo', tel(1), muerto);
+    responder = () => ({ status: 429 });
+    await emitir('previo').catch(() => {});
+    expect((await db.doc(`tenants/${A}/salidaCrm/previo`).get()).data()).toMatchObject({ pudoLlegar: true, noLlego: false });
+    // Y si ya no puede reenviarse, la reserva sola alcanza.
+    await evento('otro', tel(2), muerto);
+    await proteger(tel(2));
+    await emitir('otro');
+    const d = (await db.doc(`tenants/${A}/salidaCrm/otro`).get()).data()!;
+    expect([d['estado'], d['pudoLlegar'], d['noLlego']]).toEqual(['excluido', true, undefined]);
+  });
+  it('una falla de DNS después de un 429 no crea una duda que no había', async () => {
+    await sembrar(A, [], false);
+    await evento('previo', tel(1));
+    responder = () => ({ status: 429 });
+    await emitir('previo').catch(() => {});
+    await procesarEventoCrm({ ...deps(), resolverDns: async () => [], tenantId: A, eventId: 'previo', ahoraMs: reloj }).catch(() => {});
+    expect((await db.doc(`tenants/${A}/salidaCrm/previo`).get()).data()).toMatchObject({ intentos: 2, noLlego: true });
+  });
+  it('con el interruptor apagado, `noLlego` no cambia la réplica: tras una baja con 429 y quitar la marca, se desdice igual', async () => {
+    const salida = async (sinCampo: boolean) => {
+      await borrar();
+      await interruptor(false);
+      reloj = AHORA; recibidos = [];
+      await sembrar(A, [tel(1)]);
+      await consentir('previo');
+      responder = () => ({ status: 429 });
+      await emitir('previo').catch(() => {});
+      responder = normal;
+      recibidos = []; // ese intento lleva un id al azar
+      // `sinCampo`: el documento tal como lo dejaba la versión anterior.
+      if (sinCampo) await db.doc(`tenants/${A}/salidaCrm/previo`).update({ noLlego: FieldValue.delete() });
+      await db.doc(`tenants/${A}/salidaCrm/previo`).update({ estado: 'caducado', porReintentar: FieldValue.delete() });
+      await pasada();
+      return recibidos.map((x) => x.c);
+    };
+    const [antes, ahora] = [await salida(true), await salida(false)];
+    expect(ahora).toEqual(antes);
+    expect(ahora.map((c) => [c.event_type, c.contact.no_contactar])).toEqual([['lead.synced', false]]);
+  });
 });

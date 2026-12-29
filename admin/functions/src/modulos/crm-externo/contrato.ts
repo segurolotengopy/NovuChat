@@ -102,7 +102,7 @@ export function leerRetiro(status: number, texto: string): { confirmado: boolean
 export const MOTIVO_SUPRIMIDO = 'suppressed_ignored';
 
 /** Un evento de la bandeja que llegó, o pudo llegar, al CRM. */
-export const pudoEntregarse = (x: Record<string, unknown>): boolean => x['pudoLlegar'] === true
+export const pudoEntregarse = (x: Record<string, unknown>): boolean => (x['pudoLlegar'] === true && x['noLlego'] !== true)
   || ((x['estado'] === 'enviado' || x['estado'] === 'duplicado') && x['motivo'] !== MOTIVO_SUPRIMIDO);
 
 /** `crmExterno/copiados` guarda la mitad de cada huella; las que quedaron en vuelo pudieron llegar. */

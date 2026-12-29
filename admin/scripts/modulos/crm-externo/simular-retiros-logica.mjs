@@ -47,7 +47,7 @@ export async function contar(db, tenant) {
     formas.forEach((t) => vistos.add(t));
     const huellas = formas.map((t) => huellaDeTelefono(tenant, t));
     if (huellas.some((h) => retiros.has(h))) { conteo.retirados++; continue; }
-    const eventos = (await de('salidaCrm').where('telefono', 'in', formas).select('estado', 'motivo', 'pudoLlegar').get()).docs;
+    const eventos = (await de('salidaCrm').where('telefono', 'in', formas).select('estado', 'motivo', 'pudoLlegar', 'noLlego').get()).docs;
     const consta = huellas.some((h) => copiados.has(huellaCorta(h))) || eventos.some((e) => pudoEntregarse(e.data()));
     conteo[consta ? 'conConstancia' : 'sinConstancia']++;
   }
