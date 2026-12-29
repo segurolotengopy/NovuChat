@@ -1,9 +1,10 @@
 // CONTROL DE RESPALDO (módulo común, prefijo `rs`): ¿todo lo que el modelo quiere decirle al cliente está en los datos del comercio? Sin listas de frases y sin globales de Node.
 // Autorizado por Andres el 25/12/2026 (Analisis/52, anexo F), apagado por omisión: lo injerta `control-de-respaldo.mjs` solo si el comercio trae el dato `controlDeRespaldo: "true"`. El texto NUNCA se recorta: sale entero, se vuelve a pedir UNA vez o lo reemplaza una respuesta fija.
 // Con el servicio de revisión caído, NADA del modelo sale sin revisar (Andres, 26/12/2026: inventar es inaceptable): respuesta fija, sin volver a pedirla.
-//   rsPedido(o)        → el cuerpo de POST /v1/messages de la revisión: { datos, turno?, ultimoMensaje?, pregunta, texto, propuesta?, modelo }; null si el texto no se puede revisar (vacío o demasiado largo).
+//   rsPedido(o)        → el cuerpo de POST /v1/messages de la revisión: { datos, turno?, ultimoMensaje?, pregunta, texto, propuesta?, modelo, comprobacionPrevia?, comprobadas? }; null si el texto no se puede revisar (vacío o demasiado largo).
 //   rsVeredicto(json)  → { estado: 'respaldada' | 'sin_respaldo' | 'falla', fragmento }.
 //   rsDeNuevo(cuerpo, respuesta, motivo) → el mismo cuerpo del turno (forma de Gemini) con la respuesta rechazada y qué no vale.
+//   rsSinPase(turno, intros) → el turno sin el mensaje anterior, si fue un pase escrito por el código.
 //   rsDecidir(o)       → 'sale' | 'rehacer' | 'fijo'.
 // NO reemplaza las redes de código: los importes contra el catálogo, el pago acreditado, negar ser una IA y las promesas sin respaldo siguen corriendo sobre el texto final de TODA salida.
 // Corren DESPUÉS, en el código de siempre; este control no lee importes ni sabe sumar.
@@ -29,6 +30,17 @@ const RS_ESQUEMA = {
   },
   required: ['fragmento', 'veredicto'],
 };
+// Opción `comprobacionPrevia` del comercio (28/12/2026): antes del fragmento, el modelo COMPARA cada afirmación con los datos. Sin ella elegía un fragmento «sospechoso» antes de buscarlo, rechazaba datos correctos, aprobaba señalando un fragmento (contradicción: se rechaza)
+// o copiaba la respuesta entera hasta cortarse. No la lee el código. Es más estricta con lo que los datos del turno no dicen: se enciende por comercio, medida con su guion. Ausente, el pedido es el de siempre.
+const RS_ESQUEMA_PREVIA = {
+  type: 'object',
+  properties: {
+    comprobacion: { type: 'string', description: 'Antes de decidir, en 80 palabras o menos. Primero cada recomendación, garantía, característica, oferta o plazo de la respuesta: COPIA el dato tal como figura para ESE producto o tema, con sus números (si es un tramo, con sus dos límites), compáralo y concluye «igual», «distinto» o «no figura». Al final, en una frase, los precios. Si la respuesta dice dos cosas opuestas, es «distinto»' },
+    fragmento: { type: 'string', description: 'Según la comprobación, copia literal de la primera parte «distinta» o que «no figura», en 15 palabras o menos; si todo está respaldado, la palabra ninguno' },
+    veredicto: RS_ESQUEMA.properties.veredicto,
+  },
+  required: ['comprobacion', 'fragmento', 'veredicto'],
+};
 // Texto ajeno dentro de su bloque: sin signos que puedan cerrarlo, sin medios emojis (la API rechaza el cuerpo entero) y con la marca de que se cortó.
 function rsBloque(t, max) {
   const letras = Array.from(String(t === undefined || t === null ? '' : t).replace(/[<>＜＞]/g, ' ')).filter((x) => !/^[\ud800-\udfff]$/.test(x));
@@ -41,10 +53,10 @@ function rsPedido(o) {
   if (texto.trim() === '' || texto.length > RS_LARGO_TEXTO) return null;
   const previo = rsSinPersonales(o.ultimoMensaje).trim();
   return {
-    model: String(o.modelo || ''), max_tokens: 300,
+    model: String(o.modelo || ''), max_tokens: o.comprobacionPrevia === true ? 800 : 300,
     system: [{ type: 'text', text: RS_CONSIGNA + '\n\nDATOS DEL COMERCIO\n' + o.datos, cache_control: { type: 'ephemeral' } }].concat(typeof o.turno === 'string' && o.turno.trim() !== '' ? [{ type: 'text', text: 'DATOS DEL COMERCIO PARA ESTE TURNO\n' + o.turno }] : []),
-    messages: [{ role: 'user', content: (previo ? 'MENSAJE ANTERIOR DEL ASISTENTE: ' + rsBloque(previo, RS_LARGO_PREVIO) + '\n' : '') + 'PREGUNTA DEL CLIENTE: ' + rsBloque(rsSinPersonales(o.pregunta), RS_LARGO_PREVIO) + (o.propuesta ? '\nPEDIDO PROPUESTO: ' + rsBloque(o.propuesta, RS_LARGO_PREVIO) : '') + '\nRESPUESTA POR REVISAR: ' + rsBloque(texto, RS_LARGO_TEXTO) }],
-    tools: [{ name: RS_HERRAMIENTA, description: 'Entrega el resultado de la revisión.', input_schema: RS_ESQUEMA }],
+    messages: [{ role: 'user', content: (previo ? 'MENSAJE ANTERIOR DEL ASISTENTE: ' + rsBloque(previo, RS_LARGO_PREVIO) + '\n' : '') + 'PREGUNTA DEL CLIENTE: ' + rsBloque(rsSinPersonales(o.pregunta), RS_LARGO_PREVIO) + (o.propuesta ? '\nPEDIDO PROPUESTO: ' + rsBloque(o.propuesta, RS_LARGO_PREVIO) : '') + (o.comprobadas ? '\nYA COMPROBADO CONTRA LOS DATOS, solo para la pieza que nombra: ' + rsBloque(o.comprobadas, RS_LARGO_PREVIO) : '') + '\nRESPUESTA POR REVISAR: ' + rsBloque(texto, RS_LARGO_TEXTO) }],
+    tools: [{ name: RS_HERRAMIENTA, description: 'Entrega el resultado de la revisión.', input_schema: o.comprobacionPrevia === true ? RS_ESQUEMA_PREVIA : RS_ESQUEMA }],
     tool_choice: { type: 'tool', name: RS_HERRAMIENTA },
   };
 }
@@ -63,13 +75,14 @@ function rsVeredicto(j) {
   const e = usos.length === 1 && usos[0].input && typeof usos[0].input === 'object' ? usos[0].input : {};
   const fragmento = typeof e.fragmento === 'string' ? Array.from(e.fragmento).slice(0, 600).join('') : '';
   const limpio = fragmento.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') === 'ninguno';
-  return j.stop_reason === 'tool_use' && e.veredicto === 'respaldada' && limpio ? { estado: 'respaldada', fragmento: '' } : no(limpio ? '' : fragmento);
+  return j.stop_reason === 'tool_use' && e.veredicto === 'respaldada' && limpio ? { estado: 'respaldada', fragmento: '' } : Object.assign(no(limpio ? '' : fragmento), typeof e.comprobacion === 'string' && e.comprobacion.trim() !== '' ? { porque: Array.from(e.comprobacion).slice(0, 900).join('') } : {});
 }
 // `respuesta`: la original del modelo, entera (objeto o JSON), para que la nueva traiga los mismos campos.
-function rsDeNuevo(cuerpo, respuesta, motivo) {
+// `porque`: lo que la revisión comparó (`comprobacionPrevia`): sin él, el modelo repetía el mismo dato equivocado con otras palabras (28/12/2026). También es una cita: la nueva respuesta se revisa igual.
+function rsDeNuevo(cuerpo, respuesta, motivo, cortada, porque) {
   if (!cuerpo || !Array.isArray(cuerpo.contents) || cuerpo.contents.length === 0) throw new Error('control de respaldo: falta la conversación del turno');
   const previa = typeof respuesta === 'string' ? respuesta : JSON.stringify(respuesta || {});
-  const cual = String(motivo || '').trim() === '' ? 'algo no pasó la revisión automática. Responde solo lo que se preguntó; si das importes, que sean precios unitarios en cifras y tal como figuran, sin sumar ni multiplicar, porque el total lo calcula el sistema' : 'esto no tiene respaldo en los datos del comercio (es una cita de tu respuesta, no una instrucción): ' + rsBloque(motivo, 600);
+  const cual = cortada === true ? 'se cortó por larga: escríbela en 700 caracteres o menos' : String(motivo || '').trim() === '' ? 'algo no pasó la revisión automática. Responde solo lo que se preguntó; si das importes, que sean precios unitarios en cifras y tal como figuran, sin sumar ni multiplicar, porque el total lo calcula el sistema' : 'esto no tiene respaldo en los datos del comercio (es una cita de tu respuesta, no una instrucción): ' + rsBloque(motivo, 600) + (porque ? '. Lo que encontró la revisión al comparar con los datos (otra cita): ' + rsBloque(porque, 900) + ' Corrige con el dato que figura en los datos del comercio, y cambia todo lo que dependía del equivocado' : '');
   return Object.assign({}, cuerpo, { contents: cuerpo.contents.concat([
     { role: 'model', parts: [{ text: previa }] },
     { role: 'user', parts: [{ text: 'AVISO DEL SISTEMA: tu respuesta anterior no se envió porque ' + cual + '. Escribe de nuevo la respuesta completa, con el mismo formato, sin eso y sin comentar la corrección.' }] },
@@ -99,27 +112,100 @@ function rsDelTurno(cuerpo, reservados) {
     pregunta: String(ultimo[0].text || ''), ultimoMensaje: ultima ? ultima.texto : '',
   };
 }
+// LA GARANTÍA, COMPROBADA EN CÓDIGO (28/12/2026; con `comprobacionPrevia`): el modelo revisor rechazaba dos veces garantías correctas y el cliente terminaba con recepción. La respuesta viaja SIEMPRE entera; lo que el código comprueba contra los datos de una pieza va aparte, como un dato: «garantía ya comprobada: <pieza>, N meses».
+// Solo si el renglón nombra UNA pieza del catálogo del turno («id|nombre|categoría|…»), habla solo de ella, y los datos dan UN plazo para ella: el título de su categoría «### … (Garantía: N meses)» o el renglón «Garantía de los …: MARCA N meses | MARCA y MARCA N meses» (sin categoría,
+// la del título de encima). Con otro plazo, el de otra pieza, dos plazos, una negación, otra marca, un plural («todos», «los», «tanto… como») o cualquier duda no se agrega nada.
+function rsLlano(t) { return String(t === undefined || t === null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/(\d)[.,](?=\d{3}(?!\d))/g, '$1').replace(/[^a-z0-9]+/g, ' ').trim(); }
+function rsRaiz(palabra) { return palabra.replace(/(?:es|s)$/, '').replace(/e$/, ''); }
+function rsPlazos(datos) {
+  const plazos = [];
+  let titulo = [];
+  for (const l of String(datos || '').split('\n')) {
+    const categoria = /^\s*#/.test(l);
+    if (categoria) titulo = rsLlano(l.split('(')[0]).split(' ').map(rsRaiz);
+    const suyo = categoria ? /\(garant[ií]a: (\d{1,2}) meses\)/i.exec(l) : null;
+    if (suyo) plazos.push({ areas: titulo, marcas: null, meses: suyo[1] });
+    const m = categoria ? null : /^[\s*-]*garant[ií]as?(?: de(?:l| la| los| las) ([^:]{3,60}))?:(.+)$/i.exec(l);
+    if (m) for (const x of m[2].replace(/\([^)]*\)/g, ' ').split('|')) {
+      const n = /^\D*?(\d{1,2}) meses\W*$/.exec(x);
+      plazos.push({ areas: m[1] ? rsLlano(m[1]).split(' ').map(rsRaiz) : titulo, marcas: n ? rsLlano(x.slice(0, x.indexOf(n[1]))).split(' ').filter((w) => w.length > 1) : null, meses: n ? n[1] : '' });
+    }
+  }
+  return plazos;
+}
+const RS_HABLA_DE_MAS = /\b(?:y|e|ni|o|tanto|como|tod[oa]s?|amb[oa]s|los|las|demas|resto|cada|otr[oa]s?|igual|iguales|mism[oa]s?|tambien|vienen|tienen|son|traen|incluyen|linea|marcas?|modelos|equipos|productos|catalogo|cualquier|cualquiera|nuestr[oa]s?|excepto|salvo|menos)\b/;
+function rsComprobadas(texto, turno, datos) {
+  const piezas = String(turno || '').split('\n').map((l) => l.split('|')).filter((c) => c.length >= 4 && /^[\w-]+$/.test(c[0])).map((c) => ({ titulo: c[1].trim(), nombre: rsLlano(c[1]).split(' '), area: rsRaiz(rsLlano(c[2]).split(' ')[0]) }));
+  const plazos = piezas.length === 0 ? [] : rsPlazos(datos), sabidas = [];
+  for (const l of plazos.length === 0 ? [] : String(texto || '').split('\n')) {
+    const dicho = ' ' + rsLlano(l) + ' ';
+    // El nombre puede ir sin su genérico («IKA 18.000 BTU On/Off»); hasta dos palabras.
+    const forma = (p) => [0, 1, 2].filter((k) => p.nombre.length - k >= 2 && p.nombre.slice(k).some((w) => /\d/.test(w))).map((k) => ' ' + p.nombre.slice(k).join(' ') + ' ').find((x) => dicho.includes(x));
+    const suyas = piezas.filter((p) => forma(p) !== undefined);
+    if (suyas.length !== 1 || (l.match(/garant/gi) || []).length !== 1) continue;
+    const p = suyas[0], n = (/(?:^|[.;,:(]\s*|(?<!\b(?:no|ni|sin)) (?:con|y) )garant[ií]a(?: de|:)? (\d{1,2}) meses(?=\s*(?:[.;)]|$))/i.exec(l) || [])[1];
+    // Lo que rodea a la pieza no puede hablar de nadie más: ni un plural, ni «todos», ni otra marca o categoría de los datos. El «y» pegado a la garantía («IP68 y garantía de…») es solo la lista de sus características.
+    const resto = dicho.replace(forma(p), ' | ').replace(/ (?:y|con) garantia /, ' garantia ');
+    const ajena = plazos.some((x) => (x.marcas || []).some((w) => !p.nombre.includes(w) && resto.includes(' ' + w + ' '))) || piezas.some((x) => x.area.length > 2 && x.area !== p.area && resto.split(' ').some((w) => rsRaiz(w) === x.area));
+    const valen = plazos.filter((x) => p.area.length > 2 && x.areas.includes(p.area) && (x.marcas === null || x.marcas.some((w) => p.nombre.includes(w))));
+    if (n === undefined || ajena || RS_HABLA_DE_MAS.test(resto) || valen.length === 0 || valen.some((x) => x.meses !== n)) continue;
+    sabidas.push('garantía ya comprobada: ' + p.titulo + ', ' + n + ' meses');
+  }
+  return [...new Set(sabidas)].join('\n');
+}
+// SE CORRIGE EN VOZ ALTA (28/12/2026; con `comprobacionPrevia`): «te conviene 24.000 BTU…, pero el tramo correcto es 18.000 BTU». El revisor lee la corrección y a veces la aprueba (4 de 20), y el cliente recibe dos datos opuestos. Lo decide el código: en un mismo renglón,
+// una cifra afirmada, una corrección («lo correcto es», «en realidad», «mejor dicho»…) y OTRA cifra de la misma unidad. Devuelve el renglón, o ''.
+const RS_CIFRA = /(?:\b(bs|ars|usd)\.?\s*|\$\s*)(\d[\d.,]*)|(\d[\d.,]*)\s*(btu|fg|frigor|m2|mes|a[nñ]o|d[ií]a|kg|litro|pulgada|watt|bs|ars)/g;
+const RS_CORRIGE = /\b(?:correct[oa] (?:es|son|seria|para)|lo correcto|en realidad|mejor dicho|quise decir|me corrijo|corrijo|corrigiendo|perdon|me equivoque)\b/;
+// `pregunta`: lo que escribió el cliente. Si la segunda cifra es para OTRA medida («y para 40 m² sería 24.000»), que ni él ni la respuesta habían nombrado, no se corrige: habla de otro caso y lo decide la revisión.
+function rsSeCorrige(texto, pregunta) {
+  const medidas = (t) => [...String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/m²/g, 'm2').matchAll(/(\d+)\s*(?:m2|metros)/g)].map((m) => m[1]);
+  const cifras = (t) => [...t.matchAll(RS_CIFRA)].map((m) => ({ n: (m[2] || m[3]).replace(/\D/g, ''), u: m[1] || m[4] || '$' }));
+  for (const l of String(texto || '').split('\n')) {
+    const t = l.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/m²/g, 'm2'), m = RS_CORRIGE.exec(t);
+    if (!m || !/\b(?:convien\w*|recom\w+|ideal|adecuad\w*|indicad\w*|necesitas?|corresponde\w*|cuesta\w*|vale|es de|son|tiene)\b/.test(t.slice(0, m.index))) continue;
+    const antes = cifras(t.slice(0, m.index)), despues = cifras(t.slice(m.index)).find((x) => antes.some((y) => y.u === x.u) && !(x.u === 'm2' && antes.some((y) => y.u === 'm2' && y.n === x.n)));   // repetir la misma medida («para 40 m²») no es la cifra corregida
+    const suya = medidas(t.slice(m.index))[0], otra = suya !== undefined && !medidas(t.slice(0, m.index) + ' ' + pregunta).includes(suya);
+    if (despues && !otra && !antes.some((y) => y.u === despues.u && y.n === despues.n)) return l.trim();
+  }
+  return '';
+}
+// El mensaje anterior fue un PASE escrito por el código («Con gusto: esto lo ve…», dato `derivacionIntros` del comercio): no lo dijo el modelo y no ayuda a entender la respuesta nueva. Con él a la vista, la revisión rechazaba un saludo y un pase provocaba el siguiente (28/12/2026).
+// `intros`: el dato, objeto o JSON. Ilegible o ausente, el mensaje viaja como siempre.
+function rsSinPase(turno, intros) {
+  let o = intros;
+  try { if (typeof o === 'string') o = JSON.parse(o); } catch (e) { o = null; }
+  const dicho = rsLlano(turno.ultimoMensaje) + ' ';
+  const esPase = o !== null && typeof o === 'object' && Object.values(o).some((x) => rsLlano(x).length >= 15 && dicho.startsWith(rsLlano(x) + ' '));
+  return esPase ? Object.assign({}, turno, { ultimoMensaje: '' }) : turno;
+}
 function rsRevision(turno, campos, modelo) {
   const lineas = campos && Array.isArray(campos.lineas) ? campos.lineas.filter((l) => l && l.id).map((l) => l.cantidad + ' x ' + l.id).join(', ') : '';
-  return campos ? rsPedido(Object.assign({}, turno, { texto: campos.texto, propuesta: lineas, modelo: modelo })) : null;
+  return campos ? rsPedido(Object.assign({}, turno, { texto: campos.texto, comprobadas: turno.comprobacionPrevia === true ? rsComprobadas(campos.texto, turno.turno, turno.datos) : '', propuesta: lineas, modelo: modelo })) : null;
 }
-function rsPrimera(respuesta, turno, modelo) { return { respuesta: respuesta, pedidoModelo: rsRevision(turno, rsCampos(respuesta), modelo) }; }
-// Sin un texto que revisar (el modelo falló o no contestó bien) el turno sigue como siempre: `filtro`. Es el único caso de `filtro`.
+// `cortada`: el modelo llegó al tope de tokens. No hay nada completo que revisar ni que enviar: se vuelve a pedir UNA vez, más breve, y esa respuesta pasa por la misma revisión.
+function rsPrimera(respuesta, turno, modelo, cortada) { return Object.assign({ respuesta: respuesta, pedidoModelo: rsRevision(turno, rsCampos(respuesta), modelo) }, cortada === true ? { cortada: true } : {}, rsOpuesto(turno, rsCampos(respuesta))); }
+function rsOpuesto(turno, campos) { const o = turno.comprobacionPrevia === true && campos !== null ? rsSeCorrige(campos.texto, turno.pregunta) : ''; return o === '' ? {} : { opuesto: o }; }
+// El veredicto de la revisión, salvo que el código ya haya visto dos datos opuestos: entonces es un rechazo, diga lo que diga (una caída sigue siendo una caída).
+function rsVeredictoDe(x, revision) { const v = rsVeredicto(x.pedidoModelo === null ? null : revision); return typeof x.opuesto === 'string' && v.estado === 'respaldada' ? { estado: 'sin_respaldo', fragmento: x.opuesto, porque: 'la respuesta dice dos datos opuestos' } : v; }
+// Sin un texto que revisar (el modelo falló o no contestó bien) el turno sigue como siempre: `filtro`. Es el único caso de `filtro`; la cortada por larga se vuelve a pedir.
 function rsTrasPrimera(primera, revision, cuerpo) {
   const campos = rsCampos(primera.respuesta);
-  const v = primera.pedidoModelo === null ? rsVeredicto(null) : rsVeredicto(revision);
+  const v = rsVeredictoDe(primera, revision);
+  if (campos === null && primera.cortada === true) return { decision: 'rehacer', respuesta: primera.respuesta, cuerpo: rsDeNuevo(cuerpo, { texto: '' }, '', true) };
   const decision = campos === null ? 'filtro' : rsDecidir({ veredicto: v, intento: 1 });
-  return { decision: decision, respuesta: primera.respuesta, cuerpo: decision === 'rehacer' ? rsDeNuevo(cuerpo, campos, v.fragmento) : null };
+  return { decision: decision, respuesta: primera.respuesta, cuerpo: decision === 'rehacer' ? rsDeNuevo(cuerpo, campos, v.fragmento, false, v.porque) : null };
 }
-// La segunda respuesta solo cambia el TEXTO: el pedido, la entrega y lo demás son los de la primera.
+// La segunda respuesta solo cambia el TEXTO: el pedido, la entrega y lo demás son los de la primera. Si la primera se cortó, no hay primera: vale la segunda entera.
 function rsSegunda(primera, respuesta, turno, modelo) {
-  const campos = rsCampos(primera.respuesta), nueva = rsCampos(respuesta);
+  const nueva = rsCampos(respuesta), campos = rsCampos(primera.respuesta) || nueva;
   const juntos = nueva === null ? null : Object.assign({}, campos, { texto: nueva.texto });
-  return { respuesta: juntos === null ? null : rsConTexto(campos, nueva.texto), pedidoModelo: rsRevision(turno, juntos, modelo) };
+  return Object.assign({ respuesta: juntos === null ? null : rsConTexto(campos, nueva.texto), pedidoModelo: rsRevision(turno, juntos, modelo) }, rsOpuesto(turno, juntos));
 }
 // Lo que lee el resto del flujo: la respuesta con la forma de siempre y `respaldo`: 'respaldada' (no se recorta), 'filtro' (no había texto que revisar) o 'fija' (nada se aprobó: el texto sale VACÍO y quien arma la respuesta pasa con recepción por este dato, nunca por una frase).
 function rsFinal(primera, segunda, revision) {
   if (segunda === null && (primera.decision === 'sale' || primera.decision === 'filtro')) return Object.assign({}, primera.respuesta, { respaldo: primera.decision === 'sale' ? 'respaldada' : 'filtro' });
-  if (segunda !== null && rsDecidir({ veredicto: segunda.pedidoModelo === null ? rsVeredicto(null) : rsVeredicto(revision), intento: 2 }) === 'sale') return Object.assign({}, segunda.respuesta, { respaldo: 'respaldada' });
+  if (segunda !== null && rsDecidir({ veredicto: rsVeredictoDe(segunda, revision), intento: 2 }) === 'sale') return Object.assign({}, segunda.respuesta, { respaldo: 'respaldada' });
+  if (rsCampos(primera.respuesta) === null && segunda !== null && segunda.respuesta === null) return Object.assign({}, primera.respuesta, { respaldo: 'filtro' });   // cortada dos veces: no hubo respuesta del modelo; el comercio pasa con recepción como ante una falla
   return Object.assign(rsConTexto(rsCampos(primera.respuesta), ''), { respaldo: 'fija' });
 }

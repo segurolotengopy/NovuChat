@@ -288,7 +288,7 @@ const VX_ESQUEMA_RESPUESTA = Object.assign({}, FV_ESQUEMA_RESPUESTA, {
 // último turno del cliente lleva su mensaje (parte 0) y el CONTEXTO DEL TURNO (parte 1, `vxContextoTurno`). El historial del modelo va en el MISMO formato que se le pide (`{"texto": …}`): en texto plano imitaba el texto plano y respondía sin JSON (#1032 de Walisuma).
 function vxCuerpoModelo(c) {
   const temp = Number(c.base && c.base.temperatura);
-  const generacion = { temperature: Number.isFinite(temp) && temp >= 0 && temp <= 1 ? temp : 0.4, maxOutputTokens: 900, responseMimeType: 'application/json', responseSchema: VX_ESQUEMA_RESPUESTA };
+  const generacion = { temperature: Number.isFinite(temp) && temp >= 0 && temp <= 1 ? temp : 0.4, maxOutputTokens: 1500, responseMimeType: 'application/json', responseSchema: VX_ESQUEMA_RESPUESTA };
   return kxCuerpo(vxPromptEstable(c), kxContenidos(kxRecientes(c.ficha.hist, c.ahora, c.ficha.ultimoMs), vxContextoTurno(c), cbLinea(String(c.plan.textoCliente || '').replace(/<<<|>>>/g, ' '), 1500), 1500), generacion);
 }
 // `vxModelo(base)` (el modelo es DATO del comercio, `modelo` de «Config base») vive en `externo-base.js` (agente A); el integrador quitó aquí la copia del agente B, que repetía la función.
@@ -313,7 +313,7 @@ function vxContexto() {
   const panel = pnlPanelDe(cnPrimero('Traer configuración'));
   const mercado = ceMercadoDePrefijo(from) || 'BO';   // otro país: se atiende como Bolivia (decisión de Andres, 20/11/2026)
   const catalogo = vxCatalogo(cnPrimero('Traer catálogo'), ahora, base, mercado);
-  VX_SALUDO_CON_IA = base.saludoConIA !== false && base.saludoConIA !== 'false'; VX_METODO_LIBRE = vxMetodoLibre({ base: base });   // dato del comercio: cómo se presenta (ver `vxSeguro`)
+  VX_SALUDO_CON_IA = base.saludoConIA !== false && base.saludoConIA !== 'false'; VX_METODO_LIBRE = vxMetodoLibre({ base: base }); VX_OFRECE_SIN_PASE = vxOfreceSinPase(base, plan.textoCliente);   // dato del comercio: cómo se presenta (ver `vxSeguro`)
   return {
     cfg: cfg, base: base, t: t, puerta: puerta, plan: plan, from: from, ahora: ahora, panel: panel, catalogo: catalogo, mercado: mercado, respCatalogo: cnPrimero('Traer catálogo'),
     vendibles: catalogo.ok === true ? catalogo.vendibles : [], vendiblesOtroMercado: vxOtrosVendibles(from, ahora, base, plan.textoCliente || t.texto), cobro: pnlCobro(panel), modos: vxModos(base), enlace: ttEnlaceConPais(vxEnlaceCatalogo(base, panel), mercado),   // con `pais=ar` o `pais=bo` según el prefijo del remitente (código, nunca el modelo)
@@ -333,7 +333,7 @@ function vxAvisoConsulta(c, clave) {
   // El aviso de «sin avance» tiene su propio reloj: no tapa un aviso real posterior (factura, volumen, persona) ni lo tapa uno de ellos.
   const marca = clave === 'sin_avance' ? f.avisoSinAvanceMs : f.avisoConsultaMs;
   const repetido = marca > 0 && c.ahora - marca >= 0 && c.ahora - marca < VX_VENTANA_CONSULTA_MS;
-  return { tipo: 'consulta', clave: clave, motivo: vxMotivoDeAviso(clave), mensaje: vxParaMemoria(c.plan.textoCliente).slice(0, 160), repetido: repetido };
+  return { tipo: 'consulta', clave: clave, motivo: vxMotivoDeAviso(clave) + (typeof c.plan.acepta === 'string' ? '. Aceptó este ofrecimiento: ' + vxParaMemoria(c.plan.acepta).slice(0, 160) : ''), mensaje: vxParaMemoria(c.plan.textoCliente).slice(0, 160), repetido: repetido };
 }
 function vxDerivar(c, motivo) {
   return { tipo: 'derivar', motivo: motivo, aviso: vxAvisoConsulta(c, motivo) };

@@ -114,12 +114,12 @@ describe('encendido: qué recibe el cliente', () => {
     expect(t.salio).not.toMatch(/soporte/i);
     expect(t.pasos).toEqual(['primera', 'revision']);
   });
-  it('las consultas de revisión reintentan una vez y el control no agrega más de 23 s en el peor caso', () => {
+  it('las consultas de revisión reintentan una vez y el control no agrega más de 45 s en el peor caso', () => {
     const nodo = (n: string): J => (PRODUCCION.nodes as unknown as J[]).find((x) => x['name'] === n)!;
     const peor = (n: string): number => { const x = nodo(n); const veces = x['retryOnFail'] ? Number(x['maxTries']) : 1; return veces * Number(x['parameters'].options.timeout) + (veces - 1) * Number(x['waitBetweenTries'] ?? 0); };
     for (const n of ['Revisar respuesta (Anthropic)', 'Revisar segunda respuesta (Anthropic)']) expect(nodo(n)).toMatchObject({ retryOnFail: true, maxTries: 2, waitBetweenTries: 500 });
     const total = ['Revisar respuesta (Anthropic)', 'Rehacer respuesta (Anthropic)', 'Revisar segunda respuesta (Anthropic)'].reduce((s, n) => s + peor(n), 0);
-    expect(total).toBeLessThanOrEqual(23000);
+    expect(total).toBeLessThanOrEqual(45000);
   });
   it('el modelo cayó: el turno termina como hoy', () => {
     const hoy = textos(hablar(crear({ flujo: APAGADO as never, modeloDice: 'cae', base: CATALOGO_BASE }), ANA, mTexto('¿qué me puedes contar de la tienda?'))).join('\n');
@@ -267,5 +267,41 @@ describe('encendido: qué viaja a la revisión', () => {
     const t = turno({ dice: 'quiero 2 billeteras de cuero', primera: respuesta('Te regalo otra.', { lineas: [{ id: 'billetera-cuero', cantidad: 2, detalle: '' }] }), revision: NO_VALE, segunda: respuesta('Listo.', { lineas: [] }), revision2: VALE });
     expect(t.salio).toMatch(/2 ×|2 x/);
     expect(t.salio).not.toMatch(/regalo/);
+  });
+});
+
+describe('28/12/2026: un pase no provoca otro, y una respuesta larga no se pierde', () => {
+  const CORTADA: J = { stop_reason: 'max_tokens', content: [{ type: 'tool_use', name: 'responder', input: { texto: 'El IKA cuesta 4.3' } }] };
+  it('tras un pase, la revisión del turno siguiente no ve el texto del pase; NEGADO: sí ve lo que dijo el modelo', () => {
+    const vistas: string[] = [];
+    let dicho = '';
+    const segundoTurno = (primero: J, pregunta: string): string => {
+      let r = primero;
+      const m = crear({ flujo: ENCENDIDO as never, base: CATALOGO_BASE, dobles: { 'Conversar con el modelo (Anthropic)': () => r, 'Revisar respuesta (Anthropic)': (ll: J) => { vistas.push(JSON.stringify(ll['cuerpo'].messages)); return VALE; }, 'Conversar con el modelo': undefined } as never });
+      dicho = textos(hablar(m, ANA, mTexto(pregunta))).join(' ');
+      r = respuesta(BUENA);
+      hablar(m, ANA, mTexto('¿son nuevos?'));
+      return vistas[vistas.length - 1]!;
+    };
+    expect(segundoTurno(respuesta('Te paso con recepción.', { quiereHablar: true }), 'quiero hablar con una persona')).not.toContain('MENSAJE ANTERIOR');
+    expect(dicho).toContain('Ya avisé a recepción');
+    expect(segundoTurno(respuesta(BUENA), '¿qué me puedes contar de la tienda?')).toContain('MENSAJE ANTERIOR');
+  });
+  it('cortada por larga: se vuelve a pedir y sale la breve, revisada; NEGADO: el trozo no sale y, cortada dos veces, pasa con recepción', () => {
+    const t = turno({ primera: CORTADA, revision: PEDIDO_MALO, segunda: respuesta(BUENA), revision2: VALE });
+    expect(t.salio).toContain(BUENA);
+    const dos = turno({ primera: CORTADA, revision: PEDIDO_MALO, segunda: CORTADA, revision2: PEDIDO_MALO });
+    expect(t.salio + dos.salio).not.toContain('4.3');
+    expect(dos.salio).toMatch(/recepci[oó]n/i);
+    expect(dos.r.mensajes).toHaveLength(1);
+  });
+  it('una respuesta larga con pase llega en renglones enteros, con el pase, en UN mensaje de hasta 1.024', () => {
+    const larga = Array.from({ length: 14 }, (_, i) => `• Dato ${i + 1} de la tienda: los equipos son nuevos y tienen garantía oficial de fábrica.`).join('\n');
+    const t = turno({ primera: respuesta(larga + '\n\nTe paso con recepción para el resto.', { quiereHablar: true }), revision: VALE });
+    expect(t.r.mensajes).toHaveLength(1);
+    expect(t.salio).toContain('• Dato 3 de la tienda');
+    expect(t.salio).toMatch(/Ya avisé a recepción/);
+    expect(t.salio.length).toBeLessThanOrEqual(1024);
+    for (const l of t.salio.split('\n').filter((x) => x.startsWith('•'))) expect(l).toMatch(/fábrica\.$/);
   });
 });

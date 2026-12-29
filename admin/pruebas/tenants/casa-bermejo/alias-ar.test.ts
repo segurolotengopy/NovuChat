@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { cargarFuente, RAIZ_REPO } from '../../core/fuente-vm';
 import { RUTAS_COMUNES_E3 } from './librerias-comunes-e3';
 import type { LlamadaDoble } from '../../lib/n8n-de-mentira';
-import { ANA, CATALOGO, COMPROBANTE, ENTREGA, PRODUCCION, completarEnvio, PRUEBA, catalogoOk, crear, hablar, mImagen, mTexto, mToque, modelo, textoAlModelo, textos, type Opciones } from './mundo';
+import { ANA, CATALOGO, COMPROBANTE, ENTREGA, PRODUCCION, completarEnvio, PRUEBA, catalogoOk, crear, hablar, mImagen, mTexto, mToque, modelo, panelOk, textoAlModelo, textos, type Opciones } from './mundo';
 
 const BIL = 'billetera-cuero';
 const ARG = ['54', '9', '11', '5550', '0001'].join('');
@@ -412,8 +412,8 @@ describe('el aviso de un pago por alias es una CONFIRMACIÓN, no una consulta (2
     expect(vars[6]).toBe('llegó; falta confirmarlo en el banco');
     expect(JSON.stringify(t.avisos[0]!.payload)).not.toMatch(PROHIBIDO);
   });
-  it('NEGADO: sin la referencia del pedido dice «sin número», nunca el monto', () => {
-    const { m } = conPedido({ base: APROBADAS });
+  it('NEGADO: sin la referencia del pedido dice «sin número», nunca el monto ni la referencia de otro cobro', () => {
+    const { m } = conPedido({ base: APROBADAS, panel: panelOk({ cobro: { activo: true, pendiente: false, regla: 2, pedido: 'ajeno-999' } }) });
     servidor(m, () => abierto(m));
     hablar(m, ARG, mTexto('quiero pagar'));
     // La ficha pierde la referencia mientras el servidor coteja: el aviso se arma sin ella.

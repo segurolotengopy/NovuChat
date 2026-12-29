@@ -758,6 +758,22 @@ Walisuma, shady-curi y los demás flujos no llevan estas piezas y no cambian. La
 `admin/scripts/datos/casa-bermejo/borrador-capacidad-por-m2.json`, sin aplicar. Trae las marcas `{TRATO}` y `{EMOJIS}`, que resuelve
 el flujo versionado (`voz-del-guion.js`): se carga **después** de publicarlo. Lo cierra publicar el versionado, con botón de Andres.
 
+**28/12/2026, sin publicar (control de respaldo sin falsos rechazos, `casa-bermejo.json`):** opción `comprobacionPrevia`, 0 nodos y 0
+mensajes agregados.
+(1) La respuesta viaja siempre entera a la revisión. La garantía que el código comprueba contra la ficha de la **misma** pieza (`rsComprobadas`) va
+además en un bloque aparte, como dato; con otra pieza, otro plazo, un plural o cualquier duda no se agrega nada.
+(2) La revisión compara cada afirmación con los datos antes de decidir, con un tope de 800 tokens (antes 300). Suma entre 220 y 360 tokens de salida
+y cerca de 1,5 segundos por revisión. Solo sale lo que dice «respaldada», sin fragmento y con la respuesta completa. Una respuesta que se
+corrige en voz alta («24.000… pero el tramo correcto es 18.000») se rechaza por código: la revisión sola la aprobaba 4 de 20 veces.
+(3) Si la rechaza, el segundo pedido lleva la comparación como cita, para que el modelo corrija el dato en vez de repetirlo.
+(4) Un pase escrito por el código no viaja a la revisión del turno siguiente (opción `introsDelPase`).
+(5) El tope de la respuesta sube de 900 a 1.500 tokens; si igual se corta, se vuelve a pedir una vez, más breve, y se revisa.
+(6) Cada revisión espera 8 s (antes 4) y el segundo pedido 12 s (antes 6): el control completo puede llegar a 45 s (antes 23) y el peor caso del turno pasa de 64 a 86 s.
+(7) Una respuesta que no cabe con el pase sale en renglones y oraciones enteros, con el pase y el botón; antes se perdía entera.
+(8) «Pasar solo si acepta» (dato `ofrecimientoSinPase`): un ofrecimiento de recepción por mayor, por la ciudad del envío o por la capacidad del equipo sale completo y no pasa en ese turno solo si el mensaje del cliente es, entero, una consulta de compra (precio, disponibilidad, modelos, capacidad o envío), la respuesta no trae otra promesa ni otra pregunta de sí o no, y no hay un pedido, un QR ni un alias en curso. Pasa en el turno siguiente, dentro de 30 minutos, si el cliente acepta o cumple la condición. Todo lo demás pasa y avisa como antes: «si quieres» a secas, el pago, la garantía, «gracias» y cualquier mensaje que no se reconozca entero.
+`walisuma.json` lleva (5, solo el segundo pedido) y (6), con los mismos 45 s, por el código común; (3) está en su código pero no tiene efecto, porque su revisión no devuelve la comparación, y no lleva las opciones de (1), (2) y (4): su pedido de revisión es idéntico al
+de antes (con la comparación rechazaba una respuesta correcta). Lo cierra publicar los dos, con botón de Andres.
+
 ## Atraso declarado al 28/12/2026 (protección de la conversación y alerta de envío incierto): sin publicar
 
 | Flujo | Qué cambia en el versionado |
