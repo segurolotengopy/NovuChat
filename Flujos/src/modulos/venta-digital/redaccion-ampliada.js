@@ -570,7 +570,7 @@ function rxConTextoUtil(util, cuerpo) {
 // El cuerpo del pase con recepción en UN mensaje (28/12/2026): entero si cabe en 1.000 caracteres; si no, sin el dato fijo; si tampoco, lo que cabe en renglones y oraciones enteros (`rxUtilQueCabe`). Antes el cliente perdía la respuesta entera. 0 mensajes agregados.
 function rxPaseQueCabe(util, pase, conUtil, conFijo, vestir) {
   const larga = conFijo.length <= 1000 || conUtil === pase ? conFijo : vestir(conUtil);
-  const cabe = util !== '' && (conUtil === pase || larga.length > 1000) ? rxUtilQueCabe(util, 1000 - vestir(pase).length - 2) : '';
+  const cabe = util !== '' && (conUtil === pase || larga.length > 1024) ? rxUtilQueCabe(util, 1000 - vestir(pase).length - 2) : '';
   return cabe === '' ? larga : vestir(cabe + '\n\n' + pase);
 }
 function rxUtilQueCabe(util, libre) {

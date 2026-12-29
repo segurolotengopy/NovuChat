@@ -129,8 +129,8 @@ const REALES = [
   ['tcl-12-onoff', 'Aire acondicionado TCL 12.000 BTU', 'Aires acondicionados', 3480], ['tcl-12-inverter', 'Aire acondicionado TCL 12.000 BTU Inverter', 'Aires acondicionados', 4320],
   ['sam-qled-55', 'Televisor Samsung QLED 55"', 'Televisores', 5880], ['sam-u8000f-55', 'Televisor Samsung U8000F 55"', 'Televisores', 5320], ['sam-serif-55', 'Televisor Samsung The Serif 55"', 'Televisores', 14400], ['tcl-4k-55', 'Televisor TCL 4K 55"', 'Televisores', 5090],
 ].map(([id, nombre, area, precio]) => ({ id, nombre, descripcion: FICHA_REAL[area as string] ?? 'Equipo nuevo.', area, precio, moneda: 'BOB', activo: true, precioCentavos: (precio as number) * 100, stock: 5, disponible: true }));
-function realEnCurso(dice: string, q: string) {
-  const m = crear({ catalogo: catalogoOk({ tienda: TIENDA }, REALES as never), modeloDice: modelo(dice, { lineas: [{ id: 'jbl-120', cantidad: 1 }] }) });
+function realEnCurso(dice: string, q: string, base: Rep = {}) {
+  const m = crear({ base, catalogo: catalogoOk({ tienda: TIENDA }, REALES as never), modeloDice: modelo(dice, { lineas: [{ id: 'jbl-120', cantidad: 1 }] }) });
   (m.sd['casabermejo'] ??= {} as never);
   (m.sd['casabermejo'] as Record<string, Rep>)[ANA] = { ultimoMs: m.ahora() - 1000, carrito: [{ id: 'jbl-120', cantidad: 1, detalle: '' }] };
   return hablar(m, ANA, mTexto(q));
@@ -154,10 +154,17 @@ describe('datos reales del 19/12/2026, pedido en curso: lo informativo sale', ()
     expect(textos(t).join('\n')).toContain('no cobramos en pesos ni en dólares');
   });
   it('«Qué costo tiene el pasero?»: «te lo confirmo con recepción» es una promesa: pasa con recepción (aviso + botón)', () => {
-    const t = realEnCurso('🚚 *Pasero:* el precio publicado en la web es solo del equipo. Si me dices a qué ciudad sería, te lo confirmo con recepción.', 'Qué costo tiene el pasero? El precio de la web es final?');
+    const t = realEnCurso('🚚 *Pasero:* el precio publicado en la web es solo del equipo. El costo a tu ciudad te lo confirmo con recepción.', 'Qué costo tiene el pasero? El precio de la web es final?');
     expect(t.avisos.length).toBeGreaterThanOrEqual(1);
     expect(conBoton(t)).toBe(true);
     expect(plegar(textos(t).join('\n'))).not.toContain('te lo confirmo');
+  });
+  it('NEGADO: «Si me dices a qué ciudad sería, te lo confirmo con recepción» ofrece con una condición: sale entero, sin aviso (botón de Andres, 28/12/2026)', () => {
+    const dice = '🚚 *Pasero:* el precio publicado en la web es solo del equipo. Si me dices a qué ciudad sería, te lo confirmo con recepción.', q = 'Qué costo tiene el pasero? El precio de la web es final?';
+    const t = realEnCurso(dice, q, { textoLibreParaTodos: 'true' }), sinMetodo = realEnCurso(dice, q);
+    expect([t.avisos.length, sinMetodo.avisos.length]).toEqual([0, 0]);
+    expect(textos(t).join('\n')).toContain('Si me dices a qué ciudad sería, te lo confirmo con recepción.');
+    expect(plegar(textos(sinMetodo).join('\n'))).not.toContain('te lo confirmo');   // sin el método del texto libre, la redacción de siempre quita la oración: no queda nada ofrecido sin cumplir
   });
   it('NEGADO: «Sobre lo que pediste:» no queda colgado cuando lo que anunciaba se quitó', () => {
     const t = realEnCurso('¡Hola! Vi tu mensaje. Sobre lo que pediste: lo consulto con el encargado. Y no te preocupes, el parlante sigue en tu pedido.', 'ya no quiero nada');

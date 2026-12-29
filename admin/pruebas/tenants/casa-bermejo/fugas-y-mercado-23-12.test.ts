@@ -41,7 +41,7 @@ describe('el prompt de cada mercado no trae la moneda del otro', () => {
 describe('la frase de pago que dicta el prompt llega entera al cliente', () => {
   const lineas = (JSON.parse(readFileSync(new URL('../../../scripts/datos/casa-bermejo/config-base.json', import.meta.url), 'utf8')) as { promptVoz: string[] }).promptVoz;
   const frase = (marca: string): string => /«([^»]+)»/.exec(lineas.find((l) => l.startsWith(`[[${marca}]]    «`) && l.includes('contra entrega')) ?? '')?.[1] ?? '';
-  const pase = ' Si quieres, te paso con nuestro equipo de recepción para evaluar tu caso.';
+  const pase = ' Te paso con nuestro equipo de recepción para evaluar tu caso.', ofrece = ' Si quieres, te paso con nuestro equipo de recepción para evaluar tu caso.';
   it('+591 «¿puedo pagar al recibirlo?»', () => {
     expect(frase('BO')).toContain('únicamente con pago total confirmado antes del despacho');
     const t = hablar(libre(frase('BO') + pase), ANA, mTexto('¿puedo pagar el producto al recibirlo?'));
@@ -53,6 +53,11 @@ describe('la frase de pago que dicta el prompt llega entera al cliente', () => {
     const t = hablar(argentino(frase('AR') + pase), ARGENTINO, mTexto('¿reciben tarjeta o cuotas?'));
     expect(dicho(t)).toContain(frase('AR'));
     expect(t.avisos).toHaveLength(1);
+  });
+  it('NEGADA: con «Si quieres, te paso…» la frase llega entera, sin pase ni aviso (botón de Andres, 28/12/2026)', () => {
+    const bo = hablar(libre(frase('BO') + ofrece), ANA, mTexto('¿puedo pagar el producto al recibirlo?')), ar = hablar(argentino(frase('AR') + ofrece), ARGENTINO, mTexto('¿reciben tarjeta o cuotas?'));
+    for (const [t, f] of [[bo, 'BO'], [ar, 'AR']] as const) { expect(dicho(t)).toContain(frase(f)); expect(dicho(t)).toContain(ofrece.trim()); }
+    expect([bo.avisos.length, ar.avisos.length]).toEqual([0, 0]);
   });
   it.each([
     'Por este chat trabajamos con pago por QR en bolivianos (Bs), y el pago tiene que estar confirmado antes del despacho.',

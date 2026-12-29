@@ -268,7 +268,7 @@ describe('CB-58: el departamento elegido y la ciudad escrita de OTRO departament
 // --------------------------------------------------------------------------------------------------------------------------------------------------- CB-39 (lote 3)
 describe('CB-39: la respuesta de Haiku sale entera; el dato fijo del comercio cede si no cabe', () => {
   const CONFIANZA = (DATOS['textos'] as Rep)['textoConfianza'] as string;
-  const LARGA = '¡Hola! Sí, tu pedido llega sin problema. Enviamos a toda Argentina por Andreani, Buspack, Centerpack, Balut o Flecha Carga, la que prefieras, y te damos seguimiento por WhatsApp. Somos importadores directos con tienda física en Bermejo, y el equipo es nuevo.\n\nLa garantía de la billetera es de 36 meses (garantía oficial de la marca). Incluye todo lo que ves en la ficha; la mano de obra de instalación no está incluida.\n\nEl costo del envío depende del tamaño del equipo y de tu localidad, y se confirma antes de pagar. El pago por este chat es por transferencia con alias en pesos, y si prefieres hablar con una persona del equipo, te paso con recepción.';
+  const LARGA = '¡Hola! Sí, tu pedido llega sin problema. Enviamos a toda Argentina por Andreani, Buspack, Centerpack, Balut o Flecha Carga, la que prefieras, y te damos seguimiento por WhatsApp. Somos importadores directos con tienda física en Bermejo, y el equipo es nuevo.\n\nLa garantía de la billetera es de 36 meses (garantía oficial de la marca). Incluye todo lo que ves en la ficha; la mano de obra de instalación no está incluida.\n\nEl costo del envío depende del tamaño del equipo y de tu localidad, y se confirma antes de pagar. El pago por este chat es por transferencia con alias en pesos, y para hablar con una persona del equipo, te paso con recepción.';
   const PREG = 'Es seguro el pedido me va llegar la billetera? Cual es la garantia de q me van entregar';
   it('AFIRMADA: con una respuesta larga que promete pasar con recepción, sale ENTERA (seguimiento por WhatsApp y el pase) y el texto fijo no la recorta ni se repite', () => {
     const t = hablar(mundoLibre(LARGA), ARGENTINO, mTexto(PREG));
@@ -293,11 +293,20 @@ describe('CB-39: la respuesta de Haiku sale entera; el dato fijo del comercio ce
   });
   // 21/12/2026: el «¡Hola!» con que abre LARGA ya no sale en el primer turno (botón de Andres, «Quitar el segundo ¡Hola!»); una frase más para que siga sin caber sola.
   it('NEGADA: una respuesta que no cabe NI sola en el botón (más de 1.000 caracteres) no se corta: sale el pase de siempre con el aviso', () => {
-    const t = hablar(mundoLibre(LARGA + ' ' + 'Cada equipo se revisa antes de salir y se embala con cuidado para el viaje. '.repeat(6)), ARGENTINO, mTexto(PREG));
+    const t = hablar(mundoLibre(LARGA + ' ' + 'Cada equipo se revisa antes de salir y se embala con cuidado para el viaje. '.repeat(7)), ARGENTINO, mTexto(PREG));
     const x = textos(t).join('\n');
     expect(x).not.toContain('…');
     expect(x).toContain('Ya avisé a recepción');
     expect(t.avisos.length).toBeGreaterThanOrEqual(1);
+  });
+  // «Pasar solo si acepta» (botón de Andres, 28/12/2026): el texto original de Haiku ofrecía con una condición.
+  it('NEGADA: la misma respuesta larga con el ofrecimiento condicionado sale ENTERA, sin pase ni aviso', () => {
+    const t = hablar(mundoLibre(LARGA.replace('y para hablar con una persona del equipo, te paso', 'y si prefieres hablar con una persona del equipo, te paso')), ARGENTINO, mTexto(PREG));
+    const x = textos(t).join('\n');
+    expect(x).toContain('seguimiento por WhatsApp');
+    expect(x).toContain('si prefieres hablar con una persona del equipo, te paso con recepción');
+    expect(x).not.toContain('Ya avisé a recepción');
+    expect(t.avisos).toHaveLength(0);
   });
   it('NEGADA: con una respuesta corta el texto fijo del comercio sigue yendo delante, como siempre', () => {
     const t = hablar(mundoLibre('Sí, llega sin problema. Si prefieres hablar con una persona, te paso con recepción.'), ARGENTINO, mTexto(PREG));

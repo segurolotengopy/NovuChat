@@ -61,8 +61,8 @@ describe('método del texto libre: el texto de Haiku que lista freezers no lleva
 // Regla 5 con las formas reales de Haiku (corrida real del 19/12/2026, CB-03 y CB-04): «lo confirmo/confirmamos con recepción» y «lo confirma nuestro equipo de recepción» son promesas a recepción:
 // el texto sale ENTERO y el turno pasa con recepción (aviso y botón). Sin promesa («no manejamos dólares»), sale sin aviso.
 const REAL = [
-  'Los precios van en Bs. Si quieres el equivalente exacto en dólares, lo confirmo con recepción.',
-  'Los precios van en pesos. Si necesitas el equivalente en dólares, lo confirmamos con recepción.',
+  'Los precios van en Bs. El equivalente exacto en dólares lo confirmo con recepción.',
+  'Los precios van en pesos. El equivalente en dólares lo confirmamos con recepción.',
   'Los precios van en pesos. Si necesitas el equivalente en otra moneda, lo confirma nuestro equipo de recepción a la cotización oficial del día.',
 ];
 function turnoAviso(dice: string) {
@@ -80,6 +80,12 @@ describe('método del texto libre · regla 5: las promesas reales de Haiku pasan
       expect(r.boton).toBe(true);
     });
   }
+  // «Pasar solo si acepta» (botón de Andres, 28/12/2026): los textos reales de Haiku ofrecían con una condición; salen enteros y no pasan.
+  it.each(['Los precios van en Bs. Si quieres el equivalente exacto en dólares, lo confirmo con recepción.', 'Los precios van en pesos. Si necesitas el equivalente en dólares, lo confirmamos con recepción.'])('NEGADA: con condición sale entero y sin aviso: %s', (dice) => {
+    const r = turnoAviso(dice);
+    expect(r.txt).toContain(pl(dice));
+    expect(r.avisos).toBe(0);
+  });
   it('NEGADA: «no manejamos dólares» sin promesa sale tal cual y sin aviso', () => {
     const r = turnoAviso('Los precios van en Bs. No manejamos dólares.');
     expect(r.txt).toContain(pl('No manejamos dólares.'));
