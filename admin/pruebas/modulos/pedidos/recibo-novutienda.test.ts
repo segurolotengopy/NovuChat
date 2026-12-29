@@ -416,6 +416,29 @@ describe('13. un resultado incierto no se cierra por un carrito nuevo', () => {
     expect(await llamar(QR)).toMatchObject({ estado: 'confirmado' });
     expect(await pedido()).not.toHaveProperty('confirmacionIncierta');
   });
+  it('un `cat_` del carrito web incierto tampoco: `reemplaza` desde el chat no lo cierra; sin la marca, sí', async () => {
+    const cat = `cat_${'a1'.repeat(12)}`;
+    const ref = db.doc(`tenants/${T}/pedidos/${cat}`);
+    const delCarrito = async () => {
+      await sembrar();
+      await ref.set({ ...(await pedido()), origen: 'catalogo-web', conversacionId: 'wa_59170000009' });
+    };
+    const desdeElChat = (referencia: string) => Q.crearPedidoWa({
+      tenantId: T, ficha: { modulos: ['productos', 'pedidos'] } as never, referencia, reemplaza: cat, telefono: '59170000009',
+      montoQr: 10, lineas: [{ externa: true, id: 'sku-9', nombre: 'Otro', cantidad: 1, precioCentavos: 1000, moneda: 'BOB' }],
+      entrega: 'retiro', facturacion: null,
+    });
+    await delCarrito();
+    h.respuestas = [new Error('red')];
+    await rechazo(llamar({ pedidoId: cat, ...QR }));
+    expect((await ref.get()).get('confirmacionIncierta')).toBe(true);
+    expect(await desdeElChat('R2')).toMatchObject({ resultado: 'creado' });
+    expect((await ref.get()).get('estado')).toBe('recibido');
+    expect(await Q.reemplazarPedidoCatalogo(T, cat, '59170000009', 'wa_R2')).toBe(false);
+    await delCarrito();
+    expect(await desdeElChat('R3')).toMatchObject({ resultado: 'creado' });
+    expect((await ref.get()).get('estado')).toBe('reemplazado');
+  });
   it('control: sin la marca, el pedido sí se reemplaza', async () => {
     await sembrar();
     expect(await Q.cerrarPedidoWa(T, 'R1', 'reemplazado')).toBe(true);

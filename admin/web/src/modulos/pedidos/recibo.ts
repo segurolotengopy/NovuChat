@@ -23,7 +23,7 @@ export const TEXTO_NO_PRUEBA_EL_PAGO = 'El recibo registra la venta; no prueba q
 
 /** Lo que se muestra de un pedido que volvió a `recibido` sin saber si NovuTienda lo registró. */
 export const TEXTO_CONFIRMACION_INCIERTA =
-  'No se sabe si NovuTienda recibió la confirmación de este pedido. Vuelva a pulsar «Confirmar»: no se registra dos veces. Un pedido nuevo del cliente no reemplaza a este.';
+  'No se sabe si NovuTienda recibió la confirmación de este pedido. Vuelva a pulsar «Confirmar»: no se registra dos veces. Un pedido nuevo del cliente no reemplaza a este. Si el cliente ya no lo quiere, confírmelo y después anúlelo.';
 
 /** La respuesta sobre ventas parecidas que se conserva, en palabras, o `null`. */
 export function textoDeLaDecision(e: EstadoDeVenta): string | null {

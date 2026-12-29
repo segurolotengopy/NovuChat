@@ -350,7 +350,8 @@ export async function cerrarPedidoWa(
 /**
  * Pasa un pedido del checkout web (`cat_…`) de `recibido` a `reemplazado` porque el cliente lo modificó en el chat y
  * el QR salió con una referencia propia (`ped-…`). Solo si es del mismo tenant (la ruta lo fija), de la MISMA
- * conversación y sigue en `recibido`: uno en preparación o entregado no se toca. Devuelve si lo cerró.
+ * conversación y sigue en `recibido`: uno en preparación o entregado no se toca, ni uno que NovuTienda pueda haber
+ * registrado ya (`confirmacionIncierta`). Devuelve si lo cerró.
  */
 export async function reemplazarPedidoCatalogo(
   tenantId: string, catId: unknown, telefono: unknown, porId: string,
@@ -363,6 +364,7 @@ export async function reemplazarPedidoCatalogo(
   return db().runTransaction(async (tx) => {
     const s = await tx.get(ref);
     if (!s.exists || s.get('origen') !== 'catalogo-web' || s.get('estado') !== 'recibido') return false;
+    if (s.get('confirmacionIncierta') === true) return false;
     if (s.get('conversacionId') !== `wa_${digitos}`) return false;
     tx.update(ref, { estado: 'reemplazado', reemplazadoEn: Timestamp.now(), reemplazadoPor: porId });
     return true;
