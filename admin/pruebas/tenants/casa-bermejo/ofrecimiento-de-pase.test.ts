@@ -55,6 +55,26 @@ describe('ofrecer no pasa; aceptar, sí', () => {
   it('apagado o ausente: todo como antes (el ofrecimiento pasa en el turno)', () => { for (const v of ['false', '']) expect(charla([['¿los precios son por unidad?', OFERTA]], { ofrecimientoSinPase: v })[0]!.avisos).toBe(1); });
 });
 
+describe('el envío: «si me dices producto y ciudad…», «si quieres el monto exacto…» (prueba real del 29/12/2026)', () => {
+  const PIDE = 'Hola cómo estás me pasas catálogo y me das info para envío a argentina', ENVIA = 'Enviamos a toda Argentina por encomienda.';
+  const DATO = `${ENVIA} El costo exacto depende del tamaño del equipo y tu localidad; si me dices qué producto y a qué ciudad, lo confirmamos con recepción.`, MONTO = `${ENVIA} Si quieres el monto exacto para tu ciudad, te paso con nuestro equipo de recepción.`;
+  it('no pasa en ese turno y la respuesta sale entera; con la ciudad, avisa UNA vez y lleva lo ofrecido', () => {
+    for (const [t, dice] of [[DATO, 'la billetera a Salta'], [MONTO, 'a Salta'], [MONTO, 'sí'], [MONTO, '¿cuánto sale el envío?']] as const) {
+      const [a, b] = charla([[PIDE, t], [dice, OTRA]]);
+      expect([a!.avisos, a!.mensajes, b!.avisos, b!.mensajes, b!.llamadas], `${dice} | ${t}`).toEqual([0, 1, 1, 1, 0]);
+      expect(a!.texto).toContain(t); expect(b!.crudo).toMatch(/Aceptó este ofrecimiento/);
+    }
+  });
+  it('apagado, pasa en el turno: es lo que ocurría', () => { for (const t of [DATO, MONTO]) expect(charla([[PIDE, t]], { ofrecimientoSinPase: '' })[0]!.avisos).toBe(1); });
+  it('da primero el producto y después la ciudad: el aviso sale con la ciudad', () => { expect(charla([[PIDE, DATO], ['¿qué precio tiene la billetera?', OTRA], ['a Salta', OTRA]]).map((x) => x.avisos)).toEqual([0, 0, 1]); });
+  it('NEGADO: rechaza o cambia de tema: no pasa', () => { for (const c of ['no, gracias', '¿son nuevos?']) expect(charla([[PIDE, MONTO], [c, OTRA], ['sí', OTRA]]).map((x) => x.avisos), c).toEqual([0, 0, 0]); });
+  it('cuando sí pasa y no cabe todo, la respuesta sobre el envío no se pierde', () => {
+    const lista = Array.from({ length: 30 }, (_, i) => `• Modelo de muestra ${String.fromCharCode(65 + i % 26)}, con garantía de la tienda`).join('\n');
+    const [a] = charla([[PIDE, `Te muestro algunos:\n\n${lista}\n\n${ENVIA}\n\nTe paso con recepción.`]]);
+    expect([a!.avisos, a!.mensajes]).toEqual([1, 1]); expect(a!.texto).toContain(ENVIA); expect(a!.texto).toMatch(/Ya avisé a recepción/); expect(a!.texto).toContain('Modelo de muestra A');
+  });
+});
+
 const uso = (input: J): J => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'responder', input }] });
 /** Un turno con el ofrecimiento y otro con lo que contesta el cliente. `antes`: lo que ya pasó en la conversación; `marca`: el modelo pone `quiereHablar`. */
 function dosTurnos(contesta: string, o: { antes?: 'carrito' | 'listo'; oferta?: string; pregunta?: string; marca?: boolean; minutos?: number; entremedio?: (ficha: J) => void } = {}) {

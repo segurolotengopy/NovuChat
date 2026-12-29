@@ -570,10 +570,20 @@ function rxConTextoUtil(util, cuerpo) {
 }
 // Lo que SÍ cabe de una respuesta larga delante del pase (28/12/2026: antes se perdía entera): renglones y oraciones completos desde el principio, nunca un trozo de renglón ni de precio. `libre`: los caracteres disponibles. Lo que queda en menos de 80 no se muestra.
 // El cuerpo del pase con recepción en UN mensaje (28/12/2026): entero si cabe en 1.000 caracteres; si no, sin el dato fijo; si tampoco, lo que cabe en renglones y oraciones enteros (`rxUtilQueCabe`). Antes el cliente perdía la respuesta entera. 0 mensajes agregados.
-function rxPaseQueCabe(util, pase, conUtil, conFijo, vestir) {
+// `trata` (opcional): ¿el párrafo contesta lo que el cliente preguntó? Si el corte lo perdía, se corta antes la lista y ese párrafo sale entero (29/12/2026: el catálogo dejaba afuera la respuesta sobre el envío).
+function rxPaseQueCabe(util, pase, conUtil, conFijo, vestir, trata) {
   const larga = conFijo.length <= 1000 || conUtil === pase ? conFijo : vestir(conUtil);
-  const cabe = util !== '' && (conUtil === pase || larga.length > 1024) ? rxUtilQueCabe(util, 1000 - vestir(pase).length - 2) : '';
+  const cabe = util !== '' && (conUtil === pase || larga.length > 1024) ? rxUtilConLoPreguntado(util, 1000 - vestir(pase).length - 2, trata) : '';
   return cabe === '' ? larga : vestir(cabe + '\n\n' + pase);
+}
+function rxUtilConLoPreguntado(util, libre, trata) {
+  const corto = rxUtilQueCabe(util, libre);
+  if (typeof trata !== 'function') return corto;
+  const bloques = util.split(/\n{2,}/), sale = corto.split(/\n{2,}/), faltan = bloques.filter((b) => trata(b) && !sale.includes(b.trimEnd()));
+  const cola = faltan.join('\n\n');
+  if (faltan.length === 0 || cola.length > libre || faltan.some((b) => /:\s*$/.test(b))) return corto;
+  const ini = rxUtilQueCabe(bloques.filter((b) => !faltan.includes(b)).join('\n\n'), libre - cola.length - 2);
+  return ini === '' ? cola : ini + '\n\n' + cola;
 }
 function rxUtilQueCabe(util, libre) {
   const u = typeof util === 'string' ? util.trim() : '';

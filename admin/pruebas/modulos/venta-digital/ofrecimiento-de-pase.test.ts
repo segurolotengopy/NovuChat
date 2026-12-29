@@ -10,7 +10,7 @@ import { cargarFuente, RAIZ_REPO } from '../../core/fuente-vm';
 type Fn = (...a: any[]) => any;
 const O = cargarFuente<Record<string, Fn>>(
   ['carrito.js', 'montos-del-texto.js', 'detectores-de-venta.js', 'redaccion-ampliada.js', 'ofrecimiento-de-pase.js'].map((x) => join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital', x)),
-  ['opSinOfrecimientos', 'opRecuerdo', 'opDeFicha', 'opAcepta', 'opPasaSiempre', 'opVigente', 'opPedidoEnCurso', 'rxPrometeGestion'],
+  ['opSinOfrecimientos', 'opSigue', 'rxPaseQueCabe', 'opRecuerdo', 'opDeFicha', 'opAcepta', 'opPasaSiempre', 'opVigente', 'opPedidoEnCurso', 'rxPrometeGestion'],
 );
 const PALABRAS = ['hola', 'tienda'];
 /** ¿Pasa por este texto? Como `vxPrometeGestion`: lo que ve siempre una persona, o una promesa en lo que queda. */
@@ -110,6 +110,53 @@ describe('una despedida o una guía que nombra el equipo que se vende no es una 
   });
   it('NEGADO: si otro hará algo, o la frase trae algo más, sigue siendo promesa', () => {
     for (const t of ['Te ayudará nuestro equipo de recepción.', 'Recepción te escribirá.', 'Ya te ayudan.', 'Aquí estará el equipo para ayudarte.', 'Aquí estaré para ayudarte a elegir con nuestro equipo.', 'Aquí estaré para ayudarte a elegir tu equipo con recepción.', 'Aquí estaré para ayudarte a elegir tu equipo y te aviso mañana.', 'Aquí estaré para ayudarte a elegir tu equipo y darte respuesta.', 'Así te recomienda el equipo de recepción.', 'Te recomiendo el equipo exacto y mañana te llamo.']) expect(pasa(t, 'no, gracias'), t).toBe(true);
+  });
+});
+
+// Los tres primeros mensajes reales de Argentina y lo que contestó el modelo (29/12/2026).
+const TRES = ['Hola cómo estás me pasas catálogo y me das info para envío a argentina', 'Buenas tardes! Desde Salta Argentina. Necesito catálogo con precios xfavor.', 'Hola para consultar x los precios de los productos para importar a argentina?'];
+const DATO = 'El costo exacto depende del tamaño del equipo y tu localidad; si me dices qué producto y a qué ciudad, lo confirmamos con recepción.';
+const MONTO = 'Si quieres el monto exacto para tu ciudad, te paso con nuestro equipo de recepción.';
+describe('el envío: condicionado a un dato o a querer el monto (29/12/2026)', () => {
+  it('AFIRMA: con los tres mensajes reales no pasa en ese turno', () => {
+    for (const c of TRES) for (const t of [DATO, MONTO, 'Si quieres el monto exacto para tu ciudad, te lo confirma nuestro equipo de recepción.', `Enviamos a toda Argentina. ${MONTO} ¿Qué producto te interesa?`, MAYOR]) expect(pasa(t, c), `${c} | ${t}`).toBe(false);
+  });
+  it('NEGADO: la condición ya está cumplida en el mensaje del cliente: pasa', () => {
+    for (const c of ['¿cuánto cuesta el envío a Argentina?', '¿cuánto sale el envío a mi ciudad?']) expect(pasa(MONTO, c), c).toBe(true);
+    expect(pasa('Si me dices a qué ciudad sería, te lo confirmo con recepción.', TRES[1])).toBe(true);
+    expect(pasa(DATO, TRES[1])).toBe(false);   // falta el producto
+  });
+  it('NEGADO: una promesa, un pedido de persona, un pago, un reclamo, otra oración delante o dos ofrecimientos: pasa', () => {
+    for (const t of [`Ya avisé a recepción. ${MONTO}`, `Mañana te contactan. ${MONTO}`, MONTO.replace('Si quieres', 'Ya reservamos tu equipo; si quieres'), DATO.replace('El costo exacto depende del tamaño del equipo y tu localidad', 'El costo se confirma antes de pagar'), DATO.replace('y tu localidad', 'y ya lo pedimos'), MONTO.replace('recepción.', 'recepción y te avisan mañana.'),
+      `${MAYOR} ${MONTO}`, `${MONTO} ${DATO}`, 'Si quieres pagar el monto exacto, te paso con recepción.', 'Si quieres el monto exacto de tu deuda, te paso con recepción.', 'Para el monto exacto a tu ciudad, te paso con nuestro equipo de recepción.', `No tengo el costo. ${MONTO}`, `${MONTO} ¿Te interesa alguno?`]) expect(pasa(t, TRES[0]), t).toBe(true);
+    for (const c of [...GRAVES, ...POSVENTA, ...DESCONOCIDOS, ...YA_COMPRO, ...EN_LA_DUDA, 'Desde Salta, mi pedido no llegó', 'Necesito catálogo con precios y hablar con alguien', 'consultar los precios que me cobraron']) for (const t of [DATO, MONTO]) expect(pasa(t, c), `${c} | ${t}`).toBe(true);
+    for (const t of [DATO, MONTO]) expect(pasa(t, TRES[0], true)).toBe(true);
+  });
+  it('AFIRMA: si el cliente acepta, da la ciudad o pregunta cuánto sale el envío, pasa', () => {
+    for (const c of ['sí', 'sí, por favor', 'quiero el monto exacto', '¿cuánto sale el envío?', 'cuánto cuesta el envío a Salta', 'a Salta', 'Rafaela', 'para Rafaela', 'mi ciudad es Orán', '¿y a Tucumán?']) expect(acepta(MONTO, c), c).toBe(true);
+    for (const c of ['TCL 12.000 a Salta', 'el televisor de 55 para Córdoba', 'Rafaela', 'sí']) expect(acepta(DATO, c, { nombraPieza: /TCL|televisor/.test(c) }), c).toBe(true);
+  });
+  it('NEGADO: elegir un producto, rechazar o preguntar otra cosa no pasa', () => {
+    for (const c of ['no, gracias', 'gracias', 'televisores', 'un parlante', '¿qué garantía tiene?', '¿cuánto cuesta el TCL?', 'hola']) expect(acepta(MONTO, c, { nombraPieza: /TCL/.test(c) }), c).toBe(false);
+  });
+  it('pidió producto y ciudad, y dio solo el producto: sigue esperando la ciudad', () => {
+    const r = O['opDeFicha']!(O['opRecuerdo']!(DATO, PALABRAS)), sigue = (c: string, o: object, x = r) => O['opSigue']!(x, c, o);
+    expect(sigue('el TCL de 12.000', { nombraPieza: true })).toBe(true);
+    for (const [c, o] of [['TCL a Salta', { nombraPieza: true, nombraLugar: true }], ['no quiero el TCL', { nombraPieza: true }], ['¿qué garantía?', { nombraPieza: false }]] as const) expect(sigue(c, o), c).toBe(false);
+    expect(sigue('el TCL', { nombraPieza: true }, O['opDeFicha']!(O['opRecuerdo']!(MONTO, PALABRAS)))).toBe(false);
+    expect(sigue('el TCL', { nombraPieza: true }, null)).toBe(false);
+  });
+});
+describe('cuando sí pasa y la respuesta no cabe, queda el párrafo que contesta lo que se preguntó', () => {
+  const pase = 'Ya avisé a recepción.', envio = '📦 Envíos a toda Argentina por encomienda. El costo se confirma antes de pagar.', lista = Array.from({ length: 40 }, (_, i) => `• Televisor modelo número ${i}: $ 100.000`).join('\n');
+  const sale = (util: string, trata?: (b: string) => boolean): string => O['rxPaseQueCabe']!(util, pase, pase, pase, (x: string) => x, trata);
+  const trata = (b: string): boolean => /env[ií]o/i.test(b);
+  it('la lista se corta antes y el párrafo sale entero, delante del pase', () => {
+    const r = sale(`Hola.\n\nCatálogo\n${lista}\n\n${envio}\n\n¿Cuál te interesa?`, trata);
+    expect(r.length).toBeLessThanOrEqual(1000); expect(r.endsWith(`${envio}\n\n${pase}`)).toBe(true); expect(r).toContain('modelo número 1:'); expect(sale(`${lista}\n\n${envio}`)).not.toContain('encomienda');
+  });
+  it('NEGADO: sin pregunta por el envío, si ya cabía, si es muy largo o si es un título suelto, igual que antes', () => {
+    for (const [u, f] of [[`${lista}\n\n${envio}`, () => false], [`${envio}\n\n${lista}`, trata], [`${lista}\n\n${envio.repeat(20)}`, trata], [`${lista}\n\nEnvíos:\n\nPor encomienda.`, trata], [envio, trata]] as const) expect(sale(u, f), u.slice(0, 40)).toBe(sale(u));
   });
 });
 
