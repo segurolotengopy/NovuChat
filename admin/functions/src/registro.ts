@@ -510,7 +510,7 @@ export const REGISTRO = [
     // Destino en `crmExterno/destino` (fuera de config/: config lo lee todo miembro). Disparador `emitirEventoCrm`; la planilla la replica la pasada horaria.
     modulo: 'crm-externo', nombre: 'CRM externo', version: 1, dependeDe: [],
     configuracion: [], camposEnNegocio: [],
-    colecciones: ['salidaCrm', 'crmExterno'], coleccionesRaiz: ['crmClaves'],
+    colecciones: ['salidaCrm', 'crmExterno', 'retirosCrm'], coleccionesRaiz: ['crmClaves'],
     almacenamiento: [], limites: [], pestanas: [], tablero: [], herramientas: [],
     functions: ['emitirEventoCrm'], flujosProgramados: [], ganchos: ['despuesDelTurno'], mensajes: 0,
   },

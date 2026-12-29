@@ -174,6 +174,57 @@ describe('contra el emulador', () => {
     expect(r1.texto + r2.texto).not.toContain('crm.ejemplo.com');
     expect((await correr(['--url-base', 'https://crm.ejemplo.com'])).codigo).toBe(0);
   });
+  it('--retiro: seco, encender, sin cambios, apagar; no toca la dirección, ni la dirección al interruptor', async () => {
+    const doc = async () => (await db.doc('plataforma/crmExterno').get()).data();
+    await correr(['--url-base', 'https://crm.ejemplo.com', '--aplicar']);
+    expect((await correr(['--retiro', 'apagar'])).codigo).toBe(0); // nace apagado
+    expect((await correr(['--retiro', 'encender'])).codigo).toBe(1);
+    expect((await doc())?.['retiroActivo']).toBeUndefined();
+    expect((await correr(['--retiro', 'encender', '--aplicar'])).codigo).toBe(0);
+    await correr(['--url-base', 'https://otro.ejemplo.com', '--aplicar']);
+    expect(await doc()).toMatchObject({ urlBase: 'https://otro.ejemplo.com', retiroActivo: true });
+    expect((await correr(['--retiro', 'apagar', '--aplicar'])).codigo).toBe(0);
+    expect((await doc())?.['retiroActivo']).toBe(false);
+  });
+  it('--lote: escribe día y hora, sin tocar el interruptor; el de omisión no cambia nada', async () => {
+    expect((await correr(['--lote', 'martes-04'])).codigo).toBe(0);
+    expect((await correr(['--lote', 'viernes-22'])).codigo).toBe(1);
+    expect((await correr(['--lote', 'viernes-22', '--aplicar'])).codigo).toBe(0);
+    const d = (await db.doc('plataforma/crmExterno').get()).data()!;
+    expect(d).toMatchObject({ retiroDia: 5, retiroHora: 22 });
+    expect(d['retiroActivo']).toBeUndefined();
+    for (const x of ['martes', 'martes-24', 'martes-4', 'Martes-04', 'hoy-04']) expect(analizarArgumentos(['--proyecto', DEMO, '--lote', x], ENV_EMU).ok, x).toBe(false);
+    expect(analizarArgumentos(['--proyecto', DEMO, '--lote', 'martes-04', '--tenant', T], ENV_EMU).ok).toBe(false);
+    expect(analizarArgumentos(['--proyecto', PROD, '--lote', 'martes-04', '--aplicar'], ENV_REAL).ok).toBe(false);
+    expect(analizarArgumentos(['--proyecto', PROD, '--lote', 'martes-04', '--aplicar', '--confirmo-produccion', 'crm-externo-lote'], ENV_REAL).ok).toBe(true);
+  });
+  it('--revertir con retiros pendientes se niega, salvo que se confirme cuántos; nunca borra el pedido', async () => {
+    await correr([...ALTA, '--aplicar']);
+    const retiros = db.collection(`tenants/${T}/retirosCrm`);
+    await retiros.doc('uno').set({ estado: 'pendiente', telefono: '59100000041' });
+    await retiros.doc('dos').set({ estado: 'hecho' });
+    const base = ['--revertir', '--tenant', T];
+    const destino = async () => (await db.doc(`tenants/${T}/crmExterno/destino`).get()).exists;
+    for (const x of [[...base], [...base, '--aplicar'], [...base, '--aplicar', '--confirmo-pendientes', '2']]) {
+      const r = await correr(x);
+      expect(r.codigo).toBe(2);
+      expect(r.texto).not.toContain('59100000041');
+    }
+    expect(await destino()).toBe(true);
+    expect((await correr([...base, '--aplicar', '--confirmo-pendientes', '1'])).codigo).toBe(0);
+    expect(await destino()).toBe(false);
+    expect((await retiros.doc('uno').get()).get('telefono')).toBe('59100000041');
+    await db.recursiveDelete(retiros);
+    expect(analizarArgumentos(['--proyecto', DEMO, ...ALTA, '--confirmo-pendientes', '1'], ENV_EMU).ok).toBe(false);
+  });
+  it('NIEGA: --retiro con otro valor, combinado, o contra producción sin su literal', () => {
+    expect(analizarArgumentos(['--proyecto', DEMO, '--retiro', 'si'], ENV_EMU).ok).toBe(false);
+    expect(analizarArgumentos(['--proyecto', DEMO, '--retiro', 'encender', '--tenant', T], ENV_EMU).ok).toBe(false);
+    const prod = ['--proyecto', PROD, '--retiro', 'encender', '--aplicar'];
+    expect(analizarArgumentos(prod, ENV_REAL).ok).toBe(false);
+    expect(analizarArgumentos([...prod, '--confirmo-produccion', 'crm-externo-url'], ENV_REAL).ok).toBe(false);
+    expect(analizarArgumentos([...prod, '--confirmo-produccion', 'crm-externo-retiro'], ENV_REAL).ok).toBe(true);
+  });
   it('el programa real: sin argumentos sale con 2; en seco contra el emulador sale con 1 y no imprime la dirección', () => {
     const sin = spawnSync(process.execPath, [SCRIPT], { env: entornoDelEmulador(EMU), encoding: 'utf8' });
     expect(sin.status).toBe(2);
