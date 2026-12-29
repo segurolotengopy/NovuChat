@@ -44,7 +44,7 @@ export function injertarRevisionDeTexto(flujo, o) {
   flujo.nodes.splice(flujo.nodes.indexOf(nodo(flujo, DESPUES)), 0,
     { id: 'revisar-el-texto', name: PREGUNTA, type: 'n8n-nodes-base.if', typeVersion: 2.2, position: [x + 120, y + 900],
       parameters: { conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'strict', version: 2 }, conditions: [{ id: 'revision', leftValue: '={{ !!$json.revision }}', rightValue: true, operator: { type: 'boolean', operation: 'true', singleValue: true } }], combinator: 'and' }, options: {} } },
-    { ...http, id: 'revisar-texto-anthropic', name: NODO_REVISAR_TEXTO, position: [x + 240, y + 900], notes: 'Protección de la conversación: clasifica el texto que contesta el código. Un solo intento; si falla o tarda, el turno sigue igual.' });
+    { ...http, id: 'revisar-texto-anthropic', name: NODO_REVISAR_TEXTO, position: [x + 240, y + 900], notes: 'Protección de la conversación: clasifica el texto que contesta el código. Un solo intento; si falla o tarda, el turno sigue igual, o se protege si la lista había dejado una duda.' });
   salidas[1] = a(PREGUNTA).main[0];
   flujo.connections[PREGUNTA] = a(NODO_REVISAR_TEXTO, DESPUES);
   flujo.connections[NODO_REVISAR_TEXTO] = a(DESPUES);

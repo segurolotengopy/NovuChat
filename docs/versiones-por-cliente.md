@@ -779,4 +779,5 @@ modelo por cada texto del cliente que hoy contesta el código**, de un solo inte
 texto, comprobantes ni saludos. 0 mensajes al cliente agregados (uno reemplaza al otro) y un aviso al comercio por conversación protegida. Apagado:
 0 nodos, 0 llamadas. Medido el 28/12/2026: 0,00017 USD y 1,2 s de mediana por texto revisado; 18 de 140 mensajes comunes de prueba la pagan.
 Encender pide rearmar y publicar el flujo, con el servidor publicado antes: su respuesta dice cuándo una persona devolvió la
-conversación (`proteccionLevantadaEn`) y el asistente vuelve a atender.
+conversación (`proteccionLevantadaEn`) y el asistente vuelve a atender. Lo que la lista fija deja en duda lo confirma el modelo antes de actuar: en su
+respuesta normal si ya lee el mensaje (0 llamadas de más) o en esa misma consulta; sin un «no» claro, se protege igual.

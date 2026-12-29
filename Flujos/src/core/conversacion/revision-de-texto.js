@@ -1,6 +1,7 @@
 // CORE · CONVERSACIÓN · REVISIÓN DE TEXTO (prefijo `rvt`, 28/12/2026). Completa el turno protegido (`turno-protegido.js`) en los turnos que contesta el código sin pasar por el modelo. JavaScript plano, sin globales de Node.
 // Lo pega `revision-de-texto.mjs` SOLO al armar un flujo con `ficha.protegeConversacion: true`: apagado, ni este código ni sus dos nodos existen en el JSON.
 //   - Todo texto escrito (también el pie de una foto) o dictado por el cliente que el modelo no lee se clasifica con UNA consulta mínima. Si falla o tarda, el turno sigue como siempre.
+//   - Una expresión dudosa de la lista (`ptgNivel`) se confirma antes de actuar: si el modelo ya lee el mensaje, con su respuesta (0 llamadas de más); si no, con esta consulta. Si no hay un «no» claro, se protege.
 //   - Lo que sigue su camino (un comprobante, la baja) se atiende igual y además marca la conversación y avisa al comercio, sin mensajes de más: el pedido va en el mismo aviso, o en el único que sale.
 //   - Una persona que devuelve la conversación levanta la marca del asistente (`proteccionLevantadaEn`, del servidor); lo que el servidor excluye de campañas, rescates y miniCRM no cambia.
 const RVT_NODO = 'Revisar texto (Anthropic)';
@@ -41,17 +42,28 @@ function rvtDecidir(correr, leer, fichas) {
   const items = correr();
   const j = items[0].json;
   const plan = j.plan || {};
-  if (j.llamarModelo === true || ['proteger', 'nada', 'fuera_pais', 'carrito'].indexOf(plan.tipo) >= 0) return items;
+  const con = (mas) => [{ json: Object.assign({}, j, mas) }];
   const texto = rvtTexto(t, leer('Agrupar ráfaga'), j.textoCliente);
+  const niveles = (texto + '\n' + String(j.textoCliente || '')).split('\n').map(ptgNivel).concat(ptgNivel(texto));
+  const duda = niveles.indexOf('si') < 0 && niveles.indexOf('duda') >= 0;
+  // Ya protegida: una duda renueva la marca, como cualquier señal, sin preguntar.
+  if (plan.tipo === 'proteger') return duda && plan.nueva !== true ? con({ plan: Object.assign({}, plan, { nueva: true }) }) : items;
+  if (j.llamarModelo === true) return duda ? con({ duda: true }) : items;
+  const mudo = rvtMudo(plan);
   const aparte = tprSigue(plan);
-  if (aparte && (t.riesgoEscrito === true || texto.split('\n').some((l) => ptgProtege(l)))) return [{ json: Object.assign({}, j, { protegerAparte: true }) }];
+  if (aparte && !mudo && (t.riesgoEscrito === true || niveles.indexOf('si') >= 0)) return con({ protegerAparte: true });
+  const consulta = !tprVigente(ficha, ahora) && rvtConsultable(texto) ? { revision: rvtPedido(texto) } : {};
+  if (duda) return con(Object.assign({ duda: true }, consulta));
   // Un comprobante nunca espera por esto: de lo que sigue su camino se consulta solo lo escrito o dictado (la baja, un aviso sobre un pago).
-  if ((aparte && t.tipo !== 'text' && t.tipo !== 'audio') || tprVigente(ficha, ahora) || !rvtConsultable(texto)) return items;
-  return [{ json: Object.assign({}, j, { revision: rvtPedido(texto) }) }];
+  if (mudo || plan.tipo === 'carrito' || (aparte && t.tipo !== 'text' && t.tipo !== 'audio') || !consulta.revision) return items;
+  return con(consulta);
 }
+// El asistente no conversa (la puerta está cerrada o es un número de otro país): una señal solo marca la conversación en el servidor, sin mensaje ni aviso.
+function rvtMudo(plan) { return plan.tipo === 'nada' || plan.tipo === 'fuera_pais'; }
 function rvtAparte(leer) {
   const turno = leer('Decidir turno') || {};
-  return tprSigue(turno.plan || {}) && (turno.protegerAparte === true || (!!turno.revision && tprEnRespuesta(leer(RVT_NODO))));
+  const plan = turno.plan || {};
+  return tprSigue(plan) && !rvtMudo(plan) && (turno.protegerAparte === true || tprSinDescartar(turno, leer) || (!!turno.revision && tprEnRespuesta(leer(RVT_NODO))));
 }
 // El mismo aviso con el pedido agregado; `null` si no hay lugar seguro (el aviso del pago sale intacto y el pedido queda para el turno siguiente).
 function rvtSumar(payload) {
@@ -89,8 +101,10 @@ function rvtMensajes(correr, leer, fichas, nodo) {
   // Las llamadas al modelo del turno: las que contó el nodo, la del turno protegido por el modelo (que el nodo no cuenta) y la consulta de revisión.
   const cuenta = j.resumen || j;
   cuenta.llamadasModelo = Math.max(Number(cuenta.llamadasModelo) || 0, turno.llamarModelo === true ? 1 : 0) + (turno.revision ? 1 : 0);
-  if (!rvtAparte(leer)) return items;
   const t = leer('Normalizar entrada') || {};
+  // Lo inequívoco ya viajó con el mensaje entrante; la duda que nadie descartó viaja en el reporte de esta vuelta, haya o no un mensaje.
+  if (rvtMudo(turno.plan || {}) && tprSinDescartar(turno, leer) && !t.prueba) { j.protegido = 'nueva'; j.reportar = true; j.para = j.para || String(t.from || ''); }
+  if (!rvtAparte(leer)) return items;
   const ahora = Number(t.ahoraMs) || Date.now();
   const enviado = av.avisoAparte === true ? nodo('Enviar aviso') : null;
   const salio = !!enviado && enviado.all().some((i) => { const m = i && i.json && i.json.messages; return Array.isArray(m) && !!m[0] && !!m[0].id; });

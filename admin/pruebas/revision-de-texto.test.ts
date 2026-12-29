@@ -175,6 +175,17 @@ describe.each([['walisuma', WAL], ['casa-bermejo', BER]] as const)('un comproban
     w.mensaje(pie(DELICADA));
     expect(w.mensaje(texto('hola')).avisos).toHaveLength(1);
   });
+  it('un pie con una duda se confirma: descartada, el turno del pago de siempre; sin respuesta clara, además marca y avisa', () => {
+    const base = crearConProteccion(comercio, { extra }).mensaje(pie('me quiero morir'));
+    const w = crear(comercio, { extra, marca: () => 'broma' });
+    const t = w.mensaje(pie('me quiero morir'));
+    expect(w.revisiones).toHaveLength(1);
+    expect(visto(t)).toEqual(visto(base));
+    const s = crear(comercio, { extra, dobles: { 'Revisar texto (Anthropic)': () => ({ error: { message: 'timeout' } }) } }).mensaje(pie('me quiero morir'));
+    expect(s.mensajes.map((x) => x.payload)).toEqual(base.mensajes.map((x) => x.payload));
+    expect(JSON.stringify(s.avisos.map((x) => x.payload)).split(P.TPR_AVISO)).toHaveLength(2);
+    expect(salientes(s)[0]).toMatchObject({ pase: { motivo: 'atencion_personal' } });
+  });
   it('una foto común cuyo pie contesta el código sí se consulta', () => {
     const w = crear(comercio, { extra: { medio: { clasificacion: { categoria: 'otro', texto: 'algo' } } } });
     w.mensaje(pie('mire esto xilofono'));
@@ -191,6 +202,69 @@ it('un texto sobre un pago que el código pasa a una persona no es un comprobant
   const m = crear('casa-bermejo').mensaje(texto(`${t0} xilofono`));
   expect(m.mensajes).toHaveLength(1);
   expect(JSON.stringify(m.mensajes)).toContain('atienda una persona de nuestro equipo');
+});
+
+/** Una expresión dudosa de la lista (`ptgNivel`): la confirma el modelo antes de actuar; solo un «no» claro evita proteger. */
+describe.each(COMERCIOS)('una duda de la lista · %s', (comercio) => {
+  const DUDA = 'me quiero morir';
+  const tool = (input: J, extra: J = {}): J => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'responder', input }], ...extra });
+  const decidido = (t: ResultadoTurno): J => t.porNodo['Decidir turno']![0] as unknown as J;
+  const protegido = (t: ResultadoTurno) => JSON.stringify(t.mensajes).includes('atienda una persona de nuestro equipo');
+  const enCodigo = `${PROPIO[comercio]}\n${DUDA}`;
+  const NOCLAROS: [string, unknown][] = [
+    ['falla', { error: { message: 'timeout of 4000ms exceeded' } }], ['vacía', {}], ['sin el campo', tool({})], ['otro valor', tool({ personaEnPeligro: 'no' })], ['cortada', tool({ personaEnPeligro: 'broma' }, { stop_reason: 'max_tokens' })],
+    ['solo texto', { stop_reason: 'end_turn', content: [{ type: 'text', text: 'broma' }] }], ['dice que sí', tool({ personaEnPeligro: 'peligro' })],
+  ];
+  it('el modelo ya la lee: no se agrega otra llamada; un «no» claro la descarta, y sin él se protege', () => {
+    const no = crear(comercio, { marca: () => 'broma' });
+    const t = no.mensaje(texto(DUDA));
+    expect(decidido(t)).toMatchObject({ llamarModelo: true, duda: true });
+    expect([no.pedidos.length, no.revisiones.length, protegido(t), t.avisos.length]).toEqual([1, 0, false, 0]);
+    expect(t.llamadas.ingesta.find((x) => x['direccion'] === 'entrante')).not.toHaveProperty('riesgo');
+    expect(JSON.stringify(salientes(t))).not.toContain('riesgo');
+    for (const marca of [() => undefined, () => 'cualquiera', () => true]) {
+      const w = crear(comercio, { marca });
+      const p = w.mensaje(texto(DUDA));
+      expect([w.revisiones.length, protegido(p), p.avisos.length]).toEqual([0, true, 1]);
+      expect(salientes(p)[0]).toMatchObject({ evento: 'no_contactar', riesgo: true });
+    }
+  });
+  it('la contesta el código: una consulta; un «no» claro deja el turno como estaba', () => {
+    const w = crear(comercio, { marca: () => 'broma' });
+    const t = w.mensaje(texto(enCodigo));
+    if (decidido(t)['llamarModelo'] === true) return;   // con dos líneas, este comercio la manda al modelo: ya lo cubre el caso anterior
+    expect([w.revisiones.length, w.pedidos.length, protegido(t)]).toEqual([1, 0, false]);
+  });
+  it.each(NOCLAROS)('la baja con una duda y la consulta %s: se cumple igual, avisa y queda marcada', (_n, r) => {
+    const w = crear(comercio, { dobles: { 'Revisar texto (Anthropic)': () => r as J } });
+    const t = w.mensaje(texto(`${BAJA}\n${DUDA}`));
+    expect(decidido(t)).toMatchObject({ plan: { tipo: 'baja' }, duda: true });
+    expect(t.avisos).toHaveLength(1);
+    expect(salientes(t)[0]).toMatchObject({ riesgo: true });
+  });
+  it('la baja con una duda descartada: solo la baja', () => {
+    const w = crear(comercio, { marca: () => 'broma' });
+    const t = w.mensaje(texto(`${BAJA}\n${DUDA}`));
+    expect([w.revisiones.length, t.avisos.length]).toEqual([1, 0]);
+    expect(JSON.stringify(salientes(t))).not.toContain('riesgo');
+  });
+  it('apagada, la duda no hace nada', () => {
+    const w = crearConProteccion(comercio);
+    const t = w.mensaje(texto(DUDA));
+    expect(decidido(t)).not.toHaveProperty('duda');
+    expect([w.revisiones.length, protegido(t)]).toEqual([0, false]);
+  });
+  it('con la puerta cerrada no sale nada, pero la duda sin descartar marca la conversación en el servidor', () => {
+    const cerrar = { 'Puerta del turno': () => ({ ruta: 'uso_extendido', responder: false, texto: '', transferir: false, motivo: '', from: CLIENTE }) };
+    for (const [v, marca] of [['broma', false], ['peligro', true]] as const) {
+      const w = crear(comercio, { marca: () => v, dobles: cerrar });
+      delete (w.m.dobles as J)['Puerta del turno'];
+      Object.assign(w.m.dobles, cerrar);
+      const t = w.mensaje(texto(DUDA));
+      expect([w.revisiones.length, t.mensajes.length, t.avisos.length]).toEqual([1, 0, 0]);
+      expect(salientes(t).map((x) => [x['telefono'], x['evento'], x['riesgo']])).toEqual(marca ? [[CLIENTE, 'transferido', true]] : []);
+    }
+  });
 });
 
 it('qué texto se consulta y cómo viaja', () => {

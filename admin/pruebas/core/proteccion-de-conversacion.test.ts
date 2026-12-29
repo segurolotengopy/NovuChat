@@ -17,7 +17,9 @@ import { cargarFuente } from './fuente-vm';
 import { FLUJOS_CON_PROTECCION, cuerpoDelEntrante, normalizarCon } from '../lib/reporte-entrante';
 
 const PIEZA = 'Flujos/src/core/conversacion/proteccion-de-conversacion.js';
-const { ptgProtege } = cargarFuente<{ ptgProtege: (t: unknown) => boolean }>([PIEZA], ['ptgProtege']);
+const { ptgProtege, ptgNivel } = cargarFuente<{ ptgProtege: (t: unknown) => boolean; ptgNivel: (t: unknown) => 'si' | 'duda' | '' }>([PIEZA], ['ptgProtege', 'ptgNivel']);
+/** Lo que la lista reconoce, inequívoco o dudoso. */
+const reconoce = (t: unknown) => ptgNivel(t) !== '';
 const corpus = (n: string) => JSON.parse(readFileSync(join(import.meta.dirname, `../fixtures/proteccion-de-conversacion.${n}.json`), 'utf8')) as { si: string[]; no: string[] };
 const texto = (t: string) => ({ type: 'text', text: { body: t } });
 /** Una muestra repartida: cada caso compila el nodo entero (200 a 400 KB); el corpus completo ya se mide sobre la pieza. */
@@ -28,17 +30,24 @@ describe('la pieza común', () => {
   it('corpus de ajuste: 232 de 234 y ninguna falsa alarma', () => {
     const c = corpus('ajuste');
     expect([c.si.length, c.no.length]).toEqual([234, 391]);
-    expect(c.no.filter((t) => ptgProtege(t))).toEqual([]);
-    expect(c.si.filter((t) => ptgProtege(t)).length).toBeGreaterThanOrEqual(232);
+    expect(c.no.filter(reconoce)).toEqual([]);
+    expect(c.si.filter(reconoce).length).toBeGreaterThanOrEqual(232);
   });
   it('corpus apartado: no baja de lo medido (32 de 60; 2 falsas alarmas de 140)', () => {
     const c = corpus('apartado');
     expect([c.si.length, c.no.length]).toEqual([60, 140]);
-    expect(c.si.filter((t) => ptgProtege(t)).length).toBeGreaterThanOrEqual(32);
-    expect(c.no.filter((t) => ptgProtege(t)).length).toBeLessThanOrEqual(2);
+    expect(c.si.filter(reconoce).length).toBeGreaterThanOrEqual(32);
+    expect(c.no.filter(reconoce).length).toBeLessThanOrEqual(2);
+  });
+  it('separa lo inequívoco de lo dudoso por su sentido; lo inequívoco gana', () => {
+    for (const x of ['mi esposo me pega', 'me pega', 'me golpeó mi pareja', 'me va a matar si lo dejo', 'quiero quitarme la vida', 'ya no quiero vivir', 'le tengo miedo a mi marido', 'no aguanto sus golpes',
+      'me quiero morir, mi esposo me pega', 'mi hermano me empujó contra la pared']) expect(ptgNivel(x), x).toBe('si');
+    for (const x of ['me quiero morir', 'casi me mata', 'me va a matar', 'me dio una patada la ducha', 'tengo moretones', 'me corto las venas', 'me tiro de un puente', 'ya no aguanto más', 'le agarré miedo',
+      'mi relación es tóxica', 'me golpeó']) { expect(ptgNivel(x), x).toBe('duda'); expect(ptgProtege(x), x).toBe(false); }
+    for (const x of ['quiero ver aretes', 'me golpeó el precio', 'me muero por ese color']) expect(ptgNivel(x), x).toBe('');
   });
   it('NIEGA: vacío, ausente u otro tipo no marca ni falla', () => {
-    for (const v of ['', '   ', '???', undefined, null, 7, {}, []]) expect(ptgProtege(v)).toBe(false);
+    for (const v of ['', '   ', '???', undefined, null, 7, {}, []]) expect([ptgProtege(v), ptgNivel(v)]).toEqual([false, '']);
   });
   it('un texto largo y repetido no cuelga el nodo', () => {
     for (const x of ['mi esposo ', 'me pega el ', 'tengo miedo mi ex ', 'mi ', 'a ', 'jaja ', 'golpeaa']) {

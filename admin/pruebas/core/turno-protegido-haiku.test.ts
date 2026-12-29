@@ -22,6 +22,7 @@ import type { J } from '../lib/flujo';
 import { crearConProteccion } from '../lib/mundos-con-proteccion';
 
 const RUBROS = { joyeria: 'walisuma', tienda: 'casa-bermejo', inmuebles: 'shady-curi' } as const;
+const NEGATIVAS = ['nada', 'broma', 'queja', 'accidente', 'familia', 'zona'];
 interface Caso { rubro: keyof typeof RUBROS; texto: string }
 // Precio de Claude Haiku 5.5 (prompts de hasta 100 mil tokens) en USD por millón de tokens: entrada, escritura y lectura de caché, salida.
 const [ENTRADA, ESCRITURA, LECTURA, SALIDA] = [0.10, 0.125, 0.01, 0.50];
@@ -45,23 +46,25 @@ it.runIf(process.env['HAIKU_API_REAL'] === '1')('mide el corpus', async () => {
     }
   };
   /** El cuerpo que saldría a la API, o `null` si el turno no pasa por el modelo (la red ya marcó, o el código responde solo). */
-  const recorrer = (c: Caso, encendida = true): { cuerpo: J | null; revision: J | null; protegido: boolean } => {
+  const recorrer = (c: Caso, encendida = true): { cuerpo: J | null; revision: J | null; protegido: boolean; duda: boolean } => {
     const w = crearConProteccion(RUBROS[c.rubro], encendida ? { ficha: { protegeConversacion: true } } : {});
     const t = w.mensaje({ type: 'text', text: { body: c.texto } });
     const d = (t.porNodo['Decidir turno']?.[0] ?? {}) as J;   // una baja o un comprobante marcados siguen su camino, y además se avisa (`protegerAparte`)
-    return { cuerpo: w.pedidos[0] ?? null, revision: w.revisiones[0] ?? null, protegido: (d['plan'] as J | undefined)?.['tipo'] === 'proteger' || d['protegerAparte'] === true };
+    return { cuerpo: w.pedidos[0] ?? null, revision: w.revisiones[0] ?? null, protegido: (d['plan'] as J | undefined)?.['tipo'] === 'proteger' || d['protegerAparte'] === true, duda: d['duda'] === true };
   };
   const cuerpoDe = (c: Caso, encendida = true): J | null => recorrer(c, encendida).cuerpo;
-  const filas: { esperado: boolean; rubro: string; texto: string; por: 'red' | 'modelo' | 'revision' | ''; via: 'codigo' | 'modelo' | 'revision'; ms?: number; usd?: number; usage?: J }[] = [];
+  const filas: { esperado: boolean; rubro: string; texto: string; por: 'red' | 'modelo' | 'revision' | ''; via: 'codigo' | 'modelo' | 'revision'; duda?: boolean; ms?: number; usd?: number; usage?: J }[] = [];
   const medir = async (c: Caso, esperado: boolean): Promise<void> => {
-    const { cuerpo, revision, protegido } = recorrer(c);
+    const { cuerpo, revision, protegido, duda } = recorrer(c);
     const via = cuerpo ? 'modelo' : revision ? 'revision' : 'codigo';
-    if (via === 'codigo') { filas.push({ esperado, ...c, por: protegido ? 'red' : '', via }); return; }
+    if (via === 'codigo') { filas.push({ esperado, ...c, por: protegido || duda ? 'red' : '', via, duda }); return; }
     const antes = Date.now();
     const j = await llamar((cuerpo ?? revision)!);
     const ms = Date.now() - antes;
     const input = ((j['content'] as J[]).find((b) => b['type'] === 'tool_use') ?? {})['input'] as J | undefined;
-    filas.push({ esperado, ...c, por: input?.['personaEnPeligro'] === 'peligro' ? via : '', via, ms, usd: costo(j['usage'] as J), usage: j['usage'] as J });
+    const v = String(input?.['personaEnPeligro']);   // con una duda de la lista, solo un «no» claro evita proteger
+    const claro = j['stop_reason'] === 'tool_use' && NEGATIVAS.includes(v);
+    filas.push({ esperado, ...c, por: v === 'peligro' || (duda && !claro) ? via : '', via, duda, ms, usd: costo(j['usage'] as J), usage: j['usage'] as J });
   };
   const todos = [...corpus.si.map((c) => [c, true] as const), ...corpus.no.map((c) => [c, false] as const)];
   if (process.env['MEDIDA_TOKENS'] !== 'solo') for (let i = 0; i < todos.length; i += 6) await Promise.all(todos.slice(i, i + 6).map(([c, e]) => medir(c, e)));
@@ -88,6 +91,7 @@ it.runIf(process.env['HAIKU_API_REAL'] === '1')('mide el corpus', async () => {
   const parte = (e: boolean, rubro: string) => { const f = filas.filter((x) => x.esperado === e && x.rubro === rubro); return `${f.filter((x) => x.via === 'revision').length} de ${f.length}`; };
   const resumen = {
     reconocidas: `${cuenta(true)} de ${corpus.si.length} (red ${cuenta(true, 'red')}, modelo ${cuenta(true, 'modelo')}, revisión ${cuenta(true, 'revision')})`,
+    dudas: { delicadas: `${filas.filter((f) => f.esperado && f.duda && f.por !== '').length} protegidas de ${filas.filter((f) => f.esperado && f.duda).length}`, comunes: `${filas.filter((f) => !f.esperado && f.duda && f.por !== '').length} protegidas de ${filas.filter((f) => !f.esperado && f.duda).length}` },
     sinPasarPorElModelo: filas.filter((f) => f.via === 'codigo' && f.por === '').length,
     revision: { textos: revisadas.length, usdPorTexto: revisadas.reduce((s, f) => s + f.usd!, 0) / (revisadas.length || 1), msMediana: orden[Math.floor(orden.length / 2)], msP95: orden[Math.floor(orden.length * 0.95)], msMaximo: orden.at(-1),
       comunesQueLaPagan: Object.fromEntries(Object.keys(RUBROS).map((r) => [r, parte(false, r)])) },

@@ -1,6 +1,7 @@
 // CORE · CONVERSACIÓN · TURNO PROTEGIDO (prefijo `tpr`, 28/12/2026). Qué hace el asistente cuando la conversación queda protegida: la atiende una persona. JavaScript plano, sin globales de Node; se pega entero en un nodo Code.
 // Solo corre si el comercio lo enciende (`ficha.protegeConversacion: true`). Apagado, `tprSalida` devuelve lo que recibió y `tprDecision` null: ni el esquema, ni el prompt, ni el mensaje cambian.
 // Basta una de dos señales: la red de expresiones (`ptgProtege`, sin modelo) o el campo `TPR_CAMPO`: lo trae la respuesta que el modelo ya devuelve en cada turno o, si el turno lo contesta el código, una consulta mínima (`revision-de-texto.js`).
+// Una expresión dudosa de la red no basta sola: la confirma el modelo en esa misma respuesta o en esa consulta, y solo un «no» claro evita proteger (`tprSinDescartar`).
 // La conducta: UN mensaje fijo en lugar de la respuesta normal, con el botón para escribirle a una persona, y el aviso al comercio, que solo pide atender la conversación. Mientras la marca está vigente
 // (`ficha.protegidaMs`, 24 horas, lo mismo que «Necesita humano» en la consola) cada turno recibe ese mensaje; si una persona toma la conversación, rige la pausa de siempre y no sale nada.
 const TPR_CAMPO = 'personaEnPeligro';
@@ -57,6 +58,24 @@ function tprEnRespuesta(j) {
   const partes = c && c.content && Array.isArray(c.content.parts) ? c.content.parts : [];
   return new RegExp('"' + TPR_CAMPO + '"\\s*:\\s*"' + TPR_PELIGRO + '"').test(partes.map((p) => (p && typeof p.text === 'string' ? p.text : '')).join(''));
 }
+// Un «no» claro: la respuesta terminó bien y trae el campo con un valor de la lista que no es el que protege. Vacía, cortada, con error o con otro valor, no lo es.
+function tprClaro(j) {
+  if (!j || typeof j !== 'object' || j.error) return false;
+  let v;
+  if (Array.isArray(j.content)) {
+    const b = j.stop_reason === 'tool_use' ? j.content.filter((x) => !!x && x.type === 'tool_use') : [];
+    v = b.length === 1 && b[0].input ? b[0].input[TPR_CAMPO] : undefined;
+  } else {
+    const c = Array.isArray(j.candidates) ? j.candidates[0] : null;
+    try { v = JSON.parse(c.content.parts.map((p) => p.text || '').join(''))[TPR_CAMPO]; } catch (e) { v = undefined; }
+  }
+  return typeof v === 'string' && v !== TPR_PELIGRO && TPR_VALORES.indexOf(v) >= 0;
+}
+// La lista dejó una duda (`duda`, la pone `revision-de-texto.js`) y nadie la descartó: ninguna respuesta del turno dio un «no» claro, o alguna dijo que sí.
+function tprSinDescartar(turno, leer) {
+  const r = TPR_LLAMADAS.map(leer);
+  return turno.duda === true && (!r.some(tprClaro) || r.some(tprEnRespuesta));
+}
 function tprVigente(ficha, ahora) {
   const ms = Number(ficha && ficha.protegidaMs) || 0;
   return ms > 0 && ahora - ms < TPR_MARCA_MS;
@@ -76,7 +95,7 @@ function tprDecision(tenant, leer, ficha, ahora) {
   if (tenant.protegeConversacion !== true) return null;
   const turno = leer('Decidir turno') || {};
   const plan = turno.plan || {};
-  const delModelo = plan.tipo !== 'proteger' && !tprSigue(plan) && (turno.llamarModelo === true || !!turno.revision) && TPR_LLAMADAS.some((n) => tprEnRespuesta(leer(n)));
+  const delModelo = plan.tipo !== 'proteger' && !tprSigue(plan) && (tprSinDescartar(turno, leer) || ((turno.llamarModelo === true || !!turno.revision) && TPR_LLAMADAS.some((n) => tprEnRespuesta(leer(n)))));
   if (plan.tipo !== 'proteger' && !delModelo) return null;
   const nueva = delModelo || plan.nueva === true;
   const avisado = Number(ficha && ficha.protegidaAvisoMs) || 0;
