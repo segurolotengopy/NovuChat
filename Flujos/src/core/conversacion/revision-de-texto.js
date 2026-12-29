@@ -18,6 +18,18 @@ function rvtConsultable(texto) {
   const n = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}]+/gu, ' ').trim();
   return n !== '' && !RVT_CORTESIA.test(n);
 }
+// Lo que reconoce la lista: en cada línea sola y en el texto corrido, por tramos que se pisan (una señal puede llegar repartida en varios mensajes seguidos). Se mira lo que llegó, antes del recorte del turno.
+function rvtNiveles(texto) {
+  const niveles = texto.split('\n').map(ptgNivel);
+  const paso = PTG_MAX / 2;
+  for (let i = 0; i === 0 || i + paso < texto.length; i += paso) {
+    let tramo = texto.slice(i, i + PTG_MAX);
+    if (i > 0) tramo = tramo.replace(/^\S*/, '');   // nunca media palabra
+    if (i + PTG_MAX < texto.length) tramo = tramo.replace(/\S*$/, '');
+    niveles.push(ptgNivel(tramo));
+  }
+  return niveles;
+}
 // El pedido, sin el modelo (lo pone el nodo). Los números largos no viajan.
 function rvtPedido(texto) {
   const limpio = texto.slice(0, RVT_MAX).replace(/<<<|>>>/g, ' ').replace(/\d(?:[\s.,-]?\d){4,}/g, '#');
@@ -44,17 +56,22 @@ function rvtDecidir(correr, leer, fichas) {
   const plan = j.plan || {};
   const con = (mas) => [{ json: Object.assign({}, j, mas) }];
   const texto = rvtTexto(t, leer('Agrupar ráfaga'), j.textoCliente);
-  const niveles = (texto + '\n' + String(j.textoCliente || '')).split('\n').map(ptgNivel).concat(ptgNivel(texto));
-  const duda = niveles.indexOf('si') < 0 && niveles.indexOf('duda') >= 0;
-  // Ya protegida: una duda renueva la marca, como cualquier señal, sin preguntar.
+  const niveles = rvtNiveles(texto).concat(rvtNiveles(String(j.textoCliente || '')));
+  const duda = niveles.some((x) => x !== '');
+  // Lo inequívoco protege sin preguntar, y también una duda en un texto más largo que lo que lee el modelo: su «no» no hablaría de lo que quedó afuera.
+  const segura = niveles.indexOf('si') >= 0 || (duda && texto.length > RVT_MAX);
+  // Ya protegida: una señal nueva renueva la marca, sin preguntar.
   if (plan.tipo === 'proteger') return duda && plan.nueva !== true ? con({ plan: Object.assign({}, plan, { nueva: true }) }) : items;
-  if (j.llamarModelo === true) return duda ? con({ duda: true }) : items;
   const mudo = rvtMudo(plan);
   const aparte = tprSigue(plan);
-  if (aparte && !mudo && (t.riesgoEscrito === true || niveles.indexOf('si') >= 0)) return con({ protegerAparte: true });
+  if (segura && !aparte) return con({ plan: { tipo: 'proteger', nueva: true }, llamarModelo: false, cuerpoModelo: null });
+  if (j.llamarModelo === true) return duda ? con({ duda: true }) : items;
+  if (aparte && !mudo && (t.riesgoEscrito === true || segura)) return con({ protegerAparte: true });
+  // El asistente no conversa: si la marca no viajó con el mensaje entrante, viaja en el reporte de esta vuelta (`rvtMensajes`).
+  if (mudo && segura) return t.riesgoEscrito === true ? items : con({ duda: true });
   const consulta = !tprVigente(ficha, ahora) && rvtConsultable(texto) ? { revision: rvtPedido(texto) } : {};
   if (duda) return con(Object.assign({ duda: true }, consulta));
-  // Un comprobante nunca espera por esto: de lo que sigue su camino se consulta solo lo escrito o dictado (la baja, un aviso sobre un pago).
+  // Un comprobante sin señal en su pie no espera por esto; con una duda en el pie, la consulta de arriba lo demora hasta 4 segundos. Sin duda, de lo que sigue su camino se consulta solo lo escrito o dictado (la baja, un aviso sobre un pago).
   if (mudo || plan.tipo === 'carrito' || (aparte && t.tipo !== 'text' && t.tipo !== 'audio') || !consulta.revision) return items;
   return con(consulta);
 }
@@ -109,8 +126,10 @@ function rvtMensajes(correr, leer, fichas, nodo) {
   const enviado = av.avisoAparte === true ? nodo('Enviar aviso') : null;
   const salio = !!enviado && enviado.all().some((i) => { const m = i && i.json && i.json.messages; return Array.isArray(m) && !!m[0] && !!m[0].id; });
   const campos = tprCampos({ nueva: true }, ahora, salio);
-  if (j.estado) j.estado.protegida = campos;
-  else { const f = fichas(true).mapa || {}; if (Object.prototype.hasOwnProperty.call(f, t.from)) Object.assign(f[t.from], campos); }
+  // Aquí y no después del envío: un envío incierto detiene la ejecución y la marca tiene que quedar.
+  const f = fichas(true).mapa || {};
+  if (j.estado) f[t.from] = Object.assign(CN_TENANT.fichaVigente(f[t.from], ahora), { ultimoMs: ahora });   // el nodo que deja la ficha para después del envío
+  if (Object.prototype.hasOwnProperty.call(f, t.from)) Object.assign(f[t.from], campos);
   // Lo que marcó la lista ya viajó con el mensaje entrante: el reporte solo suma el pase y el evento del pago queda como está.
   j.protegido = t.riesgoEscrito === true ? 'sigue' : 'nueva';
   if ('guardarPlanilla' in j) { j.guardarPlanilla = false; j.prospectoPlanilla = null; }

@@ -62,7 +62,7 @@ import {
   aplicarRespuestaDeCampana, campanaIdValido, contextoIdValido, hechosDeCampana, normalizarRespuestaDeCampana, respuestaPorValida,
 } from './core/conversacion/bajas.js';
 import {
-  aplicarTransferencia, limpiezaDePase, marcaDePase, marcaVigente, motivoDelPase, motivoDeTransferencia,
+  aplicarTransferencia, limpiezaDePase, marcaDePase, marcaVigente, motivoDelPase, motivoDeTransferencia, paseSinLinea,
 } from './core/turno/transferencia.js';
 import { aplicarEventoDeFactura, codigoDePedidoValido, ultimoPedidoParaElFlujo } from './core/turno/facturaPedido.js';
 
@@ -937,7 +937,7 @@ export const ingesta = onRequest(
         ? await aplicarTransferencia(db, refConversacion, mensaje.motivo, Date.now(), inactividadMsDeFicha(ficha),
           mensaje.riesgo ? (conv) => ({ noContactar: true, riesgoEn: Timestamp.now(), ...camposSinPedido(ficha, conv) }) : undefined)
         : { resultado: 'rechazada', motivo: 'no_saliente' } as const;
-      if (r.resultado === 'rechazada') {
+      if (r.resultado === 'rechazada' && !paseSinLinea(mensaje.motivo, mensaje.riesgo)) {
         await registrar(tenantId, {
           tipo: 'entrada_descartada', resultado: 'rechazado', canal: 'sistema',
           telefono: mensaje.telefono, codigo: `transf_${r.motivo}`,
@@ -1692,8 +1692,8 @@ export const ingesta = onRequest(
       // encender el corte.
       // Contacto bloqueado: no se leyó nada del servicio, así que ni el log ni la respuesta lo afirman.
       ...(veredicto.bloqueadoPorContacto ? {} : { servicio: servicio.estado, servicioMotivo: servicio.motivo }),
-      // El TAMAÑO del texto, nunca el texto.
-      tamanoTexto: mensaje.texto.length,
+      // El TAMAÑO del texto, nunca el texto, y solo el del cliente: el de un saliente es contenido que no se reporta.
+      ...(mensaje.direccion === 'entrante' ? { tamanoTexto: mensaje.texto.length } : {}),
     });
 
     await registrar(tenantId, {
@@ -1704,14 +1704,14 @@ export const ingesta = onRequest(
       ...(veredicto.cortado ? { codigo: 'cortado' } : veredicto.bloqueadoPorContacto ? { codigo: 'bloqueado' } : {}),
       telefono: mensaje.telefono,
       conversacionId: idConversacion,
-      // El TAMAÑO del texto, nunca el texto.
-      tamanoTexto: mensaje.texto.length,
+      // El TAMAÑO del texto, nunca el texto, y solo el del cliente: igual en TODOS los salientes, sin excepciones.
+      ...(mensaje.direccion === 'entrante' ? { tamanoTexto: mensaje.texto.length } : {}),
       ...(typeof peticion.body === 'object' && peticion.body !== null
           && typeof (peticion.body as Record<string, unknown>)['latenciaMs'] === 'number'
         ? { latenciaMs: (peticion.body as Record<string, number>)['latenciaMs'] } : {}),
     });
-    if ('paseNuevo' in veredicto && veredicto.paseNuevo) {
-      // Una línea por pase: solo la transacción que puso la marca llega aquí.
+    if ('paseNuevo' in veredicto && veredicto.paseNuevo && !paseSinLinea(veredicto.paseNuevo, mensaje.riesgo)) {
+      // Una línea por pase: solo la transacción que puso la marca llega aquí. El de un turno protegido marca sin dejar línea.
       await registrar(tenantId, {
         tipo: 'transferencia_humano', resultado: 'ok', canal: 'whatsapp',
         telefono: mensaje.telefono, conversacionId: idConversacion, codigo: veredicto.paseNuevo,

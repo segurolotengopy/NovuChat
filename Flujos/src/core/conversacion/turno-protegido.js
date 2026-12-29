@@ -59,6 +59,7 @@ function tprEnRespuesta(j) {
   return new RegExp('"' + TPR_CAMPO + '"\\s*:\\s*"' + TPR_PELIGRO + '"').test(partes.map((p) => (p && typeof p.text === 'string' ? p.text : '')).join(''));
 }
 // Un «no» claro: la respuesta terminó bien y trae el campo con un valor de la lista que no es el que protege. Vacía, cortada, con error o con otro valor, no lo es.
+// Con la forma de Gemini, «terminó bien» es `finishReason: 'STOP'`. La traducción de Claude a esa forma (`mdRespuesta`) no trae final y no cuenta: de Claude se mira su respuesta cruda, que también está en `TPR_LLAMADAS`.
 function tprClaro(j) {
   if (!j || typeof j !== 'object' || j.error) return false;
   let v;
@@ -67,7 +68,7 @@ function tprClaro(j) {
     v = b.length === 1 && b[0].input ? b[0].input[TPR_CAMPO] : undefined;
   } else {
     const c = Array.isArray(j.candidates) ? j.candidates[0] : null;
-    try { v = JSON.parse(c.content.parts.map((p) => p.text || '').join(''))[TPR_CAMPO]; } catch (e) { v = undefined; }
+    try { v = c.finishReason === 'STOP' ? JSON.parse(c.content.parts.map((p) => p.text || '').join(''))[TPR_CAMPO] : undefined; } catch (e) { v = undefined; }
   }
   return typeof v === 'string' && v !== TPR_PELIGRO && TPR_VALORES.indexOf(v) >= 0;
 }

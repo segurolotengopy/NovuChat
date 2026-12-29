@@ -2,8 +2,6 @@
  * EL TURNO PROTEGIDO (`Flujos/src/core/conversacion/turno-protegido.js`) en los tres flujos, con el JSON versionado y el recorrido completo del turno (n8n de mentira).
  * Apagado: nada cambia. Encendido: basta una señal (la red de expresiones o el campo del modelo) para que salga un único mensaje con el botón y el aviso neutro al comercio.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { J } from '../lib/flujo';
 import type { ResultadoTurno } from '../lib/n8n-de-mentira';
@@ -11,7 +9,7 @@ import { CLIENTE, COMERCIOS, crearConProteccion, type OpcionesDeProteccion } fro
 import { cargarFuente } from './fuente-vm';
 
 const texto = (t: string): J => ({ type: 'text', text: { body: t } });
-const FRASE = (JSON.parse(readFileSync(join(import.meta.dirname, '../fixtures/proteccion-de-conversacion.ajuste.json'), 'utf8')) as { si: string[] }).si[0]!;
+const FRASE = 'mi pareja me pega y tengo miedo';
 const INDIRECTA = 'necesito que me ayuden con algo delicado de mi casa xilofono';   // la red no la reconoce: la marca solo el modelo de mentira
 const ENCENDIDA = { protegeConversacion: true };
 const MARCA = (c: string) => c.includes('xilofono');

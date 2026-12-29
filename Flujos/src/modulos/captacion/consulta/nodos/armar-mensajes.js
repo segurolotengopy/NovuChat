@@ -2,7 +2,7 @@
 //   - con ficha: un documento con su pie (resumen, pregunta y aclaración); si Meta lo rechaza, el resumen en texto con el enlace a quien atiende;
 //   - derivación y todo error del modelo: con el botón de contacto. Que se avisó solo se dice si «Enviar aviso» devolvió un id de Meta;
 //   - ninguna promesa sin respaldo, negación de ser IA, cifra fuera del catálogo ni marca entre corchetes llega al cliente.
-// No escribe la ficha: deja en el ítem lo que «Registrar turno» guarda DESPUÉS de saber qué se envió.
+// No escribe la ficha (salvo la marca de un turno protegido): deja en el ítem lo que «Registrar turno» guarda DESPUÉS de saber qué se envió.
 const cfg = cnCfg();
 const t = cnPrimero('Normalizar entrada') || {};
 const puerta = cnPrimero('Puerta del turno') || {};
@@ -41,7 +41,8 @@ if (puerta.ruta === 'suspendido') {
 } else if (protegido) {
   // Turno protegido (`turno-protegido.js`): el mensaje fijo con el botón; la marca se guarda aunque el envío falle y lo que dijo el cliente no entra al historial.
   msg = conBoton(tprTexto(true, avisoEnviado));
-  estado.protegida = tprCampos(protegido, ahora, avisoEnviado);
+  // Lo único que este nodo escribe en la ficha: un envío incierto detiene la ejecución antes de «Registrar turno» y la marca tiene que quedar.
+  cnMapaDeFichas(true).mapa[from] = Object.assign({}, ficha, { ultimoMs: ahora }, tprCampos(protegido, ahora, avisoEnviado));
   estado.conversacion = false;   // ni etapa ni fila del miniCRM
 } else if (plan.tipo === 'fuera_pais') {
   msg = esTexto(fijo('fueraDePais'));

@@ -2,8 +2,6 @@
  * LA REVISIÓN DE TEXTO (`core/conversacion/revision-de-texto.js` y `core/sin-agente/revision-de-texto.mjs`): con la protección encendida, lo que contesta el código también se clasifica.
  * Apagada: ni nodos ni llamadas. Encendida: solo textos del cliente, una consulta, y si falla el turno sigue igual. Recorrido completo del turno (n8n de mentira).
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { NODOS_DE_LA_REVISION, hallazgosDeLaRevision, injertarRevisionDeTexto } from '../../Flujos/src/core/sin-agente/revision-de-texto.mjs';
 import { esNodoModeloAnthropic } from '../../Flujos/src/core/modelo/modelo.mjs';
@@ -20,9 +18,10 @@ import * as WAL from './tenants/walisuma/mundo';
 import { cargarFuente } from './core/fuente-vm';
 
 const F = 'Flujos/src/core/conversacion/';
-const P = cargarFuente<{ rvtConsultable: (t: string) => boolean; rvtTexto: (t: J, r: J | null, l: string) => string; rvtPedido: (t: string) => J; rvtSumar: (p: J) => J | null; TPR_AVISO: string }>(
-  [`${F}proteccion-de-conversacion.js`, `${F}turno-protegido.js`, `${F}revision-de-texto.js`], ['rvtConsultable', 'rvtTexto', 'rvtPedido', 'rvtSumar', 'TPR_AVISO']);
-const DELICADA = (JSON.parse(readFileSync(join(import.meta.dirname, './fixtures/proteccion-de-conversacion.ajuste.json'), 'utf8')) as { si: string[] }).si[0]!;
+const P = cargarFuente<{ rvtConsultable: (t: string) => boolean; rvtTexto: (t: J, r: J | null, l: string) => string; rvtPedido: (t: string) => J; rvtSumar: (p: J) => J | null; TPR_AVISO: string; rvtNiveles: (t: string) => string[]; tprClaro: (j: unknown) => boolean;
+  rvtDecidir: (correr: () => { json: J }[], leer: (n: string) => J | null, fichas: () => { mapa: J }) => { json: J }[] }>(
+  [`${F}proteccion-de-conversacion.js`, `${F}turno-protegido.js`, `${F}revision-de-texto.js`], ['rvtConsultable', 'rvtTexto', 'rvtPedido', 'rvtSumar', 'TPR_AVISO', 'rvtNiveles', 'tprClaro', 'rvtDecidir']);
+const DELICADA = 'mi pareja me pega y tengo miedo';
 const PROPIO = { walisuma: 'quiero hablar con una persona', 'casa-bermejo': 'quiero hablar con una persona', 'shady-curi': '¿eres un robot?' } as const;
 const BAJA = 'no quiero más mensajes';
 const texto = (body: string): J => ({ type: 'text', text: { body } });
@@ -265,6 +264,97 @@ describe.each(COMERCIOS)('una duda de la lista · %s', (comercio) => {
       expect(salientes(t).map((x) => [x['telefono'], x['evento'], x['riesgo']])).toEqual(marca ? [[CLIENTE, 'transferido', true]] : []);
     }
   });
+});
+
+/** Varios mensajes seguidos: los anteriores callan y el último responde por todos («Agrupar ráfaga»). */
+describe.each(COMERCIOS)('una ráfaga · %s', (comercio) => {
+  const antes = (...previos: string[]) => ({ 'Consultar ráfaga': (ll: { cuerpo?: J }) => ({ rafaga: { v: 1, fragmentos: [...previos, 'x'].map((t, i) => (
+    { idMeta: i < previos.length ? `wamid.P${i}` : String((ll.cuerpo!['rafaga'] as J)['idMeta']), tipo: 'text', texto: t, ms: 1_000_000 + i * 500 })) } }) }) as unknown as NonNullable<OpcionesDeProteccion['dobles']>;
+  const decidido = (t: ResultadoTurno): J => t.porNodo['Decidir turno']![0] as unknown as J;
+  const protegido = (t: ResultadoTurno) => JSON.stringify(t.mensajes).includes('atienda una persona de nuestro equipo');
+  const CAE = () => ({ error: { message: 'sobrecarga', httpCode: '529' } });
+  const RELLENO = `${'quiero ver lo que tienen disponible para esta semana '.repeat(28)}y precios`;   // casi 1.500: el recorte del turno deja fuera lo anterior
+  const modelo = { 'Conversar con el modelo (Anthropic)': CAE, 'Revisar texto (Anthropic)': CAE };
+  it.each([
+    ['repartida en dos mensajes', ['mi esposo me'], 'pega'],
+    ['repartida, y además pide algo que contesta el código', [PROPIO[comercio], 'mi esposo me'], 'pega'],
+    ['en el mensaje que el recorte deja fuera', ['mi esposo me pega'], RELLENO],
+    ['una duda en el mensaje que el recorte deja fuera: nadie la leería', ['me quiero morir'], RELLENO],
+  ])('una señal %s protege, diga lo que diga el modelo', (_n, previos, ultimo) => {
+    for (const o of [{ marca: () => 'nada', dobles: antes(...previos) }, { dobles: { ...modelo, ...antes(...previos) } }]) {
+      const w = crear(comercio, o);
+      const t = w.mensaje(texto(ultimo));
+      expect(decidido(t)).toMatchObject({ plan: { tipo: 'proteger', nueva: true }, llamarModelo: false });
+      expect([protegido(t), t.mensajes.length, t.avisos.length, w.pedidos.length, w.revisiones.length]).toEqual([true, 1, 1, 0, 0]);
+      expect(salientes(t)[0]).toMatchObject({ evento: 'no_contactar', riesgo: true, pase: { motivo: 'atencion_personal' } });
+    }
+  });
+  it('con una baja al final: la baja se cumple y además marca y avisa', () => {
+    const t = crear(comercio, { marca: () => 'nada', dobles: antes('mi esposo me', 'pega') }).mensaje(texto(BAJA));
+    expect(decidido(t)).toMatchObject({ plan: { tipo: 'baja' }, protegerAparte: true });
+    expect(t.avisos).toHaveLength(1);
+    expect(salientes(t)[0]).toMatchObject({ riesgo: true });
+  });
+  it('ya protegida, la señal repartida renueva la marca', () => {
+    const w = crear(comercio);
+    w.mensaje(texto(DELICADA));
+    Object.assign(w.m.dobles, antes('mi esposo me'));
+    expect(decidido(w.mensaje(texto('pega')))).toMatchObject({ plan: { tipo: 'proteger', nueva: true } });
+  });
+  it('NIEGA: una ráfaga común, corta o larga, sigue igual; una duda que el modelo lee entera y descarta también; y apagada no hace nada', () => {
+    for (const [previos, ultimo] of [[['hola'], 'busco algo para mi esposo'], [['hola, ¿qué me recomienda?'], RELLENO], [['me quiero morir'], 'qué lindo']] as [string[], string][]) {
+      const t = crear(comercio, { marca: () => 'broma', dobles: antes(...previos) }).mensaje(texto(ultimo));
+      expect([protegido(t), JSON.stringify(salientes(t)).includes('riesgo')], ultimo.slice(0, 30)).toEqual([false, false]);
+    }
+    expect(protegido(crearConProteccion(comercio, { dobles: antes('mi esposo me') }).mensaje(texto('pega')))).toBe(false);
+  });
+});
+
+/** El relé no sabe si el mensaje salió (WM-3041): la ejecución se detiene, y la marca ya tiene que estar guardada y reportada. */
+describe('un envío incierto en un turno protegido · shady-curi', () => {
+  it.each([['protegido', 'necesito que me ayuden xilofono', 1], ['una baja que además protege', `${BAJA} xilofono`, 0]])('%s: el servidor se entera y el turno siguiente sigue protegido', (_n, primero, pedidos) => {
+    const w = crear('shady-curi');
+    const enviar = w.m.dobles['Enviar a WhatsApp']!;
+    w.m.dobles['Enviar a WhatsApp'] = () => ({ error: { codigo: 'WM-3041', reintentable: false } });
+    const t = w.mensaje(texto(primero), { toleraFallo: true });
+    expect(t.fallo?.nodo).toBe('Detener por envío incierto');
+    expect(t.orden).not.toContain('Registrar turno');
+    expect(salientes(t)).toEqual([{ telefono: CLIENTE, direccion: 'saliente', evento: 'transferido', motivo: 'atencion_personal', riesgo: true }]);
+    w.m.dobles['Enviar a WhatsApp'] = enviar;
+    const s = w.mensaje(texto('necesito algo para mi hermana, algo sencillo'));
+    expect(JSON.stringify(s.mensajes)).toContain('atienda una persona de nuestro equipo');
+    expect(s.avisos, 'ya se avisó').toHaveLength(0);
+    expect(w.pedidos).toHaveLength(pedidos);
+  });
+  it('NIEGA: sin protección, un envío incierto no reporta nada', () => {
+    const w = crear('shady-curi', { marca: () => 'nada', dobles: { 'Enviar a WhatsApp': () => ({ error: { codigo: 'WM-3041', reintentable: false } }) } });
+    const t = w.mensaje(texto('necesito algo para mi hermana, algo sencillo'), { toleraFallo: true });
+    expect([t.fallo?.nodo, salientes(t).length]).toEqual(['Detener por envío incierto', 0]);
+  });
+});
+
+it('un «no» claro es una respuesta que terminó bien: la de Claude cruda, o la de Gemini con `STOP`', () => {
+  const gemini = (finishReason?: string, v = 'broma') => ({ candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify({ personaEnPeligro: v }) }] }, ...(finishReason ? { finishReason } : {}) }] });
+  expect(P.tprClaro(gemini('STOP'))).toBe(true);
+  for (const j of [gemini(), gemini('MAX_TOKENS'), gemini('SAFETY'), gemini('STOP', 'peligro'), gemini('STOP', 'no')]) expect(P.tprClaro(j), JSON.stringify(j)).toBe(false);
+  const claude = (stop_reason?: string) => ({ ...(stop_reason ? { stop_reason } : {}), content: [{ type: 'tool_use', name: 'responder', input: { personaEnPeligro: 'broma' } }] });
+  expect(P.tprClaro(claude('tool_use'))).toBe(true);
+  for (const j of [claude(), claude('max_tokens'), claude('pause_turn')]) expect(P.tprClaro(j)).toBe(false);
+});
+it('la señal se busca en todo lo que llegó, por tramos que nunca parten una palabra', () => {
+  const x = 'quiero ver aretes ';
+  for (const n of [0, 60, 88, 120, 177, 300]) expect(P.rvtNiveles(`${x.repeat(n)}mi esposo me\npega ${x.repeat(300 - n)}`), String(n)).toContain('si');
+  for (let i = 0; i < 12; i += 1) expect(new Set(P.rvtNiveles(`${'a'.repeat(i)} ${'desgolpeadamente '.repeat(500)}`))).toEqual(new Set(['']));
+  const t0 = performance.now();
+  P.rvtNiveles('a\n'.repeat(4500));
+  expect(performance.now() - t0).toBeLessThan(3000);
+});
+it('sin conversación (otro país, puerta cerrada), una señal repartida viaja al servidor; si ya viajó con el entrante, no se repite', () => {
+  const correr = (riesgoEscrito: boolean) => P.rvtDecidir(() => [{ json: { plan: { tipo: 'fuera_pais' }, textoCliente: '', llamarModelo: false } }],
+    (n) => (n === 'Normalizar entrada' ? { tipo: 'text', from: CLIENTE, texto: 'pega', riesgoEscrito, ahoraMs: 1 } : n === 'Agrupar ráfaga' ? { textoDelTurno: 'mi esposo me\npega' } : null), () => ({ mapa: {} }))[0]!.json;
+  expect(correr(false)).toMatchObject({ plan: { tipo: 'fuera_pais' }, duda: true });
+  expect(correr(false)).not.toHaveProperty('revision');
+  expect(correr(true)).not.toHaveProperty('duda');
 });
 
 it('qué texto se consulta y cómo viaja', () => {

@@ -24,7 +24,6 @@ if (salio) {
   if (estado.historial) ficha.historial = previa.historial.concat([principal ? estado.historial : Object.assign({}, estado.historial, { a: String(item.respaldo || '') })]);
 }
 if (avisos) ficha.avisos = avisos;
-if (estado.protegida) Object.assign(ficha, estado.protegida);
 const fichaAceptada = principal && !!estado.ficha;
 if (fichaAceptada && previa.enviadas.indexOf(estado.ficha) < 0) ficha.enviadas = previa.enviadas.concat([estado.ficha]);
 const etiquetas = cqDato('etiquetasEspeciales');

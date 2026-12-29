@@ -223,6 +223,36 @@ describe('la señal que llega en la misma vuelta, después del entrante', () => 
     expect(await otro(), 'marcada otra vez después de la devolución').toBeUndefined();
   });
 
+  /** Contenido que no se reporta: la Bitácora de un turno protegido es la de un turno cualquiera. */
+  const bitacora = async (t: string) => (await db.collection(`tenants/${T}/bitacora`).where('conversacionId', '==', `wa_${t}`).get()).docs.map((d) => d.data())
+    .sort((a, b) => a['ts'].toMillis() - b['ts'].toMillis()).map(({ ts: _ts, conversacionId: _c, destinoEnmascarado: _d, ...x }) => x);
+  const total = async () => (await db.collection(`tenants/${T}/bitacora`).get()).size;
+  const comun = (t: string, extra: Record<string, unknown> = {}) => llamar({ telefono: t, direccion: 'saliente', texto: 'Una respuesta cualquiera, más larga.', tipo: 'texto', idMeta: `wamid.o.${t}.${++n}`, ...extra });
+  it.each([['nueva', true], ['que sigue protegida', false]])('un turno protegido (%s) pide a una persona y su Bitácora es igual a la de un turno común', async (_n, nueva) => {
+    const [t, o] = [tel(), tel()];
+    await entrante(t); await entrante(o);
+    await saliente(t, nueva); await comun(o);
+    expect((await leer(t))['necesitaHumano']).toBe(true);
+    expect(await bitacora(t)).toEqual(await bitacora(o));
+    expect((await bitacora(t)).map((x) => x['tipo'])).toEqual(['mensaje_entrante', 'mensaje_saliente']);
+  });
+  it.each([['nueva', {}], ['que sigue protegida', { riesgo: undefined }]])('sin entregar (%s) marca y no deja ninguna línea, tampoco si se rechaza', async (_n, extra) => {
+    const t = tel();
+    await entrante(t);
+    const antes = await total();
+    await sinEntregar(t, extra);
+    expect((await leer(t))['necesitaHumano']).toBe(true);
+    await sinEntregar(tel(), extra);   // sin conversación previa
+    expect(await total()).toBe(antes);
+  });
+  it('NIEGA: un pase normal sigue escribiendo su línea, con el mensaje o solo', async () => {
+    const [a, b] = [tel(), tel()];
+    await entrante(a); await entrante(b);
+    await comun(a, { pase: { motivo: 'consulta_precio' } });
+    await llamar({ telefono: b, direccion: 'saliente', evento: 'transferido', motivo: 'consulta_precio' });
+    for (const t of [a, b]) expect((await bitacora(t)).filter((x) => x['tipo'] === 'transferencia_humano').map((x) => x['codigo'])).toEqual(['consulta_precio']);
+  });
+
   it('sin el módulo de la réplica no se escribe su campo', async () => {
     await db.doc(`tenants/${T}`).update({ modulos: ['productos', 'pedidos'] });
     try {

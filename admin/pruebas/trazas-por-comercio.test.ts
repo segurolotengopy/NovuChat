@@ -156,6 +156,7 @@ describe('ingesta: un renglón por mensaje, con el comercio adentro', () => {
     expect(t).toMatchObject({
       tenantId: T, direccion: 'saliente', mensajesVentana: 1, bloqueNuevo: false,
     });
+    expect(t, 'el tamaño del texto es solo del entrante').not.toHaveProperty('tamanoTexto');
     // La conversación ya la abrió el entrante: este saliente no factura otra.
     expect(t['conversacion']).toBe(false);
   });

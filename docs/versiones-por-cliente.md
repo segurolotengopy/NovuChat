@@ -776,8 +776,10 @@ escribirle a una persona y el aviso al comercio, en lugar de la respuesta normal
 el 28/12/2026, de usted o de tú según el comercio. Encendido, el armador agrega además la revisión de texto
 (`Flujos/src/core/sin-agente/revision-de-texto.mjs`): **+2 nodos** (fuera del tope, como los del control de respaldo) y **una consulta mínima al
 modelo por cada texto del cliente que hoy contesta el código**, de un solo intento y 4 segundos como máximo; nunca por botones, listas, fotos sin
-texto, comprobantes ni saludos. 0 mensajes al cliente agregados (uno reemplaza al otro) y un aviso al comercio por conversación protegida. Apagado:
-0 nodos, 0 llamadas. Medido el 28/12/2026: 0,00017 USD y 1,2 s de mediana por texto revisado; 18 de 140 mensajes comunes de prueba la pagan.
+texto, comprobantes (salvo una duda en su pie) ni saludos. 0 mensajes al cliente agregados (uno reemplaza al otro) y un aviso al comercio por conversación protegida. Apagado:
+0 nodos, 0 llamadas.
 Encender pide rearmar y publicar el flujo, con el servidor publicado antes: su respuesta dice cuándo una persona devolvió la
 conversación (`proteccionLevantadaEn`) y el asistente vuelve a atender. Lo que la lista fija deja en duda lo confirma el modelo antes de actuar: en su
-respuesta normal si ya lee el mensaje (0 llamadas de más) o en esa misma consulta; sin un «no» claro, se protege igual.
+respuesta normal si ya lee el mensaje (0 llamadas de más) o en esa misma consulta; sin un «no» claro, se protege igual. En el servidor, el pase de un turno
+protegido marca «Necesita humano» sin línea de Bitácora (contenido que no se reporta), y ningún saliente anota ya el tamaño de su texto (`tamanoTexto`,
+dato que nadie leía): eso rige para todos los comercios desde que se publique el servidor.

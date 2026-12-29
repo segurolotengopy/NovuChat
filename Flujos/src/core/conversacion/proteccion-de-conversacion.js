@@ -1,8 +1,8 @@
 // CORE · CONVERSACIÓN · PROTECCIÓN DE LA CONVERSACIÓN (prefijo `ptg`, 28/12/2026). Funciones PURAS para incluir byte a byte en un nodo Code de n8n (JS): sin importaciones ni globales de Node, sin retorno de nivel superior.
 // Una sola pieza para todos los comercios. La usa «Normalizar entrada» de la venta sin agente, y SOLO si el comercio la enciende con el dato `ficha.protegeConversacion: true` (apagada por omisión).
 // Encendida, el reporte del mensaje entrante marca la conversación y el servidor la deja fuera de seguimientos, rescates, campañas y de la réplica del CRM. 0 mensajes, 0 nodos y 0 llamadas a un modelo: no cambia lo que se le contesta al cliente.
-// Origen: las expresiones de los flujos de venta retirados el 29/11/2026, reunidas y acotadas para comercios de productos e inmuebles. Es una red de expresiones, no una garantía: se mide con el corpus de
-// `admin/pruebas/core/proteccion-de-conversacion.test.ts`. Sin textos ni nombres de un comercio.
+// Origen: las expresiones de los flujos de venta retirados el 29/11/2026, reunidas y acotadas para comercios de productos e inmuebles. Es una red de expresiones, no una garantía: su medida se hace aparte, con textos
+// que no viven en el repositorio. Sin textos ni nombres de un comercio.
 
 // ---------------------------------------------------------------- el texto, antes de comparar
 const PTG_MAX = 3200;   // el texto y el pie llegan recortados a 1.500 cada uno
