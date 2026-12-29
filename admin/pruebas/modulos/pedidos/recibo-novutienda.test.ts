@@ -246,6 +246,12 @@ const parecida409 = (o: Record<string, unknown> = {}) => json(409, {
 });
 
 describe('5. ventas parecidas', () => {
+  it('una venta cuyo `ventaId` no sirve para `unirA` se muestra, pero no se ofrece para unir', async () => {
+    const uuid = randomUUID();
+    await sembrar(); h.respuestas = [parecida409({ parecidas: [candidata('v1'), candidata(uuid)] })];
+    const lista = (await rechazo(llamar(QR))).details!['parecidas'] as Array<Record<string, unknown>>;
+    expect(lista.map((c) => [c['ventaId'], c['sinUnir']])).toEqual([['v1', true], [uuid, undefined]]);
+  });
   it('devuelve la lista (hasta 3 y el total) y no confirma, no guarda rechazo ni une sola', async () => {
     await sembrar(); h.respuestas = [parecida409({ parecidas: ['1', '2', '3', '4'].map((n) => candidata(`v${n}`, { mismoTelefono: true })) })];
     const e = await rechazo(llamar(QR));
@@ -444,7 +450,7 @@ describe('13. un resultado incierto no se cierra por un carrito nuevo', () => {
     expect(await Q.cerrarPedidoWa(T, 'R1', 'reemplazado')).toBe(true);
   });
   it('NIEGA: 429, 503, 400, 401, red, un 409 ilegible u otro de inventario conservan la marca', async () => {
-    for (const r of [json(429, ''), json(503, { ok: false, error: 'sin_cotizacion' }), json(400, ''), json(401, ''), new Error('red'),
+    for (const r of [json(429, ''), json(400, ''), json(401, ''), new Error('red'),
       json(409, 'no es json'), json(409, { error: 'otra-cosa' }), parecida409({ vistasHasta: 'x' })]) {
       await dejarIncierto(); h.respuestas = [r as never];
       await rechazo(llamar(QR));
@@ -453,6 +459,13 @@ describe('13. un resultado incierto no se cierra por un carrito nuevo', () => {
   });
   it('un 409 legible que solo responde sin registro la borra', async () => {
     for (const r of [stock409, parecida409(), precio409, json(409, { error: 'venta-no-unible', motivo: 'anulada' }), json(409, { error: 'pedido-anulado' })]) {
+      await dejarIncierto(); h.respuestas = [r];
+      await rechazo(llamar(QR));
+      expect(await pedido(), r.cuerpo).not.toHaveProperty('confirmacionIncierta');
+    }
+  });
+  it('`moneda-no-admitida` y `sin_cotizacion` también la borran: prueban que no estaba registrado', async () => {
+    for (const r of [json(400, { ok: false, error: 'moneda-no-admitida' }), json(503, { ok: false, error: 'sin_cotizacion' })]) {
       await dejarIncierto(); h.respuestas = [r];
       await rechazo(llamar(QR));
       expect(await pedido(), r.cuerpo).not.toHaveProperty('confirmacionIncierta');

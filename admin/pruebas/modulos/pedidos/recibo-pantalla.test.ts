@@ -328,6 +328,17 @@ describe('4 y 9. la decisión conservada y la accesibilidad', () => {
     expect(atributo(botones('Unir a esta venta')[0]!, 'aria-label')).toBe('Unir a esta venta: recibo C-v1');
     expect(atributo(conFoco(), 'aria-label')).toBe('Ventas de caja parecidas');
   });
+  it('una venta marcada `sinUnir` se ve, sin botón para unirla', async () => {
+    await montar(true);
+    const r = parecida('2026-12-29T10:00:00Z', ['v1', 'v2'], 2);
+    (r.details.parecidas[0] as Record<string, unknown>)['sinUnir'] = true;
+    m.resultados = [r];
+    await pulsar(radios()[0]!);
+    await pulsar(botones('Confirmar')[0]!);
+    expect(texto()).toContain('C-v1');
+    expect(botones('Unir a esta venta')).toHaveLength(1);
+    expect(atributo(botones('Unir a esta venta')[0]!, 'aria-label')).toBe('Unir a esta venta: recibo C-v2');
+  });
   it('mientras envía, los botones quedan bloqueados: un segundo toque no llama', async () => {
     await montar(true);
     let soltar = () => undefined as void;

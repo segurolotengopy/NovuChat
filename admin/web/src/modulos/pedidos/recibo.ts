@@ -57,6 +57,8 @@ export function totalDeProductos(items: unknown): number | null {
 export interface VentaParecida {
   ventaId: string; numero: string | number; fecha: string; moneda: string; totalCentavos: number; exacta: boolean; mismoTelefono: boolean;
   items: Array<{ nombre: string; cantidad: number }>; totalItems: number;
+  /** Lo pone el servidor: esa venta se muestra pero no se puede elegir para unir. */
+  sinUnir?: boolean;
 }
 export interface LineaDePrecio { productoId: string; nombre: string; enviadoCentavos: number; listaCentavos: number | null }
 export type RespuestaAParecidas = { unirA: string } | { ninguna: true; vistasHasta: string };

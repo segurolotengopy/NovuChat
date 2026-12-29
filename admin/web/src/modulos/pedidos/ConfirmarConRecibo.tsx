@@ -54,11 +54,13 @@ export function ConfirmarConRecibo({ pedidoId, items, moneda, estado, alCambiar,
             {lista.candidatas.map((v) => (
               <li key={v.ventaId}>
                 <Candidata v={v} />
-                <button type="button" className="btn btn-secondary" disabled={enviando || sinForma} aria-describedby={describe}
-                  aria-label={`Unir a esta venta: recibo ${sanearTexto(String(v.numero), 40)}`}
-                  onClick={() => alConfirmar({ ...estado, parecidas: { unirA: v.ventaId } })}>
-                  Unir a esta venta
-                </button>
+                {!v.sinUnir && (
+                  <button type="button" className="btn btn-secondary" disabled={enviando || sinForma} aria-describedby={describe}
+                    aria-label={`Unir a esta venta: recibo ${sanearTexto(String(v.numero), 40)}`}
+                    onClick={() => alConfirmar({ ...estado, parecidas: { unirA: v.ventaId } })}>
+                    Unir a esta venta
+                  </button>
+                )}
               </li>
             ))}
           </ul>

@@ -547,9 +547,11 @@ export async function atenderConfirmacion(p: CallableRequest, d: DependenciasDeC
       fallo = new HttpsError('failed-precondition', pregunta.mensaje, pregunta.detalle);
     } else if (conVenta && r.tipo === 'rechazado' && r.estado === 400 && errorDeNovuTienda(r.crudo ?? '') === 'moneda-no-admitida') {
       registrar('moneda_no_admitida', { estado: 400 });
+      noRegistrado = true;
       fallo = new HttpsError('failed-precondition', MENSAJES_DE_VENTA.monedaNoAdmitida, { motivo: 'moneda_no_admitida' });
     } else if (conVenta && r.tipo === 'agotado' && r.estado === 503 && errorDeNovuTienda(r.crudo ?? '') === 'sin_cotizacion') {
       registrar('sin_cotizacion', { estado: 503 });
+      noRegistrado = true;
       fallo = new HttpsError('unavailable', MENSAJES_DE_VENTA.sinCotizacion, { motivo: 'sin_cotizacion' });
     } else if (conVenta && r.tipo === 'agotado') {
       // Cualquier otro 429 o 503: un intento anterior pudo llegar.

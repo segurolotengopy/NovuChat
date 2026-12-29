@@ -250,6 +250,8 @@ function leerParecida(c: unknown): Record<string, unknown> | null {
   return {
     ventaId, numero, fecha, moneda, totalCentavos, exacta: exacta === true, mismoTelefono: mismoTelefono === true,
     items: lineas, totalItems: enteroEntre(totalItems, lineas.length, Number.MAX_SAFE_INTEGER) ? totalItems : lineas.length,
+    // Se muestra igual, pero no se ofrece unir: `unirA` se rechazaría.
+    ...(UUID.test(ventaId as string) ? {} : { sinUnir: true }),
   };
 }
 
