@@ -199,8 +199,10 @@ sin motivo ni nombre. El CRM borra el contacto y desde entonces ignora lo que ll
   (`retiroDia`, 0 es domingo, y `retiroHora` en `plataforma/crmExterno`; `alta-crm-externo.mjs --lote <dia>-<HH>`). Sale en la
   primera pasada desde esa hora, en orden mezclado y con el mismo `occurred_at`, que es la hora del lote. Lo que falla sigue en la
   pasada de la hora siguiente. Cada pedido guarda su `saleEn`: cambiar el horario vale para los nuevos.
-- **Si no consta que se haya copiado, no se envía nada**, tampoco su baja: con el interruptor encendido, ningún evento de un
-  contacto protegido sale por la bandeja. Si había una baja, se cuenta en `conteosDeRetiro.bajasSinConstancia`, sin decir de quién.
+- **Una baja no espera al lote:** si consta que el contacto está copiado y su retiro espera, sale como cualquier otra, una vez y
+  con la forma del teléfono que el CRM ya tiene. Es lo único que sale. Desde la hora del lote no sale nada más.
+- **Si no consta que se haya copiado, no se envía nada**, tampoco su baja: se cuenta en `conteosDeRetiro.bajasSinConstancia`, sin
+  decir de quién.
 - **Qué cuenta como copiado:** una fila o un evento que llegó o pudo llegar. Las huellas se guardan en `crmExterno/copiados`,
   porque la bandeja vence a los 7 días. Antes de enviar la primera fila de un contacto se anota en `enVuelo`; y un evento con una
   reserva vencida se marca `pudoLlegar`: si el proceso muere entre enviar y guardar, no se pierde la constancia.
@@ -233,8 +235,8 @@ tengan su fila también los retira el lote.
 **Desconectar:** `--revertir` se niega si quedan retiros pendientes, salvo `--confirmo-pendientes <cuántos>`. Conserva siempre los
 retiros y `copiados`.
 
-**Límites:** entre el pedido y el lote (hasta 7 días) el CRM conserva el contacto tal como estaba, y una baja de ese contacto
-tampoco le llega. Un contacto copiado antes de encender el interruptor se reconoce por su fila en la hoja o por la bandeja de los
+**Límites:** entre el pedido y el lote (hasta 7 días) el CRM conserva el contacto; solo le llega su baja, si la hay. Si el lote ya
+venció y el CRM no responde, la baja tampoco sale: la reemplaza el retiro, que se repite cada hora. Un contacto copiado antes de encender el interruptor se reconoce por su fila en la hoja o por la bandeja de los
 últimos 7 días; si no está en ninguna, se retira con el script. `copiados` admite 50 000 contactos por comercio (al tope registra
 `copiados_al_tope`); la bandeja se junta de a 1000 eventos por pasada (`cosecha_al_tope`). La hoja no cambia: el retiro es
 solo del CRM. `external_ref` y el `event_id` de `lead.synced` siguen siendo huellas sin clave.

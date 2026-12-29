@@ -60,10 +60,14 @@ export interface OpcionesDeRetiro { activo: boolean; horario: HorarioDelLote; to
 export interface Retiros {
   activo: boolean;
   totales: TotalesDeRetiros;
-  /** Teléfonos con `riesgoEn`, ya leídos; sin leer con el interruptor apagado. */
+  /** Teléfonos con `riesgoEn` y los que esperan su lote; sin leer con el interruptor apagado. */
   enRiesgo?: Set<string>;
   protegidos: Set<string>;
   retirado: (telefono: string) => boolean;
+  /** Retirado, pero espera su lote: sus filas no salen, y una baja suya todavía sí. */
+  espera: (telefono: string) => boolean;
+  /** Consta que esa forma del teléfono pudo copiarse. */
+  consta: (telefono: string) => boolean;
   /** Anota que ese contacto (su huella) pudo llegar al CRM. */
   copiado: (huella: string) => void;
   /** Deja constancia, ANTES de enviarla, de que sale una fila de ese contacto. */
@@ -72,7 +76,8 @@ export interface Retiros {
   anotar: () => Promise<void>;
   /** Envía los que ya vencieron, en orden mezclado. Se llama una vez por pasada. */
   enviar: () => Promise<void>;
-  cerrar: () => Promise<void>;
+  /** Guarda la constancia de lo copiado. */
+  guardar: () => Promise<void>;
 }
 
 interface Pendiente { eventId: string; saleEnMs: number; telefono: string; intentos: number }
@@ -85,31 +90,47 @@ function leerPendiente(tenantId: string, id: string, x: DocumentData): Pendiente
   return { eventId, saleEnMs: saleEn.toMillis(), telefono, intentos: Number(intentos) || 0 };
 }
 
-/** ¿Consta que ese contacto pudo copiarse? Mira lo juntado y, por lo que aún no se juntó, la bandeja. */
-export async function constaCopia(db: Firestore, tenantId: string, telefono: string): Promise<boolean> {
+/** Un retiro anotado que todavía espera su lote: nunca se intentó, y el CRM conserva el contacto. */
+export const esperaSuLote = (x: DocumentData, ahoraMs: number): boolean => x['estado'] === 'pendiente'
+  && x['saleEn'] instanceof Timestamp && x['saleEn'].toMillis() > ahoraMs;
+
+/** La forma del teléfono que consta copiada (la dada, si es esa), o `null`. Mira lo juntado y, por lo que aún no se juntó, la bandeja. */
+export async function formaCopiada(db: Firestore, tenantId: string, telefono: string): Promise<string | null> {
   const formas = formasDelTelefono(telefono);
   const copiados = leerCopiados((await db.doc(`tenants/${tenantId}/crmExterno/copiados`).get()).data());
-  if (formas.some((t) => copiados.has(huellaCorta(huellaDeTelefono(tenantId, t))))) return true;
-  const eventos = await db.collection(`tenants/${tenantId}/salidaCrm`).where('telefono', 'in', formas).select('estado', 'motivo', 'pudoLlegar').get();
-  return eventos.docs.some((x) => pudoEntregarse(x.data()));
+  const eventos = await db.collection(`tenants/${tenantId}/salidaCrm`).where('telefono', 'in', formas).select('telefono', 'estado', 'motivo', 'pudoLlegar').get();
+  const entregados = new Set(eventos.docs.filter((x) => pudoEntregarse(x.data())).map((x) => x.get('telefono')));
+  return formas.find((t) => entregados.has(t) || copiados.has(huellaCorta(huellaDeTelefono(tenantId, t)))) ?? null;
 }
 
 export async function abrirRetiros(d: DepsRetiros, tenantId: string, { activo, horario, totales }: OpcionesDeRetiro, plazo: number): Promise<Retiros> {
   const coleccion = d.db.collection(`tenants/${tenantId}/retirosCrm`);
   const retirados = new Set<string>();
   const pendientes = new Map<string, Pendiente>();
+  const esperan = new Set<string>();
+  const huellasEnEspera = new Set<string>();
   for (const x of (await coleccion.get()).docs) {
     retirados.add(x.id);
     if (!activo || x.get('estado') !== 'pendiente') continue;
     const p = leerPendiente(tenantId, x.id, x.data());
-    if (p) pendientes.set(x.id, p);
-    else sumarCodigo(totales, 'pendiente_malformado');
+    if (p) {
+      pendientes.set(x.id, p);
+      if (esperaSuLote(x.data(), d.ahora())) {
+        huellasEnEspera.add(x.id);
+        formasDelTelefono(p.telefono).forEach((t) => esperan.add(t));
+      }
+    } else sumarCodigo(totales, 'pendiente_malformado');
   }
   const retirado = (t: string): boolean => formasDelTelefono(t).some((x) => retirados.has(huellaDeTelefono(tenantId, x)));
+  /** Si una de sus formas ya salió, o venció, no espera: no sale nada más. */
+  const espera = (t: string): boolean => {
+    const suyas = formasDelTelefono(t).map((x) => huellaDeTelefono(tenantId, x)).filter((h) => retirados.has(h));
+    return suyas.length > 0 && suyas.every((h) => huellasEnEspera.has(h));
+  };
   const nada = async (): Promise<void> => {};
-  if (!activo) return { activo, totales, protegidos: new Set(), retirado, copiado: () => {}, porSalir: nada, anotar: nada, enviar: nada, cerrar: nada };
+  if (!activo) return { activo, totales, protegidos: new Set(), retirado, espera: () => false, consta: () => false, copiado: () => {}, porSalir: nada, anotar: nada, enviar: nada, guardar: nada };
 
-  const enRiesgo = new Set<string>();
+  const enRiesgo = new Set<string>(esperan);
   const protegidos = new Set<string>();
   for (const x of (await d.db.collection(`tenants/${tenantId}/conversaciones`).orderBy('riesgoEn').select('riesgoEn').get()).docs) {
     for (const t of formasDelTelefono(x.id.replace(/\D/g, ''))) {
@@ -121,6 +142,7 @@ export async function abrirRetiros(d: DepsRetiros, tenantId: string, { activo, h
   const refCopiados = d.db.doc(`tenants/${tenantId}/crmExterno/copiados`);
   const guardado = (await refCopiados.get()).data();
   const copiados = leerCopiados(guardado);
+  const consta = (t: string): boolean => copiados.has(huellaCorta(huellaDeTelefono(tenantId, t)));
   let hasta = guardado?.['hasta'] as Timestamp | undefined;
   // Una pasada que murió dejó filas en vuelo: pudieron llegar, ya cuentan como copiadas.
   let cambio = guardado?.['enVuelo'] !== undefined;
@@ -169,6 +191,7 @@ export async function abrirRetiros(d: DepsRetiros, tenantId: string, { activo, h
         continue;
       }
       retirados.add(h);
+      huellasEnEspera.add(h);
     }
   };
 
@@ -210,13 +233,15 @@ export async function abrirRetiros(d: DepsRetiros, tenantId: string, { activo, h
     }
   };
 
-  const cerrar = async (): Promise<void> => {
+  const guardar = async (): Promise<void> => {
     if (!cambio && enVuelo.size === 0) return;
     // Entero, sin `enVuelo`: lo que salió ya está en `datos`; lo que consta que no llegó, no.
     await refCopiados.set({ datos: [...copiados].join(','), ...(hasta ? { hasta } : {}) });
+    cambio = false;
+    enVuelo.clear();
   };
 
-  return { activo, totales, enRiesgo, protegidos, retirado, copiado, porSalir, anotar, enviar, cerrar };
+  return { activo, totales, enRiesgo, protegidos, retirado, espera, consta, copiado, porSalir, anotar, enviar, guardar };
 }
 
 /**

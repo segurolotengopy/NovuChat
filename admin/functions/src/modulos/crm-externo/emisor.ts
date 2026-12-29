@@ -13,8 +13,9 @@
  * PERMISO (`optInMarketing: true`): caduca a las 24 h y, justo antes de enviarlo, se releen la baja y la conversación; con
  * baja, «no contactar» o protección vigentes queda `superado` (no cuenta como perdido). `retenido` no se revive.
  * Una conversación protegida (`riesgoEn`) no emite nada salvo la baja, sin motivo; con el retiro encendido
- * (`retiros.ts`), tampoco la baja: la cubre el retiro. Si no consta que el contacto se haya copiado no habrá retiro, y esa baja se
- * cuenta en `plataforma/crmExterno.conteosDeRetiro.bajasSinConstancia`, sin decir de quién. Un contacto retirado no emite nada, nunca.
+ * (`retiros.ts`), la baja sale solo si consta que el contacto está copiado y su retiro espera el lote: es una baja como cualquier
+ * otra, con la forma del teléfono que el CRM ya tiene. Si no consta, no sale y se cuenta en
+ * `plataforma/crmExterno.conteosDeRetiro.bajasSinConstancia`, sin decir de quién. Vencido el lote, no sale nada más, nunca.
  * IDENTIFICADOR: el documento tiene un id que se puede recalcular desde el teléfono; el evento viaja con `idEnvio`, al azar.
  *
  * Registro: solo `tenantId`, `tipo`, el estado y el código. Nunca el teléfono,
@@ -28,7 +29,7 @@ import {
   type DocumentoDeSalida,
 } from './contrato.js';
 import { destinoDelComercio, enviarFirmado } from './envio.js';
-import { constaCopia } from './retiros.js';
+import { esperaSuLote, formaCopiada } from './retiros.js';
 
 export interface DepsEmisor {
   db: Firestore;
@@ -110,10 +111,13 @@ export async function procesarEventoCrm(d: DepsEmisor): Promise<void> {
     return marcar(destino.estado, destino.motivo);
   }
 
-  const telefono = String(doc['telefono'] ?? '');
+  let telefono = String(doc['telefono'] ?? '');
   if (destino.excluidos.has(telefono)) return marcar('excluido');
   const retiros = formasDelTelefono(telefono).map((t) => db.doc(`tenants/${tenantId}/retirosCrm/${huellaDeTelefono(tenantId, t)}`));
-  if ((await db.getAll(...retiros)).some((x) => x.exists)) return marcar('excluido');
+  const pedidos = (await db.getAll(...retiros)).filter((x) => x.exists);
+  const espera = pedidos.length > 0;
+  if (espera && !(esBaja && pedidos.every((x) => esperaSuLote(x.data()!, d.ahoraMs)))) return marcar('excluido');
+  let protegida = false;
   if (esPermiso) {
     // Se relee justo antes de enviar: pudo darse de baja entre el «sí» y este momento.
     const [baja, conversacion] = await db.getAll(db.doc(`tenants/${tenantId}/bajas/wa_${telefono}`), db.doc(`tenants/${tenantId}/conversaciones/wa_${telefono}`));
@@ -121,12 +125,20 @@ export async function procesarEventoCrm(d: DepsEmisor): Promise<void> {
     if (baja!.exists || c?.['noContactar'] === true || Boolean(c?.['riesgoEn'])) return marcar('superado');
   } else if (!esBaja || destino.retiroActivo) {
     const riesgo = (await db.doc(`tenants/${tenantId}/conversaciones/wa_${telefono}`).get()).data()?.['riesgoEn'];
-    if (riesgo !== undefined && riesgo !== null && riesgo !== false) {
-      const sinConstancia = esBaja && !await constaCopia(db, tenantId, telefono);
+    protegida = riesgo !== undefined && riesgo !== null && riesgo !== false;
+    if (protegida && !esBaja) return marcar('excluido');
+  }
+
+  if (espera || protegida) {
+    const copiada = await formaCopiada(db, tenantId, telefono);
+    if (copiada === null || destino.excluidos.has(copiada)) {
       await marcar('excluido');
-      if (sinConstancia) await db.doc('plataforma/crmExterno').set({ conteosDeRetiro: { bajasSinConstancia: FieldValue.increment(1) } }, { merge: true });
+      if (copiada === null && !espera) await db.doc('plataforma/crmExterno').set({ conteosDeRetiro: { bajasSinConstancia: FieldValue.increment(1) } }, { merge: true });
       return;
     }
+    // Con otra forma del mismo teléfono el CRM crearía un segundo contacto.
+    if (copiada !== telefono) await ref.update({ telefono: copiada });
+    telefono = copiada;
   }
 
   const salida: DocumentoDeSalida = {

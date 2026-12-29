@@ -247,7 +247,7 @@ describe('reglas de protección de datos', () => {
     await sembrar(A, [tel(1)]);
     await pasada();
     await proteger(tel(1));
-    await pasada();
+    await anotarYEnviar();
     await db.doc(`tenants/${A}/conversaciones/wa_${tel(1)}`).delete();
     const n = intentos.length;
     await evento('visto', tel(1));
@@ -565,18 +565,93 @@ describe('bajas, con el interruptor encendido', () => {
     expect(registro.find((x) => x.includes('retiros de la pasada'))).toMatch(/"bajasSinConstancia":1/);
     expect(registro.join('\n')).not.toContain(tel(1));
   });
-  it('protegida y copiada (por la bandeja, aún sin juntar, o por una fila): no se cuenta, la cubre el retiro', async () => {
-    await sembrar(A, [tel(2)]);
-    await evento('visto', tel(1));
-    await emitir('visto');
+  const bajas = () => recibidos.filter((x) => x.c.event_type === 'consent.updated').map((x) => x.c);
+  /** Corre los eventos que la pasada dejó en la bandeja, como el disparador. */
+  const disparar = async () => { for (const x of (await db.collection(`tenants/${A}/salidaCrm`).get()).docs) if (x.get('estado') === undefined) await emitir(x.id); };
+  it.each([['antes de que se anote el retiro', false], ['con el retiro en espera', true]])('protegida y copiada, %s: la baja sale una vez, igual a cualquier otra', async (_n, anotado) => {
+    await sembrar(A, [tel(1), tel(2)]);
+    await pasada();
+    await baja(2);
+    await db.doc(`tenants/${A}/salidaCrm/baja`).delete();
     await proteger(tel(1));
+    if (anotado) { await pasada(); expect(await retiro(tel(1))).toMatchObject({ estado: 'pendiente' }); }
+    await db.doc(`tenants/${A}/bajas/wa_${tel(1)}`).set({ canal: 'whatsapp' });
+    await baja(1);
+    for (let i = 0; i < 3; i++) { await pasada(); await disparar(); }
+    const [comun, suya, ...mas] = bajas();
+    expect(mas).toEqual([]);
+    const sinLoPropio = (c: any) => ({ ...c, event_id: '', occurred_at: '', contact: { ...c.contact, phone_e164: '' } });
+    expect(sinLoPropio(suya)).toEqual(sinLoPropio(comun));
+    expect(suya.contact.phone_e164).toBe(`+${tel(1)}`);
+    expect((await conteos())?.['bajasSinConstancia']).toBeUndefined();
+    // Llegado el lote, sale su retiro; después, nada más.
+    alLote();
+    await pasada();
+    expect(retiros()).toHaveLength(1);
+    const n = intentos.length;
+    await db.doc(`tenants/${A}/salidaCrm/baja`).delete();
     await baja(1);
     await pasada();
-    await proteger(tel(2));
-    await db.doc(`tenants/${A}/salidaCrm/baja`).delete();
-    await baja(2);
+    await disparar();
+    expect(intentos).toHaveLength(n);
+  });
+  it('la baja que solo ve la pasada (sin evento) también sale una vez mientras espera; la fila no', async () => {
+    await sembrar(A, [tel(1)]);
+    await pasada();
+    await proteger(tel(1));
+    await pasada();
+    await db.doc(`tenants/${A}/conversaciones/wa_${tel(1)}`).set({ noContactar: true }); // ya sin la marca: sigue en espera
+    hojas.get(A)!.poner(4, 'nombre', 'Otro Nombre');
+    for (let i = 0; i < 3; i++) { await pasada(); await disparar(); }
+    expect(recibidos.map((x) => x.c.event_type)).toEqual(['lead.synced', 'consent.updated']);
+    alLote();
+    await pasada();
+    await pasada();
+    await disparar();
+    expect(recibidos.map((x) => x.c.event_type)).toEqual(['lead.synced', 'consent.updated', 'contact.withdrawn']);
+  });
+  it('la constancia está guardada antes de que la baja entre a la bandeja', async () => {
+    await sembrar(A, [tel(1)]);
+    await interruptor(false);
+    await pasada(); // copiada con el interruptor apagado: consta solo en las marcas de la hoja
+    await interruptor(true);
+    await proteger(tel(1));
+    await db.doc(`tenants/${A}/bajas/wa_${tel(1)}`).set({ canal: 'whatsapp' });
+    let habia: boolean | undefined;
+    const fin = db.collection(`tenants/${A}/salidaCrm`).onSnapshot((q) => {
+      if (!q.empty && habia === undefined) { habia = false; void db.doc(`tenants/${A}/crmExterno/copiados`).get().then((x) => { habia = x.exists; }); }
+    });
+    await pasada();
+    await expect.poll(() => habia, { timeout: 5000 }).toBe(true);
+    fin();
+  });
+  it('NIEGA: vencido el lote, aunque el retiro no se haya confirmado, la baja no sale', async () => {
+    await sembrar(A, [tel(1)]);
+    await pasada();
+    await proteger(tel(1));
+    await pasada();
+    alLote();
+    responder = () => 'corte';
+    await pasada();
+    responder = normal;
+    await baja(1);
+    expect(bajas()).toEqual([]);
+    expect((await db.doc(`tenants/${A}/salidaCrm/baja`).get()).get('estado')).toBe('excluido');
+  });
+  it('NIEGA: pedido por script sin constancia de copia: la baja no crea el contacto', async () => {
+    await sembrar(A, [], false);
+    await db.doc(`tenants/${A}/retirosCrm/${huellaDeTelefono(A, tel(1))}`).set(nuevoRetiro(A, tel(1), reloj, reloj + HORA));
+    await baja(1);
+    expect(intentos).toEqual([]);
     expect((await conteos())?.['bajasSinConstancia']).toBeUndefined();
-    await anotarYEnviar();
-    expect(retiros()).toHaveLength(2);
+  });
+  it('en Argentina va con la forma que el CRM tiene: con la otra crearía un segundo contacto', async () => {
+    await sembrar(A, [AR_SIN_9]);
+    await pasada();
+    await proteger(AR_CON_9);
+    await pasada();
+    await evento('baja', AR_CON_9, { tipo: 'consent.updated', noContactar: true });
+    await emitir('baja');
+    expect(bajas().map((c) => c.contact.phone_e164)).toEqual([recibidos[0]!.c.contact.phone_e164]);
   });
 });

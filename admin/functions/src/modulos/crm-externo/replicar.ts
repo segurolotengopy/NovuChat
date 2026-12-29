@@ -219,7 +219,7 @@ async function replicarPlanilla(
     const f = filaParaElCrm(tenantId, config, cruda_, opciones);
     if ('ref' in f) {
       const t = 'contact' in f ? String(f.contact['phone_e164']).replace(/\D/g, '') : f.omitida === 'riesgo' ? f.telefono : null;
-      if (t !== null && retiros.retirado(t)) { retiros.totales.filasRetenidas++; continue; }
+      if (t !== null && retiros.retirado(t) && !retiros.espera(t)) { retiros.totales.filasRetenidas++; continue; }
       if (porRef.has(f.ref)) r.repetidas++;
       porRef.set(f.ref, cruda_);
     } else if (f.omitida === 'sin_id') r.sinId++;
@@ -251,6 +251,7 @@ async function replicarPlanilla(
   };
   aprender();
   await retiros.anotar();
+  await retiros.guardar(); // antes de anotar una baja: el emisor mira esta constancia
   const listas = new Map<string, FilaLista>();
   for (const [ref, cruda_] of porRef) {
     const f = filaParaElCrm(tenantId, config, cruda_, { ...opciones, enRiesgo });
@@ -297,7 +298,8 @@ async function replicarPlanilla(
   // Una fila que no sale, pero cuyo contacto el CRM ya tiene: la baja viaja como un `consent.updated` común.
   for (const [t, refs] of refsDe) {
     if (!enRiesgo.has(t) || !conBaja.has(t)) continue;
-    if (retiros.activo && retiros.protegidos.has(t)) continue; // la cubre el retiro: no sale ningún otro aviso
+    // Con un retiro en camino, la baja sale igual mientras espera su lote; pero solo si consta la copia: no crea el contacto.
+    if ((retiros.protegidos.has(t) || retiros.espera(t)) && !retiros.consta(t)) continue;
     const claves = refs.map((ref) => corto(ref));
     const conMarca = claves.filter((c) => marcas[c]?.e || marcas[c]?.i);
     // Tras intentar un `false`, el CRM pudo recibirlo aunque ninguna marca llegara a guardarse.
@@ -484,7 +486,7 @@ async function replicarComercio(d: DepsReplica, tenantId: string, plazo: number,
   } catch (e) {
     r.codigo = e instanceof ErrorDeHoja ? e.codigo : 'error_interno';
   } finally {
-    await retiros?.cerrar().catch(() => { retiro.totales.porCodigo['copiados_sin_guardar'] = 1; });
+    await retiros?.guardar().catch(() => { retiro.totales.porCodigo['copiados_sin_guardar'] = 1; });
   }
   await anotarFallas(d.db, r);
   return r;
