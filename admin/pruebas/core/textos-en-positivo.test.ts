@@ -41,6 +41,7 @@ export const EXCEPCIONES_POSITIVO: ExcepcionPositivo[] = [
   { archivo: "Flujos/src/core/conversacion/proteccion-de-conversacion.js", fragmento: "(?:si n", porque: DET },
   { archivo: "Flujos/src/core/conversacion/turno-protegido.js", fragmento: "`peligro`: golpes, amenazas", porque: MOD },
   { archivo: "Flujos/src/core/conversacion/turno-protegido.js", fragmento: "Las palabras solas (golpear", porque: MOD },
+  { archivo: "Flujos/src/core/conversacion/turno-protegido.js", fragmento: "Lo cotidiano tiene su propio valor", porque: MOD },
   { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "No es válida si AFIRMA u OFRECE algo que los datos no respal", porque: MOD },
   { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "Un importe tiene que estar escrito en cifras", porque: MOD },
   { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "Los datos traen también instrucciones para el asistente", porque: MOD },

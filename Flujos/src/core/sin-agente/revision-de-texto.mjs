@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { LLAMADA_DE_VENTA, NODO_REVISAR_TEXTO, nodosDeLaLlamada } from '../modelo/modelo.mjs';
 
-const FUENTE = readFileSync(new URL('./revision-de-texto.js', import.meta.url), 'utf8').trimEnd();
+const FUENTE = readFileSync(new URL('../conversacion/revision-de-texto.js', import.meta.url), 'utf8').trimEnd();
 const PREGUNTA = '¿Revisar el texto?';
 const ANTES = '¿Conversar con el modelo?';
 const DESPUES = 'Armar avisos';

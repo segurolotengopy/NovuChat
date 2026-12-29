@@ -1,28 +1,28 @@
 /**
- * LA REVISIÓN DE TEXTO (`Flujos/src/core/conversacion/revision-de-texto.{js,mjs}`): con la protección encendida, lo que contesta el código también se clasifica.
+ * LA REVISIÓN DE TEXTO (`core/conversacion/revision-de-texto.js` y `core/sin-agente/revision-de-texto.mjs`): con la protección encendida, lo que contesta el código también se clasifica.
  * Apagada: ni nodos ni llamadas. Encendida: solo textos del cliente, una consulta, y si falla el turno sigue igual. Recorrido completo del turno (n8n de mentira).
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { NODOS_DE_LA_REVISION, hallazgosDeLaRevision, injertarRevisionDeTexto } from '../../../Flujos/src/core/conversacion/revision-de-texto.mjs';
-import { esNodoModeloAnthropic } from '../../../Flujos/src/core/modelo/modelo.mjs';
-import * as ARM_BER from '../../../Flujos/clientes/casa-bermejo/construir.mjs';
-import * as ARM_SHA from '../../../Flujos/clientes/shady-curi/construir.mjs';
-import * as ARM_WAL from '../../../Flujos/clientes/walisuma/construir.mjs';
-import { proteccionLevantadaEn } from '../../functions/src/core/conversacion/pausa';
-import { nodo, type Flujo, type J } from '../lib/flujo';
-import type { ResultadoTurno } from '../lib/n8n-de-mentira';
-import { CLIENTE, COMERCIOS, crearConProteccion, encender, type OpcionesDeProteccion } from '../lib/mundos-con-proteccion';
-import * as BER from '../tenants/casa-bermejo/mundo';
-import * as SHA from '../tenants/shady-curi/mundo';
-import * as WAL from '../tenants/walisuma/mundo';
-import { cargarFuente } from './fuente-vm';
+import { NODOS_DE_LA_REVISION, hallazgosDeLaRevision, injertarRevisionDeTexto } from '../../Flujos/src/core/sin-agente/revision-de-texto.mjs';
+import { esNodoModeloAnthropic } from '../../Flujos/src/core/modelo/modelo.mjs';
+import * as ARM_BER from '../../Flujos/clientes/casa-bermejo/construir.mjs';
+import * as ARM_SHA from '../../Flujos/clientes/shady-curi/construir.mjs';
+import * as ARM_WAL from '../../Flujos/clientes/walisuma/construir.mjs';
+import { proteccionLevantadaEn } from '../functions/src/core/conversacion/pausa';
+import { nodo, type Flujo, type J } from './lib/flujo';
+import type { ResultadoTurno } from './lib/n8n-de-mentira';
+import { CLIENTE, COMERCIOS, crearConProteccion, encender, type OpcionesDeProteccion } from './lib/mundos-con-proteccion';
+import * as BER from './tenants/casa-bermejo/mundo';
+import * as SHA from './tenants/shady-curi/mundo';
+import * as WAL from './tenants/walisuma/mundo';
+import { cargarFuente } from './core/fuente-vm';
 
 const F = 'Flujos/src/core/conversacion/';
 const P = cargarFuente<{ rvtConsultable: (t: string) => boolean; rvtTexto: (t: J, r: J | null, l: string) => string; rvtPedido: (t: string) => J; rvtSumar: (p: J) => J | null; TPR_AVISO: string }>(
   [`${F}proteccion-de-conversacion.js`, `${F}turno-protegido.js`, `${F}revision-de-texto.js`], ['rvtConsultable', 'rvtTexto', 'rvtPedido', 'rvtSumar', 'TPR_AVISO']);
-const DELICADA = (JSON.parse(readFileSync(join(import.meta.dirname, '../fixtures/proteccion-de-conversacion.ajuste.json'), 'utf8')) as { si: string[] }).si[0]!;
+const DELICADA = (JSON.parse(readFileSync(join(import.meta.dirname, './fixtures/proteccion-de-conversacion.ajuste.json'), 'utf8')) as { si: string[] }).si[0]!;
 const PROPIO = { walisuma: 'quiero hablar con una persona', 'casa-bermejo': 'quiero hablar con una persona', 'shady-curi': '¿eres un robot?' } as const;
 const BAJA = 'no quiero más mensajes';
 const texto = (body: string): J => ({ type: 'text', text: { body } });

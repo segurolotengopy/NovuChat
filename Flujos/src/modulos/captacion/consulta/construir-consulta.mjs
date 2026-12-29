@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { armarVariante, leerProyecto } from '../../../core/sin-agente/construir.mjs';
 import { MARCADOR_URL_DEL_RELE, PREFIJO_CREDENCIAL_RELE, hallazgosDelEnvioRele, injertar, parametrosDeMensajeRele } from '../../../core/sin-agente/envio.mjs';
 import { injertarReporteProtegido } from '../../../core/sin-agente/reporte-protegido.mjs';
-import { hallazgosDeLaRevision, injertarRevisionDeTexto, NODOS_DE_LA_REVISION, protegeEnFicha, sinRevisionDeTexto } from '../../../core/conversacion/revision-de-texto.mjs';
+import { hallazgosDeLaRevision, injertarRevisionDeTexto, NODOS_DE_LA_REVISION, protegeEnFicha, sinRevisionDeTexto } from '../../../core/sin-agente/revision-de-texto.mjs';
 import { injertarReceptor, leerReceptorDeOrigen, NODOS_DEL_RECEPTOR } from '../../../core/receptor/receptor.mjs';
 import { REINTENTO_GET_RELE, hallazgosDelGuardado, injertarGuardado, numeroDelAncla, urlDescargaRele } from '../../../core/sin-agente/guardado.mjs';
 import { hallazgosDelIndicador, injertarIndicador } from '../../../core/indicador/indicador-escritura.mjs';

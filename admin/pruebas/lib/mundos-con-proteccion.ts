@@ -2,7 +2,7 @@
 import * as BER from '../tenants/casa-bermejo/mundo';
 import * as SHA from '../tenants/shady-curi/mundo';
 import * as WAL from '../tenants/walisuma/mundo';
-import { injertarRevisionDeTexto } from '../../../Flujos/src/core/conversacion/revision-de-texto.mjs';
+import { injertarRevisionDeTexto } from '../../../Flujos/src/core/sin-agente/revision-de-texto.mjs';
 import { nodo, type Flujo, type J } from './flujo';
 import type { Doble, LlamadaDoble, Mundo, ResultadoTurno } from './n8n-de-mentira';
 

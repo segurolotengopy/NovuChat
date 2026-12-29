@@ -53,7 +53,7 @@ import { soloLoAlcanzable } from '../../core/sin-agente/codigo-alcanzable.mjs';
 import { armarVariante, leerProyecto, pegar } from '../../core/sin-agente/construir.mjs';
 import { injertar } from '../../core/sin-agente/envio.mjs';
 import { injertarReporteProtegido } from '../../core/sin-agente/reporte-protegido.mjs';
-import { hallazgosDeLaRevision, injertarRevisionDeTexto, NODOS_DE_LA_REVISION, protegeEnFicha, sinRevisionDeTexto } from '../../core/conversacion/revision-de-texto.mjs';
+import { hallazgosDeLaRevision, injertarRevisionDeTexto, NODOS_DE_LA_REVISION, protegeEnFicha, sinRevisionDeTexto } from '../../core/sin-agente/revision-de-texto.mjs';
 import { hallazgosCrm, injertarCrm, ramaCrm, rutasPaqueteCrmSenales, urlEncabezados, validarMapaCrm } from '../crm/construir-crm.mjs';
 import { hallazgosDelGuardado, injertarGuardado, NODOS_DE_INGESTA_DEL_GUARDADO, URL_DESCARGA_GUARDADO } from '../../core/sin-agente/guardado.mjs';
 import { hallazgosDelIndicador, injertarIndicador } from '../../core/indicador/indicador-escritura.mjs';
@@ -518,7 +518,7 @@ export function crearArmadorDeVenta(manifiesto) {
     const p = (n) => (n && n.parameters) || {};
     const conControl = CONTROL !== null && nodos.some((n) => NODOS_DEL_CONTROL.includes(n.name));
     const tope = opciones.tope ?? TOPE_DE_NODOS + (conControl ? NODOS_DEL_CONTROL.length : 0);
-    // La revisión de texto (`core/conversacion/revision-de-texto.mjs`) solo existe con la protección encendida: sus 2 nodos se declaran aparte, como los del control.
+    // La revisión de texto (`core/sin-agente/revision-de-texto.mjs`) solo existe con la protección encendida: sus 2 nodos se declaran aparte, como los del control.
     const enTope = nodos.filter((n) => !NODOS_DE_LA_REVISION.includes(n.name)).length;
     if (enTope > tope) h.push(`tiene ${enTope} nodos y el tope es ${tope}: si pasa, se rehace (el tope ya incluye los 9 del guardado de medios, excepción declarada por Andres el 29/10/2026 para el guardado de medios, +9 nodos: docs/versiones-por-cliente.md)`);
     // EL miniCRM (módulo `crm`): la rama completa, la credencial del tenant y las barreras del módulo (rangos que no llegan a la letra del diagnóstico del equipo, retención de ejecuciones en `none`).

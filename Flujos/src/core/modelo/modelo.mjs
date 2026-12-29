@@ -57,7 +57,7 @@ export const LLAMADA_DE_VENTA = { nodo: 'Conversar con el modelo', campo: 'cuerp
 export const TODAS_LAS_LLAMADAS = [...LLAMADAS_AL_MODELO, LLAMADA_DE_VENTA];
 /** Las llamadas HTTP del control de respaldo (`control-de-respaldo.mjs`): tampoco entregan mensajes. */
 export const NODOS_HTTP_DEL_CONTROL = ['Revisar respuesta', 'Rehacer respuesta', 'Revisar segunda respuesta'].map(nombreAnthropic);
-/** La consulta de clasificación de la protección de la conversación (`core/conversacion/revision-de-texto.mjs`); solo existe en un flujo que la enciende. */
+/** La consulta de clasificación de la protección de la conversación (`core/sin-agente/revision-de-texto.mjs`); solo existe en un flujo que la enciende. */
 export const NODO_REVISAR_TEXTO = nombreAnthropic('Revisar texto');
 const nodosDeLaCadena = (llamadas) => llamadas.flatMap((l) => [nombrePreparar(l.nodo), nombreAnthropic(l.nodo)]);
 
