@@ -761,13 +761,14 @@ mensajes agregados.
 (1) La garantía que el código comprueba contra la ficha de la **misma** pieza (`rsSinComprobados`) no viaja a la revisión, que la rechazaba
 aunque fuera correcta; la de otra pieza, otro plazo o cualquier duda viaja y se revisa.
 (2) La revisión compara cada afirmación con los datos antes de decidir, con un tope de 800 tokens (antes 300). Suma entre 220 y 360 tokens de salida
-y cerca de 1,5 segundos por revisión. Solo sale lo que dice «respaldada», sin fragmento y con la respuesta completa. Límite medido: una respuesta que se
-contradice («24.000… pero el tramo correcto es 18.000») se aprobó 4 de 20 veces; antes, 0 de 20.
+y cerca de 1,5 segundos por revisión. Solo sale lo que dice «respaldada», sin fragmento y con la respuesta completa. Una respuesta que se
+corrige en voz alta («24.000… pero el tramo correcto es 18.000») se rechaza por código: la revisión sola la aprobaba 4 de 20 veces.
 (3) Si la rechaza, el segundo pedido lleva la comparación como cita, para que el modelo corrija el dato en vez de repetirlo.
 (4) Un pase escrito por el código no viaja a la revisión del turno siguiente (opción `introsDelPase`).
 (5) El tope de la respuesta sube de 900 a 1.500 tokens; si igual se corta, se vuelve a pedir una vez, más breve, y se revisa.
 (6) Cada revisión espera 8 s (antes 4) y el segundo pedido 12 s (antes 6): el peor caso del turno pasa de 64 a 86 s.
 (7) Una respuesta que no cabe con el pase sale en renglones y oraciones enteros, con el pase y el botón; antes se perdía entera.
+(8) «Pasar solo si acepta» (dato `ofrecimientoSinPase`): un ofrecimiento con condición sale completo y no pasa con recepción; pasa en el turno siguiente si el cliente acepta o cumple la condición.
 `walisuma.json` lleva (3), (5, solo el segundo pedido) y (6) por el código común, y no lleva las opciones de (1), (2) y (4): su pedido de revisión es idéntico al
 de antes (con la comparación rechazaba una respuesta correcta). Lo cierra publicar los dos, con botón de Andres.
 

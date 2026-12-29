@@ -313,7 +313,7 @@ function vxContexto() {
   const panel = pnlPanelDe(cnPrimero('Traer configuración'));
   const mercado = ceMercadoDePrefijo(from) || 'BO';   // otro país: se atiende como Bolivia (decisión de Andres, 20/11/2026)
   const catalogo = vxCatalogo(cnPrimero('Traer catálogo'), ahora, base, mercado);
-  VX_SALUDO_CON_IA = base.saludoConIA !== false && base.saludoConIA !== 'false'; VX_METODO_LIBRE = vxMetodoLibre({ base: base });   // dato del comercio: cómo se presenta (ver `vxSeguro`)
+  VX_SALUDO_CON_IA = base.saludoConIA !== false && base.saludoConIA !== 'false'; VX_METODO_LIBRE = vxMetodoLibre({ base: base }); VX_OFRECE_SIN_PASE = vxOfreceSinPase(base, plan.textoCliente);   // dato del comercio: cómo se presenta (ver `vxSeguro`)
   return {
     cfg: cfg, base: base, t: t, puerta: puerta, plan: plan, from: from, ahora: ahora, panel: panel, catalogo: catalogo, mercado: mercado, respCatalogo: cnPrimero('Traer catálogo'),
     vendibles: catalogo.ok === true ? catalogo.vendibles : [], vendiblesOtroMercado: vxOtrosVendibles(from, ahora, base, plan.textoCliente || t.texto), cobro: pnlCobro(panel), modos: vxModos(base), enlace: ttEnlaceConPais(vxEnlaceCatalogo(base, panel), mercado),   // con `pais=ar` o `pais=bo` según el prefijo del remitente (código, nunca el modelo)
@@ -333,7 +333,7 @@ function vxAvisoConsulta(c, clave) {
   // El aviso de «sin avance» tiene su propio reloj: no tapa un aviso real posterior (factura, volumen, persona) ni lo tapa uno de ellos.
   const marca = clave === 'sin_avance' ? f.avisoSinAvanceMs : f.avisoConsultaMs;
   const repetido = marca > 0 && c.ahora - marca >= 0 && c.ahora - marca < VX_VENTANA_CONSULTA_MS;
-  return { tipo: 'consulta', clave: clave, motivo: vxMotivoDeAviso(clave), mensaje: vxParaMemoria(c.plan.textoCliente).slice(0, 160), repetido: repetido };
+  return { tipo: 'consulta', clave: clave, motivo: vxMotivoDeAviso(clave), mensaje: vxParaMemoria(c.plan.textoCliente + (typeof c.plan.acepta === 'string' ? ' (acepta: ' + c.plan.acepta + ')' : '')).slice(0, 160), repetido: repetido };
 }
 function vxDerivar(c, motivo) {
   return { tipo: 'derivar', motivo: motivo, aviso: vxAvisoConsulta(c, motivo) };

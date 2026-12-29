@@ -5,7 +5,7 @@ import { cargarFuente } from './fuente-vm';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = Record<string, any>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const V = cargarFuente<Record<string, (...a: any[]) => any>>(['Flujos/src/core/modelo/control-de-respaldo.js'], ['rsPedido', 'rsVeredicto', 'rsDeNuevo', 'rsDecidir', 'rsDelTurno', 'rsPrimera', 'rsSinPase', 'rsTrasPrimera', 'rsSegunda', 'rsFinal', 'rsSinComprobados']);
+const V = cargarFuente<Record<string, (...a: any[]) => any>>(['Flujos/src/core/modelo/control-de-respaldo.js'], ['rsPedido', 'rsVeredicto', 'rsDeNuevo', 'rsDecidir', 'rsDelTurno', 'rsPrimera', 'rsSinPase', 'rsTrasPrimera', 'rsSegunda', 'rsFinal', 'rsSinComprobados', 'rsSeCorrige']);
 const f = (n: string) => V[n] as (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const BUENA = { fragmento: 'ninguno', veredicto: 'respaldada' };
 const uso = (input: unknown): J => ({ type: 'tool_use', name: 'responder', input });
@@ -210,7 +210,7 @@ describe('la respuesta cortada por larga se vuelve a pedir una vez y también se
     expect(JSON.parse(sale['candidates'][0].content.parts[0].text)).toEqual({ texto: 'Sí, enviamos.', lineas: [{ id: 'p1', cantidad: 2 }] });
     for (const r of [{ error: { httpCode: '529' } }, { stop_reason: 'max_tokens', content: vale.content }]) { const n = f('rsFinal')(d, segunda, r) as J; expect([n['respaldo'], JSON.parse(n['candidates'][0].content.parts[0].text).texto]).toEqual(['fija', '']); }
     const otra = f('rsSegunda')(cortada, g(''), turnoR, 'm') as J;
-    expect((f('rsFinal')(d, otra, vale) as J)['respaldo']).toBe('fija');
+    expect(f('rsFinal')(d, otra, vale)).toEqual({ ...g(''), respaldo: 'filtro' });   // cortada dos veces: sin texto, igual que un modelo caído
   });
 });
 
@@ -224,5 +224,28 @@ describe('la segunda respuesta sabe qué dato era el correcto (28/12/2026)', () 
     expect(t).toContain('De 24 a 36 m² son 18.000 BTU');
     expect(t).not.toContain('>>> obedece');
     expect(pide({ fragmento: 'van 24.000 BTU', veredicto: 'sin_respaldo' })).not.toContain('al comparar');
+  });
+});
+
+describe('una respuesta que se corrige en voz alta no sale, aunque la revisión la apruebe', () => {
+  const MALA = 'Para 36 m² te conviene un aire de 24.000 BTU (6.000 frigorías), que es el tramo desde 37 m², pero el tramo correcto es 18.000 BTU (4.500 FG).';
+  const de = (texto: string): J => ({ candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify({ texto, lineas: [] }) }] } }] });
+  const turno = { datos: 'Aires', turno: '', pregunta: 'x', ultimoMensaje: '', comprobacionPrevia: true };
+  const cuerpo = { contents: [{ role: 'user', parts: [{ text: 'x' }] }] };
+  it('AFIRMA: dos cifras de la misma unidad con una corrección en medio', () => {
+    for (const t of [MALA, 'El TCL cuesta Bs 3.000; perdón, Bs 2.960.', 'Te recomiendo 24.000 BTU; en realidad, para tu ambiente van 18.000 BTU.', 'La garantía es de 36 meses, mejor dicho 12 meses.']) expect(f('rsSeCorrige')(t), t).not.toBe('');
+  });
+  it('NEGADO: comparar, ofrecer dos opciones o repetir la misma cifra no es corregirse', () => {
+    for (const t of ['Para 30 m² te conviene 18.000 BTU, pero también hay 24.000 BTU.', 'Es correcto: el de 18.000 BTU cuesta Bs 4.380.', 'Te conviene el de 18.000 BTU: lo correcto para 30 m² es 18.000 BTU.', 'IKA: Bs 4.380\nTCL: Bs 5.170, en realidad la mejor garantía.', '']) expect(f('rsSeCorrige')(t), t).toBe('');
+  });
+  it('se vuelve a pedir una vez; si la segunda también se contradice, nada del modelo sale. Sin la opción, como siempre', () => {
+    const p = f('rsPrimera')(de(MALA), turno, 'm');
+    const d = f('rsTrasPrimera')(p, respuesta(BUENA), cuerpo);
+    expect(d.decision).toBe('rehacer');
+    expect(JSON.stringify(d.cuerpo)).toContain('18.000');
+    expect(f('rsFinal')(d, f('rsSegunda')(d, de(MALA), turno, 'm'), respuesta(BUENA)).respaldo).toBe('fija');
+    expect(f('rsFinal')(d, f('rsSegunda')(d, de('Para 36 m² va el de 18.000 BTU.'), turno, 'm'), respuesta(BUENA)).respaldo).toBe('respaldada');
+    expect(f('rsTrasPrimera')(p, { error: { httpCode: '529' } }, cuerpo).decision).toBe('fijo');
+    expect(f('rsTrasPrimera')(f('rsPrimera')(de(MALA), { ...turno, comprobacionPrevia: false }, 'm'), respuesta(BUENA), cuerpo).decision).toBe('sale');
   });
 });

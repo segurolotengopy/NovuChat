@@ -14,6 +14,10 @@ El `detalle` de una línea que propone el modelo es texto libre que el cliente l
 ## `respaldo-en-el-turno.js` (prefijo `re`)
 Envuelve `vdResolverModelo` cuando el flujo lleva el control de respaldo (va después de `motor.js`; sin el control, o con la respuesta aprobada, no cambia nada). Con `respaldo: 'fija'` resuelve el pedido, la entrega y la ficha igual y responde con el pase a recepción (botón y aviso) en lugar del texto del modelo. **No toca el `detalle` de las líneas:** la revisión mira el mensaje al cliente y no ese campo, que queda como lo propone el modelo.
 
+## `ofrecimiento-de-pase.js` (prefijo `op`)
+«Pasar solo si acepta» (botón de Andres, 28/12/2026). Con el dato `ofrecimientoSinPase: "true"` del comercio, un ofrecimiento con condición o en pregunta («si buscas por mayor, te paso con recepción») sale completo y **no pasa ni avisa** en ese turno. El código lo guarda en la ficha (`ofrecePase`, solo para el turno siguiente) y pasa si el cliente acepta o cumple la condición.
+Siguen pasando en el turno: la promesa sin condición (también con un ofrecimiento al lado), «no tengo ese dato», una queja, un problema de pago y la condición ya cumplida. Un «sí» que puede contestar otra pregunta de sí o no no pasa. Ausente o `"false"`, nada cambia. 0 mensajes agregados.
+
 ## `cobro.js` y `avisos.js`
 Cabecera neutra + el cuerpo de las copias actuales, idéntico byte a byte desde la primera línea en blanco. `admin/pruebas/venta-digital-base.test.ts` exige que cada copia sea «su cabecera + este cuerpo». Si el cuerpo cambia aquí, las copias migran.
 

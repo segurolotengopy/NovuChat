@@ -21,6 +21,7 @@
   "carritoMarcador": "REEMPLAZAR_RUTA_CARRITO_CASA_BERMEJO",
   "configBase": {
     "controlDeRespaldo": "true",
+    "ofrecimientoSinPase": "true",
     "waGraphVersion": "v26.0",
     "phoneNumberIdEsperado": "REEMPLAZAR_PHONE_NUMBER_ID_CASA_BERMEJO",
     "numeroRecepcion": "REEMPLAZAR_NUMERO_RECEPCION_CASA_BERMEJO",
