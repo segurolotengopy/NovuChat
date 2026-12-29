@@ -234,7 +234,11 @@ cantidades. Dice cuántos retiraría el lote y cuántos, a lo sumo, habría que 
 tengan su fila también los retira el lote.
 
 **Desconectar:** `--revertir` se niega si quedan retiros pendientes, salvo `--confirmo-pendientes <cuántos>`. Conserva siempre los
-retiros y `copiados`.
+retiros y `copiados`. No toca «Abrir CRM». La baja completa de un comercio, en este orden:
+1. `acceso-consola.mjs --tenant <tenant> --acceso apagar`: deja `accesoConsola: false`, en el acto.
+2. `alta-crm-externo.mjs --revertir --tenant <tenant>`.
+3. Revocar en el CRM las claves del comercio, la de webhook y la de tickets.
+4. `nube-crm-claves.sh --quitar-acceso <tenant>` y `--quitar-key-id <keyId>`, y desplegar.
 
 **Límites:** entre el pedido y el lote (hasta 7 días) el CRM conserva el contacto; solo le llega su baja, si la hay. Si el lote ya
 venció y el CRM no responde, la baja tampoco sale: la reemplaza el retiro, que se repite cada hora. Un contacto copiado antes de encender el interruptor se reconoce por su fila en la hoja o por la bandeja de los
@@ -255,7 +259,7 @@ un solo uso que dura 60 s, `/p/<portal>#ticket=<keyId>.<claims>.<firma>`. El con
 | `accesoConsola === true` | `tenants/{t}/enlaces/crm-externo`: lo lee solo su administrador, no lo escribe ningún cliente |
 | Dirección web, solo https | `plataforma/crmExterno.urlWeb` (no es `urlBase`, la de los avisos) |
 | Clave de tickets, `keyId` y portal | `CRM_SALIDA_CLAVES`, entrada `acceso:<tenant>` |
-| Hasta 20 por hora, persona y comercio | `tenants/{t}/crmExterno/apertura_{uid}` |
+| Hasta 20 por hora del reloj, persona y comercio | `tenants/{t}/crmExterno/apertura_{uid}` |
 
 - **Errores:** `unauthenticated`, `invalid-argument`, `permission-denied`, `failed-precondition` (apagado o comercio no activo),
   `unavailable` (falta la clave, el portal o la dirección, o un servicio no respondió) y `resource-exhausted`. El mensaje no dice qué
@@ -272,8 +276,13 @@ un solo uso que dura 60 s, `/p/<portal>#ticket=<keyId>.<claims>.<firma>`. El con
   cargar la clave antes de la etiqueta evita un segundo despliegue; (4) `acceso-consola.mjs --url-web <url>`, una sola vez; (5)
   `acceso-consola.mjs --tenant <tenant> --acceso encender`. Si Google responde 403, `nube-visor.sh --servicio abrircrmexterno`.
 - **Apagar:** `acceso-consola.mjs --tenant <tenant> --acceso apagar`. Vale en el acto, sin desplegar, pero no cierra una sesión ya
-  abierta en el CRM (hasta 1 hora). `alta-crm-externo.mjs --revertir` no lo apaga.
-- **Rotar la clave o el enlace:** `--quitar-acceso`, `--agregar-acceso` y redesplegar. Hasta entonces el CRM rechaza el ingreso.
+  abierta en el CRM (hasta 1 hora). `alta-crm-externo.mjs --revertir` no lo apaga: es el primer paso de la baja (arriba, «Desconectar»).
+- **Rotar la clave o el enlace, en este orden:** (1) revocar en el CRM la clave o el enlace anterior y generar el nuevo; (2)
+  `nube-crm-claves.sh --quitar-acceso <tenant>`; (3) `--agregar-acceso <tenant> --key-id-ticket <keyId nueva>`; (4) desplegar; (5)
+  comprobar que el botón abre el CRM; (6) deshabilitar en Secret Manager las versiones anteriores de `CRM_SALIDA_CLAVES`, que todavía
+  tienen la clave vieja. Entre (1) y (4) el botón no abre: el CRM rechaza la clave anterior.
+- **Las claves se cargan desde una sola máquina.** El cerrojo de `nube-crm-claves.sh` es local: dos corridas a la vez en máquinas
+  distintas pueden pisarse el mapa.
 - **Staging:** `nube-crm-claves.sh` es solo de producción. En staging la función se despliega y responde `unavailable`.
 - **Costo por apertura:** 1 lectura de Auth, 4 lecturas y 2 escrituras. 0 mensajes.
 

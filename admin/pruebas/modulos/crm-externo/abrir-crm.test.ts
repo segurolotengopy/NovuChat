@@ -1,6 +1,9 @@
 /** «Abrir CRM»: quién puede, cuándo, qué se firma y qué no queda escrito. Contra el emulador; Auth y el secreto, con dobles. */
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { canjear, huellaDelPortal, leerDireccion, type BaseDelCrm } from './verificador-de-tickets.ts';
+
+const getUser = vi.hoisted(() => vi.fn());
+vi.mock('firebase-admin/auth', () => ({ getAuth: () => ({ getUser }) }));
 
 // Todo lo que se registra, por el `logger` de Functions o por `console`. El `logger` guarda las funciones de `console` al cargarse:
 // se envuelven aquí, antes de los `import()` de abajo.
@@ -118,6 +121,7 @@ describe('NIEGA por persona', () => {
     ['operador', pedido('oper')],
     ['administrador de otro comercio', pedido('admin', { en: OTRO })],
     ['propietario o soporte de NovuChat', pedido('', { propietario: true, proveedor: 'google.com' })],
+    ['propietario de NovuChat que además es administrador, con contraseña', pedido('admin', { propietario: true })],
     ['administrador con sesión de Google', pedido('admin', { proveedor: 'google.com' })],
     ['correo sin verificar en el token', pedido('admin', { verificado: false })],
     ['rol inventado', pedido('owner')],
@@ -200,10 +204,14 @@ describe('qué queda escrito', () => {
     const [, claims, firma] = leerDireccion(direccion)!.ticket.split('.');
     for (const secreto of [claims!, firma!, PORTAL, CLAVE_TICKET, CLAVE_WEBHOOK, 'crm.ejemplo.test', CORREO, '#ticket']) expect(todo).not.toContain(secreto);
   });
-  it('un error ajeno sale como `unavailable`, sin su texto', async () => {
-    // La callable exportada: sin emulador de Auth, `getUser` falla.
-    await expect(abrirCrmExterno.run(pedido('admin'))).rejects.toMatchObject({ code: 'unavailable', message: expect.stringContaining('No se pudo abrir el CRM') });
-  }, 20_000);
+  it('un error ajeno sale como `unavailable`; su texto no va ni al mensaje ni a los registros, solo su código', async () => {
+    getUser.mockRejectedValueOnce(Object.assign(new Error('TEXTO-MARCADO del servicio'), { code: 'auth/internal-error' }));
+    const e = await abrirCrmExterno.run(pedido('admin')).then(() => null, (x: unknown) => x as { code: string; message: string });
+    expect(e).toMatchObject({ code: 'unavailable', message: 'No se pudo abrir el CRM. Intente de nuevo en unos minutos.' });
+    expect(getUser).toHaveBeenCalledWith(UID);
+    expect(lineas.join('\n')).toContain('error_auth/internal-error');
+    expect(lineas.join('\n')).not.toContain('TEXTO-MARCADO');
+  });
   const niegaSinAuditar = (p: Promise<unknown>) => expect(p).rejects.toMatchObject({ code: expect.any(String) });
 });
 
@@ -219,6 +227,14 @@ describe('tope por hora', () => {
     await abrir(pedido('admin', { uid: 'uid-otra' }));
     await abrir(pedido('admin'), { ahoraMs: AHORA + 3_600_000 });
   });
+  it('40 aperturas a la vez: salen 20, con 20 auditorías', async () => {
+    const r = await Promise.allSettled(Array.from({ length: 40 }, () => abrir()));
+    const rechazos = r.filter((x) => x.status === 'rejected').map((x) => (x.reason as { code?: unknown }).code);
+    expect(rechazos).toEqual(Array(TOPE_DE_APERTURAS_POR_HORA).fill('resource-exhausted'));
+    expect(r.filter((x) => x.status === 'fulfilled')).toHaveLength(TOPE_DE_APERTURAS_POR_HORA);
+    expect((await ref.get()).get('aperturas')).toBe(TOPE_DE_APERTURAS_POR_HORA);
+    expect((await db.collection(`tenants/${T}/auditoria`).get()).size).toBe(TOPE_DE_APERTURAS_POR_HORA);
+  }, 60_000);
   it('NIEGA con un contador ilegible', async () => {
     await ref.set({ hora: new Date(AHORA).toISOString().slice(0, 13), aperturas: 'x' });
     await niega('resource-exhausted', abrir());

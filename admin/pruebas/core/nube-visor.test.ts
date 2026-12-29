@@ -820,7 +820,7 @@ describe('nube-visor.sh: la fuente', () => {
     expect(codigo).toContain('readonly SERVICIO_BUSCADOR="buscarconversaciones"');
     expect(codigo).toContain('readonly FUNCION_BUSCADOR="buscarConversaciones"');
     expect(codigo).toContain('readonly SERVICIO FUNCION');
-    // Solo dieciocho asignaciones de SERVICIO, y desde las constantes.
+    // Solo veinte asignaciones de SERVICIO, y desde las constantes.
     expect([...codigo.matchAll(/\bSERVICIO="([^"]*)"/g)].map((m) => m[1])).toEqual([
       '$SERVICIO_VISOR', '$SERVICIO_BUSCADOR', '$SERVICIO_ENVIAR', '$SERVICIO_ADJUNTO', '$SERVICIO_TOMAR', '$SERVICIO_DEVOLVER', '$SERVICIO_RECLAMAR', '$SERVICIO_CONFIRMAR', '$SERVICIO_RESCATES', '$SERVICIO_GUARDAR', '$SERVICIO_LEER_ADJUNTO', '$SERVICIO_MEDIO', '$SERVICIO_BLOQUEAR', '$SERVICIO_DESBLOQUEAR', '$SERVICIO_RETOMAR', '$SERVICIO_ALERTAS', '$SERVICIO_ALIAS_PEDIR', '$SERVICIO_ALIAS_COTEJAR', '$SERVICIO_REINICIO', '$SERVICIO_ABRIR_CRM']);
     // Solo las ocho HTTP (seis del flujo n8n con credencial de número, la alerta operativa y los dos del alias) son de tipo http.

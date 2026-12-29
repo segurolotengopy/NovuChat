@@ -12,7 +12,7 @@
  * QUÉ NO SE GUARDA: el ticket, el portal y la dirección solo van en la respuesta. La auditoría (`crm_externo_abierto`) lleva
  * uid, rol y hora, y se escribe con el contador en la misma transacción: sin auditoría no hay ticket.
  *
- * TOPE: 20 por hora, persona y comercio, en `tenants/{t}/crmExterno/apertura_{uid}` (cerrado a todo cliente).
+ * TOPE: 20 por hora del reloj, persona y comercio, en `tenants/{t}/crmExterno/apertura_{uid}` (cerrado a todo cliente).
  */
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
@@ -20,7 +20,7 @@ import { logger } from 'firebase-functions';
 import { HttpsError, onCall, type CallableOptions, type CallableRequest } from 'firebase-functions/v2/https';
 import { REGION } from '../../core/region.js';
 import { codigoDe } from '../../core/conversacion/turnoServidor.js';
-import { esAdminDe, exigirAutenticado } from '../../core/seguridad/autorizacion.js';
+import { claimsDe, esAdminDe, exigirAutenticado } from '../../core/seguridad/autorizacion.js';
 import { cuentaVigenteDe, type CuentaLeida } from '../../core/seguridad/vigencia.js';
 import { ID_TENANT } from '../../central/comunes.js';
 import { accesoDelMapa, direccionDeAcceso, firmarTicket } from './acceso.js';
@@ -34,7 +34,7 @@ const MENSAJES = {
   permiso: 'Solo el administrador del negocio puede abrir el CRM.',
   apagado: 'El CRM no está habilitado para este negocio.',
   noDisponible: 'No se pudo abrir el CRM. Intente de nuevo en unos minutos.',
-  tope: 'Abrió el CRM demasiadas veces en la última hora. Espere un momento e intente de nuevo.',
+  tope: 'Llegó al máximo de aperturas del CRM en esta hora. Intente de nuevo a la hora siguiente.',
 } as const;
 
 export interface DepsAbrirCrm {
@@ -65,7 +65,8 @@ export async function atenderAbrirCrm(p: CallableRequest, d: DepsAbrirCrm): Prom
   const tenantId = (p.data as { tenantId?: unknown } | null)?.tenantId;
   if (typeof tenantId !== 'string' || !ID_TENANT.test(tenantId)) throw new HttpsError('invalid-argument', MENSAJES.solicitud);
   const quien = { tenantId, uid };
-  if (!esAdminDe(p, tenantId)) throw rechazo('permission-denied', MENSAJES.permiso, 'rol', quien);
+  // El propietario de NovuChat no entra, aunque su cuenta tenga además el rol de administrador.
+  if (claimsDe(p).p || !esAdminDe(p, tenantId)) throw rechazo('permission-denied', MENSAJES.permiso, 'rol', quien);
 
   let email: string | undefined;
   const vigente = await cuentaVigenteDe(uid, Number(p.auth?.token?.['auth_time']), 'admin', tenantId, async (u) => {
