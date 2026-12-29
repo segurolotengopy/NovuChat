@@ -281,6 +281,8 @@ un solo uso que dura 60 s, `/p/<portal>#ticket=<keyId>.<claims>.<firma>`. El con
   `nube-crm-claves.sh --quitar-acceso <tenant>`; (3) `--agregar-acceso <tenant> --key-id-ticket <keyId nueva>`; (4) desplegar; (5)
   comprobar que el botón abre el CRM; (6) deshabilitar en Secret Manager las versiones anteriores de `CRM_SALIDA_CLAVES`, que todavía
   tienen la clave vieja. Entre (1) y (4) el botón no abre: el CRM rechaza la clave anterior.
+- **Varios comercios en una corrida:** `cargar-accesos-crm.sh --mapa <archivo.json>` (paso 2 para todos), con un mapa local que solo
+  lleva alias y rutas. En seco por omisión; se detiene si un dato no tiene la forma esperada o si los conteos no cuadran.
 - **Las claves se cargan desde una sola máquina.** El cerrojo de `nube-crm-claves.sh` es local: dos corridas a la vez en máquinas
   distintas pueden pisarse el mapa.
 - **Staging:** `nube-crm-claves.sh` es solo de producción. En staging la función se despliega y responde `unavailable`.

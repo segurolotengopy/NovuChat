@@ -43,6 +43,8 @@ export const SUITES_PURAS = [
   'pruebas/modulos/pedidos/confirmar-pedido.test.ts',
   'pruebas/modulos/pedidos/pedido-del-carrito.test.ts',
   'pruebas/modulos/pedidos/leer-imagen.test.ts',
+  // Recibo por pedido, la pantalla (29/12/2026): la `Pedidos` real en jsdom con Firestore y callables sustituidos; sin emulador ni red.
+  'pruebas/modulos/pedidos/recibo-pantalla.test.ts',
   'pruebas/modulos/pedidos/comprobante-diferencias.test.ts',
   'pruebas/modulos/pedidos/nota-del-cliente.test.ts',
   'pruebas/modulos/pedidos/nota-saneo.test.ts',
