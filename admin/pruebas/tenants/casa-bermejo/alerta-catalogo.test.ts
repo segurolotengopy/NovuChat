@@ -32,7 +32,12 @@ const TRANSITORIOS: Record<string, Opciones['catalogo']> = {
 const ESPERA_DE_LA_RAFAGA = 5000;
 const CAIDO = 'quiero una billetera';
 const VARS = (a: { payload: J }): string[] => ((a.payload['template'] as J)['components'] as J[])[0]!['parameters'].map((p: { text: string }) => p.text); // eslint-disable-line @typescript-eslint/no-explicit-any
-const primero = (t: ReturnType<typeof hablar>): string => VARS(t.avisos[0]!)[0]!;
+// 28/12/2026: la consulta va por la plantilla de respaldo, con el rótulo «CONSULTA, no es un pedido» y el mensaje del cliente detrás del motivo. Acá se mira el motivo, y el rótulo se exige.
+const primero = (t: ReturnType<typeof hablar>): string => {
+  const v = VARS(t.avisos[0]!)[0]!;
+  expect(v.startsWith('CONSULTA, no es un pedido: ')).toBe(true);
+  return 'Consulta: ' + v.slice('CONSULTA, no es un pedido: '.length).split(' · Mensaje del cliente: ')[0]!;
+};
 const GENERICO = 'Consulta: el asistente no pudo leer el catálogo o la configuración';
 /** El genérico + la causa en palabras simples (la lee recepción) y el código breve entre corchetes. Sin texto de alerta de defecto. */
 const conCausa = (x: string): void => {
@@ -76,7 +81,7 @@ describe('un defecto del catálogo lleva su causa en el aviso que ya sale', () =
       const t = hablar(m, ANA, mTexto(CAIDO));
       expect(t.avisos).toHaveLength(1);
       expect(t.mensajes).toHaveLength(1);
-      expect(VARS(t.avisos[0]!)[0]).toBe('Consulta: ' + TEXTOS[motivo]);
+      expect(primero(t)).toBe('Consulta: ' + TEXTOS[motivo]);
       expect(marcas(m)[motivo]).toBe(m.ahora() - ESPERA_DE_LA_RAFAGA);
     });
   }
@@ -113,7 +118,7 @@ describe('un defecto del catálogo lleva su causa en el aviso que ya sale', () =
     const t = hablar(m, ANA, mTexto(CAIDO));
     expect(t.avisos).toHaveLength(1);
     expect(t.avisos[0]!.tipo).toBe('text');
-    expect(t.avisos[0]!.cuerpo).toContain('Motivo: ' + TEXTOS['credencial'] + '.');
+    expect(t.avisos[0]!.cuerpo).toContain('Motivo: ' + TEXTOS['credencial'] + '\n');   // 28/12/2026: el motivo va solo en su línea
   });
   it('A8 NEGADO: si el aviso no sale (envío con error, red caída o plantilla sin aprobar) no queda marca', () => {
     for (const falla of [{ aviso: 'error' as const }, { aviso: 'lanza' as const }, { base: { avisoPedidoEstado: 'PENDING', avisoRespaldoEstado: 'PENDING' } }]) {
@@ -162,7 +167,7 @@ describe('un defecto del catálogo lleva su causa en el aviso que ya sale', () =
     expect(t.fallo).toBeNull();
     expect(t.avisos).toHaveLength(1);
     expect(t.avisos[0]!.a).toBe(BETO);
-    expect(VARS(t.avisos[0]!)[0]).toBe('Consulta: ' + TEXTOS['credencial']);
+    expect(primero(t)).toBe('Consulta: ' + TEXTOS['credencial']);
     expect(marcas(w)['credencial']).toBeGreaterThan(0);
     expect(prod.sd['casabermejoAlertas']).toBeUndefined();
   });

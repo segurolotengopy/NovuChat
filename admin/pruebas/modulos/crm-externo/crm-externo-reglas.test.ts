@@ -41,6 +41,7 @@ beforeEach(async () => {
     await setDoc(doc(fs, `tenants/${A}/salidaCrm/e1`), { tipo: 'contact.seen', telefono: '59100000001' });
     await setDoc(doc(fs, `tenants/${A}/crmExterno/destino`), { keyId: 'clave-de-prueba-01', activo: true });
     await setDoc(doc(fs, `tenants/${A}/crmExterno/copiados`), { datos: '' });
+    await setDoc(doc(fs, `tenants/${A}/crmExterno/apertura_u-admin-a`), { hora: 'x', aperturas: 20 });
     await setDoc(doc(fs, `tenants/${A}/retirosCrm/r1`), { estado: 'pendiente', eventId: 'x', telefono: '59100000001', intentos: 0 });
     await setDoc(doc(fs, 'plataforma/crmExterno'), { retiroActivo: false });
     await setDoc(doc(fs, 'crmClaves/clave-de-prueba-01'), { tenantId: A });
@@ -50,7 +51,7 @@ beforeEach(async () => {
 });
 
 const RUTAS = [`tenants/${A}/salidaCrm/e1`, `tenants/${A}/crmExterno/destino`, `tenants/${A}/crmExterno/planilla`, `tenants/${A}/crmExterno/replica`,
-  `tenants/${A}/crmExterno/copiados`, `tenants/${A}/retirosCrm/r1`, 'crmClaves/clave-de-prueba-01'];
+  `tenants/${A}/crmExterno/copiados`, `tenants/${A}/crmExterno/apertura_u-admin-a`, `tenants/${A}/retirosCrm/r1`, 'crmClaves/clave-de-prueba-01'];
 const COLECCIONES = [`tenants/${A}/salidaCrm`, `tenants/${A}/crmExterno`, `tenants/${A}/retirosCrm`, 'crmClaves'];
 const quienes: [string, () => ReturnType<typeof adminA>][] = [
   ['el admin del comercio', adminA], ['el operador', operA], ['el propietario de NovuChat', propietario],

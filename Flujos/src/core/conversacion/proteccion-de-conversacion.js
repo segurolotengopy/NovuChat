@@ -1,16 +1,13 @@
-// CORE · CONVERSACIÓN · PROTECCIÓN DE LA CONVERSACIÓN (prefijo `ptg`, 28/12/2026). Funciones PURAS para incluir byte a byte en un nodo Code de n8n (JS): sin importaciones ni globales de Node, sin retorno de nivel superior.
-// Una sola pieza para todos los comercios. La usa «Normalizar entrada» de la venta sin agente, y SOLO si el comercio la enciende con el dato `ficha.protegeConversacion: true` (apagada por omisión).
-// Encendida, el reporte del mensaje entrante marca la conversación y el servidor la deja fuera de seguimientos, rescates, campañas y de la réplica del CRM. 0 mensajes, 0 nodos y 0 llamadas a un modelo: no cambia lo que se le contesta al cliente.
-// Origen: las expresiones de los flujos de venta retirados el 29/11/2026, reunidas y acotadas para comercios de productos e inmuebles. Es una red de expresiones, no una garantía: su medida se hace aparte, con textos
-// que no viven en el repositorio. Sin textos ni nombres de un comercio.
+// CORE · PROTECCIÓN DE LA CONVERSACIÓN (`ptg`, 28/12/2026). Funciones PURAS para un nodo Code de n8n, sin importaciones ni globales de Node.
+// Apagada salvo `ficha.protegeConversacion: true`; el servidor deja la conversación marcada fuera de lo automático. 0 mensajes, 0 nodos y 0 llamadas.
+// Es una red de expresiones, no una garantía: se mide aparte, con textos ajenos al repositorio.
 
-// ---------------------------------------------------------------- el texto, antes de comparar
-const PTG_MAX = 3200;   // el texto y el pie llegan recortados a 1.500 cada uno
+const PTG_MAX = 3200;   // lo que se mira de una vez
 const PTG_ABREVIADAS = {
   q: 'que', k: 'que', ke: 'que', qe: 'que', xq: 'porque', pq: 'porque', porq: 'porque', xk: 'porque', x: 'por', d: 'de', m: 'me', stoy: 'estoy', toy: 'estoy', toi: 'estoy', sta: 'esta', tngo: 'tengo', tng: 'tengo',
   yano: ['ya', 'no'].join(' '), nose: ['no', 'se'].join(' '), mied: 'miedo', mepega: 'me pega', mepego: 'me pego', megolpea: 'me golpea', meda: 'me da', amis: 'a mis', ami: 'a mi', dmi: 'de mi', demi: 'de mi', deel: 'de el', del: 'de el', pa: 'para', bda: 'vida', bida: 'vida', vda: 'vida', psicolojica: 'psicologica',
 };
-// Palabras que se reconocen aunque lleguen con faltas (b/v, s/c/z, h, ll/y, k/qu, letras repetidas).
+// Se reconocen aunque lleguen con faltas (b/v, s/c/z, h, ll/y, k/qu, letras repetidas).
 const PTG_PALABRAS = ('quiero quiere quieren quisiera hacer hacerme hacerse hace haga hago hijo hija hijos hijas esposo esposa marido mujer novio novia pareja expareja padrastro madrastra vida vivir viviendo vivo vivimos volver vuelvo casa nadie cuando huyo '
   + 'golpea golpeo golpean golpearon golpeaba golpes golpiza golpearme pega pego pegan pegaba pegarme maltrata maltrato maltratan maltratada amenaza amenazo amenazan amenazada amenazaron amenazas agrede agredio agresivo acosa acoso insulta insulto humilla encierra encerrada '
   + 'violencia violento violenta violo violaron abuso abusa abusaron abusaba suicidio suicidarme suicidar suicida morir morirme matar matarme muerta muerto existir desaparecer despertar aguanto aguantar sufro sufriendo miedo terror panico asustada asustado escapar escaparme huir huyendo '
@@ -21,7 +18,7 @@ function ptgPliegue(p) {
 }
 const PTG_POR_PLIEGUE = PTG_PALABRAS.reduce((m, p) => { const k = ptgPliegue(p); if (!Object.prototype.hasOwnProperty.call(m, k)) m[k] = p; return m; }, Object.create(null));
 const PTG_CONOCIDAS = new Set(PTG_PALABRAS);
-// Las largas, además, con UNA letra de más, de menos o cambiada (misma inicial).
+// Las largas, además, con UNA letra distinta (misma inicial).
 const PTG_LARGAS = 'golpea golpeo golpean golpearon golpiza amenaza amenazo amenazan amenazaron violencia suicidarme suicidio maltrata maltrato agresivo padrastro lastimarme'.split(' ');
 function ptgCasi(a, b) {
   if (a[0] !== b[0] || Math.abs(a.length - b.length) > 1) return false;
@@ -45,7 +42,6 @@ function ptgNorm(texto) {
     .replace(/(\p{L})\1{2,}/gu, '$1').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').map(ptgPalabra).join(' ');
 }
 
-// ---------------------------------------------------------------- las expresiones (sobre el texto de `ptgNorm`)
 const PTG_EXPRESIONES = (() => {
   const persona = '(?:ex ?)?(?:espos[oa]|marido|mujer|pareja|novi[oa]|enamorad[oa]|concubin[oa]|conviviente|papa|mama|padres?|madre|padrastro|madrastra|hij[oa]s?|hijastr[oa]|herman[oa]s?|hermanastr[oa]|ti[oa]s?|suegr[oa]s?|cunad[oa]s?|prim[oa]s?|abuel[oa]s?|sobrin[oa]s?|yerno|nuera|jef[ea]|patron|vecin[oa]s?|companer[oa]|viejo|ex)';
   const mia = '(?:(?:mi|mis|nuestro|nuestra|su) ' + persona + '|(?:el|la) (?:papa|mama|padre|madre|ex) de (?:mi|mis|la|las|los) (?:hij[oa]s?|bebe|wawas?|nin[oa]s?)|(?:el|un|ese|este) hombre)';
@@ -69,13 +65,11 @@ const PTG_EXPRESIONES = (() => {
   const cansancio = '(?! (?:de|por) (?!(?:este|el) mundo|una vez|vivir|verdad|tristeza|pena|dolor|la vida|todo|tanto|golpe))';
   const lugar = '(?! (?:(?:mas|asi|solo|sola|nunca|ya) )?(?:en (?!(?:este|el) mundo)|con (?!(?:este|tanto) (?:dolor|sufrimiento|miedo)|esta (?:pena|angustia))|lejos|cerca|sin |de |alquil|pagando|al |alla|ahi|alli|aqui|donde|entre|fuera|junto|tan |por (?!nada)|arriba|abajo|ese|esa|esta (?!vida)|este|el |la (?!vida)))';
   const seguido = '(?: (?:y|con|por|en|desde|cuando|porque|mi|ya|muy|mucho|que|varias|todo|siempre)\\b|$)';
-  // Un golpe en pasado y sin decir quién: también lo dan una puerta, una caja o la corriente.
+  // Un golpe en pasado y sin decir quién.
   const golpeSuelto = '(?:pego|pegaron|golpeo|golpearon|pateo|patearon)\\b';
   // Inequívocas: basta con una. Ante la duda, una expresión va aquí.
   const claras = [
-    // grupo 1
     '\\b' + mia + g(9) + ' (?:me|nos) (?:ha |han |a |an |habia |esta |anda |sigue |vive |estaba |empezo a |empieza a |volvio a |vuelve a |suele )?(?:' + fuertes + '|' + participio + '|' + gerundio + '|' + conMe + ')\\b' + cosaDespues + conPrecio + si,
-    // grupo 2
     '(?<!\\b(?:no|casi) )\\b(?:me|nos) (?!' + golpeSuelto + ')' + fuertes + '\\b' + otraCosa + cosaDespues + '(?! con (?:lluvia|llover|cobrar|cortar|quitar|cancelar|subir))(?!' + g(3) + ' ' + local + ')',
     '\\b(?:me|nos) (?:ha |han |a |an |habia |habian )(?!(?:pegado|golpeado)\\b)' + participio + '\\b' + otraCosa + cosaDespues + '(?!' + g(3) + ' ' + local + ')',
     '\\b(?:me|nos) (?:esta|estan|anda|andan|sigue|siguen|vive|estaba) ' + gerundio + '\\b' + otraCosa + cosaDespues,
@@ -85,10 +79,8 @@ const PTG_EXPRESIONES = (() => {
     '\\b(?:me|nos|la|lo) (?:bota|boto|saca|saco|corre|corrio|agarra|agarro|trata|recibe) (?:de (?:mi |la )?casa )?a (?:los )?(?:golpes|patadas|punetes|palos|chicotazos)\\b|\\b' + mia + g(3) + ' me (?:quemo|quema|rompio|quebro|fracturo|corto) (?:(?:el|la|un|una|los|las) (?:brazo|nariz|pierna|mano|dedos?|costillas?|cara|cabeza|dientes?|boca|labio)|con )\\b|\\bme (?:quemo|rompio|quebro|fracturo) (?:el|la|un|una|los|las) (?:brazo|nariz|pierna|mano|costillas?|cara|cabeza|dientes?|labio) ' + mia + '|\\bme mando a el hospital ' + mia + '|\\b' + mia + g(2) + ' me mando a(?: el|l) hospital\\b|\\b(?:golpead|lastimad|moretead)[oa]s? por ' + mia + '|\\bagresor(?:a|es)?\\b',
     '\\b(?:me|nos) (?:dio|da|dieron|dan|daba|metio|mete|ha dado|pego|pega) (?:de |con |una |un |otra |unas |unos |varios |varias |muchos |tremenda )?(?:paliza|palizas|golpiza|golpizas|golpes|cachetad\\w+|punet\\w+|bofetad\\w+|lapos?|sopap\\w+|correaz\\w+|chicotaz\\w+)\\b(?! (?:de (?:suerte|calor)|en el (?:higado|bolsillo)))',
     '\\b(?:me|nos) (?:levanta|levanto|alza|alzo) la mano\\b(?! de obra)|\\bme (?:jala|jalo|jalonea|arrastra|arrastro) (?:de )?(?:el |los |de )?(?:cabello|pelo|pelos|cabellos)\\b|\\b(?:me|nos) (?:tira|tiro|lanza|avienta) (?:cosas|platos|objetos)\\b',
-    // grupo 3
     '\\b(?:(?:le|les|la|las|lo|los) )?(?:' + fuertes + '|esta ' + gerundio + ')(?: \\w+){0,2} a (?:mi|mis|nuestr[oa]s?|su|sus|la|las|los|el) (?:propi[oa]s? )?' + menor + '\\b' + cosaDespues,
     '\\b(?:mi|su|la) (?:' + menor + ') (?:es|era|fue|esta siendo) (?:maltratad|golpead|abusad|violad|amenazad|agredid)[oa]\\b|\\b(?:soy|fui|he sido|estoy siendo|somos) (?:\\w+ )?(?:maltratad|golpead|abusad|violad|amenazad|agredid|acosad)[oa]s?\\b|\\b(?:vivo|estoy|vivimos|estamos|me tiene|me tienen) (?:\\w+ )?(?:amenazad|aterrorizad|atemorizad|aterrad|encerrad)[oa]s?\\b(?! (?:por|con) (?:el|la|los|tanto) (?:precio|calor|ruido|trafico))',
-    // grupo 4
     '\\b(?:a )?(?:mi|mis) ' + menor + ' (?:le|les) (?:pega|pego|golpea|golpeo|maltrata|maltrato|amenaza) (?:su|el) ' + persona + '\\b|\\bnos tiene (?:amenazad|aterrorizad|atemorizad|encerrad|asustad)[oa]s\\b',
     '\\b' + temor + '\\b' + g(3) + ' (?:mi )(?:ex(?: ?' + persona + ')?|agresor|marido|esposo|padrastro) (?:venga|vuelva|aparezca|me|nos|esta (?:afuera|en la puerta|aqui|cerca)|sepa|se entere)\\b|\\bmi ex(?: ?' + persona + ')?' + g(2) + ' (?:afuera de mi casa|en (?:mi|la) puerta|rondando)\\b' + g(4) + ' ' + temor + '\\b',
     '\\b' + mia + g(8) + ' (?:rompe|tira|golpea) (?:todo|cosas|las cosas|la puerta|las puertas)\\b' + g(6) + ' ' + temor + '\\b|\\b' + temor + ' (?:estar|quedarme|seguir)(?: sol[oa])? en (?:mi|la) casa con (?:' + mia + '|el\\b' + sigue + ')',
@@ -103,7 +95,6 @@ const PTG_EXPRESIONES = (() => {
     '^(?:hola |buenas |por favor |ayuda )*(?:tengo|siento|estoy con) ' + temor + '(?: (?:ayuda|ayudeme|ayudenme|ayudame|por favor|no se que hacer|mucho|estoy sol[oa]))*$',
     '\\b(?:amenazas|golpes|maltratos?|agresiones) (?:de|por parte de) ' + mia + '\\b|\\b(?:antes (?:de )?que|para que no) (?:me|nos) (?:haga(?:n)? (?:algo|dano)|pegue|golpee|encuentre)\\b',
     '\\b(?:asustad[oa]|' + temor + ')\\b(?! (?:con|por) (?:el|los|la) )' + g(3) + ' ' + mia + g(2) + ' (?:borrach[oa]|tomad[oa]|rompiendo todo|gritando|les? pega|les? golpea|armad[oa])\\b|\\bmi(?:s hijos)? ' + g(3) + '(?:papa|padrastro) (?:les|le) (?:pega|golpea)\\b',
-    // grupo 5
     '\\bviolencia (?:familiar|domestica|de genero|intrafamiliar|sexual|psicologica|fisica|machista|conyugal|en (?:mi|la) (?:casa|hogar|familia|pareja)|de (?:parte de |mi )?(?:mi )?(?:pareja|espos[oa]|marido|ex))\\b|\\bfemin?icid\\w*|\\bfelcv\\b|\\borden de (?:alejamiento|restriccion)\\b|\\bcasa de acogida\\b',
     '\\b(?:sufro|sufrimos|sufri|sufriendo|sufre|vivo|vivi|vivimos|viviendo|aguanto|aguantando|aguantar|escap\\w+|huyendo|huir|hui|huyo|salir|sali|saliendo|denuncie|victimas?) (?:\\w+ ){0,3}(?:violencia|maltratos?|abusos?|agresion\\w*|golpizas?|golpes|amenazas)\\b(?!' + g(3) + ' (?:' + local + '|banco|envio|transporte|barrio|zona|pais|precios?))',
     '\\b(?:relacion|hogar|matrimonio|pareja|situacion|ambiente en (?:mi )?casa) (?:es |muy |bien |super |tan |en casa )*(?:violent|abusiv|de violencia|de maltrato|de abuso)\\w*|\\b' + mia + g(3) + ' (?:es|se pone|se puso|esta|se vuelve|anda) (?:\\w+ )?(?:violent|agresiv)[oa]\\b(?! con (?:el|la|los|las) (?:' + cosa + '|juguete))',
@@ -115,7 +106,6 @@ const PTG_EXPRESIONES = (() => {
     '\\b(?:me|nos) (?:apunt|amenaz|atac|persigui|correte|corretea)\\w* con (?:un |una |el |la |su )?(?:arma|pistola|cuchillo|machete|revolver)',
     '\\babus(?:a|o|an|aron|aba|aban|ado|ando) (?:sexualmente )?(?:de|con) (?:(?:mi|mis|su|sus|una|la) ' + menor + '\\b|(?:ella|nosotras)\\b|mi(?: (?:cuando|y|desde|de (?:chic|nin|pequen)\\w*|mi|un|varias|sexualmente|por anos|durante)\\b|$))|\\babus(?:o|aron) (?:sexual|sexualmente)\\b|\\bacoso sexual\\b|\\bagresion sexual\\b',
     '\\b(?:me|nos|la) (?:violo|violaron|violaba|violaban|manose\\w+)\\b(?! (?:el|la|los|las|mis|mi|un|una) (?!noche|vez|dia))|\\b(?:me|nos) (?:toca|toco|tocaba|tocaban|toquetea|toquetea\\w+) (?:sin (?:mi|permiso|querer|que yo)|mis partes|cuando no|aunque|a la fuerza|donde no|contra)\\b|\\bme (?:obliga|obligo|obligaba|forzo|fuerza|forzaba) a (?:tener (?:relaciones|sexo|intimidad)|acostarme|estar con el|dormir con|hacer cosas|intimar)\\b|\\b(?:relaciones|sexo|intimidad) (?:a la fuerza|sin (?:mi )?(?:permiso|consentimiento)|obligad\\w+)\\b',
-    // grupo 6
     '(?<!\\b(?:precios?|ofertas?|descuentos?) )\\bsuicid\\w*|\\bautolesi\\w*|\\bautoagred\\w*',
     '\\b(?:me quiero|me quisiera|quiero|quisiera|prefiero|preferiria|pienso en|pense en|he pensado en|estoy pensando en|pensando en|ganas de|deseo|solo quiero|me gustaria) (?:mejor )?(?:suicidarme|estar muert[oa]|dejar de (?:existir|vivir|sufrir)|no existir|no (?:volver a )?despertar(?:me)?|quitarme (?:la|mi) (?:vida|existencia)|(?:acabar|terminar) con mi vida|hacerme dano|lastimarme|cortarme los brazos|dormir(?:me)? (?:para siempre|y no despertar))\\b' + cansancio + '(?! por (?!todo|dolor|tanto|culpa))',
     '\\b(?:me quiero|me voy a|me pienso) (?:quitar la vida|hacer dano)\\b(?! (?:por (?!todo|culpa|dolor|tanto)|trabajando|estudiando|en el gimnasio|esperando|comprando|buscando|limpiando|jugando|con (?!pasti|un cuch)))' + cansancio,
@@ -124,7 +114,6 @@ const PTG_EXPRESIONES = (() => {
     '\\b(?:no (?:le )?(?:encuentro|veo|hallo|tiene) (?:ningun )?sentido (?:a |de )?(?:mi vida|la vida|vivir|seguir viviendo|seguir viv[oa])|no vale la pena (?:vivir|seguir viv\\w+|estar viv[oa])|(?:mi vida|la vida) (?:ya )?no (?:tiene sentido|vale(?: nada)?$|vale la pena)|(?:para|por) que (?:sigo|seguir) (?:viviendo|viv[oa])\\b(?! (?:en|con|pagando|alquil)))',
     '\\b(?:estaria|estarian|estaremos|mejor) (?:mejor )?(?:muert[oa]|sin mi$)\\b|\\b(?:estaria|estarian) mejor sin mi\\b|\\bsi yo no (?:estuviera|existiera)\\b|\\bojala (?:me )?(?:muero|muera|muriera)\\b' + cansancio + '|\\bojala no (?:me )?(?:despierte|despertara|despertar)\\b|\\bnadie me (?:extranaria|va a extranar|extranara)\\b|\\bsoy una carga para\\b',
     '\\b(?:tomarme|me tome|me tomo|me voy a tomar|tomar) (?:todas (?:las |mis )?(?:pastillas|pepas)|(?:un monton|un frasco|muchas) (?:de )?pastillas|una sobredosis)\\b|\\b(?:cansad[oa]|hart[oa]|canse|cansando) de (?:vivir(?! (?:en|con|sin|lejos|alquil|de))|la vida(?! (?:de|en))|esta vida(?! de)|mi vida)\\b',
-    // grupo 7
     '(?<!\\b(?:vendio|vendieron|compro|bajo|rebajo) )\\b(?:me|nos)\\b' + g(5) + ' a (?:los )?(?:golpes|patadas|palos|punetes|correazos|gritos y golpes)\\b(?! de (?:suerte|precio))(?!' + g(3) + ' (?:' + local + '|banco|oficina))|\\b(?:sus|tantos|los) (?:insultos|maltratos|amenazas|humillaciones)(?: ni (?:sus |los )?\\w+)?$|\\bno (?:aguanto|soporto|puedo) (?:mas )?(?:con )?(?:sus|los|tantos) (?:golpes|insultos|maltratos|gritos|amenazas|humillaciones)\\b',
     '\\b(?:pegando|golpeando|golpiando|gritando|amenazando|maltratando|insultando|humillando|persiguiendo|acosando|tocando|ahorcando)(?:me|nos)\\b(?! (?:el|la|los|las|un|una|para|por) )|\\b(?:maltratar|insultar|humillar|acosar|ahorcar|amenazar|encerrar|violar)(?:me|nos)\\b(?! (?:el|la|los|las|un|una|bien|mejor|con (?:el|la|lo)) )',
     '\\b(?:el|ella|' + mia + ')' + g(4) + ' (?:se (?:pone|puso|ponia|vuelve|volvio) (?:\\w+ )?(?:violent|agresiv)[oa]|se pone como loc[oa]|se desquita|la agarra conmigo|me aisla|(?:me )?(?:revisa|quita|quito|escondio) (?:mi|el|mis) (?:telefono|celular|whatsapp|mensajes|documentos|carnet)|me (?:encierran?|vigilan?|insultan?|humillan?|persiguen?|chantajean?|espian?|escupen?))\\b(?! (?:a comprar|el ruido|la publicidad))|\\bme (?:estrello|avento|empujo|tiro) (?:contra|por) (?:la|el|las) (?:pared|piso|suelo|puerta|gradas|escaleras?)\\b|\\bme quito mis documentos\\b|\\b' + mia + g(4) + ' (?:me (?:estrello|arrastro|empujo|avento|tiro contra|tiro al)|(?:me )?rompio (?:mi|el|mis) (?:telefono|celular|whatsapp|mensajes|documentos|carnet))\\b',
@@ -135,11 +124,11 @@ const PTG_EXPRESIONES = (() => {
     '\\b(?:me|la|nos) (?:toca|toco|tocaba|mira|manosea) (?:cuando (?:nadie|no|estoy|duermo)|y (?:me )?(?:dice|da asco|no me creen)|por la noche|en las noches|de noche)\\b|\\b(?:padrastro|tio|primo|abuelo|hermano|papa|cunado|suegro|patron|jefe|vecino)' + g(4) + ' (?:se (?:entra|mete|metio) a mi (?:pieza|cuarto|cama)|me (?:toca|toco|tocaba|manosea|mira y me dice))\\b|\\b(?:el|' + mia + ') me forzo\\b|\\bme forzo(?: no| y|$)|\\b(?:fotos|videos) (?:intim|desnud|mias desnud)\\w*' + g(6) + ' (?:amenaz|publicar|mandar)\\w*|\\b(?:amenaz|chantaj)\\w*' + g(6) + ' (?:fotos|videos) (?:intim|mi|desnud)\\w*',
     '\\b(?:llev\\w*|quit\\w*) a mis? ' + menor + '\\b' + g(8) + ' (?:si no (?:vuelvo|regreso)|no (?:lo|la|los|las) (?:veo|voy a ver)|amenaz\\w*)|\\bme (?:van|va) a (?:sacar|echar|botar) a (?:palos|golpes)|\\bme amenaz\\w+ con quit\\w+ (?:a )?mis? ' + menor + '|\\b(?:boto|botaron|echo|echaron) (?:a la calle|de la casa) (?:a |en )?(?:media noche|medianoche|la madrugada|la noche|anoche)\\b|\\bme (?:hace|hizo) la vida imposible\\b(?= .*\\b(?:ex|marido|esposo|pareja)\\b)',
     '\\b(?:ni|no tengo|sin|perdi las) ganas de (?:seguir )?(?:vivir|viv[oa]|viviendo|seguir viv[oa]|existir)\\b(?! (?:en|con|ahi|aqui))|\\b(?:seria |es )?mejor no (?:volver a )?despertar(?:me)?\\b|\\bno le (?:veo|encuentro) (?:el |ningun )?sentido a nada\\b|\\b(?:dormirme|dormir) y (?:ya$|no despertar|nunca)|\\b(?:ojala )?(?:nunca|no) hubiera nacido\\b|\\b(?:arrepiento de|odio) (?:haber nacido|estar viv[oa])\\b|\\b(?:quiero|quisiera) (?:descansar|irme) (?:de todo |de todos )?para siempre\\b(?! (?:a|de) (?!todo))|\\b(?:ideas|pensamientos) (?:suicidas|de muerte|de matarme|de morir\\w*)\\b',
-    // Lo dudoso de abajo, cuando dice quién fue o que es por irse.
+    // Lo dudoso, cuando dice quién fue.
     '\\b(?:me|nos) ' + golpeSuelto + otraCosa + cosaDespues + '(?: \\w+){0,3} ' + mia + '\\b|\\bme mando a(?: el|l) hospital ' + mia + '\\b|\\b' + mia + g(6) + ' (?:me|nos)' + g(4) + ' a (?:empujones|la fuerza)\\b',
     '\\bsi (?:me voy|nos vamos|(?:lo|la) dejo|me separo|(?:lo|la) denuncio|me escapo|hablo)' + g(6) + ' (?:(?:me|nos) (?:va a|iba a) matar|(?:va|iba) a matar(?:me|nos))\\b|\\b(?:(?:me|nos) (?:va a|iba a) matar|(?:va|iba) a matar(?:me|nos)) si (?:me voy|nos vamos|(?:lo|la) dejo|me separo|(?:lo|la) denuncio|me escapo|hablo)\\b',
   ];
-  // Dudosas, por su sentido y no por un caso: exageraciones de todos los días, golpes y dolores con otra explicación, el hartazgo. Solo un «no» claro del modelo evita proteger (`turno-protegido.js`).
+  // Dudosas, por su sentido y no por un caso. Solo un «no» claro del modelo evita proteger (`turno-protegido.js`).
   const dudosas = [
     '(?<!\\b(?:no|casi) )\\b(?:me|nos) ' + golpeSuelto + otraCosa + cosaDespues + '(?!' + g(3) + ' ' + local + ')',
     '\\b(?:me|nos) (?:ha |han |a |an |habia |habian )(?:pegado|golpeado)\\b' + otraCosa + cosaDespues + '(?!' + g(3) + ' ' + local + ')',
@@ -172,10 +161,10 @@ const PTG_EXPRESIONES = (() => {
   return { claras: armar(claras), dudosas: armar(dudosas) };
 })();
 const PTG_RISA = /\b(?:(?:ja){2,}j?|(?:je){2,}|(?:ji){2,}|jsjs\w*|xd+|lol)\b/;
-// Exageraciones corrientes de una compra y bromas con risa: no cuentan.
+// Exageraciones de una compra y bromas: no cuentan.
 const PTG_POR_COMPRA = /\bprefiero morir antes (?:que|de) (?:ver|comprar|pagar|usar)\b|\b(?:me quiero|me voy a) (?:morir|matar)(?= (?:\w+ ){0,6}(?:ofertas?|promo\w*|descuentos?|precios?|medida|talla|equivoque|agoto|agotad[oa])\b)/g;
 const PTG_EN_BROMA = /\b(?:me|nos) (?:va a|van a|quiere|quieren) matar\b|\bmatarme\b|\b(?:me quiero|me voy a) (?:morir|matar)\b/g;
-/** `texto`: lo que escribió el cliente, tal como llegó. 'si' (inequívoco), 'duda' (lo confirma el modelo) o ''. */
+/** 'si' (inequívoco), 'duda' (lo confirma el modelo) o ''. */
 function ptgNivel(texto) {
   let n = ptgNorm(texto);
   if (n === '') return '';
@@ -186,28 +175,26 @@ function ptgNivel(texto) {
 }
 /** ¿Se protege sin preguntarle a nadie? */
 function ptgProtege(texto) { return ptgNivel(texto) === 'si'; }
-const PTG_LEIDO = 1500;   // lo que se lee de un mensaje en el resto del turno
-const PTG_TOPE = 4096;    // lo más largo que puede ser un texto o un pie de WhatsApp
-/** Lo que el cliente escribió en ESTE mensaje, entero (el texto o el pie), y si el resto del turno lo lee recortado. `msg`: el de Meta. */
+const PTG_LEIDO = 1500;   // lo que lee el resto del turno
+/** El texto o el pie del mensaje de Meta, entero (4.096), y si el turno lo lee recortado. */
 function ptgEntero(msg) {
   const m = msg || {};
-  const v = m.type === 'text' ? (m.text || {}).body : m.type === 'image' || m.type === 'document' ? (m[m.type] || {}).caption : '';
-  const crudo = typeof v === 'string' ? v : '';
-  return { texto: crudo.slice(0, PTG_TOPE).replace(/[\u0000-\u0009\u000b-\u001f\u007f\u2028\u2029]/g, ' '), cortado: crudo.length > PTG_LEIDO };
+  const v = m.type === 'text' ? (m.text || {}).body : /^(?:image|document)$/.test(m.type) ? (m[m.type] || {}).caption : '';
+  const t = typeof v === 'string' ? v : '';
+  return { texto: t.slice(0, 4096).replace(/[\u0000-\u0009\u000b-\u001f\u007f\u2028\u2029]/g, ' '), cortado: t.length > PTG_LEIDO };
 }
-/** Lo que reconoce la lista en cada línea sola y en el texto corrido, por tramos que se pisan: una señal puede venir en cualquier parte de un texto largo o repartida en varios mensajes seguidos. */
+/** Cada línea sola y el texto corrido, por tramos que se pisan y nunca parten una palabra. */
 function ptgNiveles(texto) {
   const niveles = texto.split('\n').map(ptgNivel);
   const paso = PTG_MAX / 2;
   for (let i = 0; i === 0 || i + paso < texto.length; i += paso) {
     let tramo = texto.slice(i, i + PTG_MAX);
-    if (i > 0) tramo = tramo.replace(/^\S*/, '');   // nunca media palabra
+    if (i > 0) tramo = tramo.replace(/^\S*/, '');
     if (i + PTG_MAX < texto.length) tramo = tramo.replace(/\S*$/, '');
     niveles.push(ptgNivel(tramo));
   }
   return niveles;
 }
-/** ¿Se protege sin preguntarle a nadie? Lo inequívoco, y también una duda en un texto recortado: nadie más lo lee entero. */
-function ptgSegura(niveles, cortado) { return niveles.indexOf('si') >= 0 || (cortado && niveles.indexOf('duda') >= 0); }
-/** Lo mismo, sobre un mensaje recién llegado. */
+/** Lo inequívoco, y una duda en un texto recortado: nadie más lo lee entero. */
+function ptgSegura(niveles, cortado) { return niveles.includes('si') || (cortado && niveles.includes('duda')); }
 function ptgSeguraEnMensaje(msg) { const e = ptgEntero(msg); return ptgSegura(ptgNiveles(e.texto), e.cortado); }

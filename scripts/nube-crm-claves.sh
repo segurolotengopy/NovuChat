@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Los pasos de NUBE de PRODUCCIÓN de las claves de WEBHOOK del CRM externo (módulo `crm-externo`), EN SECO por
+# Los pasos de NUBE de PRODUCCIÓN de las claves del CRM externo (módulo `crm-externo`), EN SECO por
 # omisión, sin que ningún valor pase por la pantalla, el historial, un argumento, un archivo del repositorio ni el modelo.
 #
 # El secreto es UNO: `CRM_SALIDA_CLAVES`, un JSON `{ "<keyId>": "<clave>" }`. La clave es la de WEBHOOK que el CRM
-# generó para ESE comercio (firma HMAC de NovuChat hacia el CRM). NO es la clave del ticket «Abrir CRM».
-# `emitirEventoCrm` y `reconciliarEditoresCrm` declaran el secreto: sin él, su despliegue falla.
+# generó para ESE comercio (firma HMAC de NovuChat hacia el CRM).
+# El acceso del botón «Abrir CRM» va en el MISMO secreto, en `"acceso:<tenant>": { keyId, clave, portal }`, con su clave PROPIA de
+# tickets. No es un secreto aparte a propósito: declarar uno que no existe hace fallar el despliegue de TODAS las Functions.
+# `emitirEventoCrm`, `reconciliarEditoresCrm` y `abrirCrmExterno` declaran el secreto: sin él, el despliegue falla.
 #
 #   ./scripts/nube-crm-claves.sh [--aplicar --confirmo produccion]
 #       ANTES de desplegar. 1) amplía la condición «secretos-de-las-functions» de la cuenta de despliegue con el
@@ -13,6 +15,12 @@
 #       Agrega la entrada de un comercio, con la MISMA `keyId` que se le da al alta. La clave se PIDE: se lee de la entrada estándar si viene redirigida o por
 #       tubería, o se pregunta sin eco si es una terminal. Nunca es un argumento. Si la `keyId` ya está, se niega.
 #   ./scripts/nube-crm-claves.sh --quitar-key-id <keyId> [--aplicar --confirmo produccion]
+#   cat archivo-con-la-clave-de-tickets archivo-con-el-enlace | \
+#     ./scripts/nube-crm-claves.sh --agregar-acceso <tenant> --key-id-ticket <keyId> [--aplicar --confirmo produccion]
+#       Agrega el acceso «Abrir CRM» de un comercio. Por la entrada estándar (o sin eco), en este orden: la clave de TICKETS que
+#       generó el CRM (key_purpose «ticket», 32 caracteres o más) y el enlace privado completo (https://…/p/…). Se niega si la
+#       clave o la keyId son de un webhook o de otro comercio, o si el comercio ya tiene acceso.
+#   ./scripts/nube-crm-claves.sh --quitar-acceso <tenant> [--aplicar --confirmo produccion]
 #
 # Las Functions fijan la VERSIÓN del secreto al desplegarse: tras agregar o quitar una clave hay que REDESPLEGAR.
 # Quitar una clave no destruye las versiones anteriores del secreto.
@@ -32,14 +40,18 @@ ayuda() { awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' 
 readonly SECRETO="CRM_SALIDA_CLAVES"
 readonly PREFIJO="CRM_SALIDA_"
 
-APLICAR=0; CONFIRMO=""; MODO="preparar"; KEY_ID=""
-fijar_modo() { [[ "$MODO" == preparar ]] || { echo "✗ Un solo modo a la vez (--agregar-key-id o --quitar-key-id)" >&2; exit 2; }; MODO="$1"; }
+# ENTRADA: el nombre de la entrada del mapa, una keyId de webhook o `acceso:<tenant>`.
+APLICAR=0; CONFIRMO=""; MODO="preparar"; ENTRADA=""; KEY_ID_TICKET=""
+fijar_modo() { [[ "$MODO" == preparar ]] || { echo "✗ Un solo modo a la vez (agregar o quitar una keyId, o un acceso)" >&2; exit 2; }; MODO="$1"; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --aplicar)       APLICAR=1; shift ;;
     --confirmo)      [[ $# -ge 2 ]] || { echo "✗ --confirmo necesita produccion" >&2; exit 2; }; CONFIRMO="$2"; shift 2 ;;
-    --agregar-key-id) fijar_modo agregar; [[ $# -ge 2 ]] || { echo "✗ --agregar-key-id necesita la keyId" >&2; exit 2; }; KEY_ID="$2"; shift 2 ;;
-    --quitar-key-id)  fijar_modo quitar;  [[ $# -ge 2 ]] || { echo "✗ --quitar-key-id necesita la keyId" >&2; exit 2; }; KEY_ID="$2"; shift 2 ;;
+    --agregar-key-id) fijar_modo agregar; [[ $# -ge 2 ]] || { echo "✗ --agregar-key-id necesita la keyId" >&2; exit 2; }; ENTRADA="$2"; shift 2 ;;
+    --quitar-key-id)  fijar_modo quitar;  [[ $# -ge 2 ]] || { echo "✗ --quitar-key-id necesita la keyId" >&2; exit 2; }; ENTRADA="$2"; shift 2 ;;
+    --agregar-acceso) fijar_modo agregar-acceso; [[ $# -ge 2 ]] || { echo "✗ --agregar-acceso necesita el comercio" >&2; exit 2; }; ENTRADA="$2"; shift 2 ;;
+    --quitar-acceso)  fijar_modo quitar-acceso;  [[ $# -ge 2 ]] || { echo "✗ --quitar-acceso necesita el comercio" >&2; exit 2; }; ENTRADA="$2"; shift 2 ;;
+    --key-id-ticket)  [[ $# -ge 2 ]] || { echo "✗ --key-id-ticket necesita la keyId de tickets" >&2; exit 2; }; KEY_ID_TICKET="$2"; shift 2 ;;
     -h|--help)       ayuda; exit 0 ;;
     *) echo "✗ Opción desconocida (ver --help). La clave NUNCA va como argumento." >&2; exit 2 ;;
   esac
@@ -47,9 +59,17 @@ done
 if (( APLICAR )) && [[ "$CONFIRMO" != "produccion" ]]; then
   echo "✗ --aplicar exige --confirmo produccion (escrito a mano). No se escribió nada." >&2; exit 2
 fi
-if [[ "$MODO" != preparar ]]; then
-  [[ "$KEY_ID" =~ ^[A-Za-z0-9_-]{8,64}$ ]] || { echo "✗ keyId inválida (8 a 64 letras, dígitos, guion o guion bajo)" >&2; exit 2; }
-fi
+case "$MODO" in
+  agregar|quitar)
+    [[ "$ENTRADA" =~ ^[A-Za-z0-9_-]{8,64}$ ]] || { echo "✗ keyId inválida (8 a 64 letras, dígitos, guion o guion bajo)" >&2; exit 2; } ;;
+  agregar-acceso|quitar-acceso)
+    [[ "$ENTRADA" =~ ^[a-z0-9][a-z0-9-]{2,59}$ ]] || { echo "✗ comercio inválido (minúsculas, dígitos y guiones, de 3 a 60)" >&2; exit 2; }
+    [[ "$MODO" == quitar-acceso || ! "$ENTRADA" =~ ^ceami(-|$) ]] || { echo "✗ ese comercio está excluido del CRM" >&2; exit 2; }
+    ENTRADA="acceso:$ENTRADA" ;;
+esac
+if [[ "$MODO" == agregar-acceso ]]; then
+  [[ "$KEY_ID_TICKET" =~ ^[A-Za-z0-9_-]{3,80}$ ]] || { echo "✗ --agregar-acceso exige --key-id-ticket (3 a 80 letras, dígitos, guion o guion bajo)" >&2; exit 2; }
+elif [[ -n "$KEY_ID_TICKET" ]]; then echo "✗ --key-id-ticket solo va con --agregar-acceso" >&2; exit 2; fi
 if (( APLICAR )) && [[ "$MODO" != preparar ]]; then
   command -v flock >/dev/null 2>&1 || { echo "✗ Falta flock: no se escribió nada." >&2; exit 2; }
   if [[ -z "${XDG_RUNTIME_DIR:-}" || ! -d "$XDG_RUNTIME_DIR" || ! -O "$XDG_RUNTIME_DIR" || "$(stat -c '%a' "$XDG_RUNTIME_DIR" 2>/dev/null)" != "700" ]]; then
@@ -242,81 +262,107 @@ if [[ "$MODO" == preparar ]]; then
   exit 0
 fi
 
-# --- Agregar o quitar la clave de un comercio ------------------------------------
+# --- Agregar o quitar la clave o el acceso de un comercio --------------------------
 secreto_existe || { falla "${SECRETO} no existe: corra primero sin opciones"; exit 3; }
 leer_mapa() { gc secrets versions access latest --secret "$SECRETO" 2>"$ERR"; }
 
-# El mapa entra por la entrada estándar; la clave nueva, por el descriptor 3. Nunca por argumentos.
+# El mapa entra por la entrada estándar; lo secreto, por el descriptor 3. Nunca por argumentos.
 PY_MAPA='
 import json, os, re, sys
-modo, kid = sys.argv[1:3]
+modo, entrada, kid_ticket = sys.argv[1:4]
 try:
     mapa = json.loads(sys.stdin.read())
 except Exception:
     sys.exit(5)
 if not isinstance(mapa, dict):
     sys.exit(5)
+accesos = [v for v in mapa.values() if isinstance(v, dict)]
 if modo == "ver":
-    print(("presente" if kid in mapa else "ausente") + " " + str(len(mapa))); sys.exit(0)
+    print(("presente" if entrada in mapa else "ausente") + " " + str(len(mapa) - len(accesos)) + " " + str(len(accesos))); sys.exit(0)
+usadas = [v for v in mapa.values() if isinstance(v, str)] + [a.get("clave") for a in accesos]
 if modo == "agregar":
     clave = os.fdopen(3).read().strip()
     if not re.fullmatch(r"[\x21-\x7e]{16,256}", clave):
         sys.exit(7)
-    if kid in mapa:
+    if entrada in mapa:
         sys.exit(4)
-    if clave == kid:
+    if clave == entrada:
         sys.exit(9)
-    if clave in mapa.values():
+    if clave in usadas or entrada in [a.get("keyId") for a in accesos]:
         sys.exit(8)
-    mapa[kid] = clave
+    mapa[entrada] = clave
+elif modo == "agregar-acceso":
+    lineas = [l.strip() for l in os.fdopen(3).read().split("\n") if l.strip()]
+    if len(lineas) != 2:
+        sys.exit(10)
+    clave, enlace = lineas
+    if not re.fullmatch(r"[\x21-\x7e]{32,256}", clave) or "://" in clave:
+        sys.exit(7)
+    m = re.fullmatch(r"https://[A-Za-z0-9.-]+/p/([A-Za-z0-9_-]{24,128})/?", enlace)
+    if not m:
+        sys.exit(10)
+    if entrada in mapa:
+        sys.exit(4)
+    if clave == kid_ticket:
+        sys.exit(9)
+    if clave in usadas or kid_ticket in mapa or any(a.get("keyId") == kid_ticket or a.get("portal") == m.group(1) for a in accesos):
+        sys.exit(8)
+    mapa[entrada] = {"keyId": kid_ticket, "clave": clave, "portal": m.group(1)}
 else:
-    if kid not in mapa:
+    if entrada not in mapa:
         sys.exit(6)
-    del mapa[kid]
+    del mapa[entrada]
 sys.stdout.write(json.dumps(mapa, separators=(",", ":")))
 '
 
-if ! VISTO="$(leer_mapa | python3 -I -c "$PY_MAPA" ver "$KEY_ID")"; then
+if ! VISTO="$(leer_mapa | python3 -I -c "$PY_MAPA" ver "$ENTRADA" "")"; then
   falla "no pude leer o entender la versión vigente de ${SECRETO} (tiene que ser un objeto JSON)"; sanear; exit 3
 fi
-ESTA="${VISTO%% *}"; CUANTOS="${VISTO##* }"
-echo "El mapa vigente tiene ${CUANTOS} clave(s); la keyId pedida está ${ESTA}."
+read -r ESTA CUANTOS ACCESOS <<<"$VISTO"
+echo "El mapa vigente tiene ${CUANTOS} clave(s) de webhook y ${ACCESOS} acceso(s) «Abrir CRM»; lo pedido está ${ESTA}."
 
-if [[ "$MODO" == agregar && "$ESTA" == presente ]]; then
-  falla "esa keyId ya está: no se cambia en silencio. Quítela primero con --quitar-key-id si es lo que quiere."; exit 3
+if [[ "$MODO" == agregar* && "$ESTA" == presente ]]; then
+  falla "eso ya está: no se cambia en silencio. Quítelo primero (--quitar-key-id o --quitar-acceso) si es lo que quiere."; exit 3
 fi
-if [[ "$MODO" == quitar && "$ESTA" == ausente ]]; then ok "la keyId no está en el mapa: nada que quitar"; exit 0; fi
+if [[ "$MODO" == quitar* && "$ESTA" == ausente ]]; then ok "no está en el mapa: nada que quitar"; exit 0; fi
 
-if [[ "$MODO" == agregar ]]; then
-  hacer "pedir la clave de webhook del comercio y escribir una versión nueva de ${SECRETO} con esa keyId"
-else
-  hacer "escribir una versión nueva de ${SECRETO} sin esa keyId"
-fi
+case "$MODO" in
+  agregar)        hacer "pedir la clave de webhook del comercio y escribir una versión nueva de ${SECRETO} con esa keyId" ;;
+  agregar-acceso) hacer "pedir la clave de tickets y el enlace privado del comercio, y escribir una versión nueva de ${SECRETO} con su acceso" ;;
+  *)              hacer "escribir una versión nueva de ${SECRETO} sin esa entrada" ;;
+esac
 PENDIENTES=$((PENDIENTES + 1))
 if (( ! APLICAR )); then mensaje_final; exit 0; fi
 
+# <mensaje>: lee una línea a DATO, sin eco si es una terminal.
+DATO=""
+pedir_dato() {
+  if [[ -t 0 ]]; then IFS= read -r -s -p "$1: " DATO; echo
+  else IFS= read -r DATO || true; fi
+}
 CLAVE=""
 if [[ "$MODO" == agregar ]]; then
-  if [[ -t 0 ]]; then
-    IFS= read -r -s -p "Clave de WEBHOOK del comercio (no la del ticket «Abrir CRM»): " CLAVE; echo
-  else
-    IFS= read -r CLAVE || true
-  fi
+  pedir_dato "Clave de WEBHOOK del comercio (no la del ticket «Abrir CRM»)"; CLAVE="$DATO"
+elif [[ "$MODO" == agregar-acceso ]]; then
+  pedir_dato "Clave de TICKETS del comercio (no la de webhook)"; CLAVE="$DATO"
+  pedir_dato "Enlace privado completo del comercio (https://…/p/…)"; CLAVE="$CLAVE"$'\n'"$DATO"
 fi
-if NUEVO="$(leer_mapa | python3 -I -c "$PY_MAPA" "$MODO" "$KEY_ID" 3< <(printf '%s' "$CLAVE"))"; then rc=0; else rc=$?; fi
+DATO=""
+if NUEVO="$(leer_mapa | python3 -I -c "$PY_MAPA" "$MODO" "$ENTRADA" "$KEY_ID_TICKET" 3< <(printf '%s' "$CLAVE"))"; then rc=0; else rc=$?; fi
 CLAVE=""
 case "$rc" in
   0) ;;
-  7) falla "la clave no tiene la forma esperada (16 a 256 caracteres visibles, sin espacios): no se escribió nada"; exit 2 ;;
+  7) falla "la clave no tiene la forma esperada (caracteres visibles, sin espacios; de 16 a 256 la de webhook y de 32 a 256 la de tickets): no se escribió nada"; exit 2 ;;
+  8) falla "esa clave, esa keyId o ese enlace ya se usa (cada comercio tiene los suyos, y la clave de webhook no sirve para tickets): no se escribió nada"; exit 2 ;;
   9) falla "la clave no puede ser igual a la keyId (la keyId no es secreta): no se escribió nada"; exit 2 ;;
-  8) falla "esa clave ya está en otra keyId (cada comercio tiene la suya): no se escribió nada"; exit 2 ;;
+  10) falla "se esperan dos líneas: la clave de tickets y el enlace privado completo (https://…/p/…): no se escribió nada"; exit 2 ;;
   *) falla "no se pudo preparar el mapa nuevo: no se escribió nada"; exit 3 ;;
 esac
 if ! printf '%s' "$NUEVO" | gc secrets versions add "$SECRETO" --data-file=- >/dev/null 2>"$ERR"; then
   NUEVO=""; falla "gcloud no pudo agregar la versión:"; sanear; exit 3
 fi
 NUEVO=""
-ESPERADO=presente; [[ "$MODO" == agregar ]] || ESPERADO=ausente
-leer_mapa | python3 -I -c "$PY_MAPA" ver "$KEY_ID" | grep -q "^${ESPERADO} " || { falla "al releer, el mapa no quedó como se pidió"; exit 3; }
+ESPERADO=presente; [[ "$MODO" == agregar* ]] || ESPERADO=ausente
+leer_mapa | python3 -I -c "$PY_MAPA" ver "$ENTRADA" "" | grep -q "^${ESPERADO} " || { falla "al releer, el mapa no quedó como se pidió"; exit 3; }
 ok "versión nueva de ${SECRETO}; relectura confirmada"
 nota "hay que REDESPLEGAR las Functions que declaran el secreto: hasta entonces ven la versión anterior"

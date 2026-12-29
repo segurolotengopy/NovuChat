@@ -477,7 +477,7 @@ describe('B3 · el aviso del pedido al contacto designado', () => {
     expect(t.avisos).toHaveLength(0);
     expect(t.mensajes[0]?.cuerpo).not.toMatch(/Pasamos/);
   });
-  it('la alerta de derivación trae nombre, teléfono y motivo, y el texto libre menciona tomar la conversación en la consola', () => {
+  it('la alerta de derivación trae nombre, teléfono y motivo, y el texto libre es el de la consulta', () => {
     const m = mundo();
     // el destinatario escribió al bot hace poco: ventana abierta, va texto libre
     hablar(m, REC, mTexto('hola'));
@@ -486,6 +486,8 @@ describe('B3 · el aviso del pedido al contacto designado', () => {
     expect(c).toMatch(/Ana/);
     expect(c).toContain(ANA);
     expect(c).toMatch(/Motivo/);
-    expect(c).toMatch(/tomar la conversación en la consola de NovuChat/);
+    // 28/12/2026 (textos elegidos por Andres): el texto libre es el mismo de la plantilla de consulta.
+    expect(c).toMatch(/Consulta por atender, no es un pedido/);
+    expect(c).toMatch(/El cliente espera respuesta por WhatsApp\./);
   });
 });

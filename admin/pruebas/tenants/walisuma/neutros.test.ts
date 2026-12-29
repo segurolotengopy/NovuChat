@@ -44,7 +44,7 @@ const HUELLAS: [string, string, string][] = [
   // Carrito del catálogo web (23/11/2026, módulo catalogo-web): el neutro reconoce `type: 'carrito'` solo con `carritoWeb: true`; huella actualizada.
   // 28/12/2026: la pieza común de protección de la conversación, detrás de `CN_TENANT.protegeConversacion === true` (apagada); huella actualizada.
   // 29/12/2026: la misma pieza lee entero un texto largo, con el mismo interruptor (apagada); huella actualizada.
-  ['normalizar-entrada.js', '4da01ff1efbef141', 'a91aca862a3879de'],
+  ['normalizar-entrada.js', '4da01ff1efbef141', 'bb6ba94c' + '7658e4b7'],
   // B2 03/12/2026: texto de comercio suspendido en positivo.
   ['puerta-del-turno.js', '3f8a837a3912eb78', '6ec6262c8cc709af'],
   ['resumen-del-turno.js', '9ae08c2c8e443766', '08eea9fd84116169'],

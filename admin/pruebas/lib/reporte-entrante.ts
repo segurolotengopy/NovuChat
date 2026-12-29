@@ -35,8 +35,8 @@ const PIEZA_APAGADA: readonly (readonly [string, string])[] = [
     '',
   ].join('\n'), ''],
   [[
-    '  // Protección de la conversación, en el texto o en el pie de foto (que ya va en `texto`), también en lo que pasa de 1.500: el reporte del entrante lleva `no_contactar` (así no hace falta un reporte aparte que cree un mensaje de más).',
-    '  // La pieza común (`ptg`, `core/conversacion/proteccion-de-conversacion.js`) corre SOLO si el comercio la encendió con `ficha.protegeConversacion: true`.',
+    '  // Protección de la conversación, en todo el texto o el pie: el reporte del entrante lleva `no_contactar`, sin un reporte aparte.',
+    '  // La pieza común (`ptg`) corre SOLO con `ficha.protegeConversacion: true`.',
     '  riesgoEscrito: CN_TENANT.esRiesgo(CN_TENANT.norm([texto, pie].join(\' \'))) || (CN_TENANT.protegeConversacion === true && (ptgProtege(texto) || ptgSeguraEnMensaje(msg))),',
   ].join('\n'), [
     '  // Violencia o miedo en el texto o en el pie de foto: el reporte del entrante lleva `no_contactar` (así no hace falta un reporte aparte que cree un mensaje de más).',
