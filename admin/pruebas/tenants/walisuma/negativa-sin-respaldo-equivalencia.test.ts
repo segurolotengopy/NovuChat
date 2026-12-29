@@ -47,8 +47,8 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 26/12/2026: re-fijadas SOLO por conectar la vía de datos en vivo, apagada: la pieza `datos-en-vivo.js` en «Config del negocio» y la superposición de `datosVivos` en `cnPrimero`; y, tras la revisión, por el comercio propio (`tenantId`), las formas de los datos vivos y el guion en blanco; además, todos los «{NEGOCIO}» del guion se llenan (antes, solo el primero); sin cambio de nodos ni de mensajes por conversación.
   // 26/12/2026: re-fijadas SOLO por los datos de Configuración en cada turno, apagados (`datos-de-consola.js`, `voz-del-guion.js`, las marcas del guion y `vozDeConsola`); con el interruptor apagado, mensajes y prompt iguales (`datos-de-consola-flujo.test.ts`); sin cambio de nodos ni de mensajes por conversación.
   // 28/12/2026: re-fijadas por los dos avisos al comercio (consulta y confirmación): «Armar avisos» y «Config base»; sin cambio de nodos ni de mensajes por conversación.
-  'walisuma.json': '1658a43e-f045cd47-1781c20d-2f6ee824-df0128c0-822585ed-df0c471b-abfeae6a'.replace(/-/g, ''),
-  'walisuma.prueba.json': 'dd8528bb-5aba772c-987767fb-de9e8c70-02f72c0a-9f767659-46eaf959-e4bb2610'.replace(/-/g, ''),
+  'walisuma.json': 'a6fd3066-3449b99d-94753e38-3171320b-5e0f4adf-7d239a08-5ac817b9-faf510e3'.replace(/-/g, ''),
+  'walisuma.prueba.json': '89aa7c48-ebe9ecde-62d4994f-2387662d-8984b41d-ef1ef4c6-3d357ab9-70b113ca'.replace(/-/g, ''),
 };
 
 describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

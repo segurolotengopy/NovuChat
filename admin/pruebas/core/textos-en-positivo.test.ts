@@ -249,6 +249,7 @@ export const EXCEPCIONES_POSITIVO: ExcepcionPositivo[] = [
   { archivo: "Flujos/src/modulos/pedidos/aviso-plantilla.js", fragmento: "el monto no coincide con el pedido tras varios intentos", porque: AVI },
   { archivo: "Flujos/src/modulos/pedidos/aviso-plantilla.js", fragmento: "CONSULTA, no es un pedido: ", porque: AVI },
   { archivo: "Flujos/src/modulos/pedidos/aviso-plantilla.js", fragmento: "no aplica · cliente: ", porque: AVI },
+  { archivo: "Flujos/src/modulos/pedidos/aviso-plantilla.js", fragmento: "no aplica, es una consulta; ver el motivo", porque: AVI },
   { archivo: "Flujos/src/modulos/pedidos/comprobante-diferencias.js", fragmento: "No pude avisar a recepción; escríbele directo con el botón.", porque: "pendiente B3: archivo vedado en este bloque; lo cambia Rearquitectura (anotado para su sesión)" },
   { archivo: "Flujos/src/modulos/pedidos/factura.js", fragmento: "El dato «codigosDelPedido.prefijo» falta o no es válido en l", porque: ERR },
   { archivo: "Flujos/src/modulos/productos/intencion-de-catalogo.js", fragmento: "Esa opción ya no está vigente.", porque: "pendiente B3: texto que llega al cliente; propuesta nº 47 de la lista C (NOVUCHAT_textos-B3-bloque-3-lista-C_2026-12-14.md). Decide Andres por botón" },

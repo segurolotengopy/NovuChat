@@ -104,7 +104,7 @@ const FORMAS_CONFIG = {
   modelo: /^gemini-3\.5-flash-lite$/,
   temperatura: /^(0|1|0\.\d{1,2})$/,
   controlDeRespaldo: /^(true|false)$/,
-  // Los DOS avisos al comercio (orden de Andres, 28/12/2026): consulta (4 variables) y confirmación (6).
+  // Los DOS avisos al comercio (orden de Andres, 28/12/2026): consulta (5 variables) y confirmación (7).
   avisoConsultaPlantilla: /^([a-z0-9_]{1,100}|REEMPLAZAR_[A-Z0-9_]+)$/,
   avisoConsultaEstado: /^(APPROVED|PENDING|REJECTED|PAUSED|DISABLED|IN_APPEAL|REEMPLAZAR_[A-Z0-9_]+)$/,
   avisoConfirmacionPlantilla: /^([a-z0-9_]{1,100}|REEMPLAZAR_[A-Z0-9_]+)$/,

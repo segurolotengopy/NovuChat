@@ -68,7 +68,7 @@ const notaAviso = esPedido ? vxNs.notaDelAviso(aviso.nota) : '';
 // DECISIÓN DE ANDRES (27/11/2026, «Remitir a Pedidos»): la PLANTILLA pasa sus variables por la red común `avSinProhibidas` (que NO se toca ni se exceptúa): si esa red omitiría la nota por citar un pago, el aviso dice que hay una nota del cliente y que se lee entera en Pedidos de la Consola (0 mensajes agregados). Una nota normal va como hasta ahora; por texto libre va siempre entera.
 // Estándar 1.5: la nota NUNCA se corta en silencio. Los ítems se cortan a 400 PUNTOS DE CÓDIGO (nunca un par sustituto ni un emoji partido); con el rótulo (~55) la nota larga no cabe en las 500 de la variable. Si el candidato, ya saneado por `avParametro` (la misma limpieza y el mismo tope de 500 que aplica `avPlantilla`), no conserva la nota ENTERA (o la red común la altera), la plantilla remite a Pedidos con la frase fija. Por texto libre la nota llega siempre entera.
 const FRASE_NOTA_PEDIDOS = vdTextoFijo('a.notaEnPedidos');
-const itemsCorte = Array.from(itemsTexto).slice(0, 400).join('');
+const itemsCorte = apCortar(itemsTexto, 400);
 const notaCabe = notaAviso !== '' && avSinProhibidas(notaAviso) === notaAviso && avParametro(itemsCorte + ' · ' + notaAviso).includes(notaAviso);
 const notaPlantilla = notaAviso === '' ? '' : (notaCabe ? notaAviso : FRASE_NOTA_PEDIDOS);
 const itemsParam = notaPlantilla !== '' ? itemsCorte + ' · ' + notaPlantilla : itemsTexto;
@@ -78,8 +78,8 @@ const estadoPago = apEstadoDelPago({ comprobante: comprobante, resultado: aviso.
 const ref = d.pedidoId || (c.cobro && c.cobro.pedidoRef) || '';   // el n.º del pedido: el código si lo hay; si no, la referencia interna
 const armado = !esConfirmacion
   ? apAvisoConsulta({ recibidaMs: c.ahora, nombre: nombre, whatsapp: '+' + c.from, motivo: itemsTexto, mensaje: mensaje0 })
-  : apAvisoConfirmacion({ numero: avLimpio(aviso.codigo || (ref ? 'ref. ' + ref : 'sin número'), 60), nombre: nombre, whatsapp: '+' + c.from, productos: esAlias ? productosAlias : itemsParam,
-    productosSiNoCabe: notaAviso !== '' && !esAlias ? itemsCorte.slice(0, 200) + ' · ' + FRASE_NOTA_PEDIDOS : '', productosTexto: esAlias ? productosAlias : avLimpio(itemsTexto, 600) + (notaAviso !== '' ? ' · ' + notaAviso : ''),
+  : apAvisoConfirmacion({ numero: avLimpio(aviso.codigo || (ref && !esAlias ? 'ref. ' + ref : 'sin número'), 60), nombre: nombre, whatsapp: '+' + c.from, productos: esAlias ? productosAlias : itemsParam,
+    nota: notaAviso !== '' && !esAlias ? { base: itemsTexto, frase: ' · ' + FRASE_NOTA_PEDIDOS } : null, productosTexto: esAlias ? productosAlias : avLimpio(itemsTexto, 600) + (notaAviso !== '' ? ' · ' + notaAviso : ''),
     total: esAlias && c.ficha.aliasMontoCent > 0 ? vcMonto(c.ficha.aliasMontoCent, 'ARS') : totalTexto, entrega: esAlias ? '—' : avLimpio(entregaTexto, 300), comprobante: avLimpio(estadoPago, 400),
     rotuloPedido: vdFrase('a.pedidoRegistrado', { COTEJO: esAlias ? estadoPago : cotejoTexto }), cotejo: esAlias ? estadoPago : cotejoTexto });
 const texto = armado.texto;

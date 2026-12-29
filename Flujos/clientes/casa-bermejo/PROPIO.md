@@ -12,6 +12,8 @@ La pieza común `Flujos/src/modulos/pedidos/aviso-plantilla.js` arma los dos avi
 - Puente: `pedido_registrado` (4). En una consulta, `{{1}}` empieza con «CONSULTA, no es un pedido: » y `{{4}}` dice «sin comprobante».
 - El segundo aviso con los datos de factura no cambia de plantilla; por texto libre lleva un campo por línea.
 - 0 mensajes por conversación.
+- Banco, operación y estado de factura viajan dentro de «Comprobante» y «Total» (solo si existen). El mensaje completo se topa en 1.024 también en las de 10 y 4 (455 caracteres para las 10 variables y 860 para las 4, leídos en Meta el 29/12/2026).
+- Anotado, anterior a este cambio: `vcLineaAviso` corta la lista de productos del aviso a 200 caracteres.
 
 ## Común, incluido desde su fuente
 Cobro (`cb*`), avisos (`av*`), conversación (`vd*`), carrito (`vc*`), catálogo externo (`ce*`) en `Flujos/src/modulos/venta-digital/`; mensajes y filtro de redacción (`cm*`) en `Flujos/src/core/sin-agente/`; nodos neutros en `Flujos/src/modulos/venta-digital/nodos/`.

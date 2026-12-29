@@ -100,7 +100,7 @@ const vxAa = aaCrear({ frase: (clave, valores) => vdFrase(clave, valores), monto
 function vxDeAlias(c, r) {
   if (r.tipo === 'derivar') return Object.assign(vxDerivar(c, r.motivo), r.extras);
   if (r.tipo === 'alias_pedir') return { tipo: r.tipo, aviso: vxAvisoConsulta(c, r.avisoMotivo), avisoSi: r.avisoSi, servidor: r.servidor, cancelarCobro: r.cancelarCobro };
-  if (r.tipo === 'comprobante') return Object.assign({}, r, { aviso: Object.assign(vxAvisoConsulta(c, r.aviso.clave), { repetido: r.aviso.repetido, motivo: r.aviso.motivo, codigo: r.totalTexto }) });
+  if (r.tipo === 'comprobante') return Object.assign({}, r, { aviso: Object.assign(vxAvisoConsulta(c, r.aviso.clave), { repetido: r.aviso.repetido, motivo: r.aviso.motivo, codigo: c.ficha.aliasPedidoId ? 'ref. ' + c.ficha.aliasPedidoId.slice(3) : '' }) });
   return r;
 }
 // «pagar» en Argentina con un pedido anotado: se pide el alias al servidor. El mensaje es de ESTE turno; la llamada la hace «Avisar al servidor» con `servidor` de «Armar avisos».

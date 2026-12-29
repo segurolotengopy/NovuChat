@@ -142,7 +142,7 @@ const FORMAS_CONFIG = {
   campanaMarca: /^[\p{L}\p{N} ]{1,30}$/u,
   campanaGuia: /^[^"'\\{}\r\n<>=][^"'\\{}\r\n<>]{0,499}$/,
   campanaEntrega: /^[^"'\\{}\r\n<>=][^"'\\{}\r\n<>]{0,199}$/,
-  // Los DOS avisos al comercio (orden de Andres, 28/12/2026): consulta (4 variables) y confirmación (6).
+  // Los DOS avisos al comercio (orden de Andres, 28/12/2026): consulta (5 variables) y confirmación (7).
   avisoConsultaPlantilla: /^([a-z0-9_]{1,100}|REEMPLAZAR_[A-Z0-9_]+)$/,
   avisoConsultaEstado: /^(APPROVED|PENDING|REJECTED|PAUSED|DISABLED|IN_APPEAL|REEMPLAZAR_[A-Z0-9_]+)$/,
   avisoConfirmacionPlantilla: /^([a-z0-9_]{1,100}|REEMPLAZAR_[A-Z0-9_]+)$/,

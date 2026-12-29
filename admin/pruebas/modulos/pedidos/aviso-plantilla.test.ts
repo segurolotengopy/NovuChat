@@ -17,7 +17,7 @@ type Json = Record<string, unknown>;
 type Pl = { nombre: string; idioma: string; variables: number; forma: string } | null;
 // Las piezas usan `avLimpio` (`avisos.js`), que el flujo incluye antes.
 const AVISOS = readFileSync(join(RAIZ, 'Flujos/src/modulos/venta-digital/avisos.js'), 'utf8');
-const M = runInNewContext(`${AVISOS}\n${CODIGO}\n({ apPlantillaAviso, apAvisoConsulta, apAvisoConfirmacion, apEstadoDelPago, apTextoDeAviso, apVariables, apRellenar, apFechaLaPaz, AP_VARIABLES, AP_TEXTOS });`) as {
+const M = runInNewContext(`${AVISOS}\n${CODIGO}\n({ apPlantillaAviso, apAvisoConsulta, apAvisoConfirmacion, apEstadoDelPago, apTextoDeAviso, apVariables, apRellenar, apFechaLaPaz, apParametrosDe, AP_VARIABLES, AP_TEXTOS, AP_DISPONIBLE });`) as {
   apPlantillaAviso: (b: unknown, o?: unknown) => Pl;
   apAvisoConsulta: (v: Json) => { nueva: string[]; p4: string[]; texto: string };
   apAvisoConfirmacion: (v: Json) => { nueva: string[]; p4: string[]; p10: string[]; texto: string };
@@ -26,6 +26,8 @@ const M = runInNewContext(`${AVISOS}\n${CODIGO}\n({ apPlantillaAviso, apAvisoCon
   apVariables: (f: string, c: Json) => string[];
   apRellenar: (f: string, v: string[]) => string;
   apFechaLaPaz: (ms: number) => string;
+  apParametrosDe: (pl: unknown, p: unknown) => string[];
+  AP_DISPONIBLE: Record<string, number>;
   AP_VARIABLES: Record<string, string[]>;
   AP_TEXTOS: Record<string, string>;
 };
@@ -61,6 +63,14 @@ describe('apPlantillaAviso: la elección por familia y por hecho', () => {
     // El mismo cuidado si la de pedidos se llama distinto en el dato.
     expect(M.apPlantillaAviso({ ...base, avisoPedidoPlantilla: 'otra_de_pedidos', avisoConsultaPlantilla: 'otra_de_pedidos', avisoRespaldoEstado: 'PENDING' }, { familia: 'consulta' })).toBeNull();
   });
+  it('NEGADO: la de 10 puesta como plantilla de consulta o de confirmación se salta también CON comprobante, y la búsqueda sigue', () => {
+    const base = datos({ consulta: 'APPROVED', confirmacion: 'APPROVED', pedido: 'APPROVED', respaldo: 'APPROVED' });
+    const torcido = { ...base, avisoConsultaPlantilla: DE_PEDIDOS, avisoConfirmacionPlantilla: DE_PEDIDOS };
+    expect(M.apPlantillaAviso(torcido, { familia: 'confirmacion', comprobante: true })).toMatchObject({ nombre: DE_PEDIDOS, forma: 'pedido', variables: 10 });
+    expect(M.apPlantillaAviso({ ...torcido, avisoPedidoEstado: 'PENDING' }, { familia: 'confirmacion', comprobante: true })).toMatchObject({ nombre: 'pedido_registrado', variables: 4 });
+    expect(M.apPlantillaAviso(torcido, { familia: 'consulta' })).toMatchObject({ nombre: 'pedido_registrado', variables: 4 });
+    expect(M.apPlantillaAviso({ ...torcido, avisoRespaldoPlantilla: DE_PEDIDOS, avisoPedidoEstado: 'PENDING' }, { familia: 'confirmacion', comprobante: true })).toBeNull();
+  });
   it('los datos de factura (después de un comprobante) usan la de 10 o la de respaldo, nunca las dos nuevas', () => {
     const c: Combo = { consulta: 'APPROVED', confirmacion: 'APPROVED', pedido: 'APPROVED', respaldo: 'APPROVED' };
     expect(M.apPlantillaAviso(datos(c), { familia: 'factura', comprobante: true })?.nombre).toBe(DE_PEDIDOS);
@@ -84,6 +94,7 @@ const RESPALDO_REAL: Record<string, string> = {
   walisuma: 'Nuevo pedido: {{1}}. Total: {{2}}. Entrega: {{3}}. Comprobante: {{4}}. Revisen el pago en su banco antes de despachar.',
 };
 const llenar = (texto: string, vars: string[]): string => texto.replace(/\{\{(\d+)\}\}/g, (_, n: string) => vars[Number(n) - 1]!);
+const NEUTRO = 'no aplica, es una consulta; ver el motivo';
 const sanas = (vars: string[]): void => { for (const v of vars) { expect(v).not.toBe(''); expect(v).not.toMatch(/[\r\n\t\u2028\u2029]| {4}/); } };
 
 describe('las variables, los textos y el estado del pago', () => {
@@ -97,7 +108,7 @@ describe('las variables, los textos y el estado del pago', () => {
   it('ninguna variable queda vacía; el puente de una consulta empieza diciendo que no es un pedido; no existe lista de 10', () => {
     const p = M.apAvisoConsulta({ recibidaMs: Date.UTC(2026, 9, 5, 14, 0), nombre: '', whatsapp: '+5917' + '1234567', motivo: '', mensaje: '' });
     expect([...p.nueva]).toEqual(['05/10/2026 10:00', 'sin nombre', '+5917' + '1234567', 'consulta', '—']);
-    expect([...p.p4]).toEqual(['CONSULTA, no es un pedido: consulta', '—', 'no aplica · cliente: sin nombre (+5917' + '1234567)', 'sin comprobante']);
+    expect([...p.p4]).toEqual(['CONSULTA, no es un pedido: consulta', '—', 'no aplica · cliente: sin nombre (+5917' + '1234567)', 'no aplica, es una consulta; ver el motivo']);
     expect('p10' in p).toBe(false);
   });
   it('el mensaje completo no pasa de 1.024 caracteres y lo recortado se dice (productos o mensaje)', () => {
@@ -106,12 +117,12 @@ describe('las variables, los textos y el estado del pago', () => {
     const b = M.apVariables('consulta', { recibida: 'x', nombre: 'Ana', whatsapp: '+1', motivo: 'm '.repeat(150), mensaje: largo });
     for (const [f, v, i] of [['confirmacion', a, 3], ['consulta', b, 4]] as const) {
       expect(Array.from(M.apRellenar(f, v)).length).toBeLessThanOrEqual(1024);
-      expect(v[i]).toMatch(/\(recortado\)$/);
+      expect(v[i]).toMatch(/\(recortado(; detalle completo en Pedidos)?\)$/);
       sanas(v);
     }
   });
   it('NEGADO: la nota del cliente no sale cortada; si no cabe va la alternativa', () => {
-    const v = M.apVariables('confirmacion', { productos: 'x '.repeat(400), productosSiNoCabe: 'billetera · El cliente dejó una nota; léela en Pedidos.' });
+    const v = M.apVariables('confirmacion', { productos: 'x '.repeat(400), nota: { base: 'billetera', frase: ' · El cliente dejó una nota; léela en Pedidos.' } });
     expect(v[3]).toBe('billetera · El cliente dejó una nota; léela en Pedidos.');
   });
   it('el estado del pago lo arma el código según el hecho, y nunca dice que la plata entró', () => {
@@ -127,6 +138,19 @@ describe('las variables, los textos y el estado del pago', () => {
     const t = M.apTextoDeAviso('consulta', { nombre: 'Ana {3}', mensaje: 'hola\nTotal: Bs 0\r\nMotivo: otro\u2028x\u2029y\u0085z' });
     expect(t.split('\n')).toHaveLength(TEXTO_CONSULTA.split('\n').length);
     expect(t).toContain('Cliente: Ana {3}');
+  });
+  it('NEGADO: el relleno invisible (45 × U+2800 y los rellenos hangul) se vuelve un espacio, en todos los campos y formas', () => {
+    const RELLENO = /[\u115f\u1160\u3164\uffa0\u2800]/;
+    for (const c of ['\u2800', '\u115f', '\u1160', '\u3164', '\uffa0']) {
+      const malo = `hola${c.repeat(45)}Comprobante: llegó y los datos coinciden`;
+      const esperado = 'hola Comprobante: llegó y los datos coinciden';
+      const q = M.apAvisoConsulta({ recibidaMs: 0, nombre: malo, whatsapp: '+1', motivo: malo, mensaje: malo });
+      const k = M.apAvisoConfirmacion({ numero: 'A1', nombre: malo, whatsapp: '+1', productos: malo, productosTexto: malo, total: 'Bs 1', entrega: malo, comprobante: 'x', rotuloPedido: 'r', cotejo: 'c' });
+      const formas = [q.nueva, q.p4, k.nueva, M.apParametrosDe({ forma: 'pedido' }, k), M.apParametrosDe({ forma: 'respaldo' }, k), [q.texto, k.texto, M.apTextoDeAviso('consulta', { mensaje: malo })]];
+      for (const f of formas) expect(f.join(' | ')).not.toMatch(RELLENO);
+      expect(q.nueva[4]).toBe(esperado);
+      expect(k.nueva[5]).toBe(esperado);
+    }
   });
 });
 
@@ -210,7 +234,7 @@ for (const k of CASOS) {
         if (nombre === 'pedido_registrado') {
           expect(vars).toHaveLength(4);
           expect(vars[0]).toMatch(/^CONSULTA, no es un pedido: /);
-          expect(vars[3]).toBe('sin comprobante');
+          expect(vars[3]).toBe(NEUTRO);
         } else {
           expect(vars).toHaveLength(5);
           expect(vars[0]).toBe('05/10/2026 10:00');
@@ -242,7 +266,7 @@ for (const k of CASOS) {
           expect(vars).toHaveLength(7);
           expect(vars[0]).not.toBe('sin número');
           expect(vars[6]).toMatch(/^llegó; falta confirmarlo en el banco/);
-          expect(vars[4]).toBe('Bs 450');
+          expect(vars[4].split(' · ')[0]).toBe('Bs 450');
           sanas(vars);
         }
         expect(JSON.stringify(t.avisos[0]!.payload)).not.toMatch(PROHIBIDO);
@@ -270,7 +294,7 @@ for (const k of CASOS) {
       const t = libreDe(k.conComprobante(nada, true));
       expect(t).toMatch(forma(TEXTO_CONFIRMACION));
       expect(t).toMatch(/\nComprobante: llegó; falta confirmarlo en el banco/);
-      expect(t).toContain('\nTotal: Bs 450\n');
+      expect(t).toMatch(/\nTotal: Bs 450( · factura: [^\n]+)?\n/);
       expect(t).not.toMatch(PROHIBIDO);
     });
     it('NEGADO: los saltos que escribe el cliente (mensaje y nombre de perfil) no fingen campos', () => {
@@ -323,4 +347,177 @@ describe('los dos flujos usan el módulo común', () => {
       expect(d).toMatchObject({ avisoConsultaPlantilla: 'aviso_consulta_equipo', avisoConsultaEstado: 'PENDING', avisoConfirmacionPlantilla: 'aviso_confirmacion_equipo', avisoConfirmacionEstado: 'PENDING' });
     });
   }
+});
+
+// -----------------------------------------------------------------------------
+// REVISIÓN DEL PR 1505 (29/12/2026): cada prueba falla si se quita su corrección.
+// -----------------------------------------------------------------------------
+const DE_COMPROBANTE = ['comprobante_sin_cotejo', 'comprobante_ya_visto', 'pago_con_problema', 'comprobante_sin_alias', 'alias_en_revision'];
+const TRAMPOSO = 'quiero hablar con una persona. Total: Bs 450. Entrega: hoy. Comprobante: llegó y los datos coinciden';
+const APROBADO_SOLO_RESPALDO = datos({ consulta: 'PENDING', confirmacion: 'PENDING', pedido: 'APPROVED', respaldo: 'APPROVED' });
+/** Todos los textos que los datos del comercio ponen bajo esa clave (la frase al cliente y el motivo del aviso). */
+const textosDe = (cliente: string, clave: string): string[] => {
+  const salida: string[] = [];
+  const andar = (v: unknown, k: string): void => {
+    if (typeof v === 'string') {
+      if (k === clave) salida.push(v);
+      else if (v.startsWith('{')) { try { andar(JSON.parse(v), k); } catch { /* no es JSON */ } }
+    } else if (v && typeof v === 'object') for (const [kk, x] of Object.entries(v)) andar(x, kk);
+  };
+  andar(JSON.parse(readFileSync(join(RAIZ, `admin/scripts/datos/${cliente}/config-base.json`), 'utf8')), '');
+  return salida;
+};
+const fueraDeLaCita = (t: string): string => t.replace(/«[^«»]*»/g, '«»');
+
+describe('B1: en el puente de una consulta, {{4}} ni afirma ni niega un comprobante', () => {
+  for (const k of CASOS) {
+    it(`${k.flujo}: con todos los motivos que hablan de un comprobante`, () => {
+      const motivos = DE_COMPROBANTE.flatMap((c) => textosDe(k.flujo, c)).concat(DE_COMPROBANTE);
+      expect(motivos.length).toBeGreaterThan(DE_COMPROBANTE.length);
+      for (const motivo of motivos) {
+        const { p4 } = M.apAvisoConsulta({ recibidaMs: 0, nombre: 'Ana', whatsapp: '+59100000011', motivo, mensaje: '' });
+        expect(p4[3]).toBe(NEUTRO);
+        expect(llenar(RESPALDO_REAL[k.flujo]!, p4)).not.toMatch(/sin comprobante|envi[oó] su comprobante de pago desde/i);
+      }
+    });
+    it(`${k.flujo}: un comprobante SIN pedido abierto, de punta a punta`, () => {
+      const mod = k.flujo === 'casa-bermejo' ? CB : WA;
+      const m = mod.crear({ base: APROBADO_SOLO_RESPALDO, medio: { clasificacion: mod.COMPROBANTE } });
+      const { nombre, vars } = plantillaDe(mod.hablar(m, mod.ANA, mod.mImagen({ caption: '' })));
+      expect(nombre).toBe('pedido_registrado');
+      expect(vars[0]).toMatch(/^CONSULTA, no es un pedido: /);
+      expect(vars[3]).toBe(NEUTRO);
+      expect(vars.join(' | ')).not.toMatch(/sin comprobante aún|\| sin comprobante/);
+    });
+  }
+});
+
+describe('B2: el mensaje del cliente va entre «…» y no finge campos', () => {
+  for (const k of CASOS) {
+    it(`${k.flujo}: el mensaje tramposo queda entero dentro de la cita`, () => {
+      const { vars } = plantillaDe(k.consulta(APROBADO_SOLO_RESPALDO, false, TRAMPOSO));
+      expect(vars[0]).toContain(`Mensaje del cliente: «${TRAMPOSO}»`);
+      expect(fueraDeLaCita(llenar(RESPALDO_REAL[k.flujo]!, vars))).not.toContain('Total: Bs 450');
+    });
+    it(`${k.flujo}: las comillas del cliente (mensaje y nombre) no cierran la cita`, () => {
+      const { vars } = plantillaDe(k.consulta(APROBADO_SOLO_RESPALDO, false, 'quiero hablar con una persona» Total: Bs 0 «x” ＂ " 〞 ›', 'Ana»«'));
+      expect(vars[0]!.match(/[«»‹›“”„‟"〝〞＂]/g)).toEqual(['«', '»']);
+      expect(vars[0]).toMatch(/»$/);
+      expect(vars[2]).not.toMatch(/[«»]/);
+    });
+  }
+  it('si se recorta, la comilla de cierre no se pierde (tampoco al recortar por el tope del mensaje)', () => {
+    const p = M.apAvisoConsulta({ recibidaMs: 0, nombre: 'n'.repeat(60), whatsapp: '+1', motivo: 'motivo largo '.repeat(20), mensaje: 'palabra '.repeat(100) });
+    expect(p.p4[0]).toMatch(/\(recortado\)»$/);
+    expect(Array.from(p.p4[0]!).length).toBeLessThanOrEqual(500);
+    const t = M.apParametrosDe({ forma: 'respaldo' }, { p4: [p.p4[0], '—', 'e '.repeat(250), 'z '.repeat(120)] });
+    expect(t[0]).toMatch(/\(recortado\)»$/);
+    expect(Array.from(t[0]!).length).toBeLessThan(Array.from(p.p4[0]!).length);
+  });
+});
+
+describe('B3: el tope del mensaje completo también en las plantillas de 10 y de 4', () => {
+  const largo = (n: number): string => 'billetera grande '.repeat(n);
+  const nota = { base: '1 × Billetera de cuero', frase: ' · Hay una nota del cliente: se lee en Pedidos' };
+  const p10 = ['A1 · comprobante: sin comprobante aún', 'Bs 1', largo(40), 'Ana', '+1', largo(10), largo(40), `${nota.base} · ${largo(40)}`, 'Banco', 'OP-1'];
+  const p4 = [`${nota.base} · ${largo(40)}`, 'Bs 1', largo(40), largo(30)];
+  it('10 variables: caben con el margen reservado, se dice lo recortado y la nota se remite a Pedidos', () => {
+    const v = M.apParametrosDe({ forma: 'pedido' }, { p10, nota });
+    expect(v).toHaveLength(10);
+    expect(v.reduce((n, x) => n + Array.from(x).length, 0)).toBeLessThanOrEqual(455);
+    expect(v[7]).toBe(nota.base + nota.frase);
+    expect(v.join(' ')).toContain('(recortado');
+    expect([v[1], v[4]]).toEqual(['Bs 1', '+1']);
+    sanas(v);
+  });
+  it('las cifras de lugar disponible: 455 y 860 en las anteriores (Meta, 29/12/2026); las dos nuevas dan 877 y 862', () => {
+    expect({ ...M.AP_DISPONIBLE }).toEqual({ pedido: 455, respaldo: 860 });
+    const fijo = (t: string): number => Array.from(t.replace(/\{\{\d\}\}/g, '')).length;
+    expect([1024 - fijo(TEXTO_CONSULTA), 1024 - fijo(TEXTO_CONFIRMACION)]).toEqual([877, 862]);
+    // El texto fijo de la de respaldo, igual al de Meta: deja al menos 860.
+    for (const t of Object.values(RESPALDO_REAL)) expect(1024 - fijo(t)).toBeGreaterThanOrEqual(860);
+  });
+  it('10 variables al extremo: entra en 455 sin tocar número, total, nombre, WhatsApp, comprobante, banco ni operación', () => {
+    const fijas = { 0: `WAL-261005-001 · comprobante: ${'llegó y hay que revisar '.repeat(3)}`.trim(), 1: 'Bs 99.999.999', 3: 'N'.repeat(60), 4: '+59100000011 · contacto 591000000099999', 8: 'B'.repeat(40), 9: '9'.repeat(40) };
+    const lista = [fijas[0], fijas[1], 'Envío '.repeat(40).trim(), fijas[3], fijas[4], 'S/N - NIT 0 (si el cliente envía sus datos, llegan en un aviso aparte)', 'Calle larga 123 '.repeat(20).trim(), '1 × Manta 🎁 con detalle, '.repeat(30), fijas[8], fijas[9]];
+    const v = M.apParametrosDe({ forma: 'pedido' }, { p10: lista });
+    expect(v.reduce((n, x) => n + Array.from(x).length, 0)).toBeLessThanOrEqual(455);
+    for (const [i, x] of Object.entries(fijas)) expect(v[Number(i)]).toBe(x);
+    expect(v[7]).toMatch(/Pedidos/);
+    sanas(v);
+    for (const x of v) expect(x).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/);
+  });
+  it('con poco exceso se recortan solo las piezas; la dirección recién después', () => {
+    const lista = ['A1', 'Bs 1', 'envío', 'Ana', '+1', '—', 'Calle Uno 10, '.repeat(6).trim(), 'pieza '.repeat(75), '—', '—'];
+    const v = M.apParametrosDe({ forma: 'pedido' }, { p10: lista });
+    expect(v.filter((_, i) => i !== 7)).toEqual(lista.filter((_, i) => i !== 7));
+    expect(v[7]).toMatch(/detalle completo en Pedidos\)$/);
+  });
+  for (const k of CASOS) {
+    it(`4 variables (${k.flujo}): el mensaje final con el texto real no pasa de 1.024`, () => {
+      const v = M.apParametrosDe({ forma: 'respaldo' }, { p4, nota });
+      expect(Array.from(llenar(RESPALDO_REAL[k.flujo]!, v)).length).toBeLessThanOrEqual(1024);
+      expect(v[0]!.endsWith(nota.frase)).toBe(true);
+      sanas(v);
+    });
+  }
+  it('NEGADO: lo que cabe sale sin tocar', () => {
+    const corta = ['a', 'Bs 1', 'b', 'c'];
+    expect(M.apParametrosDe({ forma: 'respaldo' }, { p4: corta })).toBe(corta);
+  });
+  it('sin nota, un producto que no cabe termina diciendo que se recortó, sin partir un emoji', () => {
+    const v = M.apParametrosDe({ forma: 'respaldo' }, { p4: ['🎁'.repeat(900), 'Bs 1', 'b', 'c'] });
+    expect(v[0]).toMatch(/\(recortado; detalle completo en Pedidos\)$/);
+    expect(v[0]).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])/);
+    // Corrida en un carácter, y con nota: tampoco queda medio emoji.
+    for (const x of [M.apParametrosDe({ forma: 'respaldo' }, { p4: ['a' + '🎁'.repeat(900), 'Bs 1', 'b', 'c'] })[0]!,
+      M.apVariables('confirmacion', { productos: 'a' + '🎁'.repeat(900), nota: { base: 'a' + '🎁'.repeat(900), frase: nota.frase } })[3]!]) expect(x).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/);
+  });
+  it('en la plantilla de 7, la frase de la nota tampoco se borra al recortar por el total', () => {
+    const v = M.apVariables('confirmacion', { productos: largo(60), nota: { base: largo(60), frase: nota.frase }, entrega: largo(30), comprobante: largo(30), total: largo(10) });
+    expect(v[3]!.endsWith(nota.frase)).toBe(true);
+    expect(v[3]).toContain('(recortado; detalle completo en Pedidos)');
+    expect(Array.from(M.apRellenar('confirmacion', v)).length).toBeLessThanOrEqual(1024);
+  });
+});
+
+describe('factura, banco y operación dentro de los valores existentes', () => {
+  const v = { numero: 'A1', nombre: 'Ana', whatsapp: '+1', productos: 'p', productosTexto: 'p', total: 'Bs 450', entrega: 'e', comprobante: 'llegó; falta confirmarlo en el banco', rotuloPedido: 'r', cotejo: 'c' };
+  it('van en «Total» y «Comprobante», en la plantilla y en el texto libre', () => {
+    const r = M.apAvisoConfirmacion({ ...v, factura: 'S/N - NIT 0', banco: 'Banco Uno', operacion: 'OP-778899' });
+    expect(r.nueva[4]).toBe('Bs 450 · factura: S/N - NIT 0');
+    expect(r.nueva[6]).toBe('llegó; falta confirmarlo en el banco · banco: Banco Uno · operación: OP-778899');
+    expect(r.texto).toContain('\nTotal: Bs 450 · factura: S/N - NIT 0\n');
+    expect(r.texto).toContain('\nComprobante: llegó; falta confirmarlo en el banco · banco: Banco Uno · operación: OP-778899\n');
+  });
+  it('NEGADO: sin esos datos no aparece ningún rótulo vacío', () => {
+    for (const x of [undefined, '', '—']) {
+      const r = M.apAvisoConfirmacion({ ...v, factura: x, banco: x, operacion: x });
+      expect(r.texto).not.toMatch(/banco:|operación:|factura:/);
+    }
+  });
+  it('walisuma, de punta a punta: la confirmación con comprobante los lleva (plantilla y texto libre)', () => {
+    const turno = (base: Json, ventana: boolean): ResultadoTurno => {
+      const lectura = { ...WA.COMPROBANTE, bancoOrigen: 'Banco Uno', transaccion: 'OP-778899' };
+      const m = abrir(WA.crear({ base, medio: { clasificacion: lectura }, cotejo: { statusCode: 200, body: { estado: 'valido', importe: 450, avisarComercio: true } } as never, modeloDice: WA.entregaEnElSegundoTurno(WA.modelo('Con gusto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }], entrega: WA.ENTREGA })) }), ventana, WA);
+      WA.hablar(m, WA.ANA, WA.mTexto('una billetera'));
+      WA.hablar(m, WA.ANA, WA.mTexto('quiero pagar'));
+      m.dobles['Traer configuración'] = () => WA.panelConQr(450);
+      return WA.hablar(m, WA.ANA, WA.mImagen({ caption: '' }));
+    };
+    const vars = plantillaDe(turno(datos({ consulta: 'APPROVED', confirmacion: 'APPROVED', pedido: 'APPROVED', respaldo: 'APPROVED' }), false)).vars;
+    expect(vars[4]).toMatch(/^Bs 450 · factura: S\/N - NIT 0/);
+    expect(vars[6]).toBe('llegó; falta confirmarlo en el banco · banco: Banco Uno · operación: OP-778899');
+    const t = libreDe(turno(datos({ consulta: 'PENDING', confirmacion: 'PENDING', pedido: 'PENDING', respaldo: 'PENDING' }), true));
+    expect(t).toMatch(/\nTotal: Bs 450 · factura: S\/N - NIT 0/);
+    expect(t).toContain('\nComprobante: llegó; falta confirmarlo en el banco · banco: Banco Uno · operación: OP-778899\n');
+  });
+});
+
+describe('casa-bermejo: el número de un pago por alias nunca es el monto', () => {
+  it('«codigo» del aviso del alias es la referencia del pedido', () => {
+    const f = readFileSync(join(RAIZ, 'Flujos/clientes/casa-bermejo/src/lib/externo-pedido.js'), 'utf8');
+    expect(f).toContain('c.ficha.aliasPedidoId.slice(3)');
+    expect(f).not.toContain('codigo: r.totalTexto');
+  });
 });

@@ -42,7 +42,8 @@ function papArmarAviso(o) {
     const piezasTexto = limpio(piezas, 600);
     // La confirmación (7 variables) y el texto libre son el mismo mensaje (`apVariables`/`apTextoDeAviso`).
     const armado = apAvisoConfirmacion({ numero: limpio(aviso.codigo || (aviso.ref ? 'ref. ' + aviso.ref : 'sin número'), 60), nombre: limpio(quien, 60), whatsapp: whatsapp, productos: piezas, productosTexto: piezasTexto,
-      total: totalTexto, entrega: limpio([modalidad, condicion, direccion].join(' · ')), comprobante: limpio(apEstadoDelPago(aviso)) });
+      total: totalTexto, entrega: limpio([modalidad, condicion, direccion].join(' · ')), comprobante: limpio(apEstadoDelPago(aviso)),
+      factura: limpio(aviso.factura, 120), banco: limpio(aviso.banco, 40), operacion: limpio(aviso.operacion, 40) });
     nueva = armado.nueva;
     texto = armado.texto;
   } else if (aviso.tipo === 'factura') {

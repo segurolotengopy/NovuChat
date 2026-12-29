@@ -405,6 +405,8 @@ describe('el aviso de un pago por alias es una CONFIRMACIÓN, no una consulta (2
     const vars = (pl['components'][0].parameters as { text: string }[]).map((p) => p.text);
     expect(pl['name']).toBe('aviso_confirmacion_equipo');
     expect(vars).toHaveLength(7);
+    expect(vars[0]).toMatch(/^ref\. [A-Za-z0-9 -]+$/);   // el n.º es la referencia del pedido, nunca el monto
+    expect(vars[0]).not.toMatch(/450\.000|ARS/);
     expect(vars[3]).toMatch(/pago por alias/);
     expect(vars[4]).toMatch(/450\.000/);
     expect(vars[6]).toBe('llegó; falta confirmarlo en el banco');
