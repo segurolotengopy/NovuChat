@@ -56,9 +56,9 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-function correr(args: string[], entrada = '', opciones: string[] = []) {
+function correr(args: string[], entrada = '', opciones: string[] = [], script = SCRIPT) {
   // `entornoDelEmulador` cierra CLOUDSDK_CONFIG: la carpeta falsa va por `env`, como en la salida de persona.
-  const r = spawnSync('env', [`CLOUDSDK_CONFIG=${join(dir, 'gcloud')}`, 'bash', ...opciones, SCRIPT, ...args], {
+  const r = spawnSync('env', [`CLOUDSDK_CONFIG=${join(dir, 'gcloud')}`, 'bash', ...opciones, script, ...args], {
     encoding: 'utf8', input: entrada,
     env: entornoDelEmulador(undefined, {
       PATH: `${join(dir, 'bin')}:/usr/bin:/bin`, FAKE_DIR: dir,
@@ -175,5 +175,77 @@ describe('nube-crm-claves.sh: el acceso «Abrir CRM»', () => {
     expect(r.codigo, r.salida).toBe(0);
     expect(r.salida).not.toContain(TICKET);
     expect(r.salida).not.toContain(PORTAL);
+  });
+});
+
+describe('cargar-accesos-crm.sh: los accesos de varios comercios en una corrida', () => {
+  const LOTE = join(dirname(SCRIPT), 'cargar-accesos-crm.sh');
+  const WEB = 'https://crm.ejemplo.com';
+  const claveDe = (t: string) => `${t}-clave-de-tickets-inventada-000000`;
+  const portalDe = (t: string) => `${t}-portal-inventado-0000000000`;
+  type Comercio = { novuchat_tenant_id: string; ticket_key_id: string; ruta_clave_ticket: string; ruta_token_portal: string };
+
+  function privado(nombre: string, texto: string, modo = 0o600): string {
+    writeFileSync(join(dir, nombre), texto);
+    chmodSync(join(dir, nombre), modo);
+    return join(dir, nombre);
+  }
+  const comercio = (t: string, portal = portalDe(t)): Comercio => ({
+    novuchat_tenant_id: t, ticket_key_id: `tk-${t}`,
+    ruta_clave_ticket: privado(`${t}.clave`, `${claveDe(t)}\n`), ruta_token_portal: privado(`${t}.portal`, `${portal}\n`),
+  });
+  const mapa = (comercios: Comercio[], web = WEB) => privado('mapa.json', JSON.stringify({ url_web: web, comercios }));
+  const lote = (args: string[], opciones: string[] = []) => correr(['--mapa', join(dir, 'mapa.json'), ...args], '', opciones, LOTE);
+  beforeEach(() => writeFileSync(join(dir, 'secreto'), '{}'));
+
+  it('seco: dice cuántos faltan y no escribe', () => {
+    mapa([comercio('comercio-uno'), comercio('comercio-dos')]);
+    const r = lote([]);
+    expect(r.codigo, r.salida).toBe(1);
+    expect(r.salida).toContain('2 pendiente(s)');
+    expect(escrituras()).toEqual([]);
+  });
+  it('carga cada clave en SU comercio, admite el enlace completo, no muestra nada ni con `bash -x`, y repetirlo no escribe', () => {
+    mapa([comercio('comercio-uno'), comercio('comercio-dos', `${WEB}/p/${portalDe('comercio-dos')}`)]);
+    const r = lote(APLICAR, ['-x']);
+    expect(r.codigo, r.salida).toBe(0);
+    expect(JSON.parse(leer('secreto'))).toEqual(Object.fromEntries(['comercio-uno', 'comercio-dos'].map((t) => (
+      [`acceso:${t}`, { keyId: `tk-${t}`, clave: claveDe(t), portal: portalDe(t) }]))));
+    for (const t of ['comercio-uno', 'comercio-dos']) {
+      for (const texto of [r.salida, leer('llamadas')]) {
+        expect(texto).not.toContain(claveDe(t));
+        expect(texto).not.toContain(portalDe(t));
+      }
+    }
+    const antes = escrituras().length;
+    expect(lote(APLICAR).codigo).toBe(0);
+    expect(escrituras()).toHaveLength(antes);
+  });
+  it('`--solo` carga únicamente ese comercio, y NIEGA uno que no está en el mapa', () => {
+    mapa([comercio('comercio-uno'), comercio('comercio-dos')]);
+    expect(lote(['--solo', 'comercio-dos', ...APLICAR]).codigo).toBe(0);
+    expect(Object.keys(JSON.parse(leer('secreto')))).toEqual(['acceso:comercio-dos']);
+    expect(lote(['--solo', 'comercio-tres', ...APLICAR]).codigo).toBe(2);
+  });
+  it('NIEGA sin escribir: sin --confirmo, un archivo legible por otros, datos repetidos o una web sin https', () => {
+    const uno = comercio('comercio-uno');
+    const dos = comercio('comercio-dos');
+    mapa([uno, dos]);
+    expect(lote(['--aplicar']).codigo).toBe(2);
+    chmodSync(dos.ruta_clave_ticket, 0o644);
+    expect(lote(APLICAR).codigo).toBe(2);
+    chmodSync(dos.ruta_clave_ticket, 0o600);
+    mapa([uno, { ...dos, ruta_clave_ticket: uno.ruta_clave_ticket }]);
+    expect(lote(APLICAR).codigo).toBe(2);
+    mapa([uno, { ...dos, ruta_token_portal: uno.ruta_clave_ticket }]);
+    expect(lote(APLICAR).codigo).toBe(2);
+    mapa([uno], 'http://crm.ejemplo.com');
+    expect(lote(APLICAR).codigo).toBe(2);
+    expect(escrituras()).toEqual([]);
+  });
+  it('NIEGA el enlace de otra web y se detiene ahí: el comercio siguiente no se toca', () => {
+    mapa([comercio('comercio-uno', `https://otra.ejemplo.com/p/${portalDe('comercio-uno')}`), comercio('comercio-dos')]);
+    expect(lote(APLICAR).codigo).toBe(3);
+    expect(leer('secreto')).toBe('{}');
   });
 });
