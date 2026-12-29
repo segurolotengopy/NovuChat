@@ -22,8 +22,9 @@ const TIEMPO_DE_REVISION = 4000;
 const REINTENTO = { retryOnFail: true, maxTries: 2, waitBetweenTries: 500 };
 const TIEMPO_DE_REHACER = 6000;
 
-/** `o`: { modelo, credencial, reservados (con qué empiezan las líneas del contexto con datos del cliente), todoEnElSistema? }.
- *  `todoEnElSistema: true`: el flujo pone los datos del turno en la instrucción de sistema (no en una parte aparte del último mensaje): `reservados` se filtra ahí (`control-de-respaldo-sistema.js`). Ausente, los nodos no cambian. */
+/** `o`: { modelo, credencial, reservados (con qué empiezan las líneas del contexto con datos del cliente), todoEnElSistema?, comprobacionPrevia? }.
+ *  `todoEnElSistema: true`: el flujo pone los datos del turno en la instrucción de sistema (no en una parte aparte del último mensaje): `reservados` se filtra ahí (`control-de-respaldo-sistema.js`). Ausente, los nodos no cambian.
+ *  `comprobacionPrevia: true`: la revisión compara cada afirmación antes de decidir y la garantía ya comprobada en código no viaja. Ausente, el pedido de revisión es el de siempre. */
 function nodosDelControl(flujo, o) {
   if (!Array.isArray(o.reservados) || o.reservados.length === 0 || o.reservados.some((x) => typeof x !== 'string' || x.trim().length < 5)) throw new Error('control de respaldo: faltan «reservados»');
   const [x, y] = flujo.nodes.find((n) => n.name === FINAL).position;
@@ -35,14 +36,15 @@ function nodosDelControl(flujo, o) {
   const turno = o.todoEnElSistema === true
     ? `${FUENTE_SISTEMA}\nconst turno = rsDelTurno(rsRevisable(cuerpo, ${j(o.reservados)}), ${j(o.reservados)});`
     : `const turno = rsDelTurno(cuerpo, ${j(o.reservados)});`;
+  const previa = o.comprobacionPrevia === true ? ['turno.comprobacionPrevia = true;'] : [];
   return {
     nuevos: [
-      codigo(RESPUESTA, 0, [cuerpo, turno, `return [{ json: rsPrimera(mdRespuesta($input.first().json), turno, ${j(o.modelo)}) }];`], 'La respuesta del modelo con la forma de siempre y el pedido de la revisión.'),
+      codigo(RESPUESTA, 0, [cuerpo, turno, ...previa, `return [{ json: rsPrimera(mdRespuesta($input.first().json), turno, ${j(o.modelo)}) }];`], 'La respuesta del modelo con la forma de siempre y el pedido de la revisión.'),
       { ...http(REVISAR, 60, TIEMPO_DE_REVISION), ...REINTENTO },
       codigo(DECIDIR, 120, [cuerpo, `const d = rsTrasPrimera($('${RESPUESTA}').first().json, $input.first().json, cuerpo);`, `return [{ json: { decision: d.decision, respuesta: d.respuesta, pedidoModelo: d.cuerpo ? mdPedido(d.cuerpo, ${j(o.modelo)}) : null } }];`], 'Sale, se vuelve a pedir una vez o, si el servicio de revisión cayó, sale la respuesta fija (pase con recepción).'),
       { id: id(PREGUNTA), name: PREGUNTA, type: 'n8n-nodes-base.if', typeVersion: 2.2, position: [x + 180, y + 220], parameters: { conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'strict', version: 2 }, conditions: [{ id: 'rehacer', leftValue: "={{ $json.decision === 'rehacer' }}", rightValue: true, operator: { type: 'boolean', operation: 'true', singleValue: true } }], combinator: 'and' }, options: {} } },
       http(REHACER, 240, TIEMPO_DE_REHACER),
-      codigo(SEGUNDA, 300, [cuerpo, turno, `return [{ json: rsSegunda($('${RESPUESTA}').first().json, mdRespuesta($input.first().json), turno, ${j(o.modelo)}) }];`], 'La segunda respuesta (solo cambia el texto) y el pedido de su revisión.'),
+      codigo(SEGUNDA, 300, [cuerpo, turno, ...previa, `return [{ json: rsSegunda($('${RESPUESTA}').first().json, mdRespuesta($input.first().json), turno, ${j(o.modelo)}) }];`], 'La segunda respuesta (solo cambia el texto) y el pedido de su revisión.'),
       { ...http(REVISAR_2, 360, TIEMPO_DE_REVISION), ...REINTENTO },
     ],
     final: [FUENTE_RESPALDO, 'const e = $input.first().json || {};', "const primera = typeof e.decision === 'string';", `return [{ json: rsFinal(primera ? e : $('${DECIDIR}').first().json, primera ? null : $('${SEGUNDA}').first().json, e) }];`].join('\n'),

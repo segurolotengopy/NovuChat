@@ -51,7 +51,7 @@ export const OPCIONES_DE_LA_RAFAGA = {
 };
 /** El control de respaldo de lo que dice el modelo (se enciende con `controlDeRespaldo: "true"` en los datos del comercio; apagado o ausente, el flujo no cambia). */
 // `reservados`: las líneas del contexto del turno con datos del CLIENTE, que no viajan a la revisión (los rótulos `b.promptEntrega`, `b.promptNotas` y `b.promptNotaCarrito`; una prueba los compara).
-export const OPCIONES_DEL_CONTROL = { reservados: ['DATOS DE ENTREGA ya conocidos', 'NOTAS del cliente', 'NOTA DEL CARRITO DEL SITIO'] };
+export const OPCIONES_DEL_CONTROL = { reservados: ['DATOS DE ENTREGA ya conocidos', 'NOTAS del cliente', 'NOTA DEL CARRITO DEL SITIO'], comprobacionPrevia: true };
 export const FLUJO_PRODUCCION = 'casa-bermejo.json';
 export const FLUJO_PRUEBA = 'casa-bermejo.prueba.json';
 export const FLUJO_PRODUCCION_LOCAL = nombreLocal(FLUJO_PRODUCCION);

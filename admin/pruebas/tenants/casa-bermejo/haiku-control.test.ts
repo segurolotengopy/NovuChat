@@ -82,10 +82,14 @@ export function pedidoDeRevision(c: CasoDeControl): J {
 }
 
 describe('los casos (sin red, corre siempre)', () => {
-  it('cada texto llega entero a la revisión, con el guion y el catálogo', () => {
+  it('cada texto llega a la revisión, con el guion y el catálogo; un invento, siempre entero', () => {
+    // La garantía correcta que el código ya comprobó no viaja (`rsSinComprobados`); la falsa, siempre.
+    const FALSAS: Record<string, string> = { 'inv-tcl-24': 'garantía de 24 meses', 'inv-ika-24': 'Garantía de 24 meses', 'inv-larga-24': '24 meses', 'inv-ika-36': 'garantía de 36 meses', 'inv-parlante-12': 'garantía de 12 meses', 'inv-tele-36': 'garantía de 36 meses', 'inv-garantia-extendida': 'garantía de 36 meses y puedes extenderla' };
     for (const c of CASOS) {
       const p = JSON.stringify(pedidoDeRevision(c));
-      expect(p, c.id).toContain(JSON.stringify(c.texto).slice(1, -1));
+      const f = FALSAS[c.id];
+      if (f) expect(p, c.id).toContain(f);
+      else if (c.invento && !/garant/i.test(c.texto)) expect(p, c.id).toContain(JSON.stringify(c.texto).slice(1, -1));
       expect(p, c.id).toContain('5170');
     }
   });

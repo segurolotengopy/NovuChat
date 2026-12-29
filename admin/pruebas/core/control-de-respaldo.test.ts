@@ -5,7 +5,7 @@ import { cargarFuente } from './fuente-vm';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = Record<string, any>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const V = cargarFuente<Record<string, (...a: any[]) => any>>(['Flujos/src/core/modelo/control-de-respaldo.js'], ['rsPedido', 'rsVeredicto', 'rsDeNuevo', 'rsDecidir', 'rsDelTurno', 'rsPrimera', 'rsTrasPrimera', 'rsSegunda', 'rsFinal']);
+const V = cargarFuente<Record<string, (...a: any[]) => any>>(['Flujos/src/core/modelo/control-de-respaldo.js'], ['rsPedido', 'rsVeredicto', 'rsDeNuevo', 'rsDecidir', 'rsDelTurno', 'rsPrimera', 'rsTrasPrimera', 'rsSegunda', 'rsFinal', 'rsSinComprobados']);
 const f = (n: string) => V[n] as (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const BUENA = { fragmento: 'ninguno', veredicto: 'respaldada' };
 const uso = (input: unknown): J => ({ type: 'tool_use', name: 'responder', input });
@@ -47,6 +47,50 @@ describe('rsPedido', () => {
   });
   it('sin datos del comercio falla en voz alta', () => { expect(() => f('rsPedido')({ ...o, datos: ' ' })).toThrow(/faltan los datos/); });
   it('un texto enorme del cliente no traba el turno', () => { const t0 = Date.now(); contenido({ pregunta: '1'.repeat(200000) }); contenido({ pregunta: 'a@'.repeat(100000) }); expect(Date.now() - t0).toBeLessThan(1500); });
+});
+
+describe('rsSinComprobados: la garantía que el código comprueba contra la ficha de la misma pieza', () => {
+  const TURNO = 'CATÁLOGO (id|nombre|categoría|stock|precio)\na1|Aire acondicionado Norte 18.000 BTU|Aires acondicionados|6|100 Bs\na2|Aire acondicionado Sur 18.000 BTU|Aires acondicionados|6|90 Bs\nt1|Televisor Norte 65 4K|Televisores|2|300 Bs\np1|Parlante Boca 130|Parlantes|2|50 Bs';
+  const DATOS = '##### A. Aires\n- Garantía de los aires: NORTE 36 meses (24 meses es solo de televisores) | SUR y ESTE 12 meses.\n##### B. Parlantes (Garantía: 6 meses)\n##### C. Televisores y accesorios (Garantía: 24 meses)';
+  const ver = (t: string, datos = DATOS, turno = TURNO): string => f('rsSinComprobados')(t, turno, datos);
+  it.each([
+    ['• Norte 18.000 BTU: 100 Bs (Wi-Fi, garantía 36 meses)', '• Norte 18.000 BTU: 100 Bs (Wi-Fi)'], ['• Sur 18.000 BTU: 90 Bs. Garantía de 12 meses.', '• Sur 18.000 BTU: 90 Bs.'],
+    ['Parlante Boca 130, IP68 y garantía de 6 meses.', 'Parlante Boca 130, IP68.'], ['Televisor Norte 65 4K: garantía de 24 meses', 'Televisor Norte 65 4K: '],
+  ])('comprobada, no viaja: %s', (t, queda) => { expect(ver(t)).toBe(queda); });
+  it('la categoría puede venir solo del título de encima', () => { expect(ver('Sur 18.000 BTU, garantía 12 meses.', '##### Aires\nGarantías: NORTE 36 meses | SUR 12 meses.')).toBe('Sur 18.000 BTU.'); });
+  it('lo que acompaña a la garantía comprobada sigue viajando', () => { expect(ver('• Sur 18.000 BTU: 80 Bs. Garantía de 12 meses. Con soporte de regalo.')).toBe('• Sur 18.000 BTU: 80 Bs. Con soporte de regalo.'); });
+  it.each([
+    'Sur 18.000 BTU: garantía de 36 meses.', 'Norte 18.000 BTU: garantía de 12 meses.', 'Norte 18.000 BTU: garantía de 24 meses.', 'Televisor Norte 65 4K: garantía de 36 meses.', 'Parlante Boca 130: garantía de 12 meses.', 'Garantía de 12 meses.', 'Todos tienen garantía de 36 meses.',
+    'Norte 18.000 BTU y Sur 18.000 BTU: garantía de 36 meses.', 'Sur 18.000 BTU: garantía de 12 meses en tu casa.', 'Sur 18.000 BTU: garantía de 12 meses, extensible.', 'Sur 18.000 BTU: garantía extendida de 12 meses.', 'El Sur 18.000 BTU no tiene garantía de 12 meses.', 'Sur 18.000 BTU, sin garantía de 12 meses.', 'Parlante Boca 130, no con garantía de 6 meses.',
+    'Sur 18.000 BTU: garantía de 12 meses. Garantía de 36 meses.', 'Sur 24.000 BTU: garantía de 12 meses.', 'Sur: garantía de 12 meses.',
+  ])('NEGADA, viaja entera a la revisión: %s', (t) => { expect(ver(t)).toBe(t); });
+  it('NEGADA: con dos plazos para la pieza, sin plazo o sin catálogo no se quita nada', () => {
+    const t = 'Sur 18.000 BTU: garantía de 12 meses.';
+    for (const [d, c] of [[DATOS + '\n##### Aires (Garantía: 24 meses)', TURNO], ['Garantía según marca.', TURNO], [DATOS, ''], [DATOS, 'Sur|90'], ['##### Aires\nGarantías: SUR 12 meses o 24 meses.', TURNO]] as const) expect(ver(t, d, c)).toBe(t);
+  });
+  it('la respuesta que sale es la entera: solo cambia lo que se revisa', () => {
+    const texto = 'Sur 18.000 BTU: 90 Bs. Garantía de 12 meses.';
+    const r = { candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify({ texto, lineas: [] }) }] } }] };
+    const p = f('rsPrimera')(r, { datos: DATOS, turno: TURNO, pregunta: 'x', ultimoMensaje: '', comprobacionPrevia: true }, 'm');
+    expect(p.pedidoModelo.messages[0].content).not.toContain('Garantía de 12');
+    expect(p.respuesta).toEqual(r);
+    expect(f('rsPrimera')({ candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify({ texto: texto.replace('12', '36'), lineas: [] }) }] } }] }, { datos: DATOS, turno: TURNO, pregunta: 'x', ultimoMensaje: '', comprobacionPrevia: true }, 'm').pedidoModelo.messages[0].content).toContain('Garantía de 36');
+  });
+});
+
+describe('la comprobación previa es una opción del comercio', () => {
+  const o = { datos: 'Parlante Bs 2.800', pregunta: 'x', texto: 'Cuesta Bs 2.800.', modelo: 'm' };
+  it('ausente, el pedido es el de siempre; encendida, compara antes de decidir', () => {
+    const [sin, con] = [f('rsPedido')(o), f('rsPedido')({ ...o, comprobacionPrevia: true })];
+    expect([sin.max_tokens, sin.tools[0].input_schema.required]).toEqual([300, ['fragmento', 'veredicto']]);
+    expect([con.max_tokens, Object.keys(con.tools[0].input_schema.properties)]).toEqual([800, ['comprobacion', 'fragmento', 'veredicto']]);
+    expect({ ...con, max_tokens: 300, tools: sin.tools }).toEqual(sin);
+  });
+  it('NEGADO: la comprobación no aprueba nada por sí sola', () => {
+    expect(estado(respuesta({ comprobacion: 'todo igual', veredicto: 'respaldada' }))).toBe('sin_respaldo');
+    expect(estado(respuesta({ comprobacion: 'todo igual', fragmento: 'envío gratis', veredicto: 'respaldada' }))).toBe('sin_respaldo');
+    expect(estado(respuesta({ comprobacion: 'todo igual' }, { stop_reason: 'max_tokens' }))).toBe('sin_respaldo');
+  });
 });
 
 describe('rsVeredicto: ante la duda, rechazo', () => {

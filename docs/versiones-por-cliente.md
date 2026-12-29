@@ -756,6 +756,15 @@ Walisuma, shady-curi y los demás flujos no llevan estas piezas y no cambian. La
 `admin/scripts/datos/casa-bermejo/borrador-capacidad-por-m2.json`, sin aplicar. Trae las marcas `{TRATO}` y `{EMOJIS}`, que resuelve
 el flujo versionado (`voz-del-guion.js`): se carga **después** de publicarlo. Lo cierra publicar el versionado, con botón de Andres.
 
+**28/12/2026, sin publicar (control de respaldo sin falsos rechazos, `casa-bermejo.json`):** opción `comprobacionPrevia`, 0 nodos y 0
+mensajes agregados.
+(1) La garantía que el código comprueba contra la ficha de la **misma** pieza (`rsSinComprobados`) no viaja a la revisión, que la rechazaba
+aunque fuera correcta; la de otra pieza, otro plazo o cualquier duda viaja y se revisa.
+(2) La revisión compara cada afirmación con los datos antes de decidir, con un tope de 800 tokens (antes 300). Lo que aprueba no cambia:
+«respaldada», sin fragmento y con la respuesta completa. Suma unos 370 tokens de salida y cerca de un segundo por revisión.
+`walisuma.json` lleva el código común **sin** la opción: su pedido de revisión es idéntico al de antes (con la opción rechazaba una respuesta
+correcta). Lo cierra publicar los dos, con botón de Andres.
+
 ## Atraso declarado al 28/12/2026 (protección de la conversación y alerta de envío incierto): sin publicar
 
 | Flujo | Qué cambia en el versionado |
