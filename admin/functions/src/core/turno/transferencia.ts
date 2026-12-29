@@ -20,7 +20,8 @@
  *  - No es un mensaje: no cuenta, no abre ventana, no toca `ultimoMensaje`. Cero mensajes por conversación.
  *  - El motivo es dato no confiable: una clave `^[a-z][a-z0-9_]{0,39}$`; otra forma cae en `otro`, sin error.
  *
- * EL PASE DE UN TURNO PROTEGIDO (`paseSinLinea`, 29/12/2026) marca `necesitaHumano` igual, sin línea de Bitácora: contenido que no se reporta.
+ * EL MOTIVO `atencion_personal` (`paseSinLinea`, 29/12/2026) marca `necesitaHumano` y no se reporta. `paseSinAnotar` recuerda que la marca vigente
+ * quedó así: el primer pase con otro motivo renueva la marca y anota su línea, como si fuera el primero.
  *
  * CON `riesgo: true` (28/12/2026): el turno protegido cuyo mensaje no se pudo entregar. Escribe además los campos que recibe en `alProteger` (los
  * arma la ingesta: los mismos que un saliente `no_contactar` con `riesgo`), aunque el pase ya estuviera marcado o una persona tenga la conversación.
@@ -57,20 +58,30 @@ export function motivoDelPase(pase: unknown): string | undefined {
   return typeof crudo === 'string' && motivoDeTransferencia(crudo) === crudo ? crudo : undefined;
 }
 
-/** ¿El pase es de un turno protegido (`core/conversacion/turno-protegido.js`)? Se marca, sin línea de Bitácora. */
-export function paseSinLinea(motivo: unknown, riesgo?: boolean): boolean {
-  return riesgo === true || motivo === 'atencion_personal';
+/** ¿Este pase solo marca, sin anotarse? */
+export function paseSinLinea(motivo: unknown): boolean {
+  return motivo === 'atencion_personal';
 }
 
-/** Los dos campos de la marca. */
-export function marcaDePase(ahoraMs: number): Record<string, unknown> {
-  return { necesitaHumano: true, necesitaHumanoEn: Timestamp.fromMillis(ahoraMs) };
+/** ¿Hay que escribir la marca? Si no hay una vigente, o si la vigente quedó sin anotar y este pase sí se anota. */
+export function tocaMarcar(conv: { get(campo: string): unknown }, motivo: string, ahoraMs: number): boolean {
+  return !marcaVigente(conv.get('necesitaHumano'), conv.get('necesitaHumanoEn'), ahoraMs)
+    || (conv.get('paseSinAnotar') === true && !paseSinLinea(motivo));
+}
+
+/** Los campos de la marca. */
+export function marcaDePase(ahoraMs: number, motivo: string, conv: { get(campo: string): unknown }): Record<string, unknown> {
+  return {
+    necesitaHumano: true, necesitaHumanoEn: Timestamp.fromMillis(ahoraMs),
+    ...(paseSinLinea(motivo) ? { paseSinAnotar: true } : conv.get('paseSinAnotar') !== undefined ? { paseSinAnotar: FieldValue.delete() } : {}),
+  };
 }
 
 /** Los borrados que apagan la marca; vacío si el documento no la tiene (no agrega campos a la escritura). */
 export function limpiezaDePase(conv: { get(campo: string): unknown }): Record<string, FieldValue> {
   return conv.get('necesitaHumano') === undefined && conv.get('necesitaHumanoEn') === undefined
-    ? {} : { necesitaHumano: FieldValue.delete(), necesitaHumanoEn: FieldValue.delete() };
+    ? {} : { necesitaHumano: FieldValue.delete(), necesitaHumanoEn: FieldValue.delete(),
+      ...(conv.get('paseSinAnotar') === undefined ? {} : { paseSinAnotar: FieldValue.delete() }) };
 }
 
 export type ResultadoDeTransferencia =
@@ -87,7 +98,7 @@ export function marcaVigente(necesitaHumano: unknown, en: unknown, ahoraMs: numb
 
 /**
  * Una transacción sobre `tenants/{t}/conversaciones/wa_<tel>`: 1 lectura y, solo si marca, 2 escrituras (la marca y
- * su línea de Bitácora, juntas; sin la línea si es de un turno protegido). Con una persona en la conversación (turno vigente) no marca, igual que el `pase`.
+ * su línea de Bitácora, juntas). Con una persona en la conversación (turno vigente) no marca, igual que el `pase`.
  */
 export async function aplicarTransferencia(
   db: Firestore, ref: DocumentReference, motivoCrudo: unknown, ahoraMs: number, inactividadMs: number,
@@ -102,12 +113,12 @@ export async function aplicarTransferencia(
     if (estaBloqueada(conv.get('bloqueada'))) { soloProteger(); return { resultado: 'no_aplicado' } as const; }
     const { veredicto } = turnoEfectivo(conv.get('turno'), { ultimoEntranteEn: conv.get('ultimoEntranteEn') }, ahoraMs, inactividadMs);
     if (veredicto.motivo === 'tomado') { soloProteger(); return { resultado: 'no_aplicado' } as const; }
-    if (marcaVigente(conv.get('necesitaHumano'), conv.get('necesitaHumanoEn'), ahoraMs)) {
+    if (!tocaMarcar(conv, motivo, ahoraMs)) {
       soloProteger();
       return { resultado: 'ya_marcada' } as const;
     }
-    tx.update(ref, { ...marcaDePase(ahoraMs), ...proteccion });
-    if (!paseSinLinea(motivo, alProteger !== undefined)) tx.create(ref.parent.parent!.collection('bitacora').doc(), datosDeEvento({
+    tx.update(ref, { ...marcaDePase(ahoraMs, motivo, conv), ...proteccion });
+    if (!paseSinLinea(motivo)) tx.create(ref.parent.parent!.collection('bitacora').doc(), datosDeEvento({
       tipo: 'transferencia_humano', resultado: 'ok', canal: 'whatsapp',
       telefono: ref.id.replace('wa_', ''), conversacionId: ref.id, codigo: motivo,
     }));

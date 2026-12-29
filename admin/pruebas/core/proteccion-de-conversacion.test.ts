@@ -51,7 +51,7 @@ describe.each(FLUJOS_CON_PROTECCION)('%s', (archivo) => {
     expect(f.nodes.filter((n) => JSON.stringify(n.parameters).includes('function ptgProtege(')).map((n) => n.name)).toEqual(['Normalizar entrada', 'Decidir turno']);
   });
   it('APAGADA por omisión: con la configuración versionada no marca nada, y la salida es idéntica a la del nodo sin la pieza', () => {
-    const uso = ' || (CN_TENANT.protegeConversacion === true && ptgProtege(texto))';
+    const uso = ' || (CN_TENANT.protegeConversacion === true && (ptgProtege(texto) || ptgSeguraEnMensaje(msg)))';
     expect(js.split(uso)).toHaveLength(2);
     const codigo = js.replace(uso, '');
     const casos = [...SENAL, ...COMUNES].map(texto).concat([{ type: 'image', image: { id: 'm1', caption: FRASE } }, { type: 'audio', audio: { id: 'm2' } }] as never[]);

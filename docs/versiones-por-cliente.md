@@ -780,6 +780,6 @@ texto, comprobantes (salvo una duda en su pie) ni saludos. 0 mensajes al cliente
 0 nodos, 0 llamadas.
 Encender pide rearmar y publicar el flujo, con el servidor publicado antes: su respuesta dice cuándo una persona devolvió la
 conversación (`proteccionLevantadaEn`) y el asistente vuelve a atender. Lo que la lista fija deja en duda lo confirma el modelo antes de actuar: en su
-respuesta normal si ya lee el mensaje (0 llamadas de más) o en esa misma consulta; sin un «no» claro, se protege igual. En el servidor, el pase de un turno
-protegido marca «Necesita humano» sin línea de Bitácora (contenido que no se reporta), y ningún saliente anota ya el tamaño de su texto (`tamanoTexto`,
-dato que nadie leía): eso rige para todos los comercios desde que se publique el servidor.
+respuesta normal si ya lee el mensaje (0 llamadas de más) o en esa misma consulta; sin un «no» claro, se protege igual. En el servidor, ningún saliente
+anota ya el tamaño de su texto (`tamanoTexto`, dato que nadie leía): eso rige para todos los comercios desde que se publique el servidor.
+**29/12/2026:** los textos largos se revisan enteros y un pago conserva su reporte de siempre. 0 nodos, 0 mensajes y 0 llamadas de más.

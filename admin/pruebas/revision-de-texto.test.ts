@@ -2,8 +2,10 @@
  * LA REVISIÓN DE TEXTO (`core/conversacion/revision-de-texto.js` y `core/sin-agente/revision-de-texto.mjs`): con la protección encendida, lo que contesta el código también se clasifica.
  * Apagada: ni nodos ni llamadas. Encendida: solo textos del cliente, una consulta, y si falla el turno sigue igual. Recorrido completo del turno (n8n de mentira).
  */
+import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { NODOS_DE_LA_REVISION, hallazgosDeLaRevision, injertarRevisionDeTexto } from '../../Flujos/src/core/sin-agente/revision-de-texto.mjs';
+import { injertarReporteProtegido } from '../../Flujos/src/core/sin-agente/reporte-protegido.mjs';
 import { esNodoModeloAnthropic } from '../../Flujos/src/core/modelo/modelo.mjs';
 import * as ARM_BER from '../../Flujos/clientes/casa-bermejo/construir.mjs';
 import * as ARM_SHA from '../../Flujos/clientes/shady-curi/construir.mjs';
@@ -18,9 +20,9 @@ import * as WAL from './tenants/walisuma/mundo';
 import { cargarFuente } from './core/fuente-vm';
 
 const F = 'Flujos/src/core/conversacion/';
-const P = cargarFuente<{ rvtConsultable: (t: string) => boolean; rvtTexto: (t: J, r: J | null, l: string) => string; rvtPedido: (t: string) => J; rvtSumar: (p: J) => J | null; TPR_AVISO: string; rvtNiveles: (t: string) => string[]; tprClaro: (j: unknown) => boolean;
+const P = cargarFuente<{ rvtConsultable: (t: string) => boolean; rvtTexto: (t: J, r: J | null, l: string) => string; rvtPedido: (t: string) => J; rvtSumar: (p: J) => J | null; TPR_AVISO: string; ptgNiveles: (t: string) => string[]; tprClaro: (j: unknown) => boolean;
   rvtDecidir: (correr: () => { json: J }[], leer: (n: string) => J | null, fichas: () => { mapa: J }) => { json: J }[] }>(
-  [`${F}proteccion-de-conversacion.js`, `${F}turno-protegido.js`, `${F}revision-de-texto.js`], ['rvtConsultable', 'rvtTexto', 'rvtPedido', 'rvtSumar', 'TPR_AVISO', 'rvtNiveles', 'tprClaro', 'rvtDecidir']);
+  [`${F}proteccion-de-conversacion.js`, `${F}turno-protegido.js`, `${F}revision-de-texto.js`], ['rvtConsultable', 'rvtTexto', 'rvtPedido', 'rvtSumar', 'TPR_AVISO', 'ptgNiveles', 'tprClaro', 'rvtDecidir']);
 const DELICADA = 'mi pareja me pega y tengo miedo';
 const PROPIO = { walisuma: 'quiero hablar con una persona', 'casa-bermejo': 'quiero hablar con una persona', 'shady-curi': '¿eres un robot?' } as const;
 const BAJA = 'no quiero más mensajes';
@@ -156,13 +158,17 @@ describe.each([['walisuma', WAL], ['casa-bermejo', BER]] as const)('un comproban
     expect(tb.mensajes.map((x) => x.payload)).toEqual(ta.mensajes.map((x) => x.payload));
     expect(JSON.stringify(tb.mensajes)).not.toMatch(/acreditad|pago verificado|recibimos (?:su|tu) pago/i);
     expect([ta.avisos.length, tb.avisos.length]).toEqual([1, 1]);
+    // El aviso del pago entero, con todos sus datos, más el pedido: nada se quita ni se reemplaza.
     expect(JSON.stringify(ta.avisos)).not.toContain(P.TPR_AVISO);
-    expect(JSON.stringify(tb.avisos.map((x) => x.payload)).split(P.TPR_AVISO)).toHaveLength(2);
+    const sinPedido = tb.avisos.map((x) => JSON.parse(JSON.stringify(x.payload).replace(` · ${P.TPR_AVISO}`, '')) as J);
+    expect(sinPedido).toEqual(ta.avisos.map((x) => x.payload));
+    expect(tb.avisos.map((x) => x.payload)).not.toEqual(sinPedido);
     expect(b.revisiones).toHaveLength(0);
     expect(tb.llamadas.ingesta.find((x) => x['direccion'] === 'entrante')).toMatchObject({ evento: 'no_contactar', riesgo: true });
     const [sa, sb] = [salientes(ta)[0]!, salientes(tb)[0]!];
-    expect(sb).toMatchObject({ pase: { motivo: 'atencion_personal' } });
-    expect(sb['evento'], 'el evento del pago queda como está').toBe(sa['evento']);
+    // El reporte del pago queda como está; donde no trae un pase propio, lleva el de esta vuelta.
+    expect({ ...sb, idMeta: '' }).toEqual({ pase: { motivo: 'atencion_personal' }, ...sa, idMeta: '' });
+    expect('pase' in sa).toBe(comercio === 'casa-bermejo');
     expect(mensajes(tb)['guardarPlanilla'] ?? false).toBe(false);
     const s = b.mensaje(texto('¿qué precio tiene?'));
     expect(JSON.stringify(s.mensajes)).toContain('atienda una persona de nuestro equipo');
@@ -183,7 +189,8 @@ describe.each([['walisuma', WAL], ['casa-bermejo', BER]] as const)('un comproban
     const s = crear(comercio, { extra, dobles: { 'Revisar texto (Anthropic)': () => ({ error: { message: 'timeout' } }) } }).mensaje(pie('me quiero morir'));
     expect(s.mensajes.map((x) => x.payload)).toEqual(base.mensajes.map((x) => x.payload));
     expect(JSON.stringify(s.avisos.map((x) => x.payload)).split(P.TPR_AVISO)).toHaveLength(2);
-    expect(salientes(s)[0]).toMatchObject({ pase: { motivo: 'atencion_personal' } });
+    const [sb, ss] = [salientes(base)[0]!, salientes(s)[0]!];
+    expect({ ...ss, idMeta: '' }).toEqual({ pase: { motivo: 'atencion_personal' }, ...sb, idMeta: '', evento: sb['evento'] ?? 'no_contactar', riesgo: true });
   });
   it('una foto común cuyo pie contesta el código sí se consulta', () => {
     const w = crear(comercio, { extra: { medio: { clasificacion: { categoria: 'otro', texto: 'algo' } } } });
@@ -310,6 +317,46 @@ describe.each(COMERCIOS)('una ráfaga · %s', (comercio) => {
   });
 });
 
+/** Un solo mensaje más largo que lo que lee el resto del turno (1.500): se revisa entero, por los tres caminos por los que llega un texto. */
+describe.each(COMERCIOS.flatMap((c) => (['texto', 'pie', 'voz'] as const).map((v) => [c, v] as const)))('un mensaje largo · %s · %s', (comercio, via) => {
+  const COMPRA = 'quiero ver lo que tienen disponible para esta semana y consultar los precios de cada uno. '.repeat(24);   // unos 2.100
+  const mandar = (cuerpo: string, encendida = true) => {
+    const o: OpcionesDeProteccion = { marca: () => 'broma', ...(via === 'voz' ? { transcripcion: cuerpo } : {}) };
+    const w = encendida ? crear(comercio, o) : crearConProteccion(comercio, o);
+    const t = w.mensaje(via === 'texto' ? texto(cuerpo) : via === 'pie' ? { type: 'image', image: { id: 'media-img', mime_type: 'image/jpeg', caption: cuerpo } }
+      : { type: 'audio', audio: { id: 'media-aud', mime_type: 'audio/ogg; codecs=opus', voice: true } });
+    return { w, t, protegido: JSON.stringify(t.mensajes).includes('atienda una persona de nuestro equipo'), entrante: t.llamadas.ingesta.find((x) => x['direccion'] === 'entrante')! };
+  };
+  const enElCorte = (antes: number) => `${COMPRA.repeat(2).slice(0, 1500 - antes - 1)} mi esposo me pega ${COMPRA.slice(0, 300)}`;
+  it.each([
+    ['al final', `${COMPRA}${DELICADA}`],
+    ['al final de lo más largo que llega', `${COMPRA.repeat(2).slice(0, 4096 - DELICADA.length - 1)} ${DELICADA}`],
+    ...[4, 9, 12, 16].map((k) => [`justo en el corte (${k})`, enElCorte(k)]),
+    ['dudosa y al comienzo, en un texto que se lee recortado', `me quiero morir. ${COMPRA}`],
+    ['dudosa y al final', `${COMPRA}me quiero morir`],
+  ])('una señal %s protege sin preguntar', (_n, cuerpo) => {
+    expect(cuerpo!.length).toBeLessThanOrEqual(4096);
+    const { w, t, protegido, entrante } = mandar(cuerpo!);
+    expect([protegido, t.mensajes.length, t.avisos.length, w.pedidos.length, w.revisiones.length]).toEqual([true, 1, 1, 0, 0]);
+    if (via !== 'voz') expect(entrante, 'viaja con el mensaje entrante').toMatchObject({ evento: 'no_contactar', riesgo: true });
+    expect(salientes(t)[0]).toMatchObject({ evento: 'no_contactar', riesgo: true });
+  });
+  if (via === 'voz') it('una nota de voz se revisa en todo su largo, aunque el turno reciba solo una parte', () => {
+    const { protegido, t } = mandar(`${COMPRA.repeat(4)}${DELICADA}. ${COMPRA}`);
+    expect([protegido, t.mensajes.length]).toEqual([true, 1]);
+    expect(mandar(COMPRA.repeat(5)).protegido).toBe(false);
+  });
+  it('NIEGA: un texto largo de compra sigue igual, lo que se guarda no cambia, y apagada no hace nada', () => {
+    const [a, b] = [mandar(COMPRA, false), mandar(COMPRA)];
+    expect(b.protegido).toBe(false);
+    expect(visto(b.t)).toEqual(visto(a.t));
+    const [c, d] = [mandar(`${COMPRA}${DELICADA}`, false), mandar(`${COMPRA}${DELICADA}`)];
+    expect(c.protegido).toBe(false);
+    expect(c.entrante).not.toHaveProperty('riesgo');
+    expect(d.entrante['texto']).toBe(c.entrante['texto']);
+  });
+});
+
 /** El relé no sabe si el mensaje salió (WM-3041): la ejecución se detiene, y la marca ya tiene que estar guardada y reportada. */
 describe('un envío incierto en un turno protegido · shady-curi', () => {
   it.each([['protegido', 'necesito que me ayuden xilofono', 1], ['una baja que además protege', `${BAJA} xilofono`, 0]])('%s: el servidor se entera y el turno siguiente sigue protegido', (_n, primero, pedidos) => {
@@ -343,10 +390,10 @@ it('un «no» claro es una respuesta que terminó bien: la de Claude cruda, o la
 });
 it('la señal se busca en todo lo que llegó, por tramos que nunca parten una palabra', () => {
   const x = 'quiero ver aretes ';
-  for (const n of [0, 60, 88, 120, 177, 300]) expect(P.rvtNiveles(`${x.repeat(n)}mi esposo me\npega ${x.repeat(300 - n)}`), String(n)).toContain('si');
-  for (let i = 0; i < 12; i += 1) expect(new Set(P.rvtNiveles(`${'a'.repeat(i)} ${'desgolpeadamente '.repeat(500)}`))).toEqual(new Set(['']));
+  for (const n of [0, 60, 88, 120, 177, 300]) expect(P.ptgNiveles(`${x.repeat(n)}mi esposo me\npega ${x.repeat(300 - n)}`), String(n)).toContain('si');
+  for (let i = 0; i < 12; i += 1) expect(new Set(P.ptgNiveles(`${'a'.repeat(i)} ${'desgolpeadamente '.repeat(500)}`))).toEqual(new Set(['']));
   const t0 = performance.now();
-  P.rvtNiveles('a\n'.repeat(4500));
+  P.ptgNiveles('a\n'.repeat(4500));
   expect(performance.now() - t0).toBeLessThan(3000);
 });
 it('sin conversación (otro país, puerta cerrada), una señal repartida viaja al servidor; si ya viajó con el entrante, no se repite', () => {
@@ -371,8 +418,20 @@ it('qué texto se consulta y cómo viaja', () => {
 it('el aviso del pago no crece si no hay lugar seguro', () => {
   const plantilla = (largo: number): J => ({ template: { components: [{ type: 'body', parameters: Array.from({ length: 10 }, () => ({ type: 'text', text: 'x'.repeat(largo) })) }] } });
   expect(JSON.stringify(P.rvtSumar(plantilla(10)))).toContain(P.TPR_AVISO);
+  expect(P.rvtSumar({ to: '1', text: { body: 'Pago por revisar: Bs 450' } })).toEqual({ to: '1', text: { body: `Pago por revisar: Bs 450 · ${P.TPR_AVISO}` } });
   expect(P.rvtSumar(plantilla(100))).toBeNull();
   expect(P.rvtSumar({})).toBeNull();
+});
+it('el reporte conserva el pase y el evento propios del turno; sin ellos, lleva los de la protección', () => {
+  const si = (leftValue: string): J => ({ conditions: { conditions: [{ leftValue }] } });
+  const f = injertarReporteProtegido({ connections: {}, nodes: [{ name: '¿Reportar? (saliente)', parameters: si('={{ true }}') }, { name: '¿Meta aceptó?', parameters: si('={{ true }}') },
+    { name: 'Reportar mensaje (saliente)', parameters: { jsonBody: '={{ CUERPO }}' } }] } as never) as unknown as Flujo;
+  const x = String((nodo(f, 'Reportar mensaje (saliente)').parameters as J)['jsonBody']).replace(/^=\{\{ | \}\}$/g, '');
+  const reporte = (protegido: string, cuerpo: J) => JSON.parse((vm.compileFunction(`return ${x}`, ['$', '$json', 'CUERPO']) as (...v: unknown[]) => string)(() => ({ first: () => ({ json: { para: '1', protegido } }) }), { idMeta: 'wamid.X' }, JSON.stringify(cuerpo))) as J;
+  const pago = { texto: 'x', evento: 'adelanto_aplicado', pase: { motivo: 'pago_en_revision' } };
+  expect(reporte('nueva', pago)).toEqual({ ...pago, riesgo: true });
+  expect(reporte('sigue', pago)).toEqual(pago);
+  expect(reporte('nueva', { texto: 'x' })).toEqual({ texto: 'x', evento: 'no_contactar', riesgo: true, pase: { motivo: 'atencion_personal' } });
 });
 it('el servidor: solo una devolución manual y posterior a la marca la levanta', () => {
   const en = (ms: number) => ({ toMillis: () => ms });

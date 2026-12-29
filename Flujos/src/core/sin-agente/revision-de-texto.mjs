@@ -11,6 +11,9 @@ import { readFileSync } from 'node:fs';
 import { LLAMADA_DE_VENTA, NODO_REVISAR_TEXTO, nodosDeLaLlamada } from '../modelo/modelo.mjs';
 
 const FUENTE = readFileSync(new URL('../conversacion/revision-de-texto.js', import.meta.url), 'utf8').trimEnd();
+// La lectura de un texto entero, de la pieza común. Un armador que deja en el nodo solo lo que usa (`podar`) la quita, porque quien la usa es el código que se pega aquí.
+const COMUN = readFileSync(new URL('../conversacion/proteccion-de-conversacion.js', import.meta.url), 'utf8').trimEnd();
+const ENTERO = COMUN.slice(COMUN.indexOf('const PTG_LEIDO = '));
 const PREGUNTA = '¿Revisar el texto?';
 const ANTES = '¿Conversar con el modelo?';
 const DESPUES = 'Armar avisos';
@@ -52,7 +55,8 @@ export function injertarRevisionDeTexto(flujo, o) {
     const p = nodo(flujo, nombre).parameters;
     const m = INICIO.exec(p.jsCode);
     if (!m) throw new Error(`revisión de texto: «${nombre}» no tiene la forma esperada`);
-    p.jsCode = [p.jsCode.slice(0, m.index) + FUENTE, `const rvtNodo = ${recibe} => {`, p.jsCode.slice(m.index).trimEnd(), '};', `return ${llamada};`, ''].join('\n');
+    const falta = nombre === 'Decidir turno' && !p.jsCode.includes('function ptgNiveles(') ? ENTERO + '\n' : '';
+    p.jsCode = [p.jsCode.slice(0, m.index) + falta + FUENTE, `const rvtNodo = ${recibe} => {`, p.jsCode.slice(m.index).trimEnd(), '};', `return ${llamada};`, ''].join('\n');
   }
   return flujo;
 }

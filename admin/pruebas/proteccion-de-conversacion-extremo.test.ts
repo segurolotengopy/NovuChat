@@ -223,12 +223,12 @@ describe('la señal que llega en la misma vuelta, después del entrante', () => 
     expect(await otro(), 'marcada otra vez después de la devolución').toBeUndefined();
   });
 
-  /** Contenido que no se reporta: la Bitácora de un turno protegido es la de un turno cualquiera. */
+  /** Contenido que no se reporta: qué líneas deja cada reporte en la Bitácora. */
   const bitacora = async (t: string) => (await db.collection(`tenants/${T}/bitacora`).where('conversacionId', '==', `wa_${t}`).get()).docs.map((d) => d.data())
     .sort((a, b) => a['ts'].toMillis() - b['ts'].toMillis()).map(({ ts: _ts, conversacionId: _c, destinoEnmascarado: _d, ...x }) => x);
   const total = async () => (await db.collection(`tenants/${T}/bitacora`).get()).size;
   const comun = (t: string, extra: Record<string, unknown> = {}) => llamar({ telefono: t, direccion: 'saliente', texto: 'Una respuesta cualquiera, más larga.', tipo: 'texto', idMeta: `wamid.o.${t}.${++n}`, ...extra });
-  it.each([['nueva', true], ['que sigue protegida', false]])('un turno protegido (%s) pide a una persona y su Bitácora es igual a la de un turno común', async (_n, nueva) => {
+  it.each([['nueva', true], ['que sigue protegida', false]])('protección de la conversación (%s): pide a una persona y deja las líneas de siempre', async (_n, nueva) => {
     const [t, o] = [tel(), tel()];
     await entrante(t); await entrante(o);
     await saliente(t, nueva); await comun(o);
@@ -236,7 +236,7 @@ describe('la señal que llega en la misma vuelta, después del entrante', () => 
     expect(await bitacora(t)).toEqual(await bitacora(o));
     expect((await bitacora(t)).map((x) => x['tipo'])).toEqual(['mensaje_entrante', 'mensaje_saliente']);
   });
-  it.each([['nueva', {}], ['que sigue protegida', { riesgo: undefined }]])('sin entregar (%s) marca y no deja ninguna línea, tampoco si se rechaza', async (_n, extra) => {
+  it.each([['nueva', {}], ['que sigue protegida', { riesgo: undefined }]])('protección de la conversación (%s), sin entregar: pide a una persona, también si ya se había reportado', async (_n, extra) => {
     const t = tel();
     await entrante(t);
     const antes = await total();
@@ -251,6 +251,46 @@ describe('la señal que llega en la misma vuelta, después del entrante', () => 
     await comun(a, { pase: { motivo: 'consulta_precio' } });
     await llamar({ telefono: b, direccion: 'saliente', evento: 'transferido', motivo: 'consulta_precio' });
     for (const t of [a, b]) expect((await bitacora(t)).filter((x) => x['tipo'] === 'transferencia_humano').map((x) => x['codigo'])).toEqual(['consulta_precio']);
+  });
+
+  const PAGO = { evento: 'adelanto_aplicado', pase: { motivo: 'pago_en_revision' } };
+  const pases = async (t: string) => (await bitacora(t)).filter((x) => x['tipo'] === 'transferencia_humano').map((x) => x['codigo']);
+  it('protección de la conversación en un turno con pago: el pago se reporta como siempre', async () => {
+    const [t, o] = [tel(), tel()];
+    await entrante(t); await entrante(o);
+    await comun(t, { ...PAGO, riesgo: true }); await comun(o, PAGO);
+    expect(await bitacora(t)).toEqual(await bitacora(o));
+    expect(await pases(t)).toEqual(['pago_en_revision']);
+    const c = await leer(t);
+    expect([c['noContactar'], c['riesgoEn'] !== undefined, c['necesitaHumano'], c['noContactarSinPedido']]).toEqual([true, true, true, true]);
+    await comun(t, PAGO); await comun(o, PAGO);
+    expect(await bitacora(t)).toEqual(await bitacora(o));
+    expect(await pases(t), 'una sola línea en 24 horas').toEqual(['pago_en_revision']);
+  });
+  it.each([
+    ['con el mensaje', (t: string) => comun(t, PAGO)],
+    ['solo', (t: string) => llamar({ telefono: t, direccion: 'saliente', evento: 'transferido', motivo: 'pago_en_revision' })],
+  ])('un pago posterior a la protección de la conversación se reporta como siempre (%s)', async (_n, pagar) => {
+    const [t, o] = [tel(), tel()];
+    await entrante(t); await entrante(o);
+    await saliente(t); await comun(o);
+    for (let i = 0; i < 2; i += 1) { await pagar(t); await pagar(o); }
+    await saliente(t, false); await comun(o);
+    await pagar(t); await pagar(o);
+    expect(await bitacora(t)).toEqual(await bitacora(o));
+    expect(await pases(t)).toEqual(['pago_en_revision']);
+    expect((await leer(t))['necesitaHumano']).toBe(true);
+  });
+
+  it('protección de la conversación con el contacto bloqueado: queda fuera de lo automático y nada más cambia', async () => {
+    const [t, o] = [tel(), tel()];
+    for (const x of [t, o]) { await entrante(x); await ref(x).update({ bloqueada: true }); }
+    const mandar = async (x: string, extra: Record<string, unknown>) => { await llamar({ telefono: x, direccion: 'entrante', texto: 'hola', tipo: 'text', idMeta: `wamid.b.${x}`, ...extra }); return JSON.parse(JSON.stringify(contestado, (k, v) => (k === 'ventanaVenceEn' ? 'x' : v))) as unknown; };
+    expect(await mandar(t, { evento: 'no_contactar', riesgo: true })).toEqual(await mandar(o, {}));
+    const [c, comunes] = [await leer(t), await leer(o)];
+    expect(c['riesgoEn']).toBeDefined();
+    expect(Object.keys(c).filter((k) => k !== 'riesgoEn').sort()).toEqual(Object.keys(comunes).sort());
+    expect(await bitacora(t)).toEqual(await bitacora(o));
   });
 
   it('sin el módulo de la réplica no se escribe su campo', async () => {

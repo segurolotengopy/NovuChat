@@ -186,3 +186,28 @@ function ptgNivel(texto) {
 }
 /** ¿Se protege sin preguntarle a nadie? */
 function ptgProtege(texto) { return ptgNivel(texto) === 'si'; }
+const PTG_LEIDO = 1500;   // lo que se lee de un mensaje en el resto del turno
+const PTG_TOPE = 4096;    // lo más largo que puede ser un texto o un pie de WhatsApp
+/** Lo que el cliente escribió en ESTE mensaje, entero (el texto o el pie), y si el resto del turno lo lee recortado. `msg`: el de Meta. */
+function ptgEntero(msg) {
+  const m = msg || {};
+  const v = m.type === 'text' ? (m.text || {}).body : m.type === 'image' || m.type === 'document' ? (m[m.type] || {}).caption : '';
+  const crudo = typeof v === 'string' ? v : '';
+  return { texto: crudo.slice(0, PTG_TOPE).replace(/[\u0000-\u0009\u000b-\u001f\u007f\u2028\u2029]/g, ' '), cortado: crudo.length > PTG_LEIDO };
+}
+/** Lo que reconoce la lista en cada línea sola y en el texto corrido, por tramos que se pisan: una señal puede venir en cualquier parte de un texto largo o repartida en varios mensajes seguidos. */
+function ptgNiveles(texto) {
+  const niveles = texto.split('\n').map(ptgNivel);
+  const paso = PTG_MAX / 2;
+  for (let i = 0; i === 0 || i + paso < texto.length; i += paso) {
+    let tramo = texto.slice(i, i + PTG_MAX);
+    if (i > 0) tramo = tramo.replace(/^\S*/, '');   // nunca media palabra
+    if (i + PTG_MAX < texto.length) tramo = tramo.replace(/\S*$/, '');
+    niveles.push(ptgNivel(tramo));
+  }
+  return niveles;
+}
+/** ¿Se protege sin preguntarle a nadie? Lo inequívoco, y también una duda en un texto recortado: nadie más lo lee entero. */
+function ptgSegura(niveles, cortado) { return niveles.indexOf('si') >= 0 || (cortado && niveles.indexOf('duda') >= 0); }
+/** Lo mismo, sobre un mensaje recién llegado. */
+function ptgSeguraEnMensaje(msg) { const e = ptgEntero(msg); return ptgSegura(ptgNiveles(e.texto), e.cortado); }

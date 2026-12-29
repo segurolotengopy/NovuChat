@@ -18,17 +18,22 @@ function rvtConsultable(texto) {
   const n = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}]+/gu, ' ').trim();
   return n !== '' && !RVT_CORTESIA.test(n);
 }
-// Lo que reconoce la lista: en cada línea sola y en el texto corrido, por tramos que se pisan (una señal puede llegar repartida en varios mensajes seguidos). Se mira lo que llegó, antes del recorte del turno.
-function rvtNiveles(texto) {
-  const niveles = texto.split('\n').map(ptgNivel);
-  const paso = PTG_MAX / 2;
-  for (let i = 0; i === 0 || i + paso < texto.length; i += paso) {
-    let tramo = texto.slice(i, i + PTG_MAX);
-    if (i > 0) tramo = tramo.replace(/^\S*/, '');   // nunca media palabra
-    if (i + PTG_MAX < texto.length) tramo = tramo.replace(/\S*$/, '');
-    niveles.push(ptgNivel(tramo));
-  }
-  return niveles;
+// Lo que dijo el cliente, entero: el mensaje original o la transcripción, sin el recorte a 1.500 con el que trabaja el resto del turno. `cortado`: el turno leerá solo una parte.
+function rvtEntero(t, leer, texto) {
+  if (t.seleccionId || t.seleccionTitulo) return { texto: '', cortado: false };
+  if (t.tipo === 'audio') { const x = rvtDictado(leer('Transcribir audio')); return { texto: x, cortado: x.length > RVT_MAX }; }
+  const e = ptgEntero(((leer('Carga de entrada') || {}).messages || [])[0]);
+  return { texto: e.texto, cortado: e.cortado || texto.length > RVT_MAX };
+}
+// Todo el texto de la respuesta del transcriptor, cualquiera sea su forma.
+function rvtDictado(j) {
+  const partes = [];
+  const ver = (x, clave) => {
+    if (typeof x === 'string') { if (/^(?:text|transcription|output|response)$/.test(clave)) partes.push(x); }
+    else if (x && typeof x === 'object') Object.keys(x).forEach((k) => ver(x[k], Array.isArray(x) ? clave : k));
+  };
+  ver(j, '');
+  return partes.join(' ').replace(/\s+/g, ' ').trim();
 }
 // El pedido, sin el modelo (lo pone el nodo). Los números largos no viajan.
 function rvtPedido(texto) {
@@ -56,10 +61,11 @@ function rvtDecidir(correr, leer, fichas) {
   const plan = j.plan || {};
   const con = (mas) => [{ json: Object.assign({}, j, mas) }];
   const texto = rvtTexto(t, leer('Agrupar ráfaga'), j.textoCliente);
-  const niveles = rvtNiveles(texto).concat(rvtNiveles(String(j.textoCliente || '')));
+  const entero = rvtEntero(t, leer, texto);
+  const niveles = ptgNiveles(texto).concat(ptgNiveles(String(j.textoCliente || '')), ptgNiveles(entero.texto));
   const duda = niveles.some((x) => x !== '');
-  // Lo inequívoco protege sin preguntar, y también una duda en un texto más largo que lo que lee el modelo: su «no» no hablaría de lo que quedó afuera.
-  const segura = niveles.indexOf('si') >= 0 || (duda && texto.length > RVT_MAX);
+  // Lo inequívoco protege sin preguntar, y también una duda en un texto que el turno lee recortado: el «no» del modelo no hablaría de lo que quedó afuera.
+  const segura = ptgSegura(niveles, entero.cortado);
   // Ya protegida: una señal nueva renueva la marca, sin preguntar.
   if (plan.tipo === 'proteger') return duda && plan.nueva !== true ? con({ plan: Object.assign({}, plan, { nueva: true }) }) : items;
   const mudo = rvtMudo(plan);

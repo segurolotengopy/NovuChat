@@ -62,7 +62,7 @@ import {
   aplicarRespuestaDeCampana, campanaIdValido, contextoIdValido, hechosDeCampana, normalizarRespuestaDeCampana, respuestaPorValida,
 } from './core/conversacion/bajas.js';
 import {
-  aplicarTransferencia, limpiezaDePase, marcaDePase, marcaVigente, motivoDelPase, motivoDeTransferencia, paseSinLinea,
+  aplicarTransferencia, limpiezaDePase, marcaDePase, marcaVigente, motivoDelPase, motivoDeTransferencia, paseSinLinea, tocaMarcar,
 } from './core/turno/transferencia.js';
 import { aplicarEventoDeFactura, codigoDePedidoValido, ultimoPedidoParaElFlujo } from './core/turno/facturaPedido.js';
 
@@ -209,10 +209,10 @@ interface Entrante {
    */
   reglaCobro?: 2;
   /**
-   * SEÑAL DE CRISIS (05/11/2026), con `no_contactar` o con un `transferido` saliente: el flujo detectó una posible crisis
+   * SEÑAL DE CRISIS (05/11/2026), con `no_contactar` o en cualquier saliente: el flujo detectó una posible crisis
    * emocional de la persona. La ingesta escribe `riesgoEn` en la conversación (solo el servidor la
    * escribe; la consola no la apaga) y `reclamarRescates` nunca le escribe a ese contacto. Cualquier otro
-   * valor, o un `riesgo` con otro evento, se ignora sin error.
+   * valor, o un `riesgo` en un entrante con otro evento, se ignora sin error.
    */
   riesgo?: true;
   referencia?: string;
@@ -345,7 +345,8 @@ function normalizar(cuerpo: unknown): Entrante | null {
   const motivo = evento === 'transferido' ? motivoDeTransferencia(c['motivo']) : undefined;
   // El pase de un saliente: en un entrante se ignora y con otra forma también (el mensaje se cuenta igual).
   const pase = direccion === 'saliente' ? motivoDelPase(c['pase']) : undefined;
-  const riesgo = (evento === 'no_contactar' || (evento === 'transferido' && direccion === 'saliente')) && c['riesgo'] === true ? true as const : undefined;
+  // En un saliente vale con cualquier evento, o sin ninguno: el del turno (un pago) queda como está.
+  const riesgo = (evento === 'no_contactar' || direccion === 'saliente') && c['riesgo'] === true ? true as const : undefined;
   // Solo el código: cualquier otro campo del cuerpo (razón social, NIT) se ignora y no se guarda.
   const codigoPedido = evento === 'factura_dada' || evento === 'factura_sin'
     ? codigoDePedidoValido(c['codigoPedido']) ?? undefined : undefined;
@@ -937,7 +938,7 @@ export const ingesta = onRequest(
         ? await aplicarTransferencia(db, refConversacion, mensaje.motivo, Date.now(), inactividadMsDeFicha(ficha),
           mensaje.riesgo ? (conv) => ({ noContactar: true, riesgoEn: Timestamp.now(), ...camposSinPedido(ficha, conv) }) : undefined)
         : { resultado: 'rechazada', motivo: 'no_saliente' } as const;
-      if (r.resultado === 'rechazada' && !paseSinLinea(mensaje.motivo, mensaje.riesgo)) {
+      if (r.resultado === 'rechazada' && !paseSinLinea(mensaje.motivo)) {
         await registrar(tenantId, {
           tipo: 'entrada_descartada', resultado: 'rechazado', canal: 'sistema',
           telefono: mensaje.telefono, codigo: `transf_${r.motivo}`,
@@ -1103,7 +1104,7 @@ export const ingesta = onRequest(
       // «NO CONTACTAR», PARA EL CRM (28/12/2026): ¿lo pidió el cliente o el turno pasó a una persona? Lee antes de escribir, y solo
       // con un saliente que trae la marca. No cambia qué mensajes automáticos se frenan.
       const { pedido: pidioNoContactar, campos: camposDelPedido } = await separarNoContactar(tx, refConversacion, {
-        tenantId, ficha, conversacion: conversacion.data(), evento: mensaje.evento, direccion: mensaje.direccion,
+        tenantId, ficha, conversacion: conversacion.data(), evento: mensaje.riesgo ? 'no_contactar' : mensaje.evento, direccion: mensaje.direccion,
         tipo: mensaje.tipo, texto: mensaje.texto, riesgo: mensaje.riesgo, ahoraMs,
       });
       const previasDelMes = Number(metricasDoc?.get('conversaciones'));
@@ -1228,11 +1229,14 @@ export const ingesta = onRequest(
       // un contacto bloqueado no se le marca (igual que con el evento `transferido`), ni a una conversación que
       // ya tiene una persona (turno vigente). Sin lecturas nuevas.
       const marcaDelPaseVigente = marcaVigente(conversacion.get('necesitaHumano'), conversacion.get('necesitaHumanoEn'), ahoraMs);
-      const paseNuevo = mensaje.pase !== undefined && !estaBloqueada(conversacion.get('bloqueada')) && !marcaDelPaseVigente
+      const paseNuevo = mensaje.pase !== undefined && !estaBloqueada(conversacion.get('bloqueada')) && tocaMarcar(conversacion, mensaje.pase, ahoraMs)
         && turnoEfectivo(conversacion.get('turno'), { ultimoEntranteEn: conversacion.get('ultimoEntranteEn') },
           ahoraMs, inactividadMsDeFicha(ficha)).veredicto.motivo !== 'tomado'
         ? mensaje.pase : null;
-      const camposDelPase = paseNuevo !== null ? marcaDePase(ahoraMs) : {};
+      const camposDelPase = paseNuevo !== null ? marcaDePase(ahoraMs, paseNuevo, conversacion) : {};
+
+      // `riesgoEn` se escribe en las tres ramas (contacto bloqueado, corte y normal): solo excluye a la conversación de lo automático.
+      const camposDeRiesgo = mensaje.riesgo ? { riesgoEn: Timestamp.fromMillis(ahoraMs) } : {};
 
       // EL MENSAJE SE GUARDA SIEMPRE, también cortado: el comercio tiene que
       // ver QUIÉN le escribió mientras el asistente no atendía.
@@ -1325,6 +1329,7 @@ export const ingesta = onRequest(
           ...derivadosDeConversacion(),
           // Aquí no se enciende `noContactar`: solo se acepta quitar `noContactarSinPedido` ante un pedido.
           ...(pidioNoContactar ? camposDelPedido : {}),
+          ...camposDeRiesgo,
         }, { merge: true });
         escribirMensaje();
         const sinConteo = {
@@ -1361,6 +1366,7 @@ export const ingesta = onRequest(
           ...renovacionDeRetomada,
           ...camposDelPase,
           ...(pidioNoContactar ? camposDelPedido : {}), // como en la rama de contacto bloqueado
+          ...camposDeRiesgo,
         }, { merge: true });
         escribirMensaje();
         // CRM externo: el aviso a la bandeja de salida, en esta misma transacción (solo escribe; con el módulo apagado no hace nada).
@@ -1481,11 +1487,11 @@ export const ingesta = onRequest(
         // NO CONTACTAR (bloque 4): el paciente pidió que no le escriban, o el
         // turno pasó a una persona. Solo se ENCIENDE desde acá; apagarlo es un
         // acto de una persona del negocio, desde la consola.
-        ...(mensaje.evento === 'no_contactar' ? { noContactar: true } : {}),
+        ...(mensaje.evento === 'no_contactar' || mensaje.riesgo ? { noContactar: true } : {}),
         // Al lado, `noContactarSinPedido` si consta que el cliente no lo pidió: solo la lee la réplica al CRM.
         ...camposDelPedido,
         // Con la señal de crisis, además, `riesgoEn`: solo se ENCIENDE o se renueva desde acá.
-        ...(mensaje.evento === 'no_contactar' && mensaje.riesgo ? { riesgoEn: Timestamp.fromMillis(ahoraMs) } : {}),
+        ...camposDeRiesgo,
         // Derivados de Conversaciones (H1): trozos del teléfono y palabras del
         // nombre siempre; ultimoEntranteEn, ventanaVenceEn, noLeidos y sinLeer
         // SOLO con un entrante. Van al final y no pisan ningún campo de arriba
@@ -1710,8 +1716,8 @@ export const ingesta = onRequest(
           && typeof (peticion.body as Record<string, unknown>)['latenciaMs'] === 'number'
         ? { latenciaMs: (peticion.body as Record<string, number>)['latenciaMs'] } : {}),
     });
-    if ('paseNuevo' in veredicto && veredicto.paseNuevo && !paseSinLinea(veredicto.paseNuevo, mensaje.riesgo)) {
-      // Una línea por pase: solo la transacción que puso la marca llega aquí. El de un turno protegido marca sin dejar línea.
+    if ('paseNuevo' in veredicto && veredicto.paseNuevo && !paseSinLinea(veredicto.paseNuevo)) {
+      // Una línea por pase: solo la transacción que puso la marca llega aquí.
       await registrar(tenantId, {
         tipo: 'transferencia_humano', resultado: 'ok', canal: 'whatsapp',
         telefono: mensaje.telefono, conversacionId: idConversacion, codigo: veredicto.paseNuevo,
