@@ -1,7 +1,7 @@
 # Módulo `crm-externo`: aviso firmado de NovuChat hacia el CRM propio
 
 Versión 1 (PR 1, 21/12/2026) con el emisor desplegable y la réplica del miniCRM (26/12/2026). Interruptor: `crm-externo`
-en `tenants/{t}.modulos`. Sin dependencias (`dependeDe: []`), Function propia `emitirEventoCrm`, 0 mensajes de WhatsApp
+en `tenants/{t}.modulos`. Sin dependencias (`dependeDe: []`), Functions propias `emitirEventoCrm` y `abrirCrmExterno`, 0 mensajes de WhatsApp
 por conversación. **Apagado por omisión:** sin el módulo y sin destino no cambia nada en ningún comercio.
 
 > **Orden para encender.** (1) secreto `CRM_SALIDA_CLAVES` creado ANTES de fusionar (staging) y antes de la etiqueta
@@ -80,14 +80,14 @@ HMAC-SHA256 hexadecimal con prefijo `sha256=` sobre `${timestamp}.${cuerpo}`. Ca
 - `tenants/{t}/salidaCrm/{eventId}`: la bandeja (teléfono y nombre; TTL de 7 días en `vence`). La escribe la ingesta, en su transacción. No lleva `estado` al nacer: lo agrega el emisor al procesarla. Cerrada a todo cliente.
 - `tenants/{t}/crmExterno/destino`: `{ keyId, activo }`. Fuera de `config/` (que lee todo miembro). Cerrado. Lo escribe el script de alta.
 - `crmClaves/{keyId}`: quién es dueño de cada clave. Cerrada. La escribe el script de alta.
-- `plataforma/crmExterno`: `{ urlBase, retiroActivo, retiroDia?, retiroHora?, conteosDeRetiro? }`, la dirección del CRM, el interruptor y el horario del retiro, y sus totales. La lee solo el propietario; ningún cliente la escribe. Nunca en el repositorio. La escribe el script de alta (`--url-base`; contra producción exige `--confirmo-produccion crm-externo-url`).
+- `plataforma/crmExterno`: `{ urlBase, urlWeb?, retiroActivo, retiroDia?, retiroHora?, conteosDeRetiro? }`, la dirección del CRM, el interruptor y el horario del retiro, y sus totales. La lee solo el propietario; ningún cliente la escribe. Nunca en el repositorio. La escribe el script de alta (`--url-base`; contra producción exige `--confirmo-produccion crm-externo-url`).
 - `tenants/{t}/crmExterno/destino` admite además `telefonosExcluidos` (teléfonos de prueba: nunca salen).
 - `tenants/{t}/retirosCrm/{huella}`: un pedido de retiro, `{ eventId, estado, pedidoEn, saleEn, telefono?, intentos?, ultimoCodigo? }`. El teléfono está solo mientras sigue pendiente; el resto queda para siempre: es lo que impide volver a copiarlo. Cerrada a todo cliente, también al propietario.
 - `tenants/{t}/crmExterno/copiados`: `{ datos, hasta, enVuelo? }`, huellas cortas de los contactos que pudieron llegar al CRM. Cerrado.
 - `tenants/{t}/crmExterno/planilla`: el mapa de columnas para la réplica. Sin la columna `equipo.diagnostico`.
 - `tenants/{t}/crmExterno/replica`: `{ datos, revBase, falsoEn, conteos, fallasSeguidas, ultimoCodigo, consentimientosSinEntregar }`. `datos` es un texto JSON `ref -> { r, h, n?, p?, i?, e?, x?, f?, k?, s? }` (revisión, huella, cuándo se envió «no contactar», huella del teléfono, envío incierto, alguna vez enviada, rechazada, falló, fallas seguidas, el CRM ya no la guarda); `conteos` son solo números (`sin_id`, `sin_telefono`, `excluidas`, `riesgo`, `repetidas`, `tope_de_filas`). Sin teléfonos ni nombres a la vista, pero las huellas (aquí, en `copiados` y en `retirosCrm`) son seudónimos: quien conozca un teléfono puede recalcularlas, así que se tratan como datos personales. Cerrados como el resto.
 - El script es `scripts/modulos/crm-externo/alta-crm-externo.mjs` (seco por omisión; modos destino, `--planilla`, `--url-base`, `--retiro`, `--lote`, `--revertir`). CEAMI se rechaza en el alta y también al resolver el destino. `--revertir` borra destino, clave, planilla y `replica`, de la que solo conserva `revBase`. Nunca escribe `salidaCrm`. Al cambiar la `keyId` de un comercio borra, en la misma transacción, la clave anterior de ESE comercio.
-- Secreto único `CRM_SALIDA_CLAVES`: JSON `keyId -> clave de webhook` (la misma `keyId` del alta: no hay alias que pueda cruzar las claves de dos comercios). Lo carga `scripts/nube-crm-claves.sh` (la clave se pide por entrada estándar o sin eco; nunca como argumento). No es la clave del ticket «Abrir CRM».
+- Secreto único `CRM_SALIDA_CLAVES`: JSON `keyId -> clave de webhook` (la misma `keyId` del alta: no hay alias que pueda cruzar las claves de dos comercios) y `acceso:<tenant> -> { keyId, clave, portal }` para «Abrir CRM», con otra clave. Lo carga `scripts/nube-crm-claves.sh` (la clave se pide por entrada estándar o sin eco; nunca como argumento).
 
 ## Estados del evento
 
@@ -242,6 +242,41 @@ venció y el CRM no responde, la baja tampoco sale: la reemplaza el retiro, que 
 `copiados_al_tope`); la bandeja se junta de a 1000 eventos por pasada (`cosecha_al_tope`). La hoja no cambia: el retiro es
 solo del CRM. `external_ref` y el `event_id` de `lead.synced` siguen siendo huellas sin clave.
 
+## «Abrir CRM» desde la consola (`acceso.ts`, `abrirCrm.ts`, 28/12/2026)
+
+**Apagado por omisión, por comercio.** `abrirCrmExterno({ tenantId })` devuelve `{ direccion }`: la web del CRM con un permiso de
+un solo uso que dura 60 s, `/p/<portal>#ticket=<keyId>.<claims>.<firma>`. El contrato es del CRM; `verificador-de-tickets.ts`
+(pruebas) transcribe su validación. No depende de que el módulo esté en `tenants.modulos`: tiene su propio interruptor.
+
+| Qué exige | De dónde sale |
+|---|---|
+| Administrador de ESE comercio, con contraseña y correo verificado. Operador, otro comercio, propietario y soporte: no | token, y otra vez la cuenta en Auth (rol, habilitada, sesiones vigentes, correo) |
+| Comercio `activo` y no excluido | `tenants/{t}` |
+| `accesoConsola === true` | `tenants/{t}/enlaces/crm-externo`: lo lee solo su administrador, no lo escribe ningún cliente |
+| Dirección web, solo https | `plataforma/crmExterno.urlWeb` (no es `urlBase`, la de los avisos) |
+| Clave de tickets, `keyId` y portal | `CRM_SALIDA_CLAVES`, entrada `acceso:<tenant>` |
+| Hasta 20 por hora, persona y comercio | `tenants/{t}/crmExterno/apertura_{uid}` |
+
+- **Errores:** `unauthenticated`, `invalid-argument`, `permission-denied`, `failed-precondition` (apagado o comercio no activo),
+  `unavailable` (falta la clave, el portal o la dirección, o un servicio no respondió) y `resource-exhausted`. El mensaje no dice qué
+  falta; el registro sí, con un código (`sin_acceso`, `sin_direccion`…).
+- **El ticket, el portal y la dirección** van solo en la respuesta: nunca a registros, Firestore ni parámetros de consulta. La
+  auditoría (`crm_externo_abierto`) lleva uid, rol y hora, en la misma transacción que el contador.
+- **Por qué no hay un secreto nuevo.** Declarar un `defineSecret` que no existe hace fallar el despliegue de TODAS las Functions, en
+  staging y en producción. La entrada va en el secreto que ya existe, con los permisos que ya tiene. El objeto y los dos puntos de
+  `acceso:` la hacen invisible para el lector de claves de webhook. La clave sigue siendo PROPIA: el script y el servidor rechazan
+  una que sea de un webhook o de otro comercio. Costo de la decisión: las tres Functions del módulo pueden leer las dos claves; ya
+  compartían la cuenta `sa-functions`.
+- **Orden para encender un comercio:** (1) el CRM genera la clave de tickets y el enlace privado; (2) `nube-crm-claves.sh
+  --agregar-acceso <tenant> --key-id-ticket <keyId>`; (3) desplegar: las Functions fijan la versión del secreto al desplegarse, así que
+  cargar la clave antes de la etiqueta evita un segundo despliegue; (4) `acceso-consola.mjs --url-web <url>`, una sola vez; (5)
+  `acceso-consola.mjs --tenant <tenant> --acceso encender`. Si Google responde 403, `nube-visor.sh --servicio abrircrmexterno`.
+- **Apagar:** `acceso-consola.mjs --tenant <tenant> --acceso apagar`. Vale en el acto, sin desplegar, pero no cierra una sesión ya
+  abierta en el CRM (hasta 1 hora). `alta-crm-externo.mjs --revertir` no lo apaga.
+- **Rotar la clave o el enlace:** `--quitar-acceso`, `--agregar-acceso` y redesplegar. Hasta entonces el CRM rechaza el ingreso.
+- **Staging:** `nube-crm-claves.sh` es solo de producción. En staging la función se despliega y responde `unavailable`.
+- **Costo por apertura:** 1 lectura de Auth, 4 lecturas y 2 escrituras. 0 mensajes.
+
 ## Costo
 
 Mensajes de WhatsApp: 0. Comercios sin el módulo: 0; la pasada horaria suma **una consulta** (`tenants` con el módulo),
@@ -263,13 +298,13 @@ intento de escritura por hora mientras haya pendientes de más de 10 días. Índ
 ## Lo que no hace
 
 `lead.captured` (devolvería la tarjeta a la etapa inicial), `conversation.summary`, el evento `transferido` (PR 2; hoy el único origen de
-`handoff.requested` es el uso extendido), el sentido CRM → WhatsApp y la consola.
+`handoff.requested` es el uso extendido), y el sentido CRM → WhatsApp.
 
 ## Exigencias del PR del disparador (PR 1b): estado
 
 - Hecho: `onDocumentCreated` con reserva transaccional.
 - Hecho: la dirección se valida al conectar (`lookup` propio, `envio.ts`), con prueba de DNS que cambia.
-- Hecho, con cambio: un secreto único `CRM_SALIDA_CLAVES`; lo declaran `emitirEventoCrm` y `reconciliarEditoresCrm`. Las
+- Hecho, con cambio: un secreto único `CRM_SALIDA_CLAVES`; lo declaran `emitirEventoCrm`, `reconciliarEditoresCrm` y `abrirCrmExterno`. Las
   Functions comparten `sa-functions`, así que el `secretAccessor` es de esa cuenta, no de una sola Function.
 - Hecho: rangos reservados adicionales (`esDestinoDelCrm`, sobre `esDestinoPublico`, sin tocar Central).
 - Evaluado: TTL de la bandeja. 48 h alcanzan (un evento caduca a las 24 h) y reducirían la retención del teléfono y el

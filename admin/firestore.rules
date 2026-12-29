@@ -1233,6 +1233,8 @@ service cloud.firestore {
         allow get: if documento == 'minicrm' && esAdmin(tenantId);
         allow get: if documento == 'manual-operador' && esPersonaDelNegocio(tenantId);
         allow get: if documento == 'manual-admin' && esAdmin(tenantId);
+        // El interruptor del botón «Abrir CRM» (28/12/2026): solo `accesoConsola`. Lo escribe NovuChat con su script.
+        allow get: if documento == 'crm-externo' && esAdmin(tenantId);
         allow create, update, delete: if false;
       }
 

@@ -71,6 +71,7 @@ const SERVICIOS = [
   [ADJUNTO, 'enviarAdjuntoComoPersona'], [LEER_ADJUNTO, 'leerAdjuntoPersona'],
   [ALIAS_PEDIR, 'pedirAliasArs'], [ALIAS_COTEJAR, 'cotejarAliasArs'],
   ['reiniciartelefono', 'reiniciarTelefono'],
+  ['abrircrmexterno', 'abrirCrmExterno'],
 ] as const;
 const urlDe = (s: string) => `https://${s}-${NUMERO_FALSO}.us-east1.run.app`;
 
@@ -812,6 +813,7 @@ describe('nube-visor.sh: la fuente', () => {
       ['SERVICIO_ALIAS_PEDIR', 'pediraliasars'], ['FUNCION_ALIAS_PEDIR', 'pedirAliasArs'],
       ['SERVICIO_ALIAS_COTEJAR', 'cotejaraliasars'], ['FUNCION_ALIAS_COTEJAR', 'cotejarAliasArs'],
       ['SERVICIO_REINICIO', 'reiniciartelefono'], ['FUNCION_REINICIO', 'reiniciarTelefono'],
+      ['SERVICIO_ABRIR_CRM', 'abrircrmexterno'], ['FUNCION_ABRIR_CRM', 'abrirCrmExterno'],
     ] as const) expect(codigo).toContain(`readonly ${c}="${v}"`);
     expect(codigo).toContain('readonly SERVICIO_VISOR="vercomprobante"');
     expect(codigo).toContain('readonly FUNCION_VISOR="verComprobante"');
@@ -820,7 +822,7 @@ describe('nube-visor.sh: la fuente', () => {
     expect(codigo).toContain('readonly SERVICIO FUNCION');
     // Solo dieciocho asignaciones de SERVICIO, y desde las constantes.
     expect([...codigo.matchAll(/\bSERVICIO="([^"]*)"/g)].map((m) => m[1])).toEqual([
-      '$SERVICIO_VISOR', '$SERVICIO_BUSCADOR', '$SERVICIO_ENVIAR', '$SERVICIO_ADJUNTO', '$SERVICIO_TOMAR', '$SERVICIO_DEVOLVER', '$SERVICIO_RECLAMAR', '$SERVICIO_CONFIRMAR', '$SERVICIO_RESCATES', '$SERVICIO_GUARDAR', '$SERVICIO_LEER_ADJUNTO', '$SERVICIO_MEDIO', '$SERVICIO_BLOQUEAR', '$SERVICIO_DESBLOQUEAR', '$SERVICIO_RETOMAR', '$SERVICIO_ALERTAS', '$SERVICIO_ALIAS_PEDIR', '$SERVICIO_ALIAS_COTEJAR', '$SERVICIO_REINICIO']);
+      '$SERVICIO_VISOR', '$SERVICIO_BUSCADOR', '$SERVICIO_ENVIAR', '$SERVICIO_ADJUNTO', '$SERVICIO_TOMAR', '$SERVICIO_DEVOLVER', '$SERVICIO_RECLAMAR', '$SERVICIO_CONFIRMAR', '$SERVICIO_RESCATES', '$SERVICIO_GUARDAR', '$SERVICIO_LEER_ADJUNTO', '$SERVICIO_MEDIO', '$SERVICIO_BLOQUEAR', '$SERVICIO_DESBLOQUEAR', '$SERVICIO_RETOMAR', '$SERVICIO_ALERTAS', '$SERVICIO_ALIAS_PEDIR', '$SERVICIO_ALIAS_COTEJAR', '$SERVICIO_REINICIO', '$SERVICIO_ABRIR_CRM']);
     // Solo las ocho HTTP (seis del flujo n8n con credencial de número, la alerta operativa y los dos del alias) son de tipo http.
     expect([...codigo.matchAll(/TIPO="http"/g)]).toHaveLength(8);
     expect(codigo).not.toMatch(/NUBE_VISOR_(SERVICIO|ADC)/);

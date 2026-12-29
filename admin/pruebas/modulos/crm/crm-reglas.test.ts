@@ -229,3 +229,32 @@ describe('enlaces/manual-operador y enlaces/manual-admin: el operador NO ve el m
     await assertFails(getDocs(collection(operA(), `tenants/${A}/enlaces`)));
   });
 });
+
+// -----------------------------------------------------------------------------
+// enlaces/crm-externo — el interruptor de «Abrir CRM» (28/12/2026): lo lee solo el admin de ESE comercio; nadie lo escribe.
+// -----------------------------------------------------------------------------
+describe('enlaces/crm-externo: quién lee y nadie escribe', () => {
+  const ruta0 = `tenants/${A}/enlaces/crm-externo`;
+  const propietarioNc = () => entorno.authenticatedContext('u-novuchat', {
+    nc: { t: {}, v: 1, p: true }, firebase: { sign_in_provider: 'google.com', identities: {} }, email_verified: true,
+  }).firestore();
+  const sinSesion = () => entorno.unauthenticatedContext().firestore();
+  const sembrar = () => entorno.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), ruta0), { accesoConsola: false }); });
+  it('el admin del comercio lo lee', async () => {
+    await sembrar();
+    await assertSucceeds(getDoc(doc(adminA(), ruta0)));
+  });
+  it('NIEGA: ni el operador, ni otro comercio, ni el propietario de NovuChat, ni sin sesión', async () => {
+    await sembrar();
+    for (const db of [operA(), adminB(), propietarioNc(), sinSesion()]) await assertFails(getDoc(doc(db, ruta0)));
+  });
+  it('NIEGA: nadie lo crea, lo enciende ni lo borra desde un cliente, tampoco su admin', async () => {
+    const todos = [adminA(), operA(), adminB(), propietarioNc(), sinSesion()];
+    for (const db of todos) await assertFails(setDoc(doc(db, ruta0), { accesoConsola: true }));
+    await sembrar();
+    for (const db of todos) {
+      await assertFails(updateDoc(doc(db, ruta0), { accesoConsola: true }));
+      await assertFails(deleteDoc(doc(db, ruta0)));
+    }
+  });
+});
