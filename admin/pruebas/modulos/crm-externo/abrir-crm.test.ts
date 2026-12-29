@@ -20,7 +20,7 @@ for (const n of ['info', 'warn', 'error', 'log', 'debug', 'write']) vi.spyOn(log
 const T = 'abrir-crm-a';
 const OTRO = 'abrir-crm-b';
 const UID = 'uid-admin';
-const CORREO = 'admin@comercio.test';
+const CORREO = 'admin@ejemplo.com';
 const AHORA = Date.UTC(2026, 11, 28, 15, 0, 20, 400);
 const AUTH_TIME = AHORA / 1000 - 600;
 const WEB = 'https://crm.ejemplo.test';
@@ -28,7 +28,7 @@ const KID_WEBHOOK = 'webhook-de-prueba-a';
 const KID_TICKET = 'ticket-de-prueba-a';
 const CLAVE_WEBHOOK = 'w'.repeat(40);
 const CLAVE_TICKET = 't'.repeat(40);
-const PORTAL = 'portal_de-prueba_0123456789abcdef';
+const PORTAL = 'portal_de-prueba_abcdefghijklmnop';
 const ACCESO = { keyId: KID_TICKET, clave: CLAVE_TICKET, portal: PORTAL };
 const mapa = (acceso: unknown = ACCESO, extra: Record<string, unknown> = {}) => JSON.stringify({ [KID_WEBHOOK]: CLAVE_WEBHOOK, [`acceso:${T}`]: acceso, ...extra });
 
@@ -37,7 +37,7 @@ const pedido = (rol: string | null, o: { tenant?: unknown; proveedor?: string; v
   auth: rol === null ? undefined : {
     uid: o.uid ?? UID,
     token: {
-      nc: { v: 1, ...(o.propietario ? { p: true } : {}), t: rol === '' ? {} : { [o.en ?? T]: rol } }, email: 'del-token@viejo.test',
+      nc: { v: 1, ...(o.propietario ? { p: true } : {}), t: rol === '' ? {} : { [o.en ?? T]: rol } }, email: 'del-token@ejemplo.com',
       email_verified: o.verificado ?? true, auth_time: AUTH_TIME, firebase: { sign_in_provider: o.proveedor ?? 'password' },
     },
   },
@@ -98,7 +98,7 @@ describe('contrato con el CRM', () => {
     expect(canjear(crm, b!.portal, b!.ticket, AHORA).ok).toBe(true);
   });
   it('quien llama no agrega ni cambia claims', async () => {
-    const r = await abrir(pedido('admin', { datos: { role: 'owner', uid: 'otro', email: 'otro@x.test', isPlatformOwner: true, exp: 9e9, urlWeb: 'https://malo.test' } }));
+    const r = await abrir(pedido('admin', { datos: { role: 'owner', uid: 'otro', email: 'otro@ejemplo.com', isPlatformOwner: true, exp: 9e9, urlWeb: 'https://malo.test' } }));
     const { portal, ticket } = leerDireccion(r.direccion)!;
     expect(canjear(elCrm(), portal, ticket, AHORA)).toMatchObject({ ok: true, claims: { role: 'admin', uid: UID, email: CORREO } });
     expect(r.direccion).not.toContain('malo.test');
@@ -156,7 +156,7 @@ describe('NIEGA por estado del comercio', () => {
     const claves = JSON.stringify({ 'acceso:ceami': ACCESO });
     await expect(abrir(pedido('admin', { tenant: 'ceami', en: 'ceami' }), { cuenta: cuenta({ customClaims: c }), claves })).rejects.toMatchObject({ code: 'failed-precondition' });
   });
-  it.each([[undefined], ['http://crm.ejemplo.test'], ['https://10.0.0.1'], ['https://u:p@crm.ejemplo.test'], ['https://crm.ejemplo.test/ruta'], ['https://crm.ejemplo.test?x=1'], ['javascript:alert(1)']])('dirección web %s', async (urlWeb) => {
+  it.each([[undefined], ['http://crm.ejemplo.test'], ['https://10.0.0.1'], ['https://u:p@crm.ejemplo.com'], ['https://crm.ejemplo.test/ruta'], ['https://crm.ejemplo.test?x=1'], ['javascript:alert(1)']])('dirección web %s', async (urlWeb) => {
     await db.doc('plataforma/crmExterno').set({ urlBase: WEB, ...(urlWeb === undefined ? {} : { urlWeb }) });
     await niega('unavailable', abrir());
   });

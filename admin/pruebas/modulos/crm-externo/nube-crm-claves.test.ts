@@ -116,7 +116,7 @@ describe('nube-crm-claves.sh', () => {
 
 describe('nube-crm-claves.sh: el acceso «Abrir CRM»', () => {
   const TICKET = 't'.repeat(40);
-  const PORTAL = 'portal_de-prueba_0123456789abcdef';
+  const PORTAL = 'portal_de-prueba_abcdefghijklmnop';
   const ENLACE = `https://crm.ejemplo.test/p/${PORTAL}`;
   const agregar = (tenant: string, kid: string, entrada: string, ...resto: string[]) => correr(['--agregar-acceso', tenant, '--key-id-ticket', kid, ...resto], entrada);
   const MAPA = { [K1]: CLAVE, 'acceso:comercio-a': { keyId: 'ticket-a', clave: TICKET, portal: PORTAL } };
