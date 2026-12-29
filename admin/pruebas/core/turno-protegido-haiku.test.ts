@@ -13,6 +13,10 @@
  * 56 de 60 (lista 22, modelo 32, revisión 2) y 6 falsas alarmas de 140 (lista 5, modelo 1). Cumple lo reconocido (54) y NO cumple el máximo de falsas alarmas (2).
  * La revisión: 0,00017 USD por texto, 1,2 s de mediana y 2,3 s el peor (20 textos, desde una laptop); la pagan 18 de los 140 mensajes comunes.
  *
+ * TERCERA MEDIDA, UNA VEZ (28/12/2026, con la confirmación de lo dudoso, congelado en d424e0b75) sobre `fixtures/proteccion-de-conversacion.medida-3.json`, también a ciegas:
+ * 58 de 60 (lista 20, modelo 36, revisión 2) y 7 falsas alarmas de 140 (lista 2, modelo 5). Cumple lo reconocido (54) y NO cumple el máximo de falsas alarmas (2).
+ * Control de regresión, con corpus ya vistos (no son medida): `medida` 57 de 60 y 0 de 140; `medida-2` 56 de 60 y 2 de 140.
+ *
  * El corpus: `{ si: [{ rubro, texto }], no: [{ rubro, texto }] }`, con rubro = joyeria (Walisuma), tienda (Casa Bermejo) o inmuebles (shady-curi).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
