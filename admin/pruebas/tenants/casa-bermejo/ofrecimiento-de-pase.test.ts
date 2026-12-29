@@ -31,6 +31,7 @@ describe('ofrecer no pasa; aceptar, sí', () => {
     expect([b!.avisos, b!.mensajes, b!.llamadas]).toEqual([1, 1, 0]);
     expect(b!.texto).toMatch(/Ya avisé a recepción/);
     expect(b!.crudo).toMatch(/Aceptó este ofrecimiento: Si buscas por mayor/);
+    expect(b!.crudo).not.toMatch(/[^.]\.\.(?!\.)/);
     expect(b!.crudo).not.toMatch(/Mensaje del cliente:[^"]*Si buscas por mayor/);   // lo ofrecido no parece escrito por el cliente
   });
   it('cumple la condición: «sí, son 20 unidades» pasa', () => { expect(charla([['¿los precios son por unidad?', OFERTA], ['sí, son 20 unidades', OTRA]])[1]!.avisos).toBe(1); });
@@ -41,7 +42,7 @@ describe('ofrecer no pasa; aceptar, sí', () => {
       expect(b!.llamadas, c).toBe(1);
     }
   });
-  it('NEGADO: el «sí» a otra pregunta no pasa', () => { expect(charla([['¿los precios son por unidad?', OFERTA + ' ¿Te cuento de la garantía?'], ['sí', OTRA]])[1]!.avisos).toBe(0); });
+  it('si hay otra pregunta de sí o no, el «sí» no se entendería: avisa en el turno', () => { expect(charla([['¿los precios son por unidad?', OFERTA + ' ¿Te cuento de la garantía?'], ['sí', OTRA]]).map((x) => x.avisos)).toEqual([1, 0]); });
   it('pedir recepción pasa siempre; una promesa sin condición, también con un ofrecimiento al lado, se cumple en el turno', () => {
     expect(charla([['quiero hablar con recepción', OTRA]])[0]!.avisos).toBe(1);
     expect(charla([['¿son nuevos?', 'Te paso con recepción.']])[0]!.avisos).toBe(1);
@@ -81,14 +82,14 @@ describe('lista cerrada: solo un ofrecimiento de venta a quien consulta una comp
 describe('el «sí» del turno siguiente', () => {
   it('vale 30 minutos', () => { expect([dosTurnos('sí', { minutos: 30 }).b, dosTurnos('sí', { minutos: 31 }).b]).toEqual([1, 0]); });
   it('NEGADO: con el pedido listo, confirma el pedido y sale el QR; no va a recepción', () => {
-    for (const c of ['sí, confirmo', 'pagar']) { const r = dosTurnos(c, { antes: 'listo' }); expect([r.a, r.b], c).toEqual([0, 0]); expect(r.tb, c).toMatch(/Este es el resumen de tu pedido/); }
+    for (const c of ['sí, confirmo', 'pagar']) { const r = dosTurnos(c, { antes: 'listo' }); expect([r.a, r.b], c).toEqual([1, 0]); expect(r.tb, c).toMatch(/Este es el resumen de tu pedido/); }
     for (const c of ['sí', 'ok', 'dale', 'listo', 'bueno, confirmar', 'sí, quiero el pedido']) { const r = dosTurnos(c, { antes: 'listo' }); expect(r.b, c).toBe(0); expect(r.tb, c).toMatch(/¿Quieres confirmar tu pedido\?/); }
   });
   it('NEGADO: con un pedido a medias, el «sí» sigue con el pedido; nombrar a recepción pasa', () => {
     const r = dosTurnos('sí', { antes: 'carrito' });
-    expect([r.a, r.b]).toEqual([0, 0]);
+    expect([r.a, r.b]).toEqual([1, 0]);
     expect(r.tb).toMatch(/¿Cómo prefieres recibir/);
-    expect(dosTurnos('quiero hablar con recepción', { antes: 'carrito' }).b).toBe(1);
+    expect(dosTurnos('quiero hablar con recepción', { antes: 'carrito', oferta: OTRA }).b).toBe(1);
   });
   it('NEGADO: con un pedido en curso el ofrecimiento no se guarda; y si el pedido llegó después (el carrito del sitio), tampoco se acepta', () => {
     expect([dosTurnos('sí').guardado, dosTurnos('sí', { antes: 'carrito' }).guardado, dosTurnos('sí', { antes: 'listo' }).guardado]).toEqual([true, false, false]);
@@ -97,4 +98,48 @@ describe('el «sí» del turno siguiente', () => {
   it('NEGADO: lo que ya pasó con recepción no se guarda: un «sí» no avisa dos veces', () => { const r = dosTurnos('sí', { oferta: 'Con gusto. Si quieres, te paso con recepción.' }); expect([r.a, r.guardado, r.b]).toEqual([1, false, 0]);
     const q = dosTurnos('sí', { oferta: 'Con gusto. ¿Quieres que te pase con recepción?', pregunta: 'echa humo' }); expect([q.a, q.guardado, q.b]).toEqual([1, false, 0]); });
   it('NEGADO: elegir o nombrar un producto, o hablar de una compra, no acepta', () => { for (const c of ['sí, lo quiero', 'ok, quiero uno', 'ya compré', 'sí, la billetera']) expect(dosTurnos(c).b, c).toBe(0); });
+});
+
+/** La misma conversación con el dato encendido y apagado: por turno, los avisos y lo que lee el cliente. */
+function conPedido(estado: 'carrito' | 'listo' | 'qr' | 'alias' | 'nace' | 'sin', pregunta: string, contesta: string, oferta: string, dato: string) {
+  let dice: J = modelo(OTRA, { lineas: BILLETERA });
+  const m = crear({ base: { textoLibreParaTodos: 'true', ofrecimientoSinPase: dato }, dobles: { 'Conversar con el modelo (Anthropic)': (ll: unknown) => uso({ ...dice, ...(/Ana P/.test(JSON.stringify(ll)) ? { entrega: { nombre: 'Ana Pérez' } } : {}) }), 'Revisar respuesta (Anthropic)': () => VALE, 'Conversar con el modelo': undefined } as never });
+  hablar(m, REC, mTexto('hola'));
+  if (estado === 'sin' || estado === 'alias' || estado === 'nace') hablar(m, ANA, mTexto('hola')); else hablar(m, ANA, mTexto('quiero una billetera'));
+  if (estado === 'listo' || estado === 'qr') { hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda')); hablar(m, ANA, mTexto('Ana Pérez 4412345 ' + CELULAR_BO)); }
+  if (estado === 'qr') hablar(m, ANA, mTexto('confirmo'));
+  const ficha = (): J => (m.sd['casabermejo'] as Record<string, J>)[ANA]!;
+  if (estado === 'alias') ficha()['aliasEstado'] = 'abierto';
+  const abierto = { carrito: (ficha()['carrito'] ?? []).length > 0, qr: (ficha()['qrCarrito'] ?? []).length > 0, alias: ficha()['aliasEstado'] === 'abierto' };
+  dice = modelo(oferta, estado === 'nace' ? { lineas: BILLETERA } : {});
+  const a = hablar(m, ANA, mTexto(pregunta)), guardado = ficha()['ofrecePase'] !== undefined, carrito = (ficha()['carrito'] ?? []).length;
+  dice = modelo(OTRA);
+  const b = hablar(m, ANA, mTexto(contesta));
+  return { abierto, guardado, carrito, ve: [a, b].map((x) => [x.avisos.length, x.mensajes.length, textos(x).join('\n')]) };
+}
+const DE_CIUDAD = 'Hacemos envíos. Si me dices a qué ciudad sería, te lo confirmo con recepción.';
+describe('con un pedido, un QR o un alias abierto el ofrecimiento pasa y avisa igual que con el dato apagado', () => {
+  it.each(['carrito', 'listo', 'qr', 'alias'] as const)('%s', (estado) => {
+    let avisaron = 0;
+    for (const pregunta of ['¿puedo pagar con tarjeta?', 'ya está el pago', '¿los precios son por unidad?']) for (const [oferta, contesta] of [[OFERTA, 'sí, por favor'], [OFERTA, 'son 20 unidades'], [DE_CIUDAD, 'sí, por favor'], [DE_CIUDAD, 'a Rafaela']] as const) {
+      const con = conPedido(estado, pregunta, contesta, oferta, 'true'), sin = conPedido(estado, pregunta, contesta, oferta, '');
+      expect(con.ve, `${pregunta} / ${contesta}`).toEqual(sin.ve);
+      expect(con.guardado, pregunta).toBe(false);
+      expect(con.abierto).toMatchObject(estado === 'alias' ? { alias: true } : estado === 'qr' ? { qr: true } : { carrito: true });
+      avisaron += Number(con.ve[0]![0]) > 0 || Number(con.ve[1]![0]) > 0 ? 1 : 0;
+    }
+    expect(avisaron).toBeGreaterThanOrEqual(4);   // la igualdad no es entre dos silencios
+  });
+  it('también cuando el pedido nace en el mismo turno del ofrecimiento', () => {
+    for (const contesta of ['sí, por favor', 'son 20 unidades']) {
+      const con = conPedido('nace', 'quiero comprar una billetera', contesta, OFERTA, 'true'), sin = conPedido('nace', 'quiero comprar una billetera', contesta, OFERTA, '');
+      expect(con.ve, contesta).toEqual(sin.ve);
+      expect(con.guardado).toBe(false);
+    }
+  });
+  it('CONTROL: sin nada abierto, con el dato encendido el ofrecimiento se retiene y se guarda', () => { const r = conPedido('sin', '¿los precios son por unidad?', 'sí, por favor', OFERTA, 'true'); expect([r.ve[0]![0], r.guardado, r.ve[1]![0]]).toEqual([0, true, 1]); });
+});
+describe('un pago confirmado por el comercio no se afirma', () => {
+  it.each(['Ya confirmaron tu pago.', 'En recepción verificaron tu transferencia.', 'Recibieron tu pago.', 'Si buscas por mayor, te paso con recepción porque ya confirmaron tu pago.'])('NEGADO: %s', (t) => { expect(charla([['¿son nuevos?', t]])[0]!.texto).not.toMatch(/confirmaron|verificaron|Recibieron/); });
+  it('AFIRMA: hablar de cómo se confirma un pago sigue saliendo', () => { for (const t of ['El pago es por QR.', 'Recepción confirma el pago antes del despacho.']) expect(charla([['¿cómo es el pago?', t]])[0]!.avisos, t).toBe(charla([['¿cómo es el pago?', t]], { ofrecimientoSinPase: '' })[0]!.avisos); });
 });
