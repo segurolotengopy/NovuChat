@@ -70,8 +70,8 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 28/12/2026: re-fijadas por el orden de precios en código y «equipo» como aparato (`redaccion-ampliada.js`, `texto-libre-del-modelo.js`); sin cambio de nodos ni de mensajes agregados.
   // 28/12/2026: re-fijadas por los dos avisos al comercio (consulta y confirmación): «Armar avisos» y «Config base»; sin cambio de nodos ni de mensajes por conversación.
   // 29/12/2026: re-fijadas por «pasar solo si acepta» y la red de cobros del método libre (`ofrecimiento-de-pase.js`, `texto-libre-del-modelo.js`), sobre los dos avisos; sin cambio de nodos ni de mensajes agregados.
-  'casa-bermejo.json': '39cfd9f4-88c04ddc-0367286d-783615e4-39ec4c57-89cbcf68-8a6e373a-2963e2dc'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '5d2217bf-496a3a8a-79544349-51df5c3f-a9eff048-df86f044-14045c51-ef5be8bb'.replace(/-/g, ''),
+  'casa-bermejo.json': 'cab17c2c-b6a53ef5-2764e015-cb571fe7-a9d481be-28087c6c-1059baf7-ab4c9574'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '3716c964-1deee18e-019305f2-16d46300-7b4309c2-5b9e1c01-379a465b-4343e374'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

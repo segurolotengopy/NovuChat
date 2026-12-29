@@ -578,7 +578,7 @@ function rxPaseQueCabe(util, pase, conUtil, conFijo, vestir, trata) {
 }
 function rxUtilConLoPreguntado(util, libre, trata) {
   const corto = rxUtilQueCabe(util, libre);
-  if (typeof trata !== 'function') return corto;
+  if (typeof trata !== 'function' || corto.split(/\n{2,}/).some((b) => trata(b))) return corto;   // la respuesta ya está en lo que cabe
   const bloques = util.split(/\n{2,}/), sale = corto.split(/\n{2,}/), faltan = bloques.filter((b) => trata(b) && !sale.includes(b.trimEnd()));
   const cola = faltan.join('\n\n');
   if (faltan.length === 0 || cola.length > libre || faltan.some((b) => /:\s*$/.test(b))) return corto;

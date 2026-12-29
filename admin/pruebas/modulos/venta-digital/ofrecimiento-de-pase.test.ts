@@ -157,7 +157,7 @@ describe('cuando sí pasa y la respuesta no cabe, queda el párrafo que contesta
     expect(r.length).toBeLessThanOrEqual(1000); expect(r.endsWith(`${envio}\n\n${pase}`)).toBe(true); expect(r).toContain('modelo número 1:'); expect(sale(`${lista}\n\n${envio}`)).not.toContain('encomienda');
   });
   it('NEGADO: sin pregunta por el envío, si ya cabía, si es muy largo o si es un título suelto, igual que antes', () => {
-    for (const [u, f] of [[`${lista}\n\n${envio}`, () => false], [`${envio}\n\n${lista}`, trata], [`${lista}\n\n${envio.repeat(20)}`, trata], [`${lista}\n\nEnvíos:\n\nPor encomienda.`, trata], [envio, trata]] as const) expect(sale(u, f), u.slice(0, 40)).toBe(sale(u));
+    for (const [u, f] of [[`${lista}\n\n${envio}`, () => false], [`${envio}\n\n${lista}`, trata], [`${envio}\n\n${lista}\n\nTe cuento los pasos del envío.`, trata], [`${lista}\n\n${envio.repeat(20)}`, trata], [`${lista}\n\nEnvíos:\n\nPor encomienda.`, trata], [envio, trata]] as const) expect(sale(u, f), u.slice(0, 40)).toBe(sale(u));
   });
 });
 
