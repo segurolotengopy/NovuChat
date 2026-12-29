@@ -69,7 +69,7 @@ function vxResolverComprobante(c) {
   const lineas = pedConNombres(f.qrCarrito, c.vendibles);
   const total = lineas.length ? vcTotalCentavos(lineas) : (c.cobro.monto !== null ? Math.round(c.cobro.monto * 100) : null);
   const totalTexto = total !== null && total > 0 ? vcMonto(total) : '';
-  const pedido = (cotejo) => ({ tipo: 'pedido', clave: 'pedido', lineas: lineas, total: total, entrega: f.entrega, cotejo: cotejo, repetido: false, nota: vxNs.limpiarNota(f.nota, 500) });
+  const pedido = (cotejo) => ({ tipo: 'pedido', clave: 'pedido', comprobante: true, resultado: d.resultado, diferencias: d.resultado === 'cuadra' ? '' : d.diferencia, lineas: lineas, total: total, entrega: f.entrega, cotejo: cotejo, repetido: false, nota: vxNs.limpiarNota(f.nota, 500) });
   // TODAS las diferencias (pieza común `comprobante-en-revision.js`, `cr*`: el destinatario primero, luego el monto y la fecha), no solo la primera: una lista cuando hay varias, un texto cuando hay una.
   // Tras el comprobante el estado es `en_revision` (`d.estado`; quien lo lee después usa `crEnRevision`, que se limpia con el pedido nuevo): NUNCA «acreditado», «verificado» ni «recibimos tu pago» (prohibición 3).
   const cuerpoCotejo = cnNodo('Cotejar en el servidor') ? cbCuerpoDe(cnPrimero('Cotejar en el servidor')).cuerpo : {};
@@ -100,7 +100,7 @@ const vxAa = aaCrear({ frase: (clave, valores) => vdFrase(clave, valores), monto
 function vxDeAlias(c, r) {
   if (r.tipo === 'derivar') return Object.assign(vxDerivar(c, r.motivo), r.extras);
   if (r.tipo === 'alias_pedir') return { tipo: r.tipo, aviso: vxAvisoConsulta(c, r.avisoMotivo), avisoSi: r.avisoSi, servidor: r.servidor, cancelarCobro: r.cancelarCobro };
-  if (r.tipo === 'comprobante') return Object.assign({}, r, { aviso: Object.assign(vxAvisoConsulta(c, r.aviso.clave), { repetido: r.aviso.repetido, motivo: r.aviso.motivo }) });
+  if (r.tipo === 'comprobante') return Object.assign({}, r, { aviso: Object.assign(vxAvisoConsulta(c, r.aviso.clave), { repetido: r.aviso.repetido, motivo: r.aviso.motivo, codigo: c.ficha.aliasPedidoId ? 'ref. ' + c.ficha.aliasPedidoId.slice(3) : '' }) });
   return r;
 }
 // «pagar» en Argentina con un pedido anotado: se pide el alias al servidor. El mensaje es de ESTE turno; la llamada la hace «Avisar al servidor» con `servidor` de «Armar avisos».

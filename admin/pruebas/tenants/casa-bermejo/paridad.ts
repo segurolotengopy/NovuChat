@@ -345,7 +345,24 @@ const DIFERENCIAS_2412: [string, number, string[]][] = [
 // El turno 3 ya no pasa con recepción: su fila del `pase` dejó de ocurrir y se quita.
 DIFERENCIAS_AUDITORIA_2312.splice(DIFERENCIAS_AUDITORIA_2312.findIndex((d) => d.guion === 'derivacion-por-motivo' && d.turno === 3 && d.campo === 'ingesta[1].cuerpo.pase'), 1);
 DIFERENCIAS_AUDITORIA_2312.push(...DIFERENCIAS_2412.flatMap(([guion, turno, campos]) => campos.map((campo): DiferenciaDeclarada => ({ guion, turno, campo, porque: 'saludo con el modelo caído, código de la falla en el aviso y pago con el QR ya enviado (24/12/2026)', autorizadoPor: 'Andres (PR siguiente al 1431, 24/12/2026)' }))));
-export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [...DIFERENCIAS_ANTERIORES, ...DIFERENCIAS_CUERPO_DEL_MODELO, ...DIFERENCIAS_HAIKU, ...DIFERENCIAS_SILVANA_CODIGO, ...DIFERENCIAS_SILVANA_RECIBE, ...DIFERENCIAS_AUDITORIA_2312, ...QR_POR_ENLACE];
+
+/**
+ * DOS AVISOS AL COMERCIO (28/12/2026; orden y textos elegidos por Andres con botón): la consulta ya no sale con la plantilla de pedidos (cuyo texto fijo afirma un comprobante) sino, mientras las nuevas no estén APPROVED, con la de respaldo
+ * de 4 y el comienzo «CONSULTA, no es un pedido»; por texto libre, los dos avisos llevan el MISMO texto de su plantilla nueva. SOLO cambia el aviso al comercio (y la llamada que lo envía): `modulos/pedidos/aviso-plantilla.test.ts` prueba la conducta.
+ * Cada fila es `ruta del aviso` → `guion` → turnos.
+ */
+const DOS_AVISOS_2812: Record<string, Record<string, number[]>> = {
+  'avisos[0].payload.template': { 'venta-bo-comprobantes': [10], 'venta-bo-comprobante-sin-cotejo': [1], 'carrito-catalogo-web': [9], 'argentina-alias-cotejos': [10, 11], 'argentina-alias-terminales': [12, 19, 26, 33, 40, 47], 'catalogo-caido': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], 'ubicacion-y-horario': [8, 9], 'derivacion-por-motivo': [1, 2, 5, 8, 9, 10, 11, 13, 14, 15], 'puerta': [2], 'fallas-del-modelo': [1, 2, 3, 8, 9], 'miniCRM': [7, 8, 10], 'corporativo-abre-ventana-b13': [1] },
+  'llamadas[2].cuerpo.template': { 'carrito-catalogo-web': [9] },
+  'llamadas[4].cuerpo.template': { 'catalogo-caido': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], 'ubicacion-y-horario': [8, 9], 'derivacion-por-motivo': [1, 5, 10, 11, 13], 'puerta': [2], 'fallas-del-modelo': [8, 9], 'miniCRM': [7, 8], 'corporativo-abre-ventana-b13': [1] },
+  'llamadas[5].cuerpo.template': { 'argentina-alias-terminales': [12, 19] },
+  'llamadas[8].cuerpo.template': { 'venta-bo-comprobante-sin-cotejo': [1], 'derivacion-por-motivo': [14, 15] },
+  'llamadas[9].cuerpo.template': { 'venta-bo-comprobantes': [10], 'argentina-alias-cotejos': [10, 11], 'argentina-alias-terminales': [26, 33, 40, 47] },
+};
+export const DIFERENCIAS_DOS_AVISOS: DiferenciaDeclarada[] = Object.entries(DOS_AVISOS_2812).flatMap(([campo, guiones]) => Object.entries(guiones).flatMap(([guion, turnos]) => turnos.map((turno): DiferenciaDeclarada => ({
+  guion, turno, campo, porque: 'dos avisos al comercio: consulta y confirmación, sin afirmar un comprobante que no llegó (28/12/2026)', autorizadoPor: 'Andres, orden y botón del 28/12/2026',
+}))));
+export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [...DIFERENCIAS_DOS_AVISOS, ...DIFERENCIAS_ANTERIORES, ...DIFERENCIAS_CUERPO_DEL_MODELO, ...DIFERENCIAS_HAIKU, ...DIFERENCIAS_SILVANA_CODIGO, ...DIFERENCIAS_SILVANA_RECIBE, ...DIFERENCIAS_AUDITORIA_2312, ...QR_POR_ENLACE];
 
 // ------------------------------------------------------------------------------------------------ el miniCRM (dobles de Google Sheets)
 const AQUI = dirname(fileURLToPath(import.meta.url));
