@@ -10,8 +10,10 @@
  */
 import { formasDelTelefono, huellaCorta, huellaDeTelefono, leerCopiados, pudoEntregarse, RE_TELEFONO_RETIRO } from '../../../functions/src/modulos/crm-externo/contrato.ts';
 import { COMERCIO_EXCLUIDO } from '../../../functions/src/modulos/crm-externo/planilla.ts';
+import { COMERCIOS_NO_TOCADOS } from '../../plataforma/comercios-no-tocados.mjs';
 import { comprobarProyecto } from './alta-crm-externo-logica.mjs';
 
+const fuera = (t) => COMERCIO_EXCLUIDO.test(t) || COMERCIOS_NO_TOCADOS.some((e) => t.startsWith(e));
 export const USO = '  node scripts/modulos/crm-externo/simular-retiros.mjs --proyecto <id> [--tenant <id>]';
 
 export function analizarArgumentos(argv, env = process.env) {
@@ -24,7 +26,7 @@ export function analizarArgumentos(argv, env = process.env) {
   }
   const p = comprobarProyecto(v.proyecto, env);
   if (!p.ok) problemas.push(p.motivo);
-  if (v.tenant !== undefined && (!/^[a-z0-9][a-z0-9-]{2,59}$/.test(v.tenant) || COMERCIO_EXCLUIDO.test(v.tenant))) problemas.push('--tenant inválido o excluido');
+  if (v.tenant !== undefined && (!/^[a-z0-9][a-z0-9-]{2,59}$/.test(v.tenant) || fuera(v.tenant))) problemas.push('--tenant inválido o excluido');
   return problemas.length ? { ok: false, problemas } : { ok: true, cfg: { proyecto: v.proyecto, entorno: p.entorno, tenant: v.tenant } };
 }
 
@@ -54,7 +56,7 @@ export async function contar(db, tenant) {
 
 export async function ejecutar(cfg, { db, imprimir = console.log }) {
   const tenants = cfg.tenant !== undefined ? [cfg.tenant]
-    : (await db.collection('tenants').where('modulos', 'array-contains', 'crm-externo').select().get()).docs.map((x) => x.id).filter((t) => !COMERCIO_EXCLUIDO.test(t));
+    : (await db.collection('tenants').where('modulos', 'array-contains', 'crm-externo').select().get()).docs.map((x) => x.id).filter((t) => !fuera(t));
   const total = { retirados: 0, conConstancia: 0, sinConstancia: 0 };
   for (const t of tenants) for (const [k, n] of Object.entries(await contar(db, t))) total[k] += n;
   imprimir(`\n  Retiro de contactos (${cfg.entorno}). SIMULACIÓN, solo lectura.`);
