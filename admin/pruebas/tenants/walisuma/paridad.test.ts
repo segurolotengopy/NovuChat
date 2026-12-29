@@ -126,7 +126,11 @@ function diferenciasConLaCopia(ahoraConFoto: Flujo): string[] {
         const todas = ((b[k] as J)['assignments'] as J[]);
         const cierres = todas.filter((x) => x['name'] === 'horarioCierresPorTienda');
         if (cierres.length !== 1 || jsonDe(cierres[0]) !== jsonDe({ id: 'cb_horarioCierresPorTienda', name: 'horarioCierresPorTienda', type: 'string', value: VALOR_CIERRES_POR_TIENDA })) d.push('Config base: la asignación nueva `horarioCierresPorTienda` no es exactamente la declarada');
-        const lb = todas.filter((x) => x['name'] !== 'horarioCierresPorTienda');
+        // 28/12/2026 (orden de Andres, dos avisos al comercio): CUATRO asignaciones más, las dos plantillas nuevas en PENDING; se quitan para comparar el resto igual.
+        const avisosNuevos = todas.filter((x) => /^aviso(Consulta|Confirmacion)(Plantilla|Estado)$/.test(String(x['name'])));
+        const declarados = [['avisoConsultaPlantilla', 'aviso_consulta_equipo'], ['avisoConsultaEstado', 'PENDING'], ['avisoConfirmacionPlantilla', 'aviso_confirmacion_equipo'], ['avisoConfirmacionEstado', 'PENDING']].map(([name, value]) => ({ id: `cb_${name}`, name, type: 'string', value }));
+        if (jsonDe(avisosNuevos) !== jsonDe(declarados)) d.push('Config base: las asignaciones de los dos avisos no son exactamente las declaradas');
+        const lb = todas.filter((x) => x['name'] !== 'horarioCierresPorTienda' && !avisosNuevos.includes(x));
         if (jsonDe({ ...(a[k] as J), assignments: [] }) !== jsonDe({ ...(b[k] as J), assignments: [] })) d.push('Config base: cambió algo de las asignaciones fuera de la lista');
         // 19/12/2026: SOLO `contactoAviso`, `horarioTiendas` y `horarioDias` pueden valer lo que dicen los datos de hoy (horario con el sábado); cualquier otro valor existente, o esos tres con otro valor, se delata.
         if (jsonDe(asignacionesConLosDatosDeHoy(la)) !== jsonDe(lb.slice(0, la.length))) d.push('Config base: cambió una asignación que ya existía');
@@ -620,7 +624,8 @@ describe('5 · el comparador tiene dientes: una mutación sembrada en el AHORA l
   it('(b) el contenido de un aviso al comercio: el motivo de «pidió hablar con una persona»', () => {
     const f = clonar(AHORA_F);
     expect(mutar(f, 'pidió hablar con una persona o hizo una consulta que el asistente no resuelve', 'pidió hablar con una persona')).toBeGreaterThan(0);
-    const difs = comparar(deAntes(['avisos']), correr(f, ['avisos']));
+    // 28/12/2026: los avisos al comercio son una diferencia declarada contra la copia congelada (dos avisos); los dientes se miden AHORA contra AHORA mutado.
+    const difs = comparar(correr(AHORA_F, ['avisos']), correr(f, ['avisos']), []);
     expect(difs.length).toBeGreaterThan(0);
     expect(difs.some((d) => d.guion === 'avisos' && /^avisos\[\d+\]\.payload/.test(d.campo))).toBe(true);
   });

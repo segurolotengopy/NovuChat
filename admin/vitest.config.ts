@@ -64,6 +64,7 @@ export const SUITES_PURAS = [
   'pruebas/modulos/textos-por-variante.test.ts',
   'pruebas/central/botones-un-tamano.test.ts',
   'pruebas/central/edicion-crm-pantalla.test.ts',
+  'pruebas/central/abrir-crm-pantalla.test.ts',
   'pruebas/central/cuenta-activa-rutas.test.ts',
   'pruebas/core/claims-asignar-rol.test.ts',
   'pruebas/core/error-envio-incierto.test.ts',

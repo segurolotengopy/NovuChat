@@ -277,7 +277,26 @@ export const QR_POR_ENLACE: DiferenciaDeclarada[] = ([
 ] as const).flatMap(([guion, turno, llamada]) => ['mensajes[1].payload.image', `llamadas[${llamada}].cuerpo.image`].flatMap((base) => ['id', 'link'].map((hoja): DiferenciaDeclarada => ({
   guion, turno, campo: `${base}.${hoja}`, porque: QR_POR_ENLACE_PORQUE, autorizadoPor: QR_POR_ENLACE_AUTORIZADO,
 }))));
-export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
+
+/**
+ * DOS AVISOS AL COMERCIO (28/12/2026; orden y textos elegidos por Andres con botón): la consulta ya no sale con la plantilla de pedidos (cuyo texto fijo afirma un comprobante) sino, mientras las nuevas no estén APPROVED, con la de respaldo
+ * de 4 y el comienzo «CONSULTA, no es un pedido»; por texto libre, los dos avisos llevan el MISMO texto de su plantilla nueva. SOLO cambia el aviso al comercio (y la llamada que lo envía): `modulos/pedidos/aviso-plantilla.test.ts` prueba la conducta.
+ * Cada fila es `ruta del aviso` → `guion` → turnos.
+ */
+const DOS_AVISOS_2812: Record<string, Record<string, number[]>> = {
+  'avisos[0].payload.template': { 'envio-bajo-umbral-ubicacion': [3], 'comprobante-por-corregir': [7], 'comprobante-valido': [6], 'comprobante-sin-pedido': [1, 2], 'miniCRM': [5], 'avisos': [1, 2, 3], 'derivacion-por-motivo': [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16], 'puerta': [4], 'fallas': [1, 2], 'textos-del-pedido': [13, 15, 17, 19], 'qr-y-pedido': [6, 9] },
+  'avisos[0].payload.text': { 'avisos': [6, 7, 8] },
+  'llamadas[3].cuerpo.template': { 'envio-bajo-umbral-ubicacion': [3], 'puerta': [4], 'qr-y-pedido': [6, 9] },
+  'llamadas[4].cuerpo.template': { 'comprobante-valido': [6], 'miniCRM': [5], 'avisos': [1, 2, 3], 'derivacion-por-motivo': [1, 2, 3, 4, 5, 6, 7, 14] },
+  'llamadas[4].cuerpo.text': { 'avisos': [6, 7, 8] },
+  'llamadas[6].cuerpo.template': { 'derivacion-por-motivo': [8, 10, 11, 12, 13], 'fallas': [1, 2], 'textos-del-pedido': [13, 15, 17, 19] },
+  'llamadas[7].cuerpo.template': { 'comprobante-sin-pedido': [1, 2], 'derivacion-por-motivo': [15, 16] },
+  'llamadas[8].cuerpo.template': { 'comprobante-por-corregir': [7] },
+};
+export const DIFERENCIAS_DOS_AVISOS: DiferenciaDeclarada[] = Object.entries(DOS_AVISOS_2812).flatMap(([campo, guiones]) => Object.entries(guiones).flatMap(([guion, turnos]) => turnos.map((turno): DiferenciaDeclarada => ({
+  guion, turno, campo, porque: 'dos avisos al comercio: consulta y confirmación, sin afirmar un comprobante que no llegó (28/12/2026)', autorizadoPor: 'Andres, orden y botón del 28/12/2026',
+}))));
+export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [...DIFERENCIAS_DOS_AVISOS, 
   ...QR_POR_ENLACE,
   ...TANDA5,
   ...RECLAMO_SILVANA_HIST,
