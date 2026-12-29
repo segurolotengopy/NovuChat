@@ -25,6 +25,14 @@ function rvtEntero(t, leer, texto) {
   const e = ptgEntero(((leer('Carga de entrada') || {}).messages || [])[0]);
   return { texto: e.texto, cortado: e.cortado || texto.length > RVT_MAX };
 }
+// ¿Un mensaje anterior de ESTA ráfaga trajo una marca que su propio turno no contestó? Ese mensaje llega aquí recortado; el servidor lo recibió entero.
+// Se reconoce por la hora exacta: la de la marca es la del mensaje que la trajo, y tiene que ser uno de los que este turno contesta. Una marca de antes, ya atendida o de otro turno no coincide con ninguno.
+function rvtDeLaRafaga(leer) {
+  const marca = Date.parse(String((leer('Reportar mensaje (entrante)') || {}).proteccionMarcadaEn));
+  const ids = ((leer('Agrupar ráfaga') || {}).rafaga || {}).ids;
+  const fragmentos = ((leer('Consultar ráfaga') || {}).rafaga || {}).fragmentos;
+  return Array.isArray(ids) && Array.isArray(fragmentos) && fragmentos.some((f) => !!f && f.ms === marca && ids.indexOf(f.idMeta) >= 0);
+}
 // Todo el texto de la respuesta del transcriptor, cualquiera sea su forma.
 function rvtDictado(j) {
   const partes = [];
@@ -63,9 +71,10 @@ function rvtDecidir(correr, leer, fichas) {
   const texto = rvtTexto(t, leer('Agrupar ráfaga'), j.textoCliente);
   const entero = rvtEntero(t, leer, texto);
   const niveles = ptgNiveles(texto).concat(ptgNiveles(String(j.textoCliente || '')), ptgNiveles(entero.texto));
-  const duda = niveles.some((x) => x !== '');
+  const deLaRafaga = rvtDeLaRafaga(leer);
+  const duda = deLaRafaga || niveles.some((x) => x !== '');
   // Lo inequívoco protege sin preguntar, y también una duda en un texto que el turno lee recortado: el «no» del modelo no hablaría de lo que quedó afuera.
-  const segura = ptgSegura(niveles, entero.cortado);
+  const segura = deLaRafaga || ptgSegura(niveles, entero.cortado);
   // Ya protegida: una señal nueva renueva la marca, sin preguntar.
   if (plan.tipo === 'proteger') return duda && plan.nueva !== true ? con({ plan: Object.assign({}, plan, { nueva: true }) }) : items;
   const mudo = rvtMudo(plan);

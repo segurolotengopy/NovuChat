@@ -206,7 +206,7 @@ describe('la señal que llega en la misma vuelta, después del entrante', () => 
     const c = (ahoraMs: number) => ({ db, tenantId: T, conversacionId: `wa_${t}`, ref: ref(t), ficha: {}, uid: 'persona-de-prueba', rol: 'oper', ahoraMs }) as unknown as Parameters<typeof devolver>[0];
     await db.doc(`tenants/${T}`).update({ personaPuedeEscribir: true });
     let m = 0;
-    const otro = async () => { await llamar({ telefono: t, direccion: 'entrante', texto: 'hola', tipo: 'texto', idMeta: `wamid.e.${t}.${++m}` }); return contestado['proteccionLevantadaEn']; };
+    const otro = async () => { await llamar({ telefono: t, direccion: 'entrante', texto: 'hola', tipo: 'texto', idMeta: `wamid.e.${t}.${++m}`, proteccion: true }); return contestado['proteccionLevantadaEn']; };
     await entrante(t);
     expect(contestado).not.toHaveProperty('proteccionLevantadaEn');
     await saliente(t);
@@ -291,6 +291,39 @@ describe('la señal que llega en la misma vuelta, después del entrante', () => 
     expect(c['riesgoEn']).toBeDefined();
     expect(Object.keys(c).filter((k) => k !== 'riesgoEn').sort()).toEqual(Object.keys(comunes).sort());
     expect(await bitacora(t)).toEqual(await bitacora(o));
+  });
+
+  it('varios mensajes seguidos: la respuesta al siguiente trae la hora exacta del que se marcó, y solo mientras es reciente y nadie la levantó', async () => {
+    const { leerRafaga } = await import('../functions/src/core/conversacion/rafaga.ts');
+    const { Timestamp } = await import('firebase-admin/firestore');
+    const [t, o] = [tel(), tel()];
+    const mandar = async (x: string, id: string, extra: Record<string, unknown> = {}) => {
+      await llamar({ telefono: x, direccion: 'entrante', texto: 'hola', tipo: 'text', idMeta: `wamid.${id}.${x}`, proteccion: true, ...extra });
+      return contestado['proteccionMarcadaEn'];
+    };
+    expect(await mandar(t, 'a', { evento: 'no_contactar', riesgo: true })).toBeUndefined();
+    const claves = Object.keys(contestado);
+    const marcada = await mandar(t, 'b');
+    const { fragmentos } = await leerRafaga(db, T, t, `wamid.b.${t}`);
+    expect(fragmentos.map((f) => [f.idMeta, new Date(f.ms).toISOString() === marcada])).toEqual([[`wamid.a.${t}`, true], [`wamid.b.${t}`, false]]);
+    // Un flujo que no la pide recibe la respuesta de siempre, y el dato no queda guardado.
+    for (const proteccion of [undefined, 'true', 1]) expect(await mandar(t, `b${String(proteccion)}`, { proteccion })).toBeUndefined();
+    expect(Object.keys(contestado)).toEqual(claves);
+    expect(JSON.stringify([await leer(t), await bitacora(t)])).not.toMatch(/proteccion/);
+    // Un saliente no la trae; una conversación sin marca contesta lo mismo de siempre.
+    await comun(t);
+    expect(contestado).not.toHaveProperty('proteccionMarcadaEn');
+    await mandar(o, 'a');
+    expect([await mandar(o, 'b'), Object.keys(contestado)]).toEqual([undefined, claves]);
+    // La devolvió una persona, o ya no es reciente.
+    const ahora = Date.now();
+    const en = (ms: number) => Timestamp.fromMillis(ms);
+    await ref(t).update({ turno: { responde: 'asistente', tomadoPor: 'uid-de-prueba-0001', tomadoEn: en(ahora), actividadPersonaEn: en(ahora), devueltoEn: en(ahora), motivoDevolucion: 'manual' } });
+    expect(await mandar(t, 'c')).toBeUndefined();
+    await ref(o).update({ riesgoEn: en(ahora - 61_000) });
+    expect(await mandar(o, 'c')).toBeUndefined();
+    await ref(o).update({ riesgoEn: en(ahora - 30_000) });
+    expect(await mandar(o, 'd')).toBe(new Date(ahora - 30_000).toISOString());
   });
 
   it('sin el módulo de la réplica no se escribe su campo', async () => {

@@ -27,6 +27,10 @@ const ENVOLTURAS = {
   // Sin `$('…')` literales: n8n precarga solo los nodos nombrados así, y estos códigos leen todos por nombre dinámico (`referencias.mjs`).
   'Armar mensajes': ['(cnPrimero)', 'rvtMensajes(rvtNodo, cnPrimero, cnMapaDeFichas, cnNodo)'],
 };
+// El reporte del entrante pide la marca: solo así contesta el servidor `proteccionMarcadaEn` y `proteccionLevantadaEn`. Un servidor que no conoce el campo lo ignora.
+const REPORTE = 'Reportar mensaje (entrante)';
+const CIERRE = ' }); })() }}';
+const PIDE = ', proteccion: true' + CIERRE;
 const a = (...nombres) => ({ main: nombres.map((n) => [{ node: n, type: 'main', index: 0 }]) });
 export const protegeEnFicha = (ficha) => { try { return (typeof ficha === 'string' ? JSON.parse(ficha) : ficha || {}).protegeConversacion === true; } catch { return false; } };
 const nodo = (flujo, nombre) => {
@@ -51,6 +55,9 @@ export function injertarRevisionDeTexto(flujo, o) {
   salidas[1] = a(PREGUNTA).main[0];
   flujo.connections[PREGUNTA] = a(NODO_REVISAR_TEXTO, DESPUES);
   flujo.connections[NODO_REVISAR_TEXTO] = a(DESPUES);
+  const r = nodo(flujo, REPORTE).parameters;
+  if (!r.jsonBody.endsWith(CIERRE) || r.jsonBody.endsWith(PIDE)) throw new Error(`revisión de texto: «${REPORTE}» no tiene la forma esperada`);
+  r.jsonBody = r.jsonBody.slice(0, -CIERRE.length) + PIDE;
   for (const [nombre, [recibe, llamada]] of Object.entries(ENVOLTURAS)) {
     const p = nodo(flujo, nombre).parameters;
     const m = INICIO.exec(p.jsCode);
@@ -60,11 +67,13 @@ export function injertarRevisionDeTexto(flujo, o) {
   }
   return flujo;
 }
-/** Una copia sin los dos nodos (los Code quedan envueltos): lo que miran las guardias de la cadena de Claude y el tope de nodos. */
+/** Una copia sin los dos nodos ni lo que se le suma al reporte (los Code quedan envueltos): lo que miran las guardias de la cadena de Claude y el tope de nodos. */
 export function sinRevisionDeTexto(flujo) {
   const f = structuredClone(flujo);
   f.nodes = f.nodes.filter((n) => !NODOS_DE_LA_REVISION.includes(n.name));
   for (const n of NODOS_DE_LA_REVISION) delete f.connections[n];
+  const r = f.nodes.find((n) => n.name === REPORTE);
+  if (r && String(r.parameters.jsonBody).endsWith(PIDE)) r.parameters.jsonBody = r.parameters.jsonBody.slice(0, -PIDE.length) + CIERRE;
   const salidas = (f.connections[ANTES] || {}).main;
   if (salidas && JSON.stringify(salidas[1]) === JSON.stringify(a(PREGUNTA).main[0])) salidas[1] = a(DESPUES).main[0];
   return f;
@@ -81,6 +90,7 @@ export function hallazgosDeLaRevision(flujo, o) {
   const esperado = injertarRevisionDeTexto(limpio, o);
   const mirar = (f) => JSON.stringify([ANTES, ...NODOS_DE_LA_REVISION].map((n) => [n === ANTES ? 0 : f.nodes.filter((q) => q.name === n), f.connections[n]]));
   const h = mirar(flujo) === mirar(esperado) ? [] : ['revisión de texto: sus nodos no son los comunes o están mal conectados'];
+  if (!nodo(flujo, REPORTE).parameters.jsonBody.endsWith(PIDE)) h.push(`revisión de texto: «${REPORTE}» no pide la marca`);
   for (const n of Object.keys(ENVOLTURAS)) if (nodo(flujo, n).parameters.jsCode.split('const rvtNodo = ').length !== 2) h.push(`revisión de texto: «${n}» no la lleva una sola vez`);
   return h;
 }

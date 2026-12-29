@@ -13,7 +13,7 @@ import * as ARM_WAL from '../../Flujos/clientes/walisuma/construir.mjs';
 import { proteccionLevantadaEn } from '../functions/src/core/conversacion/pausa';
 import { nodo, type Flujo, type J } from './lib/flujo';
 import type { ResultadoTurno } from './lib/n8n-de-mentira';
-import { CLIENTE, COMERCIOS, crearConProteccion, encender, type OpcionesDeProteccion } from './lib/mundos-con-proteccion';
+import { CLIENTE, COMERCIOS, crearConProteccion, encender, type MundoConProteccion, type OpcionesDeProteccion } from './lib/mundos-con-proteccion';
 import * as BER from './tenants/casa-bermejo/mundo';
 import * as SHA from './tenants/shady-curi/mundo';
 import * as WAL from './tenants/walisuma/mundo';
@@ -31,7 +31,8 @@ const toque = (id: string, title: string): J => ({ type: 'interactive', interact
 const lista = (id: string, title: string): J => ({ type: 'interactive', interactive: { type: 'list_reply', list_reply: { id, title, description: '' } } });
 const crear = (c: (typeof COMERCIOS)[number], o: OpcionesDeProteccion = {}) => crearConProteccion(c, { ficha: { protegeConversacion: true }, marca: (x) => x.includes('xilofono'), ...o });
 const salientes = (t: ResultadoTurno): J[] => t.llamadas.ingesta.filter((x) => x['direccion'] === 'saliente');
-const visto = (t: ResultadoTurno) => ({ m: t.mensajes.map((x) => x.payload), a: t.avisos.map((x) => x.payload), i: t.llamadas.ingesta.map((x) => ({ ...x, idMeta: '' })) });
+/** Sin `proteccion`, el único campo que la protección encendida suma al reporte del entrante (tiene su prueba). */
+const visto = (t: ResultadoTurno) => ({ m: t.mensajes.map((x) => x.payload), a: t.avisos.map((x) => x.payload), i: t.llamadas.ingesta.map(({ proteccion: _pide, ...x }) => ({ ...x, idMeta: '' })) });
 const mensajes = (t: ResultadoTurno): J => t.porNodo['Armar mensajes']![0] as unknown as J;
 const VERSIONADOS: Record<string, Flujo> = { walisuma: WAL.PRODUCCION, 'casa-bermejo': BER.PRODUCCION, 'shady-curi': SHA.PRODUCCION };
 
@@ -307,6 +308,62 @@ describe.each(COMERCIOS)('una ráfaga · %s', (comercio) => {
     w.mensaje(texto(DELICADA));
     Object.assign(w.m.dobles, antes('mi esposo me'));
     expect(decidido(w.mensaje(texto('pega')))).toMatchObject({ plan: { tipo: 'proteger', nueva: true } });
+  });
+  const MARCA_DE = (i: number) => new Date(1_000_000 + i * 500).toISOString();   // la hora del fragmento `i` de `antes`
+  const servidor = (w: MundoConProteccion, marcadaEn?: string) => { w.m.dobles['Reportar mensaje (entrante)'] = () => ({ atencion: { estado: 'asistente', avisarRecepcion: '' }, ...(marcadaEn ? { proteccionMarcadaEn: marcadaEn } : {}) }); };
+  const LARGO = `${'quiero ver lo que tienen disponible para esta semana y consultar los precios de cada uno. '.repeat(24)}${DELICADA}`;
+  const LUEGO = 'gracias, espero su respuesta';
+  it('el mensaje largo primero: su señal no llega en el texto recortado, la trae el servidor, y el turno que contesta por los dos protege', () => {
+    const w = crear(comercio, { marca: () => 'broma', dobles: antes(LARGO.slice(0, 1500)) });
+    servidor(w, MARCA_DE(0));
+    const t = w.mensaje(texto(LUEGO));
+    expect(decidido(t)).toMatchObject({ plan: { tipo: 'proteger', nueva: true }, llamarModelo: false });
+    expect([protegido(t), t.mensajes.length, t.avisos.length, w.pedidos.length, w.revisiones.length]).toEqual([true, 1, 1, 0, 0]);
+  });
+  it('el corto primero: el largo contesta por los dos y se revisa entero', () => {
+    const w = crear(comercio, { marca: () => 'broma', dobles: antes('hola, una consulta') });
+    servidor(w);
+    const t = w.mensaje(texto(LARGO));
+    expect([protegido(t), t.mensajes.length, t.avisos.length, w.pedidos.length, w.revisiones.length]).toEqual([true, 1, 1, 0, 0]);
+  });
+  it('un mensaje posterior ya atendido: la marca del servidor no agrega nada, ni otro aviso ni otra marca', () => {
+    const despues = (marcadaEn?: string) => {
+      const w = crear(comercio, { marca: () => 'broma', dobles: antes(LARGO.slice(0, 1500)) });
+      servidor(w, MARCA_DE(0));
+      w.mensaje(texto(LUEGO));
+      Object.assign(w.m.dobles, { 'Consultar ráfaga': (ll: { cuerpo?: J }) => ({ rafaga: { v: 1, fragmentos: [
+        { idMeta: 'wamid.P0', tipo: 'text', texto: LARGO.slice(0, 1500), ms: 1_000_000 }, { idMeta: '', tipo: 'saliente', texto: '', ms: 1_005_000 },
+        { idMeta: String((ll.cuerpo!['rafaga'] as J)['idMeta']), tipo: 'text', texto: 'x', ms: 1_009_000 }] } }) });
+      servidor(w, marcadaEn);
+      return w.mensaje(texto('¿siguen ahí?'));
+    };
+    const [con, sin] = [despues(MARCA_DE(0)), despues()];
+    expect(decidido(con)['plan']).toEqual({ tipo: 'proteger', nueva: false });
+    expect(con.avisos).toHaveLength(0);
+    expect(JSON.stringify(salientes(con))).not.toContain('riesgo');
+    expect(visto(con)).toEqual(visto(sin));
+  });
+  it('NIEGA: una marca que no es de un mensaje de esta ráfaga no protege; un servidor sin el dato, o con otra cosa, tampoco rompe el turno', () => {
+    const correr = (marcadaEn?: string, ...previos: string[]) => {
+      const w = crear(comercio, { marca: () => 'broma', dobles: antes(...previos) });
+      servidor(w, marcadaEn);
+      return w.mensaje(texto(LUEGO));
+    };
+    const [solo, junto] = [visto(correr(undefined)), visto(correr(undefined, 'hola'))];
+    for (const m of [new Date(995_000).toISOString(), 'cualquier cosa']) {
+      expect(visto(correr(m)), m).toEqual(solo);
+      expect(visto(correr(m, 'hola')), m).toEqual(junto);
+    }
+    expect(JSON.stringify([solo, junto])).not.toContain('atienda una persona de nuestro equipo');
+  });
+  it('el reporte del entrante pide la marca solo con la protección encendida', () => {
+    const cuerpo = (w: MundoConProteccion) => { let c: unknown; w.m.dobles['Reportar mensaje (entrante)'] = (ll) => { c = ll.cuerpo; return {}; }; w.mensaje(texto('hola')); return c; };
+    expect(cuerpo(crear(comercio))).toMatchObject({ direccion: 'entrante', proteccion: true });
+    expect(cuerpo(crearConProteccion(comercio))).not.toHaveProperty('proteccion');
+  });
+  it('apagada, el dato del servidor se ignora', () => {
+    const correr = (marcadaEn?: string) => { const w = crearConProteccion(comercio, { dobles: antes('hola') }); servidor(w, marcadaEn); return visto(w.mensaje(texto(LUEGO))); };
+    expect(correr(MARCA_DE(0))).toEqual(correr());
   });
   it('NIEGA: una ráfaga común, corta o larga, sigue igual; una duda que el modelo lee entera y descarta también; y apagada no hace nada', () => {
     for (const [previos, ultimo] of [[['hola'], 'busco algo para mi esposo'], [['hola, ¿qué me recomienda?'], RELLENO], [['me quiero morir'], 'qué lindo']] as [string[], string][]) {
