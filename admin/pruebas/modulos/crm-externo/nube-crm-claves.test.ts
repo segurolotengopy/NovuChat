@@ -3,6 +3,7 @@
  * entrada de un comercio se agrega sin que la clave aparezca en la salida, en las llamadas ni como argumento.
  */
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -29,7 +30,7 @@ case "$c" in
   *"secrets describe"*) [[ -f "$E/secreto" ]] || exit 1 ;;
   *"secrets create"*) cat > "$E/secreto" ;;
   *"secrets versions list"*) echo 1 ;;
-  *"secrets versions access"*) cat "$E/secreto" ;;
+  *"secrets versions access"*) if [[ -f "$E/atraso" && "$(grep -c 'versions access' "$E/llamadas")" == "$(cat "$E/atraso")" ]]; then echo '{}'; else cat "$E/secreto"; fi ;;
   *"secrets versions add"*) cat > "$E/secreto" ;;
   *"secrets get-iam-policy"*) cat "$E/acceso.json" 2>/dev/null || echo '{}' ;;
   *"secrets add-iam-policy-binding"*) echo '{"bindings":[{"role":"roles/secretmanager.secretAccessor","members":["serviceAccount:sa-functions@${PROD}.iam.gserviceaccount.com"]}]}' > "$E/acceso.json" ;;
@@ -181,8 +182,9 @@ describe('nube-crm-claves.sh: el acceso «Abrir CRM»', () => {
 describe('cargar-accesos-crm.sh: los accesos de varios comercios en una corrida', () => {
   const LOTE = join(dirname(SCRIPT), 'cargar-accesos-crm.sh');
   const WEB = 'https://crm.ejemplo.com';
-  const claveDe = (t: string) => `${t}-clave-de-tickets-inventada-000000`;
-  const portalDe = (t: string) => `${t}-portal-inventado-0000000000`;
+  // Las formas que genera el CRM: 64 hexadecimales y 32 caracteres.
+  const claveDe = (t: string) => createHash('sha256').update(`clave ${t}`).digest('hex');
+  const portalDe = (t: string) => `${t}-portal-inventado-0000000000`.slice(0, 32);
   type Comercio = { novuchat_tenant_id: string; ticket_key_id: string; ruta_clave_ticket: string; ruta_token_portal: string };
 
   function privado(nombre: string, texto: string, modo = 0o600): string {
@@ -243,9 +245,42 @@ describe('cargar-accesos-crm.sh: los accesos de varios comercios en una corrida'
     expect(lote(APLICAR).codigo).toBe(2);
     expect(escrituras()).toEqual([]);
   });
-  it('NIEGA el enlace de otra web y se detiene ahí: el comercio siguiente no se toca', () => {
-    mapa([comercio('comercio-uno', `https://otra.ejemplo.com/p/${portalDe('comercio-uno')}`), comercio('comercio-dos')]);
-    expect(lote(APLICAR).codigo).toBe(3);
-    expect(leer('secreto')).toBe('{}');
+  it('NIEGA todo el lote si un enlace es de otra web o si la clave y el enlace vienen invertidos, sin mostrarlos', () => {
+    const uno = comercio('comercio-uno');
+    const dos = comercio('comercio-dos', `https://otra.ejemplo.com/p/${portalDe('comercio-dos')}`);
+    mapa([uno, dos]);
+    expect(lote(APLICAR).codigo).toBe(2);
+    mapa([{ ...uno, ruta_clave_ticket: uno.ruta_token_portal, ruta_token_portal: uno.ruta_clave_ticket }]);
+    const r = lote(APLICAR);
+    expect(r.codigo).toBe(2);
+    expect(r.salida).toContain('invertidas');
+    expect(r.salida).not.toContain(claveDe('comercio-uno'));
+    expect(escrituras()).toEqual([]);
+  });
+  it('un lote a medias carga solo lo que falta, y un archivo sin salto final también sirve', () => {
+    const uno = comercio('comercio-uno');
+    const dos = comercio('comercio-dos');
+    privado('comercio-dos.clave', claveDe('comercio-dos'));
+    mapa([uno, dos]);
+    expect(lote(['--solo', 'comercio-uno', ...APLICAR]).codigo).toBe(0);
+    const r = lote(APLICAR);
+    expect(r.codigo, r.salida).toBe(0);
+    expect(r.salida).toContain('Hecho: 1 cargado(s)');
+    expect(JSON.parse(leer('secreto'))['acceso:comercio-dos'].clave).toBe(claveDe('comercio-dos'));
+    expect(lote([]).codigo).toBe(0);
+  });
+  it('una lectura atrasada del secreto detiene el lote: no se pisa el comercio recién cargado', () => {
+    mapa([comercio('comercio-uno'), comercio('comercio-dos')]);
+    writeFileSync(join(dir, 'atraso'), '5'); // la primera lectura del segundo comercio
+    const r = lote(APLICAR);
+    expect(r.codigo).toBe(3);
+    expect(r.salida).toContain('no cuadran');
+    expect(Object.keys(JSON.parse(leer('secreto')))).toEqual(['acceso:comercio-uno']);
+  });
+  it('un error de uso sale con 2, y un diagnóstico que falla con 3: nunca con el 1 de «pendiente»', () => {
+    mapa([comercio('comercio-uno')]);
+    for (const args of [['--mapa'], ['--solo', ''], ['--confirmo'], ['--otra']]) expect(lote(args).codigo).toBe(2);
+    writeFileSync(join(dir, 'secreto'), 'no es json');
+    expect(lote([]).codigo).toBe(3);
   });
 });
