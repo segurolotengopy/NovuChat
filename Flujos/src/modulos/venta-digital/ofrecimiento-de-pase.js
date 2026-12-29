@@ -61,7 +61,7 @@ const OP_FIN = /^para (?:que (?:te )?(?:(?:lo |la )?(?:asesoren?|cotice|coticen|
 const OP_FIN_RESTO = new Set('a ajusta al argentina bolivia busques cantidades cantidad capacidad caso con contigo cuadrados de del detalle el ese envio espacio especiales exacta exacto informacion interesen la las lo los mayor mayorista mayoristas mejor metros modelo monto necesitas necesites opcion opciones otra otras por potencia precio precios producto productos que quieras requieras se segun sobre tamano te tu una y'.split(' '));
 function opFinalidad(n) { const m = OP_FIN.exec(n), resto = m ? n.slice(m[0].length).trim() : ''; return m !== null && !/\btu (?!caso|espacio|tamano)/.test(n) && (resto === '' || opSolo(resto, OP_FIN_RESTO)); }
 // Otra promesa en el resto de la respuesta: alguien del comercio hará algo («ellos te avisan mañana», «te llaman hoy»).
-const OP_PROMETEN = /\b(?:ellos|ellas)\b|\b(?:te|le|les|lo|la) (?:(?:lo|la|van a|va a) )?(?:contact|avis|llam|escrib|respond|respuest|confirm|cotiz|asesor|atiend|atend|ayud|mand|envi|busc|devolv|devuelv|habl)\w*(?:n|ra|r)\b/;
+const OP_PROMETEN = /\brecepcion\b|\bnuestro equipo\b|\bya (?:pase|avise|[a-z]+mos)\b|\b(?:ellos|ellas)\b|\b(?:te|le|les|lo|la) (?:(?:lo|la|van a|va a) )?(?:contact|avis|llam|escrib|respond|respuest|confirm|cotiz|asesor|atiend|atend|ayud|mand|envi|busc|devolv|devuelv|habl)\w*(?:n|ra|r)\b/;
 // 2. LA CONSULTA DE COMPRA: el mensaje se parte en preguntas y cada parte tiene que ser, ENTERA, una de estas formas. Una palabra de más («ya», «mi», «otro», un reclamo, una falta de ortografía) y no lo es.
 const OP_PIEZA = '(?:aires?(?: acondicionados?)?(?: split)?(?: inverter)?|televisor(?:es)?|teles?|smart tv|parlantes?|heladeras?|refrigerador(?:es)?|freezers?|lavadoras?|equipos?|productos?|modelos?)';
 const OP_MEDIDA = '(?:(?:de )?\\d+ ?(?:btu|frigorias|fg|pulgadas|litros|m2|metros(?: cuadrados)?))';
@@ -101,7 +101,7 @@ function opPasaSiempre(texto, cliente, marca) {
 }
 function opSinOfrecimientos(texto, cliente, palabras) {
   if (OP_FALTA_DATO.test(opLlano(texto)) || !opClienteCompra(cliente)) return texto;
-  const r = opRecuerdo(texto, palabras), queda = rxLineasUnidas(texto).map((l) => rxPartes(l).filter((o) => { const x = opEsOfrecimiento(o, palabras); return x === null || !opComercial(x.c); }).join(' ')).join('\n');
+  const r = opRecuerdo(texto, palabras), queda = rxLineasUnidas(texto).map((l) => rxPartes(l).filter((o) => { const x = opEsOfrecimiento(o, palabras); return x === null || !opComercial(x.c) || !/^[^a-z0-9]*(?:(?:y|o|pero|ademas),? )?(?:si [^]*)?$/.test(opLlano(x.resto)); }).join(' ')).join('\n');   // lo que la oración diga antes de la condición («Ya avisé a recepción, y si…») se queda, y pasa
   return r === null || !r.s || OP_PROMETEN.test(opNorm(queda)) ? texto : queda;
 }
 function opPideMayor(n) { return /\b(?:(?:por|al) (?:el )?mayor|mayorista\w*|mayoreo|reven\w*|para (?:mi |un |el |nuestro )?negocio|varias unidades)\b/.test(n) || /\b(?:[5-9]|\d{2,4}) (?:unidades|piezas|cajas|equipos|aires|televisores)\b/.test(n); }

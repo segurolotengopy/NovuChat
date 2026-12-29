@@ -319,7 +319,7 @@ function vxResolverProducto(c) {
 
 // La decisión del turno. `c` viene de `vxContexto()` (+ `modeloResp` y `cancelo`, que completa cada nodo). Devuelve { tipo, ... } con `aviso` (o null) y, cuando cambia la ficha, `patch`.
 function vxResolver(c) {
-  const p = c.plan; if (opPedidoEnCurso(c.ficha)) VX_OFRECE_SIN_PASE = null;   // con un pedido, un QR o un alias en curso, un ofrecimiento de recepción no se retiene ni se recuerda: pasa y avisa. En el turno en que el pedido NACE el texto lo arma el código, sin ofrecimiento
+  const p = c.plan; if (opPedidoEnCurso(c.ficha) || vxQrAbierto(c)) VX_OFRECE_SIN_PASE = null;   // con un pedido, un QR o un alias en curso, un ofrecimiento de recepción no se retiene ni se recuerda: pasa y avisa. En el turno en que el pedido NACE el texto lo arma el código, sin ofrecimiento
   // Sin catálogo no se improvisa: un turno de conversación sin catálogo legible pasa con un vendedor (aviso + botón). El comprobante se coteja contra el cobro abierto, no contra el catálogo.
   if (p.tipo === 'modelo' && c.catalogo && c.catalogo.ok === false) { const d = vxDerivar(c, 'sin_configuracion'); d.alertaCatalogo = c.catalogo.alerta === true; d.motivoCatalogo = c.catalogo.motivo; return d; }
   if (p.tipo === 'derivar') return p.sinVentana === true ? Object.assign(vxDerivar(c, p.motivo), { sinVentana: true }) : vxDerivar(c, p.motivo);

@@ -18,6 +18,15 @@ const RETENIDOS = [
   'Con gusto. Si tu espacio es muy grande, te paso con recepción para asesorarte mejor.',
 ];
 const PASAN = [
+  // Una promesa o un hecho antes del ofrecimiento, en la misma oración o en otra.
+  'Ya avisé a recepción, y si buscas por mayor, te paso con recepción.',
+  'Ellos te avisan mañana, y si buscas por mayor, te paso con recepción.',
+  'Mañana te contactan, y si buscas por mayor, te paso con recepción.',
+  'Te atienden hoy mismo, y si buscas por mayor, te paso con recepción.',
+  'Ya reservamos tu equipo, y si buscas por mayor, te paso con recepción.',
+  'Ya apartamos tu equipo. Si buscas por mayor, te paso con recepción.',
+  'Ya despachamos tu equipo. Si buscas por mayor, te paso con recepción.',
+  'El costo se confirma antes de pagar; si me dices a qué ciudad sería, te paso con recepción para confirmarte el monto exacto.',
   ...['para cotizarte y ellos te escriben', 'y te damos 20 % de descuento', 'porque ya confirmaron tu pago', 'que ya reservó tu equipo', 'así te contactan hoy', 'y ellos te confirman', '(te llaman hoy)', 'que te escribirá'].map((x) => `Con gusto. Si buscas por mayor, te paso con recepción ${x}.`),
   'Con gusto. Si buscas por mayor, te paso con recepción. ¿Te interesa alguno?', 'Con gusto. Si quieres, te paso con recepción.', 'Con gusto. Si quieres pagar con tarjeta, te paso con recepción.', 'Con gusto. Si quieres comparar modelos, te paso con recepción.',
   'Con gusto. Te confirmo con recepción si hay ese color.', 'La ficha no lo indica. Si buscas por mayor, te paso con recepción.', 'Lamento lo que cuentas. Si buscas por mayor, te paso con recepción.', 'Con gusto. Te paso con recepción.', 'Con gusto. ¿Quieres que te pase con recepción?',

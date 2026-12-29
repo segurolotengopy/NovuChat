@@ -26,9 +26,8 @@ const RETIENE = [
   'Si tu espacio es muy grande, te paso con nuestro equipo de recepción para que te asesoren sobre la mejor opción.',
   'Si necesitas más potencia que eso, te paso con nuestro equipo de recepción para revisarlo.', 'Si necesitas más capacidad, te paso con recepción.',
   'Si me dices a qué ciudad sería, te lo confirmo con recepción.',
-  'El costo se confirma antes de pagar; si me dices a qué ciudad sería, te paso con recepción para confirmarte el monto exacto.',
   'Si buscas por mayor, te lo cotiza nuestro equipo de recepción.',
-  'Te paso con recepción si buscas por mayor.', 'Te paso con recepción para cotizarte si buscas por mayor.', 'Si buscas por mayor, te paso con recepción 😊',
+  'Y si buscas por mayor, te paso con recepción.', 'Te paso con recepción si buscas por mayor.', 'Te paso con recepción para cotizarte si buscas por mayor.', 'Si buscas por mayor, te paso con recepción 😊',
 ];
 const PASA = [
   // Sin condición, o con una segunda promesa.
@@ -40,6 +39,15 @@ const PASA = [
   'Si buscas por mayor, te paso con recepción para cotizarte y ellos te escriben.', 'Si buscas por mayor, te paso con recepción para cotizarte porque ya confirmaron tu pago.', 'Si buscas por mayor, te paso con recepción para confirmar que ya está tu pago.', 'Si buscas por mayor, te paso con recepción para confirmar tu pago.',
   // Una promesa en la cola, con cualquier conector, o en otra oración.
   ...['así te contactan hoy', ', ellos te avisan mañana', 'y ellos te responden hoy mismo', 'y ellos te confirman', '(te llaman hoy)', 'que te escribirá', '. Ellos te escriben', '. Hoy te llaman', '. Mañana te van a llamar'].map((x) => `Si buscas por mayor, te paso con recepción${/^[.,]/.test(x) ? '' : ' '}${x}.`),
+  // Antes del ofrecimiento, en la misma oración o en otra.
+  'Ya avisé a recepción, y si buscas por mayor, te paso con recepción.',
+  'Ellos te avisan mañana, y si buscas por mayor, te paso con recepción.',
+  'Mañana te contactan, y si buscas por mayor, te paso con recepción.',
+  'Te atienden hoy mismo, y si buscas por mayor, te paso con recepción.',
+  'Ya reservamos tu equipo, y si buscas por mayor, te paso con recepción.',
+  'Ya apartamos tu equipo. Si buscas por mayor, te paso con recepción.',
+  'Ya despachamos tu equipo. Si buscas por mayor, te paso con recepción.',
+  'El costo se confirma antes de pagar; si me dices a qué ciudad sería, te paso con recepción para confirmarte el monto exacto.',
   // Clases que ya no se retienen, y una medida de tiempo detrás del pase.
   'Si quieres comparar modelos, te paso con recepción.', 'Si quieres pagar con tarjeta, te paso con recepción.', 'Si me dices a qué ciudad sería, te confirmo el costo con recepción antes de pagar.',
   // Con otra pregunta de sí o no, un «sí» no se entendería.

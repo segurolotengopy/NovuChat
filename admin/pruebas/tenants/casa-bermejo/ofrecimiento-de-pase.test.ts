@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AHORA, ANA, BILLETERA, CARPETA, CELULAR_BO, crear, hablar, modelo, mTexto, mToque, REC, textos } from './mundo';
+import { AHORA, ANA, BILLETERA, CARPETA, CELULAR_BO, crear, hablar, modelo, mTexto, mToque, panelConQr, REC, textos } from './mundo';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = Record<string, any>;
@@ -129,6 +129,20 @@ describe('con un pedido, un QR o un alias abierto el ofrecimiento pasa y avisa i
       avisaron += Number(con.ve[0]![0]) > 0 || Number(con.ve[1]![0]) > 0 ? 1 : 0;
     }
     expect(avisaron).toBeGreaterThanOrEqual(4);   // la igualdad no es entre dos silencios
+  });
+  it('también con un QR abierto que solo conoce el servidor (la ficha está vacía), y su «sí» no se toma por el del ofrecimiento', () => {
+    const ve = (dato: string, abreEn: number) => {
+      let dice = OFERTA;
+      const m = crear({ base: { textoLibreParaTodos: 'true', ofrecimientoSinPase: dato }, ...(abreEn === 0 ? { panel: panelConQr(100) } : {}), dobles: { 'Conversar con el modelo (Anthropic)': () => uso(modelo(dice)), 'Revisar respuesta (Anthropic)': () => VALE, 'Conversar con el modelo': undefined } as never });
+      hablar(m, REC, mTexto('hola'));
+      const a = hablar(m, ANA, mTexto('¿los precios son por unidad?')).avisos.length;
+      dice = OTRA;
+      if (abreEn === 1) m.dobles['Traer configuración'] = () => panelConQr(100) as never;
+      return [a, hablar(m, ANA, mTexto('sí, por favor')).avisos.length];
+    };
+    expect(ve('true', 0)).toEqual(ve('', 0));
+    expect(ve('true', 0)[0]).toBe(1);
+    expect(ve('true', 1)).toEqual([0, 0]);
   });
   it('también cuando el pedido nace en el mismo turno del ofrecimiento', () => {
     for (const contesta of ['sí, por favor', 'son 20 unidades']) {
