@@ -162,8 +162,8 @@ function precioWeb(dice: string, quien: Quien, enCurso = false, pide = enCurso ?
 }
 
 describe('precio de la web para Jujuy: «te confirmo el monto exacto … con recepción» sale entero con el pase', () => {
-  for (const quien of ['prueba', 'fuera'] as const) for (const cierre of ['Te confirmo el monto exacto para Jujuy con recepción.', 'Te confirmo el monto exacto para Jujuy con nuestro equipo de recepción.']) {
-    it(`AFIRMADA · número ${quien === 'prueba' ? 'de la lista de prueba' : 'fuera de la lista'} · «${cierre.slice(0, 70)}»: el texto de Haiku sale entero y después el pase, con aviso y botón`, () => {
+  for (const quien of ['prueba', 'fuera'] as const) for (const cierre of ['Si quieres, te confirmo el monto exacto para Jujuy con recepción.', 'Si quieres, te confirmo el monto exacto para Jujuy con nuestro equipo de recepción.']) {
+    it(`AFIRMADA · número ${quien === 'prueba' ? 'de la lista de prueba' : 'fuera de la lista'} · «${cierre.slice(13, 70)}»: el texto de Haiku sale entero y después el pase, con aviso y botón`, () => {
       const r = precioWeb(HAIKU_PRECIO_WEB(cierre), quien);
       expect(r.txt).toContain('el publicado en la web corresponde solo al equipo');
       expect(r.txt).toContain('Aparte se suma el costo del envío');
@@ -173,16 +173,6 @@ describe('precio de la web para Jujuy: «te confirmo el monto exacto … con rec
       expect(r.boton).toBe(true);
     });
   }
-  // «Pasar solo si acepta» (botón de Andres, 28/12/2026): «Si quieres, te confirmo…» ofrece con una condición.
-  it('NEGADA: con «Si quieres, …» el texto sale entero, sin pase ni aviso', () => {
-    for (const quien of ['prueba', 'fuera'] as const) for (const con of ['recepción', 'nuestro equipo de recepción']) {
-      const cierre = `Si quieres, te confirmo el monto exacto para Jujuy con ${con}.`, r = precioWeb(HAIKU_PRECIO_WEB(cierre), quien);
-      expect(r.txt).toContain('Aparte se suma el costo del envío');
-      expect(r.txt).toContain(cierre);
-      expect(r.txt).not.toContain(PASE);
-      expect(r.avisos).toBe(0);
-    }
-  });
   it('AFIRMADA · con un pedido en curso (pregunta por la reserva del live, que contesta el modelo): el mismo texto sale entero', () => {
     for (const quien of ['prueba', 'fuera'] as const) expect(precioWeb(HAIKU_PRECIO_WEB('Si quieres, te confirmo el monto exacto para Jujuy con recepción.'), quien, true).txt).toContain('te confirmo el monto exacto para Jujuy con recepción');
   });

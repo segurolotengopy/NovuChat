@@ -33,7 +33,7 @@ function yaSaludado(tel: string, dice: string, escribe: string, o: Partial<Opcio
 
 // ------------------------------------------------------------------------------------------------------------------------------------------------- 1. el saludo a mitad de la conversación
 const HAIKU_SO = '¡Hola! Te cuento los sistemas operativos de nuestras smart TV 😊\n\n• Televisor de prueba 32 pulgadas: Smart TV con Wi-Fi y aplicaciones (Bs 1.980).\n\nTodas tienen garantía de 24 meses. ¿Qué tamaño tienes en mente?';
-const HAIKU_PRECIO_Y_PASE = '¡Hola! Te cuento el precio: el Televisor de prueba 32 pulgadas está a Bs 1.980, con Wi-Fi y aplicaciones.\n\nTambién te paso con recepción para confirmar la instalación.';
+const HAIKU_PRECIO_Y_PASE = '¡Hola! Te cuento el precio: el Televisor de prueba 32 pulgadas está a Bs 1.980, con Wi-Fi y aplicaciones.\n\n¿Te interesa? Si quieres, también te paso con recepción para confirmar la instalación.';
 describe('ya saludado, el modelo no vuelve a saludar a mitad de la conversación (Silvana, 20/12/2026)', () => {
   it('AFIRMADA: «Que sistemas operativos tienen?» → sale la respuesta de Haiku sin su «¡Hola!» (lo demás, entero)', () => {
     const r = yaSaludado(ANA, HAIKU_SO, 'Que sistemas operativos tienen?');
@@ -42,20 +42,13 @@ describe('ya saludado, el modelo no vuelve a saludar a mitad de la conversación
     expect(r.texto).toContain('Televisor de prueba 32 pulgadas: Smart TV con Wi-Fi y aplicaciones (Bs 1.980)');
     expect(r.texto).toContain('¿Qué tamaño tienes en mente?');
   });
-  it('AFIRMADA: «Precio» con una promesa de recepción → el pase sale con el texto de Haiku, también sin su «¡Hola!»', () => {
+  it('AFIRMADA: «Precio» con un ofrecimiento de recepción → el pase sale con el texto de Haiku, también sin su «¡Hola!»', () => {
     const r = yaSaludado(ANA, HAIKU_PRECIO_Y_PASE, 'Precio');
     expect(r.avisos).toBeGreaterThan(0);
     expect(r.boton).toBe(true);
     expect(r.texto).toMatch(/^Te cuento el precio: el Televisor de prueba 32 pulgadas está a Bs 1\.980/);
     expect(veces(/hola/, r.texto)).toBe(0);
     expect(r.texto).toContain(PASE);
-  });
-  it('NEGADA: con «Si quieres, también te paso con recepción» sale el texto de Haiku sin su «¡Hola!», sin pase ni aviso (botón de Andres, 28/12/2026)', () => {
-    const r = yaSaludado(ANA, HAIKU_PRECIO_Y_PASE.replace('También te paso', '¿Te interesa? Si quieres, también te paso'), 'Precio');
-    expect(r.avisos).toBe(0);
-    expect(r.texto).toMatch(/^Te cuento el precio: el Televisor de prueba 32 pulgadas está a Bs 1\.980/);
-    expect(r.texto).toContain('Si quieres, también te paso con recepción');
-    expect(r.texto).not.toContain(PASE);
   });
   it('NEGADA: si el cliente saluda en ESTE turno («Hola, ¿qué sistemas operativos tienen?»), el saludo de Haiku se queda', () => {
     const r = yaSaludado(ANA, HAIKU_SO, 'Hola, ¿qué sistemas operativos tienen?');

@@ -15,8 +15,17 @@ El `detalle` de una línea que propone el modelo es texto libre que el cliente l
 Envuelve `vdResolverModelo` cuando el flujo lleva el control de respaldo (va después de `motor.js`; sin el control, o con la respuesta aprobada, no cambia nada). Con `respaldo: 'fija'` resuelve el pedido, la entrega y la ficha igual y responde con el pase a recepción (botón y aviso) en lugar del texto del modelo. **No toca el `detalle` de las líneas:** la revisión mira el mensaje al cliente y no ese campo, que queda como lo propone el modelo.
 
 ## `ofrecimiento-de-pase.js` (prefijo `op`)
-«Pasar solo si acepta» (botón de Andres, 28/12/2026). Con el dato `ofrecimientoSinPase: "true"` del comercio, un ofrecimiento con condición o en pregunta («si buscas por mayor, te paso con recepción») sale completo y **no pasa ni avisa** en ese turno. El código lo guarda en la ficha (`ofrecePase`, solo para el turno siguiente) y pasa si el cliente acepta o cumple la condición.
-Siguen pasando en el turno: la promesa sin condición (también con un ofrecimiento al lado), «no tengo ese dato», una queja, un problema de pago y la condición ya cumplida por lo que el cliente acaba de pedir. «Lo confirma nuestro equipo de recepción», con condición, también es un ofrecimiento; «recepción te escribirá» es siempre una promesa. Un «sí» que puede contestar otra pregunta de sí o no no pasa. Ausente o `"false"`, nada cambia. 0 mensajes agregados.
+«Pasar solo si acepta» (botón de Andres, 28/12/2026), con el dato `ofrecimientoSinPase: "true"` del comercio. Es una **lista cerrada de lo que no pasa**; todo lo demás pasa y avisa como sin la pieza.
+
+Un ofrecimiento («si buscas por mayor, te paso con recepción») sale completo, sin pase ni aviso, solo si se cumple todo:
+
+- la condición depende del cliente, está en la misma cláusula que el pase y nombra un tema de venta: por mayor, ciudad o envío, capacidad o elección, forma de pago;
+- la condición y el mensaje del cliente están escritos enteros con el vocabulario de la venta (`OP_VENTA`), o el cliente solo saluda, agradece o rechaza. Una palabra que no está basta para que pase;
+- la respuesta no declara un dato que falta y el cliente no cumplió ya la condición.
+
+Pasan siempre, también si el asistente solo pregunta «¿quieres que te pase…?»: un daño, una urgencia, una falla, un pago hecho o un pedido no recibido, una respuesta que lamenta o nombra un problema, y la marca `quiereHablar` del modelo.
+
+El código guarda en la ficha (`ofrecePase`) lo que ofreció, solo para el turno siguiente y por 30 minutos, y pasa si el cliente acepta o cumple la condición. Con un pedido, un QR o un alias abierto no guarda ni acepta nada: el «sí» es del pedido. Confirmar, pagar o elegir un producto nunca acepta. Lo ofrecido va en el motivo del aviso, no en el mensaje del cliente.
 
 ## `cobro.js` y `avisos.js`
 Cabecera neutra + el cuerpo de las copias actuales, idéntico byte a byte desde la primera línea en blanco. `admin/pruebas/venta-digital-base.test.ts` exige que cada copia sea «su cabecera + este cuerpo». Si el cuerpo cambia aquí, las copias migran.

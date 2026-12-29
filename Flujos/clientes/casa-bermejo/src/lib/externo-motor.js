@@ -333,7 +333,7 @@ function vxAvisoConsulta(c, clave) {
   // El aviso de «sin avance» tiene su propio reloj: no tapa un aviso real posterior (factura, volumen, persona) ni lo tapa uno de ellos.
   const marca = clave === 'sin_avance' ? f.avisoSinAvanceMs : f.avisoConsultaMs;
   const repetido = marca > 0 && c.ahora - marca >= 0 && c.ahora - marca < VX_VENTANA_CONSULTA_MS;
-  return { tipo: 'consulta', clave: clave, motivo: vxMotivoDeAviso(clave), mensaje: vxParaMemoria(c.plan.textoCliente + (typeof c.plan.acepta === 'string' ? ' (acepta: ' + c.plan.acepta + ')' : '')).slice(0, 160), repetido: repetido };
+  return { tipo: 'consulta', clave: clave, motivo: vxMotivoDeAviso(clave) + (typeof c.plan.acepta === 'string' ? '. Aceptó este ofrecimiento: ' + vxParaMemoria(c.plan.acepta).slice(0, 160) : ''), mensaje: vxParaMemoria(c.plan.textoCliente).slice(0, 160), repetido: repetido };
 }
 function vxDerivar(c, motivo) {
   return { tipo: 'derivar', motivo: motivo, aviso: vxAvisoConsulta(c, motivo) };

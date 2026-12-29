@@ -758,18 +758,18 @@ el flujo versionado (`voz-del-guion.js`): se carga **después** de publicarlo. L
 
 **28/12/2026, sin publicar (control de respaldo sin falsos rechazos, `casa-bermejo.json`):** opción `comprobacionPrevia`, 0 nodos y 0
 mensajes agregados.
-(1) La garantía que el código comprueba contra la ficha de la **misma** pieza (`rsSinComprobados`) no viaja a la revisión, que la rechazaba
-aunque fuera correcta; la de otra pieza, otro plazo o cualquier duda viaja y se revisa.
+(1) La respuesta viaja siempre entera a la revisión. La garantía que el código comprueba contra la ficha de la **misma** pieza (`rsComprobadas`) va
+además en un bloque aparte, como dato; con otra pieza, otro plazo, un plural o cualquier duda no se agrega nada.
 (2) La revisión compara cada afirmación con los datos antes de decidir, con un tope de 800 tokens (antes 300). Suma entre 220 y 360 tokens de salida
 y cerca de 1,5 segundos por revisión. Solo sale lo que dice «respaldada», sin fragmento y con la respuesta completa. Una respuesta que se
 corrige en voz alta («24.000… pero el tramo correcto es 18.000») se rechaza por código: la revisión sola la aprobaba 4 de 20 veces.
 (3) Si la rechaza, el segundo pedido lleva la comparación como cita, para que el modelo corrija el dato en vez de repetirlo.
 (4) Un pase escrito por el código no viaja a la revisión del turno siguiente (opción `introsDelPase`).
 (5) El tope de la respuesta sube de 900 a 1.500 tokens; si igual se corta, se vuelve a pedir una vez, más breve, y se revisa.
-(6) Cada revisión espera 8 s (antes 4) y el segundo pedido 12 s (antes 6): el peor caso del turno pasa de 64 a 86 s.
+(6) Cada revisión espera 8 s (antes 4) y el segundo pedido 12 s (antes 6): el control completo puede llegar a 45 s (antes 23) y el peor caso del turno pasa de 64 a 86 s.
 (7) Una respuesta que no cabe con el pase sale en renglones y oraciones enteros, con el pase y el botón; antes se perdía entera.
-(8) «Pasar solo si acepta» (dato `ofrecimientoSinPase`): un ofrecimiento con condición sale completo y no pasa con recepción; pasa en el turno siguiente si el cliente acepta o cumple la condición.
-`walisuma.json` lleva (3), (5, solo el segundo pedido) y (6) por el código común, y no lleva las opciones de (1), (2) y (4): su pedido de revisión es idéntico al
+(8) «Pasar solo si acepta» (dato `ofrecimientoSinPase`): un ofrecimiento con una condición de venta conocida (por mayor, ciudad o envío, capacidad o elección, forma de pago), a un cliente que consulta una compra, sale completo y no pasa con recepción; pasa en el turno siguiente, dentro de 30 minutos y sin pedido en curso, si el cliente acepta o cumple la condición. Todo lo demás, «si quieres» a secas incluido, pasa y avisa como antes.
+`walisuma.json` lleva (5, solo el segundo pedido) y (6), con los mismos 45 s, por el código común; (3) está en su código pero no tiene efecto, porque su revisión no devuelve la comparación, y no lleva las opciones de (1), (2) y (4): su pedido de revisión es idéntico al
 de antes (con la comparación rechazaba una respuesta correcta). Lo cierra publicar los dos, con botón de Andres.
 
 ## Atraso declarado al 28/12/2026 (protección de la conversación y alerta de envío incierto): sin publicar

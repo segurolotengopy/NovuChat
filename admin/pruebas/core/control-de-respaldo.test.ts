@@ -5,7 +5,7 @@ import { cargarFuente } from './fuente-vm';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = Record<string, any>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const V = cargarFuente<Record<string, (...a: any[]) => any>>(['Flujos/src/core/modelo/control-de-respaldo.js'], ['rsPedido', 'rsVeredicto', 'rsDeNuevo', 'rsDecidir', 'rsDelTurno', 'rsPrimera', 'rsSinPase', 'rsTrasPrimera', 'rsSegunda', 'rsFinal', 'rsSinComprobados', 'rsSeCorrige']);
+const V = cargarFuente<Record<string, (...a: any[]) => any>>(['Flujos/src/core/modelo/control-de-respaldo.js'], ['rsPedido', 'rsVeredicto', 'rsDeNuevo', 'rsDecidir', 'rsDelTurno', 'rsPrimera', 'rsSinPase', 'rsTrasPrimera', 'rsSegunda', 'rsFinal', 'rsComprobadas', 'rsSeCorrige']);
 const f = (n: string) => V[n] as (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const BUENA = { fragmento: 'ninguno', veredicto: 'respaldada' };
 const uso = (input: unknown): J => ({ type: 'tool_use', name: 'responder', input });
@@ -49,32 +49,36 @@ describe('rsPedido', () => {
   it('un texto enorme del cliente no traba el turno', () => { const t0 = Date.now(); contenido({ pregunta: '1'.repeat(200000) }); contenido({ pregunta: 'a@'.repeat(100000) }); expect(Date.now() - t0).toBeLessThan(1500); });
 });
 
-describe('rsSinComprobados: la garantía que el código comprueba contra la ficha de la misma pieza', () => {
+describe('rsComprobadas: la garantía que el código comprueba contra la ficha de la misma pieza', () => {
   const TURNO = 'CATÁLOGO (id|nombre|categoría|stock|precio)\na1|Aire acondicionado Norte 18.000 BTU|Aires acondicionados|6|100 Bs\na2|Aire acondicionado Sur 18.000 BTU|Aires acondicionados|6|90 Bs\nt1|Televisor Norte 65 4K|Televisores|2|300 Bs\np1|Parlante Boca 130|Parlantes|2|50 Bs';
   const DATOS = '##### A. Aires\n- Garantía de los aires: NORTE 36 meses (24 meses es solo de televisores) | SUR y ESTE 12 meses.\n##### B. Parlantes (Garantía: 6 meses)\n##### C. Televisores y accesorios (Garantía: 24 meses)';
-  const ver = (t: string, datos = DATOS, turno = TURNO): string => f('rsSinComprobados')(t, turno, datos);
+  const ver = (t: string, datos = DATOS, turno = TURNO): string => f('rsComprobadas')(t, turno, datos);
+  const de = (texto: string): J => ({ candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify({ texto, lineas: [] }) }] } }] });
+  const viaja = (texto: string, previa = true): string => String(f('rsPrimera')(de(texto), { datos: DATOS, turno: TURNO, pregunta: 'x', ultimoMensaje: '', ...(previa ? { comprobacionPrevia: true } : {}) }, 'm').pedidoModelo.messages[0].content);
   it.each([
-    ['• Norte 18.000 BTU: 100 Bs (Wi-Fi, garantía 36 meses)', '• Norte 18.000 BTU: 100 Bs (Wi-Fi)'], ['• Sur 18.000 BTU: 90 Bs. Garantía de 12 meses.', '• Sur 18.000 BTU: 90 Bs.'],
-    ['Parlante Boca 130, IP68 y garantía de 6 meses.', 'Parlante Boca 130, IP68.'], ['Televisor Norte 65 4K: garantía de 24 meses', 'Televisor Norte 65 4K: '],
-  ])('comprobada, no viaja: %s', (t, queda) => { expect(ver(t)).toBe(queda); });
-  it('la categoría puede venir solo del título de encima', () => { expect(ver('Sur 18.000 BTU, garantía 12 meses.', '##### Aires\nGarantías: NORTE 36 meses | SUR 12 meses.')).toBe('Sur 18.000 BTU.'); });
-  it('lo que acompaña a la garantía comprobada sigue viajando', () => { expect(ver('• Sur 18.000 BTU: 80 Bs. Garantía de 12 meses. Con soporte de regalo.')).toBe('• Sur 18.000 BTU: 80 Bs. Con soporte de regalo.'); });
+    ['• Norte 18.000 BTU: 100 Bs (Wi-Fi, garantía 36 meses)', 'Aire acondicionado Norte 18.000 BTU, 36'], ['• Sur 18.000 BTU: 90 Bs. Garantía de 12 meses.', 'Aire acondicionado Sur 18.000 BTU, 12'],
+    ['Parlante Boca 130, IP68 y garantía de 6 meses.', 'Parlante Boca 130, 6'], ['Televisor Norte 65 4K: garantía de 24 meses', 'Televisor Norte 65 4K, 24'],
+  ])('comprobada, va como dato aparte y la frase viaja entera: %s', (t, queda) => {
+    expect(ver(t)).toBe(`garantía ya comprobada: ${queda} meses`);
+    expect(viaja(t)).toContain(`RESPUESTA POR REVISAR: <<<${t}>>>`);
+    expect(viaja(t)).toContain(`YA COMPROBADO CONTRA LOS DATOS, solo para la pieza que nombra: <<<garantía ya comprobada: ${queda} meses>>>`);
+    expect(viaja(t, false)).not.toContain('YA COMPROBADO');
+  });
+  it('la categoría puede venir solo del título de encima, y cada renglón se comprueba aparte', () => {
+    expect(ver('Sur 18.000 BTU, garantía 12 meses.', '##### Aires\nGarantías: NORTE 36 meses | SUR 12 meses.')).toMatch(/12 meses$/);
+    expect(ver('Norte 18.000 BTU: garantía 36 meses\nSur 18.000 BTU: garantía 36 meses')).toBe('garantía ya comprobada: Aire acondicionado Norte 18.000 BTU, 36 meses');
+  });
   it.each([
     'Sur 18.000 BTU: garantía de 36 meses.', 'Norte 18.000 BTU: garantía de 12 meses.', 'Norte 18.000 BTU: garantía de 24 meses.', 'Televisor Norte 65 4K: garantía de 36 meses.', 'Parlante Boca 130: garantía de 12 meses.', 'Garantía de 12 meses.', 'Todos tienen garantía de 36 meses.',
     'Norte 18.000 BTU y Sur 18.000 BTU: garantía de 36 meses.', 'Sur 18.000 BTU: garantía de 12 meses en tu casa.', 'Sur 18.000 BTU: garantía de 12 meses, extensible.', 'Sur 18.000 BTU: garantía extendida de 12 meses.', 'El Sur 18.000 BTU no tiene garantía de 12 meses.', 'Sur 18.000 BTU, sin garantía de 12 meses.', 'Parlante Boca 130, no con garantía de 6 meses.',
     'Sur 18.000 BTU: garantía de 12 meses. Garantía de 36 meses.', 'Sur 24.000 BTU: garantía de 12 meses.', 'Sur: garantía de 12 meses.',
-  ])('NEGADA, viaja entera a la revisión: %s', (t) => { expect(ver(t)).toBe(t); });
-  it('NEGADA: con dos plazos para la pieza, sin plazo o sin catálogo no se quita nada', () => {
+    // Otra pieza en el mismo renglón: otra marca, un plural, «y», «todos», «tanto… como», otra categoría.
+    'El Norte 18.000 BTU y todos los aires Sur vienen con garantía de 36 meses.', 'El Norte 18.000 BTU, igual que Sur, con garantía de 36 meses.', 'Tanto el Norte 18.000 BTU como el resto con garantía de 36 meses.', 'Los Norte 18.000 BTU con garantía de 36 meses.', 'Norte 18.000 BTU, todos con garantía de 36 meses.', 'Norte 18.000 BTU con garantía de 36 meses. Todos igual.',
+    'Norte 18.000 BTU, televisor de regalo con garantía de 36 meses.', 'Norte 18.000 BTU, parlantes con garantía de 36 meses.',
+  ])('NEGADA: no se comprueba nada y la frase viaja entera: %s', (t) => { expect(ver(t)).toBe(''); expect(viaja(t)).toContain(`RESPUESTA POR REVISAR: <<<${t}>>>`); expect(viaja(t)).not.toContain('YA COMPROBADO'); });
+  it('NEGADA: con dos plazos para la pieza, sin plazo o sin catálogo no se comprueba nada', () => {
     const t = 'Sur 18.000 BTU: garantía de 12 meses.';
-    for (const [d, c] of [[DATOS + '\n##### Aires (Garantía: 24 meses)', TURNO], ['Garantía según marca.', TURNO], [DATOS, ''], [DATOS, 'Sur|90'], ['##### Aires\nGarantías: SUR 12 meses o 24 meses.', TURNO]] as const) expect(ver(t, d, c)).toBe(t);
-  });
-  it('la respuesta que sale es la entera: solo cambia lo que se revisa', () => {
-    const texto = 'Sur 18.000 BTU: 90 Bs. Garantía de 12 meses.';
-    const r = { candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify({ texto, lineas: [] }) }] } }] };
-    const p = f('rsPrimera')(r, { datos: DATOS, turno: TURNO, pregunta: 'x', ultimoMensaje: '', comprobacionPrevia: true }, 'm');
-    expect(p.pedidoModelo.messages[0].content).not.toContain('Garantía de 12');
-    expect(p.respuesta).toEqual(r);
-    expect(f('rsPrimera')({ candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify({ texto: texto.replace('12', '36'), lineas: [] }) }] } }] }, { datos: DATOS, turno: TURNO, pregunta: 'x', ultimoMensaje: '', comprobacionPrevia: true }, 'm').pedidoModelo.messages[0].content).toContain('Garantía de 36');
+    for (const [d, c] of [[DATOS + '\n##### Aires (Garantía: 24 meses)', TURNO], ['Garantía según marca.', TURNO], [DATOS, ''], [DATOS, 'Sur|90'], ['##### Aires\nGarantías: SUR 12 meses o 24 meses.', TURNO]] as const) expect(ver(t, d, c)).toBe('');
   });
 });
 
@@ -237,6 +241,12 @@ describe('una respuesta que se corrige en voz alta no sale, aunque la revisión 
   });
   it('NEGADO: comparar, ofrecer dos opciones o repetir la misma cifra no es corregirse', () => {
     for (const t of ['Para 30 m² te conviene 18.000 BTU, pero también hay 24.000 BTU.', 'Es correcto: el de 18.000 BTU cuesta Bs 4.380.', 'Te conviene el de 18.000 BTU: lo correcto para 30 m² es 18.000 BTU.', 'IKA: Bs 4.380\nTCL: Bs 5.170, en realidad la mejor garantía.', '']) expect(f('rsSeCorrige')(t), t).toBe('');
+  });
+  it('la segunda cifra para otra medida no es una corrección, salvo que sea la medida que pidió el cliente', () => {
+    const t = 'Necesitas 18.000 BTU, y en realidad para 40 m² sería 24.000 BTU.';
+    expect(f('rsSeCorrige')(t, '¿qué aire para 25 m²?')).toBe('');
+    expect(f('rsSeCorrige')(t, '¿qué aire para 40 m²?')).not.toBe('');
+    expect(f('rsSeCorrige')('Para 40 m² necesitas 18.000 BTU, y en realidad para 40 m² sería 24.000 BTU.', 'x')).not.toBe('');
   });
   it('se vuelve a pedir una vez; si la segunda también se contradice, nada del modelo sale. Sin la opción, como siempre', () => {
     const p = f('rsPrimera')(de(MALA), turno, 'm');

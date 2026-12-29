@@ -24,7 +24,7 @@ const TIEMPO_DE_REHACER = 12000;
 
 /** `o`: { modelo, credencial, reservados (con qué empiezan las líneas del contexto con datos del cliente), todoEnElSistema?, comprobacionPrevia?, introsDelPase? }.
  *  `todoEnElSistema: true`: el flujo pone los datos del turno en la instrucción de sistema (no en una parte aparte del último mensaje): `reservados` se filtra ahí (`control-de-respaldo-sistema.js`). Ausente, los nodos no cambian.
- *  `comprobacionPrevia: true`: la revisión compara cada afirmación antes de decidir y la garantía ya comprobada en código no viaja. Ausente, el pedido de revisión es el de siempre.
+ *  `comprobacionPrevia: true`: la revisión compara cada afirmación antes de decidir y la garantía que el código comprobó viaja además como dato aparte; la respuesta va siempre entera. Ausente, el pedido de revisión es el de siempre.
  *  `introsDelPase: true`: si el mensaje anterior fue un pase escrito por el código (dato `derivacionIntros` de «Config base»), no viaja a la revisión. */
 function nodosDelControl(flujo, o) {
   if (!Array.isArray(o.reservados) || o.reservados.length === 0 || o.reservados.some((x) => typeof x !== 'string' || x.trim().length < 5)) throw new Error('control de respaldo: faltan «reservados»');
