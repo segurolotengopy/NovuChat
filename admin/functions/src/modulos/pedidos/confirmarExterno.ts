@@ -22,7 +22,7 @@
  *
  * LO QUE ESTA FUNCIÓN GARANTIZA, y cada línea tiene una prueba que la niega
  * (`pruebas/modulos/pedidos/confirmar-externo.test.ts`):
- *  - Entrada `{tenantId, pedidoId}` (ninguna otra clave). Se exige `esAdminDe` / `esOperDe` de ESE `tenantId`
+ *  - Entrada `{tenantId, pedidoId}` (ninguna otra clave; con el recibo encendido, además las de `recibo.ts`). Se exige `esAdminDe` / `esOperDe` de ESE `tenantId`
  *    (contraseña y correo verificado; el soporte no cuenta): un comercio ajeno es `permission-denied`. Además la
  *    cuenta se vuelve a leer (`cuentaVigenteDe`), el comercio debe estar activo, con el módulo Pedidos y con el
  *    catálogo externo habilitado. No se exige sesión reciente: esa barrera es para mover dinero a mano.
@@ -48,6 +48,9 @@
  *    de tiempo y su firma (el cuerpo es el mismo, byte a byte). Cada intento tiene un tope de tiempo.
  *  - Los logs llevan solo el código y el estado HTTP: ni cuerpo, ni URL, ni secreto, ni teléfono.
  *
+ * RECIBO POR PEDIDO (`config/pedidos.ventaANovuTienda === true`, apagado por omisión): el cuerpo lleva además `venta`,
+ * armada en `recibo.ts` desde el pedido guardado. Sin la bandera, todo lo de arriba es exactamente así.
+ *
  * Mensajes de WhatsApp por conversación: 0. Escrituras: una transacción sobre el pedido.
  */
 import { createHmac } from 'node:crypto';
@@ -61,6 +64,10 @@ import { esAdminDe, esOperDe, exigirAutenticado } from '../../core/seguridad/aut
 import { cuentaVigenteDe, type RolVerificado } from '../../core/seguridad/vigencia.js';
 import { tieneModulo, type FichaConCapacidades } from '../../registro.js';
 import { configExternaDe, idExternoValido } from './pedidoDelQr.js';
+import {
+  CLAVES_DE_VENTA, MENSAJES_DE_VENTA, armarVenta, enviarVentaDe, errorDeNovuTienda, leerPregunta409, leerReciboDelExito,
+  leerRespuestasDeVenta, type Venta,
+} from './recibo.js';
 
 /** Los estados que un pedido de Pedidos puede tener. `confirmado` lo escribe esta callable (B5b); `anulando` y `anulado`, `anularPedidoExterno`. */
 export const ESTADOS_DE_PEDIDO = ['recibido', 'confirmando', 'confirmado', 'anulando', 'anulado', 'reemplazado', 'cancelado'] as const;
@@ -78,7 +85,7 @@ export const RUTA_DE_ANULACION = '/api/novuchat/v1/pedidos/anular';
 export const MAX_INTENTOS = 3;
 export const ESPERAS_ENTRE_INTENTOS_MS: readonly number[] = [500, 1500];
 export const ESPERA_POR_INTENTO_MS = 8000;
-/** Lo máximo de una respuesta 409 que se lee (los faltantes caben de sobra). */
+/** Lo máximo de una respuesta que se lee (409 siempre; con `venta`, además 200, 400 y 503). */
 const MAX_RESPUESTA_409 = 16 * 1024;
 export const MAX_CANTIDAD_CONTRATO = 1_000_000;
 const MAX_FALTANTES = 30;
@@ -111,7 +118,7 @@ const milisegundosDe = (v: unknown): number | null =>
   typeof v === 'object' && v !== null && typeof (v as { toMillis?: unknown }).toMillis === 'function' ? (v as { toMillis(): number }).toMillis() : null;
 
 export interface ItemParaNovuTienda { productoId: string; cantidad: number }
-export interface CuerpoDeConfirmacion { pedidoId: string; items: ItemParaNovuTienda[]; confirmadoEn: string; nota?: string }
+export interface CuerpoDeConfirmacion { pedidoId: string; items: ItemParaNovuTienda[]; confirmadoEn: string; nota?: string; venta?: Venta }
 
 /** El contrato admite una `nota` de hasta 500 CARACTERES (puntos de código, no bytes). */
 export const MAX_NOTA_NOVUTIENDA = 500;
@@ -261,10 +268,10 @@ export function clasificar409(crudo: string, items: unknown): Conflicto409 {
 // ---------------------------------------------------------------------------
 
 export type ResultadoDeLlamada =
-  | { tipo: 'ok' }
+  | { tipo: 'ok'; crudo?: string }
   | { tipo: 'conflicto'; crudo: string }
-  | { tipo: 'rechazado'; estado: number }
-  | { tipo: 'agotado'; estado: number }
+  | { tipo: 'rechazado'; estado: number; crudo?: string }
+  | { tipo: 'agotado'; estado: number; crudo?: string }
   | { tipo: 'red' };
 
 export interface DependenciasDeLlamada {
@@ -275,12 +282,19 @@ export interface DependenciasDeLlamada {
 
 /**
  * Llama a NovuTienda. 429/503 se reintentan hasta `MAX_INTENTOS`; todo lo demás se responde de inmediato.
- * Nunca lanza: un error de red o un tiempo agotado es `red`.
+ * Nunca lanza: un error de red o un tiempo agotado es `red`. Con `leerCuerpos` (solo al enviar `venta`) devuelve
+ * además el cuerpo de 200, de los rechazos y del último 429/503.
  */
 export async function llamarANovuTienda(
-  destino: DestinoNovuTienda, cuerpoExacto: string, d: DependenciasDeLlamada,
+  destino: DestinoNovuTienda, cuerpoExacto: string, d: DependenciasDeLlamada, opciones: { leerCuerpos?: boolean } = {},
 ): Promise<ResultadoDeLlamada> {
   let ultimo = 0;
+  let ultimoCrudo: string | undefined;
+  /** El cuerpo, solo si se pidió; si no, se libera la conexión sin leerlo. */
+  const cuerpoDe = async (r: Response): Promise<{ crudo?: string }> => {
+    if (!opciones.leerCuerpos) { vaciar(r); return {}; }
+    try { return { crudo: (await r.text()).slice(0, MAX_RESPUESTA_409) }; } catch { return { crudo: '' }; }
+  };
   for (let intento = 0; intento < MAX_INTENTOS; intento++) {
     if (intento > 0) await d.dormir(ESPERAS_ENTRE_INTENTOS_MS[Math.min(intento - 1, ESPERAS_ENTRE_INTENTOS_MS.length - 1)]!);
     const marca = String(d.ahora());
@@ -302,17 +316,17 @@ export async function llamarANovuTienda(
       return { tipo: 'red' };
     }
     const estado = r.status;
-    if (estado === 200) { vaciar(r); return { tipo: 'ok' }; }
+    if (estado === 200) return { tipo: 'ok', ...await cuerpoDe(r) };
     if (estado === 409) {
       let crudo = '';
       try { crudo = (await r.text()).slice(0, MAX_RESPUESTA_409); } catch { /* sin detalle */ }
       return { tipo: 'conflicto', crudo };
     }
-    vaciar(r);
-    if (estado === 429 || estado === 503) { ultimo = estado; continue; }
-    return { tipo: 'rechazado', estado };
+    const cuerpo = await cuerpoDe(r);
+    if (estado === 429 || estado === 503) { ultimo = estado; ultimoCrudo = cuerpo.crudo; continue; }
+    return { tipo: 'rechazado', estado, ...cuerpo };
   }
-  return { tipo: 'agotado', estado: ultimo };
+  return { tipo: 'agotado', estado: ultimo, ...(ultimoCrudo !== undefined ? { crudo: ultimoCrudo } : {}) };
 }
 
 /** Libera la conexión sin esperar: no hace falta leer el cuerpo de una respuesta que no se usa. */
@@ -364,7 +378,8 @@ export async function atenderConfirmacion(p: CallableRequest, d: DependenciasDeC
   // 1. Quién: sesión, forma de la entrada y rol DE ESE comercio (esAdminDe / esOperDe; el soporte no cuenta).
   const uid = exigirAutenticado(p);
   const datos = p.data;
-  if (!esObjeto(datos) || Object.keys(datos).some((k) => k !== 'tenantId' && k !== 'pedidoId')
+  const respuestas = esObjeto(datos) ? leerRespuestasDeVenta(datos) : null;
+  if (!esObjeto(datos) || respuestas === null || Object.keys(datos).some((k) => k !== 'tenantId' && k !== 'pedidoId' && !CLAVES_DE_VENTA.includes(k))
     || typeof datos['tenantId'] !== 'string' || !ID_COMERCIO.test(datos['tenantId']) || !idDePedidoParaNovuTienda(datos['pedidoId'])) {
     throw rechazo('invalid-argument', MENSAJES.invalido, 'entrada_invalida');
   }
@@ -412,6 +427,9 @@ export async function atenderConfirmacion(p: CallableRequest, d: DependenciasDeC
       if (configExternaDe(config.exists ? config.data() : undefined) === null) {
         throw rechazo('failed-precondition', MENSAJES.noElegible, 'sin_catalogo_externo');
       }
+      // Sin la bandera, las claves del recibo son tan ajenas como cualquier otra: la entrada es la de siempre.
+      const conVenta = enviarVentaDe(config.exists ? config.data() : undefined);
+      if (!conVenta && Object.keys(respuestas).length > 0) throw rechazo('invalid-argument', MENSAJES.invalido, 'entrada_invalida');
       if (!snap.exists) throw rechazo('not-found', MENSAJES.noExiste, 'pedido_inexistente');
       const pedido = snap.data() as Record<string, unknown>;
       if (pedido['catalogo'] !== 'externo') throw rechazo('failed-precondition', MENSAJES.noElegible, 'pedido_no_externo');
@@ -426,8 +444,19 @@ export async function atenderConfirmacion(p: CallableRequest, d: DependenciasDeC
       }
       // La nota solo sale con la bandera del comercio en `true` y si pasa la validación; si no, el cuerpo es el de siempre.
       const nota = enviarNotaDe(config.exists ? config.data() : undefined) ? notaParaNovuTienda(pedido['notaCliente']) : null;
-      const cuerpo = armarCuerpo(pedidoId, pedido['items'], ahora, nota);
-      if (!cuerpo) throw rechazo('failed-precondition', MENSAJES.noElegible, 'pedido_fuera_de_contrato');
+      let venta: Venta | undefined;
+      let itemsDelCuerpo: unknown = pedido['items'];
+      if (conVenta) {
+        // La forma de pago la elige quien confirma: sin elegir no se confirma ni se llama.
+        if (!respuestas.formaPago) throw rechazo('invalid-argument', MENSAJES_DE_VENTA.faltaFormaDePago, 'falta_forma_de_pago');
+        const armada = armarVenta(pedido, respuestas.formaPago, respuestas);
+        if (!armada.ok) throw rechazo('failed-precondition', MENSAJES_DE_VENTA[armada.motivo], `venta_no_armable_${armada.motivo}`);
+        venta = armada.venta;
+        itemsDelCuerpo = armada.items;
+      }
+      const base = armarCuerpo(pedidoId, itemsDelCuerpo, ahora, nota);
+      if (!base) throw rechazo('failed-precondition', MENSAJES.noElegible, 'pedido_fuera_de_contrato');
+      const cuerpo: CuerpoDeConfirmacion = venta ? { ...base, venta } : base;
       const destino = destinoDeEsteComercio();
       // El instante que se ENVÍA es el que se guarda: se toma del propio cuerpo.
       const instanteMs = Date.parse(cuerpo.confirmadoEn);
@@ -440,6 +469,13 @@ export async function atenderConfirmacion(p: CallableRequest, d: DependenciasDeC
   }
   if (reclamo.ya) return { pedidoId, estado: 'confirmado', yaConfirmado: true };
   const { cuerpo, instanteMs, items, destino } = reclamo;
+  const conVenta = cuerpo.venta !== undefined;
+  /** Con `venta`, un envío sin respuesta clara no es «falló»: NovuTienda pudo registrarlo. */
+  const incierto = (motivo: string, extra?: { estado?: number }, mensaje: string = MENSAJES_DE_VENTA.incierto): HttpsError => {
+    registrar(motivo, extra);
+    return new HttpsError('unavailable', mensaje, { motivo: 'resultado_incierto' });
+  };
+  let reciboLeido: ReturnType<typeof leerReciboDelExito> | undefined;
 
   // 5. Desde acá el pedido está `confirmando`: TODO camino que no termine en 200 lo devuelve a `recibido`.
   // Con un 409 DEFINITIVO se guarda `ultimoRechazo` en la MISMA escritura que devuelve el pedido a `recibido`
@@ -465,8 +501,23 @@ export async function atenderConfirmacion(p: CallableRequest, d: DependenciasDeC
   let fallo: HttpsError | null = null;
   let rechazoDefinitivo: UltimoRechazo | undefined;
   try {
-    const r = await llamarANovuTienda(destino, JSON.stringify(cuerpo), d);
-    if (r.tipo === 'conflicto') {
+    const r = await llamarANovuTienda(destino, JSON.stringify(cuerpo), d, { leerCuerpos: conVenta });
+    const pregunta = conVenta && r.tipo === 'conflicto' ? leerPregunta409(r.crudo, items) : null;
+    if (r.tipo === 'ok') {
+      if (conVenta) reciboLeido = leerReciboDelExito(r.crudo ?? '');
+    } else if (pregunta) {
+      // Una pregunta a la persona no es un rechazo del pedido: no se guarda `ultimoRechazo`.
+      registrar(pregunta.detalle.motivo, { estado: 409 });
+      fallo = new HttpsError('failed-precondition', pregunta.mensaje, pregunta.detalle);
+    } else if (conVenta && r.tipo === 'rechazado' && r.estado === 400 && errorDeNovuTienda(r.crudo ?? '') === 'moneda-no-admitida') {
+      registrar('moneda_no_admitida', { estado: 400 });
+      fallo = new HttpsError('failed-precondition', MENSAJES_DE_VENTA.monedaNoAdmitida, { motivo: 'moneda_no_admitida' });
+    } else if (conVenta && r.tipo === 'agotado' && r.estado === 503 && errorDeNovuTienda(r.crudo ?? '') === 'sin_cotizacion') {
+      registrar('sin_cotizacion', { estado: 503 });
+      fallo = new HttpsError('unavailable', MENSAJES_DE_VENTA.sinCotizacion, { motivo: 'sin_cotizacion' });
+    } else if (conVenta && r.tipo === 'rechazado' && r.estado >= 500) {
+      fallo = incierto('novutienda_error_tras_enviar', { estado: r.estado });
+    } else if (r.tipo === 'conflicto') {
       const c = clasificar409(r.crudo, items);
       if (c.tipo === 'stock') {
         registrar('stock_insuficiente', { estado: 409 });
@@ -484,9 +535,11 @@ export async function atenderConfirmacion(p: CallableRequest, d: DependenciasDeC
       }
     } else if (r.tipo === 'rechazado') fallo = rechazo('internal', MENSAJES.rechazado, 'novutienda_rechazo', { estado: r.estado });
     else if (r.tipo === 'agotado') fallo = rechazo('unavailable', MENSAJES.noDisponible, 'novutienda_no_disponible', { estado: r.estado });
-    else if (r.tipo === 'red') fallo = rechazo('unavailable', MENSAJES.noDisponible, 'novutienda_sin_respuesta');
+    else if (r.tipo === 'red') {
+      fallo = conVenta ? incierto('novutienda_sin_respuesta') : rechazo('unavailable', MENSAJES.noDisponible, 'novutienda_sin_respuesta');
+    }
   } catch {
-    fallo = rechazo('unavailable', MENSAJES.noDisponible, 'error_no_previsto_en_la_llamada');
+    fallo = conVenta ? incierto('error_no_previsto_en_la_llamada') : rechazo('unavailable', MENSAJES.noDisponible, 'error_no_previsto_en_la_llamada');
   }
   if (fallo) {
     await devolver(rechazoDefinitivo);
@@ -506,12 +559,14 @@ export async function atenderConfirmacion(p: CallableRequest, d: DependenciasDeC
         estado: 'confirmado', confirmadoEn: Timestamp.fromMillis(Date.parse(cuerpo.confirmadoEn)), confirmadoPor: uid,
         confirmandoEn: FieldValue.delete(), confirmandoPor: FieldValue.delete(),
         ultimoRechazo: FieldValue.delete(), // un pedido confirmado no conserva faltantes viejos
+        ...(reciboLeido ?? {}), // `recibo` o `motivoSinRecibo`, solo si se envió `venta`
       });
     });
   } catch (e) {
     // Con la escritura caída el pedido queda `confirmando`: se puede volver a pulsar pasados 2 min (o antes no:
     // otro intento ve «se está confirmando»). NovuTienda es idempotente por `pedidoId`.
     if (e instanceof HttpsError) throw e;
+    if (conVenta) throw incierto('escritura_fallida', undefined, MENSAJES_DE_VENTA.inciertoAlGuardar);
     throw rechazo('unavailable', MENSAJES.noDisponible, 'escritura_fallida');
   }
   return { pedidoId, estado: 'confirmado', yaConfirmado: false };

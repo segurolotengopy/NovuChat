@@ -79,6 +79,15 @@ describe('el navegador NO escribe estados ni rechazos de pedidos', () => {
       expect((await getDoc(doc(adminA(), ruta(A, 'wa_ext-2')))).get('avisoAgotado')).toBeUndefined();
       expect((await getDoc(doc(adminA(), ruta(A, 'wa_ext-1')))).get('avisoAnulacion')).toBeUndefined();
     });
+    it(`el ${quien} NO puede escribir recibo ni motivoSinRecibo (solo el servidor, tras el 200 de NovuTienda)`, async () => {
+      const recibo = { numero: 'R-1', ventaId: 'v', unido: true, formaPago: 'qr', moneda: 'BOB', totalCentavos: 1 };
+      for (const id of ['wa_ext-1', 'wa_ext-2']) {
+        await assertFails(updateDoc(doc(cliente(), ruta(A, id)), { recibo }));
+        await assertFails(updateDoc(doc(cliente(), ruta(A, id)), { motivoSinRecibo: 'modulo-apagado' }));
+        const d = await getDoc(doc(adminA(), ruta(A, id)));
+        expect(d.get('recibo')).toBeUndefined(); expect(d.get('motivoSinRecibo')).toBeUndefined();
+      }
+    });
     it(`el ${quien} NO puede borrar el rechazo ni crear un pedido ya anulado`, async () => {
       await entorno.withSecurityRulesDisabled(async (ctx) => {
         await setDoc(doc(ctx.firestore(), ruta(A, 'wa_ext-3')), { catalogo: 'externo', estado: 'recibido', ultimoRechazo: { en: ahora(), motivo: 'inventario_rechazo' } });
