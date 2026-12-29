@@ -26,11 +26,16 @@ for (const nivel of ['warn', 'info', 'error', 'log', 'debug', 'write'] as const)
 
 const { initializeApp, getApps } = await import('firebase-admin/app');
 if (!getApps().some((a) => a.name === '[DEFAULT]')) initializeApp({ projectId: PROYECTO });
-const { getFirestore } = await import('firebase-admin/firestore');
+const { getFirestore, Timestamp } = await import('firebase-admin/firestore');
 const db = getFirestore();
 const M = await import('../../../functions/src/modulos/pedidos/confirmarExterno.ts');
 const R = await import('../../../functions/src/modulos/pedidos/recibo.ts');
 
+const Q = await import('../../../functions/src/modulos/pedidos/pedidoDelQr.ts');
+const G = await import('../../../functions/src/modulos/pedidos/alTurno.ts');
+
+const V1 = '11111111-1111-4111-8111-111111111111';
+const V2 = '22222222-2222-4222-8222-222222222222';
 const T = 'recibo-prueba';
 const AHORA = Date.UTC(2026, 11, 29, 15, 0, 0);
 const VISTAS = '2026-12-29T15:00:00.123456Z';
@@ -99,7 +104,9 @@ const enviado = (n = 0) => JSON.parse(h.cuerpos[n]!) as Record<string, unknown> 
 const sigueRecibido = async () => {
   const p = await pedido();
   expect(p['estado']).toBe('recibido');
-  for (const k of ['confirmandoEn', 'confirmandoPor', 'recibo', 'motivoSinRecibo', 'ultimoRechazo']) expect(p).not.toHaveProperty(k);
+  for (const k of ['confirmandoEn', 'confirmandoPor', 'recibo', 'motivoSinRecibo', 'ultimoRechazo', 'confirmacionIncierta', 'decisionesDeVenta']) {
+    expect(p).not.toHaveProperty(k);
+  }
 };
 
 beforeEach(() => { h.cuerpos = []; h.respuestas = [exito()]; registros.length = 0; });
@@ -116,7 +123,7 @@ describe('1. la bandera: solo `true` exacto', () => {
     });
     it(`${rotulo}: las claves del recibo se rechazan como cualquier clave ajena`, async () => {
       await sembrar({ bandera });
-      for (const extra of [QR, { preciosAceptados: true }, { parecidas: { unirA: 'v' } }]) {
+      for (const extra of [QR, { preciosAceptados: true }, { parecidas: { unirA: V1 } }]) {
         const e = await rechazo(llamar(extra));
         expect(e.code).toBe('invalid-argument'); expect(e.message).toBe(M.MENSAJES.invalido);
       }
@@ -249,7 +256,7 @@ describe('5. ventas parecidas', () => {
     await sigueRecibido();
   });
   it('«ninguna» y «unir» viajan exactamente como llegaron', async () => {
-    for (const parecidas of [{ ninguna: true, vistasHasta: VISTAS }, { unirA: 'v2' }]) {
+    for (const parecidas of [{ ninguna: true, vistasHasta: VISTAS }, { unirA: V2 }]) {
       h.cuerpos = []; await sembrar(); h.respuestas = [exito()];
       await llamar({ ...QR, parecidas });
       expect(enviado().venta!['parecidas']).toEqual(parecidas);
@@ -295,7 +302,7 @@ describe('7. venta no unible, cotización y moneda', () => {
   it('explica los cuatro motivos y no guarda rechazo', async () => {
     for (const motivo of ['inexistente', 'anulada', 'ya-unida', 'no-coincide'] as const) {
       await sembrar(); h.respuestas = [json(409, { ok: false, error: 'venta-no-unible', motivo })];
-      const e = await rechazo(llamar({ ...QR, parecidas: { unirA: 'v1' } }));
+      const e = await rechazo(llamar({ ...QR, parecidas: { unirA: V1 } }));
       expect(e.message).toBe(R.MENSAJES_DE_VENTA.noUnible[motivo]);
       expect(e.details).toEqual({ motivo: 'venta_no_unible', motivoNoUnible: motivo });
       await sigueRecibido();
@@ -325,7 +332,8 @@ describe('8. resultado incierto', () => {
       await sembrar(); h.respuestas = [fallo as never];
       const e = await rechazo(llamar(QR));
       expect(e).toMatchObject({ code: 'unavailable', message: R.MENSAJES_DE_VENTA.incierto, details: { motivo: 'resultado_incierto' } });
-      await sigueRecibido();
+      const incierto = await pedido();
+      expect(incierto['estado']).toBe('recibido'); expect(incierto['confirmacionIncierta']).toBe(true);
       h.respuestas = [exito(RECIBO, { repetida: true })];
       expect(await llamar(QR)).toMatchObject({ estado: 'confirmado' });
       expect(h.cuerpos.map((c) => (JSON.parse(c) as { pedidoId: string }).pedidoId)).toEqual(['wa_R1', 'wa_R1']);
@@ -374,5 +382,162 @@ describe('12. los registros no llevan nombre, celular, precios ni secretos', () 
     const texto = JSON.stringify(registros);
     expect(registros.length).toBeGreaterThan(0);
     for (const v of [NOMBRE, CELULAR, '7525', '30100', 'FIRMA-DE-PRUEBA', 'tienda.example', T]) expect(texto).not.toContain(v);
+  });
+});
+
+const stock409 = json(409, { ok: false, error: 'stock-insuficiente', faltantes: [{ productoId: 'sku-1', pedido: 2, disponible: 0 }] });
+const precio409 = json(409, { ok: false, error: 'precio-fuera-de-rango', lineas: [{ productoId: 'sku-1', enviadoCentavos: 7_525, listaCentavos: null }] });
+/** Deja el pedido como lo deja un envío sin respuesta. */
+async function dejarIncierto() {
+  await sembrar(); h.respuestas = [new Error('red')];
+  await rechazo(llamar(QR));
+  expect((await pedido())['confirmacionIncierta']).toBe(true);
+}
+
+describe('13. un resultado incierto no se cierra por un carrito nuevo', () => {
+  it('ni reemplazo, ni carrito nuevo, ni `cobro_cancelado` lo cierran; el pedido nuevo se crea aparte y el anterior se reconfirma', async () => {
+    await dejarIncierto();
+    expect(await Q.cerrarPedidoWa(T, 'R1', 'reemplazado')).toBe(false);
+    expect(await Q.cerrarPedidoWa(T, 'R1', 'cancelado')).toBe(false);
+    const nuevo = await Q.crearPedidoWa({
+      tenantId: T, ficha: { modulos: ['productos', 'pedidos'] } as never, referencia: 'R2', referenciaAnterior: 'R1', telefono: '59170000009',
+      montoQr: 10, lineas: [{ externa: true, id: 'sku-9', nombre: 'Otro', cantidad: 1, precioCentavos: 1000, moneda: 'BOB' }],
+      entrega: 'retiro', facturacion: null,
+    });
+    expect(nuevo).toMatchObject({ resultado: 'creado', id: 'wa_R2' });
+    await G.despuesDelTurnoPedidos({
+      tenantId: T, ficha: { modulos: ['pedidos'] } as never, evento: 'cobro_cancelado', efectoDeCobro: 'cancelado', referencia: undefined,
+      referenciaAnterior: 'R1', telefono: '59170000009', monto: undefined, lineas: undefined, entrega: undefined, facturacion: undefined,
+    });
+    expect((await pedido())['estado']).toBe('recibido');
+    expect((await db.doc(`tenants/${T}/pedidos/wa_R2`).get()).get('estado')).toBe('recibido');
+    h.respuestas = [exito(RECIBO, { repetida: true })];
+    expect(await llamar(QR)).toMatchObject({ estado: 'confirmado' });
+    expect(await pedido()).not.toHaveProperty('confirmacionIncierta');
+  });
+  it('control: sin la marca, el pedido sí se reemplaza', async () => {
+    await sembrar();
+    expect(await Q.cerrarPedidoWa(T, 'R1', 'reemplazado')).toBe(true);
+  });
+  it('NIEGA: 429, 503, 400, 401, red, un 409 ilegible u otro de inventario conservan la marca', async () => {
+    for (const r of [json(429, ''), json(503, { ok: false, error: 'sin_cotizacion' }), json(400, ''), json(401, ''), new Error('red'),
+      json(409, 'no es json'), json(409, { error: 'otra-cosa' }), parecida409({ vistasHasta: 'x' })]) {
+      await dejarIncierto(); h.respuestas = [r as never];
+      await rechazo(llamar(QR));
+      expect((await pedido())['confirmacionIncierta'], JSON.stringify(r)).toBe(true);
+    }
+  });
+  it('un 409 legible que solo responde sin registro la borra', async () => {
+    for (const r of [stock409, parecida409(), precio409, json(409, { error: 'venta-no-unible', motivo: 'anulada' }), json(409, { error: 'pedido-anulado' })]) {
+      await dejarIncierto(); h.respuestas = [r];
+      await rechazo(llamar(QR));
+      expect(await pedido(), r.cuerpo).not.toHaveProperty('confirmacionIncierta');
+    }
+  });
+  it('un 429 o 503 que no es `sin_cotizacion` es incierto: un intento anterior pudo llegar', async () => {
+    for (const r of [json(429, ''), json(503, ''), json(503, { error: 'no_configurado' })]) {
+      await sembrar(); h.respuestas = [r];
+      expect(await rechazo(llamar(QR))).toMatchObject({ message: R.MENSAJES_DE_VENTA.incierto, details: { motivo: 'resultado_incierto' } });
+      expect((await pedido())['confirmacionIncierta']).toBe(true);
+    }
+  });
+  it('retomar un `confirmando` abandonado lo marca, aunque después responda 400', async () => {
+    await sembrar({ pedido: { estado: 'confirmando', confirmandoPor: 'u-otro', confirmandoEn: Timestamp.fromMillis(AHORA - 3 * 60_000) } });
+    h.respuestas = [json(400, '')];
+    await rechazo(llamar(QR));
+    expect(await pedido()).toMatchObject({ estado: 'recibido', confirmacionIncierta: true });
+  });
+  it('200 pero la escritura final cae: lo dice, queda `confirmando` y no se cierra', async () => {
+    await sembrar();
+    let n = 0;
+    const caida = M.crearConfirmarPedidoExterno({
+      leerSecreto: () => JSON.stringify({ [T]: { baseUrl: 'https://tienda.example.org/', firmaSecreto: 'FIRMA-DE-PRUEBA' } }),
+      cuentaVigente: (async () => true) as never, http, dormir: async () => undefined, ahora: () => AHORA,
+      db: () => ({
+        doc: (r: string) => db.doc(r),
+        runTransaction: (f: never) => ((n += 1) === 1 ? db.runTransaction(f) : Promise.reject(new Error('caida'))),
+      }) as never,
+    });
+    const e = await rechazo((caida as unknown as { run: (r: unknown) => Promise<unknown> }).run({ data: { tenantId: T, pedidoId: 'wa_R1', ...QR }, auth, rawRequest: {} }));
+    expect(e).toMatchObject({ code: 'unavailable', message: R.MENSAJES_DE_VENTA.inciertoAlGuardar, details: { motivo: 'resultado_incierto' } });
+    expect((await pedido())['estado']).toBe('confirmando');
+    expect(await Q.cerrarPedidoWa(T, 'R1', 'cancelado')).toBe(false);
+  });
+});
+
+describe('14. unir, decisiones y lecturas', () => {
+  it('NIEGA: `unirA` sin forma de UUID no sale', async () => {
+    await sembrar();
+    for (const unirA of ['v1', `${V1}x`, 'x'.repeat(36), ' ' + V1]) {
+      expect((await rechazo(llamar({ ...QR, parecidas: { unirA } }))).code, unirA).toBe('invalid-argument');
+    }
+    expect(h.cuerpos).toEqual([]);
+  });
+  it('con `unirA` no viaja el cliente; con «ninguna», sí', async () => {
+    await sembrar(); await llamar({ ...QR, parecidas: { unirA: V1 } });
+    expect(enviado().venta).not.toHaveProperty('cliente');
+    expect(JSON.stringify(enviado())).not.toContain(CELULAR);
+    h.cuerpos = []; await sembrar(); await llamar({ ...QR, parecidas: { ninguna: true, vistasHasta: VISTAS } });
+    expect(enviado().venta!['cliente']).toBeDefined();
+  });
+  it('guarda lo que decidió la persona, sin datos personales', async () => {
+    await sembrar(); await llamar({ formaPago: 'efectivo', preciosAceptados: true, parecidas: { ninguna: true, vistasHasta: VISTAS } });
+    expect((await pedido())['decisionesDeVenta']).toEqual({ formaPago: 'efectivo', preciosAceptados: true, ninguna: true });
+    await sembrar(); await llamar({ ...QR, parecidas: { unirA: V1 } });
+    expect((await pedido())['decisionesDeVenta']).toEqual({ formaPago: 'qr' });
+    await sembrar({ bandera: false }); await llamar();
+    expect(await pedido()).not.toHaveProperty('decisionesDeVenta');
+  });
+  it('un 409 que no es JSON es `respuesta_ilegible` y no guarda rechazo', async () => {
+    for (const cuerpo of ['<html>', '', '[]', '{"error":"stock-insuficiente",']) {
+      await sembrar(); h.respuestas = [json(409, cuerpo)];
+      expect((await rechazo(llamar(QR))).details, cuerpo).toEqual({ motivo: 'respuesta_ilegible' });
+      await sigueRecibido();
+    }
+  });
+  it('NIEGA: `vistasHasta` con zona distinta de UTC, del navegador o de NovuTienda', async () => {
+    await sembrar();
+    const otra = '2026-12-29T11:00:00-04:00';
+    expect((await rechazo(llamar({ ...QR, parecidas: { ninguna: true, vistasHasta: otra } }))).code).toBe('invalid-argument');
+    expect(h.cuerpos).toEqual([]);
+    h.respuestas = [parecida409({ vistasHasta: otra })];
+    expect((await rechazo(llamar(QR))).details).toEqual({ motivo: 'respuesta_ilegible' });
+  });
+  it('NIEGA: un `listaCentavos` inválido hace ilegible la respuesta', async () => {
+    for (const listaCentavos of [-1, 1.5, '100', undefined, {}]) {
+      await sembrar(); h.respuestas = [json(409, { error: 'precio-fuera-de-rango', lineas: [{ productoId: 'sku-1', enviadoCentavos: 1, listaCentavos }] })];
+      expect((await rechazo(llamar(QR))).details, String(listaCentavos)).toEqual({ motivo: 'respuesta_ilegible' });
+    }
+  });
+});
+
+describe('15. lectura acotada de la respuesta', () => {
+  const PARTE = 4096;
+  const destino = { url: 'https://tienda.example.org/x', urlAnular: 'https://tienda.example.org/y', firmaSecreto: 'FIRMA-DE-PRUEBA' };
+  async function leer(estado: number, leerCuerpos: boolean) {
+    let partes = 0; let cancelado = false;
+    /** Un cuerpo nuevo por intento (429 y 503 se reintentan); `partes` cuenta las del último. */
+    const flujo = () => {
+      partes = 0;
+      return new ReadableStream<Uint8Array>({
+        pull(c) { partes += 1; if (partes > 100) c.close(); else c.enqueue(new Uint8Array(PARTE).fill(97)); },
+        cancel() { cancelado = true; },
+      }, { highWaterMark: 0 });
+    };
+    const r = await M.llamarANovuTienda(destino, '{}', {
+      http: (async () => new Response(flujo(), { status: estado })) as unknown as typeof fetch, dormir: async () => undefined, ahora: () => AHORA,
+    }, { leerCuerpos });
+    return { crudo: (r as { crudo?: string }).crudo ?? '', partes, cancelado };
+  }
+  it('con `venta` corta a 16 KB y suelta el resto, en 200, 400, 409 y 503', async () => {
+    for (const estado of [200, 400, 409]) {
+      const r = await leer(estado, true);
+      expect(r.crudo.length, String(estado)).toBe(16 * 1024);
+      expect(r.partes).toBe(4); expect(r.cancelado).toBe(true);
+    }
+    expect((await leer(503, true)).crudo.length).toBe(16 * 1024);
+  });
+  it('sin `venta` el 409 se lee como antes (entero y luego cortado)', async () => {
+    expect((await leer(409, false)).partes).toBeGreaterThan(100);
   });
 });

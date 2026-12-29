@@ -13,7 +13,7 @@ import { rolEn } from '../../core/lib/sesion';
 import { Pista } from '../../central/componentes/Pista';
 import {
   estaAnulado, estaAnulando, estaConfirmando, leerErrorDeAnular, leerErrorDeConfirmar, puedeAnularse, puedeConfirmarse,
-  rechazoDelPedido, TEXTO_CONFIRMAR_ANULACION, type AvisoDeRechazo, type ResultadoDeError,
+  rechazoDelPedido, TEXTO_CONFIRMAR_ANULACION, venceElConfirmando, type AvisoDeRechazo, type ResultadoDeError,
 } from './confirmar';
 import {
   avisoDeAgotadoHecho, avisoDeAnulacionHecho, leerErrorDeAviso, leerRespuestaDeAviso, puedeAvisarAgotado, puedeAvisarAnulacion,
@@ -23,6 +23,7 @@ import {
 import { ConfirmarConRecibo } from './ConfirmarConRecibo';
 import {
   datosDeConfirmacion, ESTADO_DE_VENTA_INICIAL, estadoTrasError, reciboActivado, textoDeAnulacionConRecibo, textoDelRecibo,
+  TEXTO_CONFIRMACION_INCIERTA,
   type EstadoDeVenta,
 } from './recibo';
 
@@ -88,6 +89,9 @@ interface Pedido {
   conteoAvisoAnulacion?: unknown;
   /** `wa_` + el número: de ahí sale el mensaje del aviso para mostrar su estado. */
   conversacionId?: unknown;
+  /** Los dos los escribe el servidor: un `confirmando` viejo se retoma y un envío sin respuesta se avisa. */
+  confirmandoEn?: unknown;
+  confirmacionIncierta?: unknown;
   /** Recibo de NovuTienda, o por qué no hay (solo el servidor; solo pedidos confirmados con el recibo encendido). */
   recibo?: unknown;
   motivoSinRecibo?: unknown;
@@ -295,6 +299,15 @@ export function Pedidos() {
     return onSnapshot(doc(db, 'tenants', tenantId, 'config', 'pedidos'),
       (d) => setConRecibo(reciboActivado(d.data()) ? tenantId : null), () => setConRecibo(null));
   }, [tenantId, hayExternos]);
+  // Redibuja cuando un `confirmando` cumple su plazo (con el recibo encendido): sin esto el botón no aparece solo.
+  const [, setReloj] = useState(0);
+  useEffect(() => {
+    if (conRecibo !== tenantId) return;
+    const proximos = (pedidos ?? []).map(venceElConfirmando).filter((v): v is number => v !== null && v > Date.now());
+    if (proximos.length === 0) return;
+    const t = setTimeout(() => setReloj((n) => n + 1), Math.min(...proximos) - Date.now());
+    return () => clearTimeout(t);
+  });
   const [ventas, setVentas] = useState<ReadonlyMap<string, EstadoDeVenta>>(new Map());
   const cambiarVenta = (clave: string, siguiente: EstadoDeVenta) => setVentas((previo) => new Map(previo).set(clave, siguiente));
   const confirmarConRecibo = async (pedidoId: string, con: EstadoDeVenta) => {
@@ -369,6 +382,12 @@ export function Pedidos() {
               const enlaceMaps = enlaceDelPedido(p);
               const notaCliente = notaDelCliente(p.notaCliente);
               const contacto = contactoDelPedido(p.contacto);
+              const conSuRecibo = conRecibo === tenantId && p.catalogo === 'externo';
+              // El mensaje va fuera de `ConfirmarConRecibo`: mientras está «Confirmando…» ese bloque no se dibuja.
+              const avisoDeVenta = conSuRecibo && (p.estado === 'recibido' || p.estado === 'confirmando')
+                ? ventas.get(`${tenantId}/${p.id}`)?.mensaje
+                  ?? (p.estado === 'recibido' && p.confirmacionIncierta === true ? TEXTO_CONFIRMACION_INCIERTA : null)
+                : null;
               return (
                 <li key={p.id} className="tarjeta pedido">
                   <div className="pedido-cabecera">
@@ -453,7 +472,8 @@ export function Pedidos() {
                     return aviso ? <AvisoDelPedido aviso={aviso} /> : null;
                   })()}
                   <AvisoAlCliente tenantId={tenantId} p={p} rol={rol} tipo="agotado" />
-                  {puedeConfirmarse(p, rol) && (conRecibo === tenantId ? (
+                  {avisoDeVenta && <p role="alert" className="pedido-nota"><TextoSeguro valor={avisoDeVenta} maxLargo={300} /></p>}
+                  {(puedeConfirmarse(p, rol) || (conRecibo === tenantId && puedeConfirmarse(p, rol, Date.now()))) && (conRecibo === tenantId ? (
                     <ConfirmarConRecibo
                       pedidoId={p.id} items={p.items} moneda={p.moneda}
                       estado={ventas.get(`${tenantId}/${p.id}`) ?? ESTADO_DE_VENTA_INICIAL}

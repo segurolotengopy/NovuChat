@@ -50,6 +50,7 @@
  *
  * RECIBO POR PEDIDO (`config/pedidos.ventaANovuTienda === true`, apagado por omisión): el cuerpo lleva además `venta`,
  * armada en `recibo.ts` desde el pedido guardado. Sin la bandera, todo lo de arriba es exactamente así.
+ * Si el resultado es incierto, el pedido vuelve a `recibido` con `confirmacionIncierta: true` y `cerrarPedidoWa` no lo cierra.
  *
  * Mensajes de WhatsApp por conversación: 0. Escrituras: una transacción sobre el pedido.
  */
@@ -65,7 +66,7 @@ import { cuentaVigenteDe, type RolVerificado } from '../../core/seguridad/vigenc
 import { tieneModulo, type FichaConCapacidades } from '../../registro.js';
 import { configExternaDe, idExternoValido } from './pedidoDelQr.js';
 import {
-  CLAVES_DE_VENTA, MENSAJES_DE_VENTA, armarVenta, enviarVentaDe, errorDeNovuTienda, leerPregunta409, leerReciboDelExito,
+  CLAVES_DE_VENTA, MENSAJES_DE_VENTA, armarVenta, decisionesDe, enviarVentaDe, errorDeNovuTienda, leerPregunta409, leerReciboDelExito,
   leerRespuestasDeVenta, type Venta,
 } from './recibo.js';
 
@@ -293,7 +294,7 @@ export async function llamarANovuTienda(
   /** El cuerpo, solo si se pidió; si no, se libera la conexión sin leerlo. */
   const cuerpoDe = async (r: Response): Promise<{ crudo?: string }> => {
     if (!opciones.leerCuerpos) { vaciar(r); return {}; }
-    try { return { crudo: (await r.text()).slice(0, MAX_RESPUESTA_409) }; } catch { return { crudo: '' }; }
+    return { crudo: await leerAcotado(r) };
   };
   for (let intento = 0; intento < MAX_INTENTOS; intento++) {
     if (intento > 0) await d.dormir(ESPERAS_ENTRE_INTENTOS_MS[Math.min(intento - 1, ESPERAS_ENTRE_INTENTOS_MS.length - 1)]!);
@@ -319,7 +320,8 @@ export async function llamarANovuTienda(
     if (estado === 200) return { tipo: 'ok', ...await cuerpoDe(r) };
     if (estado === 409) {
       let crudo = '';
-      try { crudo = (await r.text()).slice(0, MAX_RESPUESTA_409); } catch { /* sin detalle */ }
+      if (opciones.leerCuerpos) crudo = await leerAcotado(r);
+      else try { crudo = (await r.text()).slice(0, MAX_RESPUESTA_409); } catch { /* sin detalle */ }
       return { tipo: 'conflicto', crudo };
     }
     const cuerpo = await cuerpoDe(r);
@@ -327,6 +329,28 @@ export async function llamarANovuTienda(
     return { tipo: 'rechazado', estado, ...cuerpo };
   }
   return { tipo: 'agotado', estado: ultimo, ...(ultimoCrudo !== undefined ? { crudo: ultimoCrudo } : {}) };
+}
+
+/** Lee por partes hasta `MAX_RESPUESTA_409` bytes y corta: una respuesta enorme no entra en memoria. Nunca lanza. */
+async function leerAcotado(r: Response): Promise<string> {
+  const lector = r.body?.getReader();
+  if (!lector) return '';
+  const decodificador = new TextDecoder();
+  let texto = '';
+  let leidos = 0;
+  try {
+    while (leidos < MAX_RESPUESTA_409) {
+      const { done, value } = await lector.read();
+      if (done) break;
+      const parte = value.subarray(0, MAX_RESPUESTA_409 - leidos);
+      leidos += parte.byteLength;
+      texto += decodificador.decode(parte, { stream: true });
+    }
+  } catch {
+    return '';
+  }
+  void lector.cancel().catch(() => undefined);
+  return texto + decodificador.decode();
 }
 
 /** Libera la conexión sin esperar: no hace falta leer el cuerpo de una respuesta que no se usa. */
@@ -460,7 +484,12 @@ export async function atenderConfirmacion(p: CallableRequest, d: DependenciasDeC
       const destino = destinoDeEsteComercio();
       // El instante que se ENVÍA es el que se guarda: se toma del propio cuerpo.
       const instanteMs = Date.parse(cuerpo.confirmadoEn);
-      tx.update(refPedido, { estado: 'confirmando', confirmandoEn: Timestamp.fromMillis(instanteMs), confirmandoPor: uid });
+      // Retomar un `confirmando` abandonado con recibo: aquel envío pudo llegar a NovuTienda.
+      const abandonado = venta !== undefined && estado === 'confirmando';
+      tx.update(refPedido, {
+        estado: 'confirmando', confirmandoEn: Timestamp.fromMillis(instanteMs), confirmandoPor: uid,
+        ...(abandonado ? { confirmacionIncierta: true } : {}),
+      });
       return { ya: false, cuerpo, instanteMs, items: pedido['items'], destino };
     });
   } catch (e) {
@@ -471,7 +500,11 @@ export async function atenderConfirmacion(p: CallableRequest, d: DependenciasDeC
   const { cuerpo, instanteMs, items, destino } = reclamo;
   const conVenta = cuerpo.venta !== undefined;
   /** Con `venta`, un envío sin respuesta clara no es «falló»: NovuTienda pudo registrarlo. */
+  let resultadoIncierto = false;
+  /** NovuTienda contestó algo legible que solo responde si el pedido no estaba registrado. */
+  let noRegistrado = false;
   const incierto = (motivo: string, extra?: { estado?: number }, mensaje: string = MENSAJES_DE_VENTA.incierto): HttpsError => {
+    resultadoIncierto = true;
     registrar(motivo, extra);
     return new HttpsError('unavailable', mensaje, { motivo: 'resultado_incierto' });
   };
@@ -490,6 +523,8 @@ export async function atenderConfirmacion(p: CallableRequest, d: DependenciasDeC
         tx.update(refPedido, {
           estado: 'recibido', confirmandoEn: FieldValue.delete(), confirmandoPor: FieldValue.delete(),
           ...(rechazoDefinitivo ? { ultimoRechazo: { en: Timestamp.fromMillis(d.ahora()), ...rechazoDefinitivo } } : {}),
+          // En la MISMA escritura: entre una y otra el pedido no puede quedar cerrable.
+          ...(resultadoIncierto ? { confirmacionIncierta: true } : noRegistrado ? { confirmacionIncierta: FieldValue.delete() } : {}),
         });
       });
     } catch {
@@ -507,6 +542,7 @@ export async function atenderConfirmacion(p: CallableRequest, d: DependenciasDeC
       if (conVenta) reciboLeido = leerReciboDelExito(r.crudo ?? '');
     } else if (pregunta) {
       // Una pregunta a la persona no es un rechazo del pedido: no se guarda `ultimoRechazo`.
+      noRegistrado = pregunta.detalle.motivo !== 'respuesta_ilegible';
       registrar(pregunta.detalle.motivo, { estado: 409 });
       fallo = new HttpsError('failed-precondition', pregunta.mensaje, pregunta.detalle);
     } else if (conVenta && r.tipo === 'rechazado' && r.estado === 400 && errorDeNovuTienda(r.crudo ?? '') === 'moneda-no-admitida') {
@@ -515,10 +551,14 @@ export async function atenderConfirmacion(p: CallableRequest, d: DependenciasDeC
     } else if (conVenta && r.tipo === 'agotado' && r.estado === 503 && errorDeNovuTienda(r.crudo ?? '') === 'sin_cotizacion') {
       registrar('sin_cotizacion', { estado: 503 });
       fallo = new HttpsError('unavailable', MENSAJES_DE_VENTA.sinCotizacion, { motivo: 'sin_cotizacion' });
+    } else if (conVenta && r.tipo === 'agotado') {
+      // Cualquier otro 429 o 503: un intento anterior pudo llegar.
+      fallo = incierto('novutienda_no_disponible', { estado: r.estado });
     } else if (conVenta && r.tipo === 'rechazado' && r.estado >= 500) {
       fallo = incierto('novutienda_error_tras_enviar', { estado: r.estado });
     } else if (r.tipo === 'conflicto') {
       const c = clasificar409(r.crudo, items);
+      noRegistrado = c.tipo !== 'inventario';
       if (c.tipo === 'stock') {
         registrar('stock_insuficiente', { estado: 409 });
         fallo = new HttpsError('failed-precondition', MENSAJES.faltantes, { motivo: 'stock_insuficiente', faltantes: c.faltantes });
@@ -560,6 +600,8 @@ export async function atenderConfirmacion(p: CallableRequest, d: DependenciasDeC
         confirmandoEn: FieldValue.delete(), confirmandoPor: FieldValue.delete(),
         ultimoRechazo: FieldValue.delete(), // un pedido confirmado no conserva faltantes viejos
         ...(reciboLeido ?? {}), // `recibo` o `motivoSinRecibo`, solo si se envió `venta`
+        confirmacionIncierta: FieldValue.delete(),
+        ...(cuerpo.venta ? { decisionesDeVenta: decisionesDe(cuerpo.venta) } : {}),
       });
     });
   } catch (e) {

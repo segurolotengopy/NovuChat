@@ -58,6 +58,7 @@ const sinControles = (v: unknown, max: number): v is string =>
 const enteroEntre = (v: unknown, min: number, max: number): v is number =>
   typeof v === 'number' && Number.isSafeInteger(v) && v >= min && v <= max;
 const unoDe = <T extends string>(lista: readonly T[], v: unknown): T | null => lista.find((x) => x === v) ?? null;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const clavesExactas = (v: Record<string, unknown>, claves: string[]): boolean =>
   Object.keys(v).length === claves.length && claves.every((k) => Object.hasOwn(v, k));
 
@@ -92,7 +93,7 @@ export function leerRespuestasDeVenta(datos: Record<string, unknown>): Respuesta
     const p = datos['parecidas'];
     if (!esObjeto(p)) return null;
     const { unirA, vistasHasta } = p;
-    if (clavesExactas(p, ['unirA']) && sinControles(unirA, 200)) salida.parecidas = { unirA };
+    if (clavesExactas(p, ['unirA']) && typeof unirA === 'string' && UUID.test(unirA)) salida.parecidas = { unirA };
     else if (clavesExactas(p, ['ninguna', 'vistasHasta']) && p['ninguna'] === true && esInstanteUtc(vistasHasta)) {
       salida.parecidas = { ninguna: true, vistasHasta };
     } else return null;
@@ -164,7 +165,8 @@ export function armarVenta(pedido: Record<string, unknown>, formaPago: FormaDePa
     items.push({ externa: true, id, cantidad });
     precios.push({ productoId: id, precioCentavos: precio });
   }
-  const cliente = clienteDe(pedido['contacto']);
+  // Al unir valen los datos del recibo de caja: el cliente del pedido no viaja.
+  const cliente = r.parecidas && 'unirA' in r.parecidas ? undefined : clienteDe(pedido['contacto']);
   return {
     ok: true,
     items,
@@ -174,6 +176,15 @@ export function armarVenta(pedido: Record<string, unknown>, formaPago: FormaDePa
       ...(r.preciosAceptados ? { preciosAceptados: true as const } : {}),
       ...(r.parecidas ? { parecidas: r.parecidas } : {}),
     },
+  };
+}
+
+/** Lo que la persona decidió, para dejarlo en el pedido. Sin datos personales. */
+export function decisionesDe(v: Venta): { formaPago: FormaDePago; preciosAceptados?: true; ninguna?: true } {
+  return {
+    formaPago: v.formaPago,
+    ...(v.preciosAceptados ? { preciosAceptados: true as const } : {}),
+    ...(v.parecidas && 'ninguna' in v.parecidas ? { ninguna: true as const } : {}),
   };
 }
 
@@ -243,12 +254,13 @@ function leerParecida(c: unknown): Record<string, unknown> | null {
 }
 
 /**
- * Los 409 propios de `venta`. `null` = no es uno de ellos (stock, pedido anulado u otro: los clasifica `clasificar409`).
+ * Los 409 propios de `venta`, y el que no se puede leer. `null` = no es uno de ellos (stock, pedido anulado u otro: los clasifica `clasificar409`).
  * De las líneas de precio solo se aceptan productos de ESTE pedido; el nombre sale del pedido.
  */
 export function leerPregunta409(crudo: string, itemsDelPedido: unknown): Pregunta409 | null {
   const r = leerJson(crudo);
-  if (r === null) return null;
+  // Sin JSON (o cortado) no se sabe qué pasó: no se guarda un rechazo que no se leyó.
+  if (r === null) return ilegible;
   if (r['error'] === 'venta-parecida') {
     const lista = r['parecidas'];
     if (!esInstanteUtc(r['vistasHasta']) || !Array.isArray(lista) || lista.length === 0) return ilegible;

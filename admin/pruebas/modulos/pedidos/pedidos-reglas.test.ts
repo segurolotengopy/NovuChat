@@ -88,6 +88,14 @@ describe('el navegador NO escribe estados ni rechazos de pedidos', () => {
         expect(d.get('recibo')).toBeUndefined(); expect(d.get('motivoSinRecibo')).toBeUndefined();
       }
     });
+    it(`el ${quien} NO puede escribir ni borrar confirmacionIncierta ni decisionesDeVenta`, async () => {
+      await entorno.withSecurityRulesDisabled(async (ctx) => {
+        await setDoc(doc(ctx.firestore(), ruta(A, 'wa_ext-6')), { catalogo: 'externo', estado: 'recibido', confirmacionIncierta: true });
+      });
+      await assertFails(updateDoc(doc(cliente(), ruta(A, 'wa_ext-6')), { confirmacionIncierta: deleteField() }));
+      await assertFails(updateDoc(doc(cliente(), ruta(A, 'wa_ext-6')), { confirmacionIncierta: false }));
+      await assertFails(updateDoc(doc(cliente(), ruta(A, 'wa_ext-2')), { decisionesDeVenta: { formaPago: 'qr' } }));
+    });
     it(`el ${quien} NO puede borrar el rechazo ni crear un pedido ya anulado`, async () => {
       await entorno.withSecurityRulesDisabled(async (ctx) => {
         await setDoc(doc(ctx.firestore(), ruta(A, 'wa_ext-3')), { catalogo: 'externo', estado: 'recibido', ultimoRechazo: { en: ahora(), motivo: 'inventario_rechazo' } });
@@ -101,6 +109,23 @@ describe('el navegador NO escribe estados ni rechazos de pedidos', () => {
   it('el administrador de OTRO comercio tampoco: ni anula ni escribe un rechazo en el pedido de A', async () => {
     await assertFails(updateDoc(doc(adminB(), ruta(A, 'wa_ext-1')), { estado: 'anulado', anuladoEn: ahora() }));
     await assertFails(updateDoc(doc(adminB(), ruta(A, 'wa_ext-2')), { ultimoRechazo: { en: ahora(), motivo: 'pedido_anulado' } }));
+  });
+
+  it('nadie escribe `config/pedidos` desde un cliente: ni administrador, ni operador, ni propietario, ni otro comercio', async () => {
+    const propietario = () => entorno.authenticatedContext('u-p', {
+      nc: { t: {}, v: 1, p: true }, firebase: { sign_in_provider: 'google.com', identities: {} }, email_verified: true,
+    } as never).firestore();
+    const config = `tenants/${A}/config/pedidos`;
+    for (const sembrado of [false, true]) {
+      if (sembrado) {
+        await entorno.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), config), { ventaANovuTienda: false }); });
+      }
+      for (const cliente of [adminA, operA, adminB, propietario]) {
+        await assertFails(setDoc(doc(cliente(), config), { ventaANovuTienda: true }));
+        await assertFails(setDoc(doc(cliente(), config), { ventaANovuTienda: true }, { merge: true }));
+      }
+    }
+    expect((await getDoc(doc(adminA(), config))).get('ventaANovuTienda')).toBe(false);
   });
 
   it('control: el administrador SÍ lee el pedido y su rechazo (se ve al recargar)', async () => {

@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  datosDeConfirmacion, ESTADO_DE_VENTA_INICIAL, estadoTrasError, montoEnCentavos, textoDeAnulacionConRecibo, textoDelRecibo,
+  datosDeConfirmacion, ESTADO_DE_VENTA_INICIAL, TEXTO_CONFIRMACION_INCIERTA, estadoTrasError, montoEnCentavos, textoDeAnulacionConRecibo, textoDelRecibo,
   TEXTO_ANULAR_CON_RECIBO, TEXTO_ANULAR_UNIDO,
 } from '../../../web/src/modulos/pedidos/recibo';
 import { Pedidos } from '../../../web/src/modulos/pedidos/Pedidos';
@@ -41,7 +41,8 @@ vi.mock('firebase/functions', async (original) => ({
   httpsCallable: (_f: unknown, nombre: string) => async (datos: Record<string, unknown>) => {
     m.llamadas.push({ nombre, datos });
     const r = m.resultados.shift();
-    if (r) throw r;
+    if (r instanceof Promise) await r;
+    else if (r) throw r;
     return { data: {} };
   },
 }));
@@ -259,5 +260,85 @@ describe('9, 10 y 14. recibo y anulación', () => {
     for (const f of ['web/src/modulos/pedidos/recibo.ts', 'web/src/modulos/pedidos/ConfirmarConRecibo.tsx', 'functions/src/modulos/pedidos/recibo.ts']) {
       expect(readFileSync(join(carpeta, f), 'utf8')).not.toMatch(/pago acreditado|pago verificado|recibimos (su|tu) pago/i);
     }
+  });
+});
+
+/** jsdom: lo que hace falta del elemento con foco y de los atributos, sin `lib: dom`. */
+const atributo = (e: El, n: string) => (e as unknown as { getAttribute(n: string): string | null }).getAttribute(n);
+const conFoco = () => (g.document as unknown as { activeElement: El }).activeElement;
+const hace = (ms: number) => { const en = Date.now() - ms; return { toMillis: () => en }; };
+
+describe('3. un `confirmando` abandonado', () => {
+  it('con la bandera, el botón aparece al cumplirse los 2 minutos, sin recargar', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      await montar(true, [base('wa_A', { estado: 'confirmando', confirmandoEn: hace(60_000) })]);
+      expect(botones('Confirmar')).toHaveLength(0);
+      await act(async () => { vi.advanceTimersByTime(61_000); });
+      expect(botones('Confirmar')).toHaveLength(1);
+      expect(radios()).toHaveLength(3);
+    } finally { vi.useRealTimers(); }
+  });
+  it('NIEGA: sin la bandera no aparece, por viejo que sea', async () => {
+    await montar(false, [base('wa_A', { estado: 'confirmando', confirmandoEn: hace(3_600_000) })]);
+    expect(botones('Confirmar')).toHaveLength(0);
+    expect(texto()).toContain('Confirmando…');
+  });
+  it('el mensaje se sigue viendo mientras el pedido está «Confirmando…»', async () => {
+    await montar(true);
+    m.resultados = [{ code: 'functions/unavailable', message: 'Espere dos minutos.', details: { motivo: 'resultado_incierto' } }];
+    await pulsar(radios()[0]!);
+    await pulsar(botones('Confirmar')[0]!);
+    await pedidos([base('wa_A', { estado: 'confirmando', confirmandoEn: hace(1_000) })]);
+    expect(radios()).toHaveLength(0);
+    expect(texto()).toContain('Espere dos minutos.');
+  });
+  it('la marca guardada en el pedido se avisa al recargar; sin la bandera, no', async () => {
+    await montar(true, [base('wa_A', { confirmacionIncierta: true })]);
+    expect(texto()).toContain(TEXTO_CONFIRMACION_INCIERTA);
+    await bandera(false);
+    expect(texto()).not.toContain(TEXTO_CONFIRMACION_INCIERTA);
+  });
+});
+
+describe('4 y 9. la decisión conservada y la accesibilidad', () => {
+  it('muestra a qué recibo se unirá, o «ninguna», con «Cambiar»', async () => {
+    await montar(true);
+    m.resultados = [parecida('2026-12-29T10:00:00Z', ['v1', 'v2'], 2), precio, precio];
+    await pulsar(radios()[0]!);
+    await pulsar(botones('Confirmar')[0]!);
+    await pulsar(botones('Unir a esta venta')[1]!);
+    expect(texto()).toContain('Se unirá al recibo C-v2.');
+    await pulsar(botones('Cambiar')[0]!);
+    expect(m.llamadas).toHaveLength(2); // cambiar no envía
+    expect(texto()).not.toContain('Se unirá al recibo');
+    await pulsar(botones('Ninguna es esta compra')[0]!);
+    expect(m.llamadas[2]!.datos['parecidas']).toEqual({ ninguna: true, vistasHasta: '2026-12-29T10:00:00Z' });
+    expect(texto()).toContain('Ninguna de las ventas mostradas es esta compra.');
+    expect(botones('Cambiar')).toHaveLength(1);
+  });
+  it('dice por qué está deshabilitado, nombra cada recibo y lleva el foco a la pregunta', async () => {
+    await montar(true);
+    expect(texto()).toContain('Elija una forma de pago para confirmar.');
+    expect(atributo(botones('Confirmar')[0]!, 'aria-describedby')).toBe('falta-forma-de-pago-wa_A');
+    m.resultados = [parecida('2026-12-29T10:00:00Z', ['v1'], 1)];
+    await pulsar(radios()[0]!);
+    expect(texto()).not.toContain('Elija una forma de pago para confirmar.');
+    await pulsar(botones('Confirmar')[0]!);
+    expect(atributo(botones('Unir a esta venta')[0]!, 'aria-label')).toBe('Unir a esta venta: recibo C-v1');
+    expect(atributo(conFoco(), 'aria-label')).toBe('Ventas de caja parecidas');
+  });
+  it('mientras envía, los botones quedan bloqueados: un segundo toque no llama', async () => {
+    await montar(true);
+    let soltar = () => undefined as void;
+    m.resultados = [parecida('2026-12-29T10:00:00Z', ['v1'], 1), new Promise<void>((ok) => { soltar = () => ok(); })];
+    await pulsar(radios()[0]!);
+    await pulsar(botones('Confirmar')[0]!);
+    await pulsar(botones('Ninguna es esta compra')[0]!);
+    for (const b of [...botones('Ninguna es esta compra'), ...botones('Unir a esta venta')]) expect(b.disabled).toBe(true);
+    await pulsar(botones('Ninguna es esta compra')[0]!);
+    await pulsar(botones('Unir a esta venta')[0]!);
+    expect(m.llamadas).toHaveLength(2);
+    await act(async () => { soltar(); });
   });
 });

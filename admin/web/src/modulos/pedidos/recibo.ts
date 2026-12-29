@@ -21,6 +21,19 @@ const ROTULO_DE_PAGO: Record<string, string> = { qr: 'QR', transferencia: 'Trans
 export const TEXTO_SOLO_PRODUCTOS = 'El recibo registra solo los productos: el envío no está incluido en el total.';
 export const TEXTO_NO_PRUEBA_EL_PAGO = 'El recibo registra la venta; no prueba que el dinero haya entrado.';
 
+/** Lo que se muestra de un pedido que volvió a `recibido` sin saber si NovuTienda lo registró. */
+export const TEXTO_CONFIRMACION_INCIERTA =
+  'No se sabe si NovuTienda recibió la confirmación de este pedido. Vuelva a pulsar «Confirmar»: no se registra dos veces. Un pedido nuevo del cliente no reemplaza a este.';
+
+/** La respuesta sobre ventas parecidas que se conserva, en palabras, o `null`. */
+export function textoDeLaDecision(e: EstadoDeVenta): string | null {
+  const r = e.parecidas;
+  if (!r) return null;
+  if (!('unirA' in r)) return 'Ninguna de las ventas mostradas es esta compra.';
+  const numero = e.lista?.candidatas.find((c) => c.ventaId === r.unirA)?.numero;
+  return `Se unirá al recibo ${numero ?? 'elegido'}.`;
+}
+
 /** Centavos enteros a «1234.50 BOB», sin pasar por decimales. */
 export function montoEnCentavos(centavos: unknown, moneda: unknown): string {
   if (typeof centavos !== 'number' || !Number.isSafeInteger(centavos) || centavos < 0) return '—';

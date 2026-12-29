@@ -322,7 +322,10 @@ const alreadyExists = (e: unknown): boolean => {
   return c === 6 || c === 'already-exists' || c === 'ALREADY_EXISTS';
 };
 
-/** Pasa un pedido `wa_` de `recibido` a `reemplazado` o `cancelado`. Solo si sigue en `recibido`. */
+/**
+ * Pasa un pedido `wa_` de `recibido` a `reemplazado` o `cancelado`. Solo si sigue en `recibido` y NovuTienda no puede
+ * haberlo registrado ya (`confirmacionIncierta`, la escribe `confirmarPedidoExterno`).
+ */
 export async function cerrarPedidoWa(
   tenantId: string, referencia: unknown, nuevo: 'reemplazado' | 'cancelado', telefono?: unknown,
 ): Promise<boolean> {
@@ -333,6 +336,7 @@ export async function cerrarPedidoWa(
   return db().runTransaction(async (tx) => {
     const s = await tx.get(ref);
     if (!s.exists || s.get('origen') !== 'whatsapp' || s.get('estado') !== 'recibido') return false;
+    if (s.get('confirmacionIncierta') === true) return false;
     // Con teléfono, solo cierra el pedido de ESA conversación (una referencia repetida en otra no lo toca).
     if (telefono !== undefined) {
       const digitos = typeof telefono === 'string' ? telefono.replace(/[^0-9]/g, '') : '';
