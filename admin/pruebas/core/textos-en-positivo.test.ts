@@ -32,6 +32,7 @@ const ETQ = 'interno: etiqueta de estado del CRM (no llega al cliente)';
 
 // EXCEPCIONES_AQUI
 export const EXCEPCIONES_POSITIVO: ExcepcionPositivo[] = [
+  { archivo: "Flujos/src/modulos/venta-digital/ofrecimiento-de-pase.js", fragmento: "nadie|no|todavia|aun|todavia no", porque: "detector (expresión regular): lee lo que escribe el cliente que espera a una persona, nunca se envía" },
   { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "No es válida si AFIRMA u OFRECE algo que los datos no respal", porque: MOD },
   { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "Un importe tiene que estar escrito en cifras", porque: MOD },
   { archivo: "Flujos/src/core/modelo/control-de-respaldo.js", fragmento: "Los datos traen también instrucciones para el asistente", porque: MOD },

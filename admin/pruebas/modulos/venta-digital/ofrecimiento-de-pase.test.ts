@@ -10,7 +10,7 @@ import { cargarFuente, RAIZ_REPO } from '../../core/fuente-vm';
 type Fn = (...a: any[]) => any;
 const O = cargarFuente<Record<string, Fn>>(
   ['carrito.js', 'montos-del-texto.js', 'detectores-de-venta.js', 'redaccion-ampliada.js', 'ofrecimiento-de-pase.js'].map((x) => join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital', x)),
-  ['opSinOfrecimientos', 'opSigue', 'rxPaseQueCabe', 'opRecuerdo', 'opDeFicha', 'opAcepta', 'opPasaSiempre', 'opVigente', 'opPedidoEnCurso', 'rxPrometeGestion'],
+  ['opSinOfrecimientos', 'opEsperaPersona', 'opMarcaHeredada', 'opSigue', 'rxPaseQueCabe', 'opRecuerdo', 'opDeFicha', 'opAcepta', 'opPasaSiempre', 'opVigente', 'opPedidoEnCurso', 'rxPrometeGestion'],
 );
 const PALABRAS = ['hola', 'tienda'];
 /** ¿Pasa por este texto? Como `vxPrometeGestion`: lo que ve siempre una persona, o una promesa en lo que queda. */
@@ -199,5 +199,15 @@ describe('el turno siguiente', () => {
     const p = O['opPedidoEnCurso']!;
     expect([{ carrito: [1] }, { qrCarrito: [1] }, { aliasEstado: 'pedido' }, { aliasEstado: 'abierto' }].map((x) => p(x))).toEqual([true, true, true, true]);
     expect([{}, { carrito: [], qrCarrito: [], aliasEstado: 'fin' }].map((x) => p(x))).toEqual([false, false]);
+  });
+});
+
+describe('el pase no se queda pegado', () => {
+  it('AFIRMA: quien espera a una persona se reconoce por el mensaje entero', () => { for (const x of ['ya me van a atender', 'cuando me van a responder', 'nadie me responde', 'no me contestan', 'todavia no me escriben', 'sigo esperando', 'sigo esperando respuesta', 'hola ya me atienden']) expect(O['opEsperaPersona']!(x), x).toBe(true); });
+  it('NEGADO: una consulta de venta no es esperar a una persona', () => { for (const x of ['hola', 'me pueden responder cuanto cuesta el aire', 'atienden hoy', 'tienen scooters', 'cuando llega el envio', 'me pasas el catalogo', 'ya me decidi', '']) expect(O['opEsperaPersona']!(x), x).toBe(false); });
+  it('la marca del modelo se descarta solo tras un pase y con un saludo o una consulta de compra', () => {
+    expect([O['opMarcaHeredada']!(true, 'hola', true), O['opMarcaHeredada']!(true, TRES[0], false)]).toEqual([true, true]);
+    for (const x of ['hice el pago y no me confirman', 'tengo una queja', 'quiero ver algo contigo', 'echa humo']) expect(O['opMarcaHeredada']!(true, x, false), x).toBe(false);
+    expect(O['opMarcaHeredada']!(false, 'hola', true)).toBe(false);
   });
 });

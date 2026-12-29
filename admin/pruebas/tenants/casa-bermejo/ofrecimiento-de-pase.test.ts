@@ -177,3 +177,35 @@ describe('un pago confirmado por el comercio no se afirma', () => {
   it.each(['Ya confirmaron tu pago.', 'En recepción verificaron tu transferencia.', 'Recibieron tu pago.', 'Si buscas por mayor, te paso con recepción porque ya confirmaron tu pago.'])('NEGADO: %s', (t) => { expect(charla([['¿son nuevos?', t]])[0]!.texto).not.toMatch(/confirmaron|verificaron|Recibieron/); });
   it('AFIRMA: hablar de cómo se confirma un pago sigue saliendo', () => { for (const t of ['El pago es por QR.', 'Recepción confirma el pago antes del despacho.']) expect(charla([['¿cómo es el pago?', t]])[0]!.avisos, t).toBe(charla([['¿cómo es el pago?', t]], { ofrecimientoSinPase: '' })[0]!.avisos); });
 });
+
+/** EL PASE PEGADO (29/12/2026): tras un pase, 13 de 23 mensajes siguientes volvían a pasar. El modelo de mentira hace lo que hacía el real: si en su historial ve el pase o el pedido de una persona, lo repite. */
+describe('un pase no provoca el siguiente', () => {
+  const FRASE = 'esto lo ve directamente una persona';
+  function trasPase(dichos: string[], previos = ['quiero hablar con una persona'], extra: J = {}) {
+    const vio: string[] = []; let imita = false;
+    const m = crear({ base: { textoLibreParaTodos: 'true', ofrecimientoSinPase: 'true' }, dobles: { 'Conversar con el modelo (Anthropic)': (ll: unknown) => {
+      const ms = ((ll as J)['cuerpo'].messages as J[]), antes = JSON.stringify(ms.slice(0, -1)); vio.push(JSON.stringify(ms));
+      imita = antes.includes(FRASE) || /hablar con una persona/.test(antes);
+      return uso(modelo(imita ? 'Con gusto, te paso con recepción.' : 'Tenemos billeteras y más en el catálogo.', { quiereHablar: imita, ...extra }));
+    }, 'Revisar respuesta (Anthropic)': () => VALE, 'Conversar con el modelo': undefined } as never });
+    hablar(m, REC, mTexto('hola'));
+    for (const x of previos) expect(hablar(m, ANA, mTexto(x)).avisos.length, x).toBeLessThanOrEqual(1);
+    const r = dichos.map((x) => { const y = hablar(m, ANA, mTexto(x)); return { avisos: y.avisos.length, mensajes: y.mensajes.length, texto: textos(y).join('\n') }; });
+    return { r, vio };
+  }
+  it.each(['Hola', 'BUENOS días', 'Tienen scooters', '¿qué precio tiene la billetera?', 'Hola cómo estás me pasas catálogo y me das info para envío a argentina'])('AFIRMA: se responde: %s', (x) => {
+    const { r } = trasPase([x]); expect([r[0]!.avisos, r[0]!.mensajes]).toEqual([0, 1]); expect(r[0]!.texto).not.toContain(FRASE);
+  });
+  it('AFIRMA: también tras dos pases seguidos y si el modelo marca `quiereHablar` por su cuenta', () => {
+    expect(trasPase(['Hola', 'Tienen scooters'], ['quiero hablar con una persona', 'necesito hablar con alguien']).r.map((x) => x.avisos)).toEqual([0, 0]);
+    expect(trasPase(['¿qué precio tiene la billetera?'], undefined, { quiereHablar: true, texto: 'La billetera está en el catálogo.' }).r[0]!.avisos).toBe(0);
+  });
+  it('NEGADO: vuelve a pedir una persona, pregunta si ya lo atienden, reclama o habla de un pago: pasa', () => {
+    for (const x of ['quiero hablar con alguien', '¿ya me van a atender?', 'nadie me responde', 'sigo esperando', 'pásame con recepción']) expect(trasPase([x]).r[0]!.texto, x).toMatch(/recepción/i);
+    for (const x of ['quiero hablar con alguien', '¿ya me van a atender?', 'nadie me responde', 'sigo esperando']) expect(trasPase([x]).r[0]!.texto, x).toContain(FRASE);
+  });
+  it('el modelo ve lo que el cliente preguntó, no el pase; y se le dice que ya se atendió, solo si hubo pase', () => {
+    const con = trasPase(['Tienen scooters']).vio.at(-1)!, sin = trasPase(['Tienen scooters'], ['hola']).vio.at(-1)!;
+    expect(con).toContain('YA ATENDIDO'); expect(con).not.toContain(FRASE); expect(sin).not.toContain('YA ATENDIDO');
+  });
+});

@@ -58,6 +58,7 @@ const OP_CONDICION_CIUDAD = /^(?:me|nos) (?:dices|cuentas|indicas|das|pasas|conf
 const OP_CONDICION_CAPACIDAD = /^(?:(?:tu|su) (?:espacio|ambiente) es (?:muy |mas )?(?:grande|amplio)|(?:necesitas?|buscas?|quieres?) (?:(?:mas|mayor|otra) (?:capacidad|potencia)|algo mas grande))(?: que eso)?$/;
 // La voluntad de saber cuánto cuesta el envío: «Si quieres el monto exacto para tu ciudad, te paso con recepción» (29/12/2026).
 const OP_CONDICION_MONTO = /^(?:quieres|deseas|necesitas) (?:(?:saber|conocer|confirmar) )?(?:el|un) (?:monto|costo|precio|valor)(?: exacto)?(?: (?:del|de) envio)?(?: exacto)? (?:para|a|hasta) (?:tu|la) (?:ciudad|localidad|provincia|zona)$/;
+const OP_TEMA_ENVIO = /\b(?:envi\w*|encomiendas?|flete|transporte|delivery)\b/;
 const OP_LLEVA_ENVIO = /\b(?:cuanto|costo|monto|precio|valor|sale|cuesta|vale|tarifa|cotiz\w*)\b.*\b(?:envi\w*|encomienda|flete|mandar\w*|llega\w*)\b|\b(?:envi\w*|encomienda|flete)\b.*\b(?:cuanto|costo|monto|precio|valor|sale|cuesta|vale|cotiz\w*)\b/;
 // Delante de la condición, en la misma oración, solo se admite de qué depende el costo: «El costo exacto depende del tamaño del equipo y tu localidad; si me dices…».
 const OP_DEPENDE = /^[^a-z0-9]*(?:el )?(?:costo|precio|monto|valor)(?: exacto)?(?: del envio)? (?:depende|varia segun)(?: (?:del?|la|el|tu|su|y|tamano|peso|equipo|producto|localidad|ciudad|provincia|destino))+$/;
@@ -163,3 +164,9 @@ function opAcepta(r, texto, o) {
   return asiente && r.s && resto.split(' ').length <= 6 && o.nombraPieza !== true && !/\d/.test(resto) && !OP_OTRO_TEMA.test(resto);
 }
 function opSigue(r, texto, o) { return !!r && r.k === 'ciudad' && /\b(?:producto|equipo|modelo)\b/.test(r.c) && o.nombraPieza === true && o.nombraLugar !== true && !OP_RECHAZA.test(opNorm(texto)); }
+// EL CLIENTE ESPERA A UNA PERSONA («¿ya me van a atender?», «nadie me responde», «sigo esperando»): el mensaje entero, sobre el texto normalizado. Lo decide el código: el modelo ya no ve en su historial el pase anterior.
+const OP_VERBO_ATENDER = '(?:atender|contestar|responder|llamar|escribir|contactar|atienden|contestan|responden|llaman|escriben|contactan|atendieron|contestaron|respondieron|llamaron|escribieron|contactaron|atiende|contesta|responde|llama|escribe|contacto|llamo|escribio|respondio|contesto|atendio)';
+const OP_ESPERA = new RegExp('^(?:(?:y|pero|oye|disculpa|hola|buenas|buenos dias|buenas tardes|buenas noches) )*(?:(?:(?:ya|cuando|a que hora|en cuanto tiempo|nadie|no|todavia|aun|todavia no|aun no|recepcion|alguien) )+(?:me|nos) (?:van a |va a |han |ha )?' + OP_VERBO_ATENDER + '|(?:sigo|seguimos|estoy|estamos|aun sigo|todavia sigo) esperando(?: respuesta| la respuesta| que me ' + OP_VERBO_ATENDER + ')?)(?: (?:ya|hoy|ahora|nadie|todavia|aun|por favor|porfa|recepcion))*$');
+function opEsperaPersona(n) { return OP_ESPERA.test(opNorm(n)); }
+// La marca `quiereHablar` habla SOLO del mensaje de este turno: tras un pase reciente, un saludo o una consulta de compra (listas cerradas) no pide una persona aunque el modelo la marque por el historial. En la duda, vale.
+function opMarcaHeredada(huboPase, texto, soloCortesia) { return huboPase === true && !OP_GRAVE.test(opNorm(texto)) && (soloCortesia === true || opClienteCompra(texto)); }
