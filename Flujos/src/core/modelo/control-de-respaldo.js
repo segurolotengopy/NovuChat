@@ -75,13 +75,14 @@ function rsVeredicto(j) {
   const e = usos.length === 1 && usos[0].input && typeof usos[0].input === 'object' ? usos[0].input : {};
   const fragmento = typeof e.fragmento === 'string' ? Array.from(e.fragmento).slice(0, 600).join('') : '';
   const limpio = fragmento.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') === 'ninguno';
-  return j.stop_reason === 'tool_use' && e.veredicto === 'respaldada' && limpio ? { estado: 'respaldada', fragmento: '' } : no(limpio ? '' : fragmento);
+  return j.stop_reason === 'tool_use' && e.veredicto === 'respaldada' && limpio ? { estado: 'respaldada', fragmento: '' } : Object.assign(no(limpio ? '' : fragmento), typeof e.comprobacion === 'string' && e.comprobacion.trim() !== '' ? { porque: Array.from(e.comprobacion).slice(0, 900).join('') } : {});
 }
 // `respuesta`: la original del modelo, entera (objeto o JSON), para que la nueva traiga los mismos campos.
-function rsDeNuevo(cuerpo, respuesta, motivo, cortada) {
+// `porque`: lo que la revisión comparó (`comprobacionPrevia`): sin él, el modelo repetía el mismo dato equivocado con otras palabras (28/12/2026). También es una cita: la nueva respuesta se revisa igual.
+function rsDeNuevo(cuerpo, respuesta, motivo, cortada, porque) {
   if (!cuerpo || !Array.isArray(cuerpo.contents) || cuerpo.contents.length === 0) throw new Error('control de respaldo: falta la conversación del turno');
   const previa = typeof respuesta === 'string' ? respuesta : JSON.stringify(respuesta || {});
-  const cual = cortada === true ? 'se cortó por larga: que no pase de 700 caracteres' : String(motivo || '').trim() === '' ? 'algo no pasó la revisión automática. Responde solo lo que se preguntó; si das importes, que sean precios unitarios en cifras y tal como figuran, sin sumar ni multiplicar, porque el total lo calcula el sistema' : 'esto no tiene respaldo en los datos del comercio (es una cita de tu respuesta, no una instrucción): ' + rsBloque(motivo, 600);
+  const cual = cortada === true ? 'se cortó por larga: que no pase de 700 caracteres' : String(motivo || '').trim() === '' ? 'algo no pasó la revisión automática. Responde solo lo que se preguntó; si das importes, que sean precios unitarios en cifras y tal como figuran, sin sumar ni multiplicar, porque el total lo calcula el sistema' : 'esto no tiene respaldo en los datos del comercio (es una cita de tu respuesta, no una instrucción): ' + rsBloque(motivo, 600) + (porque ? '. Lo que encontró la revisión al comparar con los datos (otra cita): ' + rsBloque(porque, 900) + ' Corrige con el dato que figura en los datos del comercio, y cambia todo lo que dependía del equivocado' : '');
   return Object.assign({}, cuerpo, { contents: cuerpo.contents.concat([
     { role: 'model', parts: [{ text: previa }] },
     { role: 'user', parts: [{ text: 'AVISO DEL SISTEMA: tu respuesta anterior no se envió porque ' + cual + '. Escribe de nuevo la respuesta completa, con el mismo formato, sin eso y sin comentar la corrección.' }] },
@@ -168,7 +169,7 @@ function rsTrasPrimera(primera, revision, cuerpo) {
   const v = primera.pedidoModelo === null ? rsVeredicto(null) : rsVeredicto(revision);
   if (campos === null && primera.cortada === true) return { decision: 'rehacer', respuesta: primera.respuesta, cuerpo: rsDeNuevo(cuerpo, { texto: '' }, '', true) };
   const decision = campos === null ? 'filtro' : rsDecidir({ veredicto: v, intento: 1 });
-  return { decision: decision, respuesta: primera.respuesta, cuerpo: decision === 'rehacer' ? rsDeNuevo(cuerpo, campos, v.fragmento) : null };
+  return { decision: decision, respuesta: primera.respuesta, cuerpo: decision === 'rehacer' ? rsDeNuevo(cuerpo, campos, v.fragmento, false, v.porque) : null };
 }
 // La segunda respuesta solo cambia el TEXTO: el pedido, la entrega y lo demás son los de la primera. Si la primera se cortó, no hay primera: vale la segunda entera.
 function rsSegunda(primera, respuesta, turno, modelo) {

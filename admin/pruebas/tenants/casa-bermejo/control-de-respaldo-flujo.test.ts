@@ -274,16 +274,18 @@ describe('28/12/2026: un pase no provoca otro, y una respuesta larga no se pierd
   const CORTADA: J = { stop_reason: 'max_tokens', content: [{ type: 'tool_use', name: 'responder', input: { texto: 'El IKA cuesta 4.3' } }] };
   it('tras un pase, la revisión del turno siguiente no ve el texto del pase; NEGADO: sí ve lo que dijo el modelo', () => {
     const vistas: string[] = [];
-    const segundoTurno = (primero: J): string => {
+    let dicho = '';
+    const segundoTurno = (primero: J, pregunta: string): string => {
       let r = primero;
       const m = crear({ flujo: ENCENDIDO as never, base: CATALOGO_BASE, dobles: { 'Conversar con el modelo (Anthropic)': () => r, 'Revisar respuesta (Anthropic)': (ll: J) => { vistas.push(JSON.stringify(ll['cuerpo'].messages)); return VALE; }, 'Conversar con el modelo': undefined } as never });
-      hablar(m, ANA, mTexto('¿qué me puedes contar de la tienda?'));
+      dicho = textos(hablar(m, ANA, mTexto(pregunta))).join(' ');
       r = respuesta(BUENA);
       hablar(m, ANA, mTexto('¿son nuevos?'));
       return vistas[vistas.length - 1]!;
     };
-    expect(segundoTurno(respuesta('Te paso con recepción.', { quiereHablar: true }))).not.toContain('MENSAJE ANTERIOR');
-    expect(segundoTurno(respuesta(BUENA))).toContain('MENSAJE ANTERIOR');
+    expect(segundoTurno(respuesta('Te paso con recepción.', { quiereHablar: true }), 'quiero hablar con una persona')).not.toContain('MENSAJE ANTERIOR');
+    expect(dicho).toContain('Ya avisé a recepción');
+    expect(segundoTurno(respuesta(BUENA), '¿qué me puedes contar de la tienda?')).toContain('MENSAJE ANTERIOR');
   });
   it('cortada por larga: se vuelve a pedir y sale la breve, revisada; NEGADO: el trozo no sale y, cortada dos veces, pasa con recepción', () => {
     const t = turno({ primera: CORTADA, revision: PEDIDO_MALO, segunda: respuesta(BUENA), revision2: VALE });

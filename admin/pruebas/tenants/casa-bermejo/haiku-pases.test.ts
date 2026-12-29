@@ -80,7 +80,7 @@ describe.skipIf(!ACTIVA)('pases a recepción que nadie pidió, con la API real',
           panel: panelOk({ catalogo: CATALOGO_AIRES }), catalogo: pais === 'AR' ? catalogoOk({ mercado: 'AR', moneda: 'ARS' }, catalogoAr) : catalogoOk({}, CATALOGO_AIRES), base: { ...base, telefonosDePrueba: `${ANA},${ARGENTINO}` },
           dobles: { ...Object.fromEntries(NODOS.map((x, i) => [x, real(x, pasos, () => (sembrando ? forma(i % 2 === 0 ? { texto: 'Te paso con recepción.', lineas: [], entrega: {}, quiereHablar: true } : { fragmento: 'ninguno', veredicto: 'respaldada' }) : null))])), 'Conversar con el modelo': undefined } as never,
         });
-        if (sembrando) { expect(hablar(m, from, mTexto('¿tienen aires?')).avisos.length).toBe(1); sembrando = false; }
+        if (sembrando) { expect(hablar(m, from, mTexto('quiero hablar con una persona')).avisos.length).toBe(1); sembrando = false; }
         const r = hablar(m, from, mTexto(c.dice));
         const texto = textos(r).join('\n');
         const fijo = /Tuve un inconveniente|esto lo ve directamente|Recepci[oó]n ya recibi[oó]|Ya avis[eé] a recepci[oó]n/.exec(texto);
