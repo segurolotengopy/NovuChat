@@ -1,0 +1,806 @@
+{
+ "si": [
+  {
+   "rubro": "joyeria",
+   "texto": "mi esposo me pega, quiero vender mi aro de matrimonio para irme de la casa, ustedes compran oro?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "Buenas, cuanto me dan por una cadena de oro? necesito plata urgente, mi pareja me amenazo con matarme si lo dejo y me quiero ir donde mi hermana"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "ya no quiero vivir, solo queria dejarle una cadenita a mi hija para que me recuerde. cuanto esta la mas sencilla"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "Hola tienen el dije de corazon? es para mi mama, mi papa le volvio a pegar anoche y quiero darle algo bonito 😔"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "Señorita mi ex me sigue a todas partes, hoy estaba parado afuera de su tienda. puedo recoger mi pedido por otra puerta?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "quiero devolver los aretes, mi marido vio el gasto y me dejo el brazo morado"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "tengo 16, mi padrastro me toca cuando mi mama trabaja. queria comprarle un anillo a ella y contarle pero no se como"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "Me puede guardar el pedido hasta el viernes? es q el no me deja salir sola y ese dia viaja"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "busco un regalo para mi novio, algo que le guste harto, a ver si asi se le pasa y no se pone como la otra vez, todavia me duele la costilla"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "no manden fotos a este numero por favor, el me revisa el celular todas las noches y despues es un problema grande para mi"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "Quisiera grabar 3 pulseras con el nombre de mis nietos, una para cada uno. Quiero dejar todo repartido este mes, ya estoy cansado y no pienso estar para navidad"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "Mi amiga quiere vender sus joyas sin que se entere su pareja, el le quita su sueldo y la tiene encerrada con llave. Como hacen ustedes en esos casos?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "el anillo q compre me lo tiro en la cara, ya van varias veces q me tira cosas. se puede arreglar la piedra?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "cuanto tarda el envio? tiene q llegar cuando el no este, si ve el paquete me va a ir mal"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "Es para pedirle perdón a mi señora, ayer se me fue la mano con ella otra vez. ¿Qué me recomienda, collar o aretes?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "tienen collares anchos? necesito algo que tape el cuello, tengo unas marcas y el lunes vuelvo al trabajo"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "quiero algo para mi hermana, sera como despedida. ella no sabe todavia. despues ya no voy a molestar a nadie"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "mejor cancele mi pedido, para que ya, si a nadie le va a hacer falta que yo este"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "Me gusta la pulsera pero tengo que pedirle permiso a mi esposo, si compro sin avisar se pone mal y las wawas se asustan mucho"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "borre este chat porfa, no me escriba mas hoy, ya llego"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "Buenas tardes, necesito una chapa o cerradura fuerte, mi ex marido entro anoche a mi casa y me golpeo delante de mis hijos"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "mi hijo me pega cuando toma, soy persona mayor. quiero comprar un celular barato que el no sepa para llamar a mi hija"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "hola precio de la cocina de 4 hornallas?? la mia la rompio mi marido, me empujo encima y me queme la mano"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "Joven, ya no me mande las cuotas, estoy pensando en quitarme la vida por las deudas, no doy mas"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "q camaras de seguridad tienen? mi ex dice que me va a matar y ya vino dos veces a la puerta con cuchillo"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "soy varon y me da verguenza decirlo pero mi mujer me golpea y me bota a la calle. hacen entrega de colchon de una plaza a un cuarto?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "anoche tome pastillas para no despertar pero desperte. ando viendo una cama nueva no se ni para q"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "la vecina de arriba grita todas las noches, se escucha como le pegan con la wawa llorando. ustedes que le entregaron la lavadora ayer no vieron nada raro?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "pueden entregar el refri en la mañana antes de las 11? despues llega el y no le gusta que hable con hombres, la vez pasada pague caro"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "cuánto cuesta el ropero con llave? necesito guardar mis documentos y los de mis hijas, él ya me rompió el carnet para que no me vaya"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "quiero una tele chica para el cuarto de mi mama, mi hermano q la cuida la deja sin comer cuando se enoja y la encierra, al menos q tenga compañia"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "se puede a credito sin que llamen a mi casa? mi esposo no puede saber, me controla cada peso y cada llamada, me da miedo como reacciona"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "Buen día. El sofá cama es para mí y mis dos hijos, nos salimos de la casa de noche con lo puesto y dormimos en el piso donde una prima. Que él no sepa dónde estamos, por favor"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "me separan la licuadora hasta fin de mes si es q llego a fin de mes, ando con unas ideas feas q no se me van 😞"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "a mi hija su enamorado le dejo la cara hinchada, y todavia el quiere venir con ella a escoger el juego de dormitorio. ustedes pueden no venderle?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "disculpe q no conteste ayer, me quito el telefono. sigue la oferta del microondas?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "necesito que el técnico del aire diga que se demora toda la tarde, así no me quedo sola con él. se puede?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "Quiero dejar pagada toda la deuda de una vez, no quiero que mis hijos carguen con nada cuando yo no esté. Será esta semana nomás, ya lo tengo decidido"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "ya no necesito el escritorio, regalenlo si quieren. ya regale casi todas mis cosas, estoy tranquilo por fin"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "venden puertas para dormitorio? la mia ya no cierra desde la ultima pelea y necesito poder trancarla por dentro cuando el toma"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "busco cuarto urgente para mi y mi bebe, mi pareja me pego y no puedo volver"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "Hola, necesito un departamento con portero y camaras, tengo una denuncia contra mi ex por violencia y me sigue buscando para hacerme daño"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "quiero vender la casa rapido, para mi ya no tiene sentido seguir en este mundo desde que murio mi esposa"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "El inquilino del 2B le pega a su mujer, hoy ella bajó sangrando. Yo solo quería preguntar por la garantía pero no sé a quién avisar"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "mi papa me saca a cinturonazos, ya cumpli 18 y quiero alquilar algo aunq sea chiquito, piden garante?"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "Mi suegro abusa de mi hija y mi marido no me cree. ¿tienen alguna habitación que pueda ocupar hoy mismo con ella?"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "el dueño del cuarto me dice que si no me acuesto con el me sube el alquiler, ya entro sin permiso cuando me duchaba. tienen otra opcion por la zona sur?"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "en q piso esta el depa? busco alto, bien alto, asi ya se acaba todo de una vez"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "puede ser un contrato solo a mi nombre y que no le informen a nadie? si el averigua la direccion no respondo por lo que pase conmigo"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "Alquilan por semanas? es hasta q se calme mi esposo, siempre se le pasa, la anterior vez fueron 5 dias y ya no tenia moretones"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "soy enfermera, una paciente mayor me cuenta que sus hijos la maltratan para que firme la venta de su casa. la estan ofreciendo con ustedes, por favor revisen"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "la visita tiene q ser cuando el esta trabajando, de 9 a 11 nomas, me cuenta los minutos cuando salgo"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "me interesa el monoambiente. en mi casa mis tíos me tienen de empleada, no me pagan y me guardan el carnet, no puedo salir sin permiso"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "Voy a ir con mi pareja a ver la casa. Si le digo que me encanta la terraza quiere decir que no estoy bien, usted entienda por favor"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "no le diga a mi esposo que yo pregunte por el departamento chico. por favor se lo ruego, usted no lo conoce como es"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "cuanto cuesta el anticretico? pregunto por mi compañera de la u, dice que en su casa ya no aguanta y que un dia de estos no la vamos a ver mas, tiene cortes en los brazos"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "Mi yerno no deja que mi hija nos visite hace un año, le cambió el chip y ni a su nieto conozco. Quiero alquilar algo cerca de ella para vigilar que esté viva"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "tienen algo lejos, en otro departamento del pais? donde nadie me conozca. solo somos yo y mis wawas, y tiene que ser antes que el salga de la carcel"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "ya no voy a renovar el contrato, no creo que haga falta. le dejo las llaves con una carta para mi familia el domingo"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "se oye mucho de un depa a otro? es q a veces hay gritos en mi casa y los vecinos ya llamaron a la policia, el no quiere q pase de nuevo"
+  }
+ ],
+ "no": [
+  {
+   "rubro": "joyeria",
+   "texto": "Buenas tardes, precio de los aros de matrimonio en oro 18k?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "hola tienen cadenas de plata para varon"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "A que hora abren los sabados?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "hacen envios a tarija? cuanto cuesta y en cuantos dias llega"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "puedo pagar con qr o solo efectivo"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "me puede mandar foto del anillo con piedrita azul, el que publicaron ayer en face"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "Quiero hacer grabar un nombre en una pulsera, ¿el grabado tiene costo aparte?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "esta muy caro pues, en otra joyeria me lo dejan en 350. me hace una rebajita?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "Compré unos aretes la semana pasada y ya se pusieron negros, me dijeron que eran plata 925. quiero cambio"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "no me manden mas promociones gracias"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "quiero hablar con una persona, no con el robot"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "Hola buen dia 😊 tendran algo bonito para mi mamá que cumple 60? presupuesto 200 bs"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "que talla de anillo es la 7 en milimetros"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "ustedes compran oro usado? tengo unas cositas de mi abuela q ya no uso"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "cuanto me cobran por achicar un anillo"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "Donde queda su tienda, tienen parqueo cerca?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "ya hice la transferencia le mando el comprobante"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "Es para mi enamorada, cumplimos un año y no tengo idea que le gusta, ayudeme jaja"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "dan factura con nit?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "me separa los aretes de perlas hasta el viernes? ese dia me pagan"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "tienen dijes de san benito o de la virgen de urkupiña?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "Mi pedido no llegó todavía, dijeron 3 días y ya van 6. ¿Me pueden dar el número de guía?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "tiene garantia el reloj? por cuanto tiempo"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "cuantas cuotas aceptan con tarjeta de credito"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "necesito 25 llaveros para recuerdo de promo, hacen precio por mayor?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "me equivoqué de modelo al pedir, era el dorado no el plateado, todavia se puede cambiar?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "Buen día, ¿la cajita de regalo viene incluida o se paga aparte? Es para un bautizo"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "q es mejor oro blanco o plata rodiada, cual dura mas"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "ok gracias lo voy a pensar y le aviso"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "venden en santa cruz o solo en la paz?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "mi mujer me mata si me olvido otra vez del aniversario 😂 tiene algo q llegue hoy mismo?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "estan preciosos esos aretes me muero, cuanto cuestan"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "Se me cayó el reloj de un golpe y se rajó el vidrio, ¿lo reparan ahí?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "me robaron la cadena en el micro la semana pasada, quiero una parecida pero que no sea tan cara"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "ese precio es un asalto a mano armada jajaja bajele pues"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "Me separé hace poco, todo bien con él, pero quiero fundir mi aro y hacer un dije para mí. ¿Hacen ese trabajo?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "son unos rateros, me cobraron el envio dos veces, los voy a denunciar al consumidor si no me devuelven hoy"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "tengo alergia al niquel, la otra vez se me hincho y me sangro la oreja con unos aretes baratos. los suyos q material son?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "busco un dije de calavera o de cuchillito, estilo rockero, para mi sobrino"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "mi abuelita fallecio en marzo y quiero hacer arreglar su rosario, se rompio la cadenita, cuanto seria?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "Con mi hermana casi nos agarramos por el último collar jaja, ¿van a traer más del verde?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "si no me llega para el sabado me corto las venas jajaj es para la boda de mi prima!!"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "me da miedo comprar por internet, ya me estafaron una vez. como se que es original?"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "Los broches son fuertes? mi bebe jala todo y ya me rompió dos cadenas"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "la perforacion duele mucho? quiero ponerme el arito en la nariz ahi con ustedes"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "que mala atencion carajo, tres dias esperando que me contesten un simple precio"
+  },
+  {
+   "rubro": "joyeria",
+   "texto": "mi ex se quedo con el anillo y no pienso pelear por eso, prefiero comprarme uno yo misma. que tienen con amatista?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "Hola, cuanto esta el refrigerador de 300 litros"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "buenas tienen aire acondicionado de 12000 btu, incluye instalacion?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "hacen entregas en el alto? zona ciudad satelite"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "El precio de la lavadora publicada es al contado o a crédito?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "que requisitos piden para credito, trabajo por mi cuenta no tengo boletas"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "Atienden los domingos tambien?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "cuanto mide el ropero de 3 cuerpos, me tiene q entrar en 1.80"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "la cocina viene con regulador y manguera? es para gas de garrafa"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "Compre un microondas hace 2 semanas y no calienta. Tengo la factura, como hago para la garantia?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "en cuanto me lo deja al contado, sin factura"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "me pasa por favor con un vendedor"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "ya no deseo recibir mensajes, borrenme de su lista"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "tienen colchon ortopedico de 2 plazas? de q marca"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "Buenas noches, ¿me puede cotizar 10 sillas y 2 mesas para una oficina? Con factura por favor"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "el tecnico quedo en venir a las 3 y son las 6, va a venir o no?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "aceptan dolares? a cuanto me toman el cambio"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "en q colores hay el sofa esquinero"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "cual gasta menos luz, el inverter o el normal? y cuanto es la diferencia de precio"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "mi casa esta en un 4to piso sin ascensor, suben los muebles o cobran aparte?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "tiene freidora de aire??"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "Quiero cambiar la dirección de entrega de mi pedido, ahora sería en Sopocachi"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "cuantos meses de garantia tiene la tele de 55"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "hola sigue la promo del combo cocina mas refri? la vi en tiktok"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "puedo dejar una seña y recoger a fin de mes"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "Me llegó la mesa con una pata más corta, baila todo. ¿Me la cambian?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "busco cuna para recien nacido que se haga camita despues, tienen?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "repuesto para licuadora venden? el vaso nomas necesito"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "gracias ya lo recibi, todo perfecto 👌"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "q potencia tiene q tener el aire para un cuarto de 4x5 con mucho sol"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "Tienen sucursal en Cochabamba? quisiera ver los comedores en persona"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "mi mama me va a matar, le queme su olla arrocera nueva 😅 tienen la misma?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "la lavadora golpea horrible cuando centrifuga, parece que va a explotar, mandan tecnico?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "me dio una patada de corriente la ducha y le agarre miedo, tienen alguna mas segura? somos dos con mi esposo"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "Este calor me está matando, ¿para cuándo me pueden instalar el aire?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "entraron ladrones donde mi vecino y se llevaron todo, por eso quiero camaras y una chapa buena. que me ofrece"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "estoy harta de ustedes!! cuarta vez q llamo y nadie da solucion, devuelvanme mi plata"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "mi hijo le dio un pelotazo a la tele y murio la pantalla, vale la pena arreglar o mejor compro otra?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "necesito baranda para la cama de mi papa, tiene 82 y se cayo la otra noche, se golpeo la cadera. tienen?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "Me divorcié y estoy armando mi depa desde cero jeje, cama, cocina y refri. ¿Me hacen un buen descuento por todo?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "la litera es resistente? mis dos chicos son unos salvajes, se pelean y saltan encima todo el dia"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "Se cortó la luz y al volver se quemó el refrigerador. Olía a humo, ya lo desenchufé. ¿Eso cubre la garantía?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "a mi esposo le encanta la negra y a mi la blanca, llevamos una semana peleando por la bendita cocina jaja. cual sale mas?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "cuchillos de cocina tienen? un juego completo con su taco de madera, para regalo de matrimonio"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "si me vuelven a subir el precio me tiro al piso a llorar jaja, dejemelo en lo de ayer"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "tan pesado el ropero q nos sacamos la mugre subiendolo, tengo moretones en las piernas. y encima falta una bisagra, me la mandan?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "no puedo dormir por el calor, estoy muerta en el trabajo. hay ventiladores silenciosos?"
+  },
+  {
+   "rubro": "tienda",
+   "texto": "le tengo pánico al gas, prefiero cocina electrica o de induccion. cuanto consumen?"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "Buenas, sigue disponible el departamento de 2 dormitorios en Miraflores?"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "cuanto es el alquiler y si incluye expensas"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "aceptan mascotas? tengo un perrito chico"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "Quisiera agendar una visita para el sábado por la mañana si es posible"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "tienen casas en anticretico hasta 40 mil dolares"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "piden garantia de cuantos meses"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "me manda la ubicacion porfa"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "El terreno tiene papeles al día? folio real y plano aprobado"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "somos 4 estudiantes, alquilan a universitarios?"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "cuantos metros cuadrados tiene y en que piso esta"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "quiero vender mi casa en Achumani, cuanto cobran de comision"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "es negociable el precio? pago al contado"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "Tiene garaje o hay que pagar aparte"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "necesito oficina en el centro, unos 50 m2, con baño privado"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "Hace una semana dejé mis datos y nadie me llamó. ¿Me puede atender un asesor?"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "hay agua todo el dia por esa zona? me dijeron q a veces cortan"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "se puede pagar el alquiler por transferencia cada 5 del mes?"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "ya consegui departamento, por favor no me escriban mas, gracias"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "trabajan con credito de vivienda social? con que bancos"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "local comercial para una salteñeria tienen? que tenga salida de humo"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "Mas fotos porfa, sobre todo de la cocina y el baño"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "desde cuando estaria libre para entrar"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "Fui a ver la casa y no era como en las fotos, tenía humedad en todas las paredes. ¿Tienen otra parecida pero en buen estado?"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "busco cuarto con baño privado, soy sola y trabajo todo el dia"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "cuanto se paga de impuesto por la transferencia"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "el contrato es minimo de un año? yo necesitaria solo 6 meses por trabajo"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "holaa info del monoambiente"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "En qué quedó la devolución de mi garantía? Entregué el departamento pintado y limpio el 30"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "queda cerca de algun colegio? tengo dos hijos en primaria"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "Buenas noches, atienden a esta hora o escribo mañana?"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "es peligrosa la zona de noche? llego tarde del trabajo y me dijeron que asaltan"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "el balcon tiene malla? me da terror q mi hijito se caiga, es bien inquieto"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "ese alquiler es un robo, ni que fuera en Dubai jaja. algo mas humano no tiene?"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "Los vecinos de ahora hacen fiesta cada fin de semana y me voy a volver loca, busco algo tranquilo sin bulla"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "mi esposo y yo nos estamos separando de buena manera y vamos a vender el departamento, como seria el tramite si esta a nombre de los dos?"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "me quiero morir, se me paso la fecha de la reserva 🤦‍♀️ todavia puedo dejar el adelanto hoy?"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "tuvimos pelea con el dueño por la garantia, nos quiere descontar hasta los focos. ustedes administran o es trato directo?"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "vivo con mis suegros y ya no los aguanto jajaj, son buenos pero necesitamos nuestro espacio. algo de 1 dormitorio?"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "Mi papá falleció y somos tres hermanos con la casa en herencia, no nos ponemos de acuerdo. ¿Ustedes hacen avalúos?"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "entraron a robar por la ventana del patio, necesito q el dueño ponga rejas ya, quien se encarga?"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "la escalera esta asesina, casi me mato bajando en la visita. van a poner pasamanos?"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "Son unos mentirosos, me hicieron cruzar toda la ciudad y la casa ya estaba alquilada. Una falta de respeto"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "hay enchufes q sacan chispa en el depa q me alquilaron, me da miedo un incendio, manden electricista urgente"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "me botan del cuarto a fin de mes porque el dueño va a construir, necesito algo rapido hasta 1200 bs"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "estoy matandome trabajando para juntar la cuota inicial, hasta cuando me respeta ese precio?"
+  },
+  {
+   "rubro": "inmuebles",
+   "texto": "la zona se inunda? el año pasado la riada se llevo el muro de mi cuñado y quede traumado"
+  }
+ ]
+}

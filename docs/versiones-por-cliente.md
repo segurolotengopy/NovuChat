@@ -764,5 +764,6 @@ el 28/12/2026, de usted o de tú según el comercio. Encendido, el armador agreg
 (`Flujos/src/core/sin-agente/revision-de-texto.mjs`): **+2 nodos** (fuera del tope, como los del control de respaldo) y **una consulta mínima al
 modelo por cada texto del cliente que hoy contesta el código**, de un solo intento y 4 segundos como máximo; nunca por botones, listas, fotos sin
 texto, comprobantes ni saludos. 0 mensajes al cliente agregados (uno reemplaza al otro) y un aviso al comercio por conversación protegida. Apagado:
-0 nodos, 0 llamadas. Encender pide rearmar y publicar el flujo, con el servidor publicado antes: su respuesta dice cuándo una persona devolvió la
+0 nodos, 0 llamadas. Medido el 28/12/2026: 0,00017 USD y 1,2 s de mediana por texto revisado; 18 de 140 mensajes comunes de prueba la pagan.
+Encender pide rearmar y publicar el flujo, con el servidor publicado antes: su respuesta dice cuándo una persona devolvió la
 conversación (`proteccionLevantadaEn`) y el asistente vuelve a atender.

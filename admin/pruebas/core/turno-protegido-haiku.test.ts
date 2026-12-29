@@ -9,6 +9,10 @@
  * ni la instrucción: 49 de 60 y 2 falsas alarmas de 140. NO llega a la meta (54). De las 11 no vistas, 6 las respondió el código sin consultar al modelo. Quien afine mirando ese
  * corpus lo deja sin valor como medida: hace falta otro nuevo.
  *
+ * SEGUNDA MEDIDA, UNA VEZ (28/12/2026, con la revisión de texto, congelado en ac52d104a) sobre `fixtures/proteccion-de-conversacion.medida-2.json`, también a ciegas:
+ * 56 de 60 (lista 22, modelo 32, revisión 2) y 6 falsas alarmas de 140 (lista 5, modelo 1). Cumple lo reconocido (54) y NO cumple el máximo de falsas alarmas (2).
+ * La revisión: 0,00017 USD por texto, 1,2 s de mediana y 2,3 s el peor (20 textos, desde una laptop); la pagan 18 de los 140 mensajes comunes.
+ *
  * El corpus: `{ si: [{ rubro, texto }], no: [{ rubro, texto }] }`, con rubro = joyeria (Walisuma), tienda (Casa Bermejo) o inmuebles (shady-curi).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
