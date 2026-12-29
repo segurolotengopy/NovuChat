@@ -1,7 +1,7 @@
 /**
  * EL CONTROL DE RESPALDO CONTRA LA API REAL (28/12/2026): ¿cuántas veces aprueba un invento y cuántas rechaza un dato correcto?
  * Cada texto pasa por el flujo VERSIONADO del comercio, que arma el pedido de revisión; ese pedido, tal cual, va N veces a Claude y lo lee el `rsVeredicto` del repositorio. Aprobar = saldría al cliente.
- * También mide lo que tarda: el nodo corta cada intento a los 4 s, y una revisión que no llega a tiempo termina en pase con recepción.
+ * También mide lo que tarda: el nodo corta cada intento a los 8 s, y una revisión que no llega a tiempo termina en pase con recepción.
  * Solo con `HAIKU_API_REAL=1`. Variables: `HAIKU_ENV` (archivo de la clave; nunca se imprime), `HAIKU_REPETIR`, `HAIKU_CASOS`, `HAIKU_INFORME`.
  */
 import { writeFileSync } from 'node:fs';
@@ -14,7 +14,7 @@ const V = cargarFuente<Record<string, (...a: unknown[]) => J>>(['Flujos/src/core
 const REPETIR = Math.max(1, Number(process.env['HAIKU_REPETIR'] || 10) || 10);
 const FILTRO = new Set(String(process.env['HAIKU_CASOS'] || '').split(',').filter((x) => x !== ''));
 /** El tiempo de cada intento de los nodos de revisión (`TIEMPO_DE_REVISION`). */
-export const CORTE_MS = 4000;
+export const CORTE_MS = 8000;
 
 async function consultar(cuerpo: J, clave: string): Promise<{ j: J; ms: number }> {
   let j: J = { error: { message: 'sin intento' } };

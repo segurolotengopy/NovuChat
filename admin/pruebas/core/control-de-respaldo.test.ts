@@ -5,7 +5,7 @@ import { cargarFuente } from './fuente-vm';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = Record<string, any>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const V = cargarFuente<Record<string, (...a: any[]) => any>>(['Flujos/src/core/modelo/control-de-respaldo.js'], ['rsPedido', 'rsVeredicto', 'rsDeNuevo', 'rsDecidir', 'rsDelTurno', 'rsPrimera', 'rsTrasPrimera', 'rsSegunda', 'rsFinal', 'rsSinComprobados']);
+const V = cargarFuente<Record<string, (...a: any[]) => any>>(['Flujos/src/core/modelo/control-de-respaldo.js'], ['rsPedido', 'rsVeredicto', 'rsDeNuevo', 'rsDecidir', 'rsDelTurno', 'rsPrimera', 'rsSinPase', 'rsTrasPrimera', 'rsSegunda', 'rsFinal', 'rsSinComprobados']);
 const f = (n: string) => V[n] as (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const BUENA = { fragmento: 'ninguno', veredicto: 'respaldada' };
 const uso = (input: unknown): J => ({ type: 'tool_use', name: 'responder', input });
@@ -181,4 +181,35 @@ describe('rsDelTurno con la ficha del anuncio insertada en el turno', () => {
     expect(turnoDe(['<<<hola>>>', 'CATÁLOGO VIVO'])['turno']).toBe('CATÁLOGO VIVO');
   });
   it('NEGADO: con una sola parte, el mensaje del cliente nunca se toma por contexto', () => { expect(turnoDe(['envío gratis'])['turno']).toBe(''); });
+});
+
+describe('rsSinPase: un pase escrito por el código no viaja a la revisión (28/12/2026)', () => {
+  const INTROS = JSON.stringify({ quiere_hablar: 'Con gusto: esto lo ve directamente una persona del equipo.', corta: 'Sí.' });
+  const previo = (ultimoMensaje: string, intros: unknown = INTROS): string => String((f('rsSinPase')({ datos: 'D', ultimoMensaje }, intros) as J)['ultimoMensaje']);
+  it('el pase no viaja, entero o con su aviso', () => { expect(previo('Con gusto: esto lo ve directamente una persona del equipo. Ya avisé a recepción.')).toBe(''); });
+  it.each(['Tenemos el IKA a 4.380 Bs. Con gusto: esto lo ve directamente una persona del equipo.', 'Sí. Tenemos aires de 12.000 BTU.', 'Con gusto te ayudo.'])('NEGADO: lo que dijo el modelo viaja (%s)', (t) => { expect(previo(t)).toBe(t); });
+  it.each([null, '', '{mal', 'null', '[]'])('NEGADO: sin el dato legible (%s), viaja como siempre', (i) => { expect(previo('Con gusto: esto lo ve directamente una persona del equipo.', i)).not.toBe(''); });
+});
+describe('la respuesta cortada por larga se vuelve a pedir una vez y también se revisa (28/12/2026)', () => {
+  const g = (o: J | string): J => ({ candidates: [{ content: { parts: [{ text: typeof o === 'string' ? o : JSON.stringify(o) }] } }] });
+  const cuerpo = { contents: [{ role: 'user', parts: [{ text: 'hola' }] }], generationConfig: { maxOutputTokens: 1500 } };
+  const turnoR = { datos: 'D', turno: '', pregunta: 'x', ultimoMensaje: '' };
+  const cortada = f('rsPrimera')(g(''), turnoR, 'm', true) as J;
+  it('pide otra más breve; NEGADO: sin el corte, el modelo caído sigue como siempre', () => {
+    const d = f('rsTrasPrimera')(cortada, undefined, cuerpo) as J;
+    expect(d['decision']).toBe('rehacer');
+    expect(JSON.stringify(d['cuerpo'])).toContain('700 caracteres');
+    expect((f('rsTrasPrimera')(f('rsPrimera')(g(''), turnoR, 'm', false), undefined, cuerpo) as J)['decision']).toBe('filtro');
+  });
+  it('la segunda trae su propio pedido y solo sale aprobada; NEGADO: rechazada, caída o cortada otra vez no sale nada', () => {
+    const d = f('rsTrasPrimera')(cortada, undefined, cuerpo) as J;
+    const segunda = f('rsSegunda')(cortada, g({ texto: 'Sí, enviamos.', lineas: [{ id: 'p1', cantidad: 2 }] }), turnoR, 'm') as J;
+    expect(JSON.stringify(segunda['pedidoModelo'])).toContain('2 x p1');
+    const vale = { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'responder', input: { fragmento: 'ninguno', veredicto: 'respaldada' } }] };
+    const sale = f('rsFinal')(d, segunda, vale) as J;
+    expect(JSON.parse(sale['candidates'][0].content.parts[0].text)).toEqual({ texto: 'Sí, enviamos.', lineas: [{ id: 'p1', cantidad: 2 }] });
+    for (const r of [{ error: { httpCode: '529' } }, { stop_reason: 'max_tokens', content: vale.content }]) { const n = f('rsFinal')(d, segunda, r) as J; expect([n['respaldo'], JSON.parse(n['candidates'][0].content.parts[0].text).texto]).toEqual(['fija', '']); }
+    const otra = f('rsSegunda')(cortada, g(''), turnoR, 'm') as J;
+    expect((f('rsFinal')(d, otra, vale) as J)['respaldo']).toBe('fija');
+  });
 });

@@ -288,7 +288,7 @@ const VX_ESQUEMA_RESPUESTA = Object.assign({}, FV_ESQUEMA_RESPUESTA, {
 // último turno del cliente lleva su mensaje (parte 0) y el CONTEXTO DEL TURNO (parte 1, `vxContextoTurno`). El historial del modelo va en el MISMO formato que se le pide (`{"texto": …}`): en texto plano imitaba el texto plano y respondía sin JSON (#1032 de Walisuma).
 function vxCuerpoModelo(c) {
   const temp = Number(c.base && c.base.temperatura);
-  const generacion = { temperature: Number.isFinite(temp) && temp >= 0 && temp <= 1 ? temp : 0.4, maxOutputTokens: 900, responseMimeType: 'application/json', responseSchema: VX_ESQUEMA_RESPUESTA };
+  const generacion = { temperature: Number.isFinite(temp) && temp >= 0 && temp <= 1 ? temp : 0.4, maxOutputTokens: 1500, responseMimeType: 'application/json', responseSchema: VX_ESQUEMA_RESPUESTA };
   return kxCuerpo(vxPromptEstable(c), kxContenidos(kxRecientes(c.ficha.hist, c.ahora, c.ficha.ultimoMs), vxContextoTurno(c), cbLinea(String(c.plan.textoCliente || '').replace(/<<<|>>>/g, ' '), 1500), 1500), generacion);
 }
 // `vxModelo(base)` (el modelo es DATO del comercio, `modelo` de «Config base») vive en `externo-base.js` (agente A); el integrador quitó aquí la copia del agente B, que repetía la función.

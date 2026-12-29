@@ -19,6 +19,7 @@
 //   rxSinSaludoPegado(texto)                    el texto sin un «Hola,» pegado al comienzo de una oración que sigue informando (el pulido común quitaría la oración entera).
 //   rxSinAnuncioColgado(texto)                   el texto sin la última oración si termina en «:» (lo que anunciaba se quitó o se recortó).
 //   rxSinLiterales(texto, literales)             el texto sin las apariciones literales de unos datos del comercio (dirección, horario), antes de buscar cifras sin respaldo.
+//   rxUtilQueCabe(util, libre)                   los renglones y oraciones enteros de una respuesta larga que caben delante del pase.
 //   rxConTextoUtil(util, cuerpo)                 lo útil del modelo antes del pase a recepción, si cabe.
 //   rxNiegaLoQueHay(texto, vendibles, d)         ¿alguna cláusula que NIEGA una existencia nombra algo que el catálogo vivo SÍ tiene (una pieza o una categoría)? Es un falso negativo.
 //   rxSoloCortesia(textoCliente, norm)           ¿el mensaje del cliente es solo un saludo, una cortesía o un signo (no pregunta nada)?
@@ -564,6 +565,19 @@ function rxConTextoUtil(util, cuerpo) {
   const u = typeof util === 'string' ? util.trim() : '';
   const tope = typeof VX_METODO_LIBRE !== 'undefined' && VX_METODO_LIBRE === true ? 1000 : 800;   // método del texto libre: el texto de Haiku entero cabe en el cuerpo de 1.024
   return u !== '' && (u.length + String(cuerpo).length + 2) <= tope ? u + '\n\n' + cuerpo : cuerpo;
+}
+// Lo que SÍ cabe de una respuesta larga delante del pase (28/12/2026: antes se perdía entera): renglones y oraciones completos desde el principio, nunca un trozo de renglón ni de precio. `libre`: los caracteres disponibles. Lo que queda en menos de 80 no se muestra.
+function rxUtilQueCabe(util, libre) {
+  const u = typeof util === 'string' ? util.trim() : '';
+  if (u.length <= libre) return u;
+  // El corte va tras un salto de línea o tras el punto final de una oración seguida de mayúscula, «¿» o «¡» («Bs. 5.170» o «aprox. 20» no son un final).
+  let fin = 0;
+  for (const m of u.matchAll(/\n|[.!?…](?= +[A-ZÁÉÍÓÚÑ¿¡])/g)) { const hasta = m[0] === '\n' ? m.index : m.index + 1; if (hasta <= libre) fin = hasta; }
+  // Un título o un anuncio que termina en «:» sin su lista no se deja colgado.
+  const lineas = u.slice(0, fin).trimEnd().split('\n');
+  while (lineas.length > 0 && /(?::|^\s*)$/.test(lineas[lineas.length - 1])) lineas.pop();
+  const corto = lineas.join('\n').trimEnd();
+  return corto.length >= 80 ? corto : '';
 }
 
 // Palabras que no dicen QUÉ se niega: artículos, preposiciones, los verbos de negar y las palabras genéricas («modelo», «marca», «stock»).

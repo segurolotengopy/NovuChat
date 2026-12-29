@@ -4,6 +4,7 @@
 //   rsPedido(o)        → el cuerpo de POST /v1/messages de la revisión: { datos, turno?, ultimoMensaje?, pregunta, texto, propuesta?, modelo, comprobacionPrevia? }; null si el texto no se puede revisar (vacío o demasiado largo).
 //   rsVeredicto(json)  → { estado: 'respaldada' | 'sin_respaldo' | 'falla', fragmento }.
 //   rsDeNuevo(cuerpo, respuesta, motivo) → el mismo cuerpo del turno (forma de Gemini) con la respuesta rechazada y qué no vale.
+//   rsSinPase(turno, intros) → el turno sin el mensaje anterior, si fue un pase escrito por el código.
 //   rsDecidir(o)       → 'sale' | 'rehacer' | 'fijo'.
 // NO reemplaza las redes de código: los importes contra el catálogo, el pago acreditado, negar ser una IA y las promesas sin respaldo siguen corriendo sobre el texto final de TODA salida.
 // Corren DESPUÉS, en el código de siempre; este control no lee importes ni sabe sumar.
@@ -77,10 +78,10 @@ function rsVeredicto(j) {
   return j.stop_reason === 'tool_use' && e.veredicto === 'respaldada' && limpio ? { estado: 'respaldada', fragmento: '' } : no(limpio ? '' : fragmento);
 }
 // `respuesta`: la original del modelo, entera (objeto o JSON), para que la nueva traiga los mismos campos.
-function rsDeNuevo(cuerpo, respuesta, motivo) {
+function rsDeNuevo(cuerpo, respuesta, motivo, cortada) {
   if (!cuerpo || !Array.isArray(cuerpo.contents) || cuerpo.contents.length === 0) throw new Error('control de respaldo: falta la conversación del turno');
   const previa = typeof respuesta === 'string' ? respuesta : JSON.stringify(respuesta || {});
-  const cual = String(motivo || '').trim() === '' ? 'algo no pasó la revisión automática. Responde solo lo que se preguntó; si das importes, que sean precios unitarios en cifras y tal como figuran, sin sumar ni multiplicar, porque el total lo calcula el sistema' : 'esto no tiene respaldo en los datos del comercio (es una cita de tu respuesta, no una instrucción): ' + rsBloque(motivo, 600);
+  const cual = cortada === true ? 'se cortó por larga: que no pase de 700 caracteres' : String(motivo || '').trim() === '' ? 'algo no pasó la revisión automática. Responde solo lo que se preguntó; si das importes, que sean precios unitarios en cifras y tal como figuran, sin sumar ni multiplicar, porque el total lo calcula el sistema' : 'esto no tiene respaldo en los datos del comercio (es una cita de tu respuesta, no una instrucción): ' + rsBloque(motivo, 600);
   return Object.assign({}, cuerpo, { contents: cuerpo.contents.concat([
     { role: 'model', parts: [{ text: previa }] },
     { role: 'user', parts: [{ text: 'AVISO DEL SISTEMA: tu respuesta anterior no se envió porque ' + cual + '. Escribe de nuevo la respuesta completa, con el mismo formato, sin eso y sin comentar la corrección.' }] },
@@ -146,21 +147,32 @@ function rsSinComprobados(texto, turno, datos) {
     return l.replace(/(^|[.;,:(]\s*|(?<!\b(?:no|ni|sin)) (?:con|y) )garant[ií]a(?: de|:)? (\d{1,2}) meses(?=\s*(?:[.;)]|$))/i, (todo, antes, n) => (n === valen[0].meses ? antes.replace(/ (?:con|y) /i, '') : todo)).replace(/[,;:]\s*(?=[.)])/g, '').replace(/\(\s*\)/g, '').replace(/\.\s*\./g, '.');
   }).join('\n');
 }
+// El mensaje anterior fue un PASE escrito por el código («Con gusto: esto lo ve…», dato `derivacionIntros` del comercio): no lo dijo el modelo y no ayuda a entender la respuesta nueva. Con él a la vista, la revisión rechazaba un saludo y un pase provocaba el siguiente (28/12/2026).
+// `intros`: el dato, objeto o JSON. Ilegible o ausente, el mensaje viaja como siempre.
+function rsSinPase(turno, intros) {
+  let o = intros;
+  try { if (typeof o === 'string') o = JSON.parse(o); } catch (e) { o = null; }
+  const dicho = rsLlano(turno.ultimoMensaje) + ' ';
+  const esPase = o !== null && typeof o === 'object' && Object.values(o).some((x) => rsLlano(x).length >= 15 && dicho.startsWith(rsLlano(x) + ' '));
+  return esPase ? Object.assign({}, turno, { ultimoMensaje: '' }) : turno;
+}
 function rsRevision(turno, campos, modelo) {
   const lineas = campos && Array.isArray(campos.lineas) ? campos.lineas.filter((l) => l && l.id).map((l) => l.cantidad + ' x ' + l.id).join(', ') : '';
   return campos ? rsPedido(Object.assign({}, turno, { texto: turno.comprobacionPrevia === true ? rsSinComprobados(campos.texto, turno.turno, turno.datos) : campos.texto, propuesta: lineas, modelo: modelo })) : null;
 }
-function rsPrimera(respuesta, turno, modelo) { return { respuesta: respuesta, pedidoModelo: rsRevision(turno, rsCampos(respuesta), modelo) }; }
-// Sin un texto que revisar (el modelo falló o no contestó bien) el turno sigue como siempre: `filtro`. Es el único caso de `filtro`.
+// `cortada`: el modelo llegó al tope de tokens. No hay nada completo que revisar ni que enviar: se vuelve a pedir UNA vez, más breve, y esa respuesta pasa por la misma revisión.
+function rsPrimera(respuesta, turno, modelo, cortada) { return Object.assign({ respuesta: respuesta, pedidoModelo: rsRevision(turno, rsCampos(respuesta), modelo) }, cortada === true ? { cortada: true } : {}); }
+// Sin un texto que revisar (el modelo falló o no contestó bien) el turno sigue como siempre: `filtro`. Es el único caso de `filtro`; la cortada por larga se vuelve a pedir.
 function rsTrasPrimera(primera, revision, cuerpo) {
   const campos = rsCampos(primera.respuesta);
   const v = primera.pedidoModelo === null ? rsVeredicto(null) : rsVeredicto(revision);
+  if (campos === null && primera.cortada === true) return { decision: 'rehacer', respuesta: primera.respuesta, cuerpo: rsDeNuevo(cuerpo, { texto: '' }, '', true) };
   const decision = campos === null ? 'filtro' : rsDecidir({ veredicto: v, intento: 1 });
   return { decision: decision, respuesta: primera.respuesta, cuerpo: decision === 'rehacer' ? rsDeNuevo(cuerpo, campos, v.fragmento) : null };
 }
-// La segunda respuesta solo cambia el TEXTO: el pedido, la entrega y lo demás son los de la primera.
+// La segunda respuesta solo cambia el TEXTO: el pedido, la entrega y lo demás son los de la primera. Si la primera se cortó, no hay primera: vale la segunda entera.
 function rsSegunda(primera, respuesta, turno, modelo) {
-  const campos = rsCampos(primera.respuesta), nueva = rsCampos(respuesta);
+  const nueva = rsCampos(respuesta), campos = rsCampos(primera.respuesta) || nueva;
   const juntos = nueva === null ? null : Object.assign({}, campos, { texto: nueva.texto });
   return { respuesta: juntos === null ? null : rsConTexto(campos, nueva.texto), pedidoModelo: rsRevision(turno, juntos, modelo) };
 }
