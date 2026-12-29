@@ -46,7 +46,7 @@ function opOfrece(o) {
   const c = antes || despues;
   if (c === '' && !pregunta) return null;
   const cola = opNorm(llano.slice(fin)), fuera = despues === '' ? cola : cola.slice(0, cola.length - opNorm('si ' + despues).length).trim();
-  return { c: c, doble: pregunta && / o\s/.test(llano.slice(abre + 1, m.index)), resto: original.slice(0, m.index), limpio: !/[%$]/.test(llano.slice(fin)) && (fuera === '' || opFinalidad(fuera)) };
+  return { c: c, doble: pregunta && / o\s/.test(llano.slice(abre + 1, m.index)), resto: original.slice(0, m.index), limpio: fuera === '' || opFinalidad(fuera) };
 }
 function opEsOfrecimiento(o, palabras) { const x = opOfrece(o); return x !== null && x.limpio && rxClaseDeOracion(x.resto, palabras) !== 'gestion' && !OP_PASE.test(opLlano(x.resto)) && !OP_TERCERO.test(opLlano(x.resto)) ? x : null; }
 // 1. LAS TRES CLASES DE CONDICIÓN, enteras: «buscas compras al por mayor», «me dices a qué ciudad sería», «tu espacio es muy grande».
