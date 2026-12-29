@@ -2,7 +2,12 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { canjear, huellaDelPortal, leerDireccion, type BaseDelCrm } from './verificador-de-tickets.ts';
 
-const lineas: string[] = [];
+// El registro se sustituye por un espía: es la copia de la librería que usa el código de Functions, no la de las pruebas.
+const lineas = vi.hoisted(() => [] as string[]);
+vi.mock('../../../functions/node_modules/firebase-functions/lib/logger/index.js', async (original) => {
+  const anotar = (...a: unknown[]) => { lineas.push(JSON.stringify(a)); };
+  return { ...(await original() as object), info: anotar, warn: anotar, error: anotar, log: anotar, debug: anotar, write: anotar };
+});
 process.env['FIRESTORE_EMULATOR_HOST'] = `127.0.0.1:${process.env['FIRESTORE_EMULATOR_PORT'] ?? '8231'}`;
 process.env['GCLOUD_PROJECT'] = 'demo-novuchat-pruebas';
 const { initializeApp, getApps } = await import('firebase-admin/app');
@@ -12,10 +17,6 @@ const { TOPE_DE_APERTURAS_POR_HORA, abrirCrmExterno, atenderAbrirCrm, opcionesDe
 const { accesoDelMapa, firmarTicket } = await import('../../../functions/src/modulos/crm-externo/acceso.ts');
 const { claveDelMapa } = await import('../../../functions/src/modulos/crm-externo/claves.ts');
 const db = getFirestore();
-// El `logger` que usa el código de Functions (su propia copia de la librería, no la de las pruebas).
-const { createRequire } = await import('node:module');
-const { logger } = createRequire(new URL('../../../functions/package.json', import.meta.url))('firebase-functions') as { logger: Record<string, unknown> };
-for (const n of ['info', 'warn', 'error', 'log', 'debug', 'write']) vi.spyOn(logger as never, n as never).mockImplementation(((...a: unknown[]) => { lineas.push(JSON.stringify(a)); }) as never);
 
 const T = 'abrir-crm-a';
 const OTRO = 'abrir-crm-b';
