@@ -10,6 +10,10 @@ const OP_ALGUIEN = '(?:recepcion|equipo|personas?|alguien|asesor(?:a|es)?|vended
 const OP_VERBO = '(?:(?:te|le|lo|la) (?:lo |la )?(?:paso|pasamos|derivo|derivamos|comunico|comunicamos|conecto|conectamos|transfiero|transferimos|confirmo|confirmamos|consulto|consultamos|cotizo|cotizamos|verifico|verificamos|reviso|revisamos)|lo (?:consulto|confirmo|cotizo|verifico|reviso)'
   + '|(?:te|le|lo|la) (?:puedo|podemos|podria|podriamos) (?:tambien )?(?:pasar|derivar|comunicar|conectar|transferir)|(?:puedo|podemos|podria|podriamos) (?:pasar|derivar|comunicar|conectar|transferir)(?:te|le|lo|la)|que (?:te|le) (?:pase|pasemos|derive|derivemos|comunique|comuniquemos|conecte|conectemos)|(?:te|le) ayudo a [a-z]+)';
 const OP_PASE = new RegExp('\\b' + OP_VERBO + '\\b(?:(?! (?:y|o|pero) )[^.;:!?\\n]){0,70}?\\bcon (?:[a-z]+ ){0,3}?' + OP_ALGUIEN + '\\b(?: de (?:recepcion|ventas|la tienda))?');
+// La misma oferta en tercera persona: «lo confirma nuestro equipo de recepción», «recepción te lo cotiza». Escribir, llamar o enviar («recepción te escribirá») sigue siendo una promesa.
+const OP_LO_VE = '(?:(?:te |le )?(?:lo|la|los|las) (?:confirma|cotiza|verifica|revisa|consulta)n?)';
+const OP_QUIEN = '(?:(?:nuestr[oa]s?|el|la|un|una) )?' + OP_ALGUIEN + '\\b(?: de (?:recepcion|ventas|la tienda))?';
+const OP_TERCERO = new RegExp('\\b' + OP_LO_VE + ' (?:directamente )?' + OP_QUIEN + '|\\b' + OP_QUIEN + ' ' + OP_LO_VE + '\\b');
 const OP_FINALIDAD = /^,?\s*(?:para|a fin de|y asi)\b[^.;:!?\n]*?(?=$|[.;:!?\n]| y (?:te|le|lo|la|nos|ya)\b)/;
 const OP_FINALIDAD_PROMETE = /\b(?:llam|avis|escrib|contact|mand|envi[ae]|respond|comuni)\w*|\b(?:hoy|manana|tarde|noche|lunes|martes|miercoles|jueves|viernes|sabado|domingo|minutos?|horas?|enseguida|ahora mismo|pronto)\b/;
 const OP_CAUSA = /\b(?:como no|porque|ya que|asi que|por eso|entonces ya|dado que)\b/;
@@ -33,7 +37,7 @@ function opCondicion(original, llano, desde, hasta) {
 // Una oración: { c: la condición ('' si es una pregunta), doble: la pregunta trae otra opción } si ofrece; null si no ofrece o promete algo más.
 function opOfrece(o) {
   const original = String(o).normalize('NFC'), llano = opLlano(original);
-  const m = OP_PASE.exec(llano);
+  const m = OP_PASE.exec(llano) || OP_TERCERO.exec(llano);
   if (!m) return null;
   const fin = m.index + m[0].length, abre = Math.max(original.lastIndexOf('¿', m.index), -1);
   const pregunta = /\?/.test(original.slice(fin)) && (abre >= 0 || /\b(?:quieres|quiere|deseas|desea|prefieres|prefiere|gustaria|parece)\b/.test(llano.slice(0, m.index)));
@@ -44,10 +48,17 @@ function opOfrece(o) {
   if (para && OP_FINALIDAD_PROMETE.test(para[0])) return null;
   return { c: c, doble: pregunta && / o\s/.test(llano.slice(abre + 1, m.index)), resto: original.slice(0, m.index) + ' ' + cola.slice(para ? para[0].length : 0) };
 }
-function opEsOfrecimiento(o, palabras) { const x = opOfrece(o); return x !== null && rxClaseDeOracion(x.resto, palabras) !== 'gestion' && !OP_PASE.test(opLlano(x.resto)) ? x : null; }
+function opEsOfrecimiento(o, palabras) { const x = opOfrece(o); return x !== null && rxClaseDeOracion(x.resto, palabras) !== 'gestion' && !OP_PASE.test(opLlano(x.resto)) && !OP_TERCERO.test(opLlano(x.resto)) ? x : null; }
+// ¿Lo que el cliente acaba de decir ya cumple la condición? Por mayor, si lo pide; en lo demás, si pide lo mismo que nombra el final de la condición («si necesitas el equivalente en otra moneda» y «¿me lo pasas en otra moneda?»).
+function opCumplida(c, n) {
+  if (OP_POR_MAYOR.test(c)) return opPideMayor(n);
+  if (OP_CIUDAD.test(c) || !/\b(?:necesito|necesitamos|quiero|queremos|busco|buscamos|me (?:lo |la |los |las )?(?:pasas|das|dices|cotizas|confirmas)|pasame|dame)\b/.test(n)) return false;
+  const ultima = opNorm(c).split(' ').filter((w) => w.length >= 5).pop() || '';
+  return ultima !== '' && n.split(' ').some((w) => w.length >= 5 && w.slice(0, 6) === ultima.slice(0, 6));
+}
 function opSinOfrecimientos(texto, cliente, palabras) {
   if (OP_SIN_DATO.test(opLlano(texto)) || opEsQuejaOPago(cliente)) return texto;
-  return rxLineasUnidas(texto).map((l) => rxPartes(l).filter((o) => { const x = opEsOfrecimiento(o, palabras); return x === null || OP_POR_MAYOR.test(x.c) && opPideMayor(opNorm(cliente)); }).join(' ')).join('\n');
+  return rxLineasUnidas(texto).map((l) => rxPartes(l).filter((o) => { const x = opEsOfrecimiento(o, palabras); return x === null || opCumplida(x.c, opNorm(cliente)); }).join(' ')).join('\n');
 }
 function opEsQuejaOPago(t) { return /\b(?:queja\w*|reclam\w*|estaf\w*|devol\w*|devuelv\w*|(?:no|nunca) (?:me |nos )?(?:lleg|funciona|enciende|prende|anda|sirve|entrega)\w*|danad\w*|rot[oa]s?|defectuos\w*|fallad\w*|falla|molest[oa]s?|problemas?|(?:ya )?pague|pagado|transferi|deposite|cobraron|comprobante)\b/.test(opNorm(t)); }
 function opPideMayor(n) { return /\b(?:(?:por|al) (?:el )?mayor|mayorista\w*|mayoreo|reven\w*|para (?:mi |un |el |nuestro )?negocio|varias unidades)\b/.test(n) || /\b(?:[5-9]|\d{2,4}) (?:unidades|piezas|cajas|equipos|aires|televisores)\b/.test(n); }

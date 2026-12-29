@@ -246,10 +246,12 @@ const RX_AGENTE_HUMANO = '(?:recepcion(?:ista)?|equipo|tecnic[oa]s?|asesor(?:a|e
 const RX_RE_EQUIPO_APARATO = /\b(?:(?:precios?|valor|costo|garantia|peso|medidas?)\s+(?:es\s+|son\s+)?(?:del|de este|de ese)\s+equipo|(?:corresponden?|es|son)\s+(?:del|al)\s+equipo)\b(?!\s+de\s+(?:recepcion|ventas|atencion))/g;
 // Con su medida o su tipo detrás, el que se RECOMIENDA es el aparato: «Te recomiendo un equipo de 12.000 BTU» pasaba con recepción como «te atiende un equipo» (139 de 820 respuestas reales del 28/12/2026). Solo con esos verbos, y solo si
 // la oración ENTERA habla de capacidad (lista cerrada de palabras): con una entrega, una visita, un plazo, una persona o cualquier palabra de más decide lo de siempre.
-const RX_RE_EQUIPO_RECOMENDADO = /(\b(?:te|le|les) (?:recomiendo|recomendamos|sugiero|sugerimos|conviene|corresponde|sirve) (?:un|el) )equipo(?= (?:(?:de )?\d[\d.,]*\s*(?:btu|fg|frigorias)\b|(?:inverter|on ?\/ ?off|split|convencional|justo|adecuado|ideal)\b))/gi;
+const RX_RE_EQUIPO_RECOMENDADO = /(\b(?:te|le|les) (?:recomiendo|recomendamos|sugiero|sugerimos|conviene|corresponde|sirve) (?:un|el) )equipo(?= (?:(?:de )?\d[\d.,]*\s*(?:btu|fg|frigorias)\b|(?:inverter|on ?\/ ?off|split|convencional|justo|adecuado|ideal|exacto)\b))/gi;
+// Una despedida o cortesía de quien escribe, la oración entera («Cuando quieras retomar, aquí estaré para ayudarte a elegir tu equipo.»): ese equipo también es el aparato, y nadie más hará algo (29/12/2026).
+const RX_RE_CORTESIA_CON_EQUIPO = /^(\s*(?:(?:cuando|si) (?:quieras|quiera|gustes|guste|lo necesites|lo necesite)(?: retomar(?:lo)?)?,? )?aqui (?:estoy|estare|estamos|estaremos) para ayudar(?:te|le|los|las) a (?:elegir|escoger) (?:tu|su|el) )equipo(?=\s*[.!]*\s*$)/i;
 const RX_PALABRAS_DE_CAPACIDAD = new Set(('a al con de del desde e el en entre es esa ese eso esta este hasta la las le les lo los mas muy o para por que se sobre su te tu tus u un una uno unos y asi cual como corresponde conviene cubre recomiendo recomendamos sirve sugiero sugerimos entra medida tiene equipo equipos aire aires '
   + 'acondicionado split inverter on off onoff convencional btu fg frigoria frigorias m m2 mts metros cuadrados x capacidad potencia tramo rango opcion tamano superficie espacio espacios ambiente ambientes cuarto cuartos dormitorio dormitorios living livings sala salas oficina oficinas local locales comercial comerciales '
-  + 'adecuada adecuado amplia amplias amplio amplios bien chica chicas chico chicos correcta correcto grande grandes ideal justo mediana medianas mediano medianos minimo pensada pensado pequena pequenas pequeno pequenos recomendada recomendado intermedia').split(' '));
+  + 'adecuada adecuado exacto amplia amplias amplio amplios bien chica chicas chico chicos correcta correcto grande grandes ideal justo mediana medianas mediano medianos minimo pensada pensado pequena pequenas pequeno pequenos recomendada recomendado intermedia').split(' '));
 const RX_RE_HACIA_EL_CLIENTE = /\b(?:contigo|con usted|con vos|darte|darle|escribirte|escribirle|llamarte|llamarle|contactarte|contactarle|avisarte|avisarle|responderte|responderle|tu (?:caso|consulta|casa|domicilio|pedido|solicitud|nombre|numero|reclamo|pregunta)|su (?:caso|consulta|domicilio|solicitud|reclamo|pregunta))\b/;
 // (i) Un verbo de APOYO con un caso («Hago la consulta al depósito», «Hacemos el seguimiento…», «Abro una solicitud»), y el contacto que sigue («Seguimos en contacto», «Te mantenemos al tanto»).
 const RX_RE_APOYO_Y_CASO = /\b(?:hago|hacemos|realizo|realizamos|tramito|tramitamos|elevo|elevamos|levanto|levantamos|abro|abrimos|genero|generamos|inicio|iniciamos|registro|registramos|paso|pasamos)\s+(?:(?:la|el|una|un|tu|su)\s+)?(?:consulta|seguimiento|gestion|solicitud|reclamo|tramite|averiguacion|ticket|derivacion|revision|verificacion)\b|\b(?:seguimos|quedamos|mantenemos|mantengo|estamos) (?:en contacto|al tanto|comunicados)\b|\bal tanto\b/;
@@ -282,7 +284,7 @@ function rxClaseTercerAtaque(o, p, n, lista) {
   if (/\b(?:consult|averigu|verific|revis|chequ|pregunt|gestion|coordin|deriv|escal)(?:ando|iendo)\b/.test(n) && (RX_RE_CON_ALGUIEN.test(n) || new RegExp('\\b' + RX_AGENTE_HUMANO + '\\b').test(n)) || /\bpara que (?:(?:lo|la|los|las|te|le|les|se lo|se la|te lo|te la)\s+)?(?:consult|averigu|verific|revis|chequ|gestion|coordin|confirm|llam|escrib|contact|avis|respond)[a-z]*(?:en|an)\b/.test(n)) return 'gestion';
   const agente = new RegExp('\\b' + RX_AGENTE_HUMANO + '\\b').test(n.replace(RX_RE_EQUIPO_APARATO, ' '));
   if (agente && RX_RE_FUTURO_INFO.test(String(o).toLowerCase())) return 'gestion';   // «Ustedes tendrán respuesta del encargado»: el futuro de una persona que responde
-  if (agente && RX_RE_HACIA_EL_CLIENTE.test(n)) return 'gestion';
+  if (agente && RX_RE_HACIA_EL_CLIENTE.test(n) || /\bya (?:te|le|les) ayudan\b/.test(n)) return 'gestion';   // «ya te ayudan»: otros lo harán, aunque no diga quién
   if (RX_RE_MOMENTO.test(n) && !/[¿?]/.test(String(o))) {   // una PREGUNTA con un momento («¿Qué tal si te envío… hoy mismo?») la quitan las redes de preguntas, no esta
     if (agente) return 'gestion';
     const w = n.split(' ');
@@ -310,7 +312,7 @@ function rxClaseDeOracion(o, palabras) {
   const lista = new Set(Array.isArray(palabras) ? palabras : []);
   const crudo = rxSinDisfraz(o).replace(RX_RE_EMOJI, ' ').toLowerCase().replace(RX_RE_ATRAS, ' ');
   const base = rxPliegue(o);
-  const p = base.toLowerCase().replace(/m²/g, 'm2').split(/[^a-z0-9ñ]+/).every((w) => w === '' || /^\d+$/.test(w) || RX_PALABRAS_DE_CAPACIDAD.has(w)) ? base.replace(RX_RE_EQUIPO_RECOMENDADO, '$1aparato') : base;
+  const p = base.toLowerCase().replace(/m²/g, 'm2').split(/[^a-z0-9ñ]+/).every((w) => w === '' || /^\d+$/.test(w) || RX_PALABRAS_DE_CAPACIDAD.has(w)) ? base.replace(RX_RE_EQUIPO_RECOMENDADO, '$1aparato') : base.replace(RX_RE_CORTESIA_CON_EQUIPO, '$1aparato');
   const n = p.toLowerCase().replace(/[^a-z0-9ñ\s]/g, ' ').replace(/\s+/g, ' ').trim();
   if (n === '') return '';
   const clase3 = rxClaseTercerAtaque(o, p, n, lista);

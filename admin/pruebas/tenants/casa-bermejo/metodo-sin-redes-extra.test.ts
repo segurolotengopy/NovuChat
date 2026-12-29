@@ -65,9 +65,9 @@ const REAL = [
   'Los precios van en pesos. El equivalente en dólares lo confirmamos con recepción.',
   'Los precios van en pesos. Si necesitas el equivalente en otra moneda, lo confirma nuestro equipo de recepción a la cotización oficial del día.',
 ];
-function turnoAviso(dice: string) {
+function turnoAviso(dice: string, pregunta = '¿me lo pasas en otra moneda?') {
   const m = crear({ catalogo: catalogoOk({ tienda: TIENDA }, PIEZAS), modeloDice: modelo(dice), telefonosDePrueba: BETO, base: { textoLibreParaTodos: 'true' } });
-  const t = hablar(m, ANA, mTexto('¿me lo pasas en otra moneda?'));
+  const t = hablar(m, ANA, mTexto(pregunta));
   return { txt: pl(textos(t).join('\n')), avisos: t.avisos.length, boton: JSON.stringify(t.mensajes.map((x) => x.payload)).includes('cta_url') };
 }
 describe('método del texto libre · regla 5: las promesas reales de Haiku pasan con recepción', () => {
@@ -85,6 +85,12 @@ describe('método del texto libre · regla 5: las promesas reales de Haiku pasan
     const r = turnoAviso(dice);
     expect(r.txt).toContain(pl(dice));
     expect(r.avisos).toBe(0);
+  });
+  it('NEGADA: en tercera persona y con condición tampoco pasa si el cliente no lo pidió (con el pedido hecho, pasa: caso de arriba)', () => {
+    const r = turnoAviso(REAL[2]!, '¿son nuevos?');
+    expect(r.txt).toContain(pl(REAL[2]!));
+    expect(r.avisos).toBe(0);
+    expect(turnoAviso('El equivalente en otra moneda lo confirma nuestro equipo de recepción.', '¿son nuevos?').avisos).toBe(1);   // sin condición, sigue siendo promesa
   });
   it('NEGADA: «no manejamos dólares» sin promesa sale tal cual y sin aviso', () => {
     const r = turnoAviso('Los precios van en Bs. No manejamos dólares.');

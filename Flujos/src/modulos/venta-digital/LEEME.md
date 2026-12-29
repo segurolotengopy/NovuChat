@@ -16,7 +16,7 @@ Envuelve `vdResolverModelo` cuando el flujo lleva el control de respaldo (va des
 
 ## `ofrecimiento-de-pase.js` (prefijo `op`)
 «Pasar solo si acepta» (botón de Andres, 28/12/2026). Con el dato `ofrecimientoSinPase: "true"` del comercio, un ofrecimiento con condición o en pregunta («si buscas por mayor, te paso con recepción») sale completo y **no pasa ni avisa** en ese turno. El código lo guarda en la ficha (`ofrecePase`, solo para el turno siguiente) y pasa si el cliente acepta o cumple la condición.
-Siguen pasando en el turno: la promesa sin condición (también con un ofrecimiento al lado), «no tengo ese dato», una queja, un problema de pago y la condición ya cumplida. Un «sí» que puede contestar otra pregunta de sí o no no pasa. Ausente o `"false"`, nada cambia. 0 mensajes agregados.
+Siguen pasando en el turno: la promesa sin condición (también con un ofrecimiento al lado), «no tengo ese dato», una queja, un problema de pago y la condición ya cumplida por lo que el cliente acaba de pedir. «Lo confirma nuestro equipo de recepción», con condición, también es un ofrecimiento; «recepción te escribirá» es siempre una promesa. Un «sí» que puede contestar otra pregunta de sí o no no pasa. Ausente o `"false"`, nada cambia. 0 mensajes agregados.
 
 ## `cobro.js` y `avisos.js`
 Cabecera neutra + el cuerpo de las copias actuales, idéntico byte a byte desde la primera línea en blanco. `admin/pruebas/venta-digital-base.test.ts` exige que cada copia sea «su cabecera + este cuerpo». Si el cuerpo cambia aquí, las copias migran.
