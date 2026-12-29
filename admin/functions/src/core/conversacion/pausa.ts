@@ -137,3 +137,15 @@ export function conPausa<T extends { estado: string }>(atencion: T, pausada: boo
   if (!pausada) return atencion;
   return { ...atencion, estado: 'bloqueado', ...('mensajeFijo' in atencion ? { mensajeFijo: null } : {}) };
 }
+
+/**
+ * Cuándo una PERSONA devolvió al asistente una conversación protegida, o `null`. Solo la devolución manual y posterior a la marca (`riesgoEn`):
+ * la que vence por inactividad o por la ventana no dice que alguien la haya atendido. Una marca nueva es posterior y vuelve a proteger.
+ */
+export function proteccionLevantadaEn(turnoCrudo: unknown, riesgoEn: unknown): number | null {
+  const marca = milisegundosDeMomento(riesgoEn);
+  const lectura = leerTurno(turnoCrudo);
+  if (marca === null || lectura.estado !== 'ok') return null;
+  const { responde, motivoDevolucion, devueltoEn } = lectura.turno;
+  return responde === 'asistente' && motivoDevolucion === 'manual' && devueltoEn !== undefined && devueltoEn > marca ? devueltoEn : null;
+}

@@ -759,6 +759,10 @@ nombre y aborta si el flujo «NovuChat — Error de envío incierto» no está e
 
 **28/12/2026, sin publicar:** los tres suman, con el mismo interruptor y también **apagado**, el turno protegido
 (`Flujos/src/core/conversacion/turno-protegido.js` y `Flujos/src/core/sin-agente/reporte-protegido.mjs`): un mensaje fijo con el botón para
-escribirle a una persona y el aviso al comercio, en lugar de la respuesta normal, y el reporte de esa vuelta. Encendido: 0 llamadas al modelo,
-0 nodos y 0 mensajes al cliente agregados (uno reemplaza al otro), y un aviso al comercio por conversación protegida. El texto lo elige Andres
-antes de encender (`ficha.textoProtegido`), y el servidor tiene que estar publicado antes que el flujo.
+escribirle a una persona y el aviso al comercio, en lugar de la respuesta normal, y el reporte de esa vuelta. El texto es el que eligió Andres
+el 28/12/2026, de usted o de tú según el comercio. Encendido, el armador agrega además la revisión de texto
+(`Flujos/src/core/conversacion/revision-de-texto.mjs`): **+2 nodos** (fuera del tope, como los del control de respaldo) y **una consulta mínima al
+modelo por cada texto del cliente que hoy contesta el código**, de un solo intento y 4 segundos como máximo; nunca por botones, listas, fotos sin
+texto, comprobantes ni saludos. 0 mensajes al cliente agregados (uno reemplaza al otro) y un aviso al comercio por conversación protegida. Apagado:
+0 nodos, 0 llamadas. Encender pide rearmar y publicar el flujo, con el servidor publicado antes: su respuesta dice cuándo una persona devolvió la
+conversación (`proteccionLevantadaEn`) y el asistente vuelve a atender.

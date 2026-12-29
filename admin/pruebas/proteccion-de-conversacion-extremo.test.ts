@@ -33,12 +33,15 @@ const CLAVE = `clave-de-${T}`;
 const FRASE = 'busco un departamento urgente, mi esposo me pega y tengo miedo de volver a mi casa';
 const VENTA = 'me muero por ese color, pero me da miedo que no llegue';
 
+/** Lo último que la ingesta contestó: es lo que lee el flujo. */
+let contestado: Record<string, unknown> = {};
 async function llamar(cuerpo: Record<string, unknown>): Promise<number> {
+  contestado = {};
   const cab: Record<string, string> = { 'x-novuchat-numero': NUMERO, authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' };
   const leer = (n: string) => cab[n.toLowerCase()];
   let codigo = 0;
   const res = {
-    status(c: number) { codigo = c; return res; }, send() { return res; }, json() { return res; }, setHeader() { return res; }, getHeader() { return undefined; },
+    status(c: number) { codigo = c; return res; }, send() { return res; }, json(j: Record<string, unknown>) { contestado = j; return res; }, setHeader() { return res; }, getHeader() { return undefined; },
     set() { return res; }, on() { return res; }, end() { return res; },
   };
   await (ingesta as unknown as (q: unknown, s: unknown) => Promise<void>)({ method: 'POST', body: cuerpo, rawBody: Buffer.from(JSON.stringify(cuerpo)), headers: cab, get: leer, header: leer }, res);
@@ -194,6 +197,30 @@ describe('la señal que llega en la misma vuelta, después del entrante', () => 
       await sinEntregar(t, extra);
       expect(await leer(t), JSON.stringify(extra)).not.toHaveProperty('riesgoEn');
     }
+  });
+
+  it('una persona la toma y la devuelve: el flujo se entera; la exclusión de rescates y campañas queda; una marca nueva vuelve a proteger', async () => {
+    const { tomar } = await import('../functions/src/core/conversacion/tomarConversacion.ts');
+    const { devolver } = await import('../functions/src/core/conversacion/devolverConversacion.ts');
+    const t = tel();
+    const c = (ahoraMs: number) => ({ db, tenantId: T, conversacionId: `wa_${t}`, ref: ref(t), ficha: {}, uid: 'persona-de-prueba', rol: 'oper', ahoraMs }) as unknown as Parameters<typeof devolver>[0];
+    await db.doc(`tenants/${T}`).update({ personaPuedeEscribir: true });
+    let m = 0;
+    const otro = async () => { await llamar({ telefono: t, direccion: 'entrante', texto: 'hola', tipo: 'texto', idMeta: `wamid.e.${t}.${++m}` }); return contestado['proteccionLevantadaEn']; };
+    await entrante(t);
+    expect(contestado).not.toHaveProperty('proteccionLevantadaEn');
+    await saliente(t);
+    expect(await otro(), 'protegida y sin que nadie la atienda').toBeUndefined();
+    await tomar(c(Date.now()));
+    expect(await otro(), 'la tiene una persona').toBeUndefined();
+    const devuelta = Date.now();
+    await devolver(c(devuelta));
+    expect(await otro()).toBe(new Date(devuelta).toISOString());
+    const d = await leer(t);
+    expect([d['noContactar'], d['riesgoEn'] !== undefined]).toEqual([true, true]);
+    expect(motivoParaNoRescatar({ ...d, telefono: t, phoneNumberId: 'linea' }, { phoneNumberId: 'linea', excluidos: new Set(), soloTelefonos: null }, Date.now() + 22.5 * HORA)).toBe('riesgo');
+    await saliente(t);
+    expect(await otro(), 'marcada otra vez después de la devolución').toBeUndefined();
   });
 
   it('sin el módulo de la réplica no se escribe su campo', async () => {

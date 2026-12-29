@@ -115,7 +115,6 @@ function fvCrearTenant(datos, fichaVigente, esRiesgo) {
     get aceptaUbicacion() { return leer('aceptaUbicacion') === true; },
     // Protección de la conversación (28/12/2026): apagada salvo `true` exacto en los datos del comercio.
     get protegeConversacion() { return leer('protegeConversacion') === true; },
-    get textoProtegido() { return leer('textoProtegido'); },
     ventanaFueraDePaisMs: FV_VENTANA_FUERA_DE_PAIS_MS,
     // `protegidaMs` y `protegidaAvisoMs` (`core/conversacion/turno-protegido.js`) existen solo si se escribieron: sin ellos la ficha es la de siempre.
     fichaVigente: (e, ahoraMs) => {

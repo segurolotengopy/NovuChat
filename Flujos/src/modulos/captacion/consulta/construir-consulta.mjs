@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { armarVariante, leerProyecto } from '../../../core/sin-agente/construir.mjs';
 import { MARCADOR_URL_DEL_RELE, PREFIJO_CREDENCIAL_RELE, hallazgosDelEnvioRele, injertar, parametrosDeMensajeRele } from '../../../core/sin-agente/envio.mjs';
 import { injertarReporteProtegido } from '../../../core/sin-agente/reporte-protegido.mjs';
+import { hallazgosDeLaRevision, injertarRevisionDeTexto, NODOS_DE_LA_REVISION, protegeEnFicha, sinRevisionDeTexto } from '../../../core/conversacion/revision-de-texto.mjs';
 import { injertarReceptor, leerReceptorDeOrigen, NODOS_DEL_RECEPTOR } from '../../../core/receptor/receptor.mjs';
 import { REINTENTO_GET_RELE, hallazgosDelGuardado, injertarGuardado, numeroDelAncla, urlDescargaRele } from '../../../core/sin-agente/guardado.mjs';
 import { hallazgosDelIndicador, injertarIndicador } from '../../../core/indicador/indicador-escritura.mjs';
@@ -288,6 +289,8 @@ export function crearArmadorDeConsulta(manifiesto) {
     if (m.rafaga) injertarRafaga(listo, m.rafaga);
     if (m.crm) piezaCrm.injertarCrm(listo, datos.crm);
     injertarModeloClaude(listo, opcionesModelo);
+    // La protección de la conversación, encendida en los datos del comercio, revisa también lo que contesta el código. Apagada, el flujo queda igual (+0 nodos).
+    if (protegeEnFicha(asignaciones(listo).ficha)) injertarRevisionDeTexto(listo, opcionesModelo);
     return JSON.stringify(listo, null, 2) + '\n';
   }
 
@@ -299,7 +302,8 @@ export function crearArmadorDeConsulta(manifiesto) {
   /** Lo que no puede faltar ni sobrar en lo armado. Devuelve la lista de hallazgos (vacía si cumple). */
   function guardias(flujo, datos, { prueba = false, origenReceptor, tope = m.topeDeNodos } = {}) {
     const h = [];
-    if (flujo.nodes.length > tope) h.push(`${flujo.nodes.length} nodos: pasa el tope de ${tope}`);
+    const enTope = flujo.nodes.filter((n) => !NODOS_DE_LA_REVISION.includes(n.name)).length;   // los 2 de la revisión de texto existen solo con la protección encendida y se declaran aparte
+    if (enTope > tope) h.push(`${enTope} nodos: pasa el tope de ${tope}`);
     const s = flujo.settings || {};
     if (s.executionOrder !== 'v1') h.push('settings.executionOrder tiene que ser v1');
     if (s.saveDataSuccessExecution !== 'none' || s.saveDataErrorExecution !== 'none' || s.saveExecutionProgress !== false || s.saveManualExecutions !== false) h.push('las ejecuciones no se guardan (none, none, false, false)');
@@ -325,7 +329,7 @@ export function crearArmadorDeConsulta(manifiesto) {
     // La ficha se cuenta enviada después de enviar: «Registrar turno» cuelga de «Armar mensajes», debajo de la cadena de envío.
     if (!orden('Armar mensajes', 'Registrar turno')) h.push('«Registrar turno» tiene que colgar de «Armar mensajes» y estar más abajo que él');
     h.push(...hallazgosDelIndicador(flujo, { exigir: true }), ...hallazgosDelGuardado(flujo), ...hallazgosDeExpresionesN8n(flujo), ...problemasDeReferencias(flujo).map(String),
-      ...hallazgosDelModelo(flujo, opcionesModelo));
+      ...hallazgosDelModelo(sinRevisionDeTexto(flujo), opcionesModelo), ...hallazgosDeLaRevision(flujo, opcionesModelo));
     if (m.rafaga) h.push(...hallazgosDeLaRafaga(flujo, { exigir: true, campos: m.rafaga.campos, fuente: m.rafaga.fuente, consumidor: m.rafaga.consumidor }));
     if (m.crm) h.push(...piezaCrm.hallazgosCrm(flujo, datos.crm));
     if (esRele(datos)) h.push(...hallazgosDelCanalRele(flujo));

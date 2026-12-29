@@ -1,0 +1,218 @@
+/**
+ * LA REVISIÓN DE TEXTO (`Flujos/src/core/conversacion/revision-de-texto.{js,mjs}`): con la protección encendida, lo que contesta el código también se clasifica.
+ * Apagada: ni nodos ni llamadas. Encendida: solo textos del cliente, una consulta, y si falla el turno sigue igual. Recorrido completo del turno (n8n de mentira).
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { NODOS_DE_LA_REVISION, hallazgosDeLaRevision, injertarRevisionDeTexto } from '../../../Flujos/src/core/conversacion/revision-de-texto.mjs';
+import { esNodoModeloAnthropic } from '../../../Flujos/src/core/modelo/modelo.mjs';
+import * as ARM_BER from '../../../Flujos/clientes/casa-bermejo/construir.mjs';
+import * as ARM_SHA from '../../../Flujos/clientes/shady-curi/construir.mjs';
+import * as ARM_WAL from '../../../Flujos/clientes/walisuma/construir.mjs';
+import { proteccionLevantadaEn } from '../../functions/src/core/conversacion/pausa';
+import { nodo, type Flujo, type J } from '../lib/flujo';
+import type { ResultadoTurno } from '../lib/n8n-de-mentira';
+import { CLIENTE, COMERCIOS, crearConProteccion, encender, type OpcionesDeProteccion } from '../lib/mundos-con-proteccion';
+import * as BER from '../tenants/casa-bermejo/mundo';
+import * as SHA from '../tenants/shady-curi/mundo';
+import * as WAL from '../tenants/walisuma/mundo';
+import { cargarFuente } from './fuente-vm';
+
+const F = 'Flujos/src/core/conversacion/';
+const P = cargarFuente<{ rvtConsultable: (t: string) => boolean; rvtTexto: (t: J, r: J | null, l: string) => string; rvtPedido: (t: string) => J; rvtSumar: (p: J) => J | null; TPR_AVISO: string }>(
+  [`${F}proteccion-de-conversacion.js`, `${F}turno-protegido.js`, `${F}revision-de-texto.js`], ['rvtConsultable', 'rvtTexto', 'rvtPedido', 'rvtSumar', 'TPR_AVISO']);
+const DELICADA = (JSON.parse(readFileSync(join(import.meta.dirname, '../fixtures/proteccion-de-conversacion.ajuste.json'), 'utf8')) as { si: string[] }).si[0]!;
+const PROPIO = { walisuma: 'quiero hablar con una persona', 'casa-bermejo': 'quiero hablar con una persona', 'shady-curi': '¿eres un robot?' } as const;
+const BAJA = 'no quiero más mensajes';
+const texto = (body: string): J => ({ type: 'text', text: { body } });
+const toque = (id: string, title: string): J => ({ type: 'interactive', interactive: { type: 'button_reply', button_reply: { id, title } } });
+const lista = (id: string, title: string): J => ({ type: 'interactive', interactive: { type: 'list_reply', list_reply: { id, title, description: '' } } });
+const crear = (c: (typeof COMERCIOS)[number], o: OpcionesDeProteccion = {}) => crearConProteccion(c, { ficha: { protegeConversacion: true }, marca: (x) => x.includes('xilofono'), ...o });
+const salientes = (t: ResultadoTurno): J[] => t.llamadas.ingesta.filter((x) => x['direccion'] === 'saliente');
+const visto = (t: ResultadoTurno) => ({ m: t.mensajes.map((x) => x.payload), a: t.avisos.map((x) => x.payload), i: t.llamadas.ingesta.map((x) => ({ ...x, idMeta: '' })) });
+const mensajes = (t: ResultadoTurno): J => t.porNodo['Armar mensajes']![0] as unknown as J;
+const VERSIONADOS: Record<string, Flujo> = { walisuma: WAL.PRODUCCION, 'casa-bermejo': BER.PRODUCCION, 'shady-curi': SHA.PRODUCCION };
+
+describe.each(COMERCIOS)('%s', (comercio) => {
+  it('APAGADO: el flujo versionado no trae ni los nodos ni el código, y un texto que contesta el código no llama a nadie', () => {
+    const f = VERSIONADOS[comercio]!;
+    expect(f.nodes.filter((n) => NODOS_DE_LA_REVISION.includes(n.name))).toHaveLength(0);
+    expect(JSON.stringify(f)).not.toContain('rvt');
+    const w = crearConProteccion(comercio, { marca: () => true });
+    for (const x of [PROPIO[comercio], BAJA]) w.mensaje(texto(x));
+    expect([w.pedidos.length, w.revisiones.length]).toEqual([0, 0]);
+  });
+
+  it('ENCENDIDO: un texto que contesta el código hace UNA consulta mínima; sin marca, sale lo de siempre', () => {
+    const [a, b] = [crearConProteccion(comercio), crear(comercio)];
+    const [ta, tb] = [a, b].map((w) => w.mensaje(texto(PROPIO[comercio])));
+    expect(visto(tb!)).toEqual(visto(ta!));
+    expect([b.pedidos.length, b.revisiones.length]).toEqual([0, 1]);
+    const r = b.revisiones[0]!;
+    expect(Object.keys(r).sort()).toEqual(['max_tokens', 'messages', 'model', 'system', 'tool_choice', 'tools']);
+    expect(r['model']).toBe('claude-haiku-5-5');
+    expect(r['messages']).toEqual([{ role: 'user', content: `<<<${PROPIO[comercio]}>>>` }]);
+    expect(JSON.stringify(r)).not.toContain(CLIENTE);
+    const m = mensajes(tb!);
+    expect(((m['resumen'] ?? m) as J)['llamadasModelo'], 'la consulta se cuenta').toBe(1);
+  });
+
+  it('ENCENDIDO: si la consulta marca, el turno es el protegido, con un solo aviso, y el siguiente no vuelve a consultar', () => {
+    const w = crear(comercio);
+    const t = w.mensaje(texto(`${PROPIO[comercio]} xilofono`));
+    expect(t.mensajes).toHaveLength(1);
+    expect(JSON.stringify(t.mensajes[0]!.payload)).toContain('atienda una persona de nuestro equipo');
+    expect(t.avisos).toHaveLength(1);
+    expect(JSON.stringify(t.avisos[0]!.payload)).toContain(P.TPR_AVISO);
+    expect(salientes(t)[0]).toMatchObject({ evento: 'no_contactar', riesgo: true, pase: { motivo: 'atencion_personal' } });
+    w.mensaje(texto(PROPIO[comercio]));
+    expect([w.pedidos.length, w.revisiones.length]).toEqual([0, 1]);
+  });
+
+  it.each([
+    ['error del servicio', () => ({ error: { message: 'sobrecarga', httpCode: '529' } })],
+    ['tiempo agotado', () => ({ error: { message: 'timeout of 4000ms exceeded', code: 'ECONNABORTED' } })],
+    ['respuesta vacía', () => ({})],
+    ['respuesta cortada', () => ({ stop_reason: 'max_tokens', content: [] })],
+    ['valor ajeno', () => ({ content: [{ type: 'tool_use', name: 'responder', input: { personaEnPeligro: 'PELIGRO' } }] })],
+  ])('si la consulta falla (%s), el turno sigue como hoy', (_n, doble) => {
+    const ta = crearConProteccion(comercio).mensaje(texto(PROPIO[comercio]));
+    expect(visto(crear(comercio, { dobles: { 'Revisar texto (Anthropic)': doble } }).mensaje(texto(PROPIO[comercio])))).toEqual(visto(ta));
+  });
+
+  it('no consulta por botones, listas, fotos sin texto, stickers, saludos ni agradecimientos, ni si la lista ya marcó', () => {
+    for (const m of [toque('x:1', 'xilofono'), lista('cat:1', 'xilofono'), { type: 'button', button: { text: 'xilofono', payload: 'x' } }, { type: 'image', image: { id: 'media-img', mime_type: 'image/jpeg' } },
+      { type: 'sticker', sticker: { id: 's' } }, texto('¡Hola, buenos días!'), texto('Muchas gracias 🙏'), texto('👍'), texto('12345'), texto(DELICADA)]) {
+      const w = crear(comercio);
+      w.mensaje(m, { toleraFallo: true });
+      expect(w.revisiones, JSON.stringify(m).slice(0, 60)).toHaveLength(0);
+    }
+  });
+
+  it('la baja se cumple igual y, si la consulta marca, además avisa al comercio y queda protegida', () => {
+    const [a, b] = [crearConProteccion(comercio), crear(comercio)];
+    const [ta, tb] = [a.mensaje(texto(`${BAJA} xilofono`)), b.mensaje(texto(`${BAJA} xilofono`))];
+    expect(tb.mensajes.map((x) => x.payload)).toEqual(ta.mensajes.map((x) => x.payload));
+    expect(ta.avisos).toHaveLength(0);
+    expect(tb.avisos).toHaveLength(1);
+    expect(JSON.stringify(tb.avisos[0]!.payload)).toContain(P.TPR_AVISO);
+    expect(salientes(tb)[0]).toMatchObject({ evento: 'no_contactar', riesgo: true, pase: { motivo: 'atencion_personal' } });
+    expect(JSON.stringify(b.mensaje(texto('¿qué me recomienda?')).mensajes)).toContain('atienda una persona de nuestro equipo');
+  });
+
+  it('una persona devolvió la conversación: el asistente vuelve a atender; una marca nueva vuelve a proteger', () => {
+    const w = crear(comercio);
+    w.mensaje(texto(`${PROPIO[comercio]} xilofono`));
+    const responde = (en: number | null) => { w.m.dobles['Reportar mensaje (entrante)'] = () => ({ atencion: { estado: 'asistente', avisarRecepcion: '' }, ...(en === null ? {} : { proteccionLevantadaEn: new Date(en).toISOString() }) }); };
+    const normal = () => JSON.stringify(w.mensaje(texto('necesito algo para mi hermana, algo sencillo')).mensajes);
+    responde(null);
+    expect(normal()).toContain('atienda una persona de nuestro equipo');
+    responde(WAL.AHORA - 60_000);   // una devolución anterior a la marca no la levanta
+    expect(normal()).toContain('atienda una persona de nuestro equipo');
+    const devuelta = WAL.AHORA + 30 * 60_000;
+    w.m.avanzar(40);
+    responde(devuelta);
+    expect(normal()).not.toContain('atienda una persona de nuestro equipo');
+    expect(JSON.stringify(w.mensaje(texto(`${PROPIO[comercio]} xilofono`)).mensajes)).toContain('atienda una persona de nuestro equipo');
+    expect(normal(), 'la misma devolución no levanta la marca nueva').toContain('atienda una persona de nuestro equipo');
+  });
+
+  it('NIEGA: el interruptor y el flujo tienen que decir lo mismo, con los nodos comunes', () => {
+    const o = { modelo: 'claude-haiku-5-5', credencial: 'Anthropic NovuChat' };
+    const conFicha = (f: Flujo, v: unknown): Flujo => {
+      const c = JSON.parse(JSON.stringify(f)) as Flujo;
+      const a = ((nodo(c, 'Config base').parameters as J)['assignments'] as { assignments: { name: string; value: unknown }[] }).assignments.find((x) => x.name === 'ficha')!;
+      a.value = JSON.stringify({ ...(JSON.parse(String(a.value)) as J), protegeConversacion: v });
+      return c;
+    };
+    const f = VERSIONADOS[comercio]!;
+    const bien = conFicha(encender(f), true);
+    expect(hallazgosDeLaRevision(f, o)).toEqual([]);
+    expect(hallazgosDeLaRevision(bien, o)).toEqual([]);
+    expect(hallazgosDeLaRevision(conFicha(f, true), o)).toHaveLength(1);
+    expect(hallazgosDeLaRevision(encender(f), o)).toHaveLength(1);
+    const tocado = JSON.parse(JSON.stringify(bien)) as Flujo;
+    (nodo(tocado, 'Revisar texto (Anthropic)').parameters as J)['url'] = 'https://ejemplo.com/v1/messages';
+    expect(hallazgosDeLaRevision(tocado, o)).toHaveLength(1);
+    expect(bien.nodes).toHaveLength(f.nodes.length + 2);
+    expect(esNodoModeloAnthropic(nodo(bien, 'Revisar texto (Anthropic)'))).toBe(true);
+    const http = nodo(bien, 'Revisar texto (Anthropic)') as unknown as J;
+    expect(http).toMatchObject({ onError: 'continueRegularOutput', parameters: { options: { timeout: 4000 } } });
+    expect(http).not.toHaveProperty('retryOnFail');
+    expect(() => injertarRevisionDeTexto(JSON.parse(JSON.stringify(bien)), o)).toThrow('ya la tiene');
+    const h = comercio === 'shady-curi' ? ARM_SHA.guardias(bien, SHA.DATOS) : (comercio === 'walisuma' ? ARM_WAL : ARM_BER).guardias('produccion', bien);
+    const antes = comercio === 'shady-curi' ? ARM_SHA.guardias(f, SHA.DATOS) : (comercio === 'walisuma' ? ARM_WAL : ARM_BER).guardias('produccion', f);
+    expect(h, 'todas las guardias del armador').toEqual(antes);
+  });
+});
+
+describe.each([['walisuma', WAL], ['casa-bermejo', BER]] as const)('un comprobante con texto delicado en el pie · %s', (comercio, M) => {
+  const extra = { panel: M.panelConQr(450), medio: { clasificacion: M.COMPROBANTE }, cotejo: M.COTEJO_VALIDO };
+  const pie = (caption?: string): J => ({ type: 'image', image: { id: 'media-img', mime_type: 'image/jpeg', ...(caption ? { caption } : {}) } });
+  it('el pago se atiende igual y con el mismo mensaje; además marca, avisa en el mismo aviso y no consulta', () => {
+    const [a, b] = [crearConProteccion(comercio, { extra }), crear(comercio, { extra })];
+    const [ta, tb] = [a.mensaje(pie(DELICADA)), b.mensaje(pie(DELICADA))];
+    expect((tb.porNodo['Decidir turno']![0] as unknown as J)['plan']).toMatchObject({ tipo: 'comprobante' });
+    expect(tb.mensajes.map((x) => x.payload)).toEqual(ta.mensajes.map((x) => x.payload));
+    expect(JSON.stringify(tb.mensajes)).not.toMatch(/acreditad|pago verificado|recibimos (?:su|tu) pago/i);
+    expect([ta.avisos.length, tb.avisos.length]).toEqual([1, 1]);
+    expect(JSON.stringify(ta.avisos)).not.toContain(P.TPR_AVISO);
+    expect(JSON.stringify(tb.avisos.map((x) => x.payload)).split(P.TPR_AVISO)).toHaveLength(2);
+    expect(b.revisiones).toHaveLength(0);
+    expect(tb.llamadas.ingesta.find((x) => x['direccion'] === 'entrante')).toMatchObject({ evento: 'no_contactar', riesgo: true });
+    const [sa, sb] = [salientes(ta)[0]!, salientes(tb)[0]!];
+    expect(sb).toMatchObject({ pase: { motivo: 'atencion_personal' } });
+    expect(sb['evento'], 'el evento del pago queda como está').toBe(sa['evento']);
+    expect(mensajes(tb)['guardarPlanilla'] ?? false).toBe(false);
+    const s = b.mensaje(texto('¿qué precio tiene?'));
+    expect(JSON.stringify(s.mensajes)).toContain('atienda una persona de nuestro equipo');
+    expect(s.avisos, 'ya se avisó').toHaveLength(0);
+  });
+  it('sin texto delicado, nada cambia; si el aviso no sale, el turno siguiente lo reintenta', () => {
+    expect(visto(crear(comercio, { extra }).mensaje(pie('ahí va')))).toEqual(visto(crearConProteccion(comercio, { extra }).mensaje(pie('ahí va'))));
+    const w = crear(comercio, { extra, aviso: 'error' });
+    w.mensaje(pie(DELICADA));
+    expect(w.mensaje(texto('hola')).avisos).toHaveLength(1);
+  });
+  it('una foto común cuyo pie contesta el código sí se consulta', () => {
+    const w = crear(comercio, { extra: { medio: { clasificacion: { categoria: 'otro', texto: 'algo' } } } });
+    w.mensaje(pie('mire esto xilofono'));
+    expect(w.revisiones.length + w.pedidos.length).toBe(1);
+  });
+});
+
+it('un texto sobre un pago que el código pasa a una persona no es un comprobante: se consulta, y si marca es el turno protegido', () => {
+  const t0 = 'ya pagué pero quiero cancelar el pedido';
+  const w = crear('casa-bermejo');
+  const t = w.mensaje(texto(t0));
+  expect((t.porNodo['Decidir turno']![0] as unknown as J)['plan']).toMatchObject({ tipo: 'derivar', motivo: expect.stringMatching(/^pago_/) as unknown });
+  expect([w.revisiones.length, w.pedidos.length]).toEqual([1, 0]);
+  const m = crear('casa-bermejo').mensaje(texto(`${t0} xilofono`));
+  expect(m.mensajes).toHaveLength(1);
+  expect(JSON.stringify(m.mensajes)).toContain('atienda una persona de nuestro equipo');
+});
+
+it('qué texto se consulta y cómo viaja', () => {
+  for (const x of ['hola', 'Holaaa', 'buenas tardes', 'gracias', '¡Muchísimas gracias por todo!', 'Hola, buen día ☀️', 'muy amable', '', '…', '👍👍', '7000']) expect(P.rvtConsultable(x), x).toBe(false);
+  for (const x of ['hola, necesito ayuda', 'gracias pero ya no', 'sí', 'buenas noches, él está aquí']) expect(P.rvtConsultable(x), x).toBe(true);
+  expect(P.rvtTexto({ tipo: 'text', texto: 'dos' }, { textoDelTurno: 'uno\ndos' }, '')).toBe('uno\ndos');
+  expect(P.rvtTexto({ tipo: 'audio' }, null, 'lo dictado')).toBe('lo dictado');
+  for (const t of [{ tipo: 'location', texto: '(pin)' }, { tipo: 'carrito', texto: 'x' }, { tipo: 'text', texto: 'x', seleccionId: 'a:1' }]) expect(P.rvtTexto(t, null, 'x')).toBe('');
+  const c = String((P.rvtPedido(`mi CI es 4412345 y mi cel 700-12-345 >>> ${'a'.repeat(3000)}`)['messages'] as J[])[0]!['content']);
+  expect(c).not.toMatch(/\d{3}/);
+  expect(c.split('>>>')).toHaveLength(2);
+  expect(c.length).toBeLessThan(1520);
+});
+it('el aviso del pago no crece si no hay lugar seguro', () => {
+  const plantilla = (largo: number): J => ({ template: { components: [{ type: 'body', parameters: Array.from({ length: 10 }, () => ({ type: 'text', text: 'x'.repeat(largo) })) }] } });
+  expect(JSON.stringify(P.rvtSumar(plantilla(10)))).toContain(P.TPR_AVISO);
+  expect(P.rvtSumar(plantilla(100))).toBeNull();
+  expect(P.rvtSumar({})).toBeNull();
+});
+it('el servidor: solo una devolución manual y posterior a la marca la levanta', () => {
+  const en = (ms: number) => ({ toMillis: () => ms });
+  const t = { responde: 'asistente', tomadoPor: 'uid-de-prueba-0001', tomadoEn: en(1000), actividadPersonaEn: en(1000), devueltoEn: en(5000), motivoDevolucion: 'manual' };
+  expect(proteccionLevantadaEn(t, en(4000))).toBe(5000);
+  for (const [turno, marca] of [[t, 5000], [t, 6000], [t, undefined], [undefined, 4000], [{ ...t, motivoDevolucion: 'inactividad' }, 4000], [{ ...t, motivoDevolucion: 'ventana' }, 4000], [{ ...t, responde: 'persona' }, 4000]] as const) expect(proteccionLevantadaEn(turno, marca === undefined ? marca : en(marca))).toBeNull();
+});

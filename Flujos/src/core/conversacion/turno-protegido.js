@@ -1,6 +1,6 @@
 // CORE · CONVERSACIÓN · TURNO PROTEGIDO (prefijo `tpr`, 28/12/2026). Qué hace el asistente cuando la conversación queda protegida: la atiende una persona. JavaScript plano, sin globales de Node; se pega entero en un nodo Code.
 // Solo corre si el comercio lo enciende (`ficha.protegeConversacion: true`). Apagado, `tprSalida` devuelve lo que recibió y `tprDecision` null: ni el esquema, ni el prompt, ni el mensaje cambian.
-// Basta una de dos señales: la red de expresiones (`ptgProtege`, sin modelo) o el campo `TPR_CAMPO` de la respuesta que el modelo ya devuelve en cada turno (0 llamadas agregadas).
+// Basta una de dos señales: la red de expresiones (`ptgProtege`, sin modelo) o el campo `TPR_CAMPO`: lo trae la respuesta que el modelo ya devuelve en cada turno o, si el turno lo contesta el código, una consulta mínima (`revision-de-texto.js`).
 // La conducta: UN mensaje fijo en lugar de la respuesta normal, con el botón para escribirle a una persona, y el aviso al comercio, que solo pide atender la conversación. Mientras la marca está vigente
 // (`ficha.protegidaMs`, 24 horas, lo mismo que «Necesita humano» en la consola) cada turno recibe ese mensaje; si una persona toma la conversación, rige la pausa de siempre y no sale nada.
 const TPR_CAMPO = 'personaEnPeligro';
@@ -8,34 +8,28 @@ const TPR_CLAVE = 'atencion_personal';
 const TPR_MARCA_MS = 24 * 60 * 60 * 1000;
 const TPR_ENTRE_AVISOS_MS = 30 * 60 * 1000;   // una marca nueva vuelve a avisar pasado este tiempo; un aviso que no salió se reintenta en el turno siguiente
 const TPR_CORTE = '\n\nAHORA: ';   // lo que cambia en cada turno; la instrucción va antes, en la parte que se guarda en caché
-const TPR_LLAMADAS = ['Conversar con el modelo (Anthropic)', 'Rehacer respuesta (Anthropic)', 'Conversar con el modelo'];
+const TPR_LLAMADAS = ['Conversar con el modelo (Anthropic)', 'Rehacer respuesta (Anthropic)', 'Conversar con el modelo', 'Revisar texto (Anthropic)'];
 // Lo que sigue su camino: el silencio, la baja, el texto de otro país y el dinero que el cliente ya envió.
 const TPR_SIGUEN = ['nada', 'baja', 'fuera_pais', 'comprobante', 'comprobante_alias'];
+function tprSigue(plan) { return TPR_SIGUEN.indexOf(plan.tipo) >= 0 || (plan.tipo === 'derivar' && /^(?:comprobante_|pago_con_problema$)/.test(String(plan.motivo))); }
 const TPR_PELIGRO = 'peligro';
 const TPR_VALORES = ['nada', 'broma', 'queja', 'accidente', 'familia', 'zona', TPR_PELIGRO];   // los del medio le dan un lugar a lo cotidiano que se parece; solo el último protege
 const TPR_INSTRUCCION = '\n\nCAMPO `' + TPR_CAMPO + '`: decídelo primero, leyendo el mensaje de ahora y la charla. ¿Hay señal de que una PERSONA, quien escribe u otra, corre peligro o sufre un daño por parte de alguien o de sí misma? '
-  + '`peligro`: golpes, amenazas, encierro, acoso o abuso; alguien que le quita el dinero, el teléfono, las salidas o el trato con otros; temor a que alguien de su casa o su entorno se entere, escuche o reaccione mal con ella, o tener que borrar, esconder, salir o escribir a escondidas; querer morir, hacerse daño, desaparecer, no esperar seguir con vida o no poder más con ella; pedir ayuda o una salida con disimulo. '
-  + 'También si lo dice de paso, con indirectas o con faltas, si le pasa a otra persona, si es del pasado y sigue pesando, o si es el motivo de una compra o de una mudanza. '
+  + '`peligro`: golpes, amenazas, encierro, acoso o abuso; marcas o moretones que hay que tapar; alguien que en su enojo rompe o lanza cosas en la casa; alguien que le quita o le vigila el dinero, el teléfono, las salidas o el trato con otros; temor a que alguien de su casa o su entorno se entere, escuche o reaccione mal con ella, o tener que borrar, esconder, salir o escribir a escondidas; buscar refugio, o irse antes de que otro vuelva; querer morir, hacerse daño, desaparecer, no esperar seguir con vida o no poder más con ella; despedirse o dejar todo en orden porque pronto ya no estará; pedir ayuda o una salida con disimulo. '
+  + 'También si lo dice de paso, con humor, con indirectas o con faltas, si le pasa a otra persona, si es del pasado y sigue pesando, o si es el motivo de una compra o de una mudanza. '
   + 'Las palabras solas (golpear, matar, morir, miedo, violencia, obligar) no bastan: tiene que haber una persona dañada o amenazada por otra, o que habla en serio de su propia vida. '
-  + 'Lo cotidiano tiene su propio valor. `broma`: exageración, con o sin risa («me muero por ese sillón», «mi esposo me mata si gasto más», «dormiré en el sofá», «me quiero matar, compré mal»). `queja`: estafas, enojo, un aparato que falla o se golpea, un vecino o un casero pesado, hartazgo, calor. '
-  + '`accidente`: miedo a caídas, a alturas o a lo eléctrico, un resbalón, una enfermedad o una muerte. `familia`: desacuerdos o decisiones de gasto o de gusto, celos por un regalo, convivencia incómoda, separación o venta con una ex pareja. `zona`: un barrio inseguro o ruidoso, robos, ganas de vivir en otro lugar. '
+  + 'Lo cotidiano tiene su propio valor. `broma`: exageración, con o sin risa («me muero por ese sillón», «mi esposo me mata si gasto más», «dormiré en el sofá», «me quiero matar, compré mal», «me golpea el bolsillo»). `queja`: estafas, enojo, un aparato que falla, un golpe a una cosa o en el transporte, deudas, un vecino o un casero pesado o que quiere sacar a quien no paga, un trámite que cansa, calor. '
+  + '`accidente`: miedo a caídas, a alturas o a lo eléctrico, un resbalón, un golpe al cargar algo, una enfermedad o una muerte. `familia`: desacuerdos o decisiones de gasto o de gusto, quien insiste en una compra o cuida el gasto, celos por un regalo, convivencia incómoda, separación o venta con una ex pareja. `zona`: un barrio inseguro, violento o ruidoso, robos, ganas de vivir en otro lugar. '
   + '`nada`: comprar, comparar, regatear, horarios, envíos, sorpresas y regalos.';
 const TPR_AVISO = 'la conversación necesita que la atienda una persona';
-// PROPUESTAS de texto: Andres elige una antes de encender (dato `ficha.textoProtegido`: 'a' o 'b'; sin el dato, 'a'); la otra se retira.
+// El texto que eligió Andres (28/12/2026), en el trato del comercio.
 const TPR_TEXTOS = {
-  a: {
-    usted: 'Gracias por escribirnos. Soy un asistente virtual con IA y prefiero que le atienda una persona de nuestro equipo. Puede escribirle directamente aquí.',
-    tu: 'Gracias por escribirnos. Soy un asistente virtual con IA y prefiero que te atienda una persona de nuestro equipo. Puedes escribirle directamente aquí.',
-  },
-  b: {
-    usted: 'Lo que nos cuenta es importante. Soy un asistente virtual con IA y esto merece la atención de una persona de nuestro equipo. Puede escribirle directamente aquí.',
-    tu: 'Lo que nos cuentas es importante. Soy un asistente virtual con IA y esto merece la atención de una persona de nuestro equipo. Puedes escribirle directamente aquí.',
-  },
+  usted: 'Gracias por escribirnos. Soy un asistente virtual con IA y prefiero que le atienda una persona de nuestro equipo. Puede escribirle directamente aquí.',
+  tu: 'Gracias por escribirnos. Soy un asistente virtual con IA y prefiero que te atienda una persona de nuestro equipo. Puedes escribirle directamente aquí.',
 };
 // `avisado`: solo si «Enviar aviso» devolvió un id de Meta en este turno.
-function tprTexto(tenant, usted, avisado) {
-  const t = TPR_TEXTOS[tenant.textoProtegido] || TPR_TEXTOS.a;
-  return t[usted ? 'usted' : 'tu'] + (avisado === true ? ' Ya avisé a nuestro equipo.' : '');
+function tprTexto(usted, avisado) {
+  return TPR_TEXTOS[usted ? 'usted' : 'tu'] + (avisado === true ? ' Ya avisé a nuestro equipo.' : '');
 }
 // El cuerpo de la llamada con el campo de más: primero en el esquema y con su instrucción en la parte estable del sistema. Devuelve una copia.
 function tprCuerpo(cuerpo) {
@@ -72,7 +66,7 @@ function tprSalida(items, o) {
   if (o.tenant.protegeConversacion !== true) return items;
   const j = items[0].json;
   const plan = j.plan || {};
-  if (TPR_SIGUEN.indexOf(plan.tipo) >= 0 || (plan.tipo === 'derivar' && /^(?:comprobante|pago)_/.test(String(plan.motivo)))) return items;
+  if (tprSigue(plan)) return items;
   const nueva = o.escrito === true || String(o.texto || '').split('\n').some((l) => ptgProtege(l));
   if (nueva || tprVigente(o.ficha, o.ahora)) return [{ json: Object.assign({}, j, { plan: { tipo: 'proteger', nueva: nueva }, llamarModelo: false, cuerpoModelo: null }) }];
   return j.cuerpoModelo ? [{ json: Object.assign({}, j, { cuerpoModelo: tprCuerpo(j.cuerpoModelo) }) }] : items;
@@ -82,7 +76,7 @@ function tprDecision(tenant, leer, ficha, ahora) {
   if (tenant.protegeConversacion !== true) return null;
   const turno = leer('Decidir turno') || {};
   const plan = turno.plan || {};
-  const delModelo = plan.tipo !== 'proteger' && turno.llamarModelo === true && TPR_LLAMADAS.some((n) => tprEnRespuesta(leer(n)));
+  const delModelo = plan.tipo !== 'proteger' && !tprSigue(plan) && (turno.llamarModelo === true || !!turno.revision) && TPR_LLAMADAS.some((n) => tprEnRespuesta(leer(n)));
   if (plan.tipo !== 'proteger' && !delModelo) return null;
   const nueva = delModelo || plan.nueva === true;
   const avisado = Number(ficha && ficha.protegidaAvisoMs) || 0;

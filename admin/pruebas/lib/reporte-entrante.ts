@@ -43,7 +43,6 @@ const PIEZA_APAGADA: readonly (readonly [string, string])[] = [
 
 /** Las líneas de los nodos que cambió el turno protegido (`turno-protegido.js`): lo de hoy → lo que había. */
 const TURNO_APAGADO: readonly (readonly [string, string])[] = [
-  ["    get textoProtegido() { return leer('textoProtegido'); },\n", ''],
   [[
     '    // `protegidaMs` y `protegidaAvisoMs` (`core/conversacion/turno-protegido.js`) existen solo si se escribieron: sin ellos la ficha es la de siempre.',
     '    fichaVigente: (e, ahoraMs) => {',

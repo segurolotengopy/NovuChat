@@ -40,7 +40,7 @@ if (puerta.ruta === 'suspendido') {
   if (puerta.responder === true) msg = conBoton(fijo('usoExtendido') + (avisoEnviado ? ' ' + fijo('derivacionAvisado') : ''));
 } else if (protegido) {
   // Turno protegido (`turno-protegido.js`): el mensaje fijo con el botón; la marca se guarda aunque el envío falle y lo que dijo el cliente no entra al historial.
-  msg = conBoton(tprTexto(CN_TENANT, true, avisoEnviado));
+  msg = conBoton(tprTexto(true, avisoEnviado));
   estado.protegida = tprCampos(protegido, ahora, avisoEnviado);
   estado.conversacion = false;   // ni etapa ni fila del miniCRM
 } else if (plan.tipo === 'fuera_pais') {

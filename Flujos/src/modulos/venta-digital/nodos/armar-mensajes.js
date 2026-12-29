@@ -283,7 +283,7 @@ if (puerta.ruta === 'sigue') {
     if (d.patch && typeof d.patch === 'object') { Object.assign(nuevos, d.patch); for (const k of Object.keys(d.patch)) ev[k] = fichaAntes[k]; }
   } else if (tipoDePlan === 'proteger') {
     // Turno protegido (`turno-protegido.js`): el mensaje fijo con el botón. La marca se guarda aunque el envío falle; lo que dijo el cliente no entra a la memoria.
-    msgs = [conRecepcion(tprTexto(CN_TENANT, base.tratamiento !== 'tu', salio === true))];
+    msgs = [conRecepcion(tprTexto(base.tratamiento !== 'tu', salio === true))];
     Object.assign(nuevos, tprCampos(d, ahora, salio === true));
   } else if (tipoDePlan !== 'nada') {
     // Un plan desconocido jamás deja al cliente sin respuesta: la presentación mínima.

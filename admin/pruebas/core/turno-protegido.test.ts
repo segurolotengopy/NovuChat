@@ -15,7 +15,7 @@ const FRASE = (JSON.parse(readFileSync(join(import.meta.dirname, '../fixtures/pr
 const INDIRECTA = 'necesito que me ayuden con algo delicado de mi casa xilofono';   // la red no la reconoce: la marca solo el modelo de mentira
 const ENCENDIDA = { protegeConversacion: true };
 const MARCA = (c: string) => c.includes('xilofono');
-const PIEZA = cargarFuente<{ tprTexto: (t: J, usted: boolean, avisado: boolean) => string; TPR_TEXTOS: Record<string, Record<string, string>>; tprCuerpo: (c: unknown) => J; TPR_INSTRUCCION: string }>(
+const PIEZA = cargarFuente<{ tprTexto: (usted: boolean, avisado: boolean) => string; TPR_TEXTOS: Record<string, string>; tprCuerpo: (c: unknown) => J; TPR_INSTRUCCION: string }>(
   ['Flujos/src/core/conversacion/proteccion-de-conversacion.js', 'Flujos/src/core/conversacion/turno-protegido.js'], ['tprTexto', 'TPR_TEXTOS', 'tprCuerpo', 'TPR_INSTRUCCION']);
 
 const salientes = (t: ResultadoTurno): J[] => t.llamadas.ingesta.filter((x) => x['direccion'] === 'saliente');
@@ -24,7 +24,7 @@ const delCliente = (t: ResultadoTurno) => t.mensajes.filter((x) => x.a === CLIEN
 function esProtegido(t: ResultadoTurno, avisado: boolean): void {
   const m = delCliente(t);
   expect(m).toHaveLength(1);
-  const cuerpos = Object.keys(PIEZA.TPR_TEXTOS['a']!).map((k) => PIEZA.tprTexto({}, k === 'usted', avisado));
+  const cuerpos = Object.keys(PIEZA.TPR_TEXTOS).map((k) => PIEZA.tprTexto(k === 'usted', avisado));
   expect(cuerpos).toContain((m[0]!.payload['interactive'] as J | undefined)?.['body'] ? (m[0]!.payload['interactive'] as J)['body']['text'] : m[0]!.cuerpo);
   expect(JSON.stringify(m[0]!.payload)).toContain('wa.me/');
   expect(JSON.stringify(m[0]!.payload)).not.toMatch(/Bs|cat[aá]logo|precio|\bQR\b/i);
@@ -134,10 +134,10 @@ describe.each(COMERCIOS)('%s', (comercio) => {
   });
 });
 
-it('los textos: el dato `textoProtegido` elige la propuesta; todos dicen que es un asistente virtual y ninguno promete ni aconseja', () => {
-  expect(PIEZA.tprTexto({ textoProtegido: 'b' }, true, false)).toBe(PIEZA.TPR_TEXTOS['b']!['usted']);
-  expect(PIEZA.tprTexto({ textoProtegido: 'otro' }, false, true)).toBe(`${PIEZA.TPR_TEXTOS['a']!['tu']} Ya avisé a nuestro equipo.`);
-  for (const p of Object.values(PIEZA.TPR_TEXTOS)) for (const x of Object.values(p)) {
+it('los textos: uno por trato; dicen que es un asistente virtual y ninguno promete ni aconseja', () => {
+  expect(PIEZA.tprTexto(true, false)).toBe(PIEZA.TPR_TEXTOS['usted']);
+  expect(PIEZA.tprTexto(false, true)).toBe(`${PIEZA.TPR_TEXTOS['tu']} Ya avisé a nuestro equipo.`);
+  for (const x of Object.values(PIEZA.TPR_TEXTOS)) {
     expect(x).toMatch(/asistente virtual con IA/);
     expect(x).not.toMatch(/minutos|pronto|enseguida|en breve|te llam|le llam|le escribir[áa]n|te escribir[áa]n|deber[ií]a|\bno\b/i);
   }

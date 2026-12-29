@@ -27,7 +27,7 @@ import { validarRafaga, leerRafaga, tomarCupoDeRafaga } from './core/conversacio
 // campos en los MISMOS create/set de la transacción: cero lecturas ni escrituras
 // nuevas y cero mensajes. Los escribe el Core para todos los comercios, inertes.
 import { inactividadMsDeFicha, turnoEfectivo } from './core/conversacion/turno.js';
-import { decidirPausa, persistirVencimientoDeIngesta, conPausa, estaBloqueada, camposDeRenovacion } from './core/conversacion/pausa.js';
+import { decidirPausa, persistirVencimientoDeIngesta, conPausa, estaBloqueada, camposDeRenovacion, proteccionLevantadaEn } from './core/conversacion/pausa.js';
 import { BLOQUEO_DE_CARRERA_MS } from './core/conversacion/salidaPersona.js';
 import { camposDeConversacionPorMensaje, camposDeMensajeIndexado } from './core/conversacion/derivados.js';
 import {
@@ -1218,6 +1218,8 @@ export const ingesta = onRequest(
         ? decidirPausa(conversacion.get('turno'), conversacion.get('ultimoEntranteEn'), ahoraMs, inactividadMsDeFicha(ficha)) : null;
       if (pausa) persistirVencimientoDeIngesta(tx, db, tenantId, refConversacion, idConversacion, pausa, ahoraMs);
       const pausadaPorPersona = pausa?.pausada === true;
+      // Una persona atendió y devolvió una conversación protegida: el asistente vuelve a atender. `riesgoEn` y `noContactar` quedan como estaban.
+      const levantadaEn = mensaje.direccion === 'entrante' && !pausadaPorPersona ? proteccionLevantadaEn(conversacion.get('turno'), conversacion.get('riesgoEn')) : null;
       // D-R1 (`pausa.ts`): el primer entrante tras Retomar renueva `turno.actividadPersonaEn`. Se suma a la
       // escritura de la conversación de la rama de corte y de la normal (la del contacto bloqueado no decide pausa).
       const renovacionDeRetomada = camposDeRenovacion(pausa, ahoraMs);
@@ -1612,7 +1614,7 @@ export const ingesta = onRequest(
         evento: mensaje.evento, pidioNoContactar, aviso,
         respuestaCampana: mensaje.respuestaCampana, campanaEnvioId: mensaje.campanaEnvioId, resultadoDeCampana,
       });
-      return { atencion, aviso, avisoConsumo, conteo, servicio, corte, cortado: false, conModalidad, pausadaPorPersona, bloqueadoPorContacto: false, pedidos,
+      return { atencion, aviso, avisoConsumo, conteo, servicio, corte, cortado: false, conModalidad, pausadaPorPersona, levantadaEn, bloqueadoPorContacto: false, pedidos,
         paseNuevo, conversacion: conversacionDelTurno };
     });
 
@@ -1778,6 +1780,8 @@ export const ingesta = onRequest(
       // sin pausa, las claves son las de siempre.
       avisarRecepcion: veredicto.pausadaPorPersona || veredicto.bloqueadoPorContacto ? '' : veredicto.aviso,
       ...(veredicto.pausadaPorPersona ? { pausadoPorPersona: true } : {}),
+      // Solo si una persona devolvió la conversación después de la marca (28/12/2026); lo lee `core/conversacion/revision-de-texto.js`.
+      ...(veredicto.levantadaEn ? { proteccionLevantadaEn: new Date(veredicto.levantadaEn).toISOString() } : {}),
       // Contacto bloqueado (31/10/2026): silencio total. Solo la clave se agrega, y solo con bloqueo.
       ...(veredicto.bloqueadoPorContacto ? { bloqueadoPorContacto: true } : {}),
       // PR-B (E1): lo que la ingesta decidió de la respuesta a la campaña. Solo con `campana_respuesta` entrante; sin él, la respuesta
