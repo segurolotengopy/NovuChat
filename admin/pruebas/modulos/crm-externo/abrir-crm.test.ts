@@ -1,13 +1,11 @@
 /** «Abrir CRM»: quién puede, cuándo, qué se firma y qué no queda escrito. Contra el emulador; Auth y el secreto, con dobles. */
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { canjear, huellaDelPortal, leerDireccion, type BaseDelCrm } from './verificador-de-tickets.ts';
 
-// El registro se sustituye por un espía: es la copia de la librería que usa el código de Functions, no la de las pruebas.
-const lineas = vi.hoisted(() => [] as string[]);
-vi.mock('../../../functions/node_modules/firebase-functions/lib/logger/index.js', async (original) => {
-  const anotar = (...a: unknown[]) => { lineas.push(JSON.stringify(a)); };
-  return { ...(await original() as object), info: anotar, warn: anotar, error: anotar, log: anotar, debug: anotar, write: anotar };
-});
+// Todo lo que se registra, por el `logger` de Functions o por `console`. El `logger` guarda las funciones de `console` al cargarse:
+// se envuelven aquí, antes de los `import()` de abajo.
+const lineas: string[] = [];
+for (const n of ['debug', 'info', 'log', 'warn', 'error'] as const) console[n] = (...a: unknown[]) => { lineas.push(a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')); };
 process.env['FIRESTORE_EMULATOR_HOST'] = `127.0.0.1:${process.env['FIRESTORE_EMULATOR_PORT'] ?? '8231'}`;
 process.env['GCLOUD_PROJECT'] = 'demo-novuchat-pruebas';
 const { initializeApp, getApps } = await import('firebase-admin/app');
