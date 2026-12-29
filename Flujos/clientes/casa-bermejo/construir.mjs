@@ -83,7 +83,7 @@ const CONFIG_BASE = {
     'm-no-aceptado': ['../../src/core/medios/medio-no-aceptado.js'],
     // Módulo común de Pedidos: lo que el flujo reporta con `qr_enviado` para que el servidor cree el pedido `wa_<referencia>` (solo ids, cantidades y entrega; nunca precios).
     'pedidos-qr': ['../../src/modulos/pedidos/qr-del-pedido.js', '../../src/modulos/pedidos/contacto-del-pedido.js'],
-    // La plantilla del aviso fuera de la ventana («código para las dos», común con Walisuma): `apPlantillaAviso`, `apParametrosConsulta`.
+    // La plantilla del aviso fuera de la ventana («código para las dos», común con Walisuma): `apPlantillaAviso`.
     'aviso-plantilla': ['../../src/modulos/pedidos/aviso-plantilla.js'],
     // Los nodos comunes neutros (zona venta-digital): se piden con `@@vd:<nodo>`.
     'vd-carga-de-entrada': ['../../src/core/sin-agente/turno/carga-de-entrada.js'],
@@ -144,6 +144,11 @@ const FORMAS_CONFIG = {
   campanaMarca: /^[\p{L}\p{N} ]{1,30}$/u,
   campanaGuia: /^[^"'\\{}\r\n<>=][^"'\\{}\r\n<>]{0,499}$/,
   campanaEntrega: /^[^"'\\{}\r\n<>=][^"'\\{}\r\n<>]{0,199}$/,
+  // Los DOS avisos al comercio (orden de Andres, 28/12/2026): consulta (5 variables) y confirmación (7).
+  avisoConsultaPlantilla: /^([a-z0-9_]{1,100}|REEMPLAZAR_[A-Z0-9_]+)$/,
+  avisoConsultaEstado: /^(APPROVED|PENDING|REJECTED|PAUSED|DISABLED|IN_APPEAL|REEMPLAZAR_[A-Z0-9_]+)$/,
+  avisoConfirmacionPlantilla: /^([a-z0-9_]{1,100}|REEMPLAZAR_[A-Z0-9_]+)$/,
+  avisoConfirmacionEstado: /^(APPROVED|PENDING|REJECTED|PAUSED|DISABLED|IN_APPEAL|REEMPLAZAR_[A-Z0-9_]+)$/,
   avisoPedidoPlantilla: /^([a-z0-9_]{1,100}|REEMPLAZAR_[A-Z0-9_]+)$/,
   avisoPedidoEstado: /^(APPROVED|PENDING|REJECTED|PAUSED|DISABLED|IN_APPEAL|REEMPLAZAR_[A-Z0-9_]+)$/,
   avisoRespaldoPlantilla: /^([a-z0-9_]{1,100}|REEMPLAZAR_[A-Z0-9_]+)$/,

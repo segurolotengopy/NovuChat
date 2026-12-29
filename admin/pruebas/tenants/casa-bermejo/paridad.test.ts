@@ -20,7 +20,7 @@ import { OPCIONES_DE_LA_RAFAGA } from '../../../../Flujos/clientes/casa-bermejo/
 import { sinViaEnlace } from '../../lib/via-enlace-del-guardado';
 import { PRODUCCION, sinElControl } from './mundo';
 import {
-  DIFERENCIAS_ANTERIORES, DIFERENCIAS_AUDITORIA_2312, DIFERENCIAS_CUERPO_DEL_MODELO, DIFERENCIAS_DECLARADAS, DIFERENCIAS_HAIKU, DIFERENCIAS_SILVANA_CODIGO, DIFERENCIAS_SILVANA_RECIBE, GUIONES, QR_POR_ENLACE, GUIONES_PENDIENTES, canonico, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
+  DIFERENCIAS_ANTERIORES, DIFERENCIAS_AUDITORIA_2312, DIFERENCIAS_CUERPO_DEL_MODELO, DIFERENCIAS_DECLARADAS, DIFERENCIAS_DOS_AVISOS, DIFERENCIAS_HAIKU, DIFERENCIAS_SILVANA_CODIGO, DIFERENCIAS_SILVANA_RECIBE, GUIONES, QR_POR_ENLACE, GUIONES_PENDIENTES, canonico, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
   type DiferenciaDeclarada, type ResultadoGuion,
 } from './paridad';
 
@@ -167,7 +167,10 @@ describe('1. la copia congelada es la que se dice', () => {
     const nuevas = asignaciones(ahoraF).map((x) => String(x['name'])).filter((n) => !antesNombres.has(n)).sort();
     // 26/12/2026: además, el comercio propio que declara la vía de datos en vivo.
     // y el dato que enciende el control de respaldo.
-    expect(nuevas).toEqual([...DATOS_DEL_TENANT, 'tenantId', 'controlDeRespaldo'].sort());
+    // 28/12/2026 (orden de Andres): las dos plantillas de los dos avisos al comercio, en PENDING.
+    const DE_LOS_AVISOS: Record<string, string> = { avisoConsultaPlantilla: 'aviso_consulta_equipo', avisoConsultaEstado: 'PENDING', avisoConfirmacionPlantilla: 'aviso_confirmacion_equipo', avisoConfirmacionEstado: 'PENDING' };
+    expect(nuevas).toEqual([...DATOS_DEL_TENANT, 'tenantId', 'controlDeRespaldo', ...Object.keys(DE_LOS_AVISOS)].sort());
+    for (const [nombre, valor] of Object.entries(DE_LOS_AVISOS)) expect(ahoraPorNombre.get(nombre)?.['value'], nombre).toBe(valor);
     expect(ahoraPorNombre.get('controlDeRespaldo')?.['value']).toBe('true');
     expect(ahoraPorNombre.get('tenantId')?.['value']).toBe('casa-bermejo');
     expect(disco.equals(BYTES_CONGELADOS)).toBe(false);
@@ -302,7 +305,8 @@ describe('5. la tabla de diferencias declaradas solo puede achicarse', () => {
   });
   it('los ajustes de Silvana n.º 6 y n.º 2 (18/12/2026) declaran SOLO el cuerpo del modelo (`llamadas` y `modelo`), en 130 turnos, y nada de lo que reciben el cliente o el comercio', () => {
     expect(DIFERENCIAS_CUERPO_DEL_MODELO).toHaveLength(130 * 2);
-    expect(DIFERENCIAS_DECLARADAS).toHaveLength(DIFERENCIAS_ANTERIORES.length + DIFERENCIAS_CUERPO_DEL_MODELO.length + DIFERENCIAS_HAIKU.length + DIFERENCIAS_SILVANA_CODIGO.length + DIFERENCIAS_SILVANA_RECIBE.length + DIFERENCIAS_AUDITORIA_2312.length + QR_POR_ENLACE.length);
+    expect(DIFERENCIAS_DECLARADAS).toHaveLength(DIFERENCIAS_ANTERIORES.length + DIFERENCIAS_CUERPO_DEL_MODELO.length + DIFERENCIAS_HAIKU.length + DIFERENCIAS_SILVANA_CODIGO.length + DIFERENCIAS_SILVANA_RECIBE.length + DIFERENCIAS_AUDITORIA_2312.length + QR_POR_ENLACE.length + DIFERENCIAS_DOS_AVISOS.length);
+    for (const d of DIFERENCIAS_DOS_AVISOS) expect(d.campo).toMatch(/^(avisos\[\d+\]\.payload|llamadas\[\d+\]\.cuerpo)\.(template|text)$/);   // solo el aviso al comercio y la llamada que lo envía
     expect(DIFERENCIAS_SILVANA_RECIBE).toHaveLength(24);   // batería de Silvana CB-34: «Recibe:» en el resumen de Argentina (12 turnos × 2 campos)
     expect(DIFERENCIAS_SILVANA_CODIGO).toHaveLength(0);   // el saludo del Live solo sale con señal del Live: sin diferencias del grupo
     expect([...new Set(DIFERENCIAS_CUERPO_DEL_MODELO.map((d) => d.campo))].sort()).toEqual(['llamadas', 'modelo']);

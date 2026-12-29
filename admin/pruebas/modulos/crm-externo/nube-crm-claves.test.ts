@@ -113,3 +113,67 @@ describe('nube-crm-claves.sh', () => {
     expect(leer('secreto')).toBe('{}');
   });
 });
+
+describe('nube-crm-claves.sh: el acceso «Abrir CRM»', () => {
+  const TICKET = 't'.repeat(40);
+  const PORTAL = 'portal_de-prueba_abcdefghijklmnop';
+  const ENLACE = `https://crm.ejemplo.test/p/${PORTAL}`;
+  const agregar = (tenant: string, kid: string, entrada: string, ...resto: string[]) => correr(['--agregar-acceso', tenant, '--key-id-ticket', kid, ...resto], entrada);
+  const MAPA = { [K1]: CLAVE, 'acceso:comercio-a': { keyId: 'ticket-a', clave: TICKET, portal: PORTAL } };
+  const poner = (m: object) => writeFileSync(join(dir, 'secreto'), JSON.stringify(m));
+
+  it('seco no escribe ni pide la clave; aplicar la guarda sin mostrarla, y conserva las de webhook', () => {
+    poner({ [K1]: CLAVE });
+    expect(agregar('comercio-a', 'ticket-a', '').codigo).toBe(1);
+    expect(escrituras()).toEqual([]);
+    const r = agregar('comercio-a', 'ticket-a', `${TICKET}\n${ENLACE}\n`, ...APLICAR);
+    expect(r.codigo, r.salida).toBe(0);
+    expect(JSON.parse(leer('secreto'))).toEqual(MAPA);
+    for (const s of [TICKET, PORTAL, 'crm.ejemplo.test', PROD]) expect(r.salida).not.toContain(s);
+    for (const s of [TICKET, PORTAL]) expect(leer('llamadas')).not.toContain(s);
+    expect(agregar('comercio-a', 'ticket-a', `${TICKET}\n${ENLACE}\n`, ...APLICAR).codigo).toBe(3);
+  });
+  it('agregar y quitar una clave de webhook conserva el acceso, y quitar el acceso conserva las de webhook', () => {
+    poner(MAPA);
+    expect(correr(['--agregar-key-id', K2, ...APLICAR], `${CLAVE}-2\n`).codigo).toBe(0);
+    expect(JSON.parse(leer('secreto'))).toEqual({ ...MAPA, [K2]: `${CLAVE}-2` });
+    expect(correr(['--quitar-key-id', K2, ...APLICAR]).codigo).toBe(0);
+    expect(JSON.parse(leer('secreto'))).toEqual(MAPA);
+    expect(correr(APLICAR).codigo).toBe(0); // «preparar» otra vez tampoco lo toca
+    expect(JSON.parse(leer('secreto'))).toEqual(MAPA);
+    expect(correr(['--quitar-acceso', 'comercio-a', ...APLICAR]).codigo).toBe(0);
+    expect(JSON.parse(leer('secreto'))).toEqual({ [K1]: CLAVE });
+  });
+  it('NIEGA: clave de webhook como ticket (y al revés), datos de otro comercio, archivos cambiados de orden, formas raras', () => {
+    poner(MAPA);
+    const OTRO = `https://crm.ejemplo.test/p/${'q'.repeat(32)}`;
+    const larga = 'w'.repeat(40);
+    poner({ ...MAPA, [K2]: larga });
+    for (const [kid, entrada] of [
+      ['ticket-b', `${larga}\n${OTRO}\n`], ['ticket-b', `${TICKET}\n${OTRO}\n`], ['ticket-a', `${'b'.repeat(40)}\n${OTRO}\n`], [K1, `${'b'.repeat(40)}\n${OTRO}\n`],
+      ['ticket-b', `${'b'.repeat(40)}\n${ENLACE}\n`], ['ticket-b', `${OTRO}\n${'b'.repeat(40)}\n`], ['ticket-b', `${'b'.repeat(40)}\n`], ['ticket-b', `corta\n${OTRO}\n`],
+      ['ticket-b', `${'b'.repeat(40)}\nhttp://crm.ejemplo.test/p/${'q'.repeat(32)}\n`],
+    ] as const) {
+      const r = agregar('comercio-b', kid, entrada, ...APLICAR);
+      expect(r.codigo, `${kid}: ${r.salida}`).toBe(2);
+      expect(r.salida).not.toMatch(/b{30}|q{30}|w{30}|t{30}/);
+    }
+    expect(correr(['--agregar-key-id', 'clave-de-prueba-03', ...APLICAR], `${TICKET}\n`).codigo).toBe(2);
+    expect(escrituras()).toEqual([]);
+  });
+  it('NIEGA sin tocar la nube: comercio excluido o raro, sin keyId de tickets, dos modos, sin --confirmo', () => {
+    for (const args of [
+      ['--agregar-acceso', 'ceami', '--key-id-ticket', 'ticket-a'], ['--agregar-acceso', 'A/B', '--key-id-ticket', 'ticket-a'], ['--agregar-acceso', 'comercio-a'],
+      ['--agregar-acceso', 'comercio-a', '--key-id-ticket', 'a.b'], ['--quitar-acceso', 'comercio-a', '--key-id-ticket', 'ticket-a'],
+      ['--agregar-acceso', 'comercio-a', '--quitar-acceso', 'comercio-a'], ['--agregar-acceso', 'comercio-a', '--key-id-ticket', 'ticket-a', '--aplicar'],
+    ]) expect(correr(args).codigo, args.join(' ')).toBe(2);
+    expect(llamadas()).toEqual([]);
+  });
+  it('no traza nada aunque se lo llame con `bash -x`', () => {
+    poner({});
+    const r = correr(['--agregar-acceso', 'comercio-a', '--key-id-ticket', 'ticket-a', ...APLICAR], `${TICKET}\n${ENLACE}\n`, ['-x']);
+    expect(r.codigo, r.salida).toBe(0);
+    expect(r.salida).not.toContain(TICKET);
+    expect(r.salida).not.toContain(PORTAL);
+  });
+});

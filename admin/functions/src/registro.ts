@@ -508,11 +508,12 @@ export const REGISTRO = [
   {
     // CRM externo (21/12/2026): aviso firmado de NovuChat hacia el CRM propio. Interruptor: `tenants.modulos`.
     // Destino en `crmExterno/destino` (fuera de config/: config lo lee todo miembro). Disparador `emitirEventoCrm`; la planilla la replica la pasada horaria.
+    // «Abrir CRM»: `abrirCrmExterno`, con su interruptor propio en `enlaces/crm-externo` (no depende de `tenants.modulos`).
     modulo: 'crm-externo', nombre: 'CRM externo', version: 1, dependeDe: [],
     configuracion: [], camposEnNegocio: [],
     colecciones: ['salidaCrm', 'crmExterno', 'retirosCrm'], coleccionesRaiz: ['crmClaves'],
     almacenamiento: [], limites: [], pestanas: [], tablero: [], herramientas: [],
-    functions: ['emitirEventoCrm'], flujosProgramados: [], ganchos: ['despuesDelTurno'], mensajes: 0,
+    functions: ['emitirEventoCrm', 'abrirCrmExterno'], flujosProgramados: [], ganchos: ['despuesDelTurno'], mensajes: 0,
   },
 ] as const satisfies readonly Manifiesto[];
 
@@ -556,6 +557,8 @@ export const DOCUMENTOS_DE_ENLACES_SOLO_SERVIDOR = {
   // Manuales de uso (10/11/2026): el del operador lo lee toda persona del comercio; el del admin, solo el admin.
   'manual-operador': { modulo: 'crm', campos: ['enlace'], lectura: 'persona' },
   'manual-admin': { modulo: 'crm', campos: ['enlace'], lectura: 'admin' },
+  // «Abrir CRM» (28/12/2026): solo el interruptor. Nunca una dirección, una clave ni el portal.
+  'crm-externo': { modulo: 'crm-externo', campos: ['accesoConsola'], lectura: 'admin' },
 } as const;
 
 /**

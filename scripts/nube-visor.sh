@@ -25,6 +25,7 @@
 #                              las alertas; sin firma contesta 401 «no autorizado», Plataforma)
 #   pediraliasars           → `pedirAliasArs` (HTTP; la llama el flujo n8n del comercio con el token del número,
 #                              módulo Cobros, cobro por alias en pesos argentinos; sin credencial contesta 401)
+#   abrircrmexterno         → `abrirCrmExterno` (callable; el botón «Abrir CRM» del administrador, módulo CRM externo)
 #   cotejaraliasars         → `cotejarAliasArs` (HTTP; ídem, para cotejar el comprobante de la transferencia)
 #
 # POR QUÉ EXISTE. Una Function HTTP o callable nueva no nace invocable si su
@@ -129,7 +130,9 @@ readonly SERVICIO_ALIAS_COTEJAR="cotejaraliasars"
 readonly FUNCION_ALIAS_COTEJAR="cotejarAliasArs"
 readonly SERVICIO_REINICIO="reiniciartelefono"
 readonly FUNCION_REINICIO="reiniciarTelefono"
-readonly LISTA_SERVICIOS="${SERVICIO_VISOR}|${SERVICIO_BUSCADOR}|${SERVICIO_ENVIAR}|${SERVICIO_ADJUNTO}|${SERVICIO_TOMAR}|${SERVICIO_DEVOLVER}|${SERVICIO_RECLAMAR}|${SERVICIO_CONFIRMAR}|${SERVICIO_GUARDAR}|${SERVICIO_LEER_ADJUNTO}|${SERVICIO_MEDIO}|${SERVICIO_BLOQUEAR}|${SERVICIO_DESBLOQUEAR}|${SERVICIO_RETOMAR}|${SERVICIO_RESCATES}|${SERVICIO_ALERTAS}|${SERVICIO_ALIAS_PEDIR}|${SERVICIO_ALIAS_COTEJAR}|${SERVICIO_REINICIO}"
+readonly SERVICIO_ABRIR_CRM="abrircrmexterno"
+readonly FUNCION_ABRIR_CRM="abrirCrmExterno"
+readonly LISTA_SERVICIOS="${SERVICIO_VISOR}|${SERVICIO_BUSCADOR}|${SERVICIO_ENVIAR}|${SERVICIO_ADJUNTO}|${SERVICIO_TOMAR}|${SERVICIO_DEVOLVER}|${SERVICIO_RECLAMAR}|${SERVICIO_CONFIRMAR}|${SERVICIO_GUARDAR}|${SERVICIO_LEER_ADJUNTO}|${SERVICIO_MEDIO}|${SERVICIO_BLOQUEAR}|${SERVICIO_DESBLOQUEAR}|${SERVICIO_RETOMAR}|${SERVICIO_RESCATES}|${SERVICIO_ALERTAS}|${SERVICIO_ALIAS_PEDIR}|${SERVICIO_ALIAS_COTEJAR}|${SERVICIO_REINICIO}|${SERVICIO_ABRIR_CRM}"
 readonly ROL="roles/run.invoker"
 readonly MIEMBRO="allUsers"
 readonly REPO="segurolotengopy/NovuChat"
@@ -178,6 +181,7 @@ case "$PEDIDO" in
   "$SERVICIO_ALIAS_PEDIR")   SERVICIO="$SERVICIO_ALIAS_PEDIR";   FUNCION="$FUNCION_ALIAS_PEDIR";   TIPO="http" ;;
   "$SERVICIO_ALIAS_COTEJAR") SERVICIO="$SERVICIO_ALIAS_COTEJAR"; FUNCION="$FUNCION_ALIAS_COTEJAR"; TIPO="http" ;;
   "$SERVICIO_REINICIO")  SERVICIO="$SERVICIO_REINICIO";  FUNCION="$FUNCION_REINICIO";  TIPO="callable" ;;
+  "$SERVICIO_ABRIR_CRM")  SERVICIO="$SERVICIO_ABRIR_CRM";  FUNCION="$FUNCION_ABRIR_CRM";  TIPO="callable" ;;
   "") echo "✗ Falta --servicio ${LISTA_SERVICIOS} (no hay servicio por omisión)" >&2; exit 2 ;;
   *)  echo "✗ --servicio tiene que ser uno de ${LISTA_SERVICIOS}, escrito así (lista cerrada)" >&2; exit 2 ;;
 esac
