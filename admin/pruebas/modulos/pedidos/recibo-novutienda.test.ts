@@ -8,6 +8,7 @@
  * (bloque 1), aceptar precios o cliente del navegador (bloque 2), agrupar sin comparar precio o sumar el envío
  * (bloque 4), reescribir o decidir `parecidas` (bloque 5) y tratar la red caída como «falló» (bloque 8).
  */
+import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,8 +35,8 @@ const R = await import('../../../functions/src/modulos/pedidos/recibo.ts');
 const Q = await import('../../../functions/src/modulos/pedidos/pedidoDelQr.ts');
 const G = await import('../../../functions/src/modulos/pedidos/alTurno.ts');
 
-const V1 = '11111111-1111-4111-8111-111111111111';
-const V2 = '22222222-2222-4222-8222-222222222222';
+const V1 = randomUUID();
+const V2 = randomUUID();
 const T = 'recibo-prueba';
 const AHORA = Date.UTC(2026, 11, 29, 15, 0, 0);
 const VISTAS = '2026-12-29T15:00:00.123456Z';
