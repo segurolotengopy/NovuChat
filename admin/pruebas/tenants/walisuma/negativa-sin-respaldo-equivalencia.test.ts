@@ -49,8 +49,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 28/12/2026: re-fijadas por los dos avisos al comercio (consulta y confirmación): «Armar avisos» y «Config base»; sin cambio de nodos ni de mensajes por conversación.
   // 30/12/2026: re-fijadas SOLO por el estado `APPROVED` de las dos plantillas nuevas de los avisos (Meta las aprobó).
   // 30/12/2026: re-fijadas SOLO por la lista escrita de corrido, que sale con un elemento por línea (`voz-del-guion.js`), y por «anterior al pedido» en el aviso (`aviso-plantilla.js`); sin cambio de nodos ni de mensajes por conversación.
-  'walisuma.json': 'a163af47-4d88d8e0-430382bf-fdd3f6d8-91c14313-58f76521-9805ca77-1046a884'.replace(/-/g, ''),
-  'walisuma.prueba.json': '0859f2e7-474622d0-014c598f-469fab99-30eb310b-6a29a75c-d6d29eb4-d22bb10e'.replace(/-/g, ''),
+  // 30/12/2026: re-fijadas SOLO por la cantidad recortada, que se dice y pasa con recepción (`pedido-de-venta.js` y su enganche); con cantidades que entran, el texto es el mismo; 0 nodos, 0 mensajes al cliente y +1 aviso solo en ese caso.
+  'walisuma.json': '1705924b-c69817f5-f42ee797-ce398d00-820035cf-3f40afd1-578df869-b4d9d7ba'.replace(/-/g, ''),
+  'walisuma.prueba.json': 'fb35cea9-149ee0cf-9dcf7e91-dab03649-fbb1f065-291ebdc2-886c1d08-a0c38e29'.replace(/-/g, ''),
 };
 
 describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

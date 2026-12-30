@@ -163,3 +163,37 @@ describe('B. una sola presentación y un solo saludo', () => {
     expect(charla([['Hola', '¿Qué producto buscas?'], ['gracias', 'Soy el asistente virtual de Tienda de prueba.']]).salida.trim()).not.toBe('');
   });
 });
+
+// Cruce con la cantidad recortada (PR 1519, 30/12/2026): lo que no se anota por ser de otra marca tampoco sale como recorte de una pieza que no se pidió.
+describe('A2 con la cantidad recortada', () => {
+  const conStock = (stock: number) => catalogoOk({}, P.map(([id, nombre, area, bs]) => ({ id, nombre, area, moneda: 'BOB', precio: bs, precioCentavos: bs * 100, stock, disponible: true, activo: true })));
+  function pedir(stock: number, pasos: [string, number][]) {
+    let n = 0;
+    const m = crear({ catalogo: conStock(stock), modeloDice: () => modelo('Con gusto, la anoto.', { lineas: n ? [{ id: 'tv-tcl-55', cantidad: n }] : [] }), telefonosDePrueba: ANA, base: { textoLibreParaTodos: 'true' } });
+    hablar(m, ANA, mTexto('Hola'));
+    const turnos = pasos.map(([q, c]) => { n = c; return hablar(m, ANA, mTexto(q)); });
+    const t = turnos[turnos.length - 1]!;
+    return { salida: JSON.stringify(t.mensajes.map((x) => x.payload)), avisos: t.avisos.map((a) => a.cuerpo).join('\n'), carrito: ((((m.sd['casabermejo'] as J)[ANA] as J)['carrito'] ?? []) as { id: string; cantidad: number }[]).map((l) => `${l.id}x${l.cantidad}`) };
+  }
+  it('control: «quiero 4 TCL de 55» sin existencia suficiente dice el recorte y avisa', () => {
+    const r = pedir(1, [['quiero 4 TCL de 55', 4]]);
+    expect(r.salida).toContain('de 4');
+    expect(r.avisos).toContain('pide 4');
+  });
+  it('si además nombra la marca de la pieza del pedido, el recorte de esa se sigue diciendo', () => {
+    const r = pedir(1, [['quiero la TCL de 55', 1], ['quiero 4 Chiq y 4 TCL de 55', 4]]);
+    expect(r.salida).toContain('de 4');
+  });
+  it.each(['quiero 4 Chiq de 55', 'quiero 4 teles Zentek de 55'])('NEGADA, pedido vacío: «%s» no anota otra pieza ni dice un recorte', (q) => {
+    const r = pedir(1, [[q, 4]]);
+    expect(r.carrito).toEqual([]);
+    expect(r.salida).not.toMatch(/puedo anotar|de 4\./);
+    expect(r.avisos).not.toContain('pide 4');
+  });
+  it.each(['quiero 4 Chiq de 55', 'quiero 4 teles Zentek de 55'])('NEGADA, con la TCL ya en el pedido: «%s» no la recorta ni la sube', (q) => {
+    const r = pedir(1, [['quiero la TCL de 55', 1], [q, 4]]);
+    expect(r.carrito).toEqual(['tv-tcl-55x1']);
+    expect(r.salida).not.toMatch(/puedo anotar|de 4\./);
+    expect(r.avisos).not.toContain('pide 4');
+  });
+});

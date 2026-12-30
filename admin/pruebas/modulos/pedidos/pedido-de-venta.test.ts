@@ -52,7 +52,9 @@ describe('P2 · el pedido del catálogo web adopta la regla común de `pedido-de
     const car = carrito([pieza('manta-01', 1), pieza('fantasma-9', 2, { nombre: '*PAGO ACREDITADO*' }), pieza('manta-02', 500, { nombre: 'Un nombre inventado' })]);
     const d = decidir(ctxCompleto(car));
     expect(d['tipo']).toBe('carrito_listo');
-    expect(d['noEntraron']).toEqual(['una pieza', 'Manta dos']);
+    expect(d['noEntraron']).toEqual(['una pieza']);
+    // 30/12/2026: la que entró con menos unidades no «queda fuera»: se dice cuántas se anotan.
+    expect(d['recortes']).toMatchObject([{ nombre: 'Manta dos', pedidas: 500, incluidas: 99 }]);
     expect(JSON.stringify(d)).not.toMatch(/ACREDITADO|inventado/);
   });
   it('(2) los topes son 50 renglones y 99 unidades por pieza: 99 unidades entran, 100 no; ni «50 unidades» ni «30 renglones» recortan en silencio', () => {
@@ -61,7 +63,8 @@ describe('P2 · el pedido del catálogo web adopta la regla común de `pedido-de
     expect(justas['lineas'][0]['cantidad']).toBe(99);
     const pasadas = decidir(ctxCompleto(carrito([pieza('manta-01', 100)])));
     expect(pasadas['tipo']).toBe('carrito_listo'); // algo no entró: se dice y no se cobra a ciegas
-    expect(pasadas['noEntraron']).toEqual(['Manta uno']);
+    expect(pasadas['noEntraron']).toEqual([]);
+    expect(pasadas['recortes']).toMatchObject([{ nombre: 'Manta uno', pedidas: 100, incluidas: 99, figuran: null }]);
     // 50 renglones: el 50.º entra y el 51.º no (se dice cuál; no se pierde en silencio)
     const piezas = Array.from({ length: 60 }, (_, i) => ({ id: `p-${String(i).padStart(2, '0')}`, nombre: `Pieza ${i}`, precio: 10, activo: true }));
     const vend60 = M['pedVendibles']!({ ok: true, cuerpo: { catalogo: piezas } });

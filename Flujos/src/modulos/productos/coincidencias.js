@@ -171,6 +171,18 @@ function czCrear(d) {
     return ajenasA(texto, lista.filter((v) => v && ids.has(v.id)), lista).length === 0;
   }
 
+  // Las líneas de las que se puede decir «ahora puedo anotar N de M»: si el texto nombra otra marca o modelo, solo las que además nombra por la suya (la primera palabra del nombre después del tipo);
+  // «4 Chiq de 55» no recorta la pieza que ya estaba en el pedido.
+  function lineasQueNombra(texto, vendibles, lineas) {
+    const lista = Array.isArray(vendibles) ? vendibles : [], ids = lineas.map((l) => l.id), n = ' ' + norm(texto) + ' ';
+    return lineas.filter((l) => {
+      if (cubre(texto, lista, l.id, ids)) return true;
+      const v = lista.find((x) => x && x.id === l.id) || {}, area = norm(v.area || '').split(' ').map((w) => w.replace(/(?:es|s)$/, ''));
+      const marca = norm(v.nombre || '').split(' ').find((w, i) => i > 0 && !area.includes(w.replace(/(?:es|s)$/, '')));
+      return marca !== undefined && n.includes(' ' + marca + ' ');
+    });
+  }
+
   // La pieza que el cliente pidió, fijada por CÓDIGO: una línea NUEVA solo entra si el cliente la nombró. Si nombró un TIPO que varias piezas comparten, no se agrega ninguna.
   // Devuelve { lineas, ambiguo, quitada?, texto }. Sin coincidencias no toca nada. `usted`: el trato de la lista de coincidencias (`false` = tú; sin dar, usted, como siempre).
   function fijarPieza(textoCliente, lineasAntes, lineasNuevas, vendibles, usted) {
@@ -417,5 +429,5 @@ function czCrear(d) {
     return pedidas > 0 && p[0].m.split(' ').filter((w) => w !== '').length >= pedidas ? p[0].v.nombre : '';
   }
 
-  return { puntuar, ajenasA, cubre, fijarPieza, agregarPorOrden, nombradas, asiente, ordinalDe, preguntaCual, cantidadSinPieza, textoCualDeLas, unicaNombradaEntre, unicaEnContexto, temaDelTurno, idsDelTema, cantidadDe, soloLaPieza, rechaza, idsCoincidencias, coincidencias, seleccion, idsOfrecidos, nombradasCompletas, textoDeCoincidencias, idPorNombreExacto, agotadoNombrado };
+  return { puntuar, ajenasA, cubre, lineasQueNombra, fijarPieza, agregarPorOrden, nombradas, asiente, ordinalDe, preguntaCual, cantidadSinPieza, textoCualDeLas, unicaNombradaEntre, unicaEnContexto, temaDelTurno, idsDelTema, cantidadDe, soloLaPieza, rechaza, idsCoincidencias, coincidencias, seleccion, idsOfrecidos, nombradasCompletas, textoDeCoincidencias, idPorNombreExacto, agotadoNombrado };
 }

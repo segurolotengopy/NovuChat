@@ -20,6 +20,13 @@ const { ctFrase } = vm.runInNewContext(`${readFileSync(join(RAIZ, 'Flujos/src/co
 
 /** Los literales del nodo, copiados A MANO del código de `armar-mensajes.js` antes de extraerlos (no salen de ninguna función). */
 const GOLDEN: Record<string, string> = {
+  // 30/12/2026 (Andres, «Decirlo y pasar»): la cantidad recortada.
+  'g.cantidadMas': 'Y {N} productos más con menos unidades: el resumen dice cuántas anoté.',
+  'g.cantidadPorConfirmar': 'Las demás las confirma recepción: el botón abre su chat.',
+  'g.cantidadEnAviso': 'pide {PEDIDAS}, anotadas {CANTIDAD}, figuran {FIGURAN} en tienda: {NOMBRE}',
+  'g.cantidadTopeEnAviso': 'pide {PEDIDAS}, anotadas {CANTIDAD}: {NOMBRE}',
+  'g.cantidadMasEnAviso': 'y {N} productos más',
+  'g.botonRecepcion': 'Escribir a recepción',
   'g.botonEscribir': 'Escribir',
   'g.saludoRecepcionTu': 'Hola, te escribo desde el chat de {NEGOCIO}',
   'g.saludoRecepcionUsted': 'Hola, le escribo desde el chat de {NEGOCIO}',
