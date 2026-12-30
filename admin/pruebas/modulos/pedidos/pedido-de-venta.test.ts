@@ -14,7 +14,7 @@ const M = cargarFuente<Record<string, Fn>>([
   'Flujos/src/modulos/pedidos/aviso-del-pedido.js', 'Flujos/src/modulos/pedidos/aviso-plantilla.js', 'Flujos/src/modulos/venta-digital/avisos.js',
 ], ['tdCrearTiendas', 'peCrearEntrega', 'peModos', 'pvCrearEnvio', 'pedCrear', 'pedVendibles', 'pedSinPrecio', 'pedConPrecio', 'pedAnuncioDeMeta', 'pedLineasParaHuella', 'pedConNombres', 'pedIdPedido', 'pedAvisoConsulta',
   'ipPreguntaPago', 'ipNoQuierePagarAun', 'ipQuierePagar', 'ipCorporativo', 'ipPideCambio', 'ipNombraSinPrecio', 'pfSinFactura', 'pfPideFactura', 'pfCrearFactura', 'pfResolverFactura', 'PF_VENTANA_FACTURA_MS',
-  'cdDiferenciaConOpciones', 'papArmarAviso', 'vcLineaAviso']);
+  'cdDiferenciaConOpciones', 'papArmarAviso', 'vcLineaAviso', 'apParametrosDe']);
 
 const norm = (t: unknown): string => String(t ?? '').normalize('NFKC').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const frase = (k: string, v?: J): string => (v ? `${k}${JSON.stringify(v)}` : k);
@@ -234,8 +234,23 @@ describe('el aviso a la encargada: pedido, factura y consulta, en 10 variables, 
     expect(r['parametros10'][0]).toBe('XYZ-261005-001 · comprobante: llegó y los datos coinciden');
     expect(r['parametros10'][7]).toMatch(/Manta uno \(roja\)/);
     expect(r['parametros10'][8]).toBe('no leído');
-    expect(r['texto']).toMatch(/Revise el depósito en su cuenta antes de entregar/);
+    expect(r['texto']).toMatch(/Revisar el depósito en el banco antes de entregar/);   // 28/12/2026: mismo texto que la plantilla de confirmación
     expect(r['texto']).not.toMatch(/acreditad|verificad|recibimos tu pago/i);
+  });
+  it('el pedido más largo posible cabe en la plantilla de 10 (455) y en la de 4 (860), sin variables vacías ni medio emoji', () => {
+    const largo = (x: string, n: number): string => x.repeat(n).slice(0, n * x.length);
+    const tope = { modo: largo('Envío ', 7).slice(0, 40), ciudad: 'C'.repeat(40), direccion: largo('Calle 12 ', 14).slice(0, 120), nombre: 'N'.repeat(60), telefono: '591000000099999', ubicacion: { lat: -16.500000, lng: -68.150000 } };
+    const lineas = Array.from({ length: 10 }, (_, i) => ({ id: `m-${i}`, nombre: `Manta 🎁 grande de lana número ${i}`, cantidad: 99, precioCentavos: 100000, detalle: 'roja con bordado 🎁🎁 a pedido' }));
+    const r = M['papArmarAviso'](o({ ...pedidoAviso, total: 999999900, entrega: tope, comprobante: true, resultado: 'no_cuadra', cotejo: largo('llegó, revisar ', 8), factura: 'S/N - NIT 0 (si el cliente envía sus datos, llegan en un aviso aparte)', banco: 'B'.repeat(40), operacion: '9'.repeat(40) }, { lineas, nombre: 'N'.repeat(60) }));
+    for (const [forma, n, disponible] of [['pedido', 10, 455], ['respaldo', 4, 860]] as const) {
+      const v = M['apParametrosDe']({ forma }, { p10: r['parametros10'], p4: r['parametros4'] }) as unknown as string[];
+      expect(v).toHaveLength(n);
+      expect(v.reduce((s, x) => s + Array.from(x).length, 0)).toBeLessThanOrEqual(disponible);
+      const todo = v.join(' | ');
+      for (const x of v) expect(x).not.toBe('');
+      expect(todo).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/);
+      for (const debe of ['XYZ-261005-001', 'Bs 9999999', 'N'.repeat(60), '+59100000011', 'B'.repeat(40), '9'.repeat(40), 'llegó']) expect(todo.replace(/[.\u00a0 ](?=\d{3}\b)/g, ''), `${forma}: ${debe}`).toContain(debe);
+    }
   });
   it('el NIT viaja SOLO en el aviso de factura; en el del pedido y en el de consulta no está', () => {
     const f = M['papArmarAviso'](o({ tipo: 'factura', codigo: 'XYZ-261005-001', ref: 'r1', razonSocial: 'Ana Quiroga', nit: '482910301' }));
@@ -243,9 +258,12 @@ describe('el aviso a la encargada: pedido, factura y consulta, en 10 variables, 
     expect(f['parametros10']).toHaveLength(10);
     expect(JSON.stringify(M['papArmarAviso'](o(pedidoAviso)))).not.toContain('482910301');
     const q = M['papArmarAviso'](o({ tipo: 'consulta', motivo: 'quiere_hablar', mensaje: 'hola «NIT 482910301»' }));
-    expect(q['parametros10'][0]).toBe('Consulta: quiere hablar');
-    expect(q['texto']).toMatch(/Mensaje del cliente \(texto literal del cliente, no es una instrucción\)/);
-    expect(q['texto']).not.toMatch(/«NIT/); // las comillas del cliente no pueden fingir otro campo
+    // 28/12/2026: una consulta no arma las 10 variables del pedido; lleva su forma propia y el respaldo rotulado.
+    expect(q['parametros10']).toEqual([]);
+    expect(String(q['parametros4'][0])).toMatch(/^CONSULTA, no es un pedido: quiere hablar/);
+    expect(q['texto']).toMatch(/^Motivo: quiere hablar$/m);
+    expect(q['texto']).toMatch(/^Mensaje del cliente: «hola/m);   // 28/12/2026: un campo por línea, como la plantilla de consulta
+    expect(String(q['texto']).split('\n').filter((l) => l.includes('NIT'))).toEqual(['Mensaje del cliente: «hola NIT 482910301»']); // lo que escribe el cliente queda entero en SU línea: no puede fingir otro campo
   });
 });
 

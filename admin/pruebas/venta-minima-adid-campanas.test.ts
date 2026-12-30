@@ -95,7 +95,9 @@ function crear(op: Opciones = {}) {
     configBase: {
       phoneNumberIdEsperado: PHONE_ID, destinatariosAviso: `completo:59100000021,cocina:59100000022`, respaldoNumeroRecepcion: REC,
       horario: 'lun=08:00-23:00,mar=08:00-23:00,mie=08:00-23:00,jue=08:00-23:00,vie=08:00-23:00,sab=08:00-23:00,dom=08:00-23:00',
-      plantillasPedidoLineas: '', ...(op.config ?? {}),
+      plantillasPedidoLineas: '',
+      // El reloj de la suite cae en la franja de solo delivery de Q'Taco (10:00 a 12:00): aquí se apaga; la franja se prueba en venta-minima-franja-y-reserva.test.ts.
+      franjasSoloDelivery: '', ...(op.config ?? {}),
     },
   });
   return { mundo, sesion, clasificaciones };

@@ -18,27 +18,25 @@ import type { Mundo } from '../lib/n8n-de-mentira';
 import { esInteractivo, parrafosLargos, preguntaPorOpciones, problemasDeMensaje } from './ux/catalogo';
 import { ADAPTADORES, ENLACE, NO_SON_DE_VENTA, PUNTOS, dosCategorias, SIN_ADAPTADOR, flujosDeVenta, medir, problemasDeBotonAparte, type Medicion, type Turno } from './ux/estandar-venta';
 import { leerFuentes } from './fuente-vm';
+import { LIMITE_DE_RENOVACION, TOPE_DE_RENOVADAS, limiteDe, problemasDeRenovacion, renovarFlujo } from './migracion/renovacion';
 import { ARCHIVOS_DE_PIEZAS, DADOS_DE_BAJA, SIN_PIEZAS_COMUNES, VENCE_MAXIMO, piezasFaltantes, problemasDeVencimiento, type ExcepcionConVencimiento } from './ux/piezas-de-catalogo';
 
 const nombreDe = (ruta: string): string => idDeFlujo(ruta).split('/').pop()!;
 
 const SIN_PIEZA = 'No usa las piezas comunes del catálogo (`lista-de-catalogo.js`, `intencion-de-catalogo.js`, `boton-del-catalogo.js`); la adopción es de su dueño.';
 const SIN_PARTIDOR = 'No parte los párrafos del modelo con la pieza común (`ctParrafos`); su texto largo llega tal cual.';
-const ex = (motivo: string): ExcepcionConVencimiento => ({ motivo, vence: VENCE_MAXIMO });
-const QTACO_22 = 'El punto 2.2 busca productos de otro comercio (accesorios) y la palabra «catálogo»; Q\'Taco no vende accesorios y dice «carta»: contesta con la lista de sus categorías y el botón de la carta, y el punto no lo reconoce. Los problemas exactos están en `INCUMPLE` (`tenants/qtaco/estandar-venta-medicion.test.ts`).';
+const ex = (json: string, motivo: string): ExcepcionConVencimiento => ({ motivo, ...renovarFlujo(json) });
 const QTACO_32 = 'El código (no el modelo) escribe las viñetas: el punto 3.2 corta el nombre en el paréntesis («Tacos de Birria (orden de 3)»), no entiende la línea del resumen («• 2 × …: Bs subtotal») y exige texto libre del modelo, que este flujo no tiene. Los problemas exactos están en `INCUMPLE` (`tenants/qtaco/estandar-venta-medicion.test.ts`).';
-/** Excepciones declaradas: `<punto>|<flujo>` → porqué y vencimiento (31/01/2027). SOLO BAJA. */
+/** Excepciones declaradas: `<punto>|<flujo>` → porqué y vencimiento (el de la tanda de renovación de su flujo, `migracion/renovacion.ts`). SOLO BAJA. */
 export const EXCEPCIONES: Record<string, ExcepcionConVencimiento> = {
-  'walisuma.json|1.1': ex('El listado lo contesta el modelo tras el saludo y puede negar el catálogo. ' + SIN_PIEZA + ' (Walisuma NO se migra en este PR.)'),
-  'walisuma.json|2.3': ex('No manda lista interactiva de catálogo; un toque de fila viejo llega al modelo. ' + SIN_PIEZA + ' (Walisuma NO se migra en este PR.)'),
-  'walisuma.json|3.1': ex(SIN_PARTIDOR + ' (Walisuma NO se migra en este PR.)'),
-  'venta-minima.qtaco.json|2.2': ex(QTACO_22),
-  'venta-minima.qtaco.json|3.2': ex(QTACO_32),
-  'venta-minima.qtaco-3727.json|2.2': ex(QTACO_22),
-  'venta-minima.qtaco-3727.json|3.2': ex(QTACO_32),
+  'walisuma.json|1.1': ex('walisuma.json', 'El listado lo contesta el modelo tras el saludo y puede negar el catálogo. ' + SIN_PIEZA + ' (Walisuma NO se migra en este PR.)'),
+  'walisuma.json|2.3': ex('walisuma.json', 'No manda lista interactiva de catálogo; un toque de fila viejo llega al modelo. ' + SIN_PIEZA + ' (Walisuma NO se migra en este PR.)'),
+  'walisuma.json|3.1': ex('walisuma.json', SIN_PARTIDOR + ' (Walisuma NO se migra en este PR.)'),
+  'venta-minima.qtaco.json|3.2': ex('venta-minima.qtaco.json', QTACO_32),
+  'venta-minima.qtaco-3727.json|3.2': ex('venta-minima.qtaco-3727.json', QTACO_32),
 };
-// 3 de Walisuma + 4 de Q'Taco (25/12/2026). El tope subió UNA vez porque los dos Q'Taco dejaron `SIN_ADAPTADOR`, donde no se medía NINGÚN punto: hoy se miden los 12 y quedan declarados 2 por flujo.
-export const TOPE_EXCEPCIONES = 7;
+// 3 de Walisuma + 4 de Q'Taco (25/12/2026). El tope subió UNA vez porque los dos Q'Taco dejaron `SIN_ADAPTADOR`, donde no se medía NINGÚN punto: hoy se miden los 12 y quedan declarados 2 por flujo. 28/12/2026: 7 → 5, el punto 2.2 mide a Q'Taco con SUS productos (`Adaptador.categoriaPropia`) y los dos flujos cumplen.
+export const TOPE_EXCEPCIONES = 5;
 export const TOPE_SIN_ADAPTADOR = 2; // el Demo B y CEAMI, emparejada con él (B3a, decisión de la dueña del core, 29/11/2026)
 
 const TEXTO = (t: string) => ({ texto: t, payload: { type: 'text' } });
@@ -113,7 +111,7 @@ describe('I-B: el botón aparte de la lista (con enlace, la lista va seguida de 
 /** Una medición con turnos vacíos (solo para evaluar un punto con los turnos que la prueba arma). */
 function medir_vacia(): Medicion {
   const v: Turno = { dijo: '', mensajes: [], modeloLlamado: false, fallo: null };
-  return { listados: [], saludo: v, pideCatalogo: v, noEncuentra: v, conQr: v, categoria: v, listado: v, toqueVigente: null, toquesViejos: [], textoLargo: v, conVinetas: v, variasCategorias: null, categoriaGrande: null, verMas: null };
+  return { listados: [], saludo: v, pideCatalogo: v, noEncuentra: v, conQr: v, categoria: v, categoriaPropia: null, listado: v, toqueVigente: null, toquesViejos: [], textoLargo: v, conVinetas: v, variasCategorias: null, categoriaGrande: null, verMas: null };
 }
 
 const BOTONES = (...ids: string[]) => ({ type: 'interactive', interactive: { type: 'button', body: { text: 'x' }, action: { buttons: ids.map((id) => ({ type: 'reply', reply: { id, title: 'Opción' } })) } } });
@@ -205,7 +203,7 @@ describe('I2: las piezas comunes del catálogo las USA todo flujo de venta, o fi
   }
   it('toda excepción de piezas nombra un flujo de venta del registro; la lista no crece', () => {
     for (const n of Object.keys(SIN_PIEZAS_COMUNES)) expect(venta, n).toContain(n);
-    expect(Object.keys(SIN_PIEZAS_COMUNES).length).toBeLessThanOrEqual(5);
+    expect(Object.keys(SIN_PIEZAS_COMUNES).length).toBeLessThanOrEqual(1); // 28/12/2026: 5 → 1, la cuenta real (Walisuma)
   });
   // CONTRAPRUEBAS: con las piezas anuladas la invariante falla (antes pasaba en verde).
   const nodoCon = (codigo: string) => ({ nodes: [{ name: 'Armar mensajes', type: 'n8n-nodes-base.code', parameters: { jsCode: codigo } }], connections: {} }) as never;
@@ -236,7 +234,7 @@ describe('I2: las piezas comunes del catálogo las USA todo flujo de venta, o fi
   });
 });
 
-describe('I3: toda excepción vence el 31/01/2027 a más tardar, y vencida falla', () => {
+describe('I3: toda excepción vence el 31/01/2027 a más tardar (las renovadas, en la fecha de su tanda), y vencida falla', () => {
   const TODAS: Array<[string, Record<string, ExcepcionConVencimiento>]> = [
     ['EXCEPCIONES por punto', EXCEPCIONES], ['SIN_ADAPTADOR', SIN_ADAPTADOR], ['SIN_PIEZAS_COMUNES', SIN_PIEZAS_COMUNES], ['DADOS_DE_BAJA', DADOS_DE_BAJA],
   ];
@@ -246,26 +244,62 @@ describe('I3: toda excepción vence el 31/01/2027 a más tardar, y vencida falla
     it(`${nombre}: todas con porqué y vigentes hoy`, () => {
       if (!PUEDEN_QUEDAR_VACIAS.has(nombre)) expect(Object.keys(mapa).length, nombre).toBeGreaterThan(0);
       expect(problemasDeVencimiento(mapa)).toEqual([]);
-      for (const e of Object.values(mapa)) expect(e.vence <= VENCE_MAXIMO).toBe(true);
+      for (const e of Object.values(mapa)) expect(e.vence <= limiteDe(e, VENCE_MAXIMO)).toBe(true);
     });
   }
+  /** El día de las contrapruebas: fijo. Con el reloj real, el 01/02/2027 fallarían ellas mismas (hallado al simular esa fecha, 28/12/2026). */
+  const EN_VIGOR = new Date('2026-12-28T12:00:00Z');
+  it('las renovadas de los cuatro mapas llevan la fecha de su tanda y no pasan de su tope', () => {
+    const juntas = Object.fromEntries(TODAS.flatMap(([nombre, mapa]) => Object.entries(mapa).map(([k, v]) => [`${nombre} · ${k}`, v])));
+    expect(problemasDeRenovacion(juntas, TOPE_DE_RENOVADAS.catalogo)).toEqual([]);
+    expect(Object.keys(juntas)).toHaveLength(TOPE_DE_RENOVADAS.catalogo);
+  });
+  it('NIEGA: una renovada pasa hasta el límite de la renovación, no un día más, y vencida falla', () => {
+    const r = (vence: string) => ({ a: e({ vence, renovada: 'demo-a' }) });
+    expect(problemasDeVencimiento(r(LIMITE_DE_RENOVACION), new Date('2026-12-28T12:00:00Z'))).toEqual([]);
+    expect(problemasDeVencimiento(r('2027-03-29'), new Date('2026-12-28T12:00:00Z'))).toEqual([expect.stringContaining('después del tope 2027-03-28')]);
+    expect(problemasDeVencimiento(r(LIMITE_DE_RENOVACION), new Date('2027-03-29T12:00:00Z'))).toEqual([expect.stringContaining('VENCIÓ')]);
+  });
   const e = (parcial: Partial<ExcepcionConVencimiento> = {}): ExcepcionConVencimiento => ({ motivo: 'Un motivo con sustancia suficiente para valer.', vence: VENCE_MAXIMO, ...parcial });
   it('NIEGA: DADOS_DE_BAJA vacía pasa, pero con una entrada sin porqué, sin fecha o vencida falla (la exigencia no se pierde en vacío)', () => {
     expect(problemasDeVencimiento({})).toEqual([]);
-    expect(problemasDeVencimiento({ 'comercio-de-ejemplo': e({ motivo: 'corto' }) })).toEqual([expect.stringContaining('porqué')]);
-    expect(problemasDeVencimiento({ 'comercio-de-ejemplo': e({ vence: '' }) })).toEqual([expect.stringContaining('no es una fecha')]);
+    expect(problemasDeVencimiento({ 'comercio-de-ejemplo': e({ motivo: 'corto' }) }, EN_VIGOR)).toEqual([expect.stringContaining('porqué')]);
+    expect(problemasDeVencimiento({ 'comercio-de-ejemplo': e({ vence: '' }) }, EN_VIGOR)).toEqual([expect.stringContaining('no es una fecha')]);
     expect(problemasDeVencimiento({ 'comercio-de-ejemplo': e() }, new Date('2027-02-01T12:00:00Z'))).toEqual([expect.stringContaining('VENCIÓ')]);
   });
   it('NIEGA: vencida falla (el día siguiente al 31/01/2027), el último día no', () => {
     expect(problemasDeVencimiento({ a: e() }, new Date('2027-01-31T12:00:00Z'))).toEqual([]);
     expect(problemasDeVencimiento({ a: e() }, new Date('2027-02-01T12:00:00Z'))).toEqual([expect.stringContaining('VENCIÓ')]);
-    expect(problemasDeVencimiento(EXCEPCIONES, new Date('2027-03-01T00:00:00Z')).length).toBe(Object.keys(EXCEPCIONES).length);
+    expect(problemasDeVencimiento(EXCEPCIONES, new Date('2027-03-30T00:00:00Z')).length).toBe(Object.keys(EXCEPCIONES).length);
   });
   it('NIEGA: sin fecha, fecha inválida, más allá del tope o sin porqué fallan', () => {
-    expect(problemasDeVencimiento({ a: e({ vence: '' }) })).toEqual([expect.stringContaining('no es una fecha')]);
-    expect(problemasDeVencimiento({ a: e({ vence: 'pronto' }) })).toEqual([expect.stringContaining('no es una fecha')]);
-    expect(problemasDeVencimiento({ a: e({ vence: '2027-02-01' }) })).toEqual([expect.stringContaining('después del tope')]);
-    expect(problemasDeVencimiento({ a: e({ motivo: 'corto' }) })).toEqual([expect.stringContaining('porqué')]);
+    expect(problemasDeVencimiento({ a: e({ vence: '' }) }, EN_VIGOR)).toEqual([expect.stringContaining('no es una fecha')]);
+    expect(problemasDeVencimiento({ a: e({ vence: 'pronto' }) }, EN_VIGOR)).toEqual([expect.stringContaining('no es una fecha')]);
+    expect(problemasDeVencimiento({ a: e({ vence: '2027-02-01' }) }, EN_VIGOR)).toEqual([expect.stringContaining('después del tope')]);
+    expect(problemasDeVencimiento({ a: e({ motivo: 'corto' }) }, EN_VIGOR)).toEqual([expect.stringContaining('porqué')]);
+  });
+});
+
+describe('2.2 con la categoría propia del comercio (Q\'Taco, 28/12/2026): exige TODOS los productos vigentes de esa categoría', () => {
+  const p22 = PUNTOS.find((p) => p.id === '2.2')!;
+  const turno = (cuerpo: string, fallo: string | null = null): Turno => ({ dijo: '¿qué bebidas tienen?', mensajes: [{ cuerpo, payload: { type: 'text' } }] as never, modeloLlamado: false, fallo });
+  const con = (t: Turno, productos = ['Horchata', 'Gaseosas']): Medicion => ({ ...medir_vacia(), categoriaPropia: { turno: t, productos } });
+  it('con todos los productos cumple; NIEGA: uno que falta se nombra, aunque el mensaje remita al catálogo', () => {
+    expect(p22.evaluar(con(turno('• Horchata — Bs 20\n• Gaseosas — Bs 16')))).toEqual([]);
+    expect(p22.evaluar(con(turno('• Horchata — Bs 20\nMira el catálogo.')))).toEqual([expect.stringContaining('no muestra «Gaseosas»')]);
+  });
+  it('NIEGA: un turno que falla, o una categoría declarada sin productos vigentes, no cumple', () => {
+    expect(p22.evaluar(con(turno('Horchata y Gaseosas', 'se rompió')))).toHaveLength(1);
+    expect(p22.evaluar(con(turno('Horchata'), []))).toEqual([expect.stringContaining('no mide nada')]);
+  });
+  it('NIEGA: sin categoría propia, el punto sigue midiendo «¿qué accesorios tienen?» como antes', () => {
+    expect(p22.evaluar(medir_vacia())).toEqual([expect.stringContaining('¿qué accesorios tienen?')]);
+  });
+  it('los dos flujos de Q\'Taco la declaran, con productos en su catálogo de prueba', () => {
+    for (const n of ['venta-minima.qtaco.json', 'venta-minima.qtaco-3727.json']) {
+      const a = ADAPTADORES[n]!;
+      expect(a.catalogoVigente().filter((p) => p.categoria === a.categoriaPropia?.categoria).length, n).toBeGreaterThan(1);
+    }
   });
 });
 

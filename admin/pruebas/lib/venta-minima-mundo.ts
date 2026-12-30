@@ -117,6 +117,8 @@ export function crear(envios: Partial<Record<'Enviar a WhatsApp' | 'Enviar respa
       destinatariosAviso: `completo:${AV1},cocina:${AV2}`,
       respaldoNumeroRecepcion: REC,
       horario: HORARIO_TODOS,
+      // El reloj de la suite cae en la franja de solo delivery de Q'Taco (10:00 a 12:00): aquí se apaga; la franja se prueba en venta-minima-franja-y-reserva.test.ts.
+      franjasSoloDelivery: '',
       ...config,
     },
   });

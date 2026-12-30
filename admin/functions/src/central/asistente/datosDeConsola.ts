@@ -1,5 +1,5 @@
 /**
- * DATOS DE CONFIGURACIÓN QUE EL FLUJO LEE EN CADA TURNO: seis campos de `config/negocio` (26/12/2026).
+ * DATOS DE CONFIGURACIÓN QUE EL FLUJO LEE EN CADA TURNO: los campos de `CAMPOS_DE_CONSOLA` de `config/negocio` (26/12/2026).
  *
  * QUÉ ES. Con `tenants/{t}.datosAsistente.consola = { campos: [...], soloPrueba: bool, aprobados: {...} }`, `configuracionFlujo` agrega
  * `datosDeConsola` con lo que el comercio escribió en la consola. Ningún navegador escribe esa ficha. Sin el campo, la
@@ -11,6 +11,9 @@
  * LOS TEXTOS LIBRES (`CAMPOS_DE_TEXTO`) viajan solo si son el texto APROBADO: `aprobados[campo]` guarda la huella del que
  * se leyó al encender. El comercio puede editarlo después; mientras nadie apruebe el nuevo, el flujo usa el suyo.
  *
+ * LAS RESPUESTAS FIJAS (`mensajes`) son un solo campo del interruptor con varios textos (`IDS_RESPUESTAS`): cada uno viaja por
+ * su cuenta, con su propia huella en `aprobados[<id>]`.
+ *
  * Función pura: no lee la base y nunca lanza.
  */
 import { createHash } from 'node:crypto';
@@ -18,9 +21,10 @@ import { logger } from 'firebase-functions';
 import { leerTelefonosDePrueba } from '../../core/conversacion/salidaCampana.js';
 import { horarioParaFlujos } from '../../core/prompt/horario-tramos.js';
 import { NIVELES_EMOJIS, horarioAtencion, type NivelEmojis } from '../../core/prompt/prompt.js';
+import { IDS_RESPUESTAS, type IdRespuesta } from '../campos-del-asistente.js';
 import { motivoDeRechazo } from './datosAsistente.js';
 
-export const CAMPOS_DE_CONSOLA = ['horario', 'tratamiento', 'estiloEmojis', 'mensajeCierre', 'mensajeErrorTemporal', 'mensajeSaludo'] as const;
+export const CAMPOS_DE_CONSOLA = ['horario', 'tratamiento', 'estiloEmojis', 'mensajeCierre', 'mensajeErrorTemporal', 'mensajeSaludo', 'mensajes'] as const;
 export type CampoDeConsola = typeof CAMPOS_DE_CONSOLA[number];
 /** Los de texto libre: exigen la huella del texto aprobado. */
 export const CAMPOS_DE_TEXTO = ['mensajeCierre', 'mensajeErrorTemporal', 'mensajeSaludo'] as const;
@@ -38,6 +42,7 @@ export interface DatosDeConsola {
   mensajeCierre?: string;
   mensajeErrorTemporal?: string;
   mensajeSaludo?: string;
+  mensajes?: Partial<Record<IdRespuesta, string>>;
 }
 
 const DIAS = ['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom'] as const;
@@ -84,12 +89,21 @@ const SE_PRESENTA = /(?<!\p{L})asistente(?!\p{L})/iu;
 /** «No soy un asistente», «soy Carla, una persona»: lo niega aunque traiga la palabra. */
 const LO_NIEGA = /(?<!\p{L})(?:(?:no|ni|nunca|tampoco|sin)(?!\p{L})[^.!?\n]{0,40}(?<!\p{L})asistente|(?:soy|somos|habla|atiende|escribe|saluda)(?!\p{L})[^.!?\n]{0,40}(?<!\p{L})(?:personas?|human[oa]s?))(?!\p{L})/iu;
 
-function mensajeDe(valor: unknown, campo: CampoDeConsola, aprobado: unknown, tenantId: string): string | undefined {
+/** El tope de la consola y de las reglas; el de `mensajes.<id>` las reglas no lo miran. */
+const TOPE_MENSAJE = 300;
+
+/** Por qué un texto del comercio no viajaría, aprobado o no; vacío si ninguno. También lo usa `cambiar-dato-consola.mjs`. */
+export function motivoDeMensaje(texto: string, campo: string): string {
+  if ([...texto].length > TOPE_MENSAJE) return 'largo';
+  if (NO_ES_TEXTO.test(texto)) return 'forma';
+  if (campo === 'mensajeSaludo' && (!SE_PRESENTA.test(texto) || LO_NIEGA.test(texto))) return 'sin_presentacion';
+  return motivoDeRechazo({ textos: { x: texto } });
+}
+
+function mensajeDe(valor: unknown, campo: CampoDeConsola | IdRespuesta, aprobado: unknown, tenantId: string): string | undefined {
   if (typeof valor !== 'string' || valor.trim() === '') return undefined;
   const texto = valor.trim();
-  const motivo = NO_ES_TEXTO.test(texto) ? 'forma'
-    : campo === 'mensajeSaludo' && (!SE_PRESENTA.test(texto) || LO_NIEGA.test(texto)) ? 'sin_presentacion'
-      : motivoDeRechazo({ textos: { x: texto } }) || (aprobado === huellaDeTexto(texto) ? '' : 'sin_aprobar');
+  const motivo = motivoDeMensaje(texto, campo) || (aprobado === huellaDeTexto(texto) ? '' : 'sin_aprobar');
   if (!motivo) return texto;
   logger.warn('configuracionFlujo: dato de consola no entregado', {
     evento: 'configuracion_flujo', tenantId, campo, codigo: motivo.split(':')[0],
@@ -122,6 +136,15 @@ export function datosDeConsolaParaElFlujo(
     for (const campo of CAMPOS_DE_TEXTO) {
       const texto = encendido(campo) ? mensajeDe(negocio[campo], campo, aprobados?.[campo], tenantId) : undefined;
       if (texto !== undefined) datos[campo] = texto;
+    }
+    const respuestas = negocio['mensajes'];
+    if (encendido('mensajes') && typeof respuestas === 'object' && respuestas !== null) {
+      const mensajes: DatosDeConsola['mensajes'] = {};
+      for (const id of IDS_RESPUESTAS) {
+        const texto = mensajeDe((respuestas as Record<string, unknown>)[id], id, aprobados?.[id], tenantId);
+        if (texto !== undefined) mensajes[id] = texto;
+      }
+      if (Object.keys(mensajes).length) datos.mensajes = mensajes;
     }
     return Object.keys(datos).length ? { datosDeConsola: datos } : {};
   } catch {

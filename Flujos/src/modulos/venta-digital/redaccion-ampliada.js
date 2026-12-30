@@ -19,6 +19,7 @@
 //   rxSinSaludoPegado(texto)                    el texto sin un «Hola,» pegado al comienzo de una oración que sigue informando (el pulido común quitaría la oración entera).
 //   rxSinAnuncioColgado(texto)                   el texto sin la última oración si termina en «:» (lo que anunciaba se quitó o se recortó).
 //   rxSinLiterales(texto, literales)             el texto sin las apariciones literales de unos datos del comercio (dirección, horario), antes de buscar cifras sin respaldo.
+//   rxUtilQueCabe(util, libre)                   los renglones y oraciones enteros de una respuesta larga que caben delante del pase.
 //   rxConTextoUtil(util, cuerpo)                 lo útil del modelo antes del pase a recepción, si cabe.
 //   rxNiegaLoQueHay(texto, vendibles, d)         ¿alguna cláusula que NIEGA una existencia nombra algo que el catálogo vivo SÍ tiene (una pieza o una categoría)? Es un falso negativo.
 //   rxSoloCortesia(textoCliente, norm)           ¿el mensaje del cliente es solo un saludo, una cortesía o un signo (no pregunta nada)?
@@ -243,6 +244,14 @@ const RX_AGENTE_HUMANO = '(?:recepcion(?:ista)?|equipo|tecnic[oa]s?|asesor(?:a|e
 // «Equipo» es también el APARATO que se vende («el precio es del equipo», «corresponde al equipo», «precio del equipo»): en esas formas no es una persona del comercio (prueba real del 21/12/2026:
 // «Tu pedido es … (el precio es del equipo; el envío se suma aparte…)» pasaba con recepción como una gestión). «El equipo de recepción te escribe» sigue siendo alguien.
 const RX_RE_EQUIPO_APARATO = /\b(?:(?:precios?|valor|costo|garantia|peso|medidas?)\s+(?:es\s+|son\s+)?(?:del|de este|de ese)\s+equipo|(?:corresponden?|es|son)\s+(?:del|al)\s+equipo)\b(?!\s+de\s+(?:recepcion|ventas|atencion))/g;
+// Con su medida o su tipo detrás, el que se RECOMIENDA es el aparato: «Te recomiendo un equipo de 12.000 BTU» pasaba con recepción como «te atiende un equipo» (139 de 820 respuestas reales del 28/12/2026). Solo con esos verbos, y solo si
+// la oración ENTERA habla de capacidad (lista cerrada de palabras): con una entrega, una visita, un plazo, una persona o cualquier palabra de más decide lo de siempre.
+const RX_RE_EQUIPO_RECOMENDADO = /(\b(?:te|le|les) (?:recomiendo|recomendamos|sugiero|sugerimos|conviene|corresponde|sirve) (?:un|el) )equipo(?= (?:(?:de )?\d[\d.,]*\s*(?:btu|fg|frigorias)\b|(?:inverter|on ?\/ ?off|split|convencional|justo|adecuado|ideal|exacto)\b))/gi;
+// Una despedida o cortesía de quien escribe, la oración entera («Cuando quieras retomar, aquí estaré para ayudarte a elegir tu equipo.»): ese equipo también es el aparato, y nadie más hará algo (29/12/2026).
+const RX_RE_CORTESIA_CON_EQUIPO = /^(\s*(?:(?:cuando|si) (?:quieras|quiera|gustes|guste|lo necesites|lo necesite)(?: retomar(?:lo)?)?,? )?aqui (?:estoy|estare|estamos|estaremos) para ayudar(?:te|le|los|las) a (?:elegir|escoger) (?:tu|su|el) )equipo(?=\s*[.!]*\s*$)/i;
+const RX_PALABRAS_DE_CAPACIDAD = new Set(('a al con de del desde e el en entre es esa ese eso esta este hasta la las le les lo los mas muy o para por que se sobre su te tu tus u un una uno unos y asi cual como corresponde conviene cubre recomiendo recomendamos sirve sugiero sugerimos entra medida tiene equipo equipos aire aires '
+  + 'acondicionado split inverter on off onoff convencional btu fg frigoria frigorias m m2 mts metros cuadrados x capacidad potencia tramo rango opcion tamano superficie espacio espacios ambiente ambientes cuarto cuartos dormitorio dormitorios living livings sala salas oficina oficinas local locales comercial comerciales '
+  + 'adecuada adecuado exacto amplia amplias amplio amplios bien chica chicas chico chicos correcta correcto grande grandes ideal justo mediana medianas mediano medianos minimo pensada pensado pequena pequenas pequeno pequenos recomendada recomendado intermedia').split(' '));
 const RX_RE_HACIA_EL_CLIENTE = /\b(?:contigo|con usted|con vos|darte|darle|escribirte|escribirle|llamarte|llamarle|contactarte|contactarle|avisarte|avisarle|responderte|responderle|tu (?:caso|consulta|casa|domicilio|pedido|solicitud|nombre|numero|reclamo|pregunta)|su (?:caso|consulta|domicilio|solicitud|reclamo|pregunta))\b/;
 // (i) Un verbo de APOYO con un caso («Hago la consulta al depósito», «Hacemos el seguimiento…», «Abro una solicitud»), y el contacto que sigue («Seguimos en contacto», «Te mantenemos al tanto»).
 const RX_RE_APOYO_Y_CASO = /\b(?:hago|hacemos|realizo|realizamos|tramito|tramitamos|elevo|elevamos|levanto|levantamos|abro|abrimos|genero|generamos|inicio|iniciamos|registro|registramos|paso|pasamos)\s+(?:(?:la|el|una|un|tu|su)\s+)?(?:consulta|seguimiento|gestion|solicitud|reclamo|tramite|averiguacion|ticket|derivacion|revision|verificacion)\b|\b(?:seguimos|quedamos|mantenemos|mantengo|estamos) (?:en contacto|al tanto|comunicados)\b|\bal tanto\b/;
@@ -275,7 +284,7 @@ function rxClaseTercerAtaque(o, p, n, lista) {
   if (/\b(?:consult|averigu|verific|revis|chequ|pregunt|gestion|coordin|deriv|escal)(?:ando|iendo)\b/.test(n) && (RX_RE_CON_ALGUIEN.test(n) || new RegExp('\\b' + RX_AGENTE_HUMANO + '\\b').test(n)) || /\bpara que (?:(?:lo|la|los|las|te|le|les|se lo|se la|te lo|te la)\s+)?(?:consult|averigu|verific|revis|chequ|gestion|coordin|confirm|llam|escrib|contact|avis|respond)[a-z]*(?:en|an)\b/.test(n)) return 'gestion';
   const agente = new RegExp('\\b' + RX_AGENTE_HUMANO + '\\b').test(n.replace(RX_RE_EQUIPO_APARATO, ' '));
   if (agente && RX_RE_FUTURO_INFO.test(String(o).toLowerCase())) return 'gestion';   // «Ustedes tendrán respuesta del encargado»: el futuro de una persona que responde
-  if (agente && RX_RE_HACIA_EL_CLIENTE.test(n)) return 'gestion';
+  if (agente && RX_RE_HACIA_EL_CLIENTE.test(n) || /\bya (?:te|le|les) ayudan\b/.test(n)) return 'gestion';   // «ya te ayudan»: otros lo harán, aunque no diga quién
   if (RX_RE_MOMENTO.test(n) && !/[¿?]/.test(String(o))) {   // una PREGUNTA con un momento («¿Qué tal si te envío… hoy mismo?») la quitan las redes de preguntas, no esta
     if (agente) return 'gestion';
     const w = n.split(' ');
@@ -302,7 +311,9 @@ function rxClaseTercerAtaque(o, p, n, lista) {
 function rxClaseDeOracion(o, palabras) {
   const lista = new Set(Array.isArray(palabras) ? palabras : []);
   const crudo = rxSinDisfraz(o).replace(RX_RE_EMOJI, ' ').toLowerCase().replace(RX_RE_ATRAS, ' ');
-  const p = rxPliegue(o), n = p.toLowerCase().replace(/[^a-z0-9ñ\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const base = rxPliegue(o);
+  const p = base.toLowerCase().replace(/m²/g, 'm2').split(/[^a-z0-9ñ]+/).every((w) => w === '' || /^\d+$/.test(w) || RX_PALABRAS_DE_CAPACIDAD.has(w)) ? base.replace(RX_RE_EQUIPO_RECOMENDADO, '$1aparato') : base.replace(RX_RE_CORTESIA_CON_EQUIPO, '$1aparato');
+  const n = p.toLowerCase().replace(/[^a-z0-9ñ\s]/g, ' ').replace(/\s+/g, ' ').trim();
   if (n === '') return '';
   const clase3 = rxClaseTercerAtaque(o, p, n, lista);
   if (clase3 !== '') return clase3;
@@ -557,6 +568,35 @@ function rxConTextoUtil(util, cuerpo) {
   const tope = typeof VX_METODO_LIBRE !== 'undefined' && VX_METODO_LIBRE === true ? 1000 : 800;   // método del texto libre: el texto de Haiku entero cabe en el cuerpo de 1.024
   return u !== '' && (u.length + String(cuerpo).length + 2) <= tope ? u + '\n\n' + cuerpo : cuerpo;
 }
+// Lo que SÍ cabe de una respuesta larga delante del pase (28/12/2026: antes se perdía entera): renglones y oraciones completos desde el principio, nunca un trozo de renglón ni de precio. `libre`: los caracteres disponibles. Lo que queda en menos de 80 no se muestra.
+// El cuerpo del pase con recepción en UN mensaje (28/12/2026): entero si cabe en 1.000 caracteres; si no, sin el dato fijo; si tampoco, lo que cabe en renglones y oraciones enteros (`rxUtilQueCabe`). Antes el cliente perdía la respuesta entera. 0 mensajes agregados.
+// `trata` (opcional): ¿el párrafo contesta lo que el cliente preguntó? Si el corte lo perdía, se corta antes la lista y ese párrafo sale entero (29/12/2026: el catálogo dejaba afuera la respuesta sobre el envío).
+function rxPaseQueCabe(util, pase, conUtil, conFijo, vestir, trata) {
+  const larga = conFijo.length <= 1000 || conUtil === pase ? conFijo : vestir(conUtil);
+  const cabe = util !== '' && (conUtil === pase || larga.length > 1024) ? rxUtilConLoPreguntado(util, 1000 - vestir(pase).length - 2, trata) : '';
+  return cabe === '' ? larga : vestir(cabe + '\n\n' + pase);
+}
+function rxUtilConLoPreguntado(util, libre, trata) {
+  const corto = rxUtilQueCabe(util, libre);
+  if (typeof trata !== 'function' || corto.split(/\n{2,}/).some((b) => trata(b))) return corto;   // la respuesta ya está en lo que cabe
+  const bloques = util.split(/\n{2,}/), sale = corto.split(/\n{2,}/), faltan = bloques.filter((b) => trata(b) && !sale.includes(b.trimEnd()));
+  const cola = faltan.join('\n\n');
+  if (faltan.length === 0 || cola.length > libre || faltan.some((b) => /:\s*$/.test(b))) return corto;
+  const ini = rxUtilQueCabe(bloques.filter((b) => !faltan.includes(b)).join('\n\n'), libre - cola.length - 2);
+  return ini === '' ? cola : ini + '\n\n' + cola;
+}
+function rxUtilQueCabe(util, libre) {
+  const u = typeof util === 'string' ? util.trim() : '';
+  if (u.length <= libre) return u;
+  // El corte va tras un salto de línea o tras el punto final de una oración seguida de mayúscula, «¿» o «¡» («Bs. 5.170» o «aprox. 20» no son un final).
+  let fin = 0;
+  for (const m of u.matchAll(/\n|[.!?…](?= +[A-ZÁÉÍÓÚÑ¿¡])/g)) { const hasta = m[0] === '\n' ? m.index : m.index + 1; if (hasta <= libre) fin = hasta; }
+  // Un título o un anuncio que termina en «:» sin su lista no se deja colgado.
+  const lineas = u.slice(0, fin).trimEnd().split('\n');
+  while (lineas.length > 0 && /(?::|^\s*)$/.test(lineas[lineas.length - 1])) lineas.pop();
+  const corto = lineas.join('\n').trimEnd();
+  return corto.length >= 80 ? corto : '';
+}
 
 // Palabras que no dicen QUÉ se niega: artículos, preposiciones, los verbos de negar y las palabras genéricas («modelo», «marca», «stock»).
 const RX_RELLENO = new Set(['no', 'ni', 'tampoco', 'lo', 'la', 'los', 'las', 'el', 'un', 'una', 'unos', 'unas', 'de', 'del', 'en', 'con', 'para', 'por', 'a', 'al', 'y', 'o', 'que', 'se', 'nos', 'te', 'le', 'les', 'si', 'su', 'sus', 'tu', 'tus', 'mi', 'ese', 'esa', 'eso', 'esos', 'esas', 'este', 'esta', 'esto', 'estos', 'estas', 'ningun', 'ninguna', 'ninguno', 'nada', 'ahora', 'momento', 'actualmente', 'aun', 'todavia', 'lamentablemente', 'mismo', 'misma', 'nuestro', 'nuestra', 'nuestros', 'nuestras',
@@ -707,4 +747,44 @@ function rxNombraOtras(texto, coinciden, vendibles, norm) {
     t = t.split(' ' + x.n + ' ').join('  ');
   }
   return false;
+}
+// ORDEN DE PRECIOS EN CÓDIGO (28/12/2026; prueba real del 26/12: anunció «de menor a mayor precio» con el más caro primero). SOLO si el texto anuncia un orden por PRECIO, y en el sentido que anuncia; si no lo anuncia, o anuncia
+// los dos, no se toca. Mueve líneas ENTERAS dentro de un tramo de viñetas seguidas, cada una con UN precio y todas en la misma moneda. No toca el tramo si una viñeta trae un ordinal, una letra, «Opción», «Paso», «2 ×», un total o
+// un conector que la ata a otra, si le sigue una continuación, ni un texto que se refiera a un lugar de la lista («la primera», «el segundo»). Ante la duda, queda como lo escribió el modelo.
+const RX_RE_VINETA = /^\s*(?:[•▪◦*–-]\s|\p{Extended_Pictographic})/u;
+const RX_RE_LUGAR_EN_LA_LISTA = /\b(?:el|la|los|las) (?:primer[oa]?|segund[oa]|tercer[oa]?|cuart[oa]|ultim[oa]|anterior|siguiente|de arriba|de abajo)s?\b|\b(?:opcion|alternativa) (?:\d|[a-e]\b|uno|dos|tres)/;
+const RX_RE_PRECIO_SUBE = /\bde menor a mayor precio\b|\bprecios? (?:\w+ )?de menor a mayor\b|\bdel? (?:mas |menos )?(?:barat|economic|car)[oa]s? a(?:l| la| lo)? mas car[oa]s?\b/;
+const RX_RE_PRECIO_BAJA = /\bde mayor a menor precio\b|\bprecios? (?:\w+ )?de mayor a menor\b|\bdel? mas car[oa]s? a(?:l| la| lo)? (?:mas (?:barat|economic)|menos car)[oa]s?\b/;
+const RX_RE_OTRO_ORDEN = /\bde (?:menor a mayor|mayor a menor) (?:capacidad|potencia|tamano|medida|pulgada|consumo|peso|btu|frigoria|litro|marca)/;
+const RX_RE_VINETA_ATADA = /^[^a-z0-9]*(?:\d+ ?unidades?\b|\d+[.):ºª°]|[a-h][.):]\s|(?:opcion|paso|alternativa|etapa|primer[oa]?|segund[oa]|tercer[oa]?|luego|despues|tambien|ademas|igual|l[oa]s? mism[oa]s?|el mismo|este|esta|ese|esa|y|o|con|incluye|mas)\b)|\b(?:el|la) (?:mism[oa]|anterior)\b|\btotal\b|\b\d+ ?[x×](?![a-z])|(?:^|\s)[x×] ?\d/;
+const RX_RE_CONTINUA = /^(?:\s+\S|[(a-z])|^\W*(?:[Ii]ncluye|[Tt]rae|[Vv]iene|[Tt]iene|[Cc]uenta|[Ee]st[ea]|[Ee]s[ea]|[Ss]u|[Cc]on|[Aa]demas|[Tt]ambien|[Ee]l mismo|[Ll]a misma)\b/;
+function rxListaPorPrecio(texto) {
+  const t = String(texto === undefined || texto === null ? '' : texto);
+  const llano = rxPliegue(t).toLowerCase();
+  const sube = RX_RE_PRECIO_SUBE.test(llano), baja = RX_RE_PRECIO_BAJA.test(llano);
+  if (sube === baja || RX_RE_OTRO_ORDEN.test(llano) || RX_RE_LUGAR_EN_LA_LISTA.test(llano)) return t;
+  const lineas = t.split('\n');
+  let tramo = [];
+  const cerrar = (sigue, pegada) => {
+    const firme = tramo.length > 1 && tramo.every((e) => e.moneda !== '' && e.moneda === tramo[0].moneda) && !(sigue !== '' && (pegada && !/^\s*¿|:\s*$/.test(sigue) || RX_RE_CONTINUA.test(rxPliegue(sigue))));
+    if (firme) {
+      const orden = tramo.slice().sort((a, b) => (sube ? a.c - b.c : b.c - a.c) || a.i - b.i);
+      tramo.forEach((e, k) => { lineas[e.i] = orden[k].linea; });
+    }
+    tramo = [];
+  };
+  let previa = '';
+  lineas.slice().forEach((l, i) => {
+    if (l.trim() !== '') {
+      const m = RX_RE_VINETA.test(l) ? rxImportesDelTexto(l) : null;
+      if (m === null || m.length === 0 && /:\s*$/.test(l)) cerrar(l, previa.trim() !== '');   // un título o una oración separa tramos
+      else {
+        const uno = m.length === 1 && m[0].lista !== true && !RX_RE_VINETA_ATADA.test(rxPliegue(l).toLowerCase()) ? m[0] : null;
+        tramo.push({ i: i, linea: l, c: uno === null ? 0 : uno.c, moneda: uno === null ? '' : uno.moneda });   // una viñeta sin precio propio deja el tramo entero como está
+      }
+    }
+    previa = l;
+  });
+  cerrar('', false);
+  return lineas.join('\n');
 }

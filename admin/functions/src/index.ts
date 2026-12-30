@@ -25,6 +25,9 @@ export { registrarCierre, aprobarTerminoProducto, quitarUsuario, bajaTenant, sus
 export { registrarEditorCrm, quitarEditorCrm, consultarMiEdicionCrm, revocarEditoresAlApagarCrm } from './modulos/crm/editoresCrm.js';
 export { reconciliarEditoresCrm } from './ganchos.js';
 export { emitirEventoCrm } from './modulos/crm-externo/disparador.js';
+// «ABRIR CRM» (28/12/2026): callable, sin secreto nuevo (usa `CRM_SALIDA_CLAVES`). Apagada por comercio. Si tras desplegar
+// Google responde 403, `scripts/nube-visor.sh --servicio abrircrmexterno`.
+export { abrirCrmExterno } from './modulos/crm-externo/abrirCrm.js';
 export { registrarQrDeCobro, imagenDeCobro } from './modulos/cobros/cobro.js';
 // COMPROBANTE DE PAGO DE VENTA, REGLA 2 (C1b, `cobros.md` §4duodecies.6): el
 // cotejo por plazo e intentos, la imagen guardada en Storage y la purga diaria.

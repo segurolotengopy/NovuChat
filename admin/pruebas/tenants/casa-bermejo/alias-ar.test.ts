@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { cargarFuente, RAIZ_REPO } from '../../core/fuente-vm';
 import { RUTAS_COMUNES_E3 } from './librerias-comunes-e3';
 import type { LlamadaDoble } from '../../lib/n8n-de-mentira';
-import { ANA, CATALOGO, COMPROBANTE, ENTREGA, PRODUCCION, completarEnvio, PRUEBA, catalogoOk, crear, hablar, mImagen, mTexto, mToque, modelo, textoAlModelo, textos, type Opciones } from './mundo';
+import { ANA, CATALOGO, COMPROBANTE, ENTREGA, PRODUCCION, completarEnvio, PRUEBA, catalogoOk, crear, hablar, mImagen, mTexto, mToque, modelo, panelOk, textoAlModelo, textos, type Opciones } from './mundo';
 
 const BIL = 'billetera-cuero';
 const ARG = ['54', '9', '11', '5550', '0001'].join('');
@@ -389,5 +389,38 @@ describe('piezas puras y guardias', () => {
   it('el flujo tiene 90 nodos (producción, con el webhook del carrito) y 82 (prueba), con los 7 del control de respaldo (26/12/2026), con los 4 de la ráfaga y los 2 de Claude Haiku 5.5 (18/12/2026): 57 y 52 más los 2 del indicador de escritura (21/11/2026), los 4 de la rama del guardado de la imagen saliente y los 8 de la rama del miniCRM (14/12/2026)', () => {
     expect((PRODUCCION.nodes as unknown[]).length).toBe(90);
     expect((PRUEBA.nodes as unknown[]).length).toBe(82);
+  });
+});
+
+describe('el aviso de un pago por alias es una CONFIRMACIÓN, no una consulta (28/12/2026)', () => {
+  const APROBADAS = { avisoConsultaPlantilla: 'aviso_consulta_equipo', avisoConsultaEstado: 'APPROVED', avisoConfirmacionPlantilla: 'aviso_confirmacion_equipo', avisoConfirmacionEstado: 'APPROVED' };
+  it('plantilla de confirmación con el monto del alias y «falta confirmarlo en el banco»', () => {
+    const { m } = conPedido({ base: APROBADAS });
+    servidor(m, () => abierto(m));
+    hablar(m, ARG, mTexto('quiero pagar'));
+    servidor(m, () => codigo('ok'));
+    const t = hablar(m, ARG, mImagen({ caption: '' }));
+    expect(t.avisos).toHaveLength(1);
+    const pl = t.avisos[0]!.payload['template'] as Rep;
+    const vars = (pl['components'][0].parameters as { text: string }[]).map((p) => p.text);
+    expect(pl['name']).toBe('aviso_confirmacion_equipo');
+    expect(vars).toHaveLength(7);
+    expect(vars[0]).toMatch(/^ref\. [A-Za-z0-9 -]+$/);   // el n.º es la referencia del pedido, nunca el monto
+    expect(vars[0]).not.toMatch(/450\.000|ARS/);
+    expect(vars[3]).toMatch(/pago por alias/);
+    expect(vars[4]).toMatch(/450\.000/);
+    expect(vars[6]).toBe('llegó; falta confirmarlo en el banco');
+    expect(JSON.stringify(t.avisos[0]!.payload)).not.toMatch(PROHIBIDO);
+  });
+  it('NEGADO: sin la referencia del pedido dice «sin número», nunca el monto ni la referencia de otro cobro', () => {
+    const { m } = conPedido({ base: APROBADAS, panel: panelOk({ cobro: { activo: true, pendiente: false, regla: 2, pedido: 'ajeno-999' } }) });
+    servidor(m, () => abierto(m));
+    hablar(m, ARG, mTexto('quiero pagar'));
+    // La ficha pierde la referencia mientras el servidor coteja: el aviso se arma sin ella.
+    servidor(m, () => { fichas(m)[ARG].aliasPedidoId = ''; return codigo('ok'); });
+    const t = hablar(m, ARG, mImagen({ caption: '' }));
+    const vars = ((t.avisos[0]!.payload['template'] as Rep)['components'][0].parameters as { text: string }[]).map((p) => p.text);
+    expect(vars[0]).toBe('sin número');
+    expect(vars[4]).toMatch(/450\.000/);
   });
 });

@@ -18,6 +18,7 @@ import {
 import { COMERCIO_EXCLUIDO } from './planilla.js';
 
 export const TOPE_CUERPO = 4096;
+export const ESPERA_ENTRE_ENVIOS_MS = 400;
 
 /** Rangos reservados que `esDestinoPublico` no cubre (documentación, pruebas de rendimiento, túneles, discardado). */
 const RESERVADOS = new BlockList();
@@ -93,7 +94,7 @@ export interface DepsDestino {
 }
 
 export type Destino =
-  | { ok: true; base: string; keyId: string; secreto: string; excluidos: Set<string> }
+  | { ok: true; base: string; keyId: string; secreto: string; excluidos: Set<string>; retiroActivo: boolean }
   | { ok: false; estado: 'sin_destino' | 'clave_ajena' | 'sin_secreto' | 'rechazado' | 'dns_sin_respuesta'; motivo?: string };
 
 /** Destino del comercio: su documento, la clave que es SUYA, la dirección, el DNS y el secreto de SU `keyId`. */
@@ -108,7 +109,8 @@ export async function destinoDelComercio(d: DepsDestino, tenantId: string): Prom
   const clave = (await d.db.doc(`crmClaves/${keyId}`).get()).data();
   if (!clave || clave['tenantId'] !== tenantId) return { ok: false, estado: 'clave_ajena' };
 
-  const url = urlBaseValida((await d.db.doc('plataforma/crmExterno').get()).data()?.['urlBase']);
+  const plataforma = (await d.db.doc('plataforma/crmExterno').get()).data();
+  const url = urlBaseValida(plataforma?.['urlBase']);
   if (!url.ok) return { ok: false, estado: 'sin_destino' };
 
   let ips: string[];
@@ -121,7 +123,7 @@ export async function destinoDelComercio(d: DepsDestino, tenantId: string): Prom
 
   const lista: unknown = destino['telefonosExcluidos'];
   const excluidos = new Set((Array.isArray(lista) ? lista : []).map((t) => String(t).replace(/\D/g, '')).filter((t) => t !== ''));
-  return { ok: true, base: url.base, keyId, secreto, excluidos };
+  return { ok: true, base: url.base, keyId, secreto, excluidos, retiroActivo: plataforma?.['retiroActivo'] === true };
 }
 
 /** Lee como máximo `tope` bytes del cuerpo; el resto no se descarga. */

@@ -50,6 +50,7 @@ describe('qué cambios hacen correr las pruebas y cuáles despliegan', () => {
       'scripts/estado-de-versiones.sh',
       'scripts/preparar-import.sh',
       'docs/base-comercial.md',
+      'docs/arquitectura/funciones-comunes.json',
       '.github/workflows/ci-node-firebase.yml',
       'admin/functions/src/planes.ts',
     ]) expect(pruebas.test(ruta), ruta).toBe(true);

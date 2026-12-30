@@ -5,6 +5,18 @@ Zona: `Flujos/clientes/walisuma/`. Este es el **PR-3, el flujo completo** sobre 
 Armado: `node Flujos/clientes/walisuma/construir.mjs` escribe `walisuma.json` (**68 nodos** desde el guardado saliente; antes 64) y `walisuma.prueba.json` (**63**; antes 59; 47 y 42 del PR-3, más los 9 del guardado de medios y los 8 del miniCRM); con `--verificar` no escribe y sale 1 si difieren o violan una guardia.
 Pruebas: `admin/pruebas/tenants/walisuma/` — `armado.test.ts` (64 y 59 nodos, receptor, conexiones, único nodo sin entradas, prohibición 7, webhooks, inclusiones byte a byte, no publicable, datos), `receptor.test.ts`, `sesion.test.ts` (clave `messages[0].from`; carrito, ficha y QR por teléfono; reversión de la ficha), `tomar.test.ts` (pausa por Tomar, «operador» con aviso y botón, comercio no operativo), `neutros.test.ts`, `carrito-flujo.test.ts`, `cobro.test.ts`, `promesas.test.ts`, `voz.test.ts`, `campanas.test.ts` y `crm.test.ts` (el miniCRM), con `mundo.ts` (el n8n de mentira con dobles) y `derivacion.ts` (la tabla de derivación); más `carrito.test.ts` y `catalogo.test.ts` del PR-1.
 
+## Dos avisos al comercio (28/12/2026), versionado SIN PUBLICAR
+
+La pieza común `Flujos/src/modulos/pedidos/aviso-plantilla.js` arma los dos avisos, «Consulta por atender» y «Pedido confirmado por el cliente», con el mismo texto por plantilla y por texto libre (el orden de variables y el texto están solo ahí). Reemplaza lo que este documento dice más abajo sobre la plantilla del aviso:
+
+- `aviso_consulta_equipo` (5) y `aviso_confirmacion_equipo` (7): en `PENDING` en los datos hasta que Meta las apruebe.
+- `aviso_pedido_equipo` (10), cuyo texto fijo afirma un comprobante: **solo si el comprobante llegó**. Una consulta, jamás.
+- Puente: `pedido_registrado` (4). En una consulta, `{{1}}` empieza con «CONSULTA, no es un pedido: » y `{{4}}` dice «no aplica, es una consulta; ver el motivo».
+- El segundo aviso con los datos de factura no cambia de plantilla; por texto libre lleva un campo por línea.
+- 0 mensajes por conversación.
+- Banco, operación y estado de factura viajan dentro de «Comprobante» y «Total» (solo si existen). El mensaje completo se topa en 1.024 también en las de 10 y 4 (455 caracteres para las 10 variables y 860 para las 4, leídos en Meta el 29/12/2026).
+- Anotado, anterior a este cambio: `vcLineaAviso` corta la lista de productos del aviso a 200 caracteres.
+
 ## Común, INCLUIDO desde su fuente (sin copia)
 
 | Pieza | Fuente |
@@ -39,7 +51,7 @@ El «lector del panel» (`raPanelDe` de Antonio) NO lo usa ninguno de estos cinc
 | «Guardar comprobante» | `Flujos/clientes/rroca-antonio/flujo.plantilla.json`, commit `7188637c` | **Ninguna** (huella fijada del nodo entero). Terminal y arriba de «¿Es un documento?» |
 | `crmProspectoDeVenta` (módulo `crm`) | `Flujos/clientes/rroca-antonio/src/lib/ra.js` (`raProspectoCrm`) | Mismo modelo (función pura, vocabulario cerrado, `inicioCompra` / `pidioLlamada` / `llegoPorAnuncio`), con las etiquetas propias de la venta de Walisuma. No se reutiliza `vmProspectoCrm`, que es de reservas. A resolver cuando el prospecto de las ventas digitales se unifique con el de Antonio |
 | El enganche del miniCRM en `construir.mjs` (`ramaCrm`, `injertarCrm`, guardias, excepción de anfitrión del nodo «Leer encabezados de la planilla», credencial `Google Sheets miniCRM (crm-walisuma)`) y `planillaOk` / `guardarPlanilla` en `armar-mensajes.js` | `Flujos/clientes/rroca-antonio/construir.mjs` y su `armar-mensajes.js` | Mismo enganche; la rama, el mapa y las barreras salen del módulo común (`Flujos/src/modulos/crm/construir-crm.mjs`), no se copian. Sin las reglas de riesgo y baja de Antonio (Walisuma no las tiene) |
-| «Reportar mensaje (entrante)» | el de Antonio | Ninguna: el evento `no_contactar` sale de la petición escrita de no ser contactado; `riesgoEscrito` queda siempre en falso (Walisuma no detecta violencia: `ctSinRiesgo`) |
+| «Reportar mensaje (entrante)» | el de Antonio | Ninguna: el evento `no_contactar` sale de la petición escrita de no ser contactado o de `riesgoEscrito`; solo con `riesgoEscrito` lleva además `riesgo: true` (protección de la conversación). Hoy el gancho común `ctSinRiesgo` lo deja en falso |
 
 ## Propio de Walisuma
 

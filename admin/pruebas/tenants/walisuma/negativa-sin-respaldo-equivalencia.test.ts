@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RAIZ_REPO } from '../../core/fuente-vm';
+import { sinProteccionNiAlerta } from '../../lib/reporte-entrante';
 import type { J } from '../../lib/flujo';
 import { sinElControl } from './mundo';
 
@@ -20,7 +21,8 @@ const VIEJA = leer('admin/pruebas/fixtures/negativa-sin-respaldo.main-2026-12-10
 // 27/12/2026: el control de respaldo se compara aparte (`control-de-respaldo.test.ts`). Sin sus nodos, su dato y su pieza de venta, los bytes son los de antes de encenderlo: las huellas no se tocan.
 const PIEZA_DEL_CONTROL = leer('Flujos/src/modulos/venta-digital/respaldo-en-el-turno.js').trimEnd();
 const sinElControlEncendido = (json: string): string => {
-  const f = sinElControl(JSON.parse(json));
+  // 28/12/2026: `sinProteccionNiAlerta` quita SOLO el campo `riesgo` del reporte entrante y la alerta de envío incierto; las huellas no se tocan.
+  const f = sinElControl(sinProteccionNiAlerta(JSON.parse(json)));
   for (const n of f.nodes) {
     const p = n.parameters as J;
     if (typeof p['jsCode'] === 'string') p['jsCode'] = (p['jsCode'] as string).split(`${PIEZA_DEL_CONTROL}\n\n`).join('');
@@ -44,8 +46,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 25/12/2026: re-fijadas SOLO por el QR vencido con envío por enlace (defecto H2 de la revisión de seguridad del PR 1427): cambian el cobro común, el cobro del panel, el motor, el pedido y «Decidir turno»; 0 mensajes en el camino normal.
   // 26/12/2026: re-fijadas SOLO por conectar la vía de datos en vivo, apagada: la pieza `datos-en-vivo.js` en «Config del negocio» y la superposición de `datosVivos` en `cnPrimero`; y, tras la revisión, por el comercio propio (`tenantId`), las formas de los datos vivos y el guion en blanco; además, todos los «{NEGOCIO}» del guion se llenan (antes, solo el primero); sin cambio de nodos ni de mensajes por conversación.
   // 26/12/2026: re-fijadas SOLO por los datos de Configuración en cada turno, apagados (`datos-de-consola.js`, `voz-del-guion.js`, las marcas del guion y `vozDeConsola`); con el interruptor apagado, mensajes y prompt iguales (`datos-de-consola-flujo.test.ts`); sin cambio de nodos ni de mensajes por conversación.
-  'walisuma.json': '71b20a5c-856bdc32-09553d32-278afa6c-0b27b7aa-cd0880ef-2ecb6dd0-f6d86eba'.replace(/-/g, ''),
-  'walisuma.prueba.json': '52254c1f-91a7249a-bbd4cf03-f9b709e9-c2226b5c-1e56d3dc-e2d62b03-e96727ca'.replace(/-/g, ''),
+  // 28/12/2026: re-fijadas por los dos avisos al comercio (consulta y confirmación): «Armar avisos» y «Config base»; sin cambio de nodos ni de mensajes por conversación.
+  'walisuma.json': 'c67c1a69-297f5e55-86924c93-00276b44-e6d75a13-e8db7672-5ed78cda-c0fe5a7f'.replace(/-/g, ''),
+  'walisuma.prueba.json': 'bb70e214-9c65d159-b204e365-d1be0089-f2f8b576-301df776-99bd4273-052c0f5c'.replace(/-/g, ''),
 };
 
 describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

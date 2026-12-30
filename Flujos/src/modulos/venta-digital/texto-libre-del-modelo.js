@@ -120,7 +120,7 @@ let VX_PAGO_SUELTO_RE = null;
 function vxPagoPorRegex(texto) {
   if (VX_PAGO_AFIRMADO === null) {
     const alts = vxAlternativas(CB_PROHIBIDAS.source).filter((x) => !VX_PAGO_PROMESAS.test(x));
-    VX_PAGO_AFIRMADO = new RegExp(alts.filter((x) => !VX_PAGO_SUELTAS.test(x)).concat(['\\brecib(?:imos|i|ido)\\s+(?:(?:bs|bob|ars)\\.?\\s*)?\\d', '\\b(?:dinero|plata|pago|transferencia|deposito)\\b[^.!?\\n]{0,30}\\ben nuestra cuenta', '\\b(?:payment|pagamento)\\s+(?:received|confirm|verified|approved|confirmado|recebido)', '\\b(?:pago|transferencia|deposito|abono)s?\\s+(?:ya\\s+)?recib']).join('|'));   // «Recibimos Bs 4.920 por tu televisor»: recibir un importe es un cobro
+    VX_PAGO_AFIRMADO = new RegExp(alts.filter((x) => !VX_PAGO_SUELTAS.test(x)).concat(['\\brecib(?:imos|i|ido)\\s+(?:(?:bs|bob|ars)\\.?\\s*)?\\d', '\\b(?:dinero|plata|pago|transferencia|deposito)\\b[^.!?\\n]{0,30}\\ben nuestra cuenta', '\\b(?:payment|pagamento)\\s+(?:received|confirm|verified|approved|confirmado|recebido)', '\\b(?:pago|transferencia|deposito|abono)s?\\s+(?:ya\\s+)?recib', '\\b(?:confirm|verific|valid|aprob|recib)i?(?:aron|eron)\\s+(?:ya\\s+)?(?:tu|su|el|la)\\s+(?:pago|transferencia|deposito|abono)\\b']).join('|'));   // «Recibimos Bs 4.920 por tu televisor»: recibir un importe es un cobro
     VX_PAGO_SUELTO_RE = new RegExp(alts.filter((x) => VX_PAGO_SUELTAS.test(x)).join('|'));
   }
   const n = cbCanon(texto);
@@ -159,6 +159,8 @@ function vxPromptEnPartes(a, b) {
   if (!Array.isArray(b) || b.length === 0 || b.some((l) => typeof l !== 'string')) throw new Error('Falta el dato «promptVozB» (lista de líneas) en los datos del comercio');
   return a.join('\n') + '\n' + b.join('\n');
 }
+let VX_OFRECE_SIN_PASE = null;   // { cliente } si el comercio lo encendió (dato `ofrecimientoSinPase`): un ofrecimiento con condición queda fuera de las promesas (`ofrecimiento-de-pase.js`); lo fija `vxContexto`
+function vxOfreceSinPase(base, cliente) { return base && String(base.ofrecimientoSinPase).trim().toLowerCase() === 'true' ? { cliente: String(cliente || '') } : null; }
 let VX_METODO_LIBRE = false;   // lo fija `vxContexto` (dato `textoLibreParaTodos`)
 function vxSeguroLibre(t, conIA) {
   if (vxNiegaIaSinAsesorHumano(t) || vxPagoPorRegex(t)) return ctConIA(vdTextoFijo('saludoMinimo'));
@@ -229,7 +231,7 @@ function vxRedaccionLibre(texto, textoCliente, c) {
   // El «$» solo es el peso argentino: se pasa a «ARS» si el contexto del turno es argentino (mercado AR, o el texto dice ARS o pesos argentinos); nunca se vuelve boliviano ni queda suelto (podría leerse como dólares).
   const esAR = c.mercado === 'AR' || /\bars\b|\bpesos\s+argentinos\b/i.test(corregido);
   const formateado = rxFormatearImportes(sinRangos, precios, (cent, mon) => vcMonto(cent, mon), esAR);   // formato del sistema sin tocar la puntuación ni el resto del texto
-  return rxHayDolarSuelto(formateado) ? '' : formateado;
+  return rxHayDolarSuelto(formateado) ? '' : rxListaPorPrecio(formateado);   // el orden de precios lo pone el código
 }
 // Negación IMPLÍCITA de ser una IA (prohibición 4): la expresión de la marca y la firma con nombre propio, con los datos del comercio. Sin esos datos, falla en voz alta (no pasa nada sin revisar).
 let VX_NIEGA_IA_IMPLICITA = null;
@@ -245,7 +247,7 @@ function vxNiegaIaImplicita(texto) {
 // Lo que informa (`rxSoloInforma`), por TODAS las redes (`vxTextoLibre` con el pedido vacío, `vxRedaccionAmpliada` con uno en curso), sale en el mismo mensaje.
 // Esta red vive aquí y no en `vxSeguro` (N2): todo texto del MODELO pasa por `vxRedaccionAmpliada`, y `vxSeguro` también recibe los textos fijos del código, que sí tienen respaldo (aviso o botón).
 // REGLA 5 del método (promesa de recepción): además, «ya avisé a recepción» (pretérito, que Silvana §0.4 también nombra), solo con el método encendido (`VX_METODO_LIBRE`, lo fija `vxContexto`).
-function vxPrometeGestion(texto) { return typeof texto === 'string' && (rxPrometeGestion(texto, vdDato('palabrasNoNombre')) || (typeof VX_METODO_LIBRE !== 'undefined' && VX_METODO_LIBRE === true && /\b(?:ya (?:le |les )?avis(?:e|amos)|avis(?:e|amos) (?:a (?:recepcion|la tienda)|al equipo|a el equipo)|(?:ya )?(?:notifique|notificamos) a (?:recepcion|la tienda)|(?:ya )?(?:notifique|notificamos) al equipo|(?:recepcion|el equipo|la tienda) ya (?:esta|fue) avisad[oa]|(?:ya )?di aviso|(?:he|hemos) (?:dado aviso|avisado)|deje avisad[oa]|(?:lo|la|los|las|te lo|se lo) (?:confirm|consult|verific|valid)\w* (?:con )?(?:nuestro |el |la )?(?:equipo(?: de recepcion)?|recepcion|tienda))\b/.test(vcNorm(texto)))); }
+function vxPrometeGestion(texto0) { if (typeof texto0 === 'string' && VX_OFRECE_SIN_PASE !== null && opPasaSiempre(texto0, VX_OFRECE_SIN_PASE.cliente, VX_OFRECE_SIN_PASE.marca)) return true; const texto = typeof texto0 === 'string' && VX_OFRECE_SIN_PASE !== null ? opSinOfrecimientos(texto0, VX_OFRECE_SIN_PASE.cliente, vdDato('palabrasNoNombre')) : texto0; return typeof texto === 'string' && (rxPrometeGestion(texto, vdDato('palabrasNoNombre')) || (typeof VX_METODO_LIBRE !== 'undefined' && VX_METODO_LIBRE === true && /\b(?:ya (?:le |les )?avis(?:e|amos)|avis(?:e|amos) (?:a (?:recepcion|la tienda)|al equipo|a el equipo)|(?:ya )?(?:notifique|notificamos) a (?:recepcion|la tienda)|(?:ya )?(?:notifique|notificamos) al equipo|(?:recepcion|el equipo|la tienda) ya (?:esta|fue) avisad[oa]|(?:ya )?di aviso|(?:he|hemos) (?:dado aviso|avisado)|deje avisad[oa]|(?:lo|la|los|las|te lo|se lo) (?:confirm|consult|verific|valid)\w* (?:con )?(?:nuestro |el |la )?(?:equipo(?: de recepcion)?|recepcion|tienda))\b/.test(vcNorm(texto)))); }
 // «QUITAR LA FRASE, SIN PASE» (botón de Andres del 21/12/2026, sobre la promesa del modelo acerca del COSTO o el PLAZO del ENVÍO; reemplaza para eso el pase del 18/12):
 // la cláusula que promete una gestión sobre el envío («…se suma aparte; lo confirmamos con el equipo antes de pagar», «¿quieres que te pase con recepción para confirmar el envío?»)
 // se quita y el turno sigue con lo que informa. Se quita lo MÍNIMO: la cláusula, o la oración si no queda una parte que solo informe; NINGUNA otra red recorta el texto.

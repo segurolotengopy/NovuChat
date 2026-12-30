@@ -35,7 +35,7 @@ const NODOS = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/client
 const DECIDIR = readFileSync(join(NODOS, 'decidir-turno.js'), 'utf8');
 const PLAN = readFileSync(join(NODOS, 'plan-del-turno.js'), 'utf8');
 // El módulo común de Pedidos es REAL (no un doble): construir.mjs lo incluye delante de cada nodo.
-const PQR = readFileSync(join(NODOS, '../../../../src/modulos/pedidos/qr-del-pedido.js'), 'utf8');
+const PQR = ['pedidos/qr-del-pedido.js', 'pedidos/franja-solo-delivery.js', 'agenda/cancelar-reserva-enviada.js'].map((r) => readFileSync(join(NODOS, '../../../../src/modulos', r), 'utf8')).join('\n');
 // La respuesta coherente (core) es REAL: construir.mjs la incluye (`+coherente`) delante de «Decidir turno» y «Plan del turno».
 // (más la baja por texto, `+baja`: «Decidir turno» la decide y «Plan del turno» la confirma)
 const COHERENTE = ['core/conversacion/respuesta-coherente.js', 'core/conversacion/baja.js'].map((r) => readFileSync(join(NODOS, '../../../../src', r), 'utf8')).join('\n');
@@ -212,7 +212,7 @@ function turno(m: Mundo, e: Entrada = {}): Salida {
   if (e.cotejo !== undefined) refs['Cotejar en el servidor'] = e.cotejo;
   if (e.lectura !== undefined) refs['Interpretar lectura'] = e.lectura;
   const globales = { $getWorkflowStaticData: () => m.global };
-  const d = ejecutar(`${DOBLES}\n${COHERENTE}\n${CATALOGO_COMUN}\n${DECIDIR}`, [{}], refs, globales)[0]!;
+  const d = ejecutar(`${PQR}\n${DOBLES}\n${COHERENTE}\n${CATALOGO_COMUN}\n${DECIDIR}`, [{}], refs, globales)[0]!;
   if (String(d['accion']).startsWith('extraer') && e.extraccion !== undefined) refs['Extraer'] = e.extraccion;
   const p = ejecutar(`${PQR}\n${DOBLES}\n${COHERENTE}\n${CATALOGO_COMUN}\n${PLAN}`, [{}], { ...refs, 'Decidir turno': d }, globales)[0]!;
   // Lo que hace `Armar mensajes` (T7b) con el plan.

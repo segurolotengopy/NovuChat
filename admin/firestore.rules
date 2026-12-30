@@ -1233,6 +1233,8 @@ service cloud.firestore {
         allow get: if documento == 'minicrm' && esAdmin(tenantId);
         allow get: if documento == 'manual-operador' && esPersonaDelNegocio(tenantId);
         allow get: if documento == 'manual-admin' && esAdmin(tenantId);
+        // El interruptor del botón «Abrir CRM» (28/12/2026): solo `accesoConsola`. Lo escribe NovuChat con su script.
+        allow get: if documento == 'crm-externo' && esAdmin(tenantId);
         allow create, update, delete: if false;
       }
 
@@ -2155,7 +2157,7 @@ service cloud.firestore {
                                                                'ultimoSalientePersonaEn', 'ultimoEntrantePausadoEn', 'phoneNumberId', 'ultimaRetomadaEn', 'ultimaRetomadaMensajeId',
                                                                'rescate', 'riesgoEn', 'bloqueada', 'bloqueadaPor', 'bloqueadaEn',
                                                                'ultimoPedido', 'campanaRespuesta', 'campanaEnviada',
-                                                               'necesitaHumano', 'necesitaHumanoEn']);
+                                                               'necesitaHumano', 'necesitaHumanoEn', 'noContactarSinPedido']);
         allow delete: if false;
 
         // Dos ramas de actualización disjuntas:
@@ -2174,7 +2176,7 @@ service cloud.firestore {
                                 .hasAny(['turno', 'envioPersona', 'ultimoSalientePersonaEn', 'ultimoEntrantePausadoEn', 'phoneNumberId', 'ultimaRetomadaEn', 'ultimaRetomadaMensajeId',
                                          'rescate', 'riesgoEn', 'bloqueada', 'bloqueadaPor', 'bloqueadaEn',
                                          'ultimoPedido', 'campanaRespuesta', 'campanaEnviada',
-                                         'necesitaHumano', 'necesitaHumanoEn']))
+                                         'necesitaHumano', 'necesitaHumanoEn', 'noContactarSinPedido']))
                       || (esPersonaDelNegocio(tenantId)
                           && tenantOperativo(tenantId)
                           // `noContactar` es la lista de no molestar (bloque 4): una
@@ -2187,8 +2189,9 @@ service cloud.firestore {
                           // `noLeidos` y `sinLeer`, que la persona SOLO puede poner en 0 / false
                           // (`marcaLeidaValida`): los suma la ingesta.
                           && soloCampos(['etiquetas', 'notaInterna', 'noContactar',
-                                         'noLeidos', 'sinLeer'])
+                                         'noLeidos', 'sinLeer', 'noContactarSinPedido'])
                           && marcaLeidaValida()
+                          && sinPedidoSoloSeQuita()
                           && request.resource.data.get('noContactar', false) is bool
                           && textoOpc(request.resource.data, 'notaInterna', 1000));
 
@@ -2199,6 +2202,14 @@ service cloud.firestore {
           return (!cambios.hasAny(['noLeidos'])
                   || (request.resource.data.noLeidos is int && request.resource.data.noLeidos == 0))
               && (!cambios.hasAny(['sinLeer']) || request.resource.data.sinLeer == false);
+        }
+
+        // `noContactarSinPedido` (28/12/2026): el servidor la pone cuando «No contactar» se encendió por un pase a
+        // recepción y no porque el cliente lo pidiera. La persona solo la QUITA («El cliente lo pidió»): no la crea,
+        // no la cambia y no la pone en true, o taparía ante el CRM externo un pedido real.
+        function sinPedidoSoloSeQuita() {
+          return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['noContactarSinPedido'])
+              || !request.resource.data.keys().hasAny(['noContactarSinPedido']);
         }
 
         function conversacionValida() {
@@ -2314,7 +2325,10 @@ service cloud.firestore {
                  // LA CAMPAÑA ENVIADA (PR-B, 27/11/2026): `campanaEnviada` = { idMeta, campanaId, en } la escribe SOLO `confirmarSalida`
                  // (SDK Admin) al aceptar la plantilla de campaña; con ella la ingesta decide si un «No» o «Sí» responde a la última
                  // campaña. Mismo trato que `campanaRespuesta`: se tolera aquí y se prohíbe al token de ingesta arriba.
-                 , 'campanaEnviada'])
+                 , 'campanaEnviada'
+                 // `noContactarSinPedido`: la escribe SOLO la ingesta (SDK Admin). Se tolera aquí y se prohíbe al token de
+                 // ingesta arriba; la persona del negocio solo puede quitarla (`sinPedidoSoloSeQuita`).
+                 , 'noContactarSinPedido'])
             && (!d.keys().hasAny(['solicitud'])
                 || (d.solicitud is map
                     // `horarios` es la etapa del bloque 4: el asistente ofreció
@@ -2887,6 +2901,10 @@ service cloud.firestore {
         allow read, write: if false;
       }
       match /crmExterno/{documento} {
+        allow read, write: if false;
+      }
+      // Contactos retirados del CRM. Ni el administrador ni el propietario lo ven: solo el servidor.
+      match /retirosCrm/{contacto} {
         allow read, write: if false;
       }
     }

@@ -11,9 +11,28 @@ const esObjeto = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 /** El rol de la sesión en ESTE comercio (`rolEn`): solo `admin` y `oper` pueden confirmar. */
 export const rolPuedeConfirmar = (rol: string | null | undefined): boolean => rol === 'admin' || rol === 'oper';
 
-/** Solo un pedido de catálogo externo que sigue `recibido`, y solo para admin u oper de ese comercio, tiene botón. */
-export const puedeConfirmarse = (p: { catalogo?: unknown; estado?: unknown }, rol: string | null | undefined): boolean =>
-  p.catalogo === 'externo' && p.estado === 'recibido' && rolPuedeConfirmar(rol);
+/** El mismo plazo que el servidor (`CONFIRMANDO_MAXIMO_MS`): pasado, un `confirmando` se puede retomar. */
+export const CONFIRMANDO_MAXIMO_MS = 2 * 60_000;
+
+/** Desde cuándo (ms) un `confirmando` ya se puede retomar, o `null` si no aplica. */
+export function venceElConfirmando(p: { catalogo?: unknown; estado?: unknown; confirmandoEn?: unknown }): number | null {
+  const en = p.confirmandoEn;
+  if (p.catalogo !== 'externo' || p.estado !== 'confirmando' || !esObjeto(en) || typeof en['toMillis'] !== 'function') return null;
+  return (en as unknown as { toMillis(): number }).toMillis() + CONFIRMANDO_MAXIMO_MS + 1;
+}
+
+/**
+ * Solo un pedido de catálogo externo que sigue `recibido`, y solo para admin u oper de ese comercio, tiene botón.
+ * Con `ahoraMs` (la pantalla lo pasa solo con el recibo encendido), también un `confirmando` abandonado.
+ */
+export function puedeConfirmarse(
+  p: { catalogo?: unknown; estado?: unknown; confirmandoEn?: unknown }, rol: string | null | undefined, ahoraMs?: number,
+): boolean {
+  if (p.catalogo !== 'externo' || !rolPuedeConfirmar(rol)) return false;
+  if (p.estado === 'recibido') return true;
+  const vence = venceElConfirmando(p);
+  return ahoraMs !== undefined && vence !== null && ahoraMs >= vence;
+}
 
 /** Un pedido externo `confirmando` se muestra como «Confirmando…», sin botón (otra persona, o esta, ya lo está confirmando). */
 export const estaConfirmando = (p: { catalogo?: unknown; estado?: unknown }): boolean =>

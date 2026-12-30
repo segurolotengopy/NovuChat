@@ -114,7 +114,7 @@ Lo que no está en esta lista no bloquea ese PR. Son dos PR en serie, 3a y 3b, s
 10. En `paridad.test.ts` se borran `cambiosFueraDelModuloCrm`, `sinCodigo`, `FUERA_DEL_CODIGO` y la prueba «…y esa afirmación tiene dientes».
     - La excepción del crm sigue cubierta, con su prueba negada, dentro de `diferenciasConLaCopia`.
     - Esa función declara la clave nueva y los mismos 9 nodos.
-11. `piezas-de-catalogo.ts` agrega los dos complementos a `ARCHIVOS_DE_PIEZAS`. El motivo de la excepción de Walisuma se actualiza; vence el 2027-01-31.
+11. `piezas-de-catalogo.ts` agrega los dos complementos a `ARCHIVOS_DE_PIEZAS`. El motivo de la excepción de Walisuma se actualiza; vence con su tanda (`../excepciones-con-fecha.md`).
 12. La paridad da 0 diferencias.
     - Ningún otro JSON de `Flujos/` cambia su sha256, y `Flujos/clientes/casa-bermejo/` no cambia ni un byte.
     - Los verificadores de casa-bermejo, venta-minima, agenda-minima, novuchat y `ensamblar-flujo.mjs verificar` salen en 0.
@@ -211,7 +211,7 @@ Lo que no está en esta lista no bloquea ese PR. Va sobre la Etapa 3 (fusionada)
 7. La paridad da 0 diferencias salvo la declarada; `entrega`, `cobro`, `fase1`, `revision`, `recuento` y `crm` de Walisuma en verde; los montos del QR son idénticos en todos los guiones.
 8. Los JSON de los demás clientes no cambian un byte (`construir.mjs --verificar` de casa-bermejo, venta-minima, agenda-minima, novuchat y los `rroca-*`; `ensamblar-flujo.mjs verificar`). `Flujos/clientes/casa-bermejo/` no cambia.
 9. El tope de `walisuma` en `codigo-propio.json` baja de 1.950 a 1.293 líneas (lo que mide la barrera).
-10. **Pendiente declarado (no se hizo en esta etapa):** el renombre de `apPlantillaAviso` (módulo `pedidos`) y de las 19 funciones `av*` de `venta-digital/avisos.js` que pedía el plan madre (§4.2, puntos 5 y 9) exige regenerar `casa-bermejo.json` y tocar su `armar-avisos.js`, que ambos incluyen. Casa Bermejo no se toca: queda para la sesión que lo autorice. Las excepciones de `nombres-unicos.test.ts` siguen vigentes (vencen el 31/01/2027).
+10. **Pendiente declarado (no se hizo en esta etapa):** el renombre de `apPlantillaAviso` (módulo `pedidos`) y de las 19 funciones `av*` de `venta-digital/avisos.js` que pedía el plan madre (§4.2, puntos 5 y 9) exige regenerar `casa-bermejo.json` y tocar su `armar-avisos.js`, que ambos incluyen. Casa Bermejo no se toca: queda para la sesión que lo autorice. Las excepciones de `nombres-unicos.test.ts` siguen vigentes (renovadas el 28/12/2026; vencen con su tanda: `../excepciones-con-fecha.md`).
 11. **Pendiente declarado para la Etapa 6 (ficha):** `wlCarritoDeFicha` (en `wl.js`, ficha) guarda a lo más 30 renglones y 50 unidades por renglón; los topes nuevos del carrito del catálogo web (50 y 99) deben alinearse allí, o un pedido de más de 50 unidades de una pieza cambia de cantidad al volver a leerse la ficha.
 12. 0 mensajes por conversación agregados o quitados; no requiere etiqueta (solo cambian flujos, datos, pruebas y documentación).
 

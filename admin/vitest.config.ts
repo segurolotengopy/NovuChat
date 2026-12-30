@@ -43,6 +43,8 @@ export const SUITES_PURAS = [
   'pruebas/modulos/pedidos/confirmar-pedido.test.ts',
   'pruebas/modulos/pedidos/pedido-del-carrito.test.ts',
   'pruebas/modulos/pedidos/leer-imagen.test.ts',
+  // Recibo por pedido, la pantalla (29/12/2026): la `Pedidos` real en jsdom con Firestore y callables sustituidos; sin emulador ni red.
+  'pruebas/modulos/pedidos/recibo-pantalla.test.ts',
   'pruebas/modulos/pedidos/comprobante-diferencias.test.ts',
   'pruebas/modulos/pedidos/nota-del-cliente.test.ts',
   'pruebas/modulos/pedidos/nota-saneo.test.ts',
@@ -62,6 +64,7 @@ export const SUITES_PURAS = [
   'pruebas/modulos/textos-por-variante.test.ts',
   'pruebas/central/botones-un-tamano.test.ts',
   'pruebas/central/edicion-crm-pantalla.test.ts',
+  'pruebas/central/abrir-crm-pantalla.test.ts',
   'pruebas/central/cuenta-activa-rutas.test.ts',
   'pruebas/core/claims-asignar-rol.test.ts',
   'pruebas/core/error-envio-incierto.test.ts',
@@ -165,6 +168,7 @@ export const SUITES_PURAS = [
   'pruebas/core/clave-n8n-fuera-de-argumentos.test.ts',
   'pruebas/core/publicar-flujo-credencial-ambigua.test.ts',
   'pruebas/core/error-workflow-por-nombre.test.ts',
+  'pruebas/core/proteccion-de-la-conversacion.test.ts',
   'pruebas/core/credenciales-venta.test.ts',
   'pruebas/core/preparar-import-respond.test.ts',
   'pruebas/core/env-nace-cerrado.test.ts',
@@ -172,12 +176,16 @@ export const SUITES_PURAS = [
   'pruebas/core/nucleo-comun.test.ts',
   // Reutilizar al máximo; código propio declarado (29/11/2026): tope de código propio por cliente (`docs/arquitectura/codigo-propio.json`). Lee el disco; sin emulador ni red.
   'pruebas/core/codigo-propio.test.ts',
+  // Funciones comunes compartidas (Andres, 18/12/2026): tope de líneas clonadas por cliente (`docs/arquitectura/funciones-comunes.json`). Lee el disco y el git local; sin emulador ni red.
+  'pruebas/core/funciones-comunes.test.ts',
   // El indicador de escritura («escribiendo…», 21/11/2026): la pieza común de `Flujos/src/core/indicador/` y sus negativas. Sin emulador ni red.
   'pruebas/core/indicador-escritura.test.ts',
   // El escáner del repo público no deja que un marcador esconda un id real en la misma línea (29/11/2026). Pura: repo temporal.
   'pruebas/core/saneo-marcador.test.ts',
   // Nombres únicos en el código común que se pega en un nodo (29/11/2026): pura, lee el disco.
   'pruebas/core/nombres-unicos.test.ts',
+  // El aviso anticipado de las excepciones con fecha (28/12/2026): carga los registros, lee las suites con el parser de TypeScript y usa una API falsa; sin emulador ni red.
+  'pruebas/core/aviso-excepciones.test.ts',
   // Datos del tenant en el armado por manifiesto (B0, 29/11/2026): directorios temporales y archivos del repositorio.
   'pruebas/core/datos-del-tenant.test.ts',
   // Menú interactivo por datos y cobro de demostración (B2, 29/11/2026): el JSON del Demo B con el n8n de mentira; sin emulador ni red.
@@ -247,6 +255,8 @@ export const SUITES_PURAS = [
   'pruebas/plataforma/resetear-ficha-flujo.test.ts',
   'pruebas/plataforma/resetear-telefono-prueba.test.ts',
   'pruebas/plataforma/aplicar-consola-conversaciones.test.ts',
+  // Base falsa en memoria; el proceso hijo sale antes de abrir Firebase.
+  'pruebas/plataforma/cambiar-dato-consola.test.ts',
   'pruebas/plataforma/aplicar-catalogo-externo.test.ts',
   'pruebas/plataforma/aplicar-alias-ars.test.ts',
   'pruebas/plataforma/comprobar-piezas-alta.test.ts',
@@ -381,6 +391,8 @@ export const SUITES_PURAS = [
   // Datos de Configuración en cada turno: la función del servidor y la acción `consola` del script, con una base en memoria.
   'pruebas/central/datos-de-consola.test.ts',
   'pruebas/plataforma/datos-de-consola-script.test.ts',
+  // El panel «Activaciones» de la cuenta de un negocio: función pura y pantalla; sin emulador ni red.
+  'pruebas/plataforma/activaciones.test.ts',
 ];
 
 // Una entrada de SUITES_PURAS que no existe no falla sola: la suite movida sale

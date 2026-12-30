@@ -1,4 +1,25 @@
 {
+  "abrirCrmExterno": {
+    "availableMemoryMb": null,
+    "timeoutSeconds": 15,
+    "minInstances": null,
+    "maxInstances": 3,
+    "ingressSettings": null,
+    "concurrency": null,
+    "serviceAccountEmail": "sa-functions@demo-test.iam.gserviceaccount.com",
+    "vpc": null,
+    "platform": "gcfv2",
+    "region": [
+      "us-east1"
+    ],
+    "secretEnvironmentVariables": [
+      {
+        "key": "CRM_SALIDA_CLAVES"
+      }
+    ],
+    "labels": {},
+    "callableTrigger": {}
+  },
   "actualizarEstadoCuenta": {
     "availableMemoryMb": null,
     "timeoutSeconds": null,

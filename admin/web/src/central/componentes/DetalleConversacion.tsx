@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  collection, doc, getDoc, getDocs, limit, limitToLast, onSnapshot, orderBy, query, startAfter, startAt, updateDoc,
+  collection, deleteField, doc, getDoc, getDocs, limit, limitToLast, onSnapshot, orderBy, query, startAfter, startAt, updateDoc,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { db } from '../../core/lib/firebase';
@@ -304,10 +304,11 @@ export function DetalleConversacion(p: PropsDetalle) {
     void m.cargarAnteriores().then((hubo) => { if (!hubo) restaurar.current = null; });
   }
 
+  // Si una persona toca la casilla, la causa ya es ella: se quita la marca de «fue un pase a recepción» en la misma escritura.
   async function cambiarNoContactar(valor: boolean) {
     setErrorNoContactar(null);
     try {
-      await updateDoc(doc(db, 'tenants', tenantId, 'conversaciones', ficha.id), { noContactar: valor });
+      await updateDoc(doc(db, 'tenants', tenantId, 'conversaciones', ficha.id), { noContactar: valor, noContactarSinPedido: deleteField() });
     } catch {
       setErrorNoContactar('No se pudo cambiar «No contactar». Vuelva a intentarlo.');
     }
@@ -400,6 +401,16 @@ export function DetalleConversacion(p: PropsDetalle) {
               <p className="text-muted cv-nocontactar-ayuda">
                 El asistente sigue respondiendo cuando el cliente escribe; solo se detienen los mensajes que su negocio envía por iniciativa propia, como recordatorios y campañas.
               </p>
+            )}
+            {p.puedeGestionar && ficha.noContactarSinPedido && (
+              <>
+                <p className="text-muted cv-nocontactar-ayuda" data-testid="no-contactar-por-pase">
+                  Se encendió automáticamente y no consta que el cliente lo haya pedido. Si lo pidió, márquelo aquí.
+                </p>
+                <button type="button" className="btn btn-secondary" disabled={!p.comercioActivo}
+                  title={p.comercioActivo ? 'Registra que el cliente pidió no recibir mensajes' : 'El comercio no está activo: no se puede cambiar.'}
+                  onClick={() => void cambiarNoContactar(true)}>El cliente lo pidió</button>
+              </>
             )}
             {errorNoContactar && <span role="alert" className="cv-error">{errorNoContactar}</span>}
             {/* «Bloquear contacto» va al lado de «No contactar»: bloquear quita visibilidad, y se decide en el mismo lugar. */}

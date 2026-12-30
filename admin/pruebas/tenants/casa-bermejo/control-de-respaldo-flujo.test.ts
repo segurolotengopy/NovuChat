@@ -114,12 +114,12 @@ describe('encendido: qué recibe el cliente', () => {
     expect(t.salio).not.toMatch(/soporte/i);
     expect(t.pasos).toEqual(['primera', 'revision']);
   });
-  it('las consultas de revisión reintentan una vez y el control no agrega más de 23 s en el peor caso', () => {
+  it('las consultas de revisión reintentan una vez y el control no agrega más de 45 s en el peor caso', () => {
     const nodo = (n: string): J => (PRODUCCION.nodes as unknown as J[]).find((x) => x['name'] === n)!;
     const peor = (n: string): number => { const x = nodo(n); const veces = x['retryOnFail'] ? Number(x['maxTries']) : 1; return veces * Number(x['parameters'].options.timeout) + (veces - 1) * Number(x['waitBetweenTries'] ?? 0); };
     for (const n of ['Revisar respuesta (Anthropic)', 'Revisar segunda respuesta (Anthropic)']) expect(nodo(n)).toMatchObject({ retryOnFail: true, maxTries: 2, waitBetweenTries: 500 });
     const total = ['Revisar respuesta (Anthropic)', 'Rehacer respuesta (Anthropic)', 'Revisar segunda respuesta (Anthropic)'].reduce((s, n) => s + peor(n), 0);
-    expect(total).toBeLessThanOrEqual(23000);
+    expect(total).toBeLessThanOrEqual(45000);
   });
   it('el modelo cayó: el turno termina como hoy', () => {
     const hoy = textos(hablar(crear({ flujo: APAGADO as never, modeloDice: 'cae', base: CATALOGO_BASE }), ANA, mTexto('¿qué me puedes contar de la tienda?'))).join('\n');
@@ -267,5 +267,77 @@ describe('encendido: qué viaja a la revisión', () => {
     const t = turno({ dice: 'quiero 2 billeteras de cuero', primera: respuesta('Te regalo otra.', { lineas: [{ id: 'billetera-cuero', cantidad: 2, detalle: '' }] }), revision: NO_VALE, segunda: respuesta('Listo.', { lineas: [] }), revision2: VALE });
     expect(t.salio).toMatch(/2 ×|2 x/);
     expect(t.salio).not.toMatch(/regalo/);
+  });
+});
+
+describe('28/12/2026: un pase no provoca otro, y una respuesta larga no se pierde', () => {
+  const CORTADA: J = { stop_reason: 'max_tokens', content: [{ type: 'tool_use', name: 'responder', input: { texto: 'El IKA cuesta 4.3' } }] };
+  it('tras un pase, la revisión del turno siguiente no ve el texto del pase; NEGADO: sí ve lo que dijo el modelo', () => {
+    const vistas: string[] = [];
+    let dicho = '';
+    const segundoTurno = (primero: J, pregunta: string): string => {
+      let r = primero;
+      const m = crear({ flujo: ENCENDIDO as never, base: CATALOGO_BASE, dobles: { 'Conversar con el modelo (Anthropic)': () => r, 'Revisar respuesta (Anthropic)': (ll: J) => { vistas.push(JSON.stringify(ll['cuerpo'].messages)); return VALE; }, 'Conversar con el modelo': undefined } as never });
+      dicho = textos(hablar(m, ANA, mTexto(pregunta))).join(' ');
+      r = respuesta(BUENA);
+      hablar(m, ANA, mTexto('¿son nuevos?'));
+      return vistas[vistas.length - 1]!;
+    };
+    expect(segundoTurno(respuesta('Te paso con recepción.', { quiereHablar: true }), 'quiero hablar con una persona')).not.toContain('MENSAJE ANTERIOR');
+    expect(dicho).toContain('Ya avisé a recepción');
+    expect(segundoTurno(respuesta(BUENA), '¿qué me puedes contar de la tienda?')).toContain('MENSAJE ANTERIOR');
+  });
+  it('cortada por larga: se vuelve a pedir y sale la breve, revisada; NEGADO: el trozo no sale y, cortada dos veces, pasa con recepción', () => {
+    const t = turno({ primera: CORTADA, revision: PEDIDO_MALO, segunda: respuesta(BUENA), revision2: VALE });
+    expect(t.salio).toContain(BUENA);
+    const dos = turno({ primera: CORTADA, revision: PEDIDO_MALO, segunda: CORTADA, revision2: PEDIDO_MALO });
+    expect(t.salio + dos.salio).not.toContain('4.3');
+    expect(dos.salio).toMatch(/recepci[oó]n/i);
+    expect(dos.r.mensajes).toHaveLength(1);
+  });
+  it('una respuesta larga con pase llega en renglones enteros, con el pase, en UN mensaje de hasta 1.024', () => {
+    const larga = Array.from({ length: 14 }, (_, i) => `• Dato ${i + 1} de la tienda: los equipos son nuevos y tienen garantía oficial de fábrica.`).join('\n');
+    const t = turno({ primera: respuesta(larga + '\n\nTe paso con recepción para el resto.', { quiereHablar: true }), revision: VALE });
+    expect(t.r.mensajes).toHaveLength(1);
+    expect(t.salio).toContain('• Dato 3 de la tienda');
+    expect(t.salio).toMatch(/Ya avisé a recepción/);
+    expect(t.salio.length).toBeLessThanOrEqual(1024);
+    for (const l of t.salio.split('\n').filter((x) => x.startsWith('•'))) expect(l).toMatch(/fábrica\.$/);
+  });
+});
+
+/** LA REVISIÓN SE CORTABA POR LARGO (29/12/2026): el doble hace lo de la API: si el tope pedido no alcanza para lo que necesita escribir, corta sin veredicto. 1.019 es lo más que usó de verdad una revisión de catálogo y envío. */
+describe('una revisión larga termina, y si se corta nada sale sin revisar', () => {
+  const PIDE = 'Hola cómo estás me pasas catálogo y me das info para envío a argentina', LARGA = 'Tenemos varios modelos en el catálogo.\n\n' + Array.from({ length: 12 }, (_, i) => `• Equipo de muestra ${String.fromCharCode(65 + i)}, con garantía de la tienda`).join('\n'), CORTA = 'Tenemos varios modelos en el catálogo. ¿Cuál te interesa?';
+  function conRevisor(necesita: (texto: string) => number) {
+    const vio: { nodo: string; cuerpo: J }[] = [];
+    const revisa = (nodo: string) => (ll: J) => { vio.push({ nodo, cuerpo: ll['cuerpo'] }); return necesita(String(ll['cuerpo'].messages[0].content)) > ll['cuerpo'].max_tokens ? { stop_reason: 'max_tokens', content: [{ type: 'tool_use', name: 'responder', input: { comprobacion: 'Precios: igual; garantías: ig' } }] } : VALE; };
+    const m = crear({ flujo: ENCENDIDO as never, base: CATALOGO_BASE, dobles: {
+      'Conversar con el modelo (Anthropic)': () => respuesta(LARGA), 'Revisar respuesta (Anthropic)': revisa('revision'),
+      'Rehacer respuesta (Anthropic)': (ll: J) => { vio.push({ nodo: 'rehacer', cuerpo: ll['cuerpo'] }); return respuesta(CORTA); }, 'Revisar segunda respuesta (Anthropic)': revisa('revision2'), 'Conversar con el modelo': undefined } as never });
+    const r = hablar(m, ANA, mTexto(PIDE));
+    return { salio: textos(r).join('\n'), avisos: r.avisos.length, mensajes: r.mensajes.length, vio, pasos: vio.map((x) => x.nodo) };
+  }
+  it('AFIRMA: con lo que una revisión larga necesita de verdad (1.019), el cliente recibe la respuesta entera y no un pase', () => {
+    const x = conRevisor(() => 1019);
+    expect([x.avisos, x.mensajes, x.pasos]).toEqual([0, 1, ['revision']]); expect(x.salio).toContain('Equipo de muestra L');
+  });
+  it('AFIRMA: si aun así se corta, se pide más breve, se revisa de nuevo y esa sale', () => {
+    const x = conRevisor((t) => (t.includes('Equipo de muestra') ? 5000 : 200));
+    expect([x.avisos, x.mensajes, x.pasos]).toEqual([0, 1, ['revision', 'rehacer', 'revision2']]);
+    expect(x.salio).toContain('¿Cuál te interesa?'); expect(x.salio).not.toContain('Equipo de muestra'); expect(JSON.stringify(x.vio[1]!.cuerpo)).toContain('700 caracteres o menos');
+  });
+  it('NEGADO: sin veredicto en las dos, no sale ningún texto del modelo: pasa con recepción', () => {
+    const x = conRevisor(() => 5000);
+    expect([x.avisos, x.mensajes]).toEqual([1, 1]); expect(x.salio).not.toMatch(/Equipo de muestra|Tenemos varios modelos/);
+  });
+  it('NEGADO: un rechazo de verdad sigue citando lo que no tiene respaldo; no pide brevedad', () => {
+    const x = turno({ primera: respuesta(LARGA), revision: NO_VALE, segunda: respuesta(CORTA), revision2: VALE });
+    const pedido = JSON.stringify(x.llamadas.find((l) => l.nodo === 'rehacer')!.cuerpo); expect(pedido).toContain('lo inventado'); expect(pedido).not.toContain('700 caracteres o menos');
+  });
+  it('el peor turno posible (todos los reintentos al límite) cabe en el tiempo del flujo', () => {
+    const n = (ENCENDIDO['nodes'] as J[]).filter((x) => /Anthropic/.test(x['name']) && x['type'].endsWith('httpRequest'));
+    const ms = n.reduce((s, x) => { const veces = x['retryOnFail'] ? x['maxTries'] : 1; return s + veces * x['parameters'].options.timeout + (veces - 1) * (x['waitBetweenTries'] ?? 0); }, 0);
+    expect(n).toHaveLength(4); expect(ms).toBeLessThan(ENCENDIDO['settings'].executionTimeout * 1000 - 20_000);
   });
 });

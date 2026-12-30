@@ -169,7 +169,7 @@ describe('E5 · B · commit 2: bloque estable, contexto del turno, catálogo viv
     expect(u[1]!.text.startsWith('CONTEXTO DEL TURNO')).toBe(true);
     expect(u[1]!.text).toContain('AHORA: ');
     expect(u[0]!.text).toBe('<<<quiero la pieza uno>>>');
-    expect(c.generationConfig).toMatchObject({ maxOutputTokens: 900, responseMimeType: 'application/json' });
+    expect(c.generationConfig).toMatchObject({ maxOutputTokens: 1500, responseMimeType: 'application/json' });
   });
   it('el catálogo vivo compacto trae id, nombre, categoría, stock y precio de CADA pieza vendible, y solo esas', () => {
     const t = contextoDe(cuerpo(ctx()));

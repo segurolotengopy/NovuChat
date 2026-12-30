@@ -142,7 +142,10 @@ overrides:
   # Versión EXACTA y no la última: 8.0.5 salió el mismo 02/12; 8.0.4 es del
   # 30/11 y ya cierra todos los avisos. Alternativa descartada: una excepción en
   # .devsecops.yml para diecisiete avisos.
-  tar: 8.0.4
+  # 29/12/2026: dos avisos HIGH nuevos (CVE-2026-162092 / GHSA-q6pp-gp3x-fc7h, corregido
+  # en 8.1.4; CVE-2026-162048 / GHSA-qxp6-2fh7-hvwj, corregido en 8.1.5) y uno medio, corregido
+  # en 8.1.9. Se fija la menor que cierra los tres (publicada el 15/12); solo herramientas.
+  tar: 8.1.9
 
 packages:
   - web
