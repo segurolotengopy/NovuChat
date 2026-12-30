@@ -155,7 +155,7 @@ describe('regla 4 · un rango cuyos extremos son precios de piezas de familias d
 });
 
 describe('vxRedaccionLibre · las tres reglas de punta a punta, con el catálogo ficticio', () => {
-  const fuentes = [f('carrito.js'), f('montos-del-texto.js'), f('detectores-de-venta.js'), f('redaccion-ampliada.js'), f('texto-libre-del-modelo.js')];
+  const fuentes = [f('carrito.js'), f('montos-del-texto.js'), f('detectores-de-venta.js'), f('redaccion-ampliada.js'), f('voz-del-guion.js'), f('texto-libre-del-modelo.js')];
   // Las dependencias que no son de esta regla se reemplazan por piezas neutras (las funciones repetidas: gana la última).
   const stubs = 'function tmLimpiar(t) { return t; } function mtNombrarIds(t) { return t; } function vxAfirmaPagoRecibido() { return false; } function vxDatosDePagoInventados() { return false; } function vxNiegaSerIA() { return false; }';
   const L = ((): Fn => {

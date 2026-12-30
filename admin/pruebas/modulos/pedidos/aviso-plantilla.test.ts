@@ -131,6 +131,8 @@ describe('las variables, los textos y el estado del pago', () => {
     expect(M.apEstadoDelPago({ comprobante: true, resultado: 'cuadra' })).toBe('llegó; falta confirmarlo en el banco');
     expect(M.apEstadoDelPago({ comprobante: true, resultado: 'no_cuadra', diferencias: ['el monto no coincide con tu pedido', 'la cuenta de destino no es la del QR'] }))
       .toBe('llegó; falta confirmarlo en el banco. Revisar: el monto no coincide con el pedido, la cuenta de destino no es la del QR');
+    for (const suyo of ['tu', 'su']) expect(M.apEstadoDelPago({ comprobante: true, resultado: 'no_cuadra', diferencias: [`la fecha del comprobante es anterior a ${suyo} pedido`] }))
+      .toBe('llegó; falta confirmarlo en el banco. Revisar: la fecha del comprobante es anterior al pedido');
     for (const resultado of ['cuadra', 'aproximado', 'no_cuadra', 'sin_cotejo', 'en_revision'])
       expect(M.apEstadoDelPago({ comprobante: true, resultado })).not.toMatch(/acreditad|verificad|recibimos|pagad/i);
   });

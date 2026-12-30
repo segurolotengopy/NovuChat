@@ -318,7 +318,7 @@ function vdRedaccion(texto, textoCliente, vendibles) {
   });
   // Cantidades de existencias en palabras (dato `redaccion.sinCantidadesEnPalabras`): el texto se rechaza y sale el fijo.
   if (revisado !== '' && vdHablaDeExistencias(revisado)) return '';
-  return f.montosDelCatalogo ? vdSinImportesAjenos(revisado) : revisado;
+  return vdListaEnLineas(f.montosDelCatalogo ? vdSinImportesAjenos(revisado) : revisado);
 }
 
 // Los motivos de un aviso de consulta, como los lee el comercio.

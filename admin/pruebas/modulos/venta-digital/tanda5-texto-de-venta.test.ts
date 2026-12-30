@@ -10,7 +10,7 @@ import { RAIZ_REPO, leerFuentes } from '../../core/fuente-vm';
 const LIBS = [
   'Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/core/texto/frase.js', 'Flujos/src/core/sin-agente/ficha-venta.js', 'Flujos/src/modulos/venta-digital/ficha.js',
   'Flujos/src/core/texto/filtro-redaccion.js', 'Flujos/src/core/texto/filtro-redaccion-opciones.js', 'Flujos/src/core/texto/negativa-sin-respaldo.js', 'Flujos/src/core/texto/promesa-diferida.js',
-  'Flujos/src/modulos/venta-digital/texto-de-venta.js',
+  'Flujos/src/modulos/venta-digital/voz-del-guion.js', 'Flujos/src/modulos/venta-digital/texto-de-venta.js',
 ];
 type Fn = (...a: unknown[]) => unknown;
 const base = (extra: Record<string, unknown> = {}): Record<string, string> => ({

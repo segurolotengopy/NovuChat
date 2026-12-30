@@ -150,7 +150,7 @@ function apEstadoDelPago(o) {
   if (!o || o.comprobante !== true) return 'sin comprobante aún';
   const base = 'llegó; falta confirmarlo en el banco';
   const difs = [].concat(o.diferencias === undefined || o.diferencias === null ? [] : o.diferencias).filter((x) => typeof x === 'string' && x !== '')
-    .map((x) => x.replace(/\b(tu|su) pedido\b/g, 'el pedido'));
+    .map((x) => x.replace(/\ba (?:tu|su) pedido\b/g, 'al pedido').replace(/\b(tu|su) pedido\b/g, 'el pedido'));
   const detalle = difs.length ? difs.join(', ') : (Object.prototype.hasOwnProperty.call(AP_REVISAR, o.resultado) ? AP_REVISAR[o.resultado] : '');
   return detalle !== '' ? base + '. Revisar: ' + detalle : base;
 }
