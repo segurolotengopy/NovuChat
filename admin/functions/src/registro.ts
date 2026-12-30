@@ -50,7 +50,7 @@
  */
 export const IDS_MODULOS = [
   'productos', 'cobros', 'agenda', 'inventario', 'pedidos', 'catalogo-web',
-  'campanas', 'captacion', 'menu-interactivo', 'crm', 'venta-digital', 'crm-externo',
+  'campanas', 'captacion', 'menu-interactivo', 'crm', 'venta-digital', 'crm-externo', 'anuncios',
 ] as const;
 export type IdModulo = (typeof IDS_MODULOS)[number];
 
@@ -514,6 +514,15 @@ export const REGISTRO = [
     colecciones: ['salidaCrm', 'crmExterno', 'retirosCrm'], coleccionesRaiz: ['crmClaves'],
     almacenamiento: [], limites: [], pestanas: [], tablero: [], herramientas: [],
     functions: ['emitirEventoCrm', 'abrirCrmExterno'], flujosProgramados: [], ganchos: ['despuesDelTurno'], mensajes: 0,
+  },
+  {
+    // Reporte de anuncios (30/12/2026). Apagado por omisión: interruptor `tenants.modulos`. Hoy solo captura el clic
+    // (`clicsDeAnuncio`, solo servidor, 15 días); `anunciosDiarios` (lectura del admin) lo llena el barrido, que aún no existe.
+    modulo: 'anuncios', nombre: 'Anuncios', version: 1, dependeDe: [],
+    configuracion: [], camposEnNegocio: [],
+    colecciones: ['clicsDeAnuncio', 'anunciosDiarios'], coleccionesRaiz: [],
+    almacenamiento: [], limites: [], pestanas: [], tablero: [], herramientas: [],
+    functions: [], flujosProgramados: [], ganchos: ['despuesDelTurno'], mensajes: 0,
   },
 ] as const satisfies readonly Manifiesto[];
 

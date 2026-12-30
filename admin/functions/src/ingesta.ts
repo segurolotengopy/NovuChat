@@ -12,6 +12,7 @@ import {
 // necesita los importa de su módulo de origen.
 import { respuestaLibreParaElFlujo } from './core/conversacion/respuestaLibre.js';
 import { modulosDelTurno, type ContextoDelTurno } from './core/turno/ganchosDelTurno.js';
+import { prepararClicDeAnuncio } from './ganchos.js';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { onRequest } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
@@ -1091,6 +1092,11 @@ export const ingesta = onRequest(
         && (avisoConsumoPendiente(cuenta, periodo) || conModalidad))
         || (conModalidad && corteGuardado !== null));
       const metricasDoc = necesitaMetricas ? await tx.get(refMetricas) : null;
+      // Módulo `anuncios`: solo lee con el módulo encendido y un clic que guardar; la escritura va más abajo.
+      const anotarClicDeAnuncio = await prepararClicDeAnuncio(tx, db, {
+        tenantId, ficha, direccion: mensaje.direccion, bloqueado: bloqueadoPorContacto, conversacionId: idConversacion,
+        idMeta: mensaje.idMeta, adId: mensaje.adId, campanaId: mensaje.campanaId, ahoraMs,
+      });
       // RESPUESTA A LA CAMPAÑA SALIENTE: lee la baja y escribe baja + `campanaRespuesta` en ESTA transacción. Va aquí porque
       // es la última lectura y la primera escritura de la transacción viene después (Firestore exige lecturas primero).
       if (mensaje.evento === 'campana_respuesta' && mensaje.direccion === 'entrante') {
@@ -1109,6 +1115,7 @@ export const ingesta = onRequest(
       const avisoConsumo = metricasDoc
         ? avisoDeConsumo(cuenta, (Number.isFinite(previasDelMes) ? previasDelMes : 0) + 1, periodo)
         : null;
+      anotarClicDeAnuncio();
 
       // -------------------------------------------------------------------
       // EL PREPAGO (bloque A-0, `DISENO.md` §4undecies.3). Sin modalidad, o

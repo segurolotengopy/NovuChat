@@ -5,6 +5,7 @@ import { nombreDeProductoApto } from './modulos/productos/nombreSeguro.js';
 import { crearAprobarTerminoProducto } from './plataforma/aprobarTerminoProducto.js';
 import { crearQuitarUsuario } from './central/usuarios.js';
 import { crearBajaTenant, crearSuspenderTenant } from './plataforma/tenants.js';
+export { prepararClicDeAnuncio } from './modulos/anuncios/alTurno.js';
 export { alTurnoCampanas } from './modulos/campanas/alTurno.js';
 export { crmParaElFlujo } from './modulos/crm/crm.js';
 export { alTurnoCaptacion } from './modulos/captacion/alTurno.js';
