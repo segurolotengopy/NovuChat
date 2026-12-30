@@ -17,9 +17,10 @@ staging y Meta son informados. Detalle en `bitacora/2026-12.md`.
 - **Servidor y consola:** `v0.49.0` (`18ac8024`). En `main` y **fuera** de esa versión: #1506 (recibo con
   NovuTienda, apagado) y #1507 (script de accesos). «Abrir CRM» y el retiro de contactos, apagados. La copia
   hacia el CRM propio, encendida en seis comercios desde el 28/12.
-- **Casa Bermejo:** vivo = `1513702a7`, 90 nodos (29/12 21:50). Probado con el guion breve; el vigente de los
-  clientes, solo con IA real en local. Su nombre y su guion se leen de la base: publicar el flujo no los
-  cambia. Sin verificar: teléfono +54, QR vencido y entrada desde un anuncio.
+- **Casa Bermejo:** vivo = `1513702a7`, 90 nodos (29/12 21:50). Guion vigente para todos: el breve (versión 3,
+  anterior 1, desde las 21:54), con la guía por m². Su nombre y su guion se leen de la base: publicar el
+  flujo no los cambia. Sin verificar: compra completa con ese guion, precio «desde» por categoría (en la
+  prueba no salió), teléfono +54, QR vencido y entrada desde un anuncio.
 - **Walisuma:** vivo = `1513702a7`, 89 nodos (29/12 21:51); sábado en Santa Cruz respondido bien.
   Despedida por consola encendida para todos. Sin verificar en esta versión: pedido completo con QR, QR
   vencido y anuncio.
@@ -42,8 +43,8 @@ staging y Meta son informados. Detalle en `bitacora/2026-12.md`.
 
 1. Cerrar #1504.
 2. Q'Taco: de 10:00 a 12:00, solo delivery (decidido; por construir).
-3. Casa Bermejo: guion breve, en prueba solo para un teléfono; aviso que falta tras «gracias» y la ciudad,
-   y con ciudades que parecen un color.
+3. Casa Bermejo: comprobar con el guion vigente una compra completa y el precio «desde»; aviso que falta
+   tras «gracias» y la ciudad, y con ciudades que parecen un color.
 4. Reporte de anuncios, después de lo pendiente con Casa Bermejo (venta = la que confirma una persona).
 5. Arrastre, sin revalidar: entrada del receptor y línea para el Demo A; publicar Q'Taco PR-4a/4b; llave de
    la API de n8n «NovuChat» (vencía el 27/11).
