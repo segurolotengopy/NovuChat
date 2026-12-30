@@ -1480,7 +1480,7 @@
  "emergencia": {
   "normal": {
    "aPaciente": [
-    "Comunícate AHORA con recepción tocando el botón. Ya le avisé al doctor.",
+    "Comunícate AHORA con recepción tocando el botón.",
     "Escribir a recepción"
    ],
    "aOtros": [
@@ -1489,9 +1489,9 @@
   },
   "respaldo": {
    "aPaciente": [
-    "Comunícate AHORA con recepción tocando el botón. Ya le avisé al doctor.",
+    "Comunícate AHORA con recepción tocando el botón.",
     "Escribir a recepción",
-    "Comunícate AHORA con recepción tocando el botón. Ya le avisé al doctor.\n\nEscríbele aquí: https://wa.me/59100000001?text=EMERGENCIA%3A%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+    "Comunícate AHORA con recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=EMERGENCIA%3A%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
    ],
    "aOtros": [
     "Mamá de Ana | 59100000011 | emergencia, mi bebé no respira"
@@ -1501,7 +1501,7 @@
  "emergencia_con_texto_por_defecto": {
   "normal": {
    "aPaciente": [
-    "Comunícate AHORA con recepción tocando el botón. Ya le avisé al doctor.",
+    "Comunícate AHORA con recepción tocando el botón.",
     "Escribir a recepción"
    ],
    "aOtros": [
@@ -1510,9 +1510,9 @@
   },
   "respaldo": {
    "aPaciente": [
-    "Comunícate AHORA con recepción tocando el botón. Ya le avisé al doctor.",
+    "Comunícate AHORA con recepción tocando el botón.",
     "Escribir a recepción",
-    "Comunícate AHORA con recepción tocando el botón. Ya le avisé al doctor.\n\nEscríbele aquí: https://wa.me/59100000001?text=EMERGENCIA%3A%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+    "Comunícate AHORA con recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=EMERGENCIA%3A%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
    ],
    "aOtros": [
     "Mamá de Ana | 59100000011 | emergencia"

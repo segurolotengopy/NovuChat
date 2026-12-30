@@ -11,6 +11,27 @@ Los archivos se pegan delante del código de un nodo Code de n8n (`librerias` de
 ## `detalle-del-modelo.js` (prefijo `dd`)
 El `detalle` de una línea que propone el modelo es texto libre que el cliente lee junto al producto: **solo variantes** (lista positiva). Pasan las etiquetas neutras (color, talla, medida…; solas no bastan), los colores y matices de una lista cerrada, los números con etiqueta o unidad, las tallas XS a XXXL y las unidades, siempre que los haya escrito el cliente (este turno o los que el modelo recuerda, nunca lo del asistente) o estén en el detalle que la línea ya tenía, y las palabras del nombre de ese producto (la descripción no cuenta). El detalle se corta en la primera palabra que no vale; con una negación o sin ningún valor queda vacío. El detalle que la línea ya tenía no se toca. Depende de `vcNorm` (`carrito.js`); los recuerdos se los pasa el armador (`kxRecientes`).
 
+## `respaldo-en-el-turno.js` (prefijo `re`)
+Envuelve `vdResolverModelo` cuando el flujo lleva el control de respaldo (va después de `motor.js`; sin el control, o con la respuesta aprobada, no cambia nada). Con `respaldo: 'fija'` resuelve el pedido, la entrega y la ficha igual y responde con el pase a recepción (botón y aviso) en lugar del texto del modelo. **No toca el `detalle` de las líneas:** la revisión mira el mensaje al cliente y no ese campo, que queda como lo propone el modelo.
+
+## `ofrecimiento-de-pase.js` (prefijo `op`)
+«Pasar solo si acepta» (botón de Andres, 28/12/2026), con el dato `ofrecimientoSinPase: "true"` del comercio. **En la duda, pasa.** Un ofrecimiento («si buscas por mayor, te paso con recepción») sale completo, sin pase ni aviso, solo si se cumple todo; en cualquier otro caso pasa y avisa como sin la pieza:
+
+- **el ofrecimiento** es de una de cuatro clases (por mayor; ciudad del envío, sola o con el producto; monto exacto del envío; capacidad del equipo), no trae en su oración antes de la condición nada más que de qué depende el costo («el costo exacto depende del tamaño y tu localidad; si me dices…»), y detrás del pase no queda nada o queda solo para qué es («para cotizarte precios mayoristas», `opFinalidad`);
+- **la respuesta** no declara un dato que falta, no trae otra promesa ni otra pregunta de sí o no;
+- **el mensaje del cliente** es, entero, una consulta de compra de la lista `OP_CONSULTAS`: precio, disponibilidad, modelos, capacidad o envío antes de comprar. Una palabra de más, una falta de ortografía, un «gracias» o una pregunta por el pago o la garantía bastan para que pase;
+- **no hay** un pedido, un QR ni un alias en curso (`opPedidoEnCurso`). En el turno en que nace un pedido el texto lo arma el código, sin ofrecimiento.
+
+Pasan también, aunque el asistente solo pregunte «¿quieres que te pase…?»: un daño, una urgencia, una falla, un pago hecho o un pedido no recibido, una respuesta que lamenta o nombra un problema, y la marca `quiereHablar` del modelo.
+
+El código guarda en la ficha (`ofrecePase`) lo que ofreció, solo para el turno siguiente y por 30 minutos, y pasa si el cliente acepta o cumple la condición. Si mientras tanto aparece un pedido, un QR o un alias, ya no se acepta: el «sí» es del pedido. Confirmar, pagar o elegir un producto no acepta, salvo que repita lo ofrecido. Lo ofrecido va en el motivo del aviso, no en el mensaje del cliente.
+
+Si la condición ya está en el mensaje del cliente (preguntó cuánto cuesta el envío, o dijo su provincia y solo faltaba la ciudad), pasa en el turno. Tras un ofrecimiento del envío, el turno siguiente PASA, salvo que el mensaje sea, entero, un rechazo, un saludo, una consulta de compra (`opClienteCompra`) o solo el producto (`opSoloProducto`): en la duda, pasa (botón de Andres, 29/12/2026). Mientras no pase, el ofrecimiento sigue vigente 30 minutos (`opSigue`); un «sí» de esos turnos ya no lo acepta. Con dos ofrecimientos en el mensaje y uno de las clases nuevas, pasa.
+
+Tras un pase, `opEsperaPersona` («¿ya me van a atender?», «nadie me responde»; «ya me atendieron» no es esperar) pasa por código, y `opMarcaHeredada` descarta la marca `quiereHablar` cuando el mensaje es solo un saludo o una consulta de compra (un «sí» o un «dale» valen): la marca habla del turno, no del historial. El historial que ve el modelo lo limpia `kxSinPases` (`contexto-del-modelo.js`): la ficha guarda todo. La nota del pase dice solo que se pasó, no que esté atendido; va al modelo y no a la revisión, y falta si el aviso no salió. El pedido de una persona se retira solo si es el mensaje entero (`opSoloPidePersona`): un reclamo que venga con él se queda.
+
+`ofrecimiento-equivalencia.test.ts` compara encendido contra apagado y fija la lista cerrada de los casos en que el primero no avisa. Una consulta nueva entra primero ahí.
+
 ## `cobro.js` y `avisos.js`
 Cabecera neutra + el cuerpo de las copias actuales, idéntico byte a byte desde la primera línea en blanco. `admin/pruebas/venta-digital-base.test.ts` exige que cada copia sea «su cabecera + este cuerpo». Si el cuerpo cambia aquí, las copias migran.
 

@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RAIZ_REPO } from '../../core/fuente-vm';
+import { sinProteccionNiAlerta } from '../../lib/reporte-entrante';
 import { sinElControl } from './mundo';
 
 const leer = (r: string): string => readFileSync(join(RAIZ_REPO, r), 'utf8');
@@ -66,8 +67,11 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 26/12/2026: re-fijadas por las respuestas del modelo sin respaldo (promesa con el QR abierto o el pedido listo, dólares en palabras); sin cambio de nodos ni de mensajes al cliente.
   // 26/12/2026: re-fijadas SOLO por los datos de Configuración en cada turno, apagados (`datos-de-consola.js`, `voz-del-guion.js`, las marcas del guion y `vozDeConsola`); con el interruptor apagado, mensajes y prompt iguales (`datos-de-consola-flujo.test.ts`); sin cambio de nodos ni de mensajes por conversación.
   // 26/12/2026: re-fijadas por el filtro del `detalle` de las líneas que propone el modelo (`detalle-del-modelo.js`) y un comentario del recorte de envío; sin cambio de nodos ni de mensajes.
-  'casa-bermejo.json': '5dec86f3-b9246b7d-bcf4c6c2-f1f69950-ff5bbd31-e43be1e2-a5b53c8b-2a171756'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': 'be8210f2-7e989d68-82a9a2c2-db24893b-8e2b03c6-88542c19-654a4ac8-7dbc298c'.replace(/-/g, ''),
+  // 28/12/2026: re-fijadas por el orden de precios en código y «equipo» como aparato (`redaccion-ampliada.js`, `texto-libre-del-modelo.js`); sin cambio de nodos ni de mensajes agregados.
+  // 28/12/2026: re-fijadas por los dos avisos al comercio (consulta y confirmación): «Armar avisos» y «Config base»; sin cambio de nodos ni de mensajes por conversación.
+  // 29/12/2026: re-fijadas por «pasar solo si acepta» y la red de cobros del método libre (`ofrecimiento-de-pase.js`, `texto-libre-del-modelo.js`), sobre los dos avisos; sin cambio de nodos ni de mensajes agregados.
+  'casa-bermejo.json': 'aa176505-10791258-26786404-2844af43-7c47d02a-d414746a-4d8d8956-39ad6447'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': 'd3899b04-ac9e1080-1f2600ac-9eae15ee-3f247bd9-e222d063-db81fc3b-5ebf6c2d'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
@@ -76,7 +80,8 @@ describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativ
       const hoy = leer(`Flujos/clientes/casa-bermejo/${archivo}`);
       expect(hoy.split(esc(NUEVA)).length - 1, 'la pieza nueva está incluida').toBeGreaterThan(0);
       // 26/12/2026: el control de respaldo se compara aparte (`control-de-respaldo-flujo.test.ts`); sin él, los bytes son los de antes de encenderlo.
-      const sinControl = JSON.stringify(sinElControl(JSON.parse(hoy)), null, 2) + '\n';
+      // 28/12/2026: `sinProteccionNiAlerta` quita SOLO el campo `riesgo` del reporte entrante y la alerta de envío incierto; las huellas no se tocan.
+      const sinControl = JSON.stringify(sinElControl(sinProteccionNiAlerta(JSON.parse(hoy))), null, 2) + '\n';
       const devuelto = sinControl.split(esc(NUEVA)).join(esc(VIEJA));
       expect(sha(devuelto)).toBe(huella);
     });

@@ -2,15 +2,17 @@
  * `scripts/plataforma/datos-asistente.mjs --accion consola`, con una base EN MEMORIA y un flujo FICTICIO (sin emulador).
  * Se escribe negando: el seco no escribe, lo que el flujo no soporta no se enciende y la auditoría no lleva valores.
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import * as validador from '../../functions/src/central/asistente/datosAsistente.js';
-import { CAMPOS_DE_CONSOLA, datosDeConsolaParaElFlujo } from '../../functions/src/central/asistente/datosDeConsola.js';
+import { CAMPOS_DE_CONSOLA, datosDeConsolaParaElFlujo, huellaDeTexto } from '../../functions/src/central/asistente/datosDeConsola.js';
+import { IDS_RESPUESTAS } from '../../functions/src/central/campos-del-asistente.js';
 import { leerTelefonosDePrueba } from '../../functions/src/core/conversacion/salidaCampana.js';
 // @ts-expect-error script sin tipos
-import { CAMPOS_DE_CONSOLA as DEL_SCRIPT, analizarArgumentos, diasQuePisanElCierrePorTienda, ejecutar } from '../../scripts/plataforma/datos-asistente.mjs';
+import { CAMPOS_DE_CONSOLA as DEL_SCRIPT, RESPUESTAS_EN_EL_FLUJO, analizarArgumentos, diasQuePisanElCierrePorTienda, ejecutar } from '../../scripts/plataforma/datos-asistente.mjs';
 
 const T = 'consola-ficticia';
 const dir = mkdtempSync(join(tmpdir(), 'consola-script-'));
@@ -53,17 +55,21 @@ const db = {
 const NEGOCIO = {
   horarios: { lun: '10:00-19:00', mar: '10:00-19:00', mie: '10:00-19:00', jue: '10:00-19:00', vie: '10:00-19:00', sab: '10:00-17:00', dom: 'cerrado' },
   tratamiento: 'usted', estiloEmojis: 'ninguno', mensajeCierre: 'Gracias por escribirnos.', mensajeErrorTemporal: 'Tuvimos un inconveniente.',
+  mensajeSaludo: 'Hola, soy el asistente de la tienda.',
+  mensajes: { hablarConPersona: 'Le paso con el equipo.', imagen: 'Cuénteme por escrito qué busca.' },
 };
+const APROBADOS = Object.fromEntries((['mensajeCierre', 'mensajeErrorTemporal', 'mensajeSaludo'] as const).map((c) => [c, huellaDeTexto(NEGOCIO[c])]).concat(Object.entries(NEGOCIO.mensajes).map(([k, v]) => [k, huellaDeTexto(v)])));
 const BASE: Record<string, unknown> = {
   tenantId: T,
   promptVoz: 'Atiendes la tienda ficticia.\n{TRATO}\n{EMOJIS}',
   frasesSalida: JSON.stringify({ 'g.despedidaTu': 'Chao', 'g.despedidaUsted': 'Hasta luego' }),
-  derivacionIntros: JSON.stringify({ modelo_caido: 'Hubo un inconveniente.' }),
+  derivacionIntros: JSON.stringify({ modelo_caido: 'Hubo un inconveniente.', quiere_hablar: 'Lo ve el equipo.' }),
+  textos: JSON.stringify({ imagen: 'No veo la imagen.' }),
   vozDeConsola: JSON.stringify({ trato: { base: 'A', tu: 'B', usted: 'C' }, emojis: { base: 'D', ninguno: 'E', pocos: 'F', muchos: 'G' } }),
   horarioCierresPorTienda: '6:Centro:17:00,6:Sur:15:00',
 };
 let n = 0;
-const flujo = (cambios: Record<string, unknown> = {}, codigo = 'function datosDeConsola() {}') => {
+const flujo = (cambios: Record<string, unknown> = {}, codigo = 'const DC_RESPUESTAS = {}; function datosDeConsola() {} function vdSaludo() {}') => {
   const ruta = join(dir, `f${n++}.json`);
   const base = Object.entries({ ...BASE, ...cambios }).filter(([, v]) => v !== undefined).map(([name, value]) => ({ name, value }));
   writeFileSync(ruta, JSON.stringify({ nodes: [
@@ -78,7 +84,7 @@ const texto = () => salida.join('\n');
 const consola = async (campos: string, extra: Record<string, unknown> = {}): Promise<number> => {
   salida = [];
   return ejecutar({ tenant: T, accion: 'consola', entorno: 'emulador', campos, flujo: flujo(), respaldo: join(dir, `r${n++}`, 'r.json'), ...extra }, {
-    db, FieldValue, validador, leerTelefonos: leerTelefonosDePrueba, datosDeConsola: datosDeConsolaParaElFlujo,
+    db, FieldValue, validador, leerTelefonos: leerTelefonosDePrueba, datosDeConsola: datosDeConsolaParaElFlujo, huellaDeTexto,
     log: (l: string) => salida.push(l), cargar: async () => { throw new Error('consola no carga Flujos/'); },
   }) as Promise<number>;
 };
@@ -86,6 +92,13 @@ const interruptor = () => docs.get(`tenants/${T}`)!['datosAsistente'] as Doc | u
 const asientos = () => [...docs.entries()].filter(([k]) => k.includes('/auditoria/')).map(([, v]) => v);
 const negocio = (cambios: Doc) => docs.set(`tenants/${T}/config/negocio`, { ...NEGOCIO, ...cambios });
 beforeEach(() => { docs = new Map([[`tenants/${T}`, { estado: 'activo' }]]); negocio({}); });
+
+/** Como se opera: el seco muestra la huella de los textos y esa huella va en `--aplicar`. */
+const encender = async (campos: string, extra: Record<string, unknown> = {}): Promise<number> => {
+  await consola(campos);
+  const textos = /se aprueban: ([0-9a-f]{32})/.exec(texto())?.[1];
+  return consola(campos, { aplicar: true, 'aprobado-por': 'prueba', textos, ...extra });
+};
 
 const TODOS = CAMPOS_DE_CONSOLA.join(',');
 
@@ -103,12 +116,12 @@ describe('consola', () => {
 
   it('aplicar escribe solo `consola`, con los nombres en la auditoría y sin valores', async () => {
     docs.set(`tenants/${T}`, { datosAsistente: { activo: false, telefonosDePrueba: ['59170000001'] } });
-    expect(await consola(TODOS, { aplicar: true, soloPrueba: true, 'aprobado-por': 'prueba' })).toBe(0);
-    expect(interruptor()).toEqual({ activo: false, telefonosDePrueba: ['59170000001'], consola: { campos: [...CAMPOS_DE_CONSOLA], soloPrueba: true } });
+    expect(await encender(TODOS, { soloPrueba: true })).toBe(0);
+    expect(interruptor()).toEqual({ activo: false, telefonosDePrueba: ['59170000001'], consola: { campos: [...CAMPOS_DE_CONSOLA], soloPrueba: true, aprobados: APROBADOS } });
     expect(asientos()).toHaveLength(1);
     expect(asientos()[0]).toMatchObject({ operacion: 'consola', campos: [...CAMPOS_DE_CONSOLA], soloPrueba: true });
     const asiento = JSON.stringify(asientos()[0]);
-    for (const valor of [NEGOCIO.mensajeCierre, NEGOCIO.mensajeErrorTemporal, '10:00', 'usted', '5917']) expect(asiento).not.toContain(valor);
+    for (const valor of [NEGOCIO.mensajeCierre, NEGOCIO.mensajeErrorTemporal, NEGOCIO.mensajeSaludo, '10:00', 'usted', '5917']) expect(asiento).not.toContain(valor);
   });
 
   it.each([
@@ -117,6 +130,10 @@ describe('consola', () => {
     ['mensaje inválido', 'mensajeCierre', { mensajeCierre: 'Su pago fue acreditado.' }, {}],
     ['sin despedida', 'mensajeCierre', {}, { frasesSalida: '{}' }],
     ['sin introducción de error', 'mensajeErrorTemporal', {}, { derivacionIntros: '{}' }],
+    ['respuesta inválida', 'mensajes', { mensajes: { imagen: 'Su pago fue acreditado.' } }, {}],
+    ['respuesta que el flujo no tiene', 'mensajes', { mensajes: { audioLargo: 'Muy largo.' } }, {}],
+    ['respuestas sin escribir', 'mensajes', { mensajes: {} }, {}],
+    ['saludo sin presentarse', 'mensajeSaludo', { mensajeSaludo: 'Hola, soy Carla.' }, {}],
     ['sin {TRATO}', 'tratamiento', {}, { promptVoz: '{EMOJIS}' }],
     ['sin {EMOJIS}', 'estiloEmojis', {}, { promptVoz: '{TRATO}' }],
     ['sin la opción', 'tratamiento', {}, { vozDeConsola: undefined }],
@@ -126,6 +143,47 @@ describe('consola', () => {
     expect(await consola(`horario,${campo}`.replace('horario,horario', 'horario'), { flujo: flujo(base), aplicar: true })).toBe(2);
     expect(interruptor()).toBeUndefined();
     expect(asientos()).toEqual([]);
+  });
+
+  it('un texto editado después de encender se aprueba repitiendo la acción', async () => {
+    expect(await encender('mensajeSaludo')).toBe(0);
+    expect(await encender('mensajeSaludo')).toBe(0);
+    expect(texto()).toContain('Sin diferencias');
+    negocio({ mensajeSaludo: 'Buenas, soy el asistente nuevo.' });
+    expect(await encender('mensajeSaludo')).toBe(0);
+    expect((interruptor()!['consola'] as Doc)['aprobados']).toEqual({ mensajeSaludo: huellaDeTexto('Buenas, soy el asistente nuevo.') });
+    expect(asientos()).toHaveLength(2);
+  });
+
+  it('NEGADO: aplicar un texto sin su huella, o cambiado después del seco', async () => {
+    const op = { aplicar: true, 'aprobado-por': 'prueba' };
+    expect(await consola('mensajeSaludo', op)).toBe(2);
+    expect(await consola('mensajeSaludo')).toBe(1);
+    const textos = /se aprueban: ([0-9a-f]{32})/.exec(texto())![1];
+    negocio({ mensajeSaludo: 'Hola, soy el asistente cambiado.' });
+    expect(await consola('mensajeSaludo', { ...op, textos })).toBe(2);
+    expect(interruptor()).toBeUndefined();
+  });
+
+  it('NEGADO: el saludo, en un flujo que todavía no lo usa', async () => {
+    expect(await consola('mensajeSaludo', { flujo: flujo({}, 'function datosDeConsola() {}'), aplicar: true, 'aprobado-por': 'prueba' })).toBe(2);
+    expect(interruptor()).toBeUndefined();
+  });
+
+  it('NEGADO: las respuestas, en un flujo que todavía no las usa', async () => {
+    expect(await consola('mensajes', { flujo: flujo({}, 'function datosDeConsola() {}'), aplicar: true, 'aprobado-por': 'prueba' })).toBe(2);
+    expect(interruptor()).toBeUndefined();
+  });
+
+  it('la despedida se admite sin frase propia si el flujo la decide por código', async () => {
+    const con = flujo({ frasesSalida: undefined }, "function datosDeConsola() {} salir({ tipo: 'despedida' });");
+    expect(await consola('mensajeCierre', { flujo: con })).toBe(1);
+  });
+
+  it('la tabla de respuestas del script es la del servidor y la del flujo', () => {
+    expect(Object.keys(RESPUESTAS_EN_EL_FLUJO)).toEqual([...IDS_RESPUESTAS]);
+    const fuente = readFileSync(new URL('../../../Flujos/src/core/datos/datos-de-consola.js', import.meta.url), 'utf8');
+    expect({ ...(runInNewContext(`${fuente};DC_RESPUESTAS`) as object) }).toEqual(RESPUESTAS_EN_EL_FLUJO);
   });
 
   it('NEGADO: un flujo que no lee datos de Configuración', async () => {

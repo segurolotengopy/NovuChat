@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { collection, doc, limit, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore';
+import { collection, deleteField, doc, limit, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore';
 import { useParams } from 'react-router-dom';
 import { db } from '../../core/lib/firebase';
 import { TextoSeguro } from '../componentes/TextoSeguro';
@@ -82,7 +82,7 @@ export function Conversaciones() {
   async function cambiarNoContactar(id: string, valor: boolean) {
     setError(null);
     try {
-      await updateDoc(doc(db, 'tenants', tenantId, 'conversaciones', id), { noContactar: valor });
+      await updateDoc(doc(db, 'tenants', tenantId, 'conversaciones', id), { noContactar: valor, noContactarSinPedido: deleteField() });
     } catch {
       setError('No se pudo cambiar «No contactar». Vuelva a intentarlo.');
     }

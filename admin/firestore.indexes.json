@@ -215,6 +215,20 @@
   ],
   "fieldOverrides": [
     {
+      "collectionGroup": "retirosCrm",
+      "fieldPath": "estado",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
       "collectionGroup": "config",
       "fieldPath": "cobroReal.ficha",
       "indexes": [

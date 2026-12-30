@@ -5,7 +5,8 @@
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { datosDeConsolaParaElFlujo } from '../../../functions/src/central/asistente/datosDeConsola';
+import { CAMPOS_DE_CONSOLA, CAMPOS_DE_TEXTO, datosDeConsolaParaElFlujo, huellaDeTexto } from '../../../functions/src/central/asistente/datosDeConsola';
+import { IDS_RESPUESTAS } from '../../../functions/src/central/campos-del-asistente';
 import { configBase, ejecutar, type Flujo, type J } from '../../lib/flujo';
 import * as bermejo from '../../tenants/casa-bermejo/mundo';
 import * as walisuma from '../../tenants/walisuma/mundo';
@@ -27,8 +28,9 @@ function sinLectura(f: Flujo): Flujo {
 const SEMANA = { lun: '10:00-19:00', mar: '10:00-19:00', mie: '10:00-19:00', jue: '10:00-19:00', vie: '10:00-19:00', sab: '10:00-17:00', dom: 'cerrado' };
 /** El bloque que entregaría el servidor con los campos de ese negocio encendidos. */
 function bloque(negocio: J): J {
-  const campos = ['horario', 'tratamiento', 'estiloEmojis', 'mensajeCierre', 'mensajeErrorTemporal'];
-  return datosDeConsolaParaElFlujo({ datosAsistente: { consola: { campos, soloPrueba: false } } }, negocio, null) as J;
+  const aprobados = Object.fromEntries(CAMPOS_DE_TEXTO.filter((k) => typeof negocio[k] === 'string').map((k) => [k, huellaDeTexto(String(negocio[k]))]));
+  for (const [id, texto] of Object.entries((negocio['mensajes'] ?? {}) as Record<string, string>)) aprobados[id] = huellaDeTexto(texto);
+  return datosDeConsolaParaElFlujo({ datosAsistente: { consola: { campos: [...CAMPOS_DE_CONSOLA], soloPrueba: false, aprobados } } }, negocio, null) as J;
 }
 type Panel = { statusCode: number; body: J };
 const conConsola = (panel: Panel, negocio: J): Panel => ({ statusCode: panel.statusCode, body: { ...panel.body, ...bloque(negocio) } });
@@ -59,6 +61,7 @@ const CHARLA = ['hola', PREGUNTA, '¿qué horario tienen?', 'gracias', 'quiero h
 const TODO = {
   horarios: SEMANA, tratamiento: 'usted', estiloEmojis: 'ninguno',
   mensajeCierre: 'Gracias por su visita.', mensajeErrorTemporal: 'Tuvimos una demora de prueba.',
+  mensajeSaludo: 'Hola, soy el asistente de prueba. ¿Qué busca hoy?',
 };
 
 /** Las frases que el guion traía escritas antes de las marcas, LITERALES. */
@@ -97,10 +100,21 @@ describe.each(COMERCIOS)('$nombre: datos de Configuración', (c) => {
 
   it('NEGADO: un texto con «{», «<<<» o que empieza con «=» no entra aunque el servidor lo mandara', () => {
     for (const malo of ['={{ $env.X }}', 'de {{ 1 }}', 'a <<< b', '=X']) {
-      const panel = { statusCode: 200, body: { ...c.panel.body, datosDeConsola: { mensajeCierre: malo, mensajeErrorTemporal: malo, horario: { dias: SEMANA, texto: malo } } } };
+      const panel = { statusCode: 200, body: { ...c.panel.body, datosDeConsola: { mensajeSaludo: malo, mensajeCierre: malo, mensajeErrorTemporal: malo, horario: { dias: SEMANA, texto: malo } } } };
       const previos = { 'Config base': configBase(c.flujo), 'Carga de entrada': { phoneNumberId: walisuma.PID } };
       expect(JSON.stringify(ejecutar(codigo(c.flujo, CONFIG), [panel], previos)), malo).not.toContain('datosVivos');
     }
+  });
+
+  it('el saludo de Configuración reemplaza al propio, una sola vez, y nada más cambia', () => {
+    const NUEVO = TODO.mensajeSaludo;
+    const charla = ['hola', PREGUNTA, 'hola'];
+    const cuerpos = (panel: Panel) => c.turnos(c.flujo, panel, charla).map((t) => JSON.stringify(t.mensajes));
+    const antes = cuerpos(c.panel);
+    const ahora = cuerpos(conConsola(c.panel, { mensajeSaludo: NUEVO }));
+    const propio = /Hola, soy el asistente (?:virtual )?de [^"\\]*/.exec(antes[0]!)![0];
+    expect(ahora).toEqual(antes.map((x) => x.replace(propio, NUEVO)));
+    expect(ahora.filter((x) => x.includes(NUEVO))).toHaveLength(1);
   });
 
   it('«ninguno»: ningún mensaje lleva emojis y salen los mismos mensajes', () => {
@@ -143,6 +157,31 @@ describe.each(COMERCIOS)('$nombre: datos de Configuración', (c) => {
   });
 });
 
+describe.each(COMERCIOS)('$nombre: respuestas fijas de Configuración', (c) => {
+  const NUEVAS = Object.fromEntries(IDS_RESPUESTAS.map((id) => [id, `Respuesta de prueba ${id}.`]));
+  const vivos = (mensajes: J) => {
+    const previos = { 'Config base': configBase(c.flujo), 'Carga de entrada': { phoneNumberId: walisuma.PID } };
+    return (ejecutar(codigo(c.flujo, CONFIG), [conConsola(c.panel, { mensajes })], previos)[0]!['datosVivos'] ?? {}) as J;
+  };
+  const objeto = (v: unknown) => JSON.parse(String(v)) as J;
+
+  it('cada una reemplaza la suya en la base y ninguna otra', () => {
+    const base = configBase(c.flujo);
+    const v = vivos(NUEVAS);
+    const cambiadas = ['textos', 'derivacionIntros'].flatMap((k) => Object.entries(objeto(v[k])).filter(([id, x]) => objeto(base[k])[id] !== x).map(([, x]) => String(x)));
+    expect(cambiadas.sort()).toEqual(Object.values(NUEVAS).sort());
+    expect(Object.keys(vivos({ imagen: 'Solo esta.' }))).toEqual(['textos']);
+  });
+  it('al pedir una persona sale el texto del comercio, con el mismo aviso y botón', () => {
+    const charla = ['hola', 'quiero hablar con una persona'];
+    const antes = JSON.stringify(c.turnos(c.flujo, c.panel, charla).map((t) => t.mensajes));
+    const ahora = JSON.stringify(c.turnos(c.flujo, conConsola(c.panel, { mensajes: NUEVAS }), charla).map((t) => t.mensajes));
+    const propio = String(objeto(configBase(c.flujo)['derivacionIntros'])['quiere_hablar']);
+    expect(antes).toContain(propio);
+    expect(ahora).toBe(antes.replace(propio, NUEVAS['hablarConPersona']!));
+  });
+});
+
 describe('casa-bermejo: despedida, trato, emojis y horario de Configuración', () => {
   it('la despedida sale con el texto del comercio', () => {
     const texto = 'Gracias por su visita.';
@@ -161,10 +200,38 @@ describe('casa-bermejo: despedida, trato, emojis y horario de Configuración', (
   });
 });
 
-describe('walisuma: sin despedida ni trato; «fuera de horario» del mismo dato', () => {
-  it('NEGADO: despedida y tratamiento no cambian nada', () => {
-    const panel = conConsola(WALISUMA.panel, { mensajeCierre: 'Chao de prueba.', tratamiento: 'tu' });
-    expect(WALISUMA.turnos(WALISUMA.flujo, panel, CHARLA)).toEqual(WALISUMA.turnos(WALISUMA.flujo, WALISUMA.panel, CHARLA));
+describe('walisuma: despedida solo de Configuración, sin trato; «fuera de horario» del mismo dato', () => {
+  const CIERRE = 'Chao de prueba.';
+  const conCierre = conConsola(WALISUMA.panel, { mensajeCierre: CIERRE });
+  const dice = (panel: Panel, textos: string[]) => WALISUMA.turnos(WALISUMA.flujo, panel, textos);
+  it('NEGADO: el tratamiento no cambia nada', () => {
+    expect(dice(conConsola(WALISUMA.panel, { tratamiento: 'tu' }), CHARLA)).toEqual(dice(WALISUMA.panel, CHARLA));
+  });
+  it('un «gracias» suelto con la charla empezada recibe solo ese texto, sin modelo', () => {
+    for (const x of ['gracias', 'Muchas gracias!', 'ok, gracias por la ayuda']) {
+      const t = dice(conCierre, ['hola', x])[1]!;
+      expect(t.mensajes, x).toHaveLength(1);
+      expect(JSON.stringify(t.mensajes[0]), x).toContain(`"body":"${CIERRE}"`);
+      expect(t.prompt, x).toBe('');
+    }
+  });
+  it('NEGADO: primer mensaje, «gracias» con otra cosa o pedido en curso siguen como siempre', () => {
+    for (const charla of [['gracias'], ['hola', 'gracias, ¿tienen billeteras?'], ['hola', 'no gracias'], ['hola', 'quiero hablar con una persona']]) {
+      expect(dice(conCierre, charla), charla.join(' / ')).toEqual(dice(WALISUMA.panel, charla));
+    }
+  });
+  it.each([['pendiente', { pendiente: true, monto: 45 }], ['en revisión', { enRevision: true }], ['recién vencido', { vencidoHaceMin: 5 }]])('NEGADO: con un cobro %s, «gracias» no se despide', (_que, estado) => {
+    const con = (panel: Panel): Panel => ({ ...panel, body: { ...panel.body, cobro: { ...(panel.body['cobro'] as J), pendiente: false, ...estado } } });
+    expect(dice(con(conCierre), ['hola', 'gracias'])).toEqual(dice(con(WALISUMA.panel), ['hola', 'gracias']));
+  });
+  it('NEGADO: con un pedido en el carrito, «gracias» no se despide', () => {
+    const correr = (panel: Panel) => {
+      const m = walisuma.crear({ flujo: WALISUMA.flujo, panel, modeloDice: () => walisuma.modelo('Perfecto.', { lineas: [{ id: String(walisuma.CATALOGO[0]!['id']), cantidad: 1 }] }) });
+      const salen = ['hola', 'quiero esa pieza', 'gracias'].map((x) => walisuma.hablar(m, walisuma.ANA, walisuma.mTexto(x)).mensajes.map((e) => e.payload));
+      expect(JSON.stringify(m)).toContain('"cantidad":1');
+      return salen;
+    };
+    expect(correr(conCierre)).toEqual(correr(WALISUMA.panel));
   });
   it('el texto y el horario de las tiendas salen de Configuración', () => {
     const previos = { 'Config base': configBase(WALISUMA.flujo), 'Carga de entrada': { phoneNumberId: walisuma.PID } };
@@ -272,5 +339,35 @@ describe.each(COMERCIOS)('$nombre: guion en vivo y datos de Configuración', (c)
     const [t] = c.turnos(c.flujo, conConsola(conVivo(c.panel, vivas), ELEGIDO), [PREGUNTA]);
     expect(t!.prompt).toContain(`LINEA VIVA [${voz().emojis['muchos']}]`);
     expect(t!.prompt).not.toContain('{EMOJIS}');
+  });
+});
+
+describe('el saludo de Configuración con el nombre del cliente (Casa Bermejo)', () => {
+  const { vdSaludo } = vm.runInNewContext(`${fuente('modulos/venta-digital/voz-del-guion.js')};({ vdSaludo });`) as { vdSaludo: (p: string, b: J, n?: string, c?: string) => string };
+  const conNombre = '¡Hola, Ana! Soy el asistente virtual de X.';
+  const base = { saludoDeConsola: '¡Hola! soy el asistente de prueba.' };
+
+  it('conserva el nombre y lo que el propio agrega detrás', () => {
+    expect(vdSaludo(conNombre, base, 'Ana', conNombre)).toBe('¡Hola, Ana! Soy el asistente de prueba.');
+    expect(vdSaludo(`${conNombre} Qué gusto saludarte desde Salta.`, base, 'Ana', conNombre)).toBe('¡Hola, Ana! Soy el asistente de prueba. Qué gusto saludarte desde Salta.');
+  });
+  it('NEGADO: sin la señal, o con un propio de otra forma, sale el propio', () => {
+    for (const b of [{}, { saludoDeConsola: '' }, { saludoDeConsola: 1 }]) expect(vdSaludo('Propio', b, 'Ana', conNombre)).toBe('Propio');
+    expect(vdSaludo('Propio', base, 'Ana', conNombre)).toBe('Propio');
+  });
+  it('NEGADO: «Holanda» no es un saludo', () => {
+    expect(vdSaludo(conNombre, { saludoDeConsola: 'Holanda Muebles: soy su asistente.' }, 'Ana', conNombre)).toBe('¡Hola, Ana! Holanda Muebles: soy su asistente.');
+  });
+  it('también abre la bienvenida del código, cuando el modelo no aporta texto', () => {
+    const dice = (panel: Panel) => JSON.stringify(BERMEJO.turnos(BERMEJO.flujo, panel, ['Hola'], '', { enlaceCatalogo: 'https://tienda.ejemplo.test/catalogo' })[0]!.mensajes);
+    expect(dice(BERMEJO.panel)).toContain('soy tu asistente virtual');
+    const con = dice(conConsola(BERMEJO.panel, { mensajeSaludo: TODO.mensajeSaludo }));
+    expect(con).toContain(TODO.mensajeSaludo);
+    expect(con).not.toContain('soy tu asistente virtual');
+  });
+  it('en la conversación', () => {
+    const dice = (panel: Panel) => JSON.stringify(BERMEJO.turnos(BERMEJO.flujo, panel, ['Hola, soy Oscar'])[0]!.mensajes);
+    expect(dice(BERMEJO.panel)).toContain('¡Hola, Oscar!');
+    expect(dice(conConsola(BERMEJO.panel, { mensajeSaludo: TODO.mensajeSaludo }))).toContain('¡Hola, Oscar! Soy el asistente de prueba. ¿Qué busca hoy?');
   });
 });

@@ -1,6 +1,6 @@
 import { deleteField, serverTimestamp } from 'firebase/firestore';
 import { PALETA_POR_DEFECTO } from './paletas';
-import { IDS_CAMPOS } from '../../../../functions/src/central/campos-del-asistente';
+import { IDS_CAMPOS, IDS_RESPUESTAS } from '../../../../functions/src/central/campos-del-asistente';
 import type { IdCampo } from '../../../../functions/src/central/campos-del-asistente';
 
 /**
@@ -72,6 +72,9 @@ export function errorDatosObligatorios(
     : 'El número de recepción lleva solo dígitos (de 8 a 15), con el código del país y sin el signo +. Por ejemplo: 59170000000.';
 }
 
+/** La clave de una respuesta fija en el formulario y en `updateDoc`. */
+export function claveDeRespuesta(id: string): string { return `mensajes.${id}`; }
+
 /** Las claves del documento que el sello exige y que `omitir` no puede quitar. */
 const CLAVES_DEL_SELLO: ReadonlySet<string> = new Set(['actualizadoPor', 'actualizadoEn']);
 
@@ -85,7 +88,9 @@ const CLAVES_POR_CAMPO: Record<IdCampo, readonly string[]> = {
   calendarioId: ['calendarioId'], politicaCancelacion: ['politicaCancelacion'],
   horario: ['horarios'], nombreAsistente: ['nombreAsistente'], nombreQuienAtiende: ['nombreQuienAtiende'],
   tratamiento: ['tratamiento'], estiloEmojis: ['estiloEmojis'], instruccionesExtra: ['instruccionesExtra'],
-  mensajeCierre: ['mensajeCierre'], mensajeErrorTemporal: ['mensajeErrorTemporal'],
+  mensajeSaludo: ['mensajeSaludo'], mensajeCierre: ['mensajeCierre'], mensajeErrorTemporal: ['mensajeErrorTemporal'],
+  // Con ruta: `updateDoc` cambia solo ese texto del mapa `mensajes` y conserva los demás.
+  mensajes: IDS_RESPUESTAS.map(claveDeRespuesta),
   mensajeReservaNoConfirmada: ['mensajeReservaNoConfirmada'],
   mensajeComercioSuspendido: ['mensajeComercioSuspendido'],
   catalogoWeb: ['catalogoWebActivo', 'paleta'],
@@ -131,6 +136,13 @@ export function payloadNegocio(e: EntradaPayloadNegocio): Record<string, unknown
   return documento;
 }
 
+/** Solo las que el documento trae: una respuesta que nadie escribió no se manda. */
+function respuestasGuardadas(mensajes: unknown): Record<string, string> {
+  if (typeof mensajes !== 'object' || mensajes === null) return {};
+  const m = mensajes as Record<string, unknown>;
+  return Object.fromEntries(IDS_RESPUESTAS.filter((id) => typeof m[id] === 'string').map((id) => [claveDeRespuesta(id), String(m[id])]));
+}
+
 /**
  * LOS CAMPOS DE TEXTO DEL FORMULARIO (`datos` de la pantalla) tal como se arman
  * al LEER `config/negocio`: todo a cadena, con el valor por defecto de cada
@@ -150,6 +162,9 @@ export function datosDeNegocio(v: Record<string, unknown>): Record<string, strin
     // Con otro, la pantalla muestra un trato que el asistente no usa y «Guardar» lo cambia sin que nadie lo pida.
     tratamiento: String(v['tratamiento'] ?? TRATAMIENTO_SIN_ELEGIR),
     estiloEmojis: String(v['estiloEmojis'] ?? 'pocos'),
+    // Solo si el documento lo trae: quien no lo usa guarda igual, llegue antes la consola o la regla.
+    ...(v['mensajeSaludo'] === undefined ? {} : { mensajeSaludo: String(v['mensajeSaludo']) }),
+    ...respuestasGuardadas(v['mensajes']),
     mensajeCierre: String(v['mensajeCierre'] ?? ''),
     mensajeErrorTemporal: String(v['mensajeErrorTemporal'] ?? ''),
     mensajeReservaNoConfirmada: String(v['mensajeReservaNoConfirmada'] ?? ''),

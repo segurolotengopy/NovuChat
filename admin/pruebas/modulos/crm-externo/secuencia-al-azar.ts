@@ -44,8 +44,10 @@ export interface Resultado {
   traza: string[];
 }
 
-export async function correrSecuencia(semilla: number, modo: Modo): Promise<Resultado> {
+/** `derivaciones`: además, la conversación pasa a una persona en momentos al azar; sin baja, el CRM nunca debe ver `true` por eso. */
+export async function correrSecuencia(semilla: number, modo: Modo, derivaciones = false): Promise<Resultado> {
   const rnd = azar(semilla);
+  const rndDerivacion = azar(semilla + 7_919);
   const entre = (n: number) => Math.floor(rnd() * n);
   const r: Resultado = { fallas: [], comprobaciones: 0, peticiones: 0, falsos: 0, muertes: 0, traza: [] };
   let reloj = Date.UTC(2026, 11, 1);
@@ -70,11 +72,15 @@ export async function correrSecuencia(semilla: number, modo: Modo): Promise<Resu
   // El estado de la persona, como lo ve el servidor.
   let conBaja = false;
   let enRiesgo = false;
+  let derivada = false;
+  let huboBaja = false;
   const conversacion = async () => poner(`tenants/${T}/conversaciones/wa_${TEL}`, {
-    ...(conBaja ? { noContactar: true } : {}), ...(enRiesgo ? { riesgoEn: Timestamp.fromMillis(reloj) } : {}),
+    ...(conBaja || derivada ? { noContactar: true } : {}), ...(derivada && !conBaja ? { noContactarSinPedido: true } : {}), ...(enRiesgo ? { riesgoEn: Timestamp.fromMillis(reloj) } : {}),
   });
   const darBaja = async (v: boolean) => {
     conBaja = v;
+    huboBaja ||= v;
+    if (!v) derivada = false; // la persona del comercio la apagó
     if (v && rnd() < 0.5) await poner(`tenants/${T}/bajas/wa_${TEL}`, { canal: 'whatsapp' });
     if (!v) await db.doc(`tenants/${T}/bajas/wa_${TEL}`).delete();
     await conversacion();
@@ -90,6 +96,7 @@ export async function correrSecuencia(semilla: number, modo: Modo): Promise<Resu
     const marca = cuerpo.contact.no_contactar as boolean | undefined;
     r.peticiones++;
     r.traza.push(`${cuerpo.event_type}:${String(marca)}`);
+    if (marca === true && !huboBaja) r.fallas.push('true sin ninguna baja');
     if (marca === false) {
       r.falsos++;
       if (conBaja) r.fallas.push('false con baja vigente');
@@ -166,6 +173,7 @@ export async function correrSecuencia(semilla: number, modo: Modo): Promise<Resu
 
   const pasos = 8 + entre(14);
   for (let i = 0; i < pasos && r.fallas.length === 0; i++) {
+    if (derivaciones && rndDerivacion() < 0.4) { derivada = true; await conversacion(); }
     const que = entre(20);
     r.traza.push(`op${que}`);
     if (que < 3) await darBaja(true);

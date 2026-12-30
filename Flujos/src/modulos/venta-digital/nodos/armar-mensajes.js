@@ -38,7 +38,7 @@ const contacto = cnDigitos(/^REEMPLAZAR_/.test(String(base.contactoAviso || ''))
 const saludoBoton = cbLinea(/^REEMPLAZAR_/.test(String(base.saludoBotonDerivacion || '')) ? '' : base.saludoBotonDerivacion, 120) || vdCampo('botonDerivacion', 'saludoRespaldo');
 const conRecepcion = (cuerpo, permiso) => cmContactoConBoton({ numero: contacto, desde: from, cuerpo: vdSeguro(cuerpo, permiso), botonTexto: vdCampo('botonDerivacion', 'texto'), saludo: saludoBoton, textoDelRespaldo: vdCampo('botonDerivacion', 'escribaAqui'), sinNumero: vdCampo('botonDerivacion', 'sinNumero') });
 // El saludo de la primera respuesta (identidad del MD, sin «IA»: decisión 2) con el ofrecimiento de asesoría y del catálogo por chat (sin enlace: Andres, 19/11/2026).
-const saludo = vdTextoFijo('saludo').replace('{NEGOCIO}', negocio);
+const saludo = vdSaludo(vdTextoFijo('saludo').replace('{NEGOCIO}', negocio), base);
 // El saludo sale UNA vez por conversación (20/11/2026: tres mensajes en el mismo segundo corrían en paralelo, los tres leían la ficha vacía y los tres saludaban). La ficha de n8n no es atómica entre ejecuciones;
 // el SERVIDOR sí: en una ráfaga, `atencion.conversacionNueva` lo recibe true UN solo mensaje (el que abrió la conversación). Si el servidor dice false y la ficha aún no tiene el saludo, ese turno NO saluda.
 // Sin respuesta del servidor (modo prueba, error), null: se saluda como siempre (nunca se deja de saludar por no saber).
@@ -88,6 +88,8 @@ if (puerta.ruta === 'sigue') {
     // El catálogo web de la conversación (fotos, colores y precios) como BOTÓN; el enlace lo dio la consola y `cmEnlace` solo deja pasar https. El texto fijo no promete nada que el botón no cumpla.
     const cuerpoCat = vdSeguro(conSaludo(vdTextoFijo(typeof d.textoFijo === 'string' ? d.textoFijo : 'catalogoWeb')));
     msgs = [cmMensaje('cliente', cmEnlace(cuerpoCat, 'Ver catálogo', String(d.enlace || '')), cuerpoCat, cuerpoCat + '\n\n' + String(d.enlace || ''), { tipoReporte: 'interactive', conBoton: true })];
+  } else if (tipoDePlan === 'despedida') {
+    msgs = [texto(base.despedidaDeConsola)];
   } else if (tipoDePlan === 'pago_info') {
     msgs = [texto(conSaludo(vdTextoFijo('pagoInfo')))];
   } else if (tipoDePlan === 'pedir_comprobante') {

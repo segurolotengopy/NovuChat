@@ -1,0 +1,13 @@
+{
+  "medidoEl": "2026-12-28",
+  "medidoSobre": "origin/main aba51de0e",
+  "unidad": "líneas con código de Flujos/clientes/<tenant>/src/ clonadas de Flujos/src/ o de otro cliente, en bloques de 3 o más seguidas o en una función clon (método: admin/pruebas/lib/funciones-comunes.ts)",
+  "regla": "duplicadoMax solo baja (la prueba lo compara con la base del PR); un cliente sin entrada tiene 0. Pasar el tope frena solo si el PR agrega 3 o más líneas clonadas en el src/ de ese cliente; si creció lo común, avisa",
+  "topes": {
+    "agenda-minima": { "duplicadoMax": 255, "motivo": "340 el 18/12/2026 con este mismo criterio; baja 85: las utilidades de nodo y la atención del teléfono pasaron a core (tanda 1)" },
+    "casa-bermejo": { "duplicadoMax": 318, "motivo": "350 el 18/12/2026 con este mismo criterio; baja 32" },
+    "novuchat": { "duplicadoMax": 311, "motivo": "302 el 18/12/2026 con este mismo criterio; de las 9 de más, 8 vienen de piezas nuevas en Flujos/src/ que se parecen a lo que el chat ya tenía y 1 de sus propios cambios" },
+    "qtaco-redireccion": { "duplicadoMax": 0, "motivo": "sus 3 líneas repetidas son coincidencias sueltas, que no cuentan" },
+    "venta-minima": { "duplicadoMax": 790, "motivo": "775 el 18/12/2026 con este mismo criterio; de las 15 de más, 11 vienen de piezas nuevas en Flujos/src/ y 4 de sus propios cambios (pliegue de homoglifos en cobro.js y comun.js)" }
+  }
+}

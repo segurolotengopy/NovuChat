@@ -3,7 +3,7 @@
  *
  * PURO: recibe lo que la ingesta ya sabe del turno y devuelve la lista de eventos; no lee ni escribe. Con el
  * módulo apagado, o con un teléfono que no es E.164, devuelve `[]`. El tipo de entrada NO tiene `riesgo` ni
- * `texto`: la marca de crisis y el texto del cliente nunca llegan hasta aquí.
+ * `texto`: la protección de la conversación y el texto del cliente nunca llegan hasta aquí.
  */
 import { tieneModulo, type FichaConCapacidades } from '../../registro.js';
 import { idDeEvento, nombreSaneado, VIGENCIA_SALIDA_MS, type DocumentoDeSalida } from './contrato.js';
@@ -24,6 +24,8 @@ export interface EntradaCrmDelTurno {
   conversacionNueva: boolean;
   conversacionDesdeMs: number | null;
   evento?: string;
+  /** Con `no_contactar`: el cliente lo pidió, o no se puede saber (`pedidoDeBaja.ts`). Con `false` no sale nada. */
+  pidioNoContactar: boolean;
   aviso: 'operador' | 'bloqueado' | null;
   respuestaCampana?: 'si' | 'no';
   campanaEnvioId?: string;
@@ -70,8 +72,8 @@ export function eventosCrmDelTurno(e: EntradaCrmDelTurno): EventoCrmEnCola[] {
       ...(anuncio && e.adId ? { adId: e.adId } : {}),
     }, String(desdeFinito));
   }
-  // 2. No contactar.
-  if (contado && e.evento === 'no_contactar' && anclaNoContactar !== null) {
+  // 2. No contactar: solo si lo pidió el cliente. Una derivación a una persona no se avisa.
+  if (contado && e.evento === 'no_contactar' && e.pidioNoContactar && anclaNoContactar !== null) {
     agregar({ tipo: 'consent.updated', ocurridoEnMs: e.ahoraMs, telefono: e.telefono, noContactar: true },
       'nc:' + anclaNoContactar);
   }

@@ -8,6 +8,7 @@
  * (3) ANTES contra AHORA da 0 diferencias nuevas y 0 declaradas sin uso, y la corrida es determinista; (4) el comparador tiene DIENTES: tres mutaciones sembradas en una copia en memoria del AHORA
  * (un texto fijo, un botón y la moneda de un monto) lo hacen fallar; (5) la tabla de diferencias declaradas solo puede achicarse.
  */
+import { sinProteccionNiAlerta } from '../../lib/reporte-entrante';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -19,7 +20,7 @@ import { OPCIONES_DE_LA_RAFAGA } from '../../../../Flujos/clientes/casa-bermejo/
 import { sinViaEnlace } from '../../lib/via-enlace-del-guardado';
 import { PRODUCCION, sinElControl } from './mundo';
 import {
-  DIFERENCIAS_ANTERIORES, DIFERENCIAS_AUDITORIA_2312, DIFERENCIAS_CUERPO_DEL_MODELO, DIFERENCIAS_DECLARADAS, DIFERENCIAS_HAIKU, DIFERENCIAS_SILVANA_CODIGO, DIFERENCIAS_SILVANA_RECIBE, GUIONES, QR_POR_ENLACE, GUIONES_PENDIENTES, canonico, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
+  DIFERENCIAS_ANTERIORES, DIFERENCIAS_AUDITORIA_2312, DIFERENCIAS_CUERPO_DEL_MODELO, DIFERENCIAS_DECLARADAS, DIFERENCIAS_DOS_AVISOS, DIFERENCIAS_HAIKU, DIFERENCIAS_SILVANA_CODIGO, DIFERENCIAS_SILVANA_RECIBE, GUIONES, QR_POR_ENLACE, GUIONES_PENDIENTES, canonico, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
   type DiferenciaDeclarada, type ResultadoGuion,
 } from './paridad';
 
@@ -121,7 +122,7 @@ const cadenas = (v: unknown, salida: string[] = []): string[] => {
 /** Lo que el cliente y el comercio LEEN: el cuerpo completo de cada mensaje y de cada aviso enviado a Meta. */
 const salientes = (r: ResultadoGuion): string[] => r.turnos.flatMap((t) => cadenas([t.mensajes, t.avisos]));
 /** Las claves de `datosDelTenant` del manifiesto de Casa Bermejo (E2): las únicas asignaciones nuevas admitidas en «Config base». */
-const DATOS_DEL_TENANT = ['esperaRafagaSeg', 'promptVoz', 'promptVozB', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos', 'marcaParaNegacion', 'palabrasNoNombre', 'textoLibreParaTodos', 'cobroPorAliasAr', 'fichaDelAnuncio', 'vozDeConsola'];   // las dos últimas: la negación implícita de ser una IA en el texto libre (compuerta 2 del #1371, 18/12/2026)
+const DATOS_DEL_TENANT = ['esperaRafagaSeg', 'promptVoz', 'promptVozB', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos', 'marcaParaNegacion', 'palabrasNoNombre', 'textoLibreParaTodos', 'cobroPorAliasAr', 'fichaDelAnuncio', 'vozDeConsola', 'ofrecimientoSinPase'];   // las dos últimas: la negación implícita de ser una IA en el texto libre (compuerta 2 del #1371, 18/12/2026)
 const NUNCA_ACREDITADO = /acreditad|verificad[oa] (el|tu|su) pago|recibimos (tu|su) pago/i;
 
 let ANTES: ResultadoGuion[];
@@ -154,8 +155,9 @@ describe('1. la copia congelada es la que se dice', () => {
     // 17/12/2026: admite SOLO el nuevo orden de lecturas del miniCRM (conexiones de esos cuatro nodos, posición, executeOnce y los dos lookupValue); `alOrdenViejo` lo deshace y nada más.
     // 18/12/2026: sin los 4 nodos de la ráfaga (sección 6) y (Haiku 5.5) admitiendo SOLO la cadena de Claude en lugar de la llamada a Gemini (`alModeloViejo`).
     // 23/12/2026 (punto 7): el reporte saliente suma SOLO `pase` (contrato del servidor); `sinPase` quita esa sentencia y nada más.
+    // 28/12/2026: `sinProteccionNiAlerta` quita SOLO el campo `riesgo` del reporte entrante y la alerta de envío incierto.
     const sinPase = (f: Flujo): Flujo => JSON.parse(JSON.stringify(f).split(' if (m.pase) r.pase = m.pase;').join('')) as Flujo;
-    expect(sinCodigoNiDatos(alModeloViejo(alOrdenViejo(sinViaEnlace(sinRafaga(sinPase(ahoraF)))), ANTES_F))).toEqual(sinCodigoNiDatos(ANTES_F));
+    expect(sinCodigoNiDatos(alModeloViejo(alOrdenViejo(sinViaEnlace(sinRafaga(sinPase(sinProteccionNiAlerta(ahoraF))))), ANTES_F))).toEqual(sinCodigoNiDatos(ANTES_F));
     // «Config base»: cada asignación de ANTES sigue con el mismo nombre, tipo y valor; las únicas nuevas son los datos del tenant (`datosDelTenant` del manifiesto).
     const asignaciones = (f: Flujo): Record<string, unknown>[] => (((f.nodes.find((n) => n.name === 'Config base')!.parameters as Record<string, unknown>)['assignments'] as Record<string, unknown>)['assignments']) as Record<string, unknown>[];
     const sinId = (x: Record<string, unknown>): unknown => ({ name: x['name'], type: x['type'], value: x['value'] });
@@ -165,7 +167,10 @@ describe('1. la copia congelada es la que se dice', () => {
     const nuevas = asignaciones(ahoraF).map((x) => String(x['name'])).filter((n) => !antesNombres.has(n)).sort();
     // 26/12/2026: además, el comercio propio que declara la vía de datos en vivo.
     // y el dato que enciende el control de respaldo.
-    expect(nuevas).toEqual([...DATOS_DEL_TENANT, 'tenantId', 'controlDeRespaldo'].sort());
+    // 28/12/2026 (orden de Andres): las dos plantillas de los dos avisos al comercio, en PENDING.
+    const DE_LOS_AVISOS: Record<string, string> = { avisoConsultaPlantilla: 'aviso_consulta_equipo', avisoConsultaEstado: 'PENDING', avisoConfirmacionPlantilla: 'aviso_confirmacion_equipo', avisoConfirmacionEstado: 'PENDING' };
+    expect(nuevas).toEqual([...DATOS_DEL_TENANT, 'tenantId', 'controlDeRespaldo', ...Object.keys(DE_LOS_AVISOS)].sort());
+    for (const [nombre, valor] of Object.entries(DE_LOS_AVISOS)) expect(ahoraPorNombre.get(nombre)?.['value'], nombre).toBe(valor);
     expect(ahoraPorNombre.get('controlDeRespaldo')?.['value']).toBe('true');
     expect(ahoraPorNombre.get('tenantId')?.['value']).toBe('casa-bermejo');
     expect(disco.equals(BYTES_CONGELADOS)).toBe(false);
@@ -300,7 +305,8 @@ describe('5. la tabla de diferencias declaradas solo puede achicarse', () => {
   });
   it('los ajustes de Silvana n.º 6 y n.º 2 (18/12/2026) declaran SOLO el cuerpo del modelo (`llamadas` y `modelo`), en 130 turnos, y nada de lo que reciben el cliente o el comercio', () => {
     expect(DIFERENCIAS_CUERPO_DEL_MODELO).toHaveLength(130 * 2);
-    expect(DIFERENCIAS_DECLARADAS).toHaveLength(DIFERENCIAS_ANTERIORES.length + DIFERENCIAS_CUERPO_DEL_MODELO.length + DIFERENCIAS_HAIKU.length + DIFERENCIAS_SILVANA_CODIGO.length + DIFERENCIAS_SILVANA_RECIBE.length + DIFERENCIAS_AUDITORIA_2312.length + QR_POR_ENLACE.length);
+    expect(DIFERENCIAS_DECLARADAS).toHaveLength(DIFERENCIAS_ANTERIORES.length + DIFERENCIAS_CUERPO_DEL_MODELO.length + DIFERENCIAS_HAIKU.length + DIFERENCIAS_SILVANA_CODIGO.length + DIFERENCIAS_SILVANA_RECIBE.length + DIFERENCIAS_AUDITORIA_2312.length + QR_POR_ENLACE.length + DIFERENCIAS_DOS_AVISOS.length);
+    for (const d of DIFERENCIAS_DOS_AVISOS) expect(d.campo).toMatch(/^(avisos\[\d+\]\.payload|llamadas\[\d+\]\.cuerpo)\.(template|text)$/);   // solo el aviso al comercio y la llamada que lo envía
     expect(DIFERENCIAS_SILVANA_RECIBE).toHaveLength(24);   // batería de Silvana CB-34: «Recibe:» en el resumen de Argentina (12 turnos × 2 campos)
     expect(DIFERENCIAS_SILVANA_CODIGO).toHaveLength(0);   // el saludo del Live solo sale con señal del Live: sin diferencias del grupo
     expect([...new Set(DIFERENCIAS_CUERPO_DEL_MODELO.map((d) => d.campo))].sort()).toEqual(['llamadas', 'modelo']);

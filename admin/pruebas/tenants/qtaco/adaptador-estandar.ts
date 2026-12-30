@@ -96,7 +96,7 @@ function crear(flujo: Flujo, enlace: string | undefined, qr: boolean): { mundo: 
   };
   const mundo = crearMundo({
     flujo, dobles, alResponder: sesion.alResponder, ahoraMs: AHORA,
-    configBase: { phoneNumberIdEsperado: PHONE_ID, destinatariosAviso: `completo:${AV1},cocina:${AV2}`, respaldoNumeroRecepcion: REC, horario: HORARIO_TODOS, plantillasPedidoLineas: '' },
+    configBase: { phoneNumberIdEsperado: PHONE_ID, destinatariosAviso: `completo:${AV1},cocina:${AV2}`, respaldoNumeroRecepcion: REC, horario: HORARIO_TODOS, plantillasPedidoLineas: '', franjasSoloDelivery: '' },
   });
   return { mundo, extraccion: ext };
 }
@@ -120,6 +120,7 @@ export const adaptadorDe = (flujo: Flujo): Adaptador => ({
     .filter((c) => c['activo'] === true && typeof c['precio'] === 'number')
     .map((c) => ({ nombre: String(c['nombre']), precio: c['precio'] as number, categoria: String(c['area']).split('·')[0]!.trim() })),
   piezaEnPedido: () => String(PIEZA['nombre']),
+  categoriaPropia: { frase: '¿qué bebidas tienen?', categoria: 'Bebidas' },
 });
 export const adaptadorQtaco: Adaptador = adaptadorDe(QTACO);
 export const adaptadorQtaco3727: Adaptador = adaptadorDe(QTACO_3727);

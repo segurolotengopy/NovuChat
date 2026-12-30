@@ -184,6 +184,8 @@ function crear(op: OpcionesDeLaPrueba = {}) {
       horario: HORARIO_TODOS,
       // Estas pruebas cubren la plantilla `pedido_registrado` de siempre; el aviso por líneas de Q'Taco (dato del 28/10) se prueba en venta-minima-avisos-lineas.test.ts.
       plantillasPedidoLineas: '',
+      // El reloj de la suite cae en la franja de solo delivery de Q'Taco (10:00 a 12:00): aquí se apaga; la franja se prueba en venta-minima-franja-y-reserva.test.ts.
+      franjasSoloDelivery: '',
       // Estas pruebas usan una lista fija de palabras (la de antes del 05/11, con helado/paleta/postre) para cubrir la barrera; la lista REAL de Q'Taco (06/11, sin alcohol) se prueba abajo y en venta-minima-pedido.test.ts.
       // Las exclusiones de ANTES de Q'Taco (áreas y palabras) NO se inyectan por omisión: la prueba que cubre la barrera lo declara con `exclusiones: true`.
       ...(op.exclusiones === true ? EXCLUSIONES_ANTERIORES : {}),
@@ -1956,7 +1958,7 @@ describe('no negociable 10: prefijo, topes y áreas', () => {
     it('el dato de Q\'Taco: la campaña de reserva no nombra alcohol y el mensaje de pedido es el de la adenda (con «Promos/Ofertas»: el botón ya lleva a esa área, C-04)', () => {
       const b = configBase(QTACO);
       expect(String(b['campanaReservaMensaje'])).not.toMatch(/tequila|rompope/i);
-      expect(String(b['campanaPedidoMensaje'])).toBe("¡Hola! Bienvenido a Q'Taco 🌮 ¡Gracias por escribirnos por la promo de las tortas mexicanas! Tenemos opciones sin queso por Bs 15 y con queso por Bs 20 (ambas incluyen nuestra salsa mexicana especial). Puedes elegir entre las variedades disponibles y hacer tu pedido para recoger en el local o envío por delivery tocando el botón de abajo, que te llevará directo a la sección de Promos/Ofertas de nuestra carta.");
+      expect(String(b['campanaPedidoMensaje'])).toBe("¡Hola! Bienvenido a Q'Taco 🌮 ¡Gracias por escribirnos por la promo de las tortas mexicanas! Tenemos opciones sin queso por Bs 15 y con queso por Bs 20 (ambas incluyen nuestra salsa mexicana especial). De 10:00 a 12:00 salen por delivery; desde las 12:00 también puedes recogerlas en el local. Puedes elegir entre las variedades disponibles y hacer tu pedido tocando el botón de abajo, que te llevará directo a la sección de Promos/Ofertas de nuestra carta.");
       expect(String(b['campanaPedidoArea'])).toBe('promociones');
     });
     const TORTAS = 'Hola, vi el anuncio de las tortas mexicanas y quiero hacer un pedido.';
@@ -5956,10 +5958,10 @@ describe('A. «cancela mi pedido» cancela el pedido guardado (no deriva) y lo d
     expect(t.avisos).toHaveLength(0);
   });
 
-  it('«cancelar reserva» sigue como siempre (menú) y no toca el pedido guardado', () => {
+  it('«cancelar reserva» sin borrador (la solicitud ya salió) pasa con recepción y no toca el pedido guardado', () => {
     const r = armarPedido({ ventana: 5 });
     const t = r.c.escribe('cancelar reserva');
-    expect(cuerpos(t)[0]).toMatch(/¿Qué te gustaría hacer( ahora)?\?/);
+    expect(cuerpos(t)[0]).toContain('Para cancelar tu reserva, toca «Escribir al local»');
     expect((estadoDe(r.w.mundo)['carrito'] as J[]).length).toBeGreaterThan(0);
   });
 });

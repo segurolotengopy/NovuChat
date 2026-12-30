@@ -701,13 +701,8 @@ describe('la fuente de los scripts (LOW-C)', () => {
     ['subir-qr.sh', 1],
   ];
   // Excepciones declaradas, con su porqué y su vencimiento: una vencida hace
-  // fallar la suite y obliga a decidir otra vez.
-  const EXCEPCIONES: Record<string, { id: string; porque: string; vence: string }> = {
-    // Prueba de humo del arranque (Bloques 2-4 de la guía): se copia suelta
-    // junto a un .env.meta sin WA_APP_ID ni el repositorio al lado, y solo
-    // manda hello_world a WA_TO. El token ya no va en sus argumentos.
-    'Demo-Recursos/prueba-humo-meta.sh': { id: 'prueba-humo-sin-candado', porque: 'suelta, sin WA_APP_ID', vence: '2026-12-27' },
-  };
+  // fallar la suite y obliga a decidir otra vez. Hoy no hay ninguna.
+  const EXCEPCIONES: Record<string, { id: string; porque: string; vence: string }> = {};
 
   it.each(Object.entries(EXCEPCIONES))('la excepción de %s tiene porqué y no venció', (_r, e) => {
     expect(e.porque).not.toBe('');
@@ -736,7 +731,7 @@ describe('la fuente de los scripts (LOW-C)', () => {
 
   it('recorre todos los .sh versionados, en cualquier carpeta', () => {
     expect(todos).toContain('scripts/lib/apps-ajenas.sh');
-    expect(todos).toContain('Demo-Recursos/prueba-humo-meta.sh');
+    expect(todos).toContain('deploy.sh');
     expect(todos.length).toBeGreaterThan(40);
   });
 

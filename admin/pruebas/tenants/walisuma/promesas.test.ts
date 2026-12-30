@@ -89,7 +89,9 @@ describe('el modelo no promete lo que no se cumple', () => {
     expect(t.mensajes.every((x) => x.tipo !== 'image')).toBe(true);
     expect(t.avisos).toHaveLength(1);
     const vars = (t.avisos[0]?.payload['template'] as any).components[0].parameters.map((p: { text: string }) => p.text); // eslint-disable-line @typescript-eslint/no-explicit-any
-    expect(vars[0]).toMatch(/comprobante: sin comprobante aún/);
+    // 28/12/2026: sin comprobante NUNCA sale la plantilla cuyo texto fijo afirma uno; va la de respaldo, con el comprobante en {{4}}.
+    expect((t.avisos[0]?.payload['template'] as any).name).toBe('pedido_registrado'); // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(vars[3]).toContain('comprobante: sin comprobante aún');
     expect(t.mensajes[0]?.cuerpo).toMatch(/el pago por QR no está disponible/);
     expect(t.mensajes[0]?.cuerpo).toMatch(/Pasamos .* a nuestra encargada/);
     expect(BOTON(t)).toBe(true);

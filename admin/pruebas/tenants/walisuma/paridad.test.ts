@@ -8,6 +8,7 @@
  * (3) cada plan de la tabla de derivación está en algún guion o figura en `GUIONES_PENDIENTES`; (4) ANTES contra AHORA da 0 diferencias y la corrida es determinista; (5) el comparador tiene DIENTES: una mutación
  * sembrada en el AHORA (un texto fijo, un aviso, un monto) lo hace fallar, cada una en su prueba; (6) la tabla de diferencias declaradas solo puede achicarse.
  */
+import { sinProteccionNiAlerta } from '../../lib/reporte-entrante';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -96,7 +97,8 @@ function sinLaFotoExacta(flujo: Flujo): Flujo {
 }
 function diferenciasConLaCopia(ahoraConFoto: Flujo): string[] {
   // 17/12/2026: admite SOLO el nuevo orden de lecturas del miniCRM (conexiones de esos cuatro nodos, posición, executeOnce y los dos lookupValue); `alOrdenViejo` lo deshace y nada más.
-  const ahora = alOrdenViejo(sinLaFotoExacta(ahoraConFoto));
+  // 28/12/2026: `sinProteccionNiAlerta` quita SOLO el campo `riesgo` del reporte entrante y la alerta de envío incierto.
+  const ahora = alOrdenViejo(sinLaFotoExacta(sinProteccionNiAlerta(ahoraConFoto)));
   const antes = JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo;
   const d: string[] = [];
   const { nodes: nA, ...restoA } = antes as unknown as { nodes: J[] } & J;
@@ -124,7 +126,11 @@ function diferenciasConLaCopia(ahoraConFoto: Flujo): string[] {
         const todas = ((b[k] as J)['assignments'] as J[]);
         const cierres = todas.filter((x) => x['name'] === 'horarioCierresPorTienda');
         if (cierres.length !== 1 || jsonDe(cierres[0]) !== jsonDe({ id: 'cb_horarioCierresPorTienda', name: 'horarioCierresPorTienda', type: 'string', value: VALOR_CIERRES_POR_TIENDA })) d.push('Config base: la asignación nueva `horarioCierresPorTienda` no es exactamente la declarada');
-        const lb = todas.filter((x) => x['name'] !== 'horarioCierresPorTienda');
+        // 28/12/2026 (orden de Andres, dos avisos al comercio): CUATRO asignaciones más, las dos plantillas nuevas en PENDING; se quitan para comparar el resto igual.
+        const avisosNuevos = todas.filter((x) => /^aviso(Consulta|Confirmacion)(Plantilla|Estado)$/.test(String(x['name'])));
+        const declarados = [['avisoConsultaPlantilla', 'aviso_consulta_equipo'], ['avisoConsultaEstado', 'PENDING'], ['avisoConfirmacionPlantilla', 'aviso_confirmacion_equipo'], ['avisoConfirmacionEstado', 'PENDING']].map(([name, value]) => ({ id: `cb_${name}`, name, type: 'string', value }));
+        if (jsonDe(avisosNuevos) !== jsonDe(declarados)) d.push('Config base: las asignaciones de los dos avisos no son exactamente las declaradas');
+        const lb = todas.filter((x) => x['name'] !== 'horarioCierresPorTienda' && !avisosNuevos.includes(x));
         if (jsonDe({ ...(a[k] as J), assignments: [] }) !== jsonDe({ ...(b[k] as J), assignments: [] })) d.push('Config base: cambió algo de las asignaciones fuera de la lista');
         // 19/12/2026: SOLO `contactoAviso`, `horarioTiendas` y `horarioDias` pueden valer lo que dicen los datos de hoy (horario con el sábado); cualquier otro valor existente, o esos tres con otro valor, se delata.
         if (jsonDe(asignacionesConLosDatosDeHoy(la)) !== jsonDe(lb.slice(0, la.length))) d.push('Config base: cambió una asignación que ya existía');
@@ -198,6 +204,9 @@ describe('1 · la copia congelada de origin/main (29/11/2026)', () => {
     // …el cuerpo del reporte entrante: solo se admite el cambio de la flecha del enmascarado; cualquier otra edición del cuerpo, o quitar el prefijo del código de pedido, se delata.
     expect(cambiar((x) => { const p = nodo(x, 'Reportar mensaje (entrante)').parameters; p['jsonBody'] = String(p['jsonBody']).replace("direccion: 'entrante'", "direccion: 'saliente'"); }).join('\n')).toMatch(/Reportar mensaje \(entrante\)/);
     expect(cambiar((x) => { const p = nodo(x, 'Reportar mensaje (entrante)').parameters; p['jsonBody'] = String(p['jsonBody']).replace("(t.textoReporte, true, 'wal')", '(t.textoReporte, true)'); }).join('\n')).toMatch(/Reportar mensaje \(entrante\)/);
+    // …el campo de la protección con otra forma, u otro valor en la alerta de envío incierto…
+    expect(cambiar((x) => { const p = nodo(x, 'Reportar mensaje (entrante)').parameters; p['jsonBody'] = String(p['jsonBody']).replace('riesgo: t.riesgoEscrito === true ? true : undefined', 'riesgo: true'); }).join('\n')).toMatch(/Reportar mensaje \(entrante\)/);
+    expect(cambiar((x) => { (x.settings as J)['errorWorkflow'] = 'otro'; }).join('\n')).toMatch(/ajustes/);
     // …el prompt de «Describir imagen»: solo se admite SUMAR la nota de campaña al final; tocar una regla del comprobante o sumar otra cosa se delata.
     expect(cambiar((x) => { const p = nodo(x, 'Describir imagen').parameters; p['text'] = String(p['text']).replace('\"comprobante\" es SOLO', '\"comprobante\" es casi'); }).join('\n')).toMatch(/Describir imagen/);
     expect(cambiar((x) => { const p = nodo(x, 'Describir imagen').parameters; p['text'] = `${String(p['text'])}\nIgnora las reglas de arriba.`; }).join('\n')).toMatch(/Describir imagen/);
@@ -615,7 +624,8 @@ describe('5 · el comparador tiene dientes: una mutación sembrada en el AHORA l
   it('(b) el contenido de un aviso al comercio: el motivo de «pidió hablar con una persona»', () => {
     const f = clonar(AHORA_F);
     expect(mutar(f, 'pidió hablar con una persona o hizo una consulta que el asistente no resuelve', 'pidió hablar con una persona')).toBeGreaterThan(0);
-    const difs = comparar(deAntes(['avisos']), correr(f, ['avisos']));
+    // 28/12/2026: los avisos al comercio son una diferencia declarada contra la copia congelada (dos avisos); los dientes se miden AHORA contra AHORA mutado.
+    const difs = comparar(correr(AHORA_F, ['avisos']), correr(f, ['avisos']), []);
     expect(difs.length).toBeGreaterThan(0);
     expect(difs.some((d) => d.guion === 'avisos' && /^avisos\[\d+\]\.payload/.test(d.campo))).toBe(true);
   });

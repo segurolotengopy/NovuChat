@@ -9,12 +9,26 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RAIZ_REPO } from '../../core/fuente-vm';
+import { sinProteccionNiAlerta } from '../../lib/reporte-entrante';
+import type { J } from '../../lib/flujo';
+import { sinElControl } from './mundo';
 
 const leer = (r: string): string => readFileSync(join(RAIZ_REPO, r), 'utf8');
 const sha = (t: string): string => createHash('sha256').update(t).digest('hex');
 const esc = (t: string): string => JSON.stringify(t).slice(1, -1); // el texto como va dentro de una cadena del JSON
 const NUEVA = leer('Flujos/src/core/texto/negativa-sin-respaldo.js').trimEnd();
 const VIEJA = leer('admin/pruebas/fixtures/negativa-sin-respaldo.main-2026-12-10.js').trimEnd();
+// 27/12/2026: el control de respaldo se compara aparte (`control-de-respaldo.test.ts`). Sin sus nodos, su dato y su pieza de venta, los bytes son los de antes de encenderlo: las huellas no se tocan.
+const PIEZA_DEL_CONTROL = leer('Flujos/src/modulos/venta-digital/respaldo-en-el-turno.js').trimEnd();
+const sinElControlEncendido = (json: string): string => {
+  // 28/12/2026: `sinProteccionNiAlerta` quita SOLO el campo `riesgo` del reporte entrante y la alerta de envío incierto; las huellas no se tocan.
+  const f = sinElControl(sinProteccionNiAlerta(JSON.parse(json)));
+  for (const n of f.nodes) {
+    const p = n.parameters as J;
+    if (typeof p['jsCode'] === 'string') p['jsCode'] = (p['jsCode'] as string).split(`${PIEZA_DEL_CONTROL}\n\n`).join('');
+  }
+  return JSON.stringify(f, null, 2) + '\n';
+};
 // Huellas de main tras el PR 1278 (cobroAbierto), en grupos de 8 con guiones: el saneo del repositorio público rechaza 10 o más dígitos seguidos.
 const HUELLAS_DE_MAIN: Record<string, string> = {
   // 14/12/2026: actualizadas por B3 bloque 2 (textos de instrucción al modelo de core en positivo; «Preparar imagen» y la configuración común); 14/12/2026, bloque 3: la línea «MODOS DE ENTREGA» de `venta-digital/motor.js` en positivo.
@@ -32,8 +46,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 25/12/2026: re-fijadas SOLO por el QR vencido con envío por enlace (defecto H2 de la revisión de seguridad del PR 1427): cambian el cobro común, el cobro del panel, el motor, el pedido y «Decidir turno»; 0 mensajes en el camino normal.
   // 26/12/2026: re-fijadas SOLO por conectar la vía de datos en vivo, apagada: la pieza `datos-en-vivo.js` en «Config del negocio» y la superposición de `datosVivos` en `cnPrimero`; y, tras la revisión, por el comercio propio (`tenantId`), las formas de los datos vivos y el guion en blanco; además, todos los «{NEGOCIO}» del guion se llenan (antes, solo el primero); sin cambio de nodos ni de mensajes por conversación.
   // 26/12/2026: re-fijadas SOLO por los datos de Configuración en cada turno, apagados (`datos-de-consola.js`, `voz-del-guion.js`, las marcas del guion y `vozDeConsola`); con el interruptor apagado, mensajes y prompt iguales (`datos-de-consola-flujo.test.ts`); sin cambio de nodos ni de mensajes por conversación.
-  'walisuma.json': 'a449c213-ff81f819-64d8c30f-f79c1b39-ca494080-7b9e127d-db431d83-2ff8abbc'.replace(/-/g, ''),
-  'walisuma.prueba.json': 'f9d48aac-7901b0fb-a2bc7dce-0695adc3-da3536d4-d1e1ab00-4ab02feb-fcb93d74'.replace(/-/g, ''),
+  // 28/12/2026: re-fijadas por los dos avisos al comercio (consulta y confirmación): «Armar avisos» y «Config base»; sin cambio de nodos ni de mensajes por conversación.
+  'walisuma.json': 'c67c1a69-297f5e55-86924c93-00276b44-e6d75a13-e8db7672-5ed78cda-c0fe5a7f'.replace(/-/g, ''),
+  'walisuma.prueba.json': 'bb70e214-9c65d159-b204e365-d1be0089-f2f8b576-301df776-99bd4273-052c0f5c'.replace(/-/g, ''),
 };
 
 describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
@@ -41,7 +56,7 @@ describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa si
     it(`${archivo}: con el texto viejo de la pieza vuelve a ser el de main (huella)`, () => {
       const hoy = leer(`Flujos/clientes/walisuma/${archivo}`);
       expect(hoy.split(esc(NUEVA)).length - 1, 'la pieza nueva está incluida').toBeGreaterThan(0);
-      const devuelto = hoy.split(esc(NUEVA)).join(esc(VIEJA));
+      const devuelto = sinElControlEncendido(hoy).split(esc(NUEVA)).join(esc(VIEJA));
       expect(sha(devuelto)).toBe(huella);
     });
     it(`NIEGA: ${archivo} ya no es el de main (la pieza cambió de texto) y no quedó el texto viejo`, () => {

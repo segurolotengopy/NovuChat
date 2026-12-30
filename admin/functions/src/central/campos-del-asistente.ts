@@ -35,11 +35,20 @@ export type IdVariante = (typeof IDS_VARIANTES)[number];
 export const IDS_CAMPOS = [
   'nombreNegocio', 'descripcion', 'direccion', 'direccionMaps', 'numeroRecepcion',
   'calendarioId', 'politicaCancelacion', 'horario', 'nombreAsistente', 'nombreQuienAtiende',
-  'tratamiento', 'estiloEmojis', 'instruccionesExtra', 'mensajeCierre', 'mensajeErrorTemporal',
-  'mensajeReservaNoConfirmada', 'mensajeComercioSuspendido', 'catalogoWeb', 'sena',
+  'tratamiento', 'estiloEmojis', 'instruccionesExtra', 'mensajeSaludo', 'mensajeCierre', 'mensajeErrorTemporal',
+  'mensajes', 'mensajeReservaNoConfirmada', 'mensajeComercioSuspendido', 'catalogoWeb', 'sena',
   'costoDelivery', 'recargoFlota', 'catalogo', 'campanaRespuestaDirecta', 'duracionServicio',
 ] as const;
 export type IdCampo = (typeof IDS_CAMPOS)[number];
+
+/**
+ * LAS RESPUESTAS FIJAS que el comercio puede escribir en `config/negocio.mensajes.<id>` (28/12/2026). Lista cerrada: el
+ * servidor entrega solo estas, y el flujo las traduce (`DC_RESPUESTAS` de `datos-de-consola.js`; una prueba las compara).
+ */
+export const IDS_RESPUESTAS = [
+  'hablarConPersona', 'audioNoEntendido', 'audioLargo', 'archivoNoAbierto', 'archivoPesado', 'imagen', 'documento', 'noReconocido',
+] as const;
+export type IdRespuesta = (typeof IDS_RESPUESTAS)[number];
 
 /**
  * GUION PROPIO: el armado trae la personalidad del asistente escrita por dentro
@@ -93,7 +102,7 @@ export const esIdVariante = (v: unknown): v is IdVariante =>
  * (`datosDeConsola.ts`): la consola los muestra únicamente entonces, y no mientras estén solo en prueba.
  */
 export const CAMPOS_CON_INTERRUPTOR: Partial<Record<IdVariante, readonly IdCampo[]>> = {
-  'venta-digital': ['horario', 'tratamiento', 'estiloEmojis', 'mensajeCierre', 'mensajeErrorTemporal'],
+  'venta-digital': ['horario', 'tratamiento', 'estiloEmojis', 'mensajeSaludo', 'mensajeCierre', 'mensajeErrorTemporal', 'mensajes'],
 };
 
 /** Los campos encendidos para todos los teléfonos. Misma regla que el servidor: solo `false` o la ausencia de `soloPrueba`. */
@@ -103,6 +112,10 @@ function encendidosEnLaFicha(ficha: FichaConVariantes | null | undefined): reado
   if (!Array.isArray(consola?.campos)) return [];
   return consola.soloPrueba === undefined || consola.soloPrueba === false ? consola.campos : [];
 }
+
+/** ¿Los mensajes fijos de este asistente esperan la aprobación de NovuChat? Solo donde se leen con interruptor. */
+export const mensajesConAprobacion = (variantes: readonly IdVariante[] | null): boolean =>
+  variantes !== null && variantes.some((v) => CAMPOS_CON_INTERRUPTOR[v] !== undefined);
 
 /** Lo que de una ficha de `tenants/{id}` importa para saber la variante. */
 export interface FichaConVariantes {

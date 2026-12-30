@@ -248,6 +248,30 @@ describe('opción `fichaDelAnuncio` (la ficha vigente del anuncio): apagada por 
   });
 });
 
+describe('opción `errorWorkflow` (la alerta de envío incierto): apagada por omisión y con su prueba negada', () => {
+  const MARCA = 'REEMPLAZAR_ID_ERROR_WORKFLOW';
+  const dice = (a: ReturnType<typeof armador>, variante: string, errorWorkflow?: string, o?: M) =>
+    (a.guardias(variante, { ...vacio, settings: errorWorkflow === undefined ? {} : { errorWorkflow } }, o) as string[]).filter((x) => /errorWorkflow/.test(x));
+  it('apagada, ninguna variante puede llevarlo', () => {
+    for (const v of ['produccion', 'prueba']) { expect(dice(armador(), v)).toEqual([]); expect(dice(armador(), v, MARCA)).toHaveLength(1); }
+  });
+  it('encendida, producción exige el marcador EXACTO y la de prueba sigue sin llevarlo', () => {
+    const a = armador({ errorWorkflow: true });
+    expect(dice(a, 'produccion', MARCA)).toEqual([]);
+    for (const malo of [undefined, '', 'idDeLaAlerta01']) expect(dice(a, 'produccion', malo), String(malo)).toHaveLength(1);
+    expect(dice(a, 'prueba')).toEqual([]);
+    expect(dice(a, 'prueba', MARCA)).toHaveLength(1);
+  });
+  it('en `--publicable` (flujo ya preparado) vale un id con forma de n8n; vacío, ausente u otra forma, no', () => {
+    const a = armador({ errorWorkflow: true });
+    expect(dice(a, 'produccion', 'idDeLaAlerta01', { errorWorkflowResuelto: true })).toEqual([]);
+    for (const malo of [undefined, '', '={{ $json.x }}']) expect(dice(a, 'produccion', malo, { errorWorkflowResuelto: true }), String(malo)).toHaveLength(1);
+  });
+  it('un valor que no es verdadero o falso lanza', () => {
+    expect(() => armador({ errorWorkflow: MARCA })).toThrow(/«errorWorkflow» tiene que ser verdadero, falso o null/);
+  });
+});
+
 describe('H4 y H5 (Etapa 3a): la planilla y la credencial del miniCRM solo existen con el miniCRM encendido', () => {
   it('H4: con `crm` encendido, `planillaId` es obligatorio; con `crm: null`, está prohibida', () => {
     const pub = manifiesto().publicacion as M;

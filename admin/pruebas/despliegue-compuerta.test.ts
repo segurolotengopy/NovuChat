@@ -1114,8 +1114,8 @@ describe('despliegue por tandas (16/12/2026)', () => {
     expect(ruidoso.stdout).toBe('fnA\n');
   });
 
-  it('L2: las 93 Functions van en 3 tandas balanceadas, sin repetidos ni faltantes, entre el pase 0 y el final', () => {
-    expect(TODAS.length).toBe(93);
+  it('L2: las 94 Functions van en 3 tandas balanceadas, sin repetidos ni faltantes, entre el pase 0 y el final', () => {
+    expect(TODAS.length).toBe(94);
     const r = correrTandas({ ids: TODAS });
     expect(r.status, r.salida).toBe(0);
     expect(r.onlys[0]).toBe('firestore:rules,firestore:indexes,storage');
@@ -1124,9 +1124,9 @@ describe('despliegue por tandas (16/12/2026)', () => {
     expect(tandas.length).toBe(3);
     const repartidas = tandas.flatMap((x) => x.split(','));
     for (const s of repartidas) expect(s).toMatch(/^functions:admin:[A-Za-z][A-Za-z0-9_]*$/);
-    for (const x of tandas) expect(x.split(',').length).toBeLessThanOrEqual(31);
-    expect(repartidas.length).toBe(93);
-    expect(new Set(repartidas).size).toBe(93);
+    for (const x of tandas) expect(x.split(',').length).toBeLessThanOrEqual(32);
+    expect(repartidas.length).toBe(94);
+    expect(new Set(repartidas).size).toBe(94);
     expect(repartidas.map((s) => s.replace('functions:admin:', '')).sort()).toEqual([...TODAS].sort());
     // Una tanda nunca lleva Hosting ni reglas; el final no lleva reglas ni Storage.
     for (const x of tandas) expect(x).not.toMatch(/hosting|firestore|storage/);

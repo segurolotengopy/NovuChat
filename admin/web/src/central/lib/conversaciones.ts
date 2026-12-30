@@ -105,6 +105,8 @@ export interface Ficha {
   /** `normal`, `operador` o `bloqueado` (lo anota la ingesta); '' si falta. */
   atencionEstado: string;
   noContactar: boolean;
+  /** «No contactar» se encendió por un pase a recepción y no consta que el cliente lo pidiera (lo escribe el servidor). */
+  noContactarSinPedido: boolean;
   /** `bloqueada === true` exacto (lo escribe solo el servidor): el asistente no le responde a este contacto. */
   bloqueada: boolean;
   telefonoTrozos: string[];
@@ -162,6 +164,7 @@ export function fichaDeDocumento(id: string, datos: Record<string, unknown> | nu
     turno: x['turno'],
     atencionEstado: str(x['atencionEstado']),
     noContactar: x['noContactar'] === true,
+    noContactarSinPedido: x['noContactar'] === true && x['noContactarSinPedido'] === true,
     bloqueada: x['bloqueada'] === true,
     telefonoTrozos: lista(x['telefonoTrozos']),
     nombrePalabras: lista(x['nombrePalabras']),
