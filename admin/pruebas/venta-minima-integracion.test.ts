@@ -29,7 +29,7 @@ const leer = (r: string): string => {
 };
 const LIBRERIAS = ['comun', 'pedido', 'reserva', 'promos', 'avisos', 'cobro'].map((n) => leer(`lib/${n}.js`));
 // El módulo común de Pedidos (qr-del-pedido.js) va detrás de las librerías propias, como lo arma construir.mjs.
-const PQR = readFileSync(join(RAIZ, '../../../src/modulos/pedidos/qr-del-pedido.js'), 'utf8');
+const PQR = ['pedidos/qr-del-pedido.js', 'pedidos/franja-solo-delivery.js', 'agenda/cancelar-reserva-enviada.js'].map((r) => readFileSync(join(RAIZ, '../../../src/modulos', r), 'utf8')).join('\n');
 // El estado de la conversación en el servidor (PR-4a): el módulo común `sesion` lo incluyen los nodos que lo usan, como arma construir.mjs.
 const SESION = readFileSync(join(RAIZ, '../../../src/core/sin-agente/sesion.js'), 'utf8');
 // Y el reconocedor de anuncios por titular (core/medios), también incluido por construir.mjs.

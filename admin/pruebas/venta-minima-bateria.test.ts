@@ -299,7 +299,7 @@ describe('la batería MIDE el flujo: con una avería inyectada, el caso falla', 
     const sano = await B.correrCaso({ caso: B.expandirVariantes(caso)[0]!.caso, rep: 1, flujo: flujo(), opciones: { seco: true }, credencial: {}, deps: {} });
     expect(sano['ok'], JSON.stringify(sano['fallas'])).toBe(true);
     const roto = await B.correrCaso({
-      caso: B.expandirVariantes(caso)[0]!.caso, rep: 1, flujo: flujoAveriado('cfg.aceptaRetiroEnLocal !== false &&', 'false &&'), opciones: { seco: true }, credencial: {}, deps: {},
+      caso: B.expandirVariantes(caso)[0]!.caso, rep: 1, flujo: flujoAveriado('(cfg.aceptaRetiroEnLocal !== false || cfg.recojoDesde) &&', 'false &&'), opciones: { seco: true }, credencial: {}, deps: {},
     });
     expect(roto['ok']).toBe(false);
     expect(JSON.stringify(roto['fallas'])).toMatch(/entrega\.entrega|recojo/);

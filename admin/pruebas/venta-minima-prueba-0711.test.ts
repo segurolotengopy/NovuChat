@@ -100,7 +100,9 @@ function crear(op: Opciones = {}) {
     flujo: op.flujo ?? QTACO, dobles, alResponder: sesion.alResponder, ahoraMs: ahora,
     configBase: {
       phoneNumberIdEsperado: PHONE_ID, destinatariosAviso: `completo:59100000021,cocina:59100000022`, respaldoNumeroRecepcion: REC,
-      horario: HORARIO_PEDIDOS, plantillasPedidoLineas: '', ...(op.config ?? {}),
+      horario: HORARIO_PEDIDOS, plantillasPedidoLineas: '',
+      // El reloj de la suite cae en la franja de solo delivery de Q'Taco (10:00 a 12:00): aquí se apaga; la franja se prueba en venta-minima-franja-y-reserva.test.ts.
+      franjasSoloDelivery: '', ...(op.config ?? {}),
     },
   });
   const w = { mundo, sesion, extraccion: op.extraccion as J | undefined };

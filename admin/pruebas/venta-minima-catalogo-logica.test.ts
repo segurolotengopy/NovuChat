@@ -141,7 +141,7 @@ function turno(m: Mundo, entrada: { mensaje: J; wamid?: string; phoneId?: string
   }
   if (!carga.length) return { ...vacio, parada: 'Carga de entrada' };
   refs['Carga de entrada'] = carga[0]!;
-  refs['Config base'] = { ...configBase(QTACO), ...m.config };
+  refs['Config base'] = { ...configBase(QTACO), franjasSoloDelivery: '', ...m.config }; // la franja de solo delivery se prueba en venta-minima-franja-y-reserva.test.ts
   // El `leer` de la sesión viaja en la respuesta de configuración (con el id del mensaje: de ahí sale el repetido).
   const idMsg = String(((carga[0]!['messages'] as J[] | undefined) ?? [])[0]?.['id'] ?? '');
   const conSesion = panelResp['statusCode'] === 200 ? { ...panelResp, body: { ...(panelResp['body'] as J), ...leerSesion(m.sesion, CLIENTE, idMsg, `e${m.n}`) } } : panelResp;

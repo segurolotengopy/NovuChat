@@ -56,7 +56,7 @@ const DE_COMUN = [
   ...['_vmObjeto', '_vmCadena', '_vmClaveValida', '_vmIdValido', '_vmHay', '_vmVence', 'vmSes', 'vmGuardarPedido', 'vmVenceEnMin', 'vmCartaBotonVigente', 'vmMinHastaMedianoche', 'vmRetirarRespaldo', 'vmClaveAviso', 'vmReservasSd', 'vmResultadoCupos'].map(deComun),
 ].join('\n');
 // El módulo común de Pedidos (qr-del-pedido.js) es REAL, no un doble: lo que arma el QR lo incluye construir.mjs en cada nodo.
-const PQR = readFileSync(join(CARPETA, '../../../../src/modulos/pedidos/qr-del-pedido.js'), 'utf8') + '\n';
+const PQR = ['pedidos/qr-del-pedido.js', 'pedidos/franja-solo-delivery.js', 'agenda/cancelar-reserva-enviada.js'].map((r) => readFileSync(join(CARPETA, '../../../../src/modulos', r), 'utf8')).join('\n') + '\n';
 
 const AHORA = Date.UTC(2026, 9, 5, 14); // lunes 05/10/2026, 10:00 en La Paz
 const MIN = 60 * 1000;
