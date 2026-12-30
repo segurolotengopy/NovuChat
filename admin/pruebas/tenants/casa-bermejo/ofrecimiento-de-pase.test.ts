@@ -72,10 +72,23 @@ describe('el envío: «si me dices producto y ciudad…», «si quieres el monto
   });
   it('apagado, pasa en el turno: es lo que ocurría', () => { for (const t of [DATO, MONTO]) expect(charla([[PIDE, t]], { ofrecimientoSinPase: '' })[0]!.avisos).toBe(1); });
   it('da primero el producto y después la ciudad: el aviso sale con la ciudad', () => { expect(charla([[PIDE, DATO], ['¿qué precio tiene la billetera?', OTRA], ['a Salta', OTRA]]).map((x) => x.avisos)).toEqual([0, 0, 1]); });
-  it.each(['la billetera a Rafaela', 'quiero la billetera, soy de Posadas', 'el de 12000 btu a Mar del Plata', 'dos billeteras a Ushuaia', 'para 9 de Julio', 'el precio del envio a Posadas'])('da producto y ciudad: el aviso sale en el turno: %s', (c) => { for (const t of [DATO, MONTO]) expect(charla([[PIDE, t], [c, OTRA]]).map((x) => x.avisos), t).toEqual([0, 1]); });
+  it.each(['la billetera a Rafaela', 'quiero la billetera, soy de Posadas', 'el de 12000 btu a Mar del Plata', 'dos billeteras a Ushuaia', 'para 9 de Julio', 'el precio del envio a Posadas', 'billetera para Bariloche', 'un televisor de 55 para Resistencia', 'billetera, Bariloche', 'billetera bariloche', 'la billetera, en Bariloche', 'el de 12000 btu, Posadas', 'la billetera\nPosadas', 'Producto: billetera. Ciudad: Posadas', 'la billetera, ciudad Rafaela', 'la billetera a la plata', 'la billetera a pilar', 'a pinamar', 'la billetera, y estoy en la quiaca'])('da producto y ciudad: el aviso sale en el turno: %s', (c) => { for (const t of [DATO, MONTO]) expect(charla([[PIDE, t], [c, OTRA]]).map((x) => x.avisos), t).toEqual([0, 1]); });
   it('una pregunta intermedia, también si la contesta el código, no borra el recuerdo', () => {
-    expect(charla([[PIDE, DATO], ['quiero la billetera', OTRA], ['¿es nueva?', OTRA], ['a Salta', OTRA]]).map((x) => x.avisos)).toEqual([0, 0, 0, 1]);
+    expect(charla([[PIDE, DATO], ['quiero la billetera', OTRA], ['¿son nuevos?', OTRA], ['bariloche', OTRA]]).map((x) => x.avisos)).toEqual([0, 0, 0, 1]);
+    for (const c of ['la billetera', 'la billetera negra', '¿qué precio tiene la billetera?']) expect(charla([[PIDE, DATO], [c, OTRA], ['Posadas', OTRA]]).map((x) => x.avisos), c).toEqual([0, 0, 1]);
     expect(charla([[PIDE, DATO], ['¿eres un robot?', OTRA], ['a Rafaela', OTRA]]).map((x) => x.avisos)).toEqual([0, 0, 1]);
+  });
+  it('nunca más avisos que sin la regla en la misma conversación', () => {
+    const suma = (xs: { avisos: number }[]): number => xs.reduce((a, x) => a + x.avisos, 0);
+    for (const cs of [['billetera bariloche', 'gracias'], ['¿funciona a gas?', 'a Salta', 'Rafaela'], ['la billetera', '¿es nueva?', 'Posadas'], ['no, gracias', 'Posadas'], ['hola', 'a pinamar', '¿y en azul?']]) for (const t of [DATO, MONTO]) {
+      const turnos: [string, string][] = [[PIDE, t], ...cs.map((c): [string, string] => [c, OTRA])];
+      expect(suma(charla(turnos)), cs.join(' | ')).toBeLessThanOrEqual(suma(charla(turnos, { ofrecimientoSinPase: '' })));
+    }
+  });
+  it('NEGADO: el pedido armado en el sitio no se desvía a recepción', () => {
+    const m = crear({ base: { textoLibreParaTodos: 'true', ofrecimientoSinPase: 'true' }, dobles: { 'Conversar con el modelo (Anthropic)': () => uso(modelo(DATO, { quiereHablar: false })), 'Revisar respuesta (Anthropic)': () => VALE, 'Conversar con el modelo': undefined } as never });
+    hablar(m, REC, mTexto('hola')); expect(hablar(m, ANA, mTexto(PIDE)).avisos.length).toBe(0);
+    expect(hablar(m, ANA, mTexto('Hola, quiero comprar estos productos:\n1 x Billetera de cuero (cód. billetera-cuero)\nTotal referencial: Bs 450')).avisos.length).toBe(0);
   });
   it('NEGADO: rechaza o cambia de tema: no pasa', () => { for (const c of ['no, gracias', '¿son nuevos?']) expect(charla([[PIDE, MONTO], [c, OTRA], ['sí', OTRA]]).map((x) => x.avisos), c).toEqual([0, 0, 0]); });
   it('cuando sí pasa y no cabe todo, la respuesta sobre el envío no se pierde', () => {

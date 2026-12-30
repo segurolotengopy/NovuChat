@@ -32,6 +32,7 @@ const ETQ = 'interno: etiqueta de estado del CRM (no llega al cliente)';
 
 // EXCEPCIONES_AQUI
 export const EXCEPCIONES_POSITIVO: ExcepcionPositivo[] = [
+  { archivo: "Flujos/src/modulos/venta-digital/ofrecimiento-de-pase.js", fragmento: "no nop nada todavia", porque: "lista de palabras de un rechazo que escribe el cliente, nunca se envía" },
   { archivo: "Flujos/src/modulos/venta-digital/ofrecimiento-de-pase.js", fragmento: "en cuanto tiempo |todavia no |aun no |no )?", porque: "detector (expresión regular): lee lo que escribe el cliente que espera a una persona, nunca se envía" },
   { archivo: "Flujos/src/modulos/venta-digital/ofrecimiento-de-pase.js", fragmento: "(?:nadie|no) (?:(?:me|nos) )?", porque: "detector (expresión regular): lee lo que escribe el cliente que espera a una persona, nunca se envía" },
   { archivo: "Flujos/src/modulos/venta-digital/ofrecimiento-de-pase.js", fragmento: "(?: (?:o no|ya|ahora|todavia", porque: "detector (expresión regular): lee lo que escribe el cliente que espera a una persona, nunca se envía" },
