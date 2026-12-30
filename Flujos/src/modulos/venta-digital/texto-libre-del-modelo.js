@@ -230,10 +230,12 @@ function vxRedaccionLibre(texto, textoCliente, c) {
   if (sinRangos === '') return '';
   // El «$» solo es el peso argentino: se pasa a «ARS» si el contexto del turno es argentino (mercado AR, o el texto dice ARS o pesos argentinos); nunca se vuelve boliviano ni queda suelto (podría leerse como dólares).
   const esAR = c.mercado === 'AR' || /\bars\b|\bpesos\s+argentinos\b/i.test(corregido);
-  // 30/12/2026: también si el cliente PIDIÓ la otra moneda y llegó el catálogo en ARS, aunque el texto no lo diga. Ahí el «$ N» solo pasa a «ARS» si N es un precio vivo en ARS y de NINGUNA pieza en bolivianos: si es las dos cosas no se sabe cuál es y el texto no sale.
-  const porPedido = !esAR && Array.isArray(c.vendiblesOtroMercado) && c.vendiblesOtroMercado.some((v) => v && v.moneda === 'ARS');
+  // 30/12/2026: también si el cliente PIDIÓ la otra moneda en ESTE mensaje (`vxPideOtraMoneda`) y llegó el catálogo en ARS, aunque el texto no lo diga. Ahí el «$ N» solo pasa a «ARS» si N es un precio vivo en ARS y de NINGUNA pieza en bolivianos: si es las dos cosas no se sabe cuál es y el texto no sale.
+  const porPedido = !esAR && vxPideOtraMoneda(textoCliente, 'BO') && Array.isArray(c.vendiblesOtroMercado) && c.vendiblesOtroMercado.some((v) => v && v.moneda === 'ARS');
   const paraElPeso = porPedido ? { BOB: precios.BOB, ARS: precios.ARS.filter((n) => precios.BOB.indexOf(n) < 0) } : precios;
   const formateado = rxFormatearImportes(sinRangos, paraElPeso, (cent, mon) => vcMonto(cent, mon), esAR || porPedido);   // formato del sistema sin tocar la puntuación ni el resto del texto
+  // Con «$ A a B» y «$ A / B», al rotular A también B se lee en pesos: si B no es un precio vivo en esa moneda, el texto no sale (como antes del cambio).
+  if (porPedido && rxImportesDelTexto(formateado).some((x) => (x.c === null || precios[x.moneda].indexOf(x.c) < 0) && !vxNumeroDeModelo(formateado, x, c.vendibles))) return '';
   return rxHayDolarSuelto(formateado) ? '' : rxListaPorPrecio(vdListaEnLineas(formateado));   // el orden de precios lo pone el código
 }
 // Negación IMPLÍCITA de ser una IA (prohibición 4): la expresión de la marca y la firma con nombre propio, con los datos del comercio. Sin esos datos, falla en voz alta (no pasa nada sin revisar).

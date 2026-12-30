@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { cargarFuente } from '../../core/fuente-vm';
 import type { J } from '../../lib/flujo';
+import muestra from './muestra-marca-o-modelo.json';
 import { ANA, PRODUCCION, catalogoOk, crear, hablar, mTexto, modelo } from './mundo';
 
 const P: [string, string, string, number][] = [
@@ -54,7 +55,14 @@ describe('A2. no se anota una pieza cuando el mensaje nombra algo que esa pieza 
   it.each(['quiero la de 55', 'la TCL de 55', 'quiero una tele grande de 55 por favor', 'me interesa, se puede pagar con qr?', 'anótame la TCL con envío a Cochabamba', 'quiero el televisor de 55 pulgadas sin instalación', 'la tele tcl y un llavero de regalo', 'quisiera reservar la de 55 para mañana', 'soy ana, quiero la tele', '¿es seguro? quiero la tele', 'me interesa la tele, ¿envían a Cochabamba?'])('cubre: «%s»', (q) => {
     expect(cubre(q)).toBe(true);
   });
-  it.each(['la Chiq de 55', 'la Samsung de 55', 'la LG de 55', 'la TCL inverter', 'quiero la heladera TCL'])('NEGADA, no cubre: «%s»', (q) => {
+  it.each(['la Chiq de 55', 'la Samsung de 55', 'la LG de 55', 'tele Zentek', 'quiero la de 55 Chiq', 'quiero la Zentek', 'quiero la tele marca Kolke', 'quiero la heladera TCL'])('NEGADA, no cubre: «%s»', (q) => {
+    expect(cubre(q)).toBe(false);
+  });
+  it.each(['la TCL de 55, porque la mía se quemó', 'quiero la tele smart', 'quiero la tele ultra hd', 'quiero la tele inverter', 'quiero la tele para ver el mundial', 'quiero la tele. estoy en el centro', 'quiero la tele, ¿tiene netflix?'])('lo que no es marca ni modelo no frena: «%s»', (q) => {
+    expect(cubre(q)).toBe(true);
+  });
+  // La muestra escrita antes de cambiar la regla (30/12/2026), aquí sin la lista de marcas del comercio: ninguna marca o modelo que no está se da por la pieza.
+  it.each(muestra.ajenas)('NEGADA (muestra, sin lista de marcas): «%s»', (q) => {
     expect(cubre(q)).toBe(false);
   });
   it('lo que es de OTRA línea del mismo pedido no frena; lo de ninguna sí', () => {

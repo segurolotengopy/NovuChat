@@ -226,7 +226,7 @@ function vxModeloNoSabe(texto, consulta) {
 // El cuerpo de la llamada al modelo (Gemini, `generateContent`)
 // -----------------------------------------------------------------------------
 // LAS COINCIDENCIAS (E4, pieza C-1, 16/12/2026): las piezas del catálogo que el cliente nombra, su selección y los textos que las ofrecen, desde la pieza común `productos/coincidencias.js` (`cz*`). Las frases (`coincidencias*`, `preguntaCual*`) son DATO del comercio.
-const vxCz = czCrear({ norm: (t) => vcNorm(t), frase: (clave, valores) => vdFrase(clave, valores), sinonimos: () => vdDato('catalogoExterno').sinonimos, vocabulario: () => { const d = vdDato('catalogoExterno'); return [].concat((d.lugaresDeEnvio || {}).AR || [], (d.lugaresDeEnvio || {}).BO || [], d.palabrasDelNegocio || []); }, monto: (centavos, moneda) => vcMonto(centavos, moneda) });
+const vxCz = czCrear({ norm: (t) => vcNorm(t), frase: (clave, valores) => vdFrase(clave, valores), sinonimos: () => vdDato('catalogoExterno').sinonimos, marcas: () => vdDato('catalogoExterno').marcasAjenas, vocabulario: () => { const d = vdDato('catalogoExterno'); return [].concat((d.lugaresDeEnvio || {}).AR || [], (d.lugaresDeEnvio || {}).BO || [], d.palabrasDelNegocio || []); }, monto: (centavos, moneda) => vcMonto(centavos, moneda) });
 // LA TIENDA (E4, pieza D, 16/12/2026): la ubicación y el horario de la tienda (dato de NovuTienda y del tenant), cuándo el cliente los pregunta y la respuesta armada por código, desde la pieza común `tienda-del-catalogo.js` (`ti*`). Las frases son DATO del comercio (`tienda*` y `promptTienda*` de `frases`).
 // Se crea en el primer uso (lee dos datos del comercio: las palabras del negocio y las que no son una ciudad).
 let vxTiInst = null;

@@ -10,7 +10,7 @@
 //   norm(texto)            normaliza (minúsculas, sin tildes ni signos), p. ej. `vcNorm`;
 //   frase(clave, valores)  completa la frase `clave` del comercio (`vdFrase`), con marcadores `{CLAVE}`;
 //   monto(centavos, moneda) da el monto con su símbolo («Bs 3.450»).
-//   sinonimos() y vocabulario()  OPCIONALES: los sinónimos del comercio y sus palabras que no nombran pieza (lugares de envío).
+//   sinonimos(), vocabulario() y marcas()  OPCIONALES: los sinónimos del comercio, sus palabras que no nombran pieza y las marcas que no trabaja.
 // Frases del comercio que usa (DATO del tenant, par `<clave>Tu` / `<clave>Usted` donde se indica; con `usted === undefined` vale el trato de usted):
 //   coincidenciasTenemosUna {PIEZAS}      coincidenciasPiezaUna {NOMBRE} {MONTO}      coincidenciasTenemosVarias {LINEAS} {CIERRE}      coincidenciasVineta {NOMBRE} {MONTO}
 //   coincidenciasMas{Tu|Usted}            coincidenciasUna{Tu|Usted}                  coincidenciasVarias{Tu|Usted}                     preguntaCual{Tu|Usted}
@@ -52,6 +52,11 @@ function czTamanoCompatible(v, pedidas) {
 const CZ_VOCABULARIO = new Set(('a al algo algun alguna alguno ahi aqui asi aun ya y e o u ni de del desde hasta en el la los las lo le les un una unos unas uno me mi mis te tu tus se su sus nos con sin por para sobre entre segun hacia que q ke cual cuales cuanto cuanta cuantos cuantas como donde cuando quien porque pues entonces si sii no ok okay okey dale claro bueno buena buenas buenos listo vale perfecto genial excelente bien muy mas menos tan tanto poco mucho solo solamente nada todo toda todos todas tambien tampoco ademas luego despues antes ahora hoy manana tarde noche dia dias semana mes rato momento este esta esto estos estas ese esa eso esos esas aquel aquella mismo misma otro otra otros otras cada ambos ambas hola ola holi holis hey saludos senor senora senorita sr sra joven amigo amiga estimado estimada don dona gracias favor porfa porfavor porfis disculpa disculpe perdon permiso adios chau quiero quieros quisiera queria quiere queremos necesito necesitamos busco buscaba buscando deseo desearia gustaria interesa interesan interesaria llevo llevar llevare llevarme llevamos compro comprar compraria compramos pido pedir pedido pedidos ordenar orden encargar encargo reservar reserva apartar separar separame separeme agrega agregar agregue agregame agregueme anade anadir anada anademe suma sumar sume sumale sumame incluye incluir incluya pon pone ponga ponme pongame poner dame deme denme da das dan dar doy mandame mandeme mandar manda mandas mande mandan enviame enviar envia envias envie envien anota anotame anote anotar confirmo confirmar confirma cambia cambiar cambio mejor prefiero elijo escojo tomo quedo quedaria voy vamos va ir sea ser es son soy somos fuera seria estan estoy estamos hay habra tiene tienen tienes tenes tendran tendra tener venden vende vender puedo puede pueden puedes podria podrian podrias quisieramos hacer hago haga hace haz seguir sigo ver veo mirar saber decir dime digame pasame pasa pasas pasen quita quitar saca sacar elimina eliminar borra borrar retira retirar anula cancela cancelar pago pagar pagare pagaria pagado recibir recibo recoger recojo retiro retirar buscar paso pasare precio precios costo valor cuesta cuestan sale salen total monto importe plata dinero bs bob boliviano bolivianos ars peso pesos argentino argentinos qr efectivo transferencia deposito tarjeta cuotas factura nit razon nombre celular telefono numero ci carnet documento envio envios entrega entregar domicilio direccion calle avenida av zona barrio esquina casa oficina local tienda sucursal departamento ciudad provincia pais encomienda flota courier delivery producto productos articulo equipo equipos aparato aparatos modelo modelos marca marcas unidad unidades pieza piezas combo oferta ofertas promo promocion catalogo lista opcion opciones tipo tamano medida capacidad color pulgada pulgadas pulg plg inch btu frigorias frigoria litro litros lt lts kilo kilos kg gramos watts watt hz metros metro cm mm mil ciento cien dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte treinta cuarenta cincuenta sesenta setenta ochenta noventa par docena media medio primera primero primer segunda segundo tercera tercero cuarta cuarto ultima ultimo seguro segura envian envio envios mandan dale decidi decidido sirve reservame apartame separame urge jefe jefa amigo amiga living live salio estoy estamos porque lunes martes miercoles jueves viernes sabado domingo demora demoran llegar pero sino aunque igual problema inconveniente garantia regalo yapa caja bolsa envoltura mama papa esposa esposo hijo hija hermano hermana novio novia abuelo abuela familia gratis instalacion instalado instalada incluye incluida incluido evita vez mitad 2x1 llega llegan hacen paga pagan grupo cod codigo subtotal referencial final confirman whatsapp pie talla tallas xs xl xxl xxxl oscuro claro grande grandes grandote chico chica chicos chicas pequeno pequena pequenos pequenas mediano mediana medianos barato barata baratos baratas economico economica economicos caro cara nuevo nueva nuevos nuevas original originales bonito bonita lindo linda buenisimo potente portatil moderno moderna normal comun basico basica estandar simple clasico').split(' '));
 // Un color es un detalle del pedido («billetera color rojo»): solo frena cuando la pieza dice en su nombre OTRO color.
 const CZ_COLORES = new Set(['rojo', 'roja', 'azul', 'negro', 'negra', 'blanco', 'blanca', 'gris', 'plomo', 'verde', 'amarillo', 'amarilla', 'rosado', 'rosada', 'rosa', 'morado', 'morada', 'celeste', 'cafe', 'marron', 'beige', 'naranja', 'anaranjado', 'dorado', 'dorada', 'plateado', 'plateada', 'vino', 'guindo', 'lila', 'fucsia', 'turquesa']);
+// Los rasgos corrientes de un aparato (los demás salen del catálogo vivo), lo que describe sin nombrar, el artículo que abre el grupo del producto y lo que puede ir delante de él.
+const CZ_RASGOS = ['smart', 'ultra', 'full', 'hd', '4k', 'led', 'oled', 'inverter', 'no', 'frost', 'tv', 'android', 'bluetooth', 'wifi', 'inalambrico', 'digital', 'automatica', 'automatico'];
+const CZ_DESCRIBE = new Set(['de', 'pulgadas', 'pulg', 'grande', 'grandes', 'chico', 'chica', 'pequeno', 'pequena', 'mediano', 'mediana', 'nuevo', 'nueva', 'linda', 'lindo', 'bonita', 'bonito', 'plana', 'plano', 'linea']);
+const CZ_ARTICULOS = new Set(['la', 'el', 'una', 'un', 'esa', 'ese', 'esta', 'este', 'las', 'los', 'unas', 'unos']);
+const CZ_ABRE = new Set('quiero quisiera queria quiere necesito busco deseo llevo llevar llevare dame deme mandame enviame anotame anota anote reservame reservar separame apartame comprar compro adquirir prefiero elijo escojo tomo por me y o ya pues bueno si ok dale entonces solo nomas tambien'.split(' '));
 const CZ_MEDIDA = /^\d+(?:x|k|kg|kgs|gr|btu|l|lt|lts|litros|hz|w|gb|tb|cm|mm|m|v|pulg|pulgadas|plg|ra|ro|da|do|ta|to|bs|mil)?$/;
 
 function czCrear(d) {
@@ -95,36 +100,72 @@ function czCrear(d) {
     return { ids: [], ambiguas: tolerantes.length > 1, candidatas: tolerantes };
   }
 
-  // Las palabras con contenido del texto que NINGUNA de esas piezas es (nombre, rubro y descripción, con los sinónimos del comercio y la errata) y que no son vocabulario común. `vocabulario` y
-  // `sinonimos` son DATOS opcionales del comercio (lugares de envío, «tele» → «televisor»).
-  function ajenasA(texto, piezas) {
+  // MARCA O MODELO QUE LA PIEZA NO ES (30/12/2026). Devuelve las palabras desconocidas que están EN EL GRUPO QUE NOMBRA EL PRODUCTO (tras el tipo, pegadas a la medida, tras el artículo que abre el grupo o
+  // tras «marca»/«modelo») y las marcas ajenas DECLARADAS en cualquier lugar. Lo que viene tras «porque», «para», «con», «que», otra puntuación o una pregunta aparte no frena. `todas`: el catálogo
+  // vivo, de cuyos nombres, descripciones y atributos salen los rasgos. `vocabulario`, `sinonimos` y `marcas` son DATOS opcionales del comercio.
+  function ajenasA(texto, piezas, todas) {
     const sin = typeof d.sinonimos === 'function' ? d.sinonimos() || {} : {};
     const extra = new Set((typeof d.vocabulario === 'function' ? d.vocabulario() || [] : []).flatMap((x) => norm(x).split(' ')));
     const canon = (w) => (Object.prototype.hasOwnProperty.call(sin, w) ? String(sin[w]) : w);
     const formas = (w) => [w, w.replace(/s$/, ''), w.replace(/es$/, '')].flatMap((f) => [f, canon(f)]);
-    const tiene = new Set();
+    const palabras = (x) => norm(x).split(' ').filter((w) => w !== '');
+    const tiene = new Set(), tipos = new Set(), rasgos = new Set(CZ_RASGOS), marcasDeNombre = new Set();
     let junto = '';
     for (const v of piezas) {
       if (!v) continue;
       junto += ' ' + norm(v.nombre || '').split(' ').join('');
-      for (const x of norm([v.nombre, v.area, v.descripcion].filter((t) => typeof t === 'string').join(' ')).split(' ')) if (x !== '') for (const f of formas(x)) tiene.add(f);
+      for (const x of palabras([v.nombre, v.area, v.descripcion].filter((t) => typeof t === 'string').join(' '))) for (const f of formas(x)) tiene.add(f);
+      for (const x of palabras(v.area || '').concat(palabras(v.nombre || '').slice(0, 1))) for (const f of formas(x)) tipos.add(f);
     }
-    // «sin X» no nombra X; «un llavero de regalo» pide otra cosa de obsequio y «para la cocina» dice para dónde: ninguna es lo que la pieza «es».
-    const n = norm(texto).replace(/\b(?:buenos|bs) aires\b/g, ' ').replace(/\bsin \S+/g, ' ').replace(/\b(?:soy|me llamo|mi nombre es) \S+/g, ' ').replace(/\b[a-z]+ de (?:regalo|yapa)\b/g, ' ').replace(/\bpara (?:mi|mis|la|el|su|tu) (?:cuarto|dormitorio|sala|cocina|comedor|negocio|tienda|oficina|local|patio)\b/g, ' ');
-    return n.split(' ').filter((w) => {
-      if (w.length < 2 || CZ_MEDIDA.test(w) || extra.has(w)) return false;
-      if (CZ_COLORES.has(w)) return !tiene.has(w) && [...CZ_COLORES].some((x) => tiene.has(x));
+    for (const v of Array.isArray(todas) ? todas : []) {
+      if (!v) continue;
+      const area = new Set(palabras(v.area || '').flatMap(formas)), nombre = palabras(v.nombre || '');
+      const k = nombre.findIndex((w, i) => i > 0 && !formas(w).some((f) => area.has(f)));   // en «Televisor TCL 55"», la marca es la primera palabra después del tipo
+      if (k > 0) marcasDeNombre.add(nombre[k]);
+      const atributos = v.atributos !== null && typeof v.atributos === 'object' ? Object.values(v.atributos) : [];
+      for (const x of nombre.concat(palabras([v.descripcion].concat(atributos).filter((t) => typeof t === 'string').join(' ')))) rasgos.add(x);
+    }
+    for (const m of marcasDeNombre) rasgos.delete(m);
+    const casi = (w, conjunto) => !/\d/.test(w) && [...conjunto].some((x) => ptCasiIgual(w, x));
+    const conocida = (w) => {
+      if (w.length < 2 || CZ_MEDIDA.test(w) || extra.has(w)) return true;
+      if (CZ_COLORES.has(w)) return tiene.has(w) || ![...CZ_COLORES].some((x) => tiene.has(x));
       const f = formas(w);
-      if (f.some((x) => CZ_VOCABULARIO.has(x) || tiene.has(x))) return false;
-      if (w.length >= 4 && junto.includes(w)) return false;   // «partybox» por «Party Box»
-      return ![...tiene].some((x) => !/\d/.test(w) && ptCasiIgual(w, x));
-    });
+      return f.some((x) => CZ_VOCABULARIO.has(x) || rasgos.has(x) || tiene.has(x)) || (w.length >= 4 && junto.includes(w)) || casi(w, tiene);   // «partybox» por «Party Box»
+    };
+    const halladas = new Set();
+    for (const m of (typeof d.marcas === 'function' ? d.marcas() || [] : [])) {
+      const n = norm(m);
+      if (n !== '' && (' ' + norm(texto) + ' ').includes(' ' + n + ' ') && !n.split(' ').every((w) => tiene.has(w))) halladas.add(n);
+    }
+    // Los tramos del mensaje; «6,5» y «3.470» no se parten. Una pregunta aparte no frena si queda otra cosa además de ella.
+    const tramos = String(texto).split(/(?<=[?!])|(?=[¿¡])|[.,;:](?!\d)|\n/).map((t) => t.trim()).filter((t) => norm(t) !== '');
+    const sinPreguntas = tramos.filter((t) => !/[?¿]/.test(t));
+    for (const tramo of sinPreguntas.length ? sinPreguntas : tramos) {
+      // «sin X» no nombra X; «soy X» es el cliente; «un llavero de regalo» pide otra cosa de obsequio.
+      const limpio = norm(tramo).replace(/\b(?:sin|soy|me llamo|mi nombre es) \S+/g, ' ').replace(/\b[a-z]+ de (?:regalo|yapa)\b/g, ' ');
+      const t = limpio.split(/\b(?:porque|para|con|que)\b/)[0].split(' ').filter((w) => w !== '');
+      t.forEach((w, i) => {
+        if (conocida(w)) return;
+        const tipo = (x) => x !== undefined && (formas(x).some((f) => tipos.has(f)));
+        let a = i - 1;   // hacia atrás, por encima de lo que solo describe (rasgos, medidas, «grande», «de 55 pulgadas»)
+        while (a >= 0 && !tipo(t[a]) && !CZ_ARTICULOS.has(t[a]) && (rasgos.has(t[a]) || tiene.has(t[a]) || CZ_MEDIDA.test(t[a]) || CZ_DESCRIBE.has(t[a]))) a--;
+        const trasTipo = tipo(t[a]) || t[i - 1] === 'marca' || t[i - 1] === 'modelo';
+        const abre = (k) => k < 0 || CZ_ABRE.has(t[k]);
+        const trasArticulo = a >= 0 && CZ_ARTICULOS.has(t[a]) && abre(a - 1);
+        const medida = (x) => x !== undefined && /^\d{2,3}(?:pulg|pulgadas|plg)?$/.test(x);
+        const trasMedida = medida(t[i - 1]) || (t[i - 1] === 'pulgadas' && medida(t[i - 2]));
+        const antesDeMedida = (medida(t[i + 1]) || (t[i + 1] === 'de' && medida(t[i + 2]))) && (abre(i - 1) || CZ_ARTICULOS.has(t[i - 1]));
+        if (trasTipo || trasArticulo || trasMedida || antesDeMedida) halladas.add(w);
+      });
+    }
+    return [...halladas];
   }
-  // La pieza `id` se puede anotar por este texto: no nombra nada que ni ella ni las `otras` (las demás líneas del mismo turno o del pedido) sean.
+  // La pieza `id` se puede anotar por este texto: no nombra una marca o un modelo que ni ella ni las `otras` (las demás líneas del mismo turno o del pedido) sean.
   function cubre(texto, vendibles, id, otras) {
     const lista = Array.isArray(vendibles) ? vendibles : [];
     const ids = new Set([id].concat(Array.isArray(otras) ? otras : []));
-    return ajenasA(texto, lista.filter((v) => v && ids.has(v.id))).length === 0;
+    return ajenasA(texto, lista.filter((v) => v && ids.has(v.id)), lista).length === 0;
   }
 
   // La pieza que el cliente pidió, fijada por CÓDIGO: una línea NUEVA solo entra si el cliente la nombró. Si nombró un TIPO que varias piezas comparten, no se agrega ninguna.
