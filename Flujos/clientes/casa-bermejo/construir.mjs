@@ -192,7 +192,7 @@ const FORMAS_LOCALES = {
   'configBase.nombreNegocio': (v) => v.length >= 2 && v.length <= 80,
 };
 
-const armador = crearArmadorDeVenta({
+export const MANIFIESTO = {
   tenant: TENANT,
   nombreComercio: 'Casa Bermejo',
   carpeta: AQUI,
@@ -201,6 +201,8 @@ const armador = crearArmadorDeVenta({
   topeDeNodos: TOPE_DE_NODOS,
   // Cada nodo lleva solo el código que usa (25/12/2026): el JSON repetía todas las librerías en nueve nodos. 0 mensajes por conversación.
   soloLoQueUsa: true,
+  // Y sale sin los comentarios de sus fuentes (29/12/2026): pesaban en el tope por nodo. El código es el mismo. 0 mensajes por conversación.
+  sinComentarios: true,
   // Claude Haiku 5.5 (orden de Andres, 18/12/2026). La credencial va por NOMBRE (la misma del chat de NovuChat y de CEAMI); el modelo de Gemini de «Config base» sigue para la lectura de imágenes y audio.
   modelo: { proveedor: 'anthropic', id: 'claude-haiku-5-5', credencial: 'Anthropic NovuChat' },
   controlDeRespaldo: OPCIONES_DEL_CONTROL,
@@ -241,7 +243,8 @@ const armador = crearArmadorDeVenta({
   // El buscador TOLERANTE común (`palabra-tolerante.js`: erratas, plural, fonética) es OBLIGATORIO en todo nodo que use `bm-venta.js`: un respaldo silencioso dejaría al flujo sin tolerancia sin que nadie lo vea.
   exigirEnCodigo: [{ cuando: 'function czCrear', exige: ['function ptNombra(', 'function ptCasiIgual('], texto: 'usa la pieza común coincidencias.js (czCrear) pero no trae la pieza común palabra-tolerante.js (ptNombra, ptCasiIgual): es obligatoria' }],
   local: { clavesLocales: ['nombreFlujo', 'nombreFlujoPrueba', 'credenciales', 'receptor', 'catalogoUrl', 'pruebaRuta', 'configBase'], formas: FORMAS_LOCALES },
-});
+};
+const armador = crearArmadorDeVenta(MANIFIESTO);
 
 export { CREDENCIAL_CRM, EMPALMES_DEL_PR3, NODOS_CONTRATO_MEDIOS, NODOS_DE_CRM, NODOS_DEL_PR3, NODOS_DEL_RECEPTOR, ORIGEN_DEL_RECEPTOR, SUFIJO_LOCAL, URL_AVISAR_EXPR, URL_COTEJAR_EXPR };
 export const { CONFIG, cargarDatos, cargarDatosLocal, marcadoresDeLoArmado, reemplazarTextos, leerReceptorDeOrigen, hallazgosDelReceptor, anfitrionPermitido, guardias, guardiaDePublicacion, armar: armarCasaBermejo, construir, construirLocal } = armador;
