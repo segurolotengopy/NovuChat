@@ -17,11 +17,14 @@ staging y Meta son informados. Detalle en `bitacora/2026-12.md`.
 - **Servidor y consola:** `v0.49.0` (`18ac8024`). En `main` y **fuera** de esa versión: #1506 (recibo con
   NovuTienda, apagado) y #1507 (script de accesos). «Abrir CRM» y el retiro de contactos, apagados. La copia
   hacia el CRM propio, encendida en seis comercios desde el 28/12.
-- **Casa Bermejo:** vivo = `6cd730e41`, 90 nodos (29/12 13:44). Su nombre y su guion se leen de la base:
-  publicar el flujo no los cambia. Sin verificar: teléfono +54, QR vencido y entrada desde un anuncio.
-- **Walisuma:** publicado desde `24e1c7ee`, 89 nodos (29/12 16:59); precio respondido sin pasar a recepción.
+- **Casa Bermejo:** vivo = `1513702a7`, 90 nodos (29/12 21:50). Probado con el guion breve; el vigente de los
+  clientes, solo con IA real en local. Su nombre y su guion se leen de la base: publicar el flujo no los
+  cambia. Sin verificar: teléfono +54, QR vencido y entrada desde un anuncio.
+- **Walisuma:** vivo = `1513702a7`, 89 nodos (29/12 21:51); sábado en Santa Cruz respondido bien.
   Despedida por consola encendida para todos. Sin verificar en esta versión: pedido completo con QR, QR
   vencido y anuncio.
+- **Consola (29/12 21:10):** sábado de Walisuma 10:00–17:00 y trato de Casa Bermejo «tú»; los asistentes
+  todavía no leen esos dos datos.
 - **Alertas de fallas de n8n:** encendidas, también en Walisuma.
 - **CEAMI:** demostración; **no se toca** (la van a reformular).
 - **Demo A** apagado desde el 01/12 y **Demo B** atrasado (excepciones declaradas; sin revalidar).
@@ -29,8 +32,7 @@ staging y Meta son informados. Detalle en `bitacora/2026-12.md`.
 
 ## Obra
 
-- **#1508** (pase a recepción que se quedaba pegado): abierto; CI en verde; cierre de revisiones sin verificar.
-- **#1504** (protección de la conversación, apagada): revisiones APTO; espera al #1508.
+- **#1504** (protección de la conversación, apagada): abierto, revisiones APTO; esperaba al #1508, ya fusionado.
 - **Recibo con NovuTienda:** cuatro pruebas conformes en staging, en los dos sistemas; bandera apagada.
   Falta: ver la pantalla de la consola, conexión de producción, versión de servidor y encender.
 - **Avisos a recepción:** dos plantillas nuevas (consulta y confirmación) en revisión de Meta; las
@@ -38,9 +40,10 @@ staging y Meta son informados. Detalle en `bitacora/2026-12.md`.
 
 ## Lo próximo
 
-1. Cerrar #1508 y después #1504.
-2. Walisuma: corregir en la consola el sábado (La Paz 10:00–17:00, Santa Cruz 10:00–15:00).
-3. Casa Bermejo: guion breve, en prueba solo para un teléfono.
+1. Cerrar #1504.
+2. Q'Taco: de 10:00 a 12:00, solo delivery (decidido; por construir).
+3. Casa Bermejo: guion breve, en prueba solo para un teléfono; aviso que falta tras «gracias» y la ciudad,
+   y con ciudades que parecen un color.
 4. Reporte de anuncios, después de lo pendiente con Casa Bermejo (venta = la que confirma una persona).
 5. Arrastre, sin revalidar: entrada del receptor y línea para el Demo A; publicar Q'Taco PR-4a/4b; llave de
    la API de n8n «NovuChat» (vencía el 27/11).
