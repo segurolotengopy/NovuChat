@@ -291,7 +291,7 @@ function vxCuerpoModelo(c) {
   const temp = Number(c.base && c.base.temperatura);
   const generacion = { temperature: Number.isFinite(temp) && temp >= 0 && temp <= 1 ? temp : 0.4, maxOutputTokens: 1500, responseMimeType: 'application/json', responseSchema: VX_ESQUEMA_RESPUESTA };
   const h = vxSinPases(c);
-  return kxCuerpo(vxPromptEstable(c), kxContenidos(h.hist, vxContextoTurno(c) + (h.hubo ? '\n' + vdFrase('b.promptPaseAtendido', {}) : ''), cbLinea(String(c.plan.textoCliente || '').replace(/<<<|>>>/g, ' '), 1500), 1500), generacion);
+  return kxCuerpo(vxPromptEstable(c), kxContenidos(h.hist, vxContextoTurno(c) + (h.hubo && !h.pase.includes(vdFrase('derivacionNoSalio', { INTRO: '' }).trim()) ? '\n' + vdFrase('b.promptPaseAtendido', {}) : ''), cbLinea(String(c.plan.textoCliente || '').replace(/<<<|>>>/g, ' '), 1500), 1500), generacion);
 }
 // `vxModelo(base)` (el modelo es DATO del comercio, `modelo` de «Config base») vive en `externo-base.js` (agente A); el integrador quitó aquí la copia del agente B, que repetía la función.
 // Lo que queda en la memoria de la charla: sin números largos (un documento, un teléfono) ni enlaces.

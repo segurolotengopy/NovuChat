@@ -79,17 +79,17 @@ function kxRecientes(historial, ahoraMs, ultimoMs) {
 }
 // EL PASE NO SE QUEDA PEGADO (29/12/2026): tras un pase a recepción, el modelo leía en su historial el pedido de una persona y la frase del pase, y los repetía ante un «hola» o un pedido de catálogo. Lo que ya se entregó a recepción no se le vuelve a mostrar como pendiente:
 // el turno en que el cliente SOLO pidió una persona se retira entero; si preguntó otra cosa, su mensaje queda y la frase del pase se cambia por `seguimos`. `pases` = los comienzos de las frases de pase del comercio; `pidePersona(texto)` lo decide el código. Los pases por un pago o un comprobante se ven igual.
-// Es solo la vista del modelo: la ficha guarda todo. Devuelve `{ hist, hubo }`.
+// Es solo la vista del modelo: la ficha guarda todo. Devuelve `{ hist, hubo, pase }` (`pase`: lo que se le dijo al cliente en el último, para saber si el aviso salió).
 function kxSinPases(historial, pases, pidePersona, seguimos) {
   const llano = (x) => vcTexto(x).toLowerCase().replace(/\s+/g, ' ').trim(), comienzos = (Array.isArray(pases) ? pases : []).map(llano).filter((x) => x.length >= 15);
-  const hist = []; let hubo = false;
+  const hist = []; let pase = '';
   for (const h of Array.isArray(historial) ? historial : []) {
     if (!h || h.r !== 'm' || !comienzos.some((x) => llano(h.t).startsWith(x))) { hist.push(h); continue; }
-    hubo = true;
+    pase = h.t;
     const antes = hist[hist.length - 1];
     if (antes && antes.r === 'u' && pidePersona(antes.t)) hist.pop(); else if (antes && antes.r === 'u') hist.push(Object.assign({}, h, { t: seguimos }));
   }
-  return { hist: hist, hubo: hubo };
+  return { hist: hist, hubo: pase !== '', pase: pase };
 }
 // El cuerpo: `estable` es el texto que NO cambia entre turnos del mismo mercado (la caché lo guarda); `generacion` = { maxOutputTokens, temperature?, responseMimeType?, responseSchema? } pasa tal cual.
 function kxCuerpo(estable, contenidos, generacion) {

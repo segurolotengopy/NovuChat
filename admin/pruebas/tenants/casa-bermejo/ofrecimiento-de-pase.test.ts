@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { OPCIONES_DEL_CONTROL } from '../../../../Flujos/clientes/casa-bermejo/construir.mjs';
 import { AHORA, ANA, BILLETERA, CARPETA, CELULAR_BO, crear, hablar, modelo, mTexto, mToque, panelConQr, REC, textos } from './mundo';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -223,8 +224,34 @@ describe('un pase no provoca el siguiente', () => {
     hablar(m, REC, mTexto('hola')); hablar(m, ANA, mTexto('quiero hablar con una persona')); hablar(m, ANA, mTexto('quiero una billetera')); marca = true;
     for (const x of ['sí por favor', 'dale']) expect(textos(hablar(m, ANA, mTexto(x))).join('\n'), x).toContain(FRASE);
   });
-  it('el modelo ve lo que el cliente preguntó, no el pase; y se le dice que ya se atendió, solo si hubo pase', () => {
+  it('el modelo ve lo que el cliente preguntó, no el pase; y se le dice que ya se pasó, solo si hubo pase', () => {
     const con = trasPase(['Tienen scooters']).vio.at(-1)!, sin = trasPase(['Tienen scooters'], ['hola']).vio.at(-1)!;
-    expect(con).toContain('YA ATENDIDO'); expect(con).not.toContain(FRASE); expect(sin).not.toContain('YA ATENDIDO');
+    expect(con).toContain('PASE ANTERIOR'); expect(con).not.toContain(FRASE); expect(sin).not.toContain('PASE ANTERIOR');
+  });
+  // Revisión de seguridad del PR #1508: solo se sabe que se avisó, y la nota no es un dato con el que respaldar una respuesta.
+  const NOTA = JSON.parse(readFileSync(join(CARPETA, '../../../admin/scripts/datos/casa-bermejo/config-base.json'), 'utf8')).frases['b.promptPaseAtendido'] as string, CAE = 'necesito algo resistente para un regalo';
+  function loMio(previo: string, falla: '' | 'aviso' | 'modelo' | 'catalogo' = '') {
+    const vio: string[] = [], reviso: string[] = []; let caido = false;
+    const o: J = { ...(falla === 'aviso' ? { aviso: 'error' } : {}), base: { textoLibreParaTodos: 'true', ofrecimientoSinPase: 'true' }, dobles: {
+      'Conversar con el modelo (Anthropic)': (ll: unknown) => { if (caido) return { error: { message: 'servicio no disponible', code: 503 } }; vio.push(JSON.stringify((ll as J)['cuerpo'])); return uso(modelo('Claro, cuéntame qué producto te interesa.', { quiereHablar: false })); },
+      'Revisar respuesta (Anthropic)': (ll: unknown) => { reviso.push(JSON.stringify((ll as J)['cuerpo'])); return VALE; }, 'Conversar con el modelo': undefined } }, m = crear(o as never);
+    hablar(m, REC, mTexto('hola')); caido = falla === 'modelo'; if (falla === 'catalogo') o['catalogo'] = 'cae'; const a = hablar(m, ANA, mTexto(previo)); caido = false; delete o['catalogo']; vio.length = 0; reviso.length = 0;
+    hablar(m, ANA, mTexto('¿qué pasó con lo mío?')); return { antes: textos(a).join('\n'), vio: vio.join(''), reviso: reviso.join('') };
+  }
+  it('la nota del pase llega al modelo y NO a la revisión; ninguno recibe que esté atendido', () => {
+    const { vio, reviso } = loMio('quiero hablar con una persona, mi billetera llegó rota');
+    expect(vio).toContain('PASE ANTERIOR'); expect(reviso).toContain('lo mío'); expect(reviso).not.toContain('PASE ANTERIOR');
+    for (const x of [vio, reviso]) expect(x).not.toMatch(/ya (?:est[áa]|fue|qued[óo]) (?:atendid|resuelt)|YA ATENDIDO|y está atendido/i);
+  });
+  it('NEGADO: si el aviso no salió, no se dice que se pasó', () => {
+    const { antes, vio } = loMio('quiero hablar con una persona', 'aviso');
+    expect(antes).toContain('No pude avisar a recepción'); expect(vio).not.toContain('PASE ANTERIOR');
+  });
+  it.each([['modelo', 'Tuve un inconveniente'], ['catalogo', 'no puedo consultar el catálogo']] as const)('NEGADO: tras una falla (%s), la pregunta sin responder no se da por pasada y sigue en el historial', (falla, dijo) => {
+    const { antes, vio } = loMio(CAE, falla);
+    expect(antes).toContain(dijo); expect(vio).not.toContain('PASE ANTERIOR'); expect(vio).toContain(CAE);
+  });
+  it('la revisión no recibe la nota: el comienzo reservado es el de la frase del comercio', () => {
+    expect(OPCIONES_DEL_CONTROL.reservados.some((r: string) => NOTA.startsWith(r))).toBe(true);
   });
 });
