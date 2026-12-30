@@ -151,12 +151,7 @@ const OP_SOLO_NO = new Set('no nop nada todavia aun mas tarde luego despues por 
 // ¿El mensaje es, ENTERO, el producto (sus palabras del catálogo, un color, una medida) con las palabras de relleno que ya usan las coincidencias? Una palabra de más («billetera bariloche») y no lo es.
 function opSoloProducto(texto, piezas) {
   const junta = (x) => opNorm(String(x).replace(/²/g, '2').replace(/(\d)[.,](?=\d{3}(?!\d))/g, '$1')), catalogo = ddConRaiz(piezas.flatMap((v) => junta(v.nombre + ' ' + (v.area || '')).split(' ')));
-  let trasPieza = false;   // un color cuenta solo pegado al producto («billetera negra»): «El Dorado» y «a Las Rosas» son ciudades
-  return junta(texto).replace(new RegExp('\\b(?:' + OP_PIEZA + '|' + OP_MEDIDA + ')(?= |$)', 'g'), '#').split(' ').every((w) => {
-    const en = (c) => c.has(w) || c.has(ddRaiz(w)), relleno = w === '' || [CZ_FUERA, DD_VACIAS, DD_ETIQUETAS].some((c) => c.has(w)), color = !relleno && en(DD_COLORES), pieza = w === '#' || !relleno && !color && en(catalogo), vale = relleno || pieza || color && trasPieza;
-    trasPieza = pieza || color || w === 'color' || w === 'y' && trasPieza;
-    return vale;
-  });
+  return junta(texto).replace(new RegExp('\\b(?:' + OP_PIEZA + '|' + OP_MEDIDA + ')(?= |$)', 'g'), ' ').split(' ').every((w) => w === '' || [CZ_FUERA, DD_VACIAS, DD_ETIQUETAS].some((c) => c.has(w)) || [catalogo, DD_COLORES].some((c) => c.has(w) || c.has(ddRaiz(w))));
 }
 // EL ENVÍO (botón de Andres, 29/12/2026, «Cambiar la regla»): el turno siguiente PASA, salvo que el mensaje sea, entero, un rechazo, un saludo, una consulta de compra o solo el producto. Nada de adivinar cómo se escribe una ciudad.
 function opAceptaEnvio(r, texto, n, o) {

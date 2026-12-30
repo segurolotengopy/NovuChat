@@ -94,8 +94,6 @@ Una excepción necesita las tres cosas, o no es una excepción:
 
 > **CERRADO el 07/12/2026 (publicación 6, `main` `55411fd4`): escena de la foto de los individuales, Walisuma.** En vivo reconoce una de las dos fotos de campaña; la otra sigue sin reconocerse (ver la fila de Walisuma). Texto original del atraso: La escena `individuales-tacana` de `escenasDeCampana` (dato del tenant) pedía «individual» y «tejido»; el modelo de visión hoy describe la foto de campaña como «individuales de tela beige con flecos» y el asistente respondía «no la encontramos» y pasaba a recepción. Ahora acepta «tejido», «tela», «textil» o «fleco» junto a «individual», con las mismas pistas y exclusiones. 0 nodos, 0 mensajes por conversación. Solo cambian `walisuma.json` y `walisuma.prueba.json`. Se publica con botón de Andres y se repite la foto con el teléfono de prueba.
 
-> **Atraso declarado (29/12/2026): tras el ofrecimiento del envío, «gracias» no borra el recuerdo y una ciudad que parece un color («El Dorado», «Las Rosas») avisa, Casa Bermejo, versionado ADELANTADO, sin publicar.** Cambian `casa-bermejo.json` y `casa-bermejo.prueba.json`. **0 mensajes por conversación.** Walisuma no cambia. Se cierra al publicarse, con botón de Andres.
-
 > **Atraso declarado (29/12/2026, PR #1508): ofrecimientos con dato, pase que no se queda pegado y revisión de respaldo que no se corta, Casa Bermejo y Walisuma, versionado ADELANTADO, sin publicar.** **0 mensajes por conversación.** Cada comercio se publica con su botón; se cierra al publicarse.
 >
 > - **Casa Bermejo** (`casa-bermejo.json`, `casa-bermejo.prueba.json`): cambia de conducta (los tres puntos; el tope de la revisión previa pasa de 800 a 1.200).
