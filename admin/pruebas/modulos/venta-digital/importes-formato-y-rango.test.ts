@@ -191,6 +191,21 @@ describe('vxRedaccionLibre · las tres reglas de punta a punta, con el catálogo
     expect(t).toBe('');
     expect(t).not.toMatch(/Bs/);
   });
+  it('afirma (regla 3): mercado BO y el cliente PIDE pesos en este mensaje: «$595.000» sale «ARS 595.000»; sin pedirlo, con el mismo catálogo cargado, no sale', () => {
+    expect(L('El Parlante Uno cuesta $595.000.', 'Dame los precios en pesos', catalogo('BO'))).toBe('El Parlante Uno cuesta ARS 595.000.');
+    expect(L('El Parlante Uno cuesta $595.000.', '¿Cuánto cuesta el Parlante Uno?', catalogo('BO'))).toBe('');
+    // Un importe que no es su precio en pesos se corrige con el del catálogo vivo (regla 3), nunca sale 4.100 como pesos.
+    expect(L('El Parlante Uno cuesta $4.100.', 'Dame los precios en pesos', catalogo('BO'))).toBe('El Parlante Uno cuesta ARS 595.000.');
+  });
+  it.each(['Van de $ 595.000 a 999.999.', 'Van de $ 595.000 a 4.100.', 'Parlantes: $ 595.000 / 999.999.'])('niega (regla 3): pidió pesos y el otro extremo no es un precio en pesos: «%s» no sale', (t) => {
+    expect(L(t, 'Dame los precios en pesos', catalogo('BO'))).toBe('');
+  });
+  it('afirma (regla 3): pidió pesos y los dos extremos son precios en pesos: el rango sale en ARS', () => {
+    const o = L('Van de $ 595.000 a 620.000.', 'Dame los precios en pesos', catalogo('BO'));
+    expect(o).toContain('ARS 595.000');
+    expect(o).toContain('620.000');
+    expect(o).not.toContain('$');
+  });
   it('afirma (regla 3): «Parlante Uno: $595.000 ARS» sale «ARS 595.000», sin «$ARS» (texto real de Haiku del 20/12/2026, en los dos mercados)', () => {
     for (const m of ['AR', 'BO']) expect(L('Parlante Uno: $595.000 ARS • Parlante Dos: $ 620.000 ARS', '', catalogo(m))).toBe('Parlante Uno: ARS 595.000 • Parlante Dos: ARS 620.000');
   });

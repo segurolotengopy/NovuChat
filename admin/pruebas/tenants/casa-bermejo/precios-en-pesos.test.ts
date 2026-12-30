@@ -39,7 +39,7 @@ describe('precios en pesos con «$» para un número de Bolivia', () => {
 // (a) Un número que es a la vez un precio en ARS (la billetera) y en bolivianos (el tapiz): no se sabe cuál es, así que no se rotula.
 const TAPIZ = { ...PIEZA, id: 'tapiz-grande', nombre: 'Tapiz grande', area: 'Hogar y oficina · Tapices' };
 const dosBo = () => catalogoOk({}, [{ ...PIEZA, precioCentavos: 45000, stock: 10, disponible: true }, { ...TAPIZ, precio: 67500, precioCentavos: 6750000, stock: 10, disponible: true }]);
-const dosAr = () => catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [{ ...PIEZA, moneda: 'ARS', precio: 67500, precioCentavos: 6750000, stock: 10, disponible: true }, { ...TAPIZ, moneda: 'ARS', precio: 10125000, precioCentavos: 1012500000, stock: 10, disponible: true }]);
+const dosAr = () => catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [{ ...PIEZA, moneda: 'ARS', precio: 67500, precioCentavos: 6750000, stock: 10, disponible: true }, { ...TAPIZ, moneda: 'ARS', precio: 10125000, precioCentavos: 1_012_500_000, stock: 10, disponible: true }]);
 
 describe('un «$ N» que es precio en ARS y también en bolivianos', () => {
   const conDos = (importe: string): string => {
