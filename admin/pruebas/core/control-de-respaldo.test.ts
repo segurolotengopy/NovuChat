@@ -87,7 +87,7 @@ describe('la comprobación previa es una opción del comercio', () => {
   it('ausente, el pedido es el de siempre; encendida, compara antes de decidir', () => {
     const [sin, con] = [f('rsPedido')(o), f('rsPedido')({ ...o, comprobacionPrevia: true })];
     expect([sin.max_tokens, sin.tools[0].input_schema.required]).toEqual([300, ['fragmento', 'veredicto']]);
-    expect([con.max_tokens, Object.keys(con.tools[0].input_schema.properties)]).toEqual([800, ['comprobacion', 'fragmento', 'veredicto']]);
+    expect([con.max_tokens, Object.keys(con.tools[0].input_schema.properties)]).toEqual([1200, ['comprobacion', 'fragmento', 'veredicto']]);
     expect({ ...con, max_tokens: 300, tools: sin.tools }).toEqual(sin);
   });
   it('NEGADO: la comprobación no aprueba nada por sí sola', () => {
