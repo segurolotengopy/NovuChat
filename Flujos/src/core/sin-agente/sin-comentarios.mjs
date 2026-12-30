@@ -18,13 +18,19 @@
 import { analizar } from './codigo-alcanzable.mjs';
 
 const SALTO = /[\n\r\u2028\u2029]/;
-/** Los rótulos que el ARMADO lee: un comentario de línea que empieza así se queda (un paso que envuelve el código de un nodo lo busca para saber dónde empieza el propio). */
-export const ROTULOS = /^ (?:DECIDIR TURNO|ARMAR AVISOS|ARMAR MENSAJES)\b/;
+/**
+ * Los rótulos que el ARMADO lee: un comentario de línea que empieza con `// ` y uno de estos se queda. Quien los lee es `revision-de-texto.mjs` (su expresión `INICIO`, que llega con el PR 1504), para saber
+ * dónde empieza el código propio del nodo: esa expresión se deriva de ESTA lista, no de una copia.
+ */
+export const ROTULOS = Object.freeze(['DECIDIR TURNO', 'ARMAR AVISOS', 'ARMAR MENSAJES']);
+const ROTULO = new RegExp(`^ (?:${ROTULOS.join('|')})\\b`);
+/** `texto` es el de un comentario de línea, sin las dos barras. */
+export const esRotulo = (texto) => ROTULO.test(texto);
 
 /** El mismo código sin comentarios, salvo los rótulos (`ROTULOS`). */
 export function sinComentarios(codigo) {
   const comentarios = [];
-  analizar(codigo, { onComment: (bloque, texto, inicio, fin) => { if (bloque || !ROTULOS.test(texto)) comentarios.push({ inicio, fin }); } });
+  analizar(codigo, { onComment: (bloque, texto, inicio, fin) => { if (bloque || !esRotulo(texto)) comentarios.push({ inicio, fin }); } });
   let salida = '';
   let desde = 0;
   for (const { inicio, fin } of comentarios) {

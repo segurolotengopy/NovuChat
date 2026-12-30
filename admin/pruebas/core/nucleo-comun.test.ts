@@ -22,7 +22,7 @@ import { join } from 'node:path';
 import { RAIZ_FLUJOS, leerManifiesto } from '../../scripts/ensamblar-flujo.mjs';
 import type { Flujo } from '../lib/flujo';
 import { CARPETA_FLUJOS_DEL_REPO, flujosDeProduccion, flujosVersionados } from '../lib/flujos-de-cliente';
-import { NODOS_COMUNES, VARIANTES_DE_ESQUELETO, esSetDeDatos, hallazgosM4, incluyeVariante, variantesDeNodo } from './migracion/comprobaciones';
+import { NODOS_COMUNES, VARIANTES_DE_ESQUELETO, comoSeArma, declaraSinComentarios, esSetDeDatos, hallazgosM4, incluyeVariante, variantesDeNodo } from './migracion/comprobaciones';
 import { EXCEPCIONES, excepcionesDe, idDeFlujo, problemasDeRegla, type Excepcion } from './migracion/excepciones';
 import { codigoDe } from '../../../Flujos/src/core/sin-agente/construir.mjs';
 import { NODOS_DEL_INDICADOR, hallazgosDelIndicador, quitarIndicador, tieneAgente } from '../../../Flujos/src/core/indicador/indicador-escritura.mjs';
@@ -188,6 +188,12 @@ describe('M4: cada nodo común de un flujo incluye una variante declarada de cor
     expect(problemasDeRegla('nucleo-comun', hoy)).toEqual([]);
   });
 
+  it('declaran sin comentarios solo los flujos de Casa Bermejo; un flujo sin nombre o de otro cliente, no', () => {
+    const declaran = flujosDeProduccion().filter((a) => declaraSinComentarios(leerFlujoDeProduccion(a)));
+    expect(declaran).toEqual(['clientes/casa-bermejo/casa-bermejo.json']);
+    expect(declaraSinComentarios(flujoCon())).toBe(false);
+  });
+
   it('contraprueba: un byte alterado en el sufijo falla; el idéntico (con o sin salto final) y el que termina en la variante pasan', () => {
     const [v] = variantesDeNodo('Uso extendido');
     const variante = v as string;
@@ -202,6 +208,14 @@ describe('M4: cada nodo común de un flujo incluye una variante declarada de cor
     expect(incluyeVariante(`function f() {\n  return 1;\n}\n${variante}`, [variante])).toBe(true);
     expect(incluyeVariante('', [variante])).toBe(false);
     expect(incluyeVariante(variante, [])).toBe(false);
+    // Sin comentarios: solo vale en un flujo que lo declara, y también byte a byte.
+    const armada = comoSeArma(variante);
+    expect(armada).not.toBe(variante.replace(/\n$/, ''));
+    expect(incluyeVariante(`const LIB = 1;\n${armada}\n`, [variante])).toBe(false);
+    expect(incluyeVariante(`const LIB = 1;\n${armada}\n`, [variante], true)).toBe(true);
+    // Variante sin comentarios con un byte alterado → false.
+    const rota = `${armada.slice(0, -5)}X${armada.slice(-4)}`;
+    expect(incluyeVariante(`const LIB = 1;\n${rota}\n`, [variante], true)).toBe(false);
   });
 
   it('contraprueba: hallazgosM4 nombra el nodo alterado y el que no tiene variante, y deja pasar al idéntico y al ausente', () => {

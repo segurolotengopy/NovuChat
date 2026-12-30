@@ -9,7 +9,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as acorn from 'acorn';
 import { describe, expect, it } from 'vitest';
-import { ROTULOS, sinComentarios } from '../../../Flujos/src/core/sin-agente/sin-comentarios.mjs';
+import { pegar } from '../../../Flujos/src/core/sin-agente/construir.mjs';
+import { esRotulo, ROTULOS, sinComentarios } from '../../../Flujos/src/core/sin-agente/sin-comentarios.mjs';
 
 const OPCIONES = { ecmaVersion: 'latest', allowReturnOutsideFunction: true, allowAwaitOutsideFunction: true } as const;
 /** El árbol sin posiciones: dos códigos con el mismo árbol son el mismo programa. */
@@ -49,6 +50,15 @@ describe('lo que parece comentario y es texto no se toca', () => {
   it('los rótulos que lee el armado se quedan en su línea; el resto de la cabecera se va', () => {
     const js = '// =====\n// DECIDIR TURNO (algo)\n// =====\n// ARMAR AVISOS: x\n/* ARMAR MENSAJES */\nreturn 1;';
     expect(sinComentarios(js)).toBe('// DECIDIR TURNO (algo)\n// ARMAR AVISOS: x\nreturn 1;');
+  });
+
+  it('la lista exportada es la que se conserva', () => {
+    expect(ROTULOS.length).toBe(3);
+    for (const r of ROTULOS) expect(sinComentarios(`// ${r}: x\nreturn 1;`), r).toBe(`// ${r}: x\nreturn 1;`);
+  });
+
+  it('el armado dice en qué nodo falló', () => {
+    expect(() => pegar({ limpiar: sinComentarios }, [], ['const = ;'], 'flujo.json · Un nodo')).toThrow(/^flujo\.json · Un nodo: no se pudieron quitar los comentarios/);
   });
 
   it('lo que no se puede analizar hace fallar el armado', () => {

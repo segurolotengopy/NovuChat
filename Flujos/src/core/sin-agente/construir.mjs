@@ -152,7 +152,8 @@ export function pegar(p, delante, propios, nodo) {
     ? p.podar([...delante.map((codigo) => ({ codigo, raiz: false, entero: (p.enteras ?? []).includes(codigo) })), ...propios.map((codigo) => ({ codigo, raiz: true }))], nodo)
     : [...delante, ...propios];
   const codigo = partes.join('\n\n') + '\n';
-  return typeof p.limpiar === 'function' ? p.limpiar(codigo) : codigo;
+  if (typeof p.limpiar !== 'function') return codigo;
+  try { return p.limpiar(codigo); } catch (e) { throw new Error(`${nodo}: no se pudieron quitar los comentarios: ${e instanceof Error ? e.message : e}`, { cause: e }); }
 }
 
 /** El código con que se reemplaza una marca `@@…`. Lanza si la marca o la ruta no son válidas. */

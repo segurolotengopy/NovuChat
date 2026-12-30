@@ -8,7 +8,7 @@ import * as acorn from 'acorn';
 import { describe, expect, it } from 'vitest';
 import * as C from '../../../../Flujos/clientes/casa-bermejo/construir.mjs';
 import { leerProyecto } from '../../../../Flujos/src/core/sin-agente/construir.mjs';
-import { ROTULOS } from '../../../../Flujos/src/core/sin-agente/sin-comentarios.mjs';
+import { esRotulo } from '../../../../Flujos/src/core/sin-agente/sin-comentarios.mjs';
 import { crearArmadorDeVenta } from '../../../../Flujos/src/modulos/venta-digital/construir-venta.mjs';
 
 const OPCIONES = { ecmaVersion: 'latest', allowReturnOutsideFunction: true, allowAwaitOutsideFunction: true } as const;
@@ -48,7 +48,7 @@ describe('el árbol de cada nodo es el mismo con y sin comentarios', () => {
       if (typeof x !== 'string') return;
       const y = d.nodes[j]!.parameters['jsCode'] as string;
       expect(arbol(y), n.name).toBe(arbol(x));
-      if (y !== x) { cambiados += 1; expect(comentariosDe(y).filter((c) => !ROTULOS.test(c)), n.name).toEqual([]); }
+      if (y !== x) { cambiados += 1; expect(comentariosDe(y).filter((c) => !esRotulo(c)), n.name).toEqual([]); }
     });
     expect(cambiados).toBeGreaterThan(5);
   });

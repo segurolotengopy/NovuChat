@@ -7,7 +7,7 @@
  * Los nombres de cliente no aparecen aquí: los flujos entran por su ruta, como dato.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Flujo } from '../../lib/flujo';
@@ -89,16 +89,30 @@ export function variantesDeNodo(nodo: string, srcCore: string = SRC_CORE): strin
     .map((r) => join(srcCore, r)).filter((r) => existsSync(r)).map((r) => readFileSync(r, 'utf8'));
 }
 
+/** La pieza tal como la lleva un flujo con `sinComentarios` en su manifiesto: el mismo programa sin sus comentarios, que también se exige byte a byte. */
+export const comoSeArma = (fuente: string): string => armadoSinComentarios(fuente).replace(/^\n+|\n+$/g, '');
+
+/** Los nombres (`name`) de los flujos cuya carpeta de cliente declara `sinComentarios: true` en su manifiesto (`construir.mjs`). Se lee del disco: el core no importa al cliente. */
+function nombresSinComentarios(carpetaFlujos: string = CARPETA_FLUJOS_DEL_REPO): Set<string> {
+  const clientes = join(carpetaFlujos, 'clientes');
+  const declara = (c: string): boolean => existsSync(join(clientes, c, 'construir.mjs')) && /^\s*sinComentarios\s*:\s*true\b/m.test(readFileSync(join(clientes, c, 'construir.mjs'), 'utf8'));
+  return new Set(readdirSync(clientes).filter(declara).flatMap((c) => readdirSync(join(clientes, c)).filter((a) => a.endsWith('.json'))
+    .map((a) => (JSON.parse(readFileSync(join(clientes, c, a), 'utf8')) as { name?: unknown }).name).filter((n): n is string => typeof n === 'string')));
+}
+let sinComentariosEnDisco: Set<string> | null = null;
+/** ¿Este flujo se arma sin comentarios? Solo entonces las barreras aceptan una pieza sin los suyos. */
+export const declaraSinComentarios = (f: Flujo): boolean => {
+  const nombre = (f as { name?: unknown }).name;
+  return typeof nombre === 'string' && (sinComentariosEnDisco ??= nombresSinComentarios()).has(nombre);
+};
+
 /**
  * El `jsCode` incluye una variante: es igual a ella (con o sin el `\n` final) o TERMINA en ella (los constructores anteponen librerías
  * y `_comun.js`). Un byte alterado en el sufijo no cuenta.
  */
-/** La pieza tal como la lleva un flujo con `sinComentarios` en su manifiesto: el mismo programa sin sus comentarios, que también se exige byte a byte. */
-export const comoSeArma = (fuente: string): string => armadoSinComentarios(fuente).replace(/^\n+|\n+$/g, '');
-
-export function incluyeVariante(jsCode: string, variantes: string[]): boolean {
-  // Un flujo con `sinComentarios` en su manifiesto lleva la variante sin sus comentarios: es el mismo programa, y también se exige byte a byte.
-  return variantes.flatMap((v) => [v, armadoSinComentarios(v)]).some((v) => {
+export function incluyeVariante(jsCode: string, variantes: string[], sinComentariosDeclarado = false): boolean {
+  // Solo para un flujo que declara `sinComentarios` se acepta además la variante sin sus comentarios: es el mismo programa, y también se exige byte a byte.
+  return variantes.flatMap((v) => (sinComentariosDeclarado ? [v, armadoSinComentarios(v)] : [v])).some((v) => {
     const sin = v.replace(/\n$/, '');
     if (sin.length === 0) return false;
     if (jsCode === v || jsCode === sin) return true;
@@ -134,7 +148,7 @@ export function hallazgosM4(f: Flujo, srcCore: string = SRC_CORE): string[] {
     const n = f.nodes.find((x) => x.name === nombre);
     if (!n) continue;
     if (esSetDeDatos(n)) continue;
-    if (!incluyeVariante(String(n.parameters?.['jsCode'] ?? ''), variantesDeNodo(nombre, srcCore))) salida.push(nombre);
+    if (!incluyeVariante(String(n.parameters?.['jsCode'] ?? ''), variantesDeNodo(nombre, srcCore), declaraSinComentarios(f))) salida.push(nombre);
   }
   return salida;
 }
