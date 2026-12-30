@@ -29,6 +29,15 @@ function charla(pasos: [string, string][], base: Record<string, unknown> = {}): 
   }
   return { salida, carrito: (((m.sd['casabermejo'] as J | undefined)?.[ANA] as J | undefined)?.['carrito'] ?? []) as { id: string }[], avisos, mensajes };
 }
+/** Lo mismo que se midió contra main: el modelo simulado propone SIEMPRE la TCL de 55 y se mira si entra al pedido. */
+function anota(q: string): boolean {
+  let dice = '¿Qué producto buscas?';
+  const m = crear({ catalogo: cat(), modeloDice: () => modelo(dice, { lineas: [{ id: 'tv-tcl-55', cantidad: 1 }] }), telefonosDePrueba: ANA, base: { textoLibreParaTodos: 'true' } });
+  hablar(m, ANA, mTexto('Hola'));
+  dice = 'Con gusto, la anoto.';
+  hablar(m, ANA, mTexto(q));
+  return ((((m.sd['casabermejo'] as J | undefined)?.[ANA] as J | undefined)?.['carrito'] ?? []) as { id: string }[]).some((l) => l.id === 'tv-tcl-55');
+}
 const veces = (t: string, re: RegExp): number => (t.match(re) ?? []).length;
 const sinDatoDeMarcas = (): Record<string, unknown> => {
   const c = (PRODUCCION.nodes.find((n) => n.name === 'Config base')!.parameters as J)['assignments'] as J;
@@ -65,6 +74,12 @@ describe('A2. no se anota una pieza cuando el mensaje nombra algo que esa pieza 
   it.each(muestra.ajenas)('NEGADA (muestra, sin lista de marcas): «%s»', (q) => {
     expect(cubre(q)).toBe(false);
   });
+  it.each(['quiero la tele que es Zentek', 'quiero la tele que sea Kolke', 'quiero la que dice Aiwa', 'quiero la tele para mi sala de marca Riviera'])('NEGADA, la marca tras «que es» o «de marca» también frena: «%s»', (q) => {
+    expect(cubre(q)).toBe(false);
+  });
+  it.each(['quiero la tele que es grande', 'quiero la tele que es TCL', 'quiero la que dice google tv', 'ya pues, la de 55 nomás', 'necesito la tele de 55 urgente', 'quiero la tele plana de 55'])('no frena: «%s»', (q) => {
+    expect(cubre(q)).toBe(true);
+  });
   it('lo que es de OTRA línea del mismo pedido no frena; lo de ninguna sí', () => {
     expect(cubre('quiero la TCL y el parlante JBL', 'tv-tcl-55', ['flip-7'])).toBe(true);
     expect(cubre('quiero la TCL y el parlante Chiq', 'tv-tcl-55', ['flip-7'])).toBe(false);
@@ -73,6 +88,18 @@ describe('A2. no se anota una pieza cuando el mensaje nombra algo que esa pieza 
     expect(cubre('quiero la tele tcl negra')).toBe(true);
     expect(cubre('quiero el flip 7 negro', 'flip-7')).toBe(false);
     expect(cubre('quiero el flip 7 rojo', 'flip-7')).toBe(true);
+  });
+});
+
+describe('A2. la muestra escrita antes de cambiar la regla, de punta a punta', () => {
+  it('son 45 frases normales (31 que main anota) y 22 con marca o modelo que no está', () => {
+    expect([muestra.normales.length, muestra.normalesQueMainAnota.length, muestra.ajenas.length]).toEqual([45, 31, 22]);
+  });
+  it.each(muestra.normalesQueMainAnota)('como en main, se anota: «%s»', (q) => {
+    expect(anota(q)).toBe(true);
+  });
+  it.each(muestra.ajenas)('NEGADA, no se anota: «%s»', (q) => {
+    expect(anota(q)).toBe(false);
   });
 });
 

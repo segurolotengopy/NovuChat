@@ -54,7 +54,8 @@ const CZ_VOCABULARIO = new Set(('a al algo algun alguna alguno ahi aqui asi aun 
 const CZ_COLORES = new Set(['rojo', 'roja', 'azul', 'negro', 'negra', 'blanco', 'blanca', 'gris', 'plomo', 'verde', 'amarillo', 'amarilla', 'rosado', 'rosada', 'rosa', 'morado', 'morada', 'celeste', 'cafe', 'marron', 'beige', 'naranja', 'anaranjado', 'dorado', 'dorada', 'plateado', 'plateada', 'vino', 'guindo', 'lila', 'fucsia', 'turquesa']);
 // Los rasgos corrientes de un aparato (los demás salen del catálogo vivo), lo que describe sin nombrar, el artículo que abre el grupo del producto y lo que puede ir delante de él.
 const CZ_RASGOS = ['smart', 'ultra', 'full', 'hd', '4k', 'led', 'oled', 'inverter', 'no', 'frost', 'tv', 'android', 'bluetooth', 'wifi', 'inalambrico', 'digital', 'automatica', 'automatico'];
-const CZ_DESCRIBE = new Set(['de', 'pulgadas', 'pulg', 'grande', 'grandes', 'chico', 'chica', 'pequeno', 'pequena', 'mediano', 'mediana', 'nuevo', 'nueva', 'linda', 'lindo', 'bonita', 'bonito', 'plana', 'plano', 'linea']);
+// Una sola lista para lo que describe o cierra la frase: ni es una marca ni corta el grupo del producto.
+const CZ_DESCRIBE = new Set(['de', 'pulgadas', 'pulg', 'grande', 'grandes', 'chico', 'chica', 'pequeno', 'pequena', 'mediano', 'mediana', 'nuevo', 'nueva', 'linda', 'lindo', 'bonita', 'bonito', 'plana', 'plano', 'linea', 'nomas', 'urgente', 'ya', 'ahora', 'hoy', 'porfa', 'gracias']);
 const CZ_ARTICULOS = new Set(['la', 'el', 'una', 'un', 'esa', 'ese', 'esta', 'este', 'las', 'los', 'unas', 'unos']);
 const CZ_ABRE = new Set('quiero quisiera queria quiere necesito busco deseo llevo llevar llevare dame deme mandame enviame anotame anota anote reservame reservar separame apartame comprar compro adquirir prefiero elijo escojo tomo por me y o ya pues bueno si ok dale entonces solo nomas tambien'.split(' '));
 const CZ_MEDIDA = /^\d+(?:x|k|kg|kgs|gr|btu|l|lt|lts|litros|hz|w|gb|tb|cm|mm|m|v|pulg|pulgadas|plg|ra|ro|da|do|ta|to|bs|mil)?$/;
@@ -101,7 +102,7 @@ function czCrear(d) {
   }
 
   // MARCA O MODELO QUE LA PIEZA NO ES (30/12/2026). Devuelve las palabras desconocidas que están EN EL GRUPO QUE NOMBRA EL PRODUCTO (tras el tipo, pegadas a la medida, tras el artículo que abre el grupo o
-  // tras «marca»/«modelo») y las marcas ajenas DECLARADAS en cualquier lugar. Lo que viene tras «porque», «para», «con», «que», otra puntuación o una pregunta aparte no frena. `todas`: el catálogo
+  // tras «marca»/«modelo») y las marcas ajenas DECLARADAS en cualquier lugar. Lo que viene tras «porque», «para», «con», «que», otra puntuación o una pregunta aparte no frena (salvo «que es X» y «de marca X»). `todas`: el catálogo
   // vivo, de cuyos nombres, descripciones y atributos salen los rasgos. `vocabulario`, `sinonimos` y `marcas` son DATOS opcionales del comercio.
   function ajenasA(texto, piezas, todas) {
     const sin = typeof d.sinonimos === 'function' ? d.sinonimos() || {} : {};
@@ -131,7 +132,7 @@ function czCrear(d) {
       if (w.length < 2 || CZ_MEDIDA.test(w) || extra.has(w)) return true;
       if (CZ_COLORES.has(w)) return tiene.has(w) || ![...CZ_COLORES].some((x) => tiene.has(x));
       const f = formas(w);
-      return f.some((x) => CZ_VOCABULARIO.has(x) || rasgos.has(x) || tiene.has(x)) || (w.length >= 4 && junto.includes(w)) || casi(w, tiene);   // «partybox» por «Party Box»
+      return f.some((x) => CZ_VOCABULARIO.has(x) || CZ_DESCRIBE.has(x) || rasgos.has(x) || tiene.has(x)) || (w.length >= 4 && junto.includes(w)) || casi(w, tiene);   // «partybox» por «Party Box»
     };
     const halladas = new Set();
     for (const m of (typeof d.marcas === 'function' ? d.marcas() || [] : [])) {
@@ -144,6 +145,8 @@ function czCrear(d) {
     for (const tramo of sinPreguntas.length ? sinPreguntas : tramos) {
       // «sin X» no nombra X; «soy X» es el cliente; «un llavero de regalo» pide otra cosa de obsequio.
       const limpio = norm(tramo).replace(/\b(?:sin|soy|me llamo|mi nombre es) \S+/g, ' ').replace(/\b[a-z]+ de (?:regalo|yapa)\b/g, ' ');
+      // «que es/sea/dice X» y «de marca X» nombran la marca aunque vayan tras «que» o «para».
+      for (const m of limpio.matchAll(/\b(?:que (?:es|sea|dice)|de marca) (?:(?:la|el|una|un|de|marca) )*([a-z0-9ñ]+)/g)) if (!conocida(m[1])) halladas.add(m[1]);
       const t = limpio.split(/\b(?:porque|para|con|que)\b/)[0].split(' ').filter((w) => w !== '');
       t.forEach((w, i) => {
         if (conocida(w)) return;
