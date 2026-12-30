@@ -8,7 +8,7 @@
 > bitácora del mes. **Nunca contiene secretos**: solo estado, decisiones y
 > próximos pasos. (`Analisis/41` §5.5 y §9.4.)
 
-**Última actualización:** 2026-12-29, noche. Armado desde git, GitHub, la bitácora y lo informado por la
+**Última actualización:** 2026-12-30, madrugada. Armado desde git, GitHub, la bitácora y lo informado por la
 Sesión Principal; `./scripts/estado-generado.sh` **no se corrió**. Publicaciones, pruebas por WhatsApp,
 staging y Meta son informados. Detalle en `bitacora/2026-12.md`.
 
@@ -17,10 +17,14 @@ staging y Meta son informados. Detalle en `bitacora/2026-12.md`.
 - **Servidor y consola:** `v0.49.0` (`18ac8024`). En `main` y **fuera** de esa versión: #1506 (recibo con
   NovuTienda, apagado) y #1507 (script de accesos). «Abrir CRM» y el retiro de contactos, apagados. La copia
   hacia el CRM propio, encendida en seis comercios desde el 28/12.
-- **Casa Bermejo:** vivo = `1513702a7`, 90 nodos (29/12 21:50). Guion vigente para todos: el breve (versión 3,
-  anterior 1, desde las 21:54), con la guía por m². Su nombre y su guion se leen de la base: publicar el
-  flujo no los cambia. Sin verificar: compra completa con ese guion, precio «desde» por categoría (en la
-  prueba no salió), teléfono +54, QR vencido y entrada desde un anuncio.
+- **Casa Bermejo:** vivo = `84c31d34d`, 90 nodos (29/12 23:38). Guion vigente para todos: el breve (versión 3,
+  anterior 1), con la guía por m². Su nombre y su guion se leen de la base: publicar el flujo no los cambia.
+  En la prueba real el catálogo salió largo (unos 20 modelos); corrección en borrador, sin activar. Sin
+  verificar: compra completa, precio «desde», aviso con ciudad tras «gracias», teléfono +54, QR vencido y
+  anuncio.
+- **Q'Taco (…3727):** vivo = `da1d9045c`, 86 nodos (30/12 00:19). De 10:00 a 12:00, solo delivery; cancelar una
+  reserva ya enviada pasa con recepción. Probado: texto de la promo de tortas. Sin verificar: un pedido dentro
+  de la franja y la cancelación. Un QR de recojo anterior a la franja sigue valiendo en ella.
 - **Walisuma:** vivo = `1513702a7`, 89 nodos (29/12 21:51); sábado en Santa Cruz respondido bien.
   Despedida por consola encendida para todos. Sin verificar en esta versión: pedido completo con QR, QR
   vencido y anuncio.
@@ -33,7 +37,8 @@ staging y Meta son informados. Detalle en `bitacora/2026-12.md`.
 
 ## Obra
 
-- **#1504** (protección de la conversación, apagada): abierto, revisiones APTO; esperaba al #1508, ya fusionado.
+- **#1504** (protección de la conversación, apagada): abierto, revisiones APTO.
+- **#1513** (nodos de Casa Bermejo sin los comentarios de sus fuentes): abierto.
 - **Recibo con NovuTienda:** cuatro pruebas conformes en staging, en los dos sistemas; bandera apagada.
   Falta: ver la pantalla de la consola, conexión de producción, versión de servidor y encender.
 - **Avisos a recepción:** dos plantillas nuevas (consulta y confirmación) en revisión de Meta; las
@@ -41,12 +46,11 @@ staging y Meta son informados. Detalle en `bitacora/2026-12.md`.
 
 ## Lo próximo
 
-1. Cerrar #1504.
-2. Q'Taco: de 10:00 a 12:00, solo delivery (decidido; por construir).
-3. Casa Bermejo: comprobar con el guion vigente una compra completa y el precio «desde»; aviso que falta
-   tras «gracias» y la ciudad, y con ciudades que parecen un color.
+1. Casa Bermejo: activar la corrección del catálogo largo (con botón) y comprobar una compra completa.
+2. Cerrar #1504 y #1513.
+3. Q'Taco: decidir horario y días de «Q'Taco Mañanas» y el pedido anticipado para después de las 12:00.
 4. Reporte de anuncios, después de lo pendiente con Casa Bermejo (venta = la que confirma una persona).
-5. Arrastre, sin revalidar: entrada del receptor y línea para el Demo A; publicar Q'Taco PR-4a/4b; llave de
+5. Arrastre, sin revalidar: entrada del receptor y línea para el Demo A; llave de
    la API de n8n «NovuChat» (vencía el 27/11).
 
 ## Fechas
