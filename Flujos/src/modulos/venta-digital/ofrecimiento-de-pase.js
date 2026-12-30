@@ -174,8 +174,8 @@ function opAcepta(r, texto, o) {
   if (resto === '') return asiente && r.s && !OP_CIERRA.test(n);
   return asiente && r.s && resto.split(' ').length <= 6 && o.nombraPieza !== true && !/\d/.test(resto) && !OP_OTRO_TEMA.test(resto);
 }
-// El ofrecimiento del envío sigue esperando la ciudad mientras no pase, no lo rechacen y no caduque. Un «sí» ya no es suyo (`s: false`).
-function opSigue(r, texto, ahora, caduca) { return r && (r.k === 'ciudad' || r.k === 'monto') && r.ms > 0 && opVigente(r.ms, ahora, caduca) && !opSolo(opNorm(texto), OP_SOLO_NO) ? Object.assign({}, r, { s: false }) : null; }
+// El ofrecimiento del envío sigue esperando la ciudad mientras no pase, no lo rechacen y no caduque; un «gracias» no es un rechazo. Un «sí» ya no es suyo (`s: false`).
+function opSigue(r, texto, ahora, caduca) { return r && (r.k === 'ciudad' || r.k === 'monto') && r.ms > 0 && opVigente(r.ms, ahora, caduca) && (/^(?:muchas )?gracias$/.test(opNorm(texto)) || !opSolo(opNorm(texto), OP_SOLO_NO)) ? Object.assign({}, r, { s: false }) : null; }
 // EL CLIENTE ESPERA A UNA PERSONA («¿ya me van a atender?», «nadie me responde», «sigo esperando la llamada»): el mensaje entero, sobre el texto normalizado. Lo decide el código: el modelo ya no ve en su historial el pase anterior.
 // Preguntar si lo van a atender, decir que NO pasó o que espera. «Ya me atendieron» y «alguien me escribió» cuentan que sí pasó: no son una espera.
 const OP_ATIENDEN = '(?:ha |han )?(?:atiend|contest|respond|llam|escrib|contact|atend)(?:en|an|e|a|o|io|ieron|aron|ido|ado)|(?:ha |han )?escrito';

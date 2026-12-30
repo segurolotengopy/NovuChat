@@ -73,8 +73,8 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 28/12/2026: re-fijadas por los dos avisos al comercio (consulta y confirmación): «Armar avisos» y «Config base»; sin cambio de nodos ni de mensajes por conversación.
   // 29/12/2026: re-fijadas por «pasar solo si acepta» y la red de cobros del método libre (`ofrecimiento-de-pase.js`, `texto-libre-del-modelo.js`), sobre los dos avisos; sin cambio de nodos ni de mensajes agregados.
   // 29/12/2026: re-fijadas porque los nodos Code salen SIN los comentarios de sus fuentes (mismo árbol sintáctico: `core/sin-comentarios.test.ts`); sin cambio de nodos ni de mensajes.
-  'casa-bermejo.json': '2dab7b45-e22df2d7-ee321ebb-0818f387-3cb505bf-5309b72f-051ae897-54eba0e1'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '5507eab8-8db0d51d-3135efa2-603c4097-c16d68ce-35ae23a8-1487636c-c8301f8a'.replace(/-/g, ''),
+  'casa-bermejo.json': 'd6e2fb95-8a177c9a-baf678bd-22b234e0-f0d6d318-2fc70602-4675817f-26969ed3'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '8077b708-0cb58f2a-71454c4d-e0335b56-468d6783-51c9da69-57c68cd6-1fb52050'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
