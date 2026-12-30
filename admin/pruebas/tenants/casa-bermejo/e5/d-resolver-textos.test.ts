@@ -27,7 +27,7 @@ describe('los textos del resolvedor, idénticos a los de antes', () => {
     expect(frase('d.nombreOtrosModelos')).toBe('otros modelos');
     expect(frase('d.carritoRecibido')).toBe('Recibí tu pedido del catálogo.');
     expect(frase('d.carritoNoIncluyo', { LISTA: 'A, B' })).toBe('No pude incluir: A, B (ya no está disponible o no alcanza la cantidad).');
-    expect(frase('d.carritoSoloIncluyo', { NOMBRE: 'Pieza', CANTIDAD: 10, PEDIDAS: 51 })).toBe('Pieza: ahora puedo anotar 10 de 51.');
+    expect(frase('d.cantidadAnotada', { NOMBRE: 'Pieza', CANTIDAD: 10, PEDIDAS: 51 })).toBe('Pieza: ahora puedo anotar 10 de 51.');
     expect(frase('d.carritoDescartado')).toBe('Algún modelo del pedido no entró porque ya no está disponible.');
     expect(frase('d.datoAnotado', { TITULO: 'Cochabamba' })).toBe('Anoté: Cochabamba.');
     expect(frase('d.pedidoAparteConMonto', { MONTO: 'Bs 120' })).toBe('Este es un pedido nuevo. Tu pedido anterior de Bs 120 sigue pendiente de pago.');

@@ -532,7 +532,7 @@ if (puerta.ruta === 'sigue' && msgs.length === 1 && enlaceCat !== '' && fichaAnt
 }
 
 // Un número de otro país: el aviso a la tienda sale UNA vez por teléfono; se anota solo si el aviso salió (en prueba sin envío de verdad cuenta como salido).
-if (puerta.ruta === 'sigue' && d.aviso && d.aviso.clave === 'otro_pais' && salio === true) { nuevos.avisoPaisMs = ahora; ev.avisoPaisMs = fichaAntes.avisoPaisMs; } if (puerta.ruta === 'sigue' && salio === true && Array.isArray(d.cantidadAvisada) && d.aviso.repetido !== true) { Object.assign(nuevos, { cantidadAvisada: d.cantidadAvisada, avisoConsultaMs: ahora }); Object.assign(ev, { cantidadAvisada: pedCantidadAvisada(fichaAntes.cantidadAvisada), avisoConsultaMs: fichaAntes.avisoConsultaMs }); }   // el aviso de cantidad: uno por pedido y producto
+if (puerta.ruta === 'sigue' && d.aviso && d.aviso.clave === 'otro_pais' && salio === true) { nuevos.avisoPaisMs = ahora; ev.avisoPaisMs = fichaAntes.avisoPaisMs; } if (puerta.ruta === 'sigue') pedAnotarCantidad(d, salio, ahora, fichaAntes, nuevos, ev);   // la cantidad recortada: un aviso por pedido y producto
 // Los contadores por ESTADO (válvula de «sin avance»): los escribe la ruta de la conversación con el pedido vacío; cualquier otro turno los reinicia.
 if (puerta.ruta === 'sigue') {
   nuevos.sinAvance = (tipoDePlan === 'modelo' || tipoDePlan === 'cortes') && typeof d.sinAvance === 'number' ? d.sinAvance : 0;

@@ -288,8 +288,7 @@ if (puerta.ruta === 'sigue') {
   }
 }
 
-// El aviso de cantidad salió: no se repite por el mismo pedido y producto (y cuenta para la guarda de 30 minutos de las consultas).
-if (salio === true && Array.isArray(d.cantidadAvisada) && d.aviso && d.aviso.clave === 'cantidad' && d.aviso.repetido !== true) { Object.assign(nuevos, { cantidadAvisada: d.cantidadAvisada, avisoConsultaMs: ahora }); Object.assign(ev, { cantidadAvisada: pedCantidadAvisada(fichaAntes.cantidadAvisada), avisoConsultaMs: fichaAntes.avisoConsultaMs }); }
+pedAnotarCantidad(d, salio, ahora, fichaAntes, nuevos, ev);   // la cantidad recortada: un aviso por pedido y producto
 // LA RESPUESTA DEL CÓDIGO A UNA PIEZA ENTRA A LA MEMORIA DEL MODELO: cuando la foto, el anuncio o las piezas destacadas se responden por código («Sí, tenemos X: Bs N. ¿Cuántas unidades desea?»), el cliente contesta a ESA pregunta
 // («quiero 1 unidad») y el modelo, que no la veía, preguntaba «¿qué pieza?» (reclamo del 21/12/2026). Se agrega el par (lo del cliente, lo que dijo el código) a `hist`, igual que un turno del modelo; 0 mensajes.
 if (puerta.ruta === 'sigue' && msgs.length === 1 && ['imagen_piezas', 'anuncio', 'anuncio_meta', 'piezas_destacadas'].indexOf(tipoDePlan) >= 0 && Array.isArray(nuevos.mostrados) && typeof msgs[0].texto === 'string' && msgs[0].texto !== '') {

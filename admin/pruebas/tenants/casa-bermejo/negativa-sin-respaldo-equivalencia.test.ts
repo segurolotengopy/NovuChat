@@ -72,8 +72,8 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 29/12/2026: re-fijadas por «pasar solo si acepta» y la red de cobros del método libre (`ofrecimiento-de-pase.js`, `texto-libre-del-modelo.js`), sobre los dos avisos; sin cambio de nodos ni de mensajes agregados.
   // 30/12/2026: re-fijadas SOLO por la lista escrita de corrido, que sale con un elemento por línea (`voz-del-guion.js`), y por «anterior al pedido» en el aviso (`aviso-plantilla.js`); sin cambio de nodos ni de mensajes por conversación.
   // 30/12/2026: re-fijadas SOLO por la cantidad recortada, que se dice y pasa con recepción (`pedido-de-venta.js` y su enganche); con cantidades que entran, el texto es el mismo; 0 nodos, 0 mensajes al cliente y +1 aviso solo en ese caso.
-  'casa-bermejo.json': '5455f204-adc75541-5b683cf4-754bcc43-6fa0d8ba-9b9dcfb0-ca75b3b5-164dfe2f'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '324f94a1-d96f0ea2-7b8d41e7-aa85db48-b9fd6910-057d021a-7a17ae08-1df700f9'.replace(/-/g, ''),
+  'casa-bermejo.json': '9d059c2d-221a0c3c-0e9453da-03ae4409-37d0e7b7-3eaa6a29-416e605c-1742c76f'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': 'f0c6e527-1138fc0e-241d4feb-2ed320cb-daf01bc2-77c7fac9-3793414d-e417a017'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

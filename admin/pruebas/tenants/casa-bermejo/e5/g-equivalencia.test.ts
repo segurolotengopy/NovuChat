@@ -23,8 +23,8 @@ const GOLDEN: Record<string, string> = {
   // 30/12/2026 (Andres, «Decirlo y pasar»): la cantidad recortada.
   'g.cantidadMas': 'Y {N} productos más con menos unidades: el resumen dice cuántas anoté.',
   'g.cantidadPorConfirmar': 'Las demás las confirma recepción: el botón abre su chat.',
-  'g.cantidadEnAviso': '{NOMBRE}: pide {PEDIDAS}, anotadas {CANTIDAD}, figuran {FIGURAN} en tienda',
-  'g.cantidadTopeEnAviso': '{NOMBRE}: pide {PEDIDAS}, anotadas {CANTIDAD}',
+  'g.cantidadEnAviso': 'pide {PEDIDAS}, anotadas {CANTIDAD}, figuran {FIGURAN} en tienda: {NOMBRE}',
+  'g.cantidadTopeEnAviso': 'pide {PEDIDAS}, anotadas {CANTIDAD}: {NOMBRE}',
   'g.cantidadMasEnAviso': 'y {N} productos más',
   'g.botonRecepcion': 'Escribir a recepción',
   'g.botonEscribir': 'Escribir',

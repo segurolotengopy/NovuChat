@@ -142,7 +142,7 @@
     "no_cancelo": "Su pedido cambió, pero desde aquí no podemos cerrar el cobro anterior: no pague con ese QR."
   },
   "motivosAviso": {
-    "cantidad": "pide más unidades de las que se pueden anotar",
+    "cantidad": "más unidades",
     "modelo_caido": "el asistente tuvo un inconveniente técnico con la consulta del cliente",
     "sin_configuracion": "el asistente no pudo leer el catálogo o la configuración",
     "quiere_hablar": "pidió hablar con una persona o hizo una consulta que el asistente no resuelve",
@@ -344,8 +344,8 @@
     "cantidadAnotada": "{NOMBRE}: ahora podemos anotar {CANTIDAD} de {PEDIDAS}.",
     "cantidadMas": "Y {N} piezas más con menos unidades: el resumen dice cuántas anotamos.",
     "cantidadPorConfirmar": "Las demás se las confirma nuestra encargada: escríbale con el botón de abajo.",
-    "cantidadEnAviso": "{NOMBRE}: pide {PEDIDAS}, anotadas {CANTIDAD}, figuran {FIGURAN}",
-    "cantidadTopeEnAviso": "{NOMBRE}: pide {PEDIDAS}, anotadas {CANTIDAD}",
+    "cantidadEnAviso": "pide {PEDIDAS}, anotadas {CANTIDAD}, figuran {FIGURAN}: {NOMBRE}",
+    "cantidadTopeEnAviso": "pide {PEDIDAS}, anotadas {CANTIDAD}: {NOMBRE}",
     "cantidadMasEnAviso": "y {N} piezas más",
     "noIncluimos": "No incluimos en el pedido: {PIEZAS} (no está disponible para pedir por aquí).",
     "piezasNoIncluidas": "Hay piezas de su selección que no pudimos incluir en el pedido.",
