@@ -273,9 +273,9 @@ if (puerta.ruta === 'sigue') {
       // solo si ni con el resumen mínimo (el total) cabe, se suelta la respuesta de la tienda y, al final, el saludo.
       const armarCabeza = (conTienda, conSaludoPrimero) => (conSaludoPrimero && !fichaAntes.saludado ? saludo + '\n\n' : '') + (conTienda && uAntes !== '' ? uAntes + '\n\n' : '');
       // `extra` = lo que `vxSeguro` AGREGA al texto ya armado («asistente virtual» pasa a «asistente virtual con IA»): el espacio de la nota y de las piezas se calcula sobre el cuerpo YA armado (revisión 27/11, N-1), nunca sobre el texto antes de ese ajuste.
-      const reservaTexto = dTexto.length <= 200 ? dTexto.length + 2 : 0;
+      const reservaTexto = dTexto.length <= 200 ? dTexto.length + 2 : 0, reservaRc = d.recepcion === true ? Math.min(dTexto.length + 2, 600) : 0;   // lo que se dice de la cantidad no se recorta: ceden las piezas del resumen
       const colaCon = (reserva, extra) => {
-        const r = typeof d.resumen === 'string' && d.resumen !== '' ? ajustarResumen(d.resumen, Math.max(0, sitio - extra - fijoCola.length - 2 - reserva)) : '';
+        const r = typeof d.resumen === 'string' && d.resumen !== '' ? ajustarResumen(d.resumen, Math.max(0, sitio - extra - fijoCola.length - 2 - reserva - reservaRc)) : '';
         // La nota CEDE ante el texto corto del turno («¿Quieres confirmar tu pedido?»): se le reserva su lugar (hasta 80 caracteres) antes de repartir lo que sobra a la nota.
         const n = r !== '' ? notaCabe(notaDe(d), Math.max(0, sitio - extra - fijoCola.length - reserva) - r.length - 6 - reservaTexto) : '';
         return (r !== '' ? r + '\n\n' : '') + (n !== '' ? n + '\n\n' : '') + fijoCola;
@@ -332,7 +332,7 @@ if (puerta.ruta === 'sigue') {
       // «Hay más modelos relacionados con su consulta» se COMPLETA con la lista del ÁREA consultada (o, si no es una sola, la de categorías) y, solo si es la primera lista de la conversación, el botón «Ver catálogo» ("Una vez", +1 como máximo).
       nuevos.catalogoOfrecido = enlaceCat !== '' ? true : fichaAntes.catalogoOfrecido;
       msgs = conBotonAparte(mensajeCategorias(cuerpoModelo, 0, areaConsultada(), true), 0);   // Silvana n.º 11 (17/12): con la lista de UN rubro, el cuerpo es el de las coincidencias (los modelos en viñetas, «Hay más modelos…», «¿Cuál te interesa?») sin «Estos son los productos de …» repetido debajo
-    } else msgs = [texto(cuerpoModelo)];
+    } else msgs = [texto(cuerpoModelo)]; if (d.recepcion === true) msgs[0] = pedMensajeConRecepcion(msgs[0], conRecepcion, d.confirmable === true, fg('botonRecepcion'));
     nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle }));
     nuevos.nota = notaFicha(d); ev.nota = fichaAntes.nota;
     nuevos.entrega = d.entrega;
@@ -532,7 +532,7 @@ if (puerta.ruta === 'sigue' && msgs.length === 1 && enlaceCat !== '' && fichaAnt
 }
 
 // Un número de otro país: el aviso a la tienda sale UNA vez por teléfono; se anota solo si el aviso salió (en prueba sin envío de verdad cuenta como salido).
-if (puerta.ruta === 'sigue' && d.aviso && d.aviso.clave === 'otro_pais' && salio === true) { nuevos.avisoPaisMs = ahora; ev.avisoPaisMs = fichaAntes.avisoPaisMs; }
+if (puerta.ruta === 'sigue' && d.aviso && d.aviso.clave === 'otro_pais' && salio === true) { nuevos.avisoPaisMs = ahora; ev.avisoPaisMs = fichaAntes.avisoPaisMs; } if (puerta.ruta === 'sigue') pedAnotarCantidad(d, salio, ahora, fichaAntes, nuevos, ev);   // la cantidad recortada: un aviso por pedido y producto
 // Los contadores por ESTADO (válvula de «sin avance»): los escribe la ruta de la conversación con el pedido vacío; cualquier otro turno los reinicia.
 if (puerta.ruta === 'sigue') {
   nuevos.sinAvance = (tipoDePlan === 'modelo' || tipoDePlan === 'cortes') && typeof d.sinAvance === 'number' ? d.sinAvance : 0;

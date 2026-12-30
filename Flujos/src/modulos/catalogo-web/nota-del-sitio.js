@@ -76,7 +76,7 @@ function nsCrear(d) {
     let m;
     while ((m = re.exec(String(texto || ''))) !== null && salida.length < 30) {
       const cantidad = Math.min(Number(m[1]), 50);
-      if (cantidad >= 1 && ids.has(m[2]) && !salida.some((l) => l.id === m[2])) salida.push({ id: m[2], cantidad: cantidad, detalle: '' });
+      if (cantidad >= 1 && ids.has(m[2]) && !salida.some((l) => l.id === m[2])) salida.push(Object.assign({ id: m[2], cantidad: cantidad, detalle: '' }, Number(m[1]) > 50 ? { pedidas: Number(m[1]) } : {}));   // `pedidas`: lo que decía el mensaje, si pasa del tope
     }
     return salida;
   };
