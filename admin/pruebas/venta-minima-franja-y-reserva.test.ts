@@ -6,13 +6,13 @@
  *
  * Reloj: lunes 05/10/2026 10:00 en La Paz (`AHORA`); cada turno puede adelantarlo.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { J } from './lib/flujo';
 import type { ResultadoTurno } from './lib/n8n-de-mentira';
 import {
-  AHORA, AV1, CARPETA_PRUEBAS, PHONE_ID, QTACO, botonesDe, crear, entrega, estadoDe, idDeBoton, panel, texto, boton, cobrosAbiertos, type Mundial,
+  AHORA, AV1, CARPETA_PRUEBAS, PHONE_ID, QTACO, botonesDe, crear, entrega, estadoDe, idDeBoton, panel, texto, boton, cobrosAbiertos, verificarEnCopia, type Mundial,
 } from './lib/venta-minima-mundo';
 
 const FRANJA = '10:00-12:00';
@@ -134,6 +134,53 @@ describe('franja de solo delivery', () => {
       expect(String(c[clave]), clave).not.toContain('para recoger en el local o envío');
       expect(String(c[clave]), clave).not.toContain('o para recoger directamente');
     }
+  });
+});
+
+describe('franja: una extracción vacía también lo explica', () => {
+  const vacio = (w: Mundial): ResultadoTurno => { EXTRAE(w, { lineas: [] }); return manda(w, texto('mmm ya'), 10); };
+
+  it('sin datos de entrega: el recojo de antes de la franja pasa a delivery y lo dice', () => {
+    const w = mundo({ franjasSoloDelivery: '10:05-12:00' });
+    EXTRAE(w, { lineas: DOS_TACOS, entrega: 'recojo' });
+    manda(w, texto('quiero 4 tacos de birria para recoger'));
+    const t = vacio(w);
+    expect(t.mensajes).toHaveLength(1);
+    expect(todo(t)).toMatch(PIDE_RECOJO);
+    expect(estadoDe(w)['entrega']['entrega']).toBe('delivery');
+  });
+
+  it('con dirección y ubicación ya dadas: sale el resumen de delivery con la explicación', () => {
+    const w = mundo({ franjasSoloDelivery: '10:05-12:00' });
+    EXTRAE(w, { lineas: DOS_TACOS, entrega: 'delivery', direccion: 'Calle Sucre 12' });
+    manda(w, texto('4 tacos de birria a Calle Sucre 12'));
+    manda(w, { type: 'location', location: { latitude: -17.78, longitude: -63.18 } });
+    EXTRAE(w, { lineas: [], entrega: 'recojo' });
+    manda(w, texto('mejor paso a recoger'), 1);
+    expect(estadoDe(w)['entrega']['entrega']).toBe('recojo');
+    const t = vacio(w);
+    expect(t.mensajes).toHaveLength(1);
+    expect(todo(t)).toMatch(PIDE_RECOJO);
+    expect(tieneBoton(t, 'Confirmar pedido')).toBe(true);
+    expect(estadoDe(w)['entrega']['entrega']).toBe('delivery');
+  });
+});
+
+describe('franja: el constructor rechaza un valor mal escrito', () => {
+  const con = (valor: string) => verificarEnCopia((vm) => {
+    const ruta = join(vm, '../../../admin/scripts/datos/venta-minima/qtaco.json');
+    const d = JSON.parse(readFileSync(ruta, 'utf8')) as J;
+    d['configBase']['franjasSoloDelivery'] = valor;
+    writeFileSync(ruta, JSON.stringify(d));
+  });
+  it.each(['10-12', '10:00 a 12:00', '12:00-10:00', '10:00-12:00,', '10:00-11:00,11:00-12:00', '10:00-12:00,11:00-13:00'])('«%s» falla', (valor) => {
+    const r = con(valor);
+    expect(r.status).not.toBe(0);
+    expect(r.stdout + r.stderr).toContain('franjasSoloDelivery');
+  });
+  it('dos tramos separados y bien escritos no dan ese error', () => {
+    const r = con('10:00-11:00,15:00-16:00');
+    expect(r.stdout + r.stderr).not.toContain('datos no válidos');
   });
 });
 

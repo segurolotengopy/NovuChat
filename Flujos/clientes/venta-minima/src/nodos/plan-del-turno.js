@@ -1375,7 +1375,7 @@ function aExtraerPedido() {
     const m = en.carrito.length || en.pendiente.length ? siguientePasoPedido() : mensajesDeCarta();
     if (m) {
       if (!en.carrito.length) en.paso = 'pedido';
-      mensajes = m;
+      mensajes = conNotas(m);
     }
     return;
   }

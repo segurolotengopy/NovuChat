@@ -273,9 +273,9 @@ const enComprobante = paso === 'esperando_comprobante';
 const cancelacion = intencionDeCancelar(norm);
 if (cancelacion === 'no') {
   if (enComprobante || (paso.indexOf('pedido') === 0 && (previo.carrito.length > 0 || previo.carritoAnterior))) return salir('boton', { motivo: 'no_cancela' });
-} else if (cancelacion && enComprobante) {
-  // Con el QR enviado, escribir «cancela mi pedido» es lo mismo que tocar «Cancelar pedido».
-  if (cancelacion !== 'reserva') return salir('cancelar', { motivo: 'cancelar_pedido', limpiar: 'pedido' }); if (crvEnviada(cancelacion, previo, reservasOn)) return salir('transferir', crvDerivacion(texto, true));
+} else if (cancelacion && enComprobante) { // Con el QR enviado, escribir «cancela mi pedido» es lo mismo que tocar «Cancelar pedido».
+  if (cancelacion !== 'reserva') return salir('cancelar', { motivo: 'cancelar_pedido', limpiar: 'pedido' });
+  if (crvEnviada(cancelacion, previo, reservasOn)) return salir('transferir', crvDerivacion(texto, true));
 }
 // «¿Qué tengo guardado?»: muestra el pedido guardado con sus botones (sin pedido, lo dice). Con un QR esperando comprobante rige el recordatorio de siempre.
 if (pedidosOn && !enComprobante && /^(ver |mostrar |muestrame |dime |cual es |quiero ver )?(mi |el )?(pedido|carrito)( guardado| actual)?$|^(que|cual) (tengo|llevo|pedi)( guardado| en mi pedido| en el pedido| pedido)?$|^cuanto (va|llevo)( en mi pedido| en el pedido| mi pedido)?$|^(mi pedido|mi carrito)$/.test(norm)
