@@ -11,7 +11,7 @@ import { RAIZ_REPO, leerFuentes } from '../../core/fuente-vm';
 
 const LIBS = [
   'Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/core/texto/frase.js', 'Flujos/src/core/sin-agente/ficha-venta.js', 'Flujos/src/modulos/venta-digital/ficha.js',
-  'Flujos/src/core/texto/filtro-redaccion.js', 'Flujos/src/core/texto/filtro-redaccion-opciones.js', 'Flujos/src/modulos/venta-digital/texto-de-venta.js',
+  'Flujos/src/core/texto/filtro-redaccion.js', 'Flujos/src/core/texto/filtro-redaccion-opciones.js', 'Flujos/src/modulos/venta-digital/voz-del-guion.js', 'Flujos/src/modulos/venta-digital/texto-de-venta.js',
 ];
 const FUENTE = readFileSync(join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital/texto-de-venta.js'), 'utf8');
 type Fn = (...a: unknown[]) => unknown;

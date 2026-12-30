@@ -144,7 +144,7 @@ describe('Etapa 2 · un dato que falte no produce «undefined» hacia el cliente
   /** `wl.js` en un contexto vacío, con `cnPrimero('Config base')` que devuelve lo dado. */
   // Los datos entran por el contexto (`__CONFIG_BASE__`), nunca pegados como texto dentro del código que se evalúa.
   const cargar = (base: Record<string, string> | null): Record<string, (...a: unknown[]) => unknown> =>
-    vm.runInNewContext(`function cnPrimero(n) { return n === 'Config base' ? __CONFIG_BASE__ : null; }\n${leerFuentes([join(CARPETA, '../../src/core/sin-agente/ficha-venta.js'), join(CARPETA, '../../src/modulos/venta-digital/ficha.js'), join(CARPETA, '../../src/modulos/venta-digital/motor.js'), join(CARPETA, '../../src/modulos/venta-digital/texto-de-venta.js')])}\n({ vdDato, vdTextoFijo, vdIntro, vdCampo });`,
+    vm.runInNewContext(`function cnPrimero(n) { return n === 'Config base' ? __CONFIG_BASE__ : null; }\n${leerFuentes([join(CARPETA, '../../src/core/sin-agente/ficha-venta.js'), join(CARPETA, '../../src/modulos/venta-digital/ficha.js'), join(CARPETA, '../../src/modulos/venta-digital/motor.js'), join(CARPETA, '../../src/modulos/venta-digital/voz-del-guion.js'), join(CARPETA, '../../src/modulos/venta-digital/texto-de-venta.js')])}\n({ vdDato, vdTextoFijo, vdIntro, vdCampo });`,
       Object.assign(Object.create(null) as Record<string, unknown>, { __CONFIG_BASE__: base })) as Record<string, (...a: unknown[]) => unknown>;
   it('en ejecución: con los datos, las lecturas devuelven el texto; sin «Config base» o con una clave vacía, lanzan error', () => {
     const ok = cargar(configBaseDeLosDatos());
@@ -319,7 +319,7 @@ describe('Etapa 3b · las frases con marcadores (`frases`) y `vdFrase`', () => {
   });
   it('en ejecución: `vdFrase` completa la plantilla con el valor LITERAL; sin el dato, con la plantilla vacía o con un valor que falta o sobra, lanza', () => {
     const cargarFrase = (base: Record<string, string> | null): Record<string, (...a: unknown[]) => unknown> =>
-      vm.runInNewContext(`function cnPrimero(n) { return n === 'Config base' ? __CONFIG_BASE__ : null; }\n${leerFuentes([join(CARPETA, '../../src/core/texto/frase.js'), join(CARPETA, '../../src/core/sin-agente/ficha-venta.js'), join(CARPETA, '../../src/modulos/venta-digital/ficha.js'), join(CARPETA, '../../src/modulos/venta-digital/motor.js'), join(CARPETA, '../../src/modulos/venta-digital/texto-de-venta.js')])}\n({ vdFrase, vdPrefijoDeFrase });`,
+      vm.runInNewContext(`function cnPrimero(n) { return n === 'Config base' ? __CONFIG_BASE__ : null; }\n${leerFuentes([join(CARPETA, '../../src/core/texto/frase.js'), join(CARPETA, '../../src/core/sin-agente/ficha-venta.js'), join(CARPETA, '../../src/modulos/venta-digital/ficha.js'), join(CARPETA, '../../src/modulos/venta-digital/motor.js'), join(CARPETA, '../../src/modulos/venta-digital/voz-del-guion.js'), join(CARPETA, '../../src/modulos/venta-digital/texto-de-venta.js')])}\n({ vdFrase, vdPrefijoDeFrase });`,
         Object.assign(Object.create(null) as Record<string, unknown>, { __CONFIG_BASE__: base })) as Record<string, (...a: unknown[]) => unknown>;
     const ok = cargarFrase(configBaseDeLosDatos());
     expect(ok['vdFrase']!('tiendaConMapa', { CIUDAD: 'La Paz', ENLACE: 'https://x.test/m?a=1&b=$&' })).toBe('Tienda de La Paz: https://x.test/m?a=1&b=$&');

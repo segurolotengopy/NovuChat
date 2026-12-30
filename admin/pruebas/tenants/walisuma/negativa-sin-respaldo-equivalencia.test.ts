@@ -48,8 +48,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 26/12/2026: re-fijadas SOLO por los datos de Configuración en cada turno, apagados (`datos-de-consola.js`, `voz-del-guion.js`, las marcas del guion y `vozDeConsola`); con el interruptor apagado, mensajes y prompt iguales (`datos-de-consola-flujo.test.ts`); sin cambio de nodos ni de mensajes por conversación.
   // 28/12/2026: re-fijadas por los dos avisos al comercio (consulta y confirmación): «Armar avisos» y «Config base»; sin cambio de nodos ni de mensajes por conversación.
   // 30/12/2026: re-fijadas SOLO por el estado `APPROVED` de las dos plantillas nuevas de los avisos (Meta las aprobó).
-  'walisuma.json': '8d9852cb-e92d003e-bc79afd8-09c90c17-1cdd0cd5-4718f20b-b467440f-8bf757db'.replace(/-/g, ''),
-  'walisuma.prueba.json': 'fae28e25-f6b8bd1f-69620dd1-a1191449-6f71c1ee-3a957300-90229157-8ea6c58e'.replace(/-/g, ''),
+  // 30/12/2026: re-fijadas SOLO por la lista escrita de corrido, que sale con un elemento por línea (`voz-del-guion.js`), y por «anterior al pedido» en el aviso (`aviso-plantilla.js`); sin cambio de nodos ni de mensajes por conversación.
+  'walisuma.json': 'a163af47-4d88d8e0-430382bf-fdd3f6d8-91c14313-58f76521-9805ca77-1046a884'.replace(/-/g, ''),
+  'walisuma.prueba.json': '0859f2e7-474622d0-014c598f-469fab99-30eb310b-6a29a75c-d6d29eb4-d22bb10e'.replace(/-/g, ''),
 };
 
 describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
