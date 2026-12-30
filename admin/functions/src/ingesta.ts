@@ -12,7 +12,7 @@ import {
 // necesita los importa de su módulo de origen.
 import { respuestaLibreParaElFlujo } from './core/conversacion/respuestaLibre.js';
 import { modulosDelTurno, type ContextoDelTurno } from './core/turno/ganchosDelTurno.js';
-import { prepararClicDeAnuncio } from './ganchos.js';
+import { clicDelTurno, guardarClicDeAnuncio, type ClicDeAnuncio } from './ganchos.js';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { onRequest } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
@@ -1022,8 +1022,11 @@ export const ingesta = onRequest(
 
     // El resultado de la respuesta a la campaña (se reasigna si la transacción se reintenta); se registra abajo, sin teléfono.
     let resultadoDeCampana: string | null = null;
+    // El clic de anuncio que este turno deja (también se reasigna en cada reintento); se guarda tras la transacción.
+    let clicDeAnuncio: ClicDeAnuncio | null = null;
     const veredicto = await db.runTransaction(async (tx) => {
       resultadoDeCampana = null;
+      clicDeAnuncio = null;
       // SALIENTE DE IMAGEN SIN CONTEO (16/11/2026, `docs/arquitectura/medios.md`): la foto de catálogo que manda
       // el asistente queda en el hilo (la consola y `guardarMedio` la hallan por `idMeta`) y NADA MÁS. No toca
       // contadores (`mensajesTotal`, `respuestasDelPeriodo`, `mensajesVentana`), ni métricas, ni bloques, ni
@@ -1092,9 +1095,10 @@ export const ingesta = onRequest(
         && (avisoConsumoPendiente(cuenta, periodo) || conModalidad))
         || (conModalidad && corteGuardado !== null));
       const metricasDoc = necesitaMetricas ? await tx.get(refMetricas) : null;
-      // Módulo `anuncios`: solo lee con el módulo encendido y un clic que guardar; la escritura va más abajo.
-      const anotarClicDeAnuncio = await prepararClicDeAnuncio(tx, db, {
+      // Módulo `anuncios`: aquí solo se DECIDE, con lo leído en la transacción; el clic se guarda después de confirmada.
+      clicDeAnuncio = clicDelTurno({
         tenantId, ficha, direccion: mensaje.direccion, bloqueado: bloqueadoPorContacto, conversacionId: idConversacion,
+        protegida: mensaje.riesgo === true || (conversacion.get('riesgoEn') ?? false) !== false,
         idMeta: mensaje.idMeta, adId: mensaje.adId, campanaId: mensaje.campanaId, ahoraMs,
       });
       // RESPUESTA A LA CAMPAÑA SALIENTE: lee la baja y escribe baja + `campanaRespuesta` en ESTA transacción. Va aquí porque
@@ -1115,7 +1119,6 @@ export const ingesta = onRequest(
       const avisoConsumo = metricasDoc
         ? avisoDeConsumo(cuenta, (Number.isFinite(previasDelMes) ? previasDelMes : 0) + 1, periodo)
         : null;
-      anotarClicDeAnuncio();
 
       // -------------------------------------------------------------------
       // EL PREPAGO (bloque A-0, `DISENO.md` §4undecies.3). Sin modalidad, o
@@ -1621,6 +1624,8 @@ export const ingesta = onRequest(
       return { atencion, aviso, avisoConsumo, conteo, servicio, corte, cortado: false, conModalidad, pausadaPorPersona, bloqueadoPorContacto: false, pedidos,
         paseNuevo, conversacion: conversacionDelTurno };
     });
+
+    if (clicDeAnuncio !== null) await guardarClicDeAnuncio(db, tenantId, clicDeAnuncio);
 
     if (mensaje.evento === 'campana_respuesta') {
       // Constancia sin teléfono: qué pasó con la respuesta. Un «no» o un «sí» que no se aplicó (respuesta fuera de la lista, o «sí»

@@ -3,7 +3,7 @@
  * clic; con el módulo apagado, nada, y lo demás que se escribe es igual. Números y valores de prueba: ninguno real.
  */
 import { createHash } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const PROYECTO = 'demo-novuchat-pruebas';
 process.env['FIRESTORE_EMULATOR_HOST'] = `127.0.0.1:${process.env['FIRESTORE_EMULATOR_PORT'] ?? '8231'}`;
@@ -13,7 +13,7 @@ process.env['INGESTA_CLIENTE03'] = TOKENES.a;
 process.env['INGESTA_CLIENTE04'] = TOKENES.b;
 
 const { ingesta } = await import('../../../functions/src/index.ts');
-const { getFirestore, Timestamp } = await import('firebase-admin/firestore');
+const { DocumentReference, getFirestore, Timestamp } = await import('firebase-admin/firestore');
 type Referencia = FirebaseFirestore.DocumentReference;
 const db = getFirestore();
 
@@ -88,11 +88,12 @@ describe('con el módulo encendido', () => {
     const docs = await clics(CON);
     expect(docs.map((d) => d.id)).toEqual([createHash('sha256').update('wamid.ANUN-01').digest('hex')]);
     const d = docs[0]!.data();
-    expect(d).toMatchObject({ conversacionId: `wa_${TEL}`, adId: AD, campanaId: 'camp-1', idMeta: 'wamid.ANUN-01' });
-    expect(Object.keys(d).sort()).toEqual(['adId', 'campanaId', 'conversacionId', 'hora', 'idMeta', 'vence']);
+    expect(d).toMatchObject({ conversacionId: `wa_${TEL}`, adId: AD, campanaId: 'camp-1' });
+    expect(Object.keys(d).sort()).toEqual(['adId', 'campanaId', 'conversacionId', 'hora', 'vence']);
     expect((d['vence'] as InstanceType<typeof Timestamp>).toMillis() - (d['hora'] as InstanceType<typeof Timestamp>).toMillis()).toBe(15 * 86_400_000);
     expect(JSON.stringify(d)).not.toContain(TEXTO);
     expect(JSON.stringify(d)).not.toContain('Persona');
+    expect(JSON.stringify(d)).not.toContain('wamid');
   });
   it('un idMeta repetido deja un solo registro y no corre la hora', async () => {
     await entrante(CON);
@@ -120,6 +121,11 @@ describe('con el módulo encendido', () => {
     expect(r.cuerpo['bloqueadoPorContacto']).toBe(true);
     expect(await clics(CON)).toEqual([]);
   });
+  it('NIEGA: con protección de la conversación no guarda', async () => {
+    await db.doc(`tenants/${CON.id}/conversaciones/wa_${TEL}`).set({ telefono: TEL, riesgoEn: Timestamp.now() });
+    expect((await entrante(CON)).codigo).toBe(200);
+    expect(await clics(CON)).toEqual([]);
+  });
   it('NIEGA: un comercio suspendido no guarda', async () => {
     await sembrarFicha(CON, 'suspendido');
     expect((await entrante(CON)).codigo).toBe(409);
@@ -129,6 +135,30 @@ describe('con el módulo encendido', () => {
     const r = await entrante(CON, { evento: 'campana_respuesta', campanaEnvioId: 'camp-prueba', respuestaCampana: 'no', respuestaPor: 'payload' });
     expect(r.codigo).toBe(200);
     expect(await clics(CON)).toHaveLength(1);
+  });
+});
+
+describe('NIEGA: un fallo al guardar el clic no toca el mensaje', () => {
+  it('el mensaje queda una vez, el conteo es el mismo y la respuesta es la normal', async () => {
+    const crear = DocumentReference.prototype.create;
+    let fallos = 0;
+    const espia = vi.spyOn(DocumentReference.prototype, 'create').mockImplementation(function (this: Referencia, datos) {
+      if (!this.path.includes('/clicsDeAnuncio/')) return crear.call(this, datos);
+      fallos += 1;
+      return Promise.reject(Object.assign(new Error('falla sembrada'), { code: 14 }));
+    });
+    try {
+      const con = await entrante(CON);
+      const sin = await entrante(SIN);
+      expect(fallos).toBe(1);
+      expect(con.codigo).toBe(200);
+      const sinHoras = (v: unknown) => JSON.stringify(v).replace(/\d{4}-\d\d-\d\dT[0-9:.]+Z/g, '<hora>');
+      expect(sinHoras(con.cuerpo)).toBe(sinHoras(sin.cuerpo));
+      expect(await clics(CON)).toEqual([]);
+      // Mensajes, contadores y todo lo demás: igual que en el comercio sin el módulo.
+      expect(await arbol(CON)).toEqual(await arbol(SIN));
+      expect((await db.collection(`tenants/${CON.id}/conversaciones/wa_${TEL}/mensajes`).get()).size).toBe(1);
+    } finally { espia.mockRestore(); }
   });
 });
 

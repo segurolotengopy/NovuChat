@@ -2914,7 +2914,7 @@ service cloud.firestore {
         allow read, write: if false;
       }
       match /anunciosDiarios/{fecha} {
-        allow get, list: if esAdmin(tenantId) && tenantLegible(tenantId);
+        allow get, list: if esAdmin(tenantId) && tenantLegible(tenantId) && tieneModulo(tenantId, 'anuncios');
         allow create, update, delete: if false;
       }
     }

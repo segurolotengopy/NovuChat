@@ -68,6 +68,20 @@ describe('anunciosDiarios: lo lee solo el admin del comercio y nadie lo escribe'
     await assertSucceeds(getDoc(doc(adminA(), DIA)));
     await assertSucceeds(getDocs(collection(adminA(), `tenants/${A}/anunciosDiarios`)));
   });
+  it('NIEGA la lectura al admin si el comercio no tiene el módulo', async () => {
+    await entorno.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), 'tenants', A), { modulos: [] });
+    });
+    await assertFails(getDoc(doc(adminA(), DIA)));
+    await assertFails(getDocs(collection(adminA(), `tenants/${A}/anunciosDiarios`)));
+  });
+  it('NIEGA la lectura al admin de un comercio dado de baja', async () => {
+    await entorno.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), 'tenants', A), { estado: 'baja' });
+    });
+    await assertFails(getDoc(doc(adminA(), DIA)));
+    await assertFails(getDocs(collection(adminA(), `tenants/${A}/anunciosDiarios`)));
+  });
   it.each(todos.filter(([, c]) => c !== adminA))('NIEGA la lectura: %s', async (_n, ctx) => {
     await assertFails(getDoc(doc(ctx(), DIA)));
     await assertFails(getDocs(collection(ctx(), `tenants/${A}/anunciosDiarios`)));

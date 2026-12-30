@@ -621,6 +621,24 @@ describe('4. colecciones y almacenamiento: el registro contra las reglas', () =>
     expect(escrituraDe(rotoCatalogo, modulosDeLaColeccion('productos'))).toBe('sin-exigir');
   });
 
+  /**
+   * Módulos que no son de ningún flujo ni comunes y cuya regla pide la lista `modulos` (lista cerrada).
+   * Cada uno solo puede pedirse en los `match` de sus propias colecciones.
+   */
+  const MODULOS_SIN_FLUJO_EN_REGLAS: IdModulo[] = ['anuncios'];
+
+  it('cada módulo sin flujo que las reglas piden no es de un flujo ni común, y solo abre sus colecciones', () => {
+    for (const m of MODULOS_SIN_FLUJO_EN_REGLAS) {
+      expect(FLUJOS_HOY.flatMap(propiosDe), m).not.toContain(m);
+      expect(MODULOS_COMUNES_HOY as readonly string[], m).not.toContain(m);
+      const pide = new RegExp(`\\btieneModulo\\(tenantId,\\s*'${m}'\\)`, 'g');
+      const enSusColecciones = manifiestoDe(m).colecciones
+        .reduce((n, c) => n + [...(bloqueDeColeccion(c) as string).matchAll(pide)].length, 0);
+      expect([...REGLAS.matchAll(pide)].length, `${m}: se pide fuera de sus colecciones`).toBe(enSusColecciones);
+      expect(enSusColecciones, `${m}: ninguna colección suya lo pide`).toBeGreaterThan(0);
+    }
+  });
+
   it('H2b-6: tieneModulo solo recibe módulos propios de un flujo y tieneModuloComun solo comunes (siempre con literal)', () => {
     const propios = new Set(FLUJOS_HOY.flatMap(propiosDe));
     // Sin las definiciones: ni sus firmas ni el cuerpo de `tieneModuloComun`, que delega en `tieneModulo(tenantId, m)`.
@@ -634,7 +652,9 @@ describe('4. colecciones y almacenamiento: el registro contra las reglas', () =>
     expect(comunesLiteral.length, 'toda llamada a tieneModuloComun pasa un módulo literal').toBe(llamadasComun);
     expect(llamadasModulo, 'control: las reglas usan tieneModulo').toBeGreaterThan(0);
     expect(llamadasComun, 'control: las reglas usan tieneModuloComun').toBeGreaterThan(0);
-    for (const m of conLiteral) expect(propios, `tieneModulo(tenantId, '${m}'): no es un módulo propio de un flujo`).toContain(m);
+    for (const m of conLiteral) {
+      expect([...propios, ...MODULOS_SIN_FLUJO_EN_REGLAS], `tieneModulo(tenantId, '${m}'): no es un módulo propio de un flujo`).toContain(m);
+    }
     for (const m of comunesLiteral) {
       expect(MODULOS_COMUNES_HOY as readonly string[], `tieneModuloComun(tenantId, '${m}'): no es un módulo común`).toContain(m);
     }

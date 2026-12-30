@@ -7,7 +7,7 @@ import { manifiestoDe } from '../../../functions/src/registro.ts';
 const AHORA = Date.UTC(2026, 11, 30, 12);
 const turno: TurnoConClic = {
   tenantId: 'anun-puro', ficha: { modulos: ['anuncios'] }, direccion: 'entrante', bloqueado: false,
-  conversacionId: 'wa_59100000081', idMeta: 'wamid.ANUN-01', adId: '120000000000001', ahoraMs: AHORA,
+  conversacionId: 'wa_59100000081', protegida: false, idMeta: 'wamid.ANUN-01', adId: '120000000000001', ahoraMs: AHORA,
 };
 
 /** Una transacción que lanza si alguien la toca. */
@@ -20,6 +20,7 @@ const APAGADOS: [string, Partial<TurnoConClic>][] = [
   ['un saliente', { direccion: 'saliente' }],
   ['un contacto bloqueado', { bloqueado: true }],
   ['sin idMeta', { idMeta: undefined }],
+  ['con protección de la conversación', { protegida: true }],
   ['idMeta vacío', { idMeta: '' }],
   ['sin adId', { adId: undefined }],
   ['adId corto', { adId: '1234567' }],
@@ -38,7 +39,7 @@ describe('NIEGA: no guarda, y no toca Firestore (ni lectura ni escritura)', () =
 describe('el documento del clic', () => {
   it('lleva exactamente los campos del plan y vence a los 15 días', () => {
     const { documento } = clicDelTurno({ ...turno, campanaId: 'camp-1' })!;
-    expect(Object.keys(documento).sort()).toEqual(['adId', 'campanaId', 'conversacionId', 'hora', 'idMeta', 'vence']);
+    expect(Object.keys(documento).sort()).toEqual(['adId', 'campanaId', 'conversacionId', 'hora', 'vence']);
     const ms = (k: string) => (documento[k] as { toMillis(): number }).toMillis();
     expect(ms('hora')).toBe(AHORA);
     expect(ms('vence') - ms('hora')).toBe(VIGENCIA_CLIC_MS);
