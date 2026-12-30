@@ -807,6 +807,8 @@
       "aires": "aire",
       "split": "aire"
     },
+    "marcasAjenas": ["chiq", "hisense", "philips", "sony", "panasonic", "daewoo", "electrolux", "whirlpool", "mabe", "midea", "haier"],
+    "ofrecerRecepcionPorMarca": "Si buscas esa marca, ¿quieres que te pase con recepción?",
     "enlacesAjenos": [
       "wegic"
     ],

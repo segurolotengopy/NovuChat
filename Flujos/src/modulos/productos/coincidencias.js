@@ -10,6 +10,7 @@
 //   norm(texto)            normaliza (minúsculas, sin tildes ni signos), p. ej. `vcNorm`;
 //   frase(clave, valores)  completa la frase `clave` del comercio (`vdFrase`), con marcadores `{CLAVE}`;
 //   monto(centavos, moneda) da el monto con su símbolo («Bs 3.450»).
+//   sinonimos() y vocabulario()  OPCIONALES: los sinónimos del comercio y sus palabras que no nombran pieza (lugares de envío).
 // Frases del comercio que usa (DATO del tenant, par `<clave>Tu` / `<clave>Usted` donde se indica; con `usted === undefined` vale el trato de usted):
 //   coincidenciasTenemosUna {PIEZAS}      coincidenciasPiezaUna {NOMBRE} {MONTO}      coincidenciasTenemosVarias {LINEAS} {CIERRE}      coincidenciasVineta {NOMBRE} {MONTO}
 //   coincidenciasMas{Tu|Usted}            coincidenciasUna{Tu|Usted}                  coincidenciasVarias{Tu|Usted}                     preguntaCual{Tu|Usted}
@@ -45,6 +46,13 @@ function czTamanoCompatible(v, pedidas) {
   const tiene = czPulgadas(v && v.nombre);
   return tiene.size === 0 || [...tiene].some((x) => pedidas.has(x));
 }
+
+// EL VOCABULARIO COMÚN (30/12/2026, «nunca anotar un producto cuando el mensaje nombra algo que ese producto no es»): las palabras del castellano de un pedido (artículos, verbos de pedir, cortesía,
+// cantidades, medidas, adjetivos, envío y pago). Lo que NO está aquí ni en el producto (una marca, un color, una variante) detiene el agregado: se muestran las opciones. Falla a lo seguro y sin lista de marcas.
+const CZ_VOCABULARIO = new Set(('a al algo algun alguna alguno ahi aqui asi aun ya y e o u ni de del desde hasta en el la los las lo le les un una unos unas uno me mi mis te tu tus se su sus nos con sin por para sobre entre segun hacia que q ke cual cuales cuanto cuanta cuantos cuantas como donde cuando quien porque pues entonces si sii no ok okay okey dale claro bueno buena buenas buenos listo vale perfecto genial excelente bien muy mas menos tan tanto poco mucho solo solamente nada todo toda todos todas tambien tampoco ademas luego despues antes ahora hoy manana tarde noche dia dias semana mes rato momento este esta esto estos estas ese esa eso esos esas aquel aquella mismo misma otro otra otros otras cada ambos ambas hola ola holi holis hey saludos senor senora senorita sr sra joven amigo amiga estimado estimada don dona gracias favor porfa porfavor porfis disculpa disculpe perdon permiso adios chau quiero quieros quisiera queria quiere queremos necesito necesitamos busco buscaba buscando deseo desearia gustaria interesa interesan interesaria llevo llevar llevare llevarme llevamos compro comprar compraria compramos pido pedir pedido pedidos ordenar orden encargar encargo reservar reserva apartar separar separame separeme agrega agregar agregue agregame agregueme anade anadir anada anademe suma sumar sume sumale sumame incluye incluir incluya pon pone ponga ponme pongame poner dame deme denme da das dan dar doy mandame mandeme mandar manda mandas mande mandan enviame enviar envia envias envie envien anota anotame anote anotar confirmo confirmar confirma cambia cambiar cambio mejor prefiero elijo escojo tomo quedo quedaria voy vamos va ir sea ser es son soy somos fuera seria estan estoy estamos hay habra tiene tienen tienes tenes tendran tendra tener venden vende vender puedo puede pueden puedes podria podrian podrias quisieramos hacer hago haga hace haz seguir sigo ver veo mirar saber decir dime digame pasame pasa pasas pasen quita quitar saca sacar elimina eliminar borra borrar retira retirar anula cancela cancelar pago pagar pagare pagaria pagado recibir recibo recoger recojo retiro retirar buscar paso pasare precio precios costo valor cuesta cuestan sale salen total monto importe plata dinero bs bob boliviano bolivianos ars peso pesos argentino argentinos qr efectivo transferencia deposito tarjeta cuotas factura nit razon nombre celular telefono numero ci carnet documento envio envios entrega entregar domicilio direccion calle avenida av zona barrio esquina casa oficina local tienda sucursal departamento ciudad provincia pais encomienda flota courier delivery producto productos articulo equipo equipos aparato aparatos modelo modelos marca marcas unidad unidades pieza piezas combo oferta ofertas promo promocion catalogo lista opcion opciones tipo tamano medida capacidad color pulgada pulgadas pulg plg inch btu frigorias frigoria litro litros lt lts kilo kilos kg gramos watts watt hz metros metro cm mm mil ciento cien dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte treinta cuarenta cincuenta sesenta setenta ochenta noventa par docena media medio primera primero primer segunda segundo tercera tercero cuarta cuarto ultima ultimo seguro segura envian envio envios mandan dale decidi decidido sirve reservame apartame separame urge jefe jefa amigo amiga living live salio estoy estamos porque lunes martes miercoles jueves viernes sabado domingo demora demoran llegar pero sino aunque igual problema inconveniente garantia regalo yapa caja bolsa envoltura mama papa esposa esposo hijo hija hermano hermana novio novia abuelo abuela familia gratis instalacion instalado instalada incluye incluida incluido evita vez mitad 2x1 llega llegan hacen paga pagan grupo cod codigo subtotal referencial final confirman whatsapp pie talla tallas xs xl xxl xxxl oscuro claro grande grandes grandote chico chica chicos chicas pequeno pequena pequenos pequenas mediano mediana medianos barato barata baratos baratas economico economica economicos caro cara nuevo nueva nuevos nuevas original originales bonito bonita lindo linda buenisimo potente portatil moderno moderna normal comun basico basica estandar simple clasico').split(' '));
+// Un color es un detalle del pedido («billetera color rojo»): solo frena cuando la pieza dice en su nombre OTRO color.
+const CZ_COLORES = new Set(['rojo', 'roja', 'azul', 'negro', 'negra', 'blanco', 'blanca', 'gris', 'plomo', 'verde', 'amarillo', 'amarilla', 'rosado', 'rosada', 'rosa', 'morado', 'morada', 'celeste', 'cafe', 'marron', 'beige', 'naranja', 'anaranjado', 'dorado', 'dorada', 'plateado', 'plateada', 'vino', 'guindo', 'lila', 'fucsia', 'turquesa']);
+const CZ_MEDIDA = /^\d+(?:x|k|kg|kgs|gr|btu|l|lt|lts|litros|hz|w|gb|tb|cm|mm|m|v|pulg|pulgadas|plg|ra|ro|da|do|ta|to|bs|mil)?$/;
 
 function czCrear(d) {
   if (d === null || typeof d !== 'object' || typeof d.norm !== 'function' || typeof d.frase !== 'function' || typeof d.monto !== 'function') throw new Error('czCrear: faltan las dependencias { norm, frase, monto }');
@@ -87,11 +95,50 @@ function czCrear(d) {
     return { ids: [], ambiguas: tolerantes.length > 1, candidatas: tolerantes };
   }
 
+  // Las palabras con contenido del texto que NINGUNA de esas piezas es (nombre, rubro y descripción, con los sinónimos del comercio y la errata) y que no son vocabulario común. `vocabulario` y
+  // `sinonimos` son DATOS opcionales del comercio (lugares de envío, «tele» → «televisor»).
+  function ajenasA(texto, piezas) {
+    const sin = typeof d.sinonimos === 'function' ? d.sinonimos() || {} : {};
+    const extra = new Set((typeof d.vocabulario === 'function' ? d.vocabulario() || [] : []).flatMap((x) => norm(x).split(' ')));
+    const canon = (w) => (Object.prototype.hasOwnProperty.call(sin, w) ? String(sin[w]) : w);
+    const formas = (w) => [w, w.replace(/s$/, ''), w.replace(/es$/, '')].flatMap((f) => [f, canon(f)]);
+    const tiene = new Set();
+    let junto = '';
+    for (const v of piezas) {
+      if (!v) continue;
+      junto += ' ' + norm(v.nombre || '').split(' ').join('');
+      for (const x of norm([v.nombre, v.area, v.descripcion].filter((t) => typeof t === 'string').join(' ')).split(' ')) if (x !== '') for (const f of formas(x)) tiene.add(f);
+    }
+    // «sin X» no nombra X; «un llavero de regalo» pide otra cosa de obsequio y «para la cocina» dice para dónde: ninguna es lo que la pieza «es».
+    const n = norm(texto).replace(/\b(?:buenos|bs) aires\b/g, ' ').replace(/\bsin \S+/g, ' ').replace(/\b(?:soy|me llamo|mi nombre es) \S+/g, ' ').replace(/\b[a-z]+ de (?:regalo|yapa)\b/g, ' ').replace(/\bpara (?:mi|mis|la|el|su|tu) (?:cuarto|dormitorio|sala|cocina|comedor|negocio|tienda|oficina|local|patio)\b/g, ' ');
+    return n.split(' ').filter((w) => {
+      if (w.length < 2 || CZ_MEDIDA.test(w) || extra.has(w)) return false;
+      if (CZ_COLORES.has(w)) return !tiene.has(w) && [...CZ_COLORES].some((x) => tiene.has(x));
+      const f = formas(w);
+      if (f.some((x) => CZ_VOCABULARIO.has(x) || tiene.has(x))) return false;
+      if (w.length >= 4 && junto.includes(w)) return false;   // «partybox» por «Party Box»
+      return ![...tiene].some((x) => !/\d/.test(w) && ptCasiIgual(w, x));
+    });
+  }
+  // La pieza `id` se puede anotar por este texto: no nombra nada que ni ella ni las `otras` (las demás líneas del mismo turno o del pedido) sean.
+  function cubre(texto, vendibles, id, otras) {
+    const lista = Array.isArray(vendibles) ? vendibles : [];
+    const ids = new Set([id].concat(Array.isArray(otras) ? otras : []));
+    return ajenasA(texto, lista.filter((v) => v && ids.has(v.id))).length === 0;
+  }
+
   // La pieza que el cliente pidió, fijada por CÓDIGO: una línea NUEVA solo entra si el cliente la nombró. Si nombró un TIPO que varias piezas comparten, no se agrega ninguna.
   // Devuelve { lineas, ambiguo, quitada?, texto }. Sin coincidencias no toca nada. `usted`: el trato de la lista de coincidencias (`false` = tú; sin dar, usted, como siempre).
   function fijarPieza(textoCliente, lineasAntes, lineasNuevas, vendibles, usted) {
     const p = puntuar(textoCliente, vendibles);
-    if (!p || !p.length) return { lineas: lineasNuevas, ambiguo: false, texto: '' };
+    const yaEstaba = new Set((Array.isArray(lineasAntes) ? lineasAntes : []).map((l) => l.id));
+    // Antes que nada: una línea NUEVA no entra si el mensaje nombra algo que esa pieza no es (lo de las otras líneas del turno o del pedido sí cuenta).
+    const todos = [...yaEstaba, ...lineasNuevas.map((l) => l.id)];
+    const ajena = lineasNuevas.filter((l) => !yaEstaba.has(l.id) && !cubre(textoCliente, vendibles, l.id, todos));
+    const propias = lineasNuevas.filter((l) => !ajena.includes(l));
+    // Frenada por algo ajeno: se muestran las opciones (con una sola basta).
+    const opciones = () => textoDeCoincidencias(textoCliente, vendibles, ajena.length ? 1 : undefined, usted);
+    if (!p || !p.length) return ajena.length ? { lineas: propias, ambiguo: false, quitada: true, texto: '' } : { lineas: lineasNuevas, ambiguo: false, texto: '' };
     const comparten = (a, b) => a.m.split(' ').some((w) => b.m.split(' ').includes(w));
     // Una pieza es «la que pidió» si es la de mayor puntaje entre las que comparten palabras con ella y no empata con otra que dice lo mismo (mismas palabras): entonces es ambigua.
     const veredicto = new Map();
@@ -113,10 +160,10 @@ function czCrear(d) {
       const ambig = p.filter((x) => veredicto.get(x.v.id) === 'ambigua');
       if (ambig.length) { ambig.sort((a, b) => a.v.nombre.length - b.v.nombre.length); veredicto.set(ambig[0].v.id, 'si'); for (const x of ambig.slice(1)) veredicto.set(x.v.id, 'no'); }
     }
-    const lineas = lineasNuevas.filter((l) => habia.has(l.id) || veredicto.get(l.id) === 'si');
+    const lineas = propias.filter((l) => habia.has(l.id) || veredicto.get(l.id) === 'si');
     const quitada = lineas.length < lineasNuevas.length;
     const ambiguo = [...veredicto.values()].includes('ambigua');
-    return { lineas: lineas, ambiguo: ambiguo, quitada: quitada, texto: quitada ? textoDeCoincidencias(textoCliente, vendibles, undefined, usted) : '' };
+    return { lineas: lineas, ambiguo: ambiguo, quitada: quitada, texto: quitada ? opciones() : '' };
   }
 
   // «Agrega también una lavadora de 9 kg»: una ORDEN de agregar con una sola pieza clara (el mayor puntaje sin empate) entra al pedido por código. Solo con el verbo de agregar. Devuelve [] si no hay una pieza clara.
@@ -127,7 +174,7 @@ function czCrear(d) {
     if (!p || !p.length) return [];
     const tope = p[0].p;
     const empate = p.filter((x) => x.p === tope);
-    if (empate.length !== 1) return [];
+    if (empate.length !== 1 || !cubre(textoCliente, vendibles, empate[0].v.id, p.map((x) => x.v.id).filter((id) => id !== empate[0].v.id && cubre(textoCliente, vendibles, id, [empate[0].v.id])))) return [];
     const w = Object.keys(CZ_CANTIDADES).find((k) => new RegExp('\\b' + k + '\\b').test(n));
     return [{ id: empate[0].v.id, cantidad: w ? CZ_CANTIDADES[w] : 1, detalle: '' }];
   }
@@ -255,7 +302,7 @@ function czCrear(d) {
     if (nombradasAqui.length !== 1) return '';
     const p = puntuar(texto, lista, true) || [];
     const suya = p.find((x) => x.v.id === nombradasAqui[0].id);
-    return suya && p.length > 0 && suya.p === p[0].p ? suya.v.id : '';
+    return suya && p.length > 0 && suya.p === p[0].p && (/[?¿]/.test(String(texto)) || cubre(texto, vendibles, suya.v.id)) ? suya.v.id : '';
   }
 
   // Entre las piezas que EMPATAN en lo que dice el texto, la ÚNICA de la que se venía hablando (`ids`): lo ofrecido (aunque sea una sola) o las del rubro del tema. '' si ninguna o dos o más, y si el texto
@@ -266,7 +313,7 @@ function czCrear(d) {
     const suyas = s.p.filter((x) => (Array.isArray(ids) ? ids : []).includes(x.v.id));
     if (suyas.length !== 1) return '';
     const palabras = suyas[0].m.split(' ');
-    return s.todas.every((x) => x.m.split(' ').some((w) => palabras.includes(w))) ? suyas[0].v.id : '';
+    return s.todas.every((x) => x.m.split(' ').some((w) => palabras.includes(w))) && (/[?¿]/.test(String(texto)) || cubre(texto, vendibles, suyas[0].v.id)) ? suyas[0].v.id : '';
   }
 
   // EL TEMA de la conversación (decisión de Andres, 23/12/2026: viniendo de parlantes, «quiero el 130» es el parlante aunque haya turnos en medio): el rubro (el área antes de « · ») de lo último de lo que se habló.
@@ -326,5 +373,5 @@ function czCrear(d) {
     return pedidas > 0 && p[0].m.split(' ').filter((w) => w !== '').length >= pedidas ? p[0].v.nombre : '';
   }
 
-  return { puntuar, fijarPieza, agregarPorOrden, nombradas, asiente, ordinalDe, preguntaCual, cantidadSinPieza, textoCualDeLas, unicaNombradaEntre, unicaEnContexto, temaDelTurno, idsDelTema, cantidadDe, soloLaPieza, rechaza, idsCoincidencias, coincidencias, seleccion, idsOfrecidos, nombradasCompletas, textoDeCoincidencias, idPorNombreExacto, agotadoNombrado };
+  return { puntuar, ajenasA, cubre, fijarPieza, agregarPorOrden, nombradas, asiente, ordinalDe, preguntaCual, cantidadSinPieza, textoCualDeLas, unicaNombradaEntre, unicaEnContexto, temaDelTurno, idsDelTema, cantidadDe, soloLaPieza, rechaza, idsCoincidencias, coincidencias, seleccion, idsOfrecidos, nombradasCompletas, textoDeCoincidencias, idPorNombreExacto, agotadoNombrado };
 }

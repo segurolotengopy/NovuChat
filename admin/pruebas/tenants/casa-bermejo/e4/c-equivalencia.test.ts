@@ -129,6 +129,9 @@ if (GRABAR) {
 const golden = (GRABAR ? { filas: null, salidas: {} } : JSON.parse(readFileSync(GOLDEN, 'utf8'))) as { filas: unknown; salidas: Record<string, unknown> };
 /** El texto del caso (la clave es `clase|catálogo|texto`) pide un tamaño en pulgadas: diferencia DECLARADA frente al golden (ver la prueba «DECLARADA» de abajo). */
 const PULGADAS_DECLARADA = (clave: string): boolean => /^(?:puntuar|puntuarSinTope|nombradas)\|/.test(clave) && /(?:^|[^\d.,])\d{2,3}\s*(?:"|''|pulgadas?\b|pulg\b|plg\b)/i.test(clave.split('|').slice(2).join('|'));
+/** Diferencia DECLARADA (30/12/2026, «nunca anotar un producto cuando el mensaje nombra algo que ese producto no es»): `fijar` y `agregar` pueden anotar MENOS que el original, nunca algo que el original no anotaba. */
+const ids = (x: unknown): string[] => (Array.isArray(x) ? x : ((x as { lineas?: unknown[] } | null)?.lineas ?? [])).map((l) => (l as { id: string }).id);
+const ANOTA_MENOS = (clave: string, ahora: unknown, antes: unknown): boolean => /^(?:fijar|fijarConAntes|agregar)\|/.test(clave) && ids(ahora).every((i) => ids(antes).includes(i)) && ids(ahora).length <= ids(antes).length;
 describe.skipIf(GRABAR)('C. equivalencia con las `bm*` originales (golden grabado con GRABAR_E4=1)', () => {
   const nuevo = GRABAR ? {} : calcular(LADO_COMUN, golden.filas);
   it('control: el golden es grande y trae resultados de todas las clases (si no, la igualdad pasaría en vacío)', () => {
@@ -144,7 +147,7 @@ describe.skipIf(GRABAR)('C. equivalencia con las `bm*` originales (golden grabad
   it('mismas claves', () => expect(Object.keys(nuevo).sort()).toEqual(Object.keys(golden.salidas).sort()));
   for (const clase of ['puntuar|', 'puntuarSinTope|', 'fijar|', 'fijarConAntes|', 'agregar|', 'nombradas|', 'ids|', 'coinc|', 'selec|', 'ofrecidos|', 'texto|', 'textoCat|', 'asiente|', 'ordinal|', 'rol|', 'cual|', 'fija|', 'idNombre|', 'agotado|', 'pideCat|', 'faltan|', 'intencion|', 'intencionSinAgotados|']) {
     it(`${clase} idéntico al original en todos sus casos (salvo la diferencia DECLARADA de las pulgadas)`, () => {
-      const distintos = Object.keys(golden.salidas).filter((c) => c.startsWith(clase) && JSON.stringify(nuevo[c]) !== JSON.stringify(golden.salidas[c]) && !PULGADAS_DECLARADA(c));
+      const distintos = Object.keys(golden.salidas).filter((c) => c.startsWith(clase) && JSON.stringify(nuevo[c]) !== JSON.stringify(golden.salidas[c]) && !PULGADAS_DECLARADA(c) && !ANOTA_MENOS(c, nuevo[c], golden.salidas[c]));
       expect(distintos.slice(0, 5).map((c) => [c, nuevo[c], golden.salidas[c]])).toEqual([]);
     });
   }
