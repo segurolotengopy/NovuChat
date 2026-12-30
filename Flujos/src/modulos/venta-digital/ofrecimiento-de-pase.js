@@ -187,7 +187,7 @@ const OP_ESPERA = new RegExp('^(?:(?:' + [
   '(?:(?:sigo|seguimos|estoy|estamos|aun|todavia) )+esperando(?: (?:(?:una |la |su )?(?:respuesta|llamada)|que me \\w+))?',
   'hace (?:\\w+ ){1,4}que (?:espero|esperamos|estoy esperando|estamos esperando)',
   '(?:sigo|seguimos|estoy|estamos) sin respuesta', 'me (?:dejaron|han dejado) en visto',
-].join('|') + '))(?: (?:o no|ya|ahora|todavia|aun|por favor|porfa|(?:desde|hace) (?:\\w+ ){0,2}\\w+))*$');
+].join('|') + '))(?: (?:o no|ya|ahora|todavia|aun|por favor|porfa|(?:desde|hace) (?:\\w+ ){0,2}\\w+)){0,3}$');
 function opEsperaPersona(t) { return OP_ESPERA.test(opNorm(t).replace(/^(?:(?:y|pero|oye|disculpa|hola|buenas|buenos dias|buenas tardes|buenas noches) )+/, '')); }
 // ¿El mensaje ENTERO es solo el pedido de una persona? Si trae algo más («…, mi heladera llegó rota»), se queda en el historial que ve el modelo.
 const OP_PIDE_PERSONA = new Set('hola buenas buenos dias tardes noches por favor porfa gracias ya ahora mejor quiero quisiera necesito prefiero deseo puedo podria me gustaria pueden puede hablar que atienda atiendan atiende comunicarme comunicame comuniquenme pasame pasar pasas pasarme derivame conectame ponme llamen llamenme con a un una el la alguien persona humano humana asesor asesora vendedor vendedora encargado encargada recepcion real del de equipo tienda ventas ayuda'.split(' '));
