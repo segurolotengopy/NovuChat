@@ -287,7 +287,7 @@
               "id": "cb_avisoConsultaEstado",
               "name": "avisoConsultaEstado",
               "type": "string",
-              "value": "PENDING"
+              "value": "APPROVED"
             },
             {
               "id": "cb_avisoConfirmacionPlantilla",
@@ -299,7 +299,7 @@
               "id": "cb_avisoConfirmacionEstado",
               "name": "avisoConfirmacionEstado",
               "type": "string",
-              "value": "PENDING"
+              "value": "APPROVED"
             },
             {
               "id": "cb_avisoPedidoPlantilla",

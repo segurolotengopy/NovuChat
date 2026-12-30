@@ -126,9 +126,9 @@ function diferenciasConLaCopia(ahoraConFoto: Flujo): string[] {
         const todas = ((b[k] as J)['assignments'] as J[]);
         const cierres = todas.filter((x) => x['name'] === 'horarioCierresPorTienda');
         if (cierres.length !== 1 || jsonDe(cierres[0]) !== jsonDe({ id: 'cb_horarioCierresPorTienda', name: 'horarioCierresPorTienda', type: 'string', value: VALOR_CIERRES_POR_TIENDA })) d.push('Config base: la asignación nueva `horarioCierresPorTienda` no es exactamente la declarada');
-        // 28/12/2026 (orden de Andres, dos avisos al comercio): CUATRO asignaciones más, las dos plantillas nuevas en PENDING; se quitan para comparar el resto igual.
+        // 28/12/2026 (orden de Andres, dos avisos al comercio): CUATRO asignaciones más, las dos plantillas nuevas APPROVED desde el 30/12/2026; se quitan para comparar el resto igual.
         const avisosNuevos = todas.filter((x) => /^aviso(Consulta|Confirmacion)(Plantilla|Estado)$/.test(String(x['name'])));
-        const declarados = [['avisoConsultaPlantilla', 'aviso_consulta_equipo'], ['avisoConsultaEstado', 'PENDING'], ['avisoConfirmacionPlantilla', 'aviso_confirmacion_equipo'], ['avisoConfirmacionEstado', 'PENDING']].map(([name, value]) => ({ id: `cb_${name}`, name, type: 'string', value }));
+        const declarados = [['avisoConsultaPlantilla', 'aviso_consulta_equipo'], ['avisoConsultaEstado', 'APPROVED'], ['avisoConfirmacionPlantilla', 'aviso_confirmacion_equipo'], ['avisoConfirmacionEstado', 'APPROVED']].map(([name, value]) => ({ id: `cb_${name}`, name, type: 'string', value }));
         if (jsonDe(avisosNuevos) !== jsonDe(declarados)) d.push('Config base: las asignaciones de los dos avisos no son exactamente las declaradas');
         const lb = todas.filter((x) => x['name'] !== 'horarioCierresPorTienda' && !avisosNuevos.includes(x));
         if (jsonDe({ ...(a[k] as J), assignments: [] }) !== jsonDe({ ...(b[k] as J), assignments: [] })) d.push('Config base: cambió algo de las asignaciones fuera de la lista');

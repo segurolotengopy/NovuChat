@@ -239,7 +239,7 @@ export function crear(o: Opciones = {}): Mundo {
     ahoraMs: AHORA,
     configBase: {
       phoneNumberIdEsperado: PID, numeroRecepcion: REC, telefonosDePrueba: o.telefonosDePrueba ?? `${ANA},${BETO}`, nombreNegocio: 'Tienda de prueba',
-      textoLibreParaTodos: 'false', contactoAviso: REC, avisoPedidoPlantilla: 'aviso_pedido_equipo', avisoPedidoEstado: 'PENDING', avisoRespaldoPlantilla: 'pedido_registrado', avisoRespaldoEstado: 'APPROVED', avisoPlantillaIdioma: 'es', modosDeEntrega: 'Retiro en tienda, Envío', costoDeEntrega: '', enlaceCatalogo: o.enlaceCatalogo ?? '',
+      textoLibreParaTodos: 'false', contactoAviso: REC, avisoPedidoPlantilla: 'aviso_pedido_equipo', avisoPedidoEstado: 'PENDING', avisoRespaldoPlantilla: 'pedido_registrado', avisoRespaldoEstado: 'APPROVED', avisoConsultaEstado: 'PENDING', avisoConfirmacionEstado: 'PENDING', /* el puente; las dos aprobadas (30/12/2026), en aviso-plantilla.test.ts */ avisoPlantillaIdioma: 'es', modosDeEntrega: 'Retiro en tienda, Envío', costoDeEntrega: '', enlaceCatalogo: o.enlaceCatalogo ?? '',
       ...(o.base ?? {}),
     },
   });

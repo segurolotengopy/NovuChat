@@ -7,7 +7,7 @@ Regla «Basado en» (01/10/2026): la lista de funcionalidades está en `DISENO.m
 
 La pieza común `Flujos/src/modulos/pedidos/aviso-plantilla.js` arma los dos avisos, «Consulta por atender» y «Pedido confirmado por el cliente», con el mismo texto por plantilla y por texto libre (el orden de variables y el texto están solo ahí). Reemplaza lo que este documento dice más abajo sobre la plantilla del aviso:
 
-- `aviso_consulta_equipo` (5) y `aviso_confirmacion_equipo` (7): en `PENDING` en los datos hasta que Meta las apruebe.
+- `aviso_consulta_equipo` (5) y `aviso_confirmacion_equipo` (7): `APPROVED` en los datos: Meta las aprobó (leído por WhatsApp-Modular el 30/12/2026, 00:26 La Paz).
 - `aviso_pedido_equipo` (10), cuyo texto fijo afirma un comprobante: **solo si el comprobante llegó**. Una consulta, jamás.
 - Puente: `pedido_registrado` (4). En una consulta, `{{1}}` empieza con «CONSULTA, no es un pedido: » y `{{4}}` dice «no aplica, es una consulta; ver el motivo».
 - El segundo aviso con los datos de factura no cambia de plantilla; por texto libre lleva un campo por línea.
