@@ -12,7 +12,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Flujo } from '../../lib/flujo';
-import { MOTIVO_LIENZO_DEMO_B, SRC_CORE } from '../migracion/comprobaciones';
+import { MOTIVO_LIENZO_DEMO_B, SRC_CORE, comoSeArma } from '../migracion/comprobaciones';
 import { limiteDe, renovarFlujo, type Tanda } from '../migracion/renovacion';
 
 export const RUTA_PIEZA_IDENTIDAD = join(SRC_CORE, 'texto', 'identidad.js');
@@ -24,10 +24,10 @@ const textoDe = (v: unknown): string => (typeof v === 'string' ? v : v === undef
 
 /** ¿Algún nodo Code del flujo incluye la pieza byte a byte Y la llama fuera del código de la pieza? (Pegada sin llamarla no dice nada.) */
 export function incluyeLaPiezaDeIdentidad(f: Flujo, fuente: string = fuenteDeIdentidad()): boolean {
+  const formas = [fuente, comoSeArma(fuente)];
   return f.nodes
     .map((n) => textoDe((n.parameters as Record<string, unknown> | undefined)?.['jsCode']))
-    .filter((c) => c.includes(fuente))
-    .map((c) => c.split(fuente).join(''))
+    .flatMap((c) => { const forma = formas.find((x) => c.includes(x)); return forma === undefined ? [] : [c.split(forma).join('')]; })
     .some((c) => c.includes('ctConIA('));
 }
 
@@ -45,7 +45,7 @@ export function nodosQueLlamanSinLaPieza(f: Flujo, fuente: string = fuenteDeIden
   const usaLaPieza = (c: string, fn: string): boolean => { const d = definicion(c, fn); return d === null || d[0].includes('ctConIA('); };
   return f.nodes
     .map((n) => [n.name, textoDe((n.parameters as Record<string, unknown> | undefined)?.['jsCode'])] as const)
-    .filter(([, c]) => c !== '' && !c.includes(fuente))
+    .filter(([, c]) => c !== '' && !c.includes(fuente) && !c.includes(comoSeArma(fuente)))
     .filter(([, c]) => USUARIOS_DE_LA_PIEZA.some((fn) => usaLaPieza(c, fn) && new RegExp(`\\b${fn}\\(`).test(sinDefinir(c))))
     .map(([nombre]) => nombre);
 }

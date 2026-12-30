@@ -18,11 +18,13 @@
 import { analizar } from './codigo-alcanzable.mjs';
 
 const SALTO = /[\n\r\u2028\u2029]/;
+/** Los rótulos que el ARMADO lee: un comentario de línea que empieza así se queda (un paso que envuelve el código de un nodo lo busca para saber dónde empieza el propio). */
+export const ROTULOS = /^ (?:DECIDIR TURNO|ARMAR AVISOS|ARMAR MENSAJES)\b/;
 
-/** El mismo código sin ningún comentario. */
+/** El mismo código sin comentarios, salvo los rótulos (`ROTULOS`). */
 export function sinComentarios(codigo) {
   const comentarios = [];
-  analizar(codigo, { onComment: (_bloque, _texto, inicio, fin) => comentarios.push({ inicio, fin }) });
+  analizar(codigo, { onComment: (bloque, texto, inicio, fin) => { if (bloque || !ROTULOS.test(texto)) comentarios.push({ inicio, fin }); } });
   let salida = '';
   let desde = 0;
   for (const { inicio, fin } of comentarios) {

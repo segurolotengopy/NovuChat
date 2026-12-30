@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { sinComentarios } from '../../../../Flujos/src/core/sin-agente/sin-comentarios.mjs';
 import { RAIZ_REPO } from '../../core/fuente-vm';
 import { sinProteccionNiAlerta } from '../../lib/reporte-entrante';
 import { sinElControl } from './mundo';
@@ -15,8 +16,9 @@ import { sinElControl } from './mundo';
 const leer = (r: string): string => readFileSync(join(RAIZ_REPO, r), 'utf8');
 const sha = (t: string): string => createHash('sha256').update(t).digest('hex');
 const esc = (t: string): string => JSON.stringify(t).slice(1, -1); // el texto como va dentro de una cadena del JSON
-const NUEVA = leer('Flujos/src/core/texto/negativa-sin-respaldo.js').trimEnd();
-const VIEJA = leer('admin/pruebas/fixtures/negativa-sin-respaldo.main-2026-12-10.js').trimEnd();
+// El JSON sale sin comentarios (29/12/2026): las dos versiones de la pieza se comparan igual, sin los suyos.
+const NUEVA = sinComentarios(leer('Flujos/src/core/texto/negativa-sin-respaldo.js')).trim();
+const VIEJA = sinComentarios(leer('admin/pruebas/fixtures/negativa-sin-respaldo.main-2026-12-10.js')).trim();
 // Huellas en grupos de 8 con guiones (como migracion.md): el saneo del repositorio público rechaza 10 o más dígitos seguidos.
 const HUELLAS_DE_MAIN: Record<string, string> = {
   // 11/12/2026: actualizadas por el PR de B3 bloque 1 (siete textos de core en positivo), que fusiona segundo.
@@ -70,8 +72,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 28/12/2026: re-fijadas por el orden de precios en código y «equipo» como aparato (`redaccion-ampliada.js`, `texto-libre-del-modelo.js`); sin cambio de nodos ni de mensajes agregados.
   // 28/12/2026: re-fijadas por los dos avisos al comercio (consulta y confirmación): «Armar avisos» y «Config base»; sin cambio de nodos ni de mensajes por conversación.
   // 29/12/2026: re-fijadas por «pasar solo si acepta» y la red de cobros del método libre (`ofrecimiento-de-pase.js`, `texto-libre-del-modelo.js`), sobre los dos avisos; sin cambio de nodos ni de mensajes agregados.
-  'casa-bermejo.json': 'c6bd7472-9ed1b97f-e50a0781-a5ae8200-c4dd7f4e-0b86807f-8ef7ea4b-7edc3f97'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '91f5d8b5-4f8646d6-efaf9b8d-6be03e13-e5853173-e0ddbf05-c98c1431-b0f19fe5'.replace(/-/g, ''),
+  // 29/12/2026: re-fijadas porque los nodos Code salen SIN los comentarios de sus fuentes (mismo árbol sintáctico: `core/sin-comentarios.test.ts`); sin cambio de nodos ni de mensajes.
+  'casa-bermejo.json': '2dab7b45-e22df2d7-ee321ebb-0818f387-3cb505bf-5309b72f-051ae897-54eba0e1'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '5507eab8-8db0d51d-3135efa2-603c4097-c16d68ce-35ae23a8-1487636c-c8301f8a'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

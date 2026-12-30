@@ -11,7 +11,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Flujo } from '../../lib/flujo';
-import { sinComentarios } from '../../../../Flujos/src/core/sin-agente/sin-comentarios.mjs';
+import { sinComentarios as armadoSinComentarios } from '../../../../Flujos/src/core/sin-agente/sin-comentarios.mjs';
 import { CARPETA_FLUJOS_DEL_REPO } from '../../lib/flujos-de-cliente';
 import { reglaDeIdentidadDelCore } from '../../../../Flujos/clientes/agenda-minima/regla-identidad.mjs';
 
@@ -93,9 +93,12 @@ export function variantesDeNodo(nodo: string, srcCore: string = SRC_CORE): strin
  * El `jsCode` incluye una variante: es igual a ella (con o sin el `\n` final) o TERMINA en ella (los constructores anteponen librerías
  * y `_comun.js`). Un byte alterado en el sufijo no cuenta.
  */
+/** La pieza tal como la lleva un flujo con `sinComentarios` en su manifiesto: el mismo programa sin sus comentarios, que también se exige byte a byte. */
+export const comoSeArma = (fuente: string): string => armadoSinComentarios(fuente).replace(/^\n+|\n+$/g, '');
+
 export function incluyeVariante(jsCode: string, variantes: string[]): boolean {
   // Un flujo con `sinComentarios` en su manifiesto lleva la variante sin sus comentarios: es el mismo programa, y también se exige byte a byte.
-  return variantes.flatMap((v) => [v, sinComentarios(v)]).some((v) => {
+  return variantes.flatMap((v) => [v, armadoSinComentarios(v)]).some((v) => {
     const sin = v.replace(/\n$/, '');
     if (sin.length === 0) return false;
     if (jsCode === v || jsCode === sin) return true;
