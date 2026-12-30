@@ -348,9 +348,9 @@ export const CAMPOS_PERMITIDOS_DEL_ESQUEMA: readonly string[] = [
  * 17/12/2026 (miniCRM): huella nueva de `venta-minima.qtaco-3727.json` SOLO por el nuevo orden de lecturas de la rama del CRM («Buscar teléfono» al final, una vez, con el teléfono por nombre); comprobado que el JSON de origin/main daba la huella anterior. Sin camino nuevo del modelo a un envío. Pendiente de revisión de `seguridad`.
  * 19/12/2026 (plegado de homoglifos, prohibición 3): huellas nuevas de los dos SOLO porque cambian la tabla de confusables y las formas canónicas `vmCanon`, `cbCanon` y `avCanon`
  * (`core/texto/plegado.js`); comprobado que en el JSON solo cambia `jsCode` y que nodos y conexiones son los de origin/main. Sin camino nuevo del modelo a un envío. Revisado por `seguridad` (dos rondas; la segunda suma ɛ, ɾ y ʋ a la tabla).
- * 29/12/2026 (franja de solo delivery y cancelación de una reserva ya enviada, PR 1511): huellas nuevas de los dos porque cambian «Decidir turno», «Plan del turno»,
- * «Config del negocio» (dato `franjasSoloDelivery`) y textos de la promo en «Config base»; todos los textos nuevos son fijos. Sin nodos ni caminos nuevos del modelo a un envío. `seguridad` dio APTO sobre b6943c183;
- * la ronda de corrección posterior (la explicación del recojo en la extracción vacía y el orden de dos líneas) pide su mirada.
+ * 29/12/2026 (franja de solo delivery y cancelación de una reserva ya enviada, PR 1511): huellas nuevas de los dos. Frente a la base cambian ocho nodos: «Config base», «Config del negocio»
+ * (dato `franjasSoloDelivery`), «Interpretar entrada», «Interpretar lectura», «Decidir turno», «Plan del turno», «Armar avisos» y «Armar mensajes»; todos los textos nuevos son fijos.
+ * Sin nodos ni caminos nuevos del modelo a un envío. `seguridad` dio APTO sobre 1c7c51102.
  */
 export const HUELLAS_SIN_SALIDA_AL_CLIENTE: Readonly<Record<string, string>> = {
   'venta-minima.qtaco.json': 'f262ebd8-f9af718f-639d8790-d867ec83-60748e7f-74f2e3b0-d6ce3c03-14d4b588',

@@ -78,9 +78,16 @@ describe('el envío: «si me dices producto y ciudad…», «si quieres el monto
     for (const c of ['la billetera', 'la billetera negra', '¿qué precio tiene la billetera?']) expect(charla([[PIDE, DATO], [c, OTRA], ['Posadas', OTRA]]).map((x) => x.avisos), c).toEqual([0, 0, 1]);
     expect(charla([[PIDE, DATO], ['¿eres un robot?', OTRA], ['a Rafaela', OTRA]]).map((x) => x.avisos)).toEqual([0, 0, 1]);
   });
+  it('«gracias» no avisa y no borra el recuerdo; elegir un color no avisa', () => {
+    for (const t of [DATO, MONTO]) {
+      expect(charla([[PIDE, t], ['gracias', OTRA], ['Rafaela', OTRA]]).map((x) => x.avisos), t).toEqual([0, 0, 1]);
+      expect(charla([[PIDE, t], ['no, gracias', OTRA], ['Rafaela', OTRA]]).map((x) => x.avisos), t).toEqual([0, 0, 0]);
+      for (const c of ['la billetera en negro', 'la negra']) expect(charla([[PIDE, t], [c, OTRA], ['Rafaela', OTRA]]).map((x) => x.avisos), c).toEqual([0, 0, 1]);
+    }
+  });
   it('nunca más avisos que sin la regla en la misma conversación', () => {
     const suma = (xs: { avisos: number }[]): number => xs.reduce((a, x) => a + x.avisos, 0);
-    for (const cs of [['billetera bariloche', 'gracias'], ['¿funciona a gas?', 'a Salta', 'Rafaela'], ['la billetera', '¿es nueva?', 'Posadas'], ['no, gracias', 'Posadas'], ['hola', 'a pinamar', '¿y en azul?']]) for (const t of [DATO, MONTO]) {
+    for (const cs of [['billetera bariloche', 'gracias'], ['¿funciona a gas?', 'a Salta', 'Rafaela'], ['la billetera', '¿es nueva?', 'Posadas'], ['no, gracias', 'Posadas'], ['gracias', 'Rafaela', 'Posadas'], ['hola', 'a pinamar', '¿y en azul?']]) for (const t of [DATO, MONTO]) {
       const turnos: [string, string][] = [[PIDE, t], ...cs.map((c): [string, string] => [c, OTRA])];
       expect(suma(charla(turnos)), cs.join(' | ')).toBeLessThanOrEqual(suma(charla(turnos, { ofrecimientoSinPase: '' })));
     }

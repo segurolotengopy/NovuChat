@@ -86,11 +86,10 @@ se aclara que el ajuste vivo debe ser `none`.
 
 ## Cómo se crea y asigna (lo hace Claude, con el botón de Andres)
 
-1. Cargar el flujo con `scripts/cargar-alerta-n8n.sh` (ver arriba; no `publicar-flujo.sh`). Un flujo con solo Error Trigger normalmente **no se
-   activa**: basta asignarlo en `settings.errorWorkflow` de los otros flujos.
-   No verificado en n8n 2.36.5: si lo dispara estando inactivo, y que la
-   ejecución del errorWorkflow se guarde con las opciones de arriba; se
-   comprueba en el ensayo.
+1. Cargar el flujo con `scripts/cargar-alerta-n8n.sh` (ver arriba; no `publicar-flujo.sh`). **Después hay que
+   encenderlo:** `publicar-flujo.sh --env .env.alerta-envio --encender --aplicar` (con botón). En n8n 2.36.5 un flujo de errores
+   sin publicar NO se dispara, aunque esté asignado en `settings.errorWorkflow` (comprobado el 28/12/2026: apagado, un error
+   forzado no dejó evento ni correo; encendido, el correo llegó en segundos).
 2. El id lo asigna n8n y nunca se versiona; no hay que anotarlo ni asignarlo a mano: el publicador lo resuelve por nombre (sección siguiente).
 
 ## Prueba de error forzado (`scripts/probar-alerta-n8n.sh`)
@@ -105,8 +104,9 @@ pero solo se guardan id, nombre y archivado). Costo: 1 aviso de prueba a Andres 
 aviso inmediato por hora del tipo `envio_incierto`** (`alertaOperativa.ts`): un envío incierto real en esa hora quedaría
 diferido. Córrase sin tráfico; con `--aplicar` el script aborta (salida 2) si la alerta corrió en la última hora, salvo
 `--acepto-sin-aviso-inmediato`. Con `saveDataSuccessExecution: none` un éxito no deja ejecución: la prueba de que salió es el
-aviso recibido. Sigue sin verificarse en n8n 2.36.5 que el Error Trigger dispare con el flujo de alertas inactivo;
-esta prueba lo resuelve (si no llega aviso, ese es el motivo probable).
+aviso recibido. Si no llega,
+lo primero es comprobar que el flujo de alertas esté encendido. Prueba en verde el 28/12/2026 a las 21:00 (La Paz): evento
+registrado y correo recibido.
 
 ## Cómo llega el id a cada flujo con relé (implementado)
 

@@ -153,6 +153,21 @@ describe('el envío: condicionado a un dato o a querer el monto (29/12/2026)', (
     for (const d of ['Rafaela', 'bariloche', 'en la quiaca']) expect(O['opAcepta']!(sigue, d, { piezas: PIEZAS }), d).toBe(true);
     for (const d of ['sí', 'dale']) expect(O['opAcepta']!(sigue, d, { piezas: PIEZAS }), d).toBe(false);
   });
+  // Hueco que halló la última revisión del PR #1508.
+  it.each(['gracias', 'muchas gracias', 'ok gracias'])('agradecer no borra el recuerdo: «%s» no avisa y la ciudad dicha después, sí', (c) => {
+    const MIN = 60_000, r = { ...O['opDeFicha']!(O['opRecuerdo']!(DATO, PALABRAS)), ms: 1000 }, sigue = O['opSigue']!(r, c, MIN, 30 * MIN);
+    expect(O['opAcepta']!(r, c, { piezas: PIEZAS })).toBe(false); expect(O['opAcepta']!(sigue, 'Rafaela', { piezas: PIEZAS })).toBe(true); expect(O['opAcepta']!(sigue, 'sí', { piezas: PIEZAS })).toBe(false);
+    for (const no of ['no', 'no, gracias', 'luego', 'más tarde', 'no por ahora']) expect(O['opSigue']!(r, no, MIN, 30 * MIN), no).toBeNull();
+  });
+  it.each(['la billetera negra', 'la billetera en negro', 'en negro', 'la negra', 'el blanco', 'la billetera negra y blanca'])('NEGADO: elegir el color es elegir el producto, no una ciudad: %s', (c) => { for (const t of [DATO, MONTO]) expect(acepta(t, c, { nombraPieza: true, piezas: PIEZAS }), t).toBe(false); });
+  it('ningún texto repetido de 4.000 caracteres traba la decisión', () => {
+    const r = { ...O['opDeFicha']!(O['opRecuerdo']!(DATO, PALABRAS)), ms: 1000 };
+    for (const x of ['gracias ', 'muchas ', 'no ', 'billetera ', 'negra ', 'aire acondicionado ', 'split inverter ', '12.000 ', '1', '30 m² ', 'el ', 'hola ', 'ya ', 'sigo ', 'hace ', 'por favor ', 'a', ' ', '¿? ', 'y ']) for (const fin of ['', ' z']) {
+      const texto = x.repeat(Math.ceil(4000 / x.length)).slice(0, 4000) + fin, t0 = performance.now();
+      O['opAcepta']!(r, texto, { piezas: PIEZAS }); O['opSigue']!(r, texto, 60_000, 1_800_000); O['opEsperaPersona']!(texto);
+      expect(performance.now() - t0, `«${x}»${fin}`).toBeLessThan(200);
+    }
+  });
   it('el recuerdo caduca a los 30 minutos y un rechazo lo borra; el de por mayor no sigue', () => {
     const MIN = 60_000, r = { ...O['opDeFicha']!(O['opRecuerdo']!(DATO, PALABRAS)), ms: 1000 }, sigue = (x: object | null, c: string, ahora: number) => O['opSigue']!(x, c, ahora, 30 * MIN);
     expect([sigue(r, 'la billetera', 31 * MIN), sigue(r, 'no, gracias', MIN), sigue(null, 'a Salta', MIN), sigue({ ...r, k: 'mayor' }, 'la billetera', MIN)]).toEqual([null, null, null, null]);
