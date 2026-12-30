@@ -3,7 +3,7 @@ function vxResolverModelo(c) {
   const p = c.plan;
   const j0 = cnJsonDeGemini(c.modeloResp);
   if (!j0) return vxSinRespuestaDelModelo(c);   // un error REAL de la llamada (sin respuesta, JSON inválido)
-  if (j0.quiereHablar === true && opMarcaHeredada(vxSinPases(c).hubo, p.textoCliente, rxSoloCortesia(p.textoCliente, vcNorm))) j0.quiereHablar = false;
+  if (j0.quiereHablar === true && opMarcaHeredada(vxSinPases(c).hubo, p.textoCliente)) j0.quiereHablar = false;
   const antes = vcLineas(f.carrito, c.vendibles).lineas; if (VX_OFRECE_SIN_PASE !== null) VX_OFRECE_SIN_PASE.marca = j0.quiereHablar === true;
   // F3-A: una línea del pedido que dejó de estar disponible NO se descarta en silencio: el turno dice qué pieza ya no está disponible (con su nombre del catálogo, si lo trae) y el resumen muestra el total nuevo.
   const perdidas = f.carrito.filter((l) => !c.vendibles.some((v) => v.id === l.id));

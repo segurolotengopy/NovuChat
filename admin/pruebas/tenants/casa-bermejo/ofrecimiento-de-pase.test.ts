@@ -71,6 +71,11 @@ describe('el envío: «si me dices producto y ciudad…», «si quieres el monto
   });
   it('apagado, pasa en el turno: es lo que ocurría', () => { for (const t of [DATO, MONTO]) expect(charla([[PIDE, t]], { ofrecimientoSinPase: '' })[0]!.avisos).toBe(1); });
   it('da primero el producto y después la ciudad: el aviso sale con la ciudad', () => { expect(charla([[PIDE, DATO], ['¿qué precio tiene la billetera?', OTRA], ['a Salta', OTRA]]).map((x) => x.avisos)).toEqual([0, 0, 1]); });
+  it.each(['la billetera a Rafaela', 'quiero la billetera, soy de Posadas', 'el de 12000 btu a Mar del Plata', 'dos billeteras a Ushuaia', 'para 9 de Julio', 'el precio del envio a Posadas'])('da producto y ciudad: el aviso sale en el turno: %s', (c) => { for (const t of [DATO, MONTO]) expect(charla([[PIDE, t], [c, OTRA]]).map((x) => x.avisos), t).toEqual([0, 1]); });
+  it('una pregunta intermedia, también si la contesta el código, no borra el recuerdo', () => {
+    expect(charla([[PIDE, DATO], ['quiero la billetera', OTRA], ['¿es nueva?', OTRA], ['a Salta', OTRA]]).map((x) => x.avisos)).toEqual([0, 0, 0, 1]);
+    expect(charla([[PIDE, DATO], ['¿eres un robot?', OTRA], ['a Rafaela', OTRA]]).map((x) => x.avisos)).toEqual([0, 0, 1]);
+  });
   it('NEGADO: rechaza o cambia de tema: no pasa', () => { for (const c of ['no, gracias', '¿son nuevos?']) expect(charla([[PIDE, MONTO], [c, OTRA], ['sí', OTRA]]).map((x) => x.avisos), c).toEqual([0, 0, 0]); });
   it('cuando sí pasa y no cabe todo, la respuesta sobre el envío no se pierde', () => {
     const lista = Array.from({ length: 30 }, (_, i) => `• Modelo de muestra ${String.fromCharCode(65 + i % 26)}, con garantía de la tienda`).join('\n');
@@ -207,6 +212,16 @@ describe('un pase no provoca el siguiente', () => {
   it('NEGADO: vuelve a pedir una persona, pregunta si ya lo atienden, reclama o habla de un pago: pasa', () => {
     for (const x of ['quiero hablar con alguien', '¿ya me van a atender?', 'nadie me responde', 'sigo esperando', 'pásame con recepción']) expect(trasPase([x]).r[0]!.texto, x).toMatch(/recepción/i);
     for (const x of ['quiero hablar con alguien', '¿ya me van a atender?', 'nadie me responde', 'sigo esperando']) expect(trasPase([x]).r[0]!.texto, x).toContain(FRASE);
+  });
+  it('NEGADO: contar que ya lo atendieron no es pedir una persona', () => { for (const x of ['ya me atendieron', 'ya me llamaron', 'alguien me escribió ya']) expect(trasPase([x]).r[0]!.avisos + (trasPase([x]).r[0]!.texto.includes(FRASE) ? 1 : 0), x).toBe(0); });
+  it('el reclamo que venía con el pedido de una persona sigue en el historial del modelo', () => {
+    const v = trasPase(['Hola'], ['quiero hablar con una persona, mi heladera llegó rota y no enciende']).vio.at(-1)!;
+    expect(v).toContain('heladera llegó rota'); expect(v).not.toContain(FRASE);
+  });
+  it('NEGADO: con un pedido abierto, un «sí» marcado por el modelo pasa como siempre', () => {
+    let marca = false; const m = crear({ base: { textoLibreParaTodos: 'true', ofrecimientoSinPase: 'true' }, dobles: { 'Conversar con el modelo (Anthropic)': () => uso(modelo(OTRA, { lineas: BILLETERA, quiereHablar: marca })), 'Revisar respuesta (Anthropic)': () => VALE, 'Conversar con el modelo': undefined } as never });
+    hablar(m, REC, mTexto('hola')); hablar(m, ANA, mTexto('quiero hablar con una persona')); hablar(m, ANA, mTexto('quiero una billetera')); marca = true;
+    for (const x of ['sí por favor', 'dale']) expect(textos(hablar(m, ANA, mTexto(x))).join('\n'), x).toContain(FRASE);
   });
   it('el modelo ve lo que el cliente preguntó, no el pase; y se le dice que ya se atendió, solo si hubo pase', () => {
     const con = trasPase(['Tienen scooters']).vio.at(-1)!, sin = trasPase(['Tienen scooters'], ['hola']).vio.at(-1)!;

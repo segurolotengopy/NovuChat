@@ -11,7 +11,8 @@
 //   opDeFicha(x)                         → el recuerdo leído de la ficha, saneado (o null).
 //   opPedidoEnCurso(ficha)               → con un pedido, un QR o un alias abierto no se retiene, no se recuerda ni se acepta nada: el ofrecimiento pasa y avisa como sin esta pieza, y un «sí» es del pedido.
 //   opAcepta(recuerdo, texto, o)         → ¿el mensaje del cliente acepta? `o`: { nombraPieza, nombraLugar }.
-//   opSigue(recuerdo, texto, o)          → se pidieron el producto Y la ciudad y el cliente dio solo el producto: el ofrecimiento sigue esperando la ciudad (29/12/2026).
+//   opSigue(recuerdo, texto, ahora, caduca, nombraPieza) → el ofrecimiento del envío que sigue esperando la ciudad, o null.
+//   opDestino(texto)                     → ¿nombra un destino por su forma («a Rafaela», «soy de Posadas»)?
 const OP_ALGUIEN = '(?:recepcion|equipo|personas?|alguien|asesor(?:a|es)?|vendedor(?:a|es)?|encargad[oa]s?|agente|humano)';
 const OP_VERBO = '(?:(?:te|le|lo|la) (?:lo |la )?(?:paso|pasamos|derivo|derivamos|comunico|comunicamos|conecto|conectamos|transfiero|transferimos|confirmo|confirmamos|consulto|consultamos|cotizo|cotizamos|verifico|verificamos|reviso|revisamos)|lo (?:consulto|confirmo|cotizo|verifico|reviso)'
   + '|(?:te|le|lo|la) (?:puedo|podemos|podria|podriamos) (?:tambien )?(?:pasar|derivar|comunicar|conectar|transferir)|(?:puedo|podemos|podria|podriamos) (?:pasar|derivar|comunicar|conectar|transferir)(?:te|le|lo|la)|que (?:te|le) (?:pase|pasemos|derive|derivemos|comunique|comuniquemos|conecte|conectemos)|(?:te|le) ayudo a [a-z]+)';
@@ -136,7 +137,7 @@ function opRecuerdo(texto, palabras) {
   const c = opNorm(ofrece[i].c);
   return { f: partes[i].trim().replace(/[\s.]+$/, '').slice(0, 160), c: c.slice(0, 160), k: OP_POR_MAYOR.test(c) ? 'mayor' : OP_CIUDAD.test(c) ? 'ciudad' : OP_CONDICION_MONTO.test(c) ? 'monto' : '', s: !otra && !ofrece[i].doble };
 }
-function opDeFicha(x) { return x && typeof x === 'object' && typeof x.f === 'string' && x.f !== '' && typeof x.c === 'string' ? { f: x.f.slice(0, 160), c: x.c.slice(0, 160), k: x.k === 'mayor' || x.k === 'ciudad' || x.k === 'monto' ? x.k : '', s: x.s === true } : null; }
+function opDeFicha(x) { return x && typeof x === 'object' && typeof x.f === 'string' && x.f !== '' && typeof x.c === 'string' ? { f: x.f.slice(0, 160), c: x.c.slice(0, 160), k: x.k === 'mayor' || x.k === 'ciudad' || x.k === 'monto' ? x.k : '', s: x.s === true, ...(x.ms > 0 ? { ms: x.ms } : {}), ...(x.p === true ? { p: true } : {}) } : null; }
 // El ofrecimiento vale un rato: `antes`, la hora del mensaje anterior del cliente; sin ella, no vale.
 function opVigente(antes, ahora, caduca) { return antes > 0 && ahora - antes <= caduca; }
 function opPedidoEnCurso(f) { return (f.carrito || []).length > 0 || (f.qrCarrito || []).length > 0 || f.aliasEstado === 'pedido' || f.aliasEstado === 'abierto'; }
@@ -150,7 +151,7 @@ function opAcepta(r, texto, o) {
   const n = opNorm(texto);
   if (!r || n === '' || OP_RECHAZA.test(n)) return false;
   if (/\b(?:pasame|pasarme|comunicame|derivame|conectame|recepcion)\b/.test(n)) return true;
-  if ((r.k === 'ciudad' || r.k === 'monto') && (o.nombraLugar === true || OP_PROVINCIA.test(n))) return true;
+  if ((r.k === 'ciudad' || r.k === 'monto') && (o.nombraLugar === true || OP_PROVINCIA.test(n) || opDestino(texto))) return true;
   if (r.k === 'monto' && (OP_LLEVA_ENVIO.test(n) || /\b(?:monto|costo|exacto)\b/.test(n))) return true;   // «¿cuánto sale el envío?» es querer el monto
   const asiente = OP_ASIENTE.test(n), resto = n.replace(OP_CORTESIA, ' ').replace(/\s+/g, ' ').trim();
   if (/[?¿]/.test(String(texto)) || /^(?:que|cual|cuales|cuanto|cuanta|como|donde|cuando|tienen|tienes|hay|hacen|aceptan)\b/.test(resto) || /\b(?:pero|cuanto|cual)\b/.test(n)) return false;
@@ -159,14 +160,42 @@ function opAcepta(r, texto, o) {
   const ultima = r.c.split(' ').filter((w) => w.length >= 5).pop() || '';
   if (r.k === '' && ultima !== '' && n.split(' ').some((w) => w.length >= 5 && w.slice(0, 6) === ultima.slice(0, 6))) return true;
   if (OP_ES_DEL_PEDIDO.test(n)) return false;   // después de la condición cumplida: «sí, quiero pagar con tarjeta» repite lo ofrecido; «sí, confirmo» es del pedido
-  if ((r.k === 'ciudad' || r.k === 'monto' && !new RegExp('\\b' + OP_PIEZA + '\\b').test(resto)) && resto !== '' && resto.split(' ').length <= 5 && o.nombraPieza !== true && !/\d/.test(resto) && !OP_OTRO_TEMA.test(resto)) return true;   // «a Rafaela», una ciudad que la lista del comercio no trae
+  if ((r.k === 'ciudad' || r.k === 'monto' && !new RegExp('\\b' + OP_PIEZA + '\\b').test(resto)) && r.p !== true && resto !== '' && resto.split(' ').length <= 5 && o.nombraPieza !== true && !/\d/.test(resto) && !OP_OTRO_TEMA.test(resto)) return true;   // «a Rafaela», una ciudad que la lista del comercio no trae
   if (resto === '') return asiente && r.s && !/^(?:oka?y?|bueno|listo|perfecto|genial|excelente|ya|esta bien) (?:muchas )?gracias$/.test(n);
   return asiente && r.s && resto.split(' ').length <= 6 && o.nombraPieza !== true && !/\d/.test(resto) && !OP_OTRO_TEMA.test(resto);
 }
-function opSigue(r, texto, o) { return !!r && r.k === 'ciudad' && /\b(?:producto|equipo|modelo)\b/.test(r.c) && o.nombraPieza === true && o.nombraLugar !== true && !OP_RECHAZA.test(opNorm(texto)); }
-// EL CLIENTE ESPERA A UNA PERSONA («¿ya me van a atender?», «nadie me responde», «sigo esperando»): el mensaje entero, sobre el texto normalizado. Lo decide el código: el modelo ya no ve en su historial el pase anterior.
-const OP_VERBO_ATENDER = '(?:atender|contestar|responder|llamar|escribir|contactar|atienden|contestan|responden|llaman|escriben|contactan|atendieron|contestaron|respondieron|llamaron|escribieron|contactaron|atiende|contesta|responde|llama|escribe|contacto|llamo|escribio|respondio|contesto|atendio)';
-const OP_ESPERA = new RegExp('^(?:(?:y|pero|oye|disculpa|hola|buenas|buenos dias|buenas tardes|buenas noches) )*(?:(?:(?:ya|cuando|a que hora|en cuanto tiempo|nadie|no|todavia|aun|todavia no|aun no|recepcion|alguien) )+(?:me|nos) (?:van a |va a |han |ha )?' + OP_VERBO_ATENDER + '|(?:sigo|seguimos|estoy|estamos|aun sigo|todavia sigo) esperando(?: respuesta| la respuesta| que me ' + OP_VERBO_ATENDER + ')?)(?: (?:ya|hoy|ahora|nadie|todavia|aun|por favor|porfa|recepcion))*$');
-function opEsperaPersona(n) { return OP_ESPERA.test(opNorm(n)); }
-// La marca `quiereHablar` habla SOLO del mensaje de este turno: tras un pase reciente, un saludo o una consulta de compra (listas cerradas) no pide una persona aunque el modelo la marque por el historial. En la duda, vale.
-function opMarcaHeredada(huboPase, texto, soloCortesia) { return huboPase === true && !OP_GRAVE.test(opNorm(texto)) && (soloCortesia === true || opClienteCompra(texto)); }
+// El ofrecimiento del envío sigue esperando la ciudad aunque el cliente pregunte otra cosa en medio (hasta que caduque, o hasta que lo rechace): devuelve el recuerdo para el turno siguiente, o null.
+// Un «sí» ya no es suyo (`s: false`); y si en medio hubo otra cosa que elegir el producto (`p`), hace falta un lugar conocido o dicho con «a», «para», «soy de»….
+function opSigue(r, texto, ahora, caduca, nombraPieza) {
+  if (!r || r.k !== 'ciudad' && r.k !== 'monto' || !(r.ms > 0) || !opVigente(r.ms, ahora, caduca) || OP_RECHAZA.test(opNorm(texto))) return null;
+  return Object.assign({}, r, { s: false, p: r.p === true || nombraPieza !== true || /[?¿]/.test(String(texto)) });
+}
+// UN DESTINO POR SU FORMA: «a Rafaela», «para 9 de Julio», «soy de Posadas», «a El Calafate», aunque la oración nombre un producto o una medida. No lo son un espacio de la casa, una medida, una persona, un verbo ni «a cuánto está». Con artículo, solo si el lugar va en mayúscula.
+const OP_NO_ES_LUGAR = new Set('mi mis tu tus su sus un una uno unos unas el la los las lo al del ese esa eso este esta esto estos estas todo toda todos todas otro otra cuanto cuantos cuanta cuantas cuando donde que cual quien como mas menos ti vos usted ustedes ellos ellas nosotros mi ver dar ir ser sala salon living comedor cocina cuarto dormitorio habitacion pieza oficina casa departamento depto negocio local tienda empresa ambiente ambientes espacio espacios patio garaje regalo uso hoy manana pasado luego despues ahora domicilio credito cuotas plazo plazos contado mano futbol musica fiestas frio calor gaming hogar interior exterior pared techo piso empezar mayor menor precio envio envios entrega aire aires television tele teles televisores televisor parlante parlantes heladera heladeras freezer freezers refrigerador refrigeradores equipo equipos producto productos modelo modelos'.split(' '));
+function opDestino(texto) {
+  const crudo = String(texto === undefined || texto === null ? '' : texto).replace(/\s+/g, ' ');
+  for (const m of crudo.matchAll(/(?:^|[\s,.;:¿¡(])(?:[Aa]|[Pp]ara|[Hh]asta|[Ss]oy de|[Ss]omos de|[Vv]ivo en|[Vv]ivimos en|[Ee]stoy en|[Ee]stamos en) (?:la ciudad de )?(?:(?:[Ee]l |[Ll]a |[Ll][ao]s )(?=[A-ZÁÉÍÓÚÑ])|(?=\S))([^\s,.;:?!()]+)( de [A-Za-zñáéíóú]+)?/g)) {
+    const w = opNorm(m[1]);
+    if (/^\d{1,2}$/.test(w) && m[2] !== undefined) return true;   // «9 de Julio», «25 de Mayo»
+    if (w.length >= 3 && !/\d/.test(w) && !OP_NO_ES_LUGAR.has(w) && (w === 'mar' || w === 'bolivar' || !/[aei]r(?:me|te|lo|la|los|las|se|nos)?$/.test(w))) return true;
+  }
+  return false;
+}
+// EL CLIENTE ESPERA A UNA PERSONA («¿ya me van a atender?», «nadie me responde», «sigo esperando la llamada»): el mensaje entero, sobre el texto normalizado. Lo decide el código: el modelo ya no ve en su historial el pase anterior.
+// Preguntar si lo van a atender, decir que NO pasó o que espera. «Ya me atendieron» y «alguien me escribió» cuentan que sí pasó: no son una espera.
+const OP_ATIENDEN = '(?:ha |han )?(?:atiend|contest|respond|llam|escrib|contact|atend)(?:en|an|e|a|o|io|ieron|aron|ido|ado)|(?:ha |han )?escrito';
+const OP_ATENDER = '(?:atender|contestar|responder|llamar|escribir|contactar)';
+const OP_ESPERA = new RegExp('^(?:(?:' + [
+  '(?:ya |cuando |a que hora |en cuanto tiempo |todavia no |aun no |no )?(?:me|nos) (?:van a|va a) ' + OP_ATENDER,
+  '(?:ya|cuando|a que hora) (?:me|nos) (?:atienden|contestan|responden|llaman|escriben|contactan)',
+  '(?:ya |todavia |aun |recepcion )?(?:nadie|no) (?:(?:me|nos) )?(?:todavia )?(?:' + OP_ATIENDEN + ')',
+  '(?:(?:sigo|seguimos|estoy|estamos|aun|todavia) )+esperando(?: (?:(?:una |la |su )?(?:respuesta|llamada)|que me \\w+|(?:desde )?hace (?:\\w+ ){0,2}\\w+))?',
+  'hace (?:\\w+ ){1,4}que (?:espero|esperamos|estoy esperando|estamos esperando)',
+  '(?:sigo|seguimos|estoy|estamos) sin respuesta', 'me (?:dejaron|han dejado) en visto',
+].join('|') + '))(?: (?:o no|ya|ahora|todavia|aun|por favor|porfa))*$');
+function opEsperaPersona(t) { return OP_ESPERA.test(opNorm(t).replace(/^(?:(?:y|pero|oye|disculpa|hola|buenas|buenos dias|buenas tardes|buenas noches) )+/, '')); }
+// ¿El mensaje ENTERO es solo el pedido de una persona? Si trae algo más («…, mi heladera llegó rota»), se queda en el historial que ve el modelo.
+const OP_PIDE_PERSONA = new Set('hola buenas buenos dias tardes noches por favor porfa gracias ya ahora mejor quiero quisiera necesito prefiero deseo puedo podria me gustaria pueden puede hablar que atienda atiendan atiende comunicarme comunicame comuniquenme pasame pasar pasas pasarme derivame conectame ponme llamen llamenme con a un una el la alguien persona humano humana asesor asesora vendedor vendedora encargado encargada recepcion real del de equipo tienda ventas ayuda'.split(' '));
+function opSoloPidePersona(t) { return opSolo(opNorm(t), OP_PIDE_PERSONA); }
+// La marca `quiereHablar` habla SOLO del mensaje de este turno: tras un pase reciente, un saludo o una consulta de compra (listas cerradas) no pide una persona aunque el modelo la marque por el historial. En la duda («sí», «dale»), vale.
+function opMarcaHeredada(huboPase, texto) { const n = opNorm(texto); return huboPase === true && !OP_GRAVE.test(n) && (/^(?:hola|buen)/.test(n) && n.replace(OP_SALUDO, '').trim() === '' || opClienteCompra(texto)); }
