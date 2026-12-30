@@ -14,6 +14,8 @@
 const RS_HERRAMIENTA = 'responder';
 const RS_LARGO_TEXTO = 4000;
 const RS_LARGO_PREVIO = 1500;
+// Lo que puede escribir la revisión con `comprobacionPrevia` (29/12/2026): con 800 se cortaba sin veredicto una de cada tres revisiones de un catálogo entero, y una respuesta correcta terminaba en un pase. Sin tope que la corte usó hasta 1.019. A la velocidad medida (unos 200 por segundo), 1.200 caben en los 8 s del nodo.
+const RS_TOPE_PREVIA = 1200;
 const RS_CONSIGNA = 'Eres un control de calidad. Recibes los DATOS DEL COMERCIO y UNA respuesta que un asistente quiere enviar a un cliente.\n'
   + 'No es válida si AFIRMA u OFRECE algo que los datos no respaldan o contradicen (precio, suma, costo o plazo de envío, promoción, regalo, garantía, forma de pago, servicio, producto, promesa de escribir después, cualquier hecho del negocio), aunque lo diga con rodeos.\n'
   + 'Un importe tiene que estar escrito en cifras: si está en palabras, no es válida, porque el sistema no lo puede comprobar.\n'
@@ -53,7 +55,7 @@ function rsPedido(o) {
   if (texto.trim() === '' || texto.length > RS_LARGO_TEXTO) return null;
   const previo = rsSinPersonales(o.ultimoMensaje).trim();
   return {
-    model: String(o.modelo || ''), max_tokens: o.comprobacionPrevia === true ? 800 : 300,
+    model: String(o.modelo || ''), max_tokens: o.comprobacionPrevia === true ? RS_TOPE_PREVIA : 300,
     system: [{ type: 'text', text: RS_CONSIGNA + '\n\nDATOS DEL COMERCIO\n' + o.datos, cache_control: { type: 'ephemeral' } }].concat(typeof o.turno === 'string' && o.turno.trim() !== '' ? [{ type: 'text', text: 'DATOS DEL COMERCIO PARA ESTE TURNO\n' + o.turno }] : []),
     messages: [{ role: 'user', content: (previo ? 'MENSAJE ANTERIOR DEL ASISTENTE: ' + rsBloque(previo, RS_LARGO_PREVIO) + '\n' : '') + 'PREGUNTA DEL CLIENTE: ' + rsBloque(rsSinPersonales(o.pregunta), RS_LARGO_PREVIO) + (o.propuesta ? '\nPEDIDO PROPUESTO: ' + rsBloque(o.propuesta, RS_LARGO_PREVIO) : '') + (o.comprobadas ? '\nYA COMPROBADO CONTRA LOS DATOS, solo para la pieza que nombra: ' + rsBloque(o.comprobadas, RS_LARGO_PREVIO) : '') + '\nRESPUESTA POR REVISAR: ' + rsBloque(texto, RS_LARGO_TEXTO) }],
     tools: [{ name: RS_HERRAMIENTA, description: 'Entrega el resultado de la revisión.', input_schema: o.comprobacionPrevia === true ? RS_ESQUEMA_PREVIA : RS_ESQUEMA }],
@@ -193,8 +195,10 @@ function rsTrasPrimera(primera, revision, cuerpo) {
   const campos = rsCampos(primera.respuesta);
   const v = rsVeredictoDe(primera, revision);
   if (campos === null && primera.cortada === true) return { decision: 'rehacer', respuesta: primera.respuesta, cuerpo: rsDeNuevo(cuerpo, { texto: '' }, '', true) };
+  // La REVISIÓN se cortó sin señalar nada: no hay veredicto y la respuesta no sale; se vuelve a pedir más breve, que es lo que la revisión sí alcanza a comparar (29/12/2026).
+  const sinTerminar = !!revision && revision.stop_reason === 'max_tokens' && v.estado === 'sin_respaldo' && v.fragmento === '';
   const decision = campos === null ? 'filtro' : rsDecidir({ veredicto: v, intento: 1 });
-  return { decision: decision, respuesta: primera.respuesta, cuerpo: decision === 'rehacer' ? rsDeNuevo(cuerpo, campos, v.fragmento, false, v.porque) : null };
+  return { decision: decision, respuesta: primera.respuesta, cuerpo: decision === 'rehacer' ? rsDeNuevo(cuerpo, campos, v.fragmento, sinTerminar, v.porque) : null };
 }
 // La segunda respuesta solo cambia el TEXTO: el pedido, la entrega y lo demás son los de la primera. Si la primera se cortó, no hay primera: vale la segunda entera.
 function rsSegunda(primera, respuesta, turno, modelo) {
