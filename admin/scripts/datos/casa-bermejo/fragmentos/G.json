@@ -1,5 +1,11 @@
 {
   "frases": {
+    "g.cantidadMas": "Y {N} productos más con menos unidades: el resumen dice cuántas anoté.",
+    "g.cantidadPorConfirmar": "Las demás las confirma recepción: el botón abre su chat.",
+    "g.cantidadEnAviso": "{NOMBRE}: pide {PEDIDAS}, anotadas {CANTIDAD}, figuran {FIGURAN} en tienda",
+    "g.cantidadTopeEnAviso": "{NOMBRE}: pide {PEDIDAS}, anotadas {CANTIDAD}",
+    "g.cantidadMasEnAviso": "y {N} productos más",
+    "g.botonRecepcion": "Escribir a recepción",
     "g.botonEscribir": "Escribir",
     "g.saludoRecepcionTu": "Hola, te escribo desde el chat de {NEGOCIO}",
     "g.saludoRecepcionUsted": "Hola, le escribo desde el chat de {NEGOCIO}",

@@ -60,6 +60,102 @@ function pedAvisoConsulta(c, clave, motivo, ventanaMs) {
   const repetido = f.avisoConsultaMs > 0 && c.ahora - f.avisoConsultaMs >= 0 && c.ahora - f.avisoConsultaMs < ventanaMs;
   return { tipo: 'consulta', clave: clave, motivo: motivo, mensaje: cbLinea(String(c.plan.textoCliente || ''), 160), repetido: repetido };
 }
+// -----------------------------------------------------------------------------
+// PIDIÓ MÁS UNIDADES DE LAS QUE SE PUEDEN ANOTAR (30/12/2026; decisión de Andres por botón: «Decirlo y pasar»). `vcLineas` recorta la cantidad al `stock` del catálogo o al tope por producto; hasta hoy el recorte no se decía.
+// El pedido NO cambia (las líneas siguen siendo las de `vcLineas`): el MISMO mensaje dice cuántas se anotan ahora y que recepción confirma las demás, con el botón de recepción, y sale UN aviso de consulta por pedido y producto (`cantidadAvisada` de la ficha).
+// Al cliente nunca se le afirma cuántas existen: `stock` es solo lo de la tienda. 0 mensajes agregados al cliente; +1 aviso solo en ese caso.
+// -----------------------------------------------------------------------------
+const PED_NUMEROS = { dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, quince: 15, veinte: 20, treinta: 30, cincuenta: 50, cien: 100 };
+const PED_ANTES_DE_CANTIDAD = new Set(['', 'quiero', 'quisiera', 'queremos', 'necesito', 'necesitamos', 'dame', 'deme', 'denme', 'llevo', 'llevar', 'compro', 'comprar', 'pedir', 'sean', 'son', 'anota', 'anotame', 'anoteme', 'pon', 'ponme', 'pongame', 'mejor', 'entonces', 'manda', 'mandame', 'agrega', 'agregame']);
+const PED_TRAS_CANTIDAD = new Set(['', 'unidad', 'unidades', 'pieza', 'piezas', 'equipo', 'equipos', 'porfa', 'gracias', 'nomas', 'por favor', 'de esos', 'de esas', 'de estos', 'de estas', 'de ese', 'de esa', 'de este', 'de esta']);
+const pedNumero = (x) => (/^\d{1,4}$/.test(x) ? Number(x) : (Object.prototype.hasOwnProperty.call(PED_NUMEROS, x) ? PED_NUMEROS[x] : 0));
+const pedRaiz = (w) => w.replace(/(?:es|s|e)$/, '');
+// La cantidad que el texto pide de UNA pieza («quiero 4 aires…», «que sean 4»), o 0. Gramática estrecha: un número entre un verbo de pedido (o el inicio) y el final, «unidades» o el nombre de la pieza; las cifras del nombre («24.000 BTU») y una pregunta no cuentan.
+// Un número a secas tampoco (puede ser la opción de una lista). Con otras piezas en el pedido (`otras`, sus nombres) el número tiene que ir con el nombre de esta, y solo de esta.
+function pedCantidadDicha(texto, nombre, norm, otras) {
+  if (/[?¿]/.test(String(texto || ''))) return 0;
+  const w = norm(texto).split(' ').filter((x) => x !== '').slice(0, 60);
+  const delNombre = norm(nombre).split(' ').filter((x) => x !== '');
+  for (let i = 0; i < w.length; i++) {
+    const n = pedNumero(w[i]);
+    if (n < 1 || delNombre.includes(w[i]) || !PED_ANTES_DE_CANTIDAD.has(w[i - 1] || '')) continue;
+    if (i > 1 && /^(?:no|ni)$/.test(w[i - 2])) continue;
+    const sigue = w[i + 1] || '';
+    const nombra = (ps) => sigue.length > 2 && ps.some((x) => x.length > 2 && /^\D/.test(x) && pedRaiz(x) === pedRaiz(sigue));
+    if (nombra(delNombre) && !(otras || []).some((o) => nombra(norm(o).split(' ')))) return n;
+    if (!(otras || []).length && (i > 0 || /^(?:unidad|pieza|equipo)/.test(sigue)) && (PED_TRAS_CANTIDAD.has(sigue) || PED_TRAS_CANTIDAD.has(sigue + ' ' + (w[i + 2] || '')))) return n;
+  }
+  return 0;
+}
+// Los recortes de un pedido: [{ id, nombre, pedidas, incluidas, figuran }]. `o` = { crudas (lo pedido, ANTES de `vcLineas`), ficha (el carrito guardado), texto (del cliente), lineas (las de `vcLineas`), vendibles, maxCantidad, norm, avisadas (`cantidadAvisada`) y pedidos (de la ficha) }.
+// Lo que ya se dijo de este pedido y producto no se repite en cada turno: el modelo vuelve a proponer la cantidad del historial y taparía la respuesta a otra cosa. Se dice otra vez solo si el cliente la escribe de nuevo.
+// `figuran` es el `stock` del catálogo, o null si el producto no lo trae. La ficha cuenta solo si el texto no dice ningún número: la existencia bajó desde que se armó el pedido.
+function pedRecortes(o) {
+  const cuantas = (ls, id) => (Array.isArray(ls) ? ls : []).reduce((s, l) => {
+    if (!l || l.id !== id) return s;
+    const q = Number.isInteger(l.pedidas) ? l.pedidas : (typeof l.cantidad === 'string' && /^\s*[1-9]\d{0,5}\s*$/.test(l.cantidad) ? Number(l.cantidad) : l.cantidad);
+    return Number.isInteger(q) && q > 0 ? s + q : s;
+  }, 0);
+  const ids = [...new Set(o.lineas.map((l) => l.id))];
+  const texto = String(o.texto || '');
+  const palabras = o.norm(texto).split(' ');
+  const sinNumero = !palabras.some((x) => /\d/.test(x) || /^un[oa]?$/.test(x) || pedNumero(x) > 0);
+  const nombreDe = (id) => String((o.vendibles.find((x) => x && x.id === id) || {}).nombre || '');
+  const salida = [];
+  for (const id of ids) {
+    const v = o.vendibles.find((x) => x && x.id === id);
+    if (!v) continue;
+    const hay = Number.isSafeInteger(v.stock) && v.stock >= 0;
+    const limite = hay && v.stock < o.maxCantidad ? v.stock : o.maxCantidad;
+    const incluidas = cuantas(o.lineas, id);
+    const crudas = cuantas(o.crudas, id);
+    const yaDicho = (o.avisadas || []).includes(o.pedidos + ':' + id) && !palabras.some((x) => pedNumero(x) === crudas);
+    let pedidas = Math.max(yaDicho ? 0 : crudas, pedCantidadDicha(texto, v.nombre, o.norm, ids.filter((x) => x !== id).map(nombreDe)));
+    if (pedidas <= limite && sinNumero && incluidas === limite) pedidas = Math.max(pedidas, cuantas(o.ficha, id));
+    if (pedidas > limite) salida.push({ id: id, nombre: vcLimpiar(v.nombre, 60), pedidas: pedidas, incluidas: incluidas, figuran: hay ? v.stock : null });
+  }
+  return salida;
+}
+// Lo que lee el cliente: una línea por producto (hasta seis) y la frase de recepción. `d` = { anotada, mas, resto, aviso, avisoTope (sin `stock` en el catálogo), masAviso }: cada una arma su frase, dato del comercio.
+function pedTextoDeRecortes(recortes, d) {
+  const filas = recortes.slice(0, 6).map((r) => d.anotada({ NOMBRE: r.nombre, CANTIDAD: r.incluidas, PEDIDAS: r.pedidas }));
+  if (recortes.length > 6) filas.push(d.mas({ N: recortes.length - 6 }));
+  return filas.join('\n') + '\n\n' + d.resto({});
+}
+// El plan `r` con el pase: el texto, el botón (`recepcion`) y el aviso. `aviso` es el de consulta del comercio; aquí se le suma el detalle y se decide si es repetido (la guarda de 30 minutos no lo tapa: lo que cuenta es el pedido y el producto).
+function pedConRecortes(c, r, recortes, aviso, d) {
+  if (!Array.isArray(recortes) || recortes.length === 0) return r;
+  const f = c.ficha;
+  const clave = (id) => f.pedidos + ':' + id;
+  const previas = (Array.isArray(f.cantidadAvisada) ? f.cantidadAvisada : []).filter((k) => f.carrito.some((l) => clave(l.id) === k));
+  const nuevos = recortes.filter((x) => !previas.includes(clave(x.id)));
+  const lista = nuevos.length ? nuevos : recortes;
+  let detalle = '';
+  for (let i = 0; i < lista.length; i++) {
+    const x = lista[i];
+    const fila = (x.figuran === null ? d.avisoTope : d.aviso)(Object.assign({ NOMBRE: x.nombre, PEDIDAS: x.pedidas, CANTIDAD: x.incluidas }, x.figuran === null ? {} : { FIGURAN: x.figuran }));
+    if (i > 0 && (detalle + '; ' + fila).length > 150) { detalle += '; ' + d.masAviso({ N: lista.length - i }); break; }
+    detalle += (i > 0 ? '; ' : '') + fila;
+  }
+  const dicho = pedTextoDeRecortes(recortes, d);
+  Object.assign(r, { recepcion: true, textoCantidad: dicho, aviso: Object.assign(aviso, { motivo: aviso.motivo + ': ' + detalle, repetido: nuevos.length === 0 }), cantidadAvisada: previas.concat(nuevos.map((x) => clave(x.id))).slice(-30) });
+  if (r.tipo === 'modelo') {
+    if (r.cantidadDicha !== true) r.texto = dicho + (r.texto ? '\n\n' + r.texto : '');
+    r.sinRedaccion = false;
+    if (r.resumen === '' && Array.isArray(r.lineas) && r.lineas.length > 0) r.resumen = vcResumen(r.lineas);
+  } else if (r.tipo === 'derivar') r.textoUtil = dicho + (r.textoUtil ? '\n\n' + r.textoUtil : '');
+  return r;
+}
+// El mensaje del turno con el botón de recepción (0 mensajes agregados): con «Confirmar pedido» a la vista, un botón más del mismo mensaje (su toque pide una persona); si no, el botón que abre el chat de recepción. Un texto que no cabe con botón sale entero, con el enlace.
+function pedMensajeConRecepcion(m, conRecepcion, confirmable, titulo) {
+  const i = m.payload && m.payload.interactive;
+  if (confirmable === true && i && i.type === 'button' && i.action.buttons.length < 3) { i.action.buttons.push({ type: 'reply', reply: { id: 'recepcion:cantidad', title: cmRecorte(titulo, 20) } }); return m; }
+  const cuerpo = m.respaldo || m.texto;
+  const x = conRecepcion(cuerpo);
+  return cuerpo.length > 1000 ? cmMensaje('cliente', cmTexto(x.respaldo), x.respaldo, x.respaldo, { tipoReporte: 'text' }) : x;
+}
+// Las marcas `<pedidos>:<id>` de la ficha (los avisos de cantidad que ya salieron), con su forma; lo demás se descarta.
+function pedCantidadAvisada(v) { return (Array.isArray(v) ? v : []).filter((x) => typeof x === 'string' && /^\d{1,6}:[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(x)).slice(-30); }
 // El pedido «listo para confirmar»: con piezas que NO entraron (no se venden) o con un precio que no es el vivo, devuelve el resumen del pedido, sin QR y sin promesas; la ficha queda con las líneas y la entrega
 // (`desdeCatalogo` true, `cierre` false). ES EL ÚNICO PUNTO que se conecta al botón común «Confirmar pedido» (el disparador del QR). `base` trae lineas, entrega, cierre, cambio, aviso y cancelarCobro; `extra`, lo que no entró y la nota.
 function pedCarritoListoParaConfirmar(c, base, extra, cambioConQr) {
@@ -135,7 +231,9 @@ function pedCrear(d) {
     const r = pcLineasDelCarrito(sinDetalle, c.vendibles);
     const lineas = r.lineas;
     if (lineas.length === 0) return d.derivar(c, 'carrito_sin_piezas');
-    const noEntraron = r.noEntraron;
+    // Lo que entró con menos unidades no «queda fuera»: se dice cuántas se anotan (`recortes`).
+    const recortes = pedRecortes({ crudas: car.items, lineas: lineas, vendibles: c.vendibles, maxCantidad: PED_TOPES.maxCantidad, norm: norm });
+    const noEntraron = r.noEntraron.filter((n) => !recortes.some((x) => x.nombre === n));
     const modos = c.modos;
     const previa = d.entregaDeFicha(f.entrega);
     const ubicacionDelPin = car.entrega === 'envio' ? d.ubicacion(car.ubicacion) : null;
@@ -169,9 +267,9 @@ function pedCrear(d) {
     const abiertoAhora = abierto(c);
     const cambioConQr = abiertoAhora && !vcMismoCarrito(pedConNombres(f.qrCarrito, c.vendibles), lineas);
     if (cambioConQr && c.cancelo === false) return Object.assign(base, { tipo: 'derivar', motivo: 'no_cancelo', aviso: null, cancelarCobro: true });
-    const extra = { noEntraron: noEntraron, descartadosServidor: Math.max(0, Math.floor(Number(car.descartados) || 0)), nota: cbLinea(car.nota, 200) };
+    const extra = { recortes: recortes, noEntraron: noEntraron, descartadosServidor: Math.max(0, Math.floor(Number(car.descartados) || 0)), nota: cbLinea(car.nota, 200) };
     // `cobroReal` y `mercadoCoincide` van en `true` a propósito: el cobro (real o sin cobro) lo decide `cerrar`, y el mercado y la moneda ya los filtra «Decidir turno» antes de producir este plan.
-    const decision = pcDecision({ lineas: lineas, entregaCompleta: E.entregaCompleta(entrega), noEntraron: noEntraron, distintos: r.distintos, descartados: extra.descartadosServidor, cobroReal: true, mercadoCoincide: true });
+    const decision = pcDecision({ lineas: lineas, entregaCompleta: E.entregaCompleta(entrega), noEntraron: r.noEntraron, distintos: r.distintos, descartados: extra.descartadosServidor, cobroReal: true, mercadoCoincide: true });
     if (decision === 'qr') {
       const cerrado = cerrar(c, base, abiertoAhora, cambioConQr);
       if (cerrado) return Object.assign(cerrado, { nota: extra.nota });

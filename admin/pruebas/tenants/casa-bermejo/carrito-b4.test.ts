@@ -537,7 +537,14 @@ describe('Revisión #1130: los mismos topes en los dos pasos (99 por pieza y 50 
     expect(hayQr(t)).toBe(false);
     expect(t.llamadas.ingesta.some((x) => x['evento'] === 'qr_enviado')).toBe(false);
     // ronda 2: el texto es coherente con el resumen (que muestra 50): se dice cuántas entraron, no «No pude incluir» la pieza
-    expect(cuerpos(t)).toMatch(/Billetera de cuero: solo pude incluir 50\./);
+    expect(cuerpos(t)).toContain('Billetera de cuero: ahora puedo anotar 50 de 60.');
+    // 30/12/2026 (Andres, «Decirlo y pasar»): recepción confirma las demás, con su botón y un aviso.
+    expect(cuerpos(t)).toContain('Las demás las confirma recepción');
+    expect(titulos(t)).toContain('Escribir a recepción');
+    expect(t.avisos.map((a) => a.cuerpo).join('')).toContain('pide 60, anotadas 50, figuran 99 en tienda');
+    expect(t.avisos).toHaveLength(1);
+    const otra = enviar(m, cuerpo({ items: una(60), total: 27000, pedidoId: 'cat_a2' }));
+    expect(cuerpos(otra)).toContain('ahora puedo anotar 50 de 60'); expect(otra.avisos).toEqual([]);
     expect(cuerpos(t)).not.toMatch(/No pude incluir: Billetera de cuero/);
     expect(cuerpos(t)).toMatch(/Total: Bs 22\.500/);
     expect(titulos(t)).toContain('Confirmar pedido');
@@ -546,7 +553,7 @@ describe('Revisión #1130: los mismos topes en los dos pasos (99 por pieza y 50 
     const m = mundoCon(catBilletera());
     const t = enviar(m, cuerpo({ items: una(99), total: 44550 }));
     expect(hayQr(t)).toBe(false);
-    expect(cuerpos(t)).toMatch(/solo pude incluir 50/);
+    expect(cuerpos(t)).toContain('ahora puedo anotar 50 de 99');
     const tc = hablar(m, ANA, mToque(ids(t).find((i) => i.startsWith('pedido:confirmar:'))!, 'Confirmar pedido'));
     expect(qrEnviado(tc)).toMatchObject({ monto: 22500 });
   });
@@ -617,12 +624,12 @@ describe('Revisión #1130: la entrega ausente se pregunta con botones; la moneda
 });
 
 describe('Revisión #1130, ronda 10: el stock que recorta se dice igual que el resumen, y la ciudad no viaja dos veces', () => {
-  it('NEGADO: con stock 10 y 51 pedidas el texto dice «solo pude incluir 10» (como el resumen), nunca «No pude incluir» ni «algún precio cambió»; y no sale el QR', () => {
+  it('NEGADO: con stock 10 y 51 pedidas el texto dice «ahora puedo anotar 10 de 51» (como el resumen), nunca «No pude incluir» ni «algún precio cambió»; y no sale el QR', () => {
     const cat = CATALOGO.filter((c) => (c as J)['id'] === 'billetera-cuero').map((c) => ({ ...c, precioCentavos: 45000, stock: 10, disponible: true }));
     const m = conNombre({ catalogo: catalogoOk({}, cat) });
     const t = enviar(m, cuerpo({ items: [{ id: 'billetera-cuero', nombre: 'Billetera de cuero', cantidad: 51, subtotal: 22950, precioCentavos: 45000 }], total: 22950 }));
     expect(hayQr(t)).toBe(false);
-    expect(cuerpos(t)).toMatch(/Billetera de cuero: solo pude incluir 10\./);
+    expect(cuerpos(t)).toContain('Billetera de cuero: ahora puedo anotar 10 de 51.');
     expect(cuerpos(t)).not.toMatch(/No pude incluir: Billetera/);
     expect(cuerpos(t)).not.toMatch(/Algún precio/);
     expect(cuerpos(t)).toMatch(/10 x Billetera de cuero|10 × Billetera de cuero|10 Billetera/);

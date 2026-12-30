@@ -27,7 +27,7 @@ describe('los textos del resolvedor, idénticos a los de antes', () => {
     expect(frase('d.nombreOtrosModelos')).toBe('otros modelos');
     expect(frase('d.carritoRecibido')).toBe('Recibí tu pedido del catálogo.');
     expect(frase('d.carritoNoIncluyo', { LISTA: 'A, B' })).toBe('No pude incluir: A, B (ya no está disponible o no alcanza la cantidad).');
-    expect(frase('d.carritoSoloIncluyo', { NOMBRE: 'Pieza', CANTIDAD: 10 })).toBe('Pieza: solo pude incluir 10.');
+    expect(frase('d.carritoSoloIncluyo', { NOMBRE: 'Pieza', CANTIDAD: 10, PEDIDAS: 51 })).toBe('Pieza: ahora puedo anotar 10 de 51.');
     expect(frase('d.carritoDescartado')).toBe('Algún modelo del pedido no entró porque ya no está disponible.');
     expect(frase('d.datoAnotado', { TITULO: 'Cochabamba' })).toBe('Anoté: Cochabamba.');
     expect(frase('d.pedidoAparteConMonto', { MONTO: 'Bs 120' })).toBe('Este es un pedido nuevo. Tu pedido anterior de Bs 120 sigue pendiente de pago.');
@@ -35,7 +35,7 @@ describe('los textos del resolvedor, idénticos a los de antes', () => {
   });
   it('NEGADO: ningún texto movido queda como literal en el código; ningún texto dice «acreditado»', () => {
     // Se busca el literal entre comillas simples (los comentarios del código sí nombran esas frases).
-    for (const lit of ['Anoté la entrega', 'Listo, borré', ' Si prefieres cambiar', 'Recibí tu pedido', 'No pude incluir', ': solo pude incluir', 'Algún modelo del pedido', 'Este es un pedido nuevo', 'Anoté: ']) expect(FUENTE, lit).not.toContain(`'${lit}`);
+    for (const lit of ['Anoté la entrega', 'Listo, borré', ' Si prefieres cambiar', 'Recibí tu pedido', 'No pude incluir', ': solo pude incluir', ': ahora puedo anotar', 'Algún modelo del pedido', 'Este es un pedido nuevo', 'Anoté: ']) expect(FUENTE, lit).not.toContain(`'${lit}`);
     expect(FUENTE).not.toContain("'un modelo'");
     expect(FUENTE).not.toContain("'otros modelos'");
     for (const t of Object.values(D.frases)) expect(t).not.toMatch(/acreditad|verificad[oa] (el|tu|su) pago|recibimos (tu|su) pago/i);

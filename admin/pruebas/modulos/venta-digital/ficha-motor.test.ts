@@ -17,7 +17,7 @@ type Fn = (...a: unknown[]) => unknown;
 /** Carga las librerías con un «Config base» dado y las funciones de otras etapas como dobles mínimos. */
 function cargar(base: Record<string, string> | null, nombres: string[]): Record<string, Fn> {
   const ctx = Object.assign(Object.create(null) as Record<string, unknown>, { __BASE__: base });
-  const previo = `function cnPrimero(n) { return n === 'Config base' ? __BASE__ : null; }\nfunction peEntregaBase() { return { modo: '', ciudad: '', direccion: '', nombre: '', telefono: '', ubicacion: null }; }\nfunction ctSinRiesgo() { return false; }\nfunction _pqrUbicacion(u) { return u && typeof u === 'object' ? u : null; }\nconst PED_TOPES = Object.freeze({ maxLineas: 50, maxCantidad: 99 });\n`;
+  const previo = `function cnPrimero(n) { return n === 'Config base' ? __BASE__ : null; }\nfunction peEntregaBase() { return { modo: '', ciudad: '', direccion: '', nombre: '', telefono: '', ubicacion: null }; }\nfunction ctSinRiesgo() { return false; }\nfunction pedCantidadAvisada() { return []; }\nfunction _pqrUbicacion(u) { return u && typeof u === 'object' ? u : null; }\nconst PED_TOPES = Object.freeze({ maxLineas: 50, maxCantidad: 99 });\n`;
   return vm.runInNewContext(`${previo}${leerFuentes(LIBS)}\n({ ${nombres.join(', ')} });`, ctx) as Record<string, Fn>;
 }
 const FICHA_DATO = JSON.stringify({ claveFicha: 'tienda-x', aceptaUbicacion: false });

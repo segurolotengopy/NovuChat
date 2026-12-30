@@ -171,7 +171,7 @@ if (puerta.ruta === 'sigue') {
     const lineas = pedConNombres(d.lineas, c.vendibles);
     const anulado = d.qrAnulado === true ? '\n\n' + vdFrase('qrAnulado') : '';
     const dir = d.entrega.modo !== '' && VD_ENTREGA.esEnvio(d.entrega.modo) && d.entrega.direccion !== '' ? '\n' + vdFrase('direccionDelPedido', { DIRECCION: d.entrega.direccion }) : '';
-    const sinEntrar = d.noEntraron.length ? '\n\n' + vdFrase('noIncluimos', { PIEZAS: d.noEntraron.join(', ') }) : (d.descartadosServidor > 0 ? '\n\n' + vdFrase('piezasNoIncluidas') : '');
+    const sinEntrar = (d.textoCantidad ? '\n\n' + d.textoCantidad : '') + (d.noEntraron.length ? '\n\n' + vdFrase('noIncluimos', { PIEZAS: d.noEntraron.join(', ') }) : (d.descartadosServidor > 0 ? '\n\n' + vdFrase('piezasNoIncluidas') : ''));
     const pide = tipoDePlan === 'carrito_listo' ? '' : '\n\n' + vdFrase('paraCompletar', { FALTAN: d.faltan.join(', ') });
     const armar = (nota) => conSaludo((tipoDePlan === 'carrito_listo' ? vdFrase('esteEsSuPedido') : vdFrase('recibimosSuPedidoWeb')) + '\n\n' + d.resumen + '\n\n' + vdFrase('entregaDelPedido', { ENTREGA: VD_ENTREGA.entregaTexto(d.entrega) }) + dir + (nota ? '\n' + vdFrase('notaDelCliente', { NOTA: nota }) : '') + sinEntrar + anulado + pide);
     // La nota es texto del cliente: si con ella el texto cae en la red de palabras prohibidas, sale sin la nota (nunca se pierde el mensaje por ella).
@@ -187,6 +187,7 @@ if (puerta.ruta === 'sigue') {
       const cuerpoCf = vdSeguro(cfCuerpo(cabeza + cola, true));
       msgs = [cmMensaje('cliente', cmBotones(cuerpoCf, [cfBoton(pedLineasParaHuella(d.lineas, c.vendibles), vdEntregaDeFicha(d.entrega), fichaAntes.pedidos)]), cuerpoCf, cuerpoCf, { tipoReporte: 'interactive', conBoton: true })];
     } else msgs = [texto(cuerpoCarrito)];
+    if (d.recepcion === true) msgs = [pedMensajeConRecepcion(msgs[0], conRecepcion, tipoDePlan === 'carrito_listo', vdCampo('botonDerivacion', 'texto'))];
     llamadasModelo = c.plan.tipo === 'modelo' ? 1 : 0;
     nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle }));
     nuevos.entrega = d.entrega;
@@ -287,6 +288,8 @@ if (puerta.ruta === 'sigue') {
   }
 }
 
+// El aviso de cantidad salió: no se repite por el mismo pedido y producto (y cuenta para la guarda de 30 minutos de las consultas).
+if (salio === true && Array.isArray(d.cantidadAvisada) && d.aviso && d.aviso.clave === 'cantidad' && d.aviso.repetido !== true) { Object.assign(nuevos, { cantidadAvisada: d.cantidadAvisada, avisoConsultaMs: ahora }); Object.assign(ev, { cantidadAvisada: pedCantidadAvisada(fichaAntes.cantidadAvisada), avisoConsultaMs: fichaAntes.avisoConsultaMs }); }
 // LA RESPUESTA DEL CÓDIGO A UNA PIEZA ENTRA A LA MEMORIA DEL MODELO: cuando la foto, el anuncio o las piezas destacadas se responden por código («Sí, tenemos X: Bs N. ¿Cuántas unidades desea?»), el cliente contesta a ESA pregunta
 // («quiero 1 unidad») y el modelo, que no la veía, preguntaba «¿qué pieza?» (reclamo del 21/12/2026). Se agrega el par (lo del cliente, lo que dijo el código) a `hist`, igual que un turno del modelo; 0 mensajes.
 if (puerta.ruta === 'sigue' && msgs.length === 1 && ['imagen_piezas', 'anuncio', 'anuncio_meta', 'piezas_destacadas'].indexOf(tipoDePlan) >= 0 && Array.isArray(nuevos.mostrados) && typeof msgs[0].texto === 'string' && msgs[0].texto !== '') {

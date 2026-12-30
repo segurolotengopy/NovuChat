@@ -175,17 +175,17 @@ describe('(3) el turno que vacía el pedido en un paso de datos lo escribe el c�
 describe('(4) stock que recorta Y precio vivo distinto, sin `precioCentavos` en la carga: se avisa el cambio de precio', () => {
   const cat = (precioCentavos: number, stock: number): ReturnType<typeof catalogoOk> => catalogoOk({}, CATALOGO.filter((c) => (c as J)['id'] === 'billetera-cuero').map((c) => ({ ...c, precio: precioCentavos / 100, precioCentavos, stock, disponible: true })) as never);
   const sinPrecio = (cantidad: number, total: number): J => cuerpo({ items: [{ id: 'billetera-cuero', nombre: 'Billetera de cuero', cantidad, subtotal: total }], total });
-  it('NEGADO: stock 10, 51 pedidas, carga a 450 y vivo 520: dice «solo pude incluir 10» Y «Algún precio»; sin QR', () => {
+  it('NEGADO: stock 10, 51 pedidas, carga a 450 y vivo 520: dice «ahora puedo anotar 10 de 51» Y «Algún precio»; sin QR', () => {
     const m = crear({ catalogo: cat(52000, 10), entregaPrevia: { nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' } });
     const t = enviar(m, sinPrecio(51, 22950));
     expect(sinQr(t)).toBe(true);
-    expect(cuerpos(t)).toMatch(/solo pude incluir 10/);
+    expect(cuerpos(t)).toContain('ahora puedo anotar 10 de 51');
     expect(cuerpos(t)).toMatch(/Algún precio/);
   });
-  it('SANO: precios iguales (vivo 450): «solo pude incluir 10» sin «Algún precio»', () => {
+  it('SANO: precios iguales (vivo 450): «ahora puedo anotar 10 de 51» sin «Algún precio»', () => {
     const m = crear({ catalogo: cat(45000, 10), entregaPrevia: { nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' } });
     const t = enviar(m, sinPrecio(51, 22950));
-    expect(cuerpos(t)).toMatch(/solo pude incluir 10/);
+    expect(cuerpos(t)).toContain('ahora puedo anotar 10 de 51');
     expect(cuerpos(t)).not.toMatch(/Algún precio/);
   });
 });

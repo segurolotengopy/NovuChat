@@ -109,7 +109,9 @@ describe('los montos del mensaje NUNCA se cobran', () => {
     expect(l).toEqual([{ id: 'A1', cantidad: 9, detalle: '' }]);
   });
   it('el tope de cantidad es 50 y un código ajeno no entra', () => {
-    expect(n['lineasDelSitio']('99 x Pieza Alfa (cód. A1) 1 x Ajena (cód. Q9)', V)).toEqual([{ id: 'A1', cantidad: 50, detalle: '' }]);
+    expect(n['lineasDelSitio']('99 x Pieza Alfa (cód. A1) 1 x Ajena (cód. Q9)', V)).toEqual([{ id: 'A1', cantidad: 50, detalle: '', pedidas: 99 }]);
+    // 30/12/2026: `pedidas` es lo que decía el mensaje, para poder decir que se anotaron menos; dentro del tope no viaja.
+    expect(n['lineasDelSitio']('50 x Pieza Alfa (cód. A1)', V)).toEqual([{ id: 'A1', cantidad: 50, detalle: '' }]);
   });
 });
 

@@ -50,12 +50,14 @@ const NUEVOS_DE_TANDA2 = new Set<string>([(DATOS['textos'] as J)['piezasDestacad
 // Walisuma, PR #1395 ronda 2 (21/12/2026): `redaccion.existencias` (la respuesta en positivo a «¿cuántas quedan?» y sus expresiones) es un dato NUEVO que nunca estuvo en el código congelado; su prueba es `r2-stock-y-rescate.test.ts`.
 // Walisuma tanda 5 (21/12/2026): `textos.pidaComprobante` (D10, texto de «Ya pagué», autorizado por Andres) es NUEVO: nunca estuvo en el código congelado; su prueba es `tanda5-pase-real.test.ts` (P6).
 const NUEVOS_DE_TANDA5 = new Set<string>(textosDe((DATOS['textos'] as J)['pidaComprobante']));
+// 30/12/2026: `motivosAviso.cantidad` (la cantidad recortada) es NUEVO; su prueba es `cantidad-recortada.test.ts`.
+const NUEVOS_DE_CANTIDAD = new Set<string>(textosDe((DATOS['motivosAviso'] as J)['cantidad']));
 const NUEVOS_DE_R2 = new Set<string>(textosDe((DATOS['redaccion'] as J)['existencias']));
 const LINEAS_DE_VOZ = DATOS['promptVoz'] as string[];
 const iBloque = LINEAS_DE_VOZ.findIndex((l) => l.startsWith('CONSULTAS FUERA DEL CATÁLOGO Y PRECISIÓN'));
 const NUEVOS_DE_LA_VOZ = new Set<string>((iBloque >= 0 ? LINEAS_DE_VOZ.slice(iBloque, iBloque + 5) : []).map((l) => textosDe(l)[0] ?? ''));
 // `vozDeConsola` (26/12/2026): las frases de voz por valor de Configuración; datos NUEVOS que nunca estuvieron en el código congelado; su prueba es `datos-de-consola-flujo.test.ts`.
-const TEXTOS = textosDe(Object.fromEntries(Object.entries(DATOS).filter(([k]) => k !== 'vozDeConsola' && k !== 'frases' && k !== 'escenasDeCampana' && k !== 'piezasDestacadas' && k !== 'envioExterior'))).filter((t) => !NUEVOS_DE_CAMPANA.has(t) && !NUEVOS_DE_TANDA2.has(t) && !NUEVOS_DE_LA_VOZ.has(t) && !NUEVOS_DE_R2.has(t) && !NUEVOS_DE_TANDA5.has(t));
+const TEXTOS = textosDe(Object.fromEntries(Object.entries(DATOS).filter(([k]) => k !== 'vozDeConsola' && k !== 'frases' && k !== 'escenasDeCampana' && k !== 'piezasDestacadas' && k !== 'envioExterior'))).filter((t) => !NUEVOS_DE_CAMPANA.has(t) && !NUEVOS_DE_TANDA2.has(t) && !NUEVOS_DE_LA_VOZ.has(t) && !NUEVOS_DE_R2.has(t) && !NUEVOS_DE_TANDA5.has(t) && !NUEVOS_DE_CANTIDAD.has(t));
 /** Cómo se ve un texto dentro de un literal de comillas simples del código: barra invertida y comilla simple, escapadas. Solo se usa para BUSCAR. */
 const comoLiteralSimple = (t: string): string => t.replace(/[\\']/g, (m) => `\\${m}`);
 
@@ -179,7 +181,9 @@ const FRASES = DATOS['frases'] as Record<string, string>;
 // `consultaSinDato` (negativa sin respaldo, 08/12/2026) también es NUEVA: su prueba es `reclamo-envio-exterior.test.ts`.
 // `fotoExactaUnaPieza`, `fotoExactaVarias` y `fotoExactaSugerencia` (foto exacta, 07/12/2026) también son NUEVAS: su prueba es `foto-exacta.test.ts`.
 // `imagenSinCoincidencia` cambió a propósito el 19/12/2026 (en positivo, sin «no la encontramos»): su texto de ANTES sí está en el código congelado (el `trozosFueraDeLugar` de abajo lo comprueba con ese texto, `FRASES_DE_ANTES`); su prueba de hoy es `leer-imagen.test.ts`.
-const FRASES_NUEVAS = ['fueraDeCatalogo', 'fotoExactaUnaPieza', 'fotoExactaVarias', 'fotoExactaSugerencia', 'consultaSinDato'];
+const FRASES_NUEVAS = ['fueraDeCatalogo', 'fotoExactaUnaPieza', 'fotoExactaVarias', 'fotoExactaSugerencia', 'consultaSinDato',
+  // 30/12/2026 (Andres, «Decirlo y pasar»): la cantidad recortada se dice; su prueba es `cantidad-recortada.test.ts`.
+  'cantidadAnotada', 'cantidadMas', 'cantidadPorConfirmar', 'cantidadEnAviso', 'cantidadTopeEnAviso', 'cantidadMasEnAviso'];
 const IMAGEN_SIN_COINCIDENCIA_DE_ANTES = 'Recibimos su imagen (parece ser: {DESCRIPCION}), pero no la encontramos entre las piezas que tenemos disponibles.';
 // `qrSoloPiezas` cambió a propósito el 22/12/2026 (orden de Andres del 22/12/2026 de terminar Walisuma (frase del costo de envío repetida); diferencias a confirmar con el botón de fusión del PR): en el resumen con envío a cotizar la frase del costo del envío salía dos veces seguidas (la de `qrSoloPiezas` y la intro de derivación `envio_a_cotizar`); queda «El QR es solo por las piezas.». Su texto de ANTES sí está en el código congelado; su prueba de hoy es `entrega.test.ts`.
 const QR_SOLO_PIEZAS_DE_ANTES = 'El QR es solo por las piezas; el costo del envío se lo indicará y cobrará nuestra encargada.';

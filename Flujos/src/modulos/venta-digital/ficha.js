@@ -154,6 +154,7 @@ function vdFichaVigente(e, ahoraMs) {
     avisoComprobanteMs: fvNumero(e.avisoComprobanteMs),
     // El pedido en curso viene del catálogo web: mientras sea así, completar la entrega NO emite el QR por sí solo (el paso final es `pedCarritoListoParaConfirmar`).
     desdeCatalogo: e.desdeCatalogo === true,
+    ...(pedCantidadAvisada(e.cantidadAvisada).length ? { cantidadAvisada: pedCantidadAvisada(e.cantidadAvisada) } : {}), // los avisos de cantidad que ya salieron (`<pedidos>:<id>`)
     // Freno a la ráfaga de imágenes (dato `imagenesDeProducto.frenoMinutos`): hasta cuándo otra imagen sin coincidencia no se responde.
     ...(fvNumero(e.imagenFrenoHastaMs) > 0 ? { imagenFrenoHastaMs: fvNumero(e.imagenFrenoHastaMs) } : {}), // solo si hay ventana: sin el dato, la ficha es idéntica a la de siempre
   };

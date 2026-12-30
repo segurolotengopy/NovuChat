@@ -181,6 +181,8 @@ function vdEnvioDentroDelPais(c, antes, lineas, entrega) {
 function vdDerivar(c, motivo) {
   return { tipo: 'derivar', motivo: motivo, aviso: vdAvisoConsulta(c, motivo) };
 }
+// Pidió más unidades de las que se pueden anotar (`pedRecortes`, 30/12/2026): el turno se resuelve otra vez SIN el texto del modelo (podría afirmar la cantidad pedida) y sin cerrar el pedido; `vdResolver` suma la frase, el botón y el aviso.
+const VD_RECORTES = { anotada: (v) => vdFrase('cantidadAnotada', { NOMBRE: v.NOMBRE, CANTIDAD: v.CANTIDAD, PEDIDAS: v.PEDIDAS }), mas: (v) => vdFrase('cantidadMas', { N: v.N }), resto: () => vdFrase('cantidadPorConfirmar'), aviso: (v) => vdFrase('cantidadEnAviso', { NOMBRE: v.NOMBRE, PEDIDAS: v.PEDIDAS, CANTIDAD: v.CANTIDAD, FIGURAN: v.FIGURAN }), avisoTope: (v) => vdFrase('cantidadTopeEnAviso', { NOMBRE: v.NOMBRE, PEDIDAS: v.PEDIDAS, CANTIDAD: v.CANTIDAD }), masAviso: (v) => vdFrase('cantidadMasEnAviso', { N: v.N }) };
 function vdResolverModelo(c) {
   const f = c.ficha;
   const p = c.plan;
@@ -189,6 +191,8 @@ function vdResolverModelo(c) {
   j.texto = cmDecodificarEntidades(j.texto);
   const antes = vcLineas(f.carrito, c.vendibles, PED_TOPES).lineas;
   const lineas = Array.isArray(j.lineas) ? vcLineas(j.lineas, c.vendibles, PED_TOPES).lineas : antes;
+  const recortes = c.recorte === true || !Array.isArray(j.lineas) ? [] : pedRecortes({ crudas: j.lineas, ficha: f.carrito, texto: p.textoCliente, lineas: lineas, vendibles: c.vendibles, maxCantidad: PED_TOPES.maxCantidad, norm: fvNorm, avisadas: f.cantidadAvisada, pedidos: f.pedidos });
+  if (recortes.length) return Object.assign(vdResolverModelo(Object.assign({}, c, { recorte: true, modeloResp: { candidates: [{ content: { parts: [{ text: JSON.stringify({ texto: '-', lineas: j.lineas, entrega: j.entrega || {} }) }] } }] } })), { recortes: recortes });
   const entrega = VD_ENTREGA.mezclarEntrega(f.entrega, j.entrega, c.modos, c.from);
   // `quiereHablar` del modelo deriva, salvo que el cliente siga con su pedido y hable de un envío dentro del país: entonces se descarta el texto del modelo («lo verá nuestra encargada»), se guarda la ciudad que dijo
   // y sigue el pedido pidiendo lo que falta. El envío al exterior y el pedido explícito de una persona siguen derivando.
@@ -200,7 +204,7 @@ function vdResolverModelo(c) {
     if (dentro.ciudad !== '' && entrega.ciudad === '' && !VD_ENTREGA.esRecojo(entrega.modo)) entrega.ciudad = dentro.ciudad;
   }
   // Una promesa de acción futura de la encargada o del equipo (dato `redaccion.promesaAPase`) se quita del texto y, más abajo, se convierte en un pase real; el pedido del turno se conserva.
-  const prom = vdPromesaDelModelo(sigueEnPais ? '' : j.texto);
+  const prom = vdPromesaDelModelo(sigueEnPais || c.recorte === true ? '' : j.texto);
   const textoModelo = prom.resto;
   const cambio = !vcMismoCarrito(antes, lineas);
   // EL QR SALE SOLO (Andres, 23/11/2026: «Enviar el QR solo»): cuando el pedido y la entrega quedan COMPLETOS en este turno (el carrito cambió o la entrega se completó ahora) y el cobro es REAL, el QR sale en este mismo turno
@@ -209,16 +213,19 @@ function vdResolverModelo(c) {
   const completoAhora = lineas.length > 0 && VD_ENTREGA.entregaCompleta(entrega);
   // Un pedido del catálogo web que queda completo con este mensaje (después de preguntar lo que faltaba) también sale solo: enviar el carrito ya es confirmar el pedido (Andres, 23/11/2026).
   // Con el QR VENCIDO el pedido completo también se cierra solo: en lugar del QR sale el camino de «sin QR» (aviso + botón).
-  const qrSolo = (c.cobro.modo === 'real' || c.cobro.qrVencido === true) && completoAhora && (cambio || !completoAntes) && !ipNoQuierePagarAun(fvNorm(p.textoCliente));
+  // Con unidades por confirmar (en este turno o ya avisadas de este pedido) el pedido no se cierra solo: sale con «Confirmar pedido».
+  const porConfirmar = c.recorte === true || pedCantidadAvisada(f.cantidadAvisada).some((k) => lineas.some((l) => k === f.pedidos + ':' + l.id));
+  const qrSolo = !porConfirmar && (c.cobro.modo === 'real' || c.cobro.qrVencido === true) && completoAhora && (cambio || !completoAntes) && !ipNoQuierePagarAun(fvNorm(p.textoCliente));
   // «¿Dónde pago?» es pedir el QR (solo con la opción `pinReemplazaDireccion`): con la entrega completa sale; incompleta, no (lo decide `VD_PEDIDO.cerrar`); con un QR abierto, `qr_pendiente`.
-  const cierre = f.cierre || ipQuierePagar(fvNorm(p.textoCliente)) || qrSolo || (vdPinReemplazaDireccion() && ipPreguntaDondePagar(fvNorm(p.textoCliente)));
+  const cierre = c.recorte === true ? false : f.cierre || ipQuierePagar(fvNorm(p.textoCliente)) || qrSolo || (vdPinReemplazaDireccion() && ipPreguntaDondePagar(fvNorm(p.textoCliente)));
   const base = { lineas: lineas, entrega: entrega, cierre: cierre, cambio: cambio, aviso: null, cancelarCobro: false };
   // Un QR abierto cuyo pedido ya no es el del cliente: SE CIERRA el cobro (aunque no diga «pagar») para que no pague un carrito viejo.
   const abierto = vdQrAbierto(c);
   const qrViejo = pedConNombres(f.qrCarrito, c.vendibles);
   const cambioConQr = abierto && !vcMismoCarrito(qrViejo, lineas);
   if (cambioConQr && c.cancelo === false) return Object.assign(base, { tipo: 'derivar', motivo: 'no_cancelo', aviso: null, cancelarCobro: true });
-  const cerrado = VD_PEDIDO.cerrar(c, base, abierto, cambioConQr);
+  if (porConfirmar && !cierre && completoAhora && (c.recorte === true || cambio || !completoAntes) && !(abierto && !cambioConQr)) return pedCarritoListoParaConfirmar(c, base, { noEntraron: [], descartadosServidor: 0, nota: '' }, cambioConQr);
+  const cerrado = c.recorte === true ? null : VD_PEDIDO.cerrar(c, base, abierto, cambioConQr);
   if (cerrado && cerrado.tipo === 'pedir_ubicacion') {
     // El texto del modelo acompaña al pedido de la ubicación (revisado; si no pasa, el fijo).
     const t0 = vdRedaccion(textoModelo, p.textoCliente, c.vendibles);
@@ -291,6 +298,10 @@ function vdResolverModelo(c) {
 }
 // La decisión del turno. `c` viene de `vdContexto()` (+ `modeloResp` y `cancelo`, que completa cada nodo). Devuelve { tipo, ... } con `aviso` (o null) y, cuando cambia la ficha, `patch`.
 function vdResolver(c) {
+  const r = vdDecidir(c);
+  return Array.isArray(r.recortes) && r.recortes.length ? pedConRecortes(c, r, r.recortes, vdAvisoConsulta(c, 'cantidad'), VD_RECORTES) : r;
+}
+function vdDecidir(c) {
   const p = c.plan;
   if (p.tipo === 'derivar') return Object.assign(vdDerivar(c, p.motivo), p.motivo === 'imagen_sin_coincidencia' ? { descripcion: typeof p.descripcion === 'string' ? p.descripcion : '' } : {});
   if (p.tipo === 'comprobante') return VD_COMPROBANTE.resolverComprobante(c);
