@@ -113,7 +113,7 @@
 // ESTABLE (B0): el `pedidoId` del pedido o `res-<fecha>-<tel4>-<huella>` de la reserva, nunca el `wamid` del aviso; la
 // anotación de la reserva la resuelve T7b según los `wamid` del aviso.
 const d = vmPrimero('Decidir turno') || {};
-const cfg = vmCfg();
+const cfg = frjConfig(vmCfg(), vmPrimero('Interpretar entrada'));
 // RESPUESTA COHERENTE (core, `rc*`): el dato `respuestaLibre` del tenant, saneado; apagado salvo `activo === true`.
 const rl = rcConfig(cfg.respuestaLibre);
 const t = vmPrimero('Interpretar entrada') || {};
@@ -172,7 +172,7 @@ function despachar() {
   if (a === 'promo') return aPromo();
   // Con un comprobante en espera, pedir una persona NO saca al cliente del cobro: el paso y el pedido se conservan.
   if (a === 'transferir' && /^el modo de cobro cambió: comprobante de un pedido simulado/.test(String(d.motivo))) return derivarPorCambioDeModo(pedidoDeLaReferencia() || en.pedido);
-  if (a === 'transferir') return derivar(d.motivo || 'derivación', en.paso === 'esperando_comprobante' && !!en.pedido, undefined, d.sinFraseMenu === true);
+  if (a === 'transferir') return derivar(d.motivo || 'derivación', en.paso === 'esperando_comprobante' && !!en.pedido, d.avisoExtra, d.sinFraseMenu === true, d.textoPropio);
   if (a === 'identidad') return aIdentidad();
   if (a === 'medio_no_leido') return aMedioNoLeido();
   if (a === 'imagen_sin_pendiente') return aImagenSinPendiente();
@@ -326,7 +326,7 @@ function delCliente(x, max) { return vmSinProhibidas(vmLinea(x, max), max); }
 // Sin áreas configuradas no se dice nada: nunca un texto fijo sobre un rubro que el negocio no declaró.
 function textoSinDelivery() {
   const areas = lista(cfg.areasSinDelivery).map((a) => vmSinProhibidas(vmLinea(a, 40), 40).toLowerCase());
-  return areas.length ? ' Por delivery no enviamos ' + unirY(areas) + '.' : '';
+  return (areas.length ? ' Por delivery no enviamos ' + unirY(areas) + '.' : '') + frjSufijo(cfg);
 }
 
 function lista(v) {
@@ -663,7 +663,7 @@ function mensajesDeCarta(enlace, area) {
   // El ejemplo sale de los dos primeros productos de la carta del negocio: nunca un plato de un cliente en el código común.
   const ejemplo = pdEjemploDePedido(carta);
   const cierreTxt = 'Escríbeme en un mensaje qué quieres y cuántos' + (ejemplo ? ' (por ejemplo: «' + ejemplo + '»)' : '')
-    + ' y si es para delivery o para recoger.' + textoSinDelivery();
+    + (cfg.recojoDesde ? '.' : ' y si es para delivery o para recoger.') + textoSinDelivery();
   return partes.map((p, i) => {
     const inicio = i === 0 ? 'Esta es nuestra carta:\n\n' : '';
     const fin = i === partes.length - 1 ? '\n\n' + cierreTxt : '';
@@ -857,10 +857,10 @@ function aBoton(b) {
   if (b.tipo === 'g') return pedirItem(String(b.partes[1]));
   if (b.tipo === 'f') return resolverForma(Number(p0), String(b.partes[1]));
   if (b.tipo === 'e') {
-    ponerModalidad(p0);
+    if (p0 === 'recojo' && cfg.recojoDesde) frjAnotar(cfg, notas); else ponerModalidad(p0);
     // Voz 05/10: un cambio de entrega por texto («prefiero recoger», «¿puedo cambiar al delivery?») se dice antes del resumen; el toque del botón de
     // entrega no lleva nota (el cliente acaba de elegir).
-    if (d.motivo === 'cambio_a_recojo') notas.push('Listo, cambié tu pedido a recojo en el local.');
+    if (d.motivo === 'cambio_a_recojo' && !cfg.recojoDesde) notas.push('Listo, cambié tu pedido a recojo en el local.');
     else if (d.motivo === 'cambio_a_delivery') notas.push('Listo, cambié tu pedido a delivery.');
     return mostrarPedido();
   }
@@ -1016,7 +1016,7 @@ function quitarSinDelivery() {
   if (quitados.length) {
     // Voz 05/10. Lo quitado NO vuelve solo si el cliente regresa a recojo: se le dice. Y si el carrito quedó vacío, también.
     const nombres = unirY(quitados.map((n) => '«' + n + '»'));
-    notas.push('Quité ' + nombres + ' de tu pedido porque no ' + (quitados.length > 1 ? 'los' : 'lo') + ' enviamos por delivery. Si cambias a recoger, puedes volver a agregar'
+    notas.push('Quité ' + nombres + ' de tu pedido porque no ' + (quitados.length > 1 ? 'los' : 'lo') + ' enviamos por delivery. ' + (cfg.recojoDesde ? 'Desde las ' + cfg.recojoDesde : 'Si cambias a recoger') + ', puedes volver a agregar'
       + (quitados.length > 1 ? 'los' : 'lo') + '.' + (en.carrito.length ? '' : ' Tu pedido quedó vacío: elige otra vez desde la carta.'));
   }
 }
@@ -1097,7 +1097,7 @@ function siguientePasoPedido() {
   if (!perm.length) return derivar('el local no acepta delivery ni recojo');
   if (perm.indexOf(en.entrega.entrega) < 0) {
     if (perm.length === 1) {
-      ponerModalidad(perm[0]);
+      ponerModalidad(perm[0]); frjAnotar(cfg, notas);
       return siguientePasoPedido();
     }
     en.paso = 'pedido_entrega';
@@ -1382,7 +1382,7 @@ function aExtraerPedido() {
   en.vacias = 0;
   en.aclaro = false;
   en.excepDelivery = false;
-  if (x.entrega && modalidades().indexOf(x.entrega) >= 0) ponerModalidad(x.entrega);
+  if (x.entrega && modalidades().indexOf(x.entrega) >= 0) ponerModalidad(x.entrega); else if (x.entrega === 'recojo') frjAnotar(cfg, notas);
   ['direccion', 'referencia', 'nombre'].forEach((k) => { if (x[k]) en.entrega[k] = textoDeDato(x[k], 160); });
   // Si el modelo deja la dirección vacía pero el texto SÍ trae rasgos de una dirección («Calle Sucre 12, déjalo con el guardia nomás»), la toma el código
   // (el texto entero, saneado: la instrucción de entrega queda con la dirección). Solo sin líneas de pedido en el mensaje.
@@ -1420,7 +1420,7 @@ function aclararOPasarConElLocal() {
   // «me ayudas con el pedido») que merecen la aclaración (LOW de la revisión de seguridad del PR #440).
   const explicito = pideUnaPersonaElTexto() || /\b(ayudenme|ayudeme|ayudennos|auxilio|socorro)\b/.test(n);
   const parecidoAEntrega = en.carrito.length > 0 && /\b(mand|envi|traig|traer|llev|domicil|delivery|recog|recoj|retir|buscar)/.test(n);
-  if (parecidoAEntrega && !explicito) {
+  if (parecidoAEntrega && !explicito && !cfg.recojoDesde) {
     ruta = 'boton:aclarar_entrega';
     en.paso = 'pedido_entrega'; // los botones de entrega valen en este paso
     mensajes = [preguntaDeEntrega(true)];
@@ -1634,7 +1634,7 @@ function confirmarPedido() {
   // producto ya no está, se muestra el resumen con la nota (no se confirma). Solo en ese caso raro el cliente recibe un mensaje más.
   const cambio = revalidarCarrito();
   quitarSinDelivery();
-  if (cambio) return mostrarPedido();
+  if (cambio || (cfg.recojoDesde && en.entrega.entrega === 'recojo')) return mostrarPedido();
   const completo = en.pendiente.length === 0 && en.carrito.length > 0 && en.entrega.entrega
     && !(en.entrega.entrega === 'delivery' && pdFaltanEntrega(en.entrega, perfil).length);
   // «Confirmar pedido» sin la ubicación compartida NUNCA confirma: se pasa con el local (ya se la pidió el mensaje de los datos).
@@ -2093,7 +2093,7 @@ function aCarrito() {
     ponerModalidad(quiere);
     if (quiere === 'delivery' && c.direccion) en.entrega.direccion = delCliente(c.direccion, 160);
   } else if (modalidades().length) {
-    notas.push(quiere === 'delivery' ? 'Por ahora no hacemos delivery: tu pedido sería para recoger en el local.' : 'Por ahora solo hacemos delivery.');
+    notas.push(quiere === 'delivery' ? 'Por ahora no hacemos delivery: tu pedido sería para recoger en el local.' : frjFrase(cfg) || 'Por ahora solo hacemos delivery.');
   }
   // La nota del carrito tampoco esquiva las palabras excluidas («con tequila»): no se guarda ni llega al restaurante, y se le dice.
   const nota = delCliente(c.nota, 200);

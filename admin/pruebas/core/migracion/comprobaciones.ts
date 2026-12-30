@@ -350,8 +350,8 @@ export const CAMPOS_PERMITIDOS_DEL_ESQUEMA: readonly string[] = [
  * (`core/texto/plegado.js`); comprobado que en el JSON solo cambia `jsCode` y que nodos y conexiones son los de origin/main. Sin camino nuevo del modelo a un envío. Revisado por `seguridad` (dos rondas; la segunda suma ɛ, ɾ y ʋ a la tabla).
  */
 export const HUELLAS_SIN_SALIDA_AL_CLIENTE: Readonly<Record<string, string>> = {
-  'venta-minima.qtaco.json': '71f5fb92-3c3b75dc-eda292df-1cbfc790-14ffe5ee-dd44e952-4d49f55d-986b286a',
-  'venta-minima.qtaco-3727.json': '3b40707c-d75ce613-e676cde6-3e3ce5d2-b458c222-48a387ab-56d4f591-5e921408',
+  'venta-minima.qtaco.json': 'e956c1b2-ea27219f-8074fdd8-787e5b5d-bae7fe44-cf7a8948-e6ab771e-05c45c69',
+  'venta-minima.qtaco-3727.json': '569eb6a6-e92e0cca-a624ab77-b2c2eac6-948e83a5-a4e9b4e6-e7d46a49-6e17b504',
 };
 
 export const huellaDeFlujo = (f: Flujo): string => createHash('sha256').update(JSON.stringify(f)).digest('hex');
