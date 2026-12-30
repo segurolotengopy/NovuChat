@@ -228,8 +228,8 @@ function vxRedaccionLibre(texto, textoCliente, c) {
   // Un rango con un extremo de OTRA familia («Televisores Alfa … con control remoto Alfa (Bs X a Bs Y según tamaño)», 20/12/2026: X es el precio del control): se quita ese paréntesis o esa oración y lo demás sale (`rxSinRangosDeOtraFamilia`).
   const sinRangos = rxSinRangosDeOtraFamilia(corregido, [].concat(Array.isArray(c.vendibles) ? c.vendibles : [], Array.isArray(c.vendiblesOtroMercado) ? c.vendiblesOtroMercado : []), vcNorm);
   if (sinRangos === '') return '';
-  // El «$» solo es el peso argentino: se pasa a «ARS» si el contexto del turno es argentino (mercado AR, o el texto dice ARS o pesos argentinos); nunca se vuelve boliviano ni queda suelto (podría leerse como dólares).
-  const esAR = c.mercado === 'AR' || /\bars\b|\bpesos\s+argentinos\b/i.test(corregido);
+  // El «$» solo es el peso argentino: se pasa a «ARS» si el contexto del turno es argentino (mercado AR, el texto dice ARS o pesos argentinos, o el cliente pidió la otra moneda y llegó el catálogo en ARS: ahí solo pasa a «ARS» el «$ N» que es un precio vivo en ARS); nunca se vuelve boliviano ni queda suelto (podría leerse como dólares).
+  const esAR = c.mercado === 'AR' || /\bars\b|\bpesos\s+argentinos\b/i.test(corregido) || (Array.isArray(c.vendiblesOtroMercado) && c.vendiblesOtroMercado.some((v) => v && v.moneda === 'ARS'));
   const formateado = rxFormatearImportes(sinRangos, precios, (cent, mon) => vcMonto(cent, mon), esAR);   // formato del sistema sin tocar la puntuación ni el resto del texto
   return rxHayDolarSuelto(formateado) ? '' : rxListaPorPrecio(vdListaEnLineas(formateado));   // el orden de precios lo pone el código
 }
