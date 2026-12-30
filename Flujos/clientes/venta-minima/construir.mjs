@@ -72,7 +72,8 @@ const fuenteDe = (ruta) => (Object.hasOwn(NODOS_EN_CORE, ruta) ? NODOS_EN_CORE[r
 const FUENTE_SESION = leer('../../src/core/sin-agente/sesion.js').trimEnd();
 const ORDEN_LIBS = ['comun', 'pedido', 'reserva', 'avisos', 'promos', 'cobro'];
 // Módulos comunes que se INCLUYEN (no se copian): viven en Flujos/src/modulos/<m>/ y van detrás de las librerías propias.
-const MODULOS_COMUNES = ['../../src/modulos/pedidos/qr-del-pedido.js', '../../src/core/medios/anuncio-por-titular.js'];
+const MODULOS_COMUNES = ['../../src/modulos/pedidos/qr-del-pedido.js', '../../src/core/medios/anuncio-por-titular.js',
+  '../../src/modulos/pedidos/franja-solo-delivery.js', '../../src/modulos/agenda/cancelar-reserva-enviada.js'];
 const LIB = [...ORDEN_LIBS.map((n) => leer(n === 'avisos' ? '../../src/core/sin-agente/avisos.js' : `src/lib/${n}.js`)), ...MODULOS_COMUNES.map((r) => leer(r))].map((t) => t.trimEnd()).join('\n\n');
 const COMUN = leer('src/lib/comun.js').trimEnd();
 // El miniCRM de Q'Taco (`vmProspectoCrm`): se pega SOLO delante de «Armar mensajes» (`+crm`), no en todos los nodos.
@@ -226,6 +227,23 @@ function dato(datos, ruta, donde) {
   return x;
 }
 
+// '' si el dato vale (o no está). «HH:MM-HH:MM», varias con coma, el fin después del inicio; dos que se tocan o se pisan darían una hora de recojo falsa.
+function validarFranjas(valor) {
+  if (valor === undefined || valor === '') return '';
+  if (typeof valor !== 'string') return 'debe ser texto';
+  if (valor.length > 100) return 'pasa de 100 caracteres';
+  const tramos = [];
+  for (const t of valor.split(',')) {
+    const m = /^\s*([01]?\d|2[0-3]):([0-5]\d)\s*-\s*([01]?\d|2[0-3]):([0-5]\d)\s*$/.exec(t);
+    if (!m) return `tiene un tramo mal escrito («${t.trim()}»; va «HH:MM-HH:MM»)`;
+    const [desde, hasta] = [Number(m[1]) * 60 + Number(m[2]), Number(m[3]) * 60 + Number(m[4])];
+    if (desde >= hasta) return `tiene un tramo que no termina después de empezar («${t.trim()}»)`;
+    tramos.push([desde, hasta]);
+  }
+  tramos.sort((a, b) => a[0] - b[0]);
+  return tramos.some((t, i) => i > 0 && t[0] <= tramos[i - 1][1]) ? 'tiene tramos que se tocan o se pisan: escríbalos como uno solo' : '';
+}
+
 function validarDatos(datos, archivo) {
   const errores = [];
   for (const [ruta, forma] of Object.entries(FORMAS)) {
@@ -251,6 +269,9 @@ function validarDatos(datos, archivo) {
     if (v.startsWith('=')) errores.push(`«configBase.${k}» empieza con «=» (n8n lo evaluaría como expresión)`);
     if (/["\\{}]/.test(v)) errores.push(`«configBase.${k}» trae una comilla doble, una barra invertida o una llave`);
   }
+  // FRANJAS DE SOLO DELIVERY: en el flujo un tramo mal escrito se ignora (la franja quedaría apagada sin aviso), así que aquí se rechaza.
+  const franjas = validarFranjas((datos.configBase || {}).franjasSoloDelivery);
+  if (franjas) errores.push(`«configBase.franjasSoloDelivery» ${franjas}`);
   // COBRO: los dos modos son excluyentes (prohibición 3 de CLAUDE.md). Se valida sobre los datos ya mezclados, así que la herencia cuenta.
   const cbz = datos.configBase || {};
   if (!MODOS_COBRO.includes(datos.modoCobro)) errores.push(`«modoCobro» debe ser ${MODOS_COBRO.join(', ')} (no «${datos.modoCobro}»)`);
