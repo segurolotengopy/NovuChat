@@ -286,10 +286,12 @@ const VX_ESQUEMA_RESPUESTA = Object.assign({}, FV_ESQUEMA_RESPUESTA, {
 });
 // EL CUERPO de la llamada al modelo (forma de Gemini; `mdPedido`, de `core/modelo/proveedor.js`, lo convierte a Anthropic), repartido para la CACHÉ DE PROMPT (Ajuste de Silvana n.º 6, botón de Andres 17/12/2026): `systemInstruction` lleva SOLO el bloque estable (`vxPromptEstable`) y el
 // último turno del cliente lleva su mensaje (parte 0) y el CONTEXTO DEL TURNO (parte 1, `vxContextoTurno`). El historial del modelo va en el MISMO formato que se le pide (`{"texto": …}`): en texto plano imitaba el texto plano y respondía sin JSON (#1032 de Walisuma).
+function vxSinPases(c) { const i = vdDato('derivacionIntros'); return kxSinPases(kxRecientes(c.ficha.hist, c.ahora, c.ficha.ultimoMs), [i.quiere_hablar, i.sin_avance], (t) => vxQuiereHablar(vcNorm(t)) && opSoloPidePersona(t) || opEsperaPersona(t), vdFrase('b.promptTrasElPase', {})); }
 function vxCuerpoModelo(c) {
   const temp = Number(c.base && c.base.temperatura);
   const generacion = { temperature: Number.isFinite(temp) && temp >= 0 && temp <= 1 ? temp : 0.4, maxOutputTokens: 1500, responseMimeType: 'application/json', responseSchema: VX_ESQUEMA_RESPUESTA };
-  return kxCuerpo(vxPromptEstable(c), kxContenidos(kxRecientes(c.ficha.hist, c.ahora, c.ficha.ultimoMs), vxContextoTurno(c), cbLinea(String(c.plan.textoCliente || '').replace(/<<<|>>>/g, ' '), 1500), 1500), generacion);
+  const h = vxSinPases(c);
+  return kxCuerpo(vxPromptEstable(c), kxContenidos(h.hist, vxContextoTurno(c) + (h.hubo && !h.pase.includes(vdFrase('derivacionNoSalio', { INTRO: '' }).trim()) ? '\n' + vdFrase('b.promptPaseAtendido', {}) : ''), cbLinea(String(c.plan.textoCliente || '').replace(/<<<|>>>/g, ' '), 1500), 1500), generacion);
 }
 // `vxModelo(base)` (el modelo es DATO del comercio, `modelo` de «Config base») vive en `externo-base.js` (agente A); el integrador quitó aquí la copia del agente B, que repetía la función.
 // Lo que queda en la memoria de la charla: sin números largos (un documento, un teléfono) ni enlaces.

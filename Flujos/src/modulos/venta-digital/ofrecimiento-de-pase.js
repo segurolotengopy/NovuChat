@@ -1,7 +1,7 @@
 // OFRECER RECEPCIÓN CON UNA CONDICIÓN DE VENTA (módulo Venta digital, prefijo `op`; botón de Andres, 28/12/2026: «Pasar solo si acepta»). «Si buscas por mayor, te paso con recepción» ofrece: sale completo y en ESE turno no pasa ni avisa.
 // El CÓDIGO recuerda en la ficha que ofreció (nunca el modelo) y el turno siguiente pasa si el cliente acepta o cumple la condición. 0 mensajes agregados. Dato del comercio `ofrecimientoSinPase: "true"`; ausente, todo sigue igual.
 // EN LA DUDA, PASA. El pase se retiene SOLO si se cumplen las tres cosas; en cualquier otro caso pasa y avisa como sin esta pieza (revisión del 29/12/2026: un vocabulario de palabras sueltas dejaba callados pagos y pedidos de persona):
-//   1. el ofrecimiento es de una clase cerrada (por mayor, ciudad del envío, capacidad del equipo), detrás del pase no queda nada o queda para qué es, y la respuesta no declara un dato que falta ni trae otra promesa;
+//   1. el ofrecimiento es de una clase cerrada (por mayor, ciudad del envío, monto exacto del envío, capacidad del equipo), detrás del pase no queda nada o queda para qué es, y la respuesta no declara un dato que falta ni trae otra promesa;
 //   2. el mensaje del cliente ES, entero, una consulta de compra (precio, disponibilidad, modelos, capacidad, envío antes de comprar): `opClienteCompra`;
 //   3. no hay un pedido, un QR ni un alias en curso, (`opPedidoEnCurso`; lo aplica quien llama).
 // Tampoco se retiene si un «sí» del cliente no se podría entender, porque la respuesta trae otra pregunta de sí o no.
@@ -10,7 +10,8 @@
 //   opRecuerdo(texto)                    → { f, c, k, s } del último ofrecimiento que salió, o null. `s`: un «sí» a secas lo acepta (no hay otra pregunta de sí o no en el mensaje).
 //   opDeFicha(x)                         → el recuerdo leído de la ficha, saneado (o null).
 //   opPedidoEnCurso(ficha)               → con un pedido, un QR o un alias abierto no se retiene, no se recuerda ni se acepta nada: el ofrecimiento pasa y avisa como sin esta pieza, y un «sí» es del pedido.
-//   opAcepta(recuerdo, texto, o)         → ¿el mensaje del cliente acepta? `o`: { nombraPieza, nombraLugar }.
+//   opAcepta(recuerdo, texto, o)         → ¿el mensaje del cliente acepta? `o`: { nombraPieza, nombraLugar, piezas }. Con el envío, en la duda, sí.
+//   opSigue(recuerdo, texto, ahora, caduca) → el ofrecimiento del envío que sigue esperando la ciudad, o null.
 const OP_ALGUIEN = '(?:recepcion|equipo|personas?|alguien|asesor(?:a|es)?|vendedor(?:a|es)?|encargad[oa]s?|agente|humano)';
 const OP_VERBO = '(?:(?:te|le|lo|la) (?:lo |la )?(?:paso|pasamos|derivo|derivamos|comunico|comunicamos|conecto|conectamos|transfiero|transferimos|confirmo|confirmamos|consulto|consultamos|cotizo|cotizamos|verifico|verificamos|reviso|revisamos)|lo (?:consulto|confirmo|cotizo|verifico|reviso)'
   + '|(?:te|le|lo|la) (?:puedo|podemos|podria|podriamos) (?:tambien )?(?:pasar|derivar|comunicar|conectar|transferir)|(?:puedo|podemos|podria|podriamos) (?:pasar|derivar|comunicar|conectar|transferir)(?:te|le|lo|la)|que (?:te|le) (?:pase|pasemos|derive|derivemos|comunique|comuniquemos|conecte|conectemos)|(?:te|le) ayudo a [a-z]+)';
@@ -53,11 +54,20 @@ function opEsOfrecimiento(o, palabras) { const x = opOfrece(o); return x !== nul
 function opSolo(n, palabras) { return n !== '' && n.split(' ').every((w) => palabras.has(w)); }
 const OP_MAYORISTA = new Set('al algo buscas busca buscan cantidad cantidades compra compras comprar con cotizar de desea deseas en es especiales eso grande grandes la lo mayor mayores mayorista mayoristas mayoreo muchas necesita necesitas negocio o para pedido por precio precios productos que quiere quieres reventa revender segun son tambien tu un una unidades varias vendemos venta volumen y'.split(' '));
 const OP_CONDICION_MAYOR = /^(?:lo que )?(?:buscas?|necesitas?|quieres?|deseas?|compras) /;
-const OP_CONDICION_CIUDAD = /^(?:me|nos) (?:dices|cuentas|indicas|das|pasas|confirmas|compartes) (?:que (?:producto|equipo|modelo) te interesa y )?(?:(?:a|en|para) )?(?:que|tu|la|su) (?:ciudad|localidad|provincia|destino|zona)(?: o (?:ciudad|localidad|provincia))?(?: (?:(?:de|en) )?(?:argentina|bolivia))?(?: (?:seria|es|estas|lo necesitas|lo quieres|quieres que llegue|te lo llevarias))?$/;
+const OP_CONDICION_CIUDAD = /^(?:me|nos) (?:dices|cuentas|indicas|das|pasas|confirmas|compartes) (?:(?:que|cual) (?:producto|equipo|modelo)(?: (?:te interesa|buscas|quieres|necesitas))? y )?(?:(?:a|en|para) )?(?:que|tu|la|su) (?:ciudad|localidad|provincia|destino|zona)(?: o (?:ciudad|localidad|provincia))?(?: (?:(?:de|en) )?(?:argentina|bolivia))?(?: (?:seria|es|estas|lo necesitas|lo quieres|quieres que llegue|te lo llevarias))?$/;
 const OP_CONDICION_CAPACIDAD = /^(?:(?:tu|su) (?:espacio|ambiente) es (?:muy |mas )?(?:grande|amplio)|(?:necesitas?|buscas?|quieres?) (?:(?:mas|mayor|otra) (?:capacidad|potencia)|algo mas grande))(?: que eso)?$/;
-function opComercial(c) { const n = opNorm(c).replace(/ tambien$/, ''); return OP_CONDICION_CIUDAD.test(n) || OP_CONDICION_CAPACIDAD.test(n) || OP_CONDICION_MAYOR.test(n) && OP_POR_MAYOR.test(n) && opSolo(n, OP_MAYORISTA); }
+// La voluntad de saber cuánto cuesta el envío: «Si quieres el monto exacto para tu ciudad, te paso con recepción» (29/12/2026).
+const OP_CONDICION_MONTO = /^(?:quieres|deseas|necesitas) (?:(?:saber|conocer|confirmar) )?(?:el|un) (?:monto|costo|precio|valor)(?: exacto)?(?: (?:del|de) envio)?(?: exacto)? (?:para|a|hasta) (?:tu|la) (?:ciudad|localidad|provincia|zona)$/;
+const OP_TEMA_ENVIO = /\b(?:envi\w*|encomiendas?|flete|transporte|delivery)\b/;
+const OP_LLEVA_ENVIO = /\b(?:cuanto|costo|monto|precio|valor|sale|cuesta|vale|tarifa|cotiz\w*)\b.*\b(?:envi\w*|encomienda|flete|mandar\w*|llega\w*)\b|\b(?:envi\w*|encomienda|flete)\b.*\b(?:cuanto|costo|monto|precio|valor|sale|cuesta|vale|cotiz\w*)\b/;
+// Delante de la condición, en la misma oración, solo se admite de qué depende el costo: «El costo exacto depende del tamaño del equipo y tu localidad; si me dices…».
+const OP_DEPENDE = /^[^a-z0-9]*(?:el )?(?:costo|precio|monto|valor)(?: exacto)?(?: del envio)? (?:depende|varia segun)(?: (?:del?|la|el|tu|su|y|tamano|peso|equipo|producto|localidad|ciudad|provincia|destino))+$/;
+// Lo que pide la condición ya está en el mensaje del cliente: preguntó cuánto cuesta el envío, o dijo su provincia y solo faltaba la ciudad. Entonces no se espera nada: pasa.
+function opYaCumplida(c, cliente) { const n = opNorm(cliente), k = opNorm(c); return OP_CONDICION_MONTO.test(k) && OP_LLEVA_ENVIO.test(n) || OP_CONDICION_CIUDAD.test(k) && !/\b(?:producto|equipo|modelo)\b/.test(k) && OP_PROVINCIA.test(n); }
+function opNueva(c) { const n = opNorm(c); return OP_CONDICION_MONTO.test(n) || OP_CONDICION_CIUDAD.test(n) && /^(?:me|nos) \w+ (?:que|cual) (?:producto|equipo|modelo) (?!te interesa)/.test(n); }
+function opComercial(c) { const n = opNorm(c).replace(/ tambien$/, ''); return OP_CONDICION_MONTO.test(n) || OP_CONDICION_CIUDAD.test(n) || OP_CONDICION_CAPACIDAD.test(n) || OP_CONDICION_MAYOR.test(n) && OP_POR_MAYOR.test(n) && opSolo(n, OP_MAYORISTA); }
 // Detrás del pase, nada o para qué es («para cotizarte precios mayoristas»). «…y te damos un descuento», «…así te contactan hoy» o «…porque ya confirmaron tu pago» afirman o prometen algo más.
-const OP_FIN = /^para (?:que (?:te )?(?:(?:lo |la )?(?:asesoren?|cotice|coticen|confirmen?|orienten?|revisen?|evaluen?)|den)|asesorar(?:te|le)?|atender(?:te|le)|ayudar(?:te|le)|confirmar(?:te|le|lo)?|consultar(?:lo)?|cotizar(?:te|le|lo|telo|selo)?|dar(?:te|le)|evaluar(?:lo)?|orientar(?:te|le)|revisar(?:lo)?|ver(?:lo)?)(?: |$)/;
+const OP_FIN = /^para (?:que (?:te )?(?:(?:lo |la )?(?:asesoren?|cotice|coticen|confirmen?|orienten?|revisen?|evaluen?)|den)|asesorar(?:te|le)?|atender(?:te|le)|ayudar(?:te|le)|confirmar(?:te|le|lo)?|consultar(?:lo)?|cotizar(?:te|le|lo|los|las|telo|selo)?|dar(?:te|le)|evaluar(?:lo)?|orientar(?:te|le)|revisar(?:los?|las?)?|ver(?:lo)?)(?: |$)/;
 const OP_FIN_RESTO = new Set('a ajusta al argentina bolivia busques cantidades cantidad capacidad caso con contigo cuadrados de del detalle el ese envio espacio especiales exacta exacto informacion interesen la las lo los mayor mayorista mayoristas mejor metros modelo monto necesitas necesites opcion opciones otra otras por potencia precio precios producto productos que quieras requieras se segun sobre tamano te tu una y'.split(' '));
 function opFinalidad(n) { const m = OP_FIN.exec(n), resto = m ? n.slice(m[0].length).trim() : ''; return m !== null && !/\btu (?!caso|espacio|tamano)/.test(n) && (resto === '' || opSolo(resto, OP_FIN_RESTO)); }
 // Otra promesa en el resto de la respuesta: alguien del comercio hará algo («ellos te avisan mañana», «te llaman hoy»).
@@ -67,7 +77,12 @@ const OP_PIEZA = '(?:aires?(?: acondicionados?)?(?: split)?(?: inverter)?|televi
 const OP_MEDIDA = '(?:(?:de )?\\d+ ?(?:btu|frigorias|fg|pulgadas|litros|m2|metros(?: cuadrados)?))';
 const OP_ESPACIO = '(?:(?:un |una |mi )?(?:ambiente|espacio|sala|cuarto|dormitorio|oficina|local|casa|habitacion)(?: (?:grande|chico|pequeno))?(?: ' + OP_MEDIDA + ')?|' + OP_MEDIDA + ')';
 const OP_LUGAR = '(?:argentina|bolivia|mi ciudad|otra ciudad|todo el pais|provincia|provincias|otras ciudades)';
+const OP_PROVINCIAS = '(?:salta|jujuy|tucuman|cordoba|santa fe|buenos aires|caba|mendoza|san juan|san luis|catamarca|la rioja|santiago del estero|chaco|corrientes|misiones|formosa|entre rios|la pampa|neuquen|rio negro|chubut|santa cruz|tierra del fuego|la paz|cochabamba|tarija|potosi|sucre|chuquisaca|oruro|beni|pando)';
+const OP_PROVINCIA = new RegExp('\\b' + OP_PROVINCIAS + '\\b');
 const OP_CONSULTAS = [
+  '(?:(?:soy|somos|escribo|consulto) )?(?:de|desde) ' + OP_PROVINCIAS + '(?: (?:argentina|bolivia))?',
+  '(?:necesito|quiero|quisiera|me (?:pasas|pasan|mandas|envias|compartes)) (?:el |su |tu )?catalogo con (?:los )?precios',
+  '(?:(?:para|quiero|quisiera|queria) )?consultar (?:(?:x|por|sobre) )?(?:el |los )?precios?(?: de (?:los |sus )?' + OP_PIEZA + ')?(?: para (?:importar|llevar|comprar|enviar) (?:a|en|desde) ' + OP_LUGAR + ')?',
   '(?:cual es |que )?(?:el |los )?(?:precios?|costo)(?: (?:tiene|tienen))?(?: (?:de(?:l)?|por) (?:(?:el|la|los|las|un|una) )?' + OP_PIEZA + '(?: ' + OP_MEDIDA + ')?)?',
   'cuanto (?:cuestan?|valen?|salen?)(?: (?:el|la|los|las|un|una) ' + OP_PIEZA + '(?: ' + OP_MEDIDA + ')?)?',
   '(?:los |el )?precios?(?: publicados?)? (?:son|es) (?:por unidad|unitarios?)',
@@ -85,7 +100,7 @@ const OP_CONSULTAS = [
 ];
 const OP_ES_CONSULTA = new RegExp('^(?:' + OP_CONSULTAS.join('|') + ')$');
 const OP_SALUDO = /^(?:(?:hola|buenas|buenos|buen|dias?|tardes|noches|como estas|como estan|por favor)(?: |$))+/;
-const OP_DESPIDE = /(?:(?:^| )(?:por favor|porfa|gracias|muchas gracias))+$/;
+const OP_DESPIDE = /(?:(?:^| )(?:por favor|porfa|x ?favor|gracias|muchas gracias))+$/;
 function opClienteCompra(t) {
   const partes = opLlano(String(t === undefined || t === null ? '' : t).replace(/²/g, '2')).replace(/(\d)[.,](?=\d{3}(?!\d))/g, '$1').split(/[?¿!¡;\n]|\.(?!\d)|\by\b/)
     .map((x) => opNorm(x).replace(OP_SALUDO, '').replace(OP_DESPIDE, '').trim()).filter((x) => x !== '');
@@ -99,9 +114,16 @@ function opPasaSiempre(texto, cliente, marca) {
   if (marca !== true && !OP_GRAVE.test(opNorm(cliente)) && !OP_LAMENTA.test(opNorm(texto).replace(/\b(?:no hay|sin|ningun) (?:ningun )?(?:problemas?|inconvenient\w*)\b/g, ' '))) return false;
   return rxLineasUnidas(texto).some((l) => rxPartes(l).some((o) => opOfrece(o) !== null));
 }
+// Lo que la oración dice antes del pase: nada más que la condición o, delante de ella, de qué depende el costo del envío.
+function opSoloCondicion(l) {
+  const m = /^([^]*?)(?:;|,|\.)\s*(si [^]*)$/.exec(l);
+  return /^[^a-z0-9]*(?:(?:y|o|pero|ademas),? )?(?:si [^]*)?$/.test(l) || m !== null && OP_DEPENDE.test(m[1].replace(/\//g, ' ')) && !/[;.]/.test(m[2]);
+}
 function opSinOfrecimientos(texto, cliente, palabras) {
   if (OP_FALTA_DATO.test(opLlano(texto)) || !opClienteCompra(cliente)) return texto;
-  const r = opRecuerdo(texto, palabras), queda = rxLineasUnidas(texto).map((l) => rxPartes(l).filter((o) => { const x = opEsOfrecimiento(o, palabras); return x === null || !opComercial(x.c) || !/^[^a-z0-9]*(?:(?:y|o|pero|ademas),? )?(?:si [^]*)?$/.test(opLlano(x.resto)); }).join(' ')).join('\n');   // lo que la oración diga antes de la condición («Ya avisé a recepción, y si…») se queda, y pasa
+  const r = opRecuerdo(texto, palabras), queda = rxLineasUnidas(texto).map((l) => rxPartes(l).filter((o) => { const x = opEsOfrecimiento(o, palabras); return x === null || !opComercial(x.c) || opYaCumplida(x.c, cliente) || !opSoloCondicion(opLlano(x.resto)); }).join(' ')).join('\n');   // lo que la oración diga antes de la condición («Ya avisé a recepción, y si…») se queda, y pasa
+  const varios = rxLineasUnidas(texto).flatMap((l) => rxPartes(l)).map((o) => opEsOfrecimiento(o, palabras)).filter((x) => x !== null);
+  if (varios.length > 1 && varios.some((x) => opNueva(x.c))) return texto;   // la ficha recuerda UNO: con dos distintos, un «sí» no diría cuál
   return r === null || !r.s || OP_PROMETEN.test(opNorm(queda)) ? texto : queda;
 }
 function opPideMayor(n) { return /\b(?:(?:por|al) (?:el )?mayor|mayorista\w*|mayoreo|reven\w*|para (?:mi |un |el |nuestro )?negocio|varias unidades)\b/.test(n) || /\b(?:[5-9]|\d{2,4}) (?:unidades|piezas|cajas|equipos|aires|televisores)\b/.test(n); }
@@ -112,9 +134,9 @@ function opRecuerdo(texto, palabras) {
   // Una pregunta con «cuál», «qué», «cuántos»… no se contesta con «sí»; cualquier otra, sí: entonces el «sí» a secas es de ella.
   const otra = partes.some((o, k) => ofrece[k] === null && /\?/.test(o) && !/^\s*(?:(?:a|en|para|de|con|por) )?(?:que|cual|cuales|cuant[oa]s?|donde|como|cuando)\b/.test(opLlano(o.slice(o.lastIndexOf('¿') + 1))));
   const c = opNorm(ofrece[i].c);
-  return { f: partes[i].trim().replace(/[\s.]+$/, '').slice(0, 160), c: c.slice(0, 160), k: OP_POR_MAYOR.test(c) ? 'mayor' : OP_CIUDAD.test(c) ? 'ciudad' : '', s: !otra && !ofrece[i].doble };
+  return { f: partes[i].trim().replace(/[\s.]+$/, '').slice(0, 160), c: c.slice(0, 160), k: OP_POR_MAYOR.test(c) ? 'mayor' : OP_CIUDAD.test(c) ? 'ciudad' : OP_CONDICION_MONTO.test(c) ? 'monto' : '', s: !otra && !ofrece[i].doble };
 }
-function opDeFicha(x) { return x && typeof x === 'object' && typeof x.f === 'string' && x.f !== '' && typeof x.c === 'string' ? { f: x.f.slice(0, 160), c: x.c.slice(0, 160), k: x.k === 'mayor' || x.k === 'ciudad' ? x.k : '', s: x.s === true } : null; }
+function opDeFicha(x) { return x && typeof x === 'object' && typeof x.f === 'string' && x.f !== '' && typeof x.c === 'string' ? { f: x.f.slice(0, 160), c: x.c.slice(0, 160), k: x.k === 'mayor' || x.k === 'ciudad' || x.k === 'monto' ? x.k : '', s: x.s === true, ...(x.ms > 0 ? { ms: x.ms } : {}) } : null; }
 // El ofrecimiento vale un rato: `antes`, la hora del mensaje anterior del cliente; sin ella, no vale.
 function opVigente(antes, ahora, caduca) { return antes > 0 && ahora - antes <= caduca; }
 function opPedidoEnCurso(f) { return (f.carrito || []).length > 0 || (f.qrCarrito || []).length > 0 || f.aliasEstado === 'pedido' || f.aliasEstado === 'abierto'; }
@@ -124,11 +146,24 @@ const OP_ASIENTE = /^(?:(?:ah|hola|bueno|muy bien|buenas) )*(?:si[si]*p?|dale|cl
 const OP_CORTESIA = /\b(?:si[si]*p?|dale|claro|supuesto|va|que|por|favor|porfavor|porfa|porfis|de|acuerdo|esta|bien|me|parece|una|oka?y?|listo|perfecto|genial|excelente|adelante|acepto|ya|bueno|muy|muchas|gracias|gustaria|quisiera|quiero|eso|ah|hola|buenas|hagale|hazlo|ayudame|ayudas|ayuden)\b/g;
 const OP_RECHAZA = /^(?:no|nop|nada|ningun[oa]?|todavia no|aun no|mas tarde|luego|despues|gracias)\b|\bno (?:gracias|hace falta|es necesario|por ahora|quiero|necesito|busco)\b/;
 const OP_OTRO_TEMA = /\b(?:precios?|cuesta\w*|valen?|catalogo|fotos?|btu|frigorias|envios?|modelos?|garantias?|pagar|qr|direccion|horarios?|instalacion)\b/;
+const OP_CIERRA = /^(?:oka?y?|bueno|listo|perfecto|genial|excelente|ya|esta bien) (?:muchas )?gracias$/;
+const OP_SOLO_NO = new Set('no nop nada todavia aun mas tarde luego despues por ahora hace falta es necesario gracias muchas'.split(' '));
+// ¿El mensaje es, ENTERO, el producto (sus palabras del catálogo, un color, una medida) con las palabras de relleno que ya usan las coincidencias? Una palabra de más («billetera bariloche») y no lo es.
+function opSoloProducto(texto, piezas) {
+  const junta = (x) => opNorm(String(x).replace(/²/g, '2').replace(/(\d)[.,](?=\d{3}(?!\d))/g, '$1')), catalogo = ddConRaiz(piezas.flatMap((v) => junta(v.nombre + ' ' + (v.area || '')).split(' ')));
+  return junta(texto).replace(new RegExp('\\b(?:' + OP_PIEZA + '|' + OP_MEDIDA + ')(?= |$)', 'g'), ' ').split(' ').every((w) => w === '' || [CZ_FUERA, DD_VACIAS, DD_ETIQUETAS].some((c) => c.has(w)) || [catalogo, DD_COLORES].some((c) => c.has(w) || c.has(ddRaiz(w))));
+}
+// EL ENVÍO (botón de Andres, 29/12/2026, «Cambiar la regla»): el turno siguiente PASA, salvo que el mensaje sea, entero, un rechazo, un saludo, una consulta de compra o solo el producto. Nada de adivinar cómo se escribe una ciudad.
+function opAceptaEnvio(r, texto, n, o) {
+  if (o.nombraLugar === true || OP_PROVINCIA.test(n) || r.k === 'monto' && (OP_LLEVA_ENVIO.test(n) || /\b(?:monto|costo|exacto)\b/.test(n))) return true;   // «¿cuánto sale el envío?» es querer el monto
+  if (opSolo(n, OP_SOLO_NO) || OP_CIERRA.test(n) || n.replace(OP_SALUDO, '') === '' || opClienteCompra(texto)) return false;
+  return n.replace(OP_CORTESIA, ' ').trim() === '' ? r.s : !opSoloProducto(texto, o.piezas || []);
+}
 function opAcepta(r, texto, o) {
   const n = opNorm(texto);
+  if (r && n !== '' && (r.k === 'ciudad' || r.k === 'monto')) return opAceptaEnvio(r, texto, n, o);
   if (!r || n === '' || OP_RECHAZA.test(n)) return false;
   if (/\b(?:pasame|pasarme|comunicame|derivame|conectame|recepcion)\b/.test(n)) return true;
-  if (r.k === 'ciudad' && o.nombraLugar === true) return true;
   const asiente = OP_ASIENTE.test(n), resto = n.replace(OP_CORTESIA, ' ').replace(/\s+/g, ' ').trim();
   if (/[?¿]/.test(String(texto)) || /^(?:que|cual|cuales|cuanto|cuanta|como|donde|cuando|tienen|tienes|hay|hacen|aceptan)\b/.test(resto) || /\b(?:pero|cuanto|cual)\b/.test(n)) return false;
   // Cumple la condición: por mayor (o una cantidad), o la palabra con la que termina la condición («…es muy grande» → «sí, es grande»).
@@ -136,7 +171,26 @@ function opAcepta(r, texto, o) {
   const ultima = r.c.split(' ').filter((w) => w.length >= 5).pop() || '';
   if (r.k === '' && ultima !== '' && n.split(' ').some((w) => w.length >= 5 && w.slice(0, 6) === ultima.slice(0, 6))) return true;
   if (OP_ES_DEL_PEDIDO.test(n)) return false;   // después de la condición cumplida: «sí, quiero pagar con tarjeta» repite lo ofrecido; «sí, confirmo» es del pedido
-  if (r.k === 'ciudad' && resto !== '' && resto.split(' ').length <= 5 && o.nombraPieza !== true && !/\d/.test(resto) && !OP_OTRO_TEMA.test(resto)) return true;   // «a Rafaela», una ciudad que la lista del comercio no trae
-  if (resto === '') return asiente && r.s && !/^(?:oka?y?|bueno|listo|perfecto|genial|excelente|ya|esta bien) (?:muchas )?gracias$/.test(n);
+  if (resto === '') return asiente && r.s && !OP_CIERRA.test(n);
   return asiente && r.s && resto.split(' ').length <= 6 && o.nombraPieza !== true && !/\d/.test(resto) && !OP_OTRO_TEMA.test(resto);
 }
+// El ofrecimiento del envío sigue esperando la ciudad mientras no pase, no lo rechacen y no caduque. Un «sí» ya no es suyo (`s: false`).
+function opSigue(r, texto, ahora, caduca) { return r && (r.k === 'ciudad' || r.k === 'monto') && r.ms > 0 && opVigente(r.ms, ahora, caduca) && !opSolo(opNorm(texto), OP_SOLO_NO) ? Object.assign({}, r, { s: false }) : null; }
+// EL CLIENTE ESPERA A UNA PERSONA («¿ya me van a atender?», «nadie me responde», «sigo esperando la llamada»): el mensaje entero, sobre el texto normalizado. Lo decide el código: el modelo ya no ve en su historial el pase anterior.
+// Preguntar si lo van a atender, decir que NO pasó o que espera. «Ya me atendieron» y «alguien me escribió» cuentan que sí pasó: no son una espera.
+const OP_ATIENDEN = '(?:ha |han )?(?:atiend|contest|respond|llam|escrib|contact|atend)(?:en|an|e|a|o|io|ieron|aron|ido|ado)|(?:ha |han )?escrito';
+const OP_ATENDER = '(?:atender|contestar|responder|llamar|escribir|contactar)';
+const OP_ESPERA = new RegExp('^(?:(?:' + [
+  '(?:ya |cuando |a que hora |en cuanto tiempo |todavia no |aun no |no )?(?:me|nos) (?:van a|va a) ' + OP_ATENDER,
+  '(?:ya|cuando|a que hora) (?:me|nos) (?:atienden|contestan|responden|llaman|escriben|contactan)',
+  '(?:ya |todavia |aun |recepcion )?(?:nadie|no) (?:(?:me|nos) )?(?:todavia )?(?:' + OP_ATIENDEN + ')',
+  '(?:(?:sigo|seguimos|estoy|estamos|aun|todavia) )+esperando(?: (?:(?:una |la |su )?(?:respuesta|llamada)|que me \\w+))?',
+  'hace (?:\\w+ ){1,4}que (?:espero|esperamos|estoy esperando|estamos esperando)',
+  '(?:sigo|seguimos|estoy|estamos) sin respuesta', 'me (?:dejaron|han dejado) en visto',
+].join('|') + '))(?: (?:o no|ya|ahora|todavia|aun|por favor|porfa|(?:desde|hace) (?:\\w+ ){0,2}\\w+)){0,3}$');
+function opEsperaPersona(t) { return OP_ESPERA.test(opNorm(t).replace(/^(?:(?:y|pero|oye|disculpa|hola|buenas|buenos dias|buenas tardes|buenas noches) )+/, '')); }
+// ¿El mensaje ENTERO es solo el pedido de una persona? Si trae algo más («…, mi heladera llegó rota»), se queda en el historial que ve el modelo.
+const OP_PIDE_PERSONA = new Set('hola buenas buenos dias tardes noches por favor porfa gracias ya ahora mejor quiero quisiera necesito prefiero deseo puedo podria me gustaria pueden puede hablar que atienda atiendan atiende comunicarme comunicame comuniquenme pasame pasar pasas pasarme derivame conectame ponme llamen llamenme con a un una el la alguien persona humano humana asesor asesora vendedor vendedora encargado encargada recepcion real del de equipo tienda ventas ayuda'.split(' '));
+function opSoloPidePersona(t) { return opSolo(opNorm(t), OP_PIDE_PERSONA); }
+// La marca `quiereHablar` habla SOLO del mensaje de este turno: tras un pase reciente, un saludo o una consulta de compra (listas cerradas) no pide una persona aunque el modelo la marque por el historial. En la duda («sí», «dale»), vale.
+function opMarcaHeredada(huboPase, texto) { const n = opNorm(texto); return huboPase === true && !OP_GRAVE.test(n) && (/^(?:hola|buen)/.test(n) && n.replace(OP_SALUDO, '').trim() === '' || opClienteCompra(texto)); }
