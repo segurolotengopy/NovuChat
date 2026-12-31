@@ -13,7 +13,7 @@ sin enviar nada.
 
 ## Latencia
 
-La ráfaga **agrega espera**: cada texto aislado responde `esperaRafagaSeg` más tarde (2 s por defecto, acotada de 1 a 5). Si la consulta falla
+La ráfaga **agrega espera**: cada texto aislado responde `esperaRafagaSeg` más tarde (2 s por defecto, acotada de 1 a 5; un flujo puede pedir hasta 8 con la opción `topeSeg` del armado, y hoy solo Casa Bermejo la usa, con 8 s, botón de Andres del 31/12/2026: se unen textos separados por 7,5 s o menos). Si la consulta falla
 responde solo, y eso tarda hasta ≈ +6,3 s más (3000 ms × 2 intentos + 300 ms entre ellos) sobre la espera. Es el precio de ahorrar n-1 mensajes en
 una ráfaga; los medios, botones y los flujos con el interruptor apagado no esperan.
 

@@ -76,8 +76,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 30/12/2026: re-fijadas SOLO por el saludo de dos mensajes seguidos y la presentación repetida en el primer mensaje (`core/texto/saludo-repetido.js`, «Armar mensajes»); sin cambio de nodos; 0 mensajes agregados.
   // 31/12/2026: re-fijadas SOLO por la presentación que el modelo repite tras un saludo con emoji (`sinRepetir` en «Armar mensajes»); sin cambio de nodos; 0 mensajes agregados.
   // 31/12/2026: re-fijadas SOLO porque un saludo pegado («Buendia») no es un nombre (`saludo-repetido.js`, una línea de «Armar mensajes»); sin cambio de nodos ni de mensajes.
-  'casa-bermejo.json': 'c79c9594-aca006cf-9e08078c-a3e0c647-b432ba05-090579b4-c609a3f9-874fcd67'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '1f1abe6d-d5c106c6-98a0e638-a5da0ea9-a49e8bb3-a6fef035-e90ce450-ec3b6ae4'.replace(/-/g, ''),
+  // 31/12/2026: re-fijadas SOLO por la espera de la ráfaga de 8 s (botón de Andres): el tope de «Esperar ráfaga» y «Agrupar ráfaga» y el dato `esperaRafagaSeg`; sin cambio de nodos ni de mensajes.
+  'casa-bermejo.json': '849be314-5e174433-e4722934-d6fb5536-1e46b142-d4e6a87a-38c6f45e-40b22cf4'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '5db8c18e-d6d10a08-0f1faafb-c7a45d6c-6180c410-bd86e76a-dd568a4d-4f608d2c'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
