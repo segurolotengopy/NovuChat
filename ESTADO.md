@@ -8,25 +8,25 @@
 > bitácora del mes. **Nunca contiene secretos**: solo estado, decisiones y
 > próximos pasos. (`Analisis/41` §5.5 y §9.4.)
 
-**Última actualización:** 2026-12-30, madrugada. Armado desde git, GitHub, la bitácora y lo informado por la
+**Última actualización:** 2026-12-31, tarde. Armado desde git, GitHub, la bitácora y lo informado por la
 Sesión Principal; `./scripts/estado-generado.sh` **no se corrió**. Publicaciones, pruebas por WhatsApp,
 staging y Meta son informados. Detalle en `bitacora/2026-12.md`.
 
 ## En producción
 
-- **Servidor y consola:** `v0.49.0` (`18ac8024`). En `main` y **fuera** de esa versión: #1506 (recibo con
-  NovuTienda, apagado) y #1507 (script de accesos). «Abrir CRM» y el retiro de contactos, apagados. La copia
+- **Servidor y consola:** `v0.50.0` (`da1d9045c`). «Abrir CRM» y el retiro de contactos, apagados. La copia
   hacia el CRM propio, encendida en seis comercios desde el 28/12.
-- **Casa Bermejo:** vivo = `84c31d34d`, 90 nodos (29/12 23:38). Guion vigente para todos: el breve (versión 3,
-  anterior 1), con la guía por m². Su nombre y su guion se leen de la base: publicar el flujo no los cambia.
-  En la prueba real el catálogo salió largo (unos 20 modelos); corrección en borrador, sin activar. Sin
-  verificar: compra completa, precio «desde», aviso con ciudad tras «gracias», teléfono +54, QR vencido y
-  anuncio.
+- **Casa Bermejo:** vivo = `5d47ac69b`, 90 nodos (31/12 13:07). Guion vigente: versión 5 (desde el 30/12 12:30;
+  anterior 4). Su nombre y su guion se leen de la base: publicar el flujo no los cambia. Probado el 31/12: una
+  sola presentación y dos textos separados por 6,8 s con una sola respuesta. Límite: seis o más textos en más de
+  30 s pueden perder el primero. Sin verificar: compra completa, precio «desde», aviso con ciudad tras
+  «gracias», teléfono +54, QR vencido y anuncio.
 - **Q'Taco (…3727):** vivo = `da1d9045c`, 86 nodos (30/12 00:19). De 10:00 a 12:00, solo delivery; cancelar una
   reserva ya enviada pasa con recepción. Probado: texto de la promo de tortas. Sin verificar: un pedido dentro
   de la franja y la cancelación. Un QR de recojo anterior a la franja sigue valiendo en ella.
-- **Walisuma:** vivo = `1513702a7`, 89 nodos (29/12 21:51); sábado en Santa Cruz respondido bien.
-  Despedida por consola encendida para todos. Sin verificar en esta versión: pedido completo con QR, QR
+- **Walisuma:** vivo = `b185f9090`, 89 nodos (31/12 15:07); precio más catálogo responde precios y botón en un
+  mensaje (15:17). Menores: «estuches para laptop» puede listar otras piezas; «portapasaportes» junto sale sin
+  precios. Despedida por consola encendida para todos. Sin verificar en esta versión: pedido completo con QR, QR
   vencido y anuncio.
 - **Consola (29/12 21:10):** sábado de Walisuma 10:00–17:00 y trato de Casa Bermejo «tú»; los asistentes
   todavía no leen esos dos datos.
@@ -39,6 +39,8 @@ staging y Meta son informados. Detalle en `bitacora/2026-12.md`.
 
 - **#1504** (protección de la conversación, apagada): abierto, revisiones APTO.
 - **#1513** (nodos de Casa Bermejo sin los comentarios de sus fuentes): abierto.
+- **#1521** (marca ajena en Casa Bermejo): de lado por decisión de Andres (30/12), sin publicar; se retoma solo si
+  aparece con clientes reales.
 - **Recibo con NovuTienda:** cuatro pruebas conformes en staging, en los dos sistemas; bandera apagada.
   Falta: ver la pantalla de la consola, conexión de producción, versión de servidor y encender.
 - **Avisos a recepción:** dos plantillas nuevas (consulta y confirmación) en revisión de Meta; las
@@ -46,7 +48,8 @@ staging y Meta son informados. Detalle en `bitacora/2026-12.md`.
 
 ## Lo próximo
 
-1. Casa Bermejo: activar la corrección del catálogo largo (con botón) y comprobar una compra completa.
+1. Casa Bermejo: comprobar una compra completa y el catálogo general con el guion vigente; ampliar la ventana
+   de vecinos del servidor a 40-45 s.
 2. Cerrar #1504 y #1513.
 3. Q'Taco: decidir horario y días de «Q'Taco Mañanas» y el pedido anticipado para después de las 12:00.
 4. Reporte de anuncios, después de lo pendiente con Casa Bermejo (venta = la que confirma una persona).
