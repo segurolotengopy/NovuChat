@@ -75,9 +75,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 30/12/2026: re-fijadas SOLO por la cantidad recortada, que se dice y pasa con recepción (`pedido-de-venta.js` y su enganche); con cantidades que entran, el texto es el mismo; 0 nodos, 0 mensajes al cliente y +1 aviso solo en ese caso.
   // 30/12/2026: re-fijadas SOLO por el saludo de dos mensajes seguidos y la presentación repetida en el primer mensaje (`core/texto/saludo-repetido.js`, «Armar mensajes»); sin cambio de nodos; 0 mensajes agregados.
   // 31/12/2026: re-fijadas SOLO por la presentación que el modelo repite tras un saludo con emoji (`sinRepetir` en «Armar mensajes»); sin cambio de nodos; 0 mensajes agregados.
-  // 31/12/2026: re-fijadas SOLO porque un saludo pegado («Buendia») no es un nombre (`nombre-y-documento.js`, `saludo-repetido.js`, una línea de «Armar mensajes»); sin cambio de nodos ni de mensajes.
-  'casa-bermejo.json': '29cffa9c-b90f949c-5cd10283-37f64229-15feb05d-7f40e30c-9055a328-98d462b0'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': 'bcc16eb2-30994e9e-3dad51b9-4d129f9c-171a9462-bc4149ee-7ec26607-507f1808'.replace(/-/g, ''),
+  // 31/12/2026: re-fijadas SOLO porque un saludo pegado («Buendia») no es un nombre (`saludo-repetido.js`, una línea de «Armar mensajes»); sin cambio de nodos ni de mensajes.
+  'casa-bermejo.json': 'c79c9594-aca006cf-9e08078c-a3e0c647-b432ba05-090579b4-c609a3f9-874fcd67'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '1f1abe6d-d5c106c6-98a0e638-a5da0ea9-a49e8bb3-a6fef035-e90ce450-ec3b6ae4'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
