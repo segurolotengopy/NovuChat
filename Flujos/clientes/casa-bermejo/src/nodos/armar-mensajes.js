@@ -116,13 +116,15 @@ const lugarSaludo = !fichaAntes.saludado && presentacion !== null && ceMercadoDe
 const nombreSaludo = fichaAntes.saludado ? '' : vxNombreDeSaludo(lugarSaludo === '' || presentacion === null ? textoSaludo : textoSaludo.replace(presentacion[0], presentacion[1] + ' ' + presentacion[2]), c.vendibles);   // con un lugar de la lista, «soy Matías de Mendoza» se lee como «soy Matías» (el nombre válido es un tramo solo)
 const lugarDelSaludo = nombreSaludo !== '' ? lugarSaludo : '';
 const saludo = vdSaludo(lugarDelSaludo !== '' ? fgT('saludoLugar' + (/\b(?:live|en vivo|del vivo|transmision)\b/.test(vcNorm(textoSaludo)) ? 'Live' : ''), { NOMBRE: String(nombreSaludo), NEGOCIO: String(negocio), LUGAR: lugarDelSaludo }) : nombreSaludo !== '' ? fg('saludoConNombre', { NOMBRE: String(nombreSaludo), NEGOCIO: String(negocio) }) : fg('saludoSinNombre', { NEGOCIO: String(negocio) }), base, String(nombreSaludo), fg('saludoConNombre', { NOMBRE: String(nombreSaludo), NEGOCIO: String(negocio) }));
-const stB = stCrear(negocio, vcNorm(String(c.plan.textoCliente || ''))), sinSaludoDelModelo = stB.sinSaludoDelModelo;   // saludos y autopresentación repetidos del modelo (`core/texto/saludo-repetido.js`)
-const conSaludo = (cuerpo) => (fichaAntes.saludado ? cuerpo : saludo + '\n\n' + (lugarDelSaludo !== '' ? sinSaludoDelModelo(stB.sinPresentacion(cuerpo)) : cuerpo));
+// Con el saludo de nombre y lugar del código («Soy Matías de Mendoza») el modelo no saluda de nuevo: se quita la frase de bienvenida con que abre su texto («¡Hola Matías, buen día!», «¡Hola Matías, bienvenido desde Mendoza! 👋»: saludos, nombres propios, «desde/de/a» + nombre propio y los emojis que la cierran), una o dos veces, solo cuando queda algo detrás. Si la frase sigue con otra cosa («¡Hola Matías, qué bueno que nos escribes desde Mendoza!», «Hola, ¿qué buscas?»), se quita solo el saludo y el vocativo hasta la coma, y lo demás queda entero con su mayúscula. Sin saludo, el texto queda como estaba.
+const SALUDO_DE_MODELO = /^\s*¡?(?:[Hh]ola|[Bb]uen(?:os)? [Dd][ií]as?|[Bb]uenas(?: [Tt]ardes| [Nn]oches)?|[Bb]ienvenid[oa]s?)(?:[\s,]+(?:[Hh]ola|[Bb]uen(?:os)? [Dd][ií]as?|[Bb]uenas(?: [Tt]ardes| [Nn]oches)?|[Bb]ienvenid[oa]s?|\p{Lu}\p{Ll}+|(?:desde|de|a) (?:(?:el|la|los|las) )?(?:\p{Lu}\p{Ll}+|live)))*\s*[!.]+(?:\s*\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}️]*)*\s*(?=\S)/u;
+const CABEZA_DE_SALUDO = /^\s*(¡?)(?:[Hh]ola|[Bb]uen(?:os)? [Dd][ií]as?|[Bb]uenas(?: [Tt]ardes| [Nn]oches)?|[Bb]ienvenid[oa]s?)(?:[\s,]+\p{Lu}\p{Ll}+)*\s*,\s*([¿¡]?)(\p{L})/u;
+const sinSaludoDelModelo = (cuerpo) => { let x = String(cuerpo); for (let i = 0; i < 2; i++) { const y = x.replace(SALUDO_DE_MODELO, ''); if (y === x) break; x = y; } return x.replace(CABEZA_DE_SALUDO, (m, a, b, l) => (b !== '' ? b : a) + l.toUpperCase()); };
+const conSaludo = (cuerpo) => (fichaAntes.saludado ? cuerpo : saludo + '\n\n' + (lugarDelSaludo !== '' ? sinSaludoDelModelo(cuerpo) : cuerpo));
 // YA SALUDADO (conversación real de Silvana del 20/12/2026, 22:15 y 22:18: «Precio» → «¡Hola! Te cuento los precios…»): el texto del MODELO no abre con otro saludo a mitad de la conversación; se quitan el saludo
 // y el vocativo con `sinSaludoDelModelo` y lo demás sale entero. Si el cliente saluda en ESTE turno («Hola, ¿tienen freezers?»), el saludo del modelo se queda. Los textos fijos del comercio no pasan por aquí. 0 mensajes agregados.
 const clienteSaluda = /^(?:hola|ola|holi|holis|buen|buena|buenas|buenos|que tal|hey)\b/.test(vcNorm(String(c.plan.textoCliente || '')));
-const conPresentacionDeSobra = (x) => (!fichaAntes.saludado && /asistente/i.test(saludo) ? stB.sinPresentacion(x) : x);   // solo cuando el saludo del código de ESTE mensaje ya presenta al asistente; en los siguientes no se toca
-const sinSaludoRepetido = (x) => (typeof x !== 'string' ? x : (fichaAntes.saludado === true ? !clienteSaluda : lugarDelSaludo === '') ? sinSaludoDelModelo(conPresentacionDeSobra(x)) : conPresentacionDeSobra(x));   // primer turno sin lugar (botón de Andres, 21/12/2026, «Quitar el segundo ¡Hola!»): el saludo del código ya va arriba; con lugar lo quita `conSaludo`
+const sinSaludoRepetido = (x) => (typeof x === 'string' && (fichaAntes.saludado === true ? !clienteSaluda : lugarDelSaludo === '') ? sinSaludoDelModelo(x) : x);   // primer turno sin lugar (botón de Andres, 21/12/2026, «Quitar el segundo ¡Hola!»): el saludo del código ya va arriba; con lugar lo quita `conSaludo`
 // Una pregunta de la tienda que vino CON otra cosa («¿dónde están ubicados? ¿eres un bot?», «… quiero pagar»): la respuesta de la tienda (del dato del comercio, por código) va ANTEPUESTA en el mismo mensaje de cualquier respuesta del turno (0 mensajes agregados).
 // `Decidir turno` solo marca la pregunta (`plan.ubicacion`, `plan.horario`) cuando hay dato; aquí se vuelve a comprobar: sin dato no se antepone nada, jamás una dirección ni un horario inventados.
 const uTienda = vxTi.ubicacion(c.base, cnPrimero('Traer catálogo'), cfg);
@@ -347,12 +349,11 @@ if (puerta.ruta === 'sigue') {
   } else if (tipoDePlan === 'catalogo') {
     // B2: el catálogo por CÓDIGO (0 llamadas al modelo). Nunca «no encuentro eso» ni un recorte en silencio; el enlace del comercio va en el mismo mensaje. El pedido en curso no se toca.
     const cats = categoriasVivas();
-    const faltan = Array.isArray(d.faltan) ? d.faltan.map((x) => String(x).slice(0, 40)).filter((x) => x !== '') : [];
+    const ajenas = c.plan.ajenas || [], faltan = Array.isArray(d.faltan) ? (ajenas.length ? ajenas : d.faltan).map((x) => String(x).slice(0, 40)).filter((x) => x !== '') : [];
     // DECISIÓN DE ANDRES (28/11/2026): lo que el cliente nombra y no está en el catálogo lo dice la PIEZA COMÚN (`icAvisoNoFigura`, `icTextoNoFigura`: tope de elementos, sin groserías, con tildes), NUNCA «No tenemos X» ni «No encuentro eso» ni un equivalente. Bermejo no escribe esa frase. Con un pedido en curso no llega aquí: sigue el camino de siempre.
     const noFiguraCat = icTextoNoFigura(faltan);
     const noTenemos = icAvisoNoFigura(faltan);
-    const conIntro = (a, b) => (a !== '' ? a + '\n\n' : '') + b;
-    const ofreceMarca = c.plan.marcaAjena === true && VX_OFRECE_SIN_PASE !== null && typeof vdDato('catalogoExterno').ofrecerRecepcionPorMarca === 'string' ? vdDato('catalogoExterno').ofrecerRecepcionPorMarca : '', conOferta = (x) => (ofreceMarca !== '' ? x + '\n\n' + ofreceMarca : x);   // A4: con una marca ajena se OFRECE recepción, como pregunta, y solo donde el pase se cumple (ofrecimiento recordado → el «sí» avisa y manda el botón) y hay a quién avisar. El texto es DATO del comercio; sin él, no se ofrece.
+    const conIntro = (a, b) => [a, b, ajenas.length && VX_OFRECE_SIN_PASE !== null ? String(vdDato('catalogoExterno').ofrecerRecepcionPorMarca || '') : ''].filter((x) => x !== '').join('\n\n');   // con una marca que no se vende se OFRECE recepción, como pregunta (dato del comercio), solo donde el «sí» avisa y manda el botón
     const hist = (txt) => recordar(typeof c.plan.textoCliente === 'string' ? c.plan.textoCliente : '', txt);
     const slugsVigentes = (Array.isArray(d.cats) ? d.cats : []).filter((x) => cats.some((ct) => ct.id === 'cat:' + x));
     const vista = d.vista === 'categoria' && slugsVigentes.length === 0 ? 'categorias' : (d.vista === 'productos_pag' && slugsVigentes.length === 0 ? 'toque_viejo' : d.vista);
@@ -386,13 +387,13 @@ if (puerta.ruta === 'sigue') {
       // «Los demás» / «¿y otros?» siguen la última lista de ESTA categoría (estado de la conversación, `ficha.lista`): la página siguiente, sin repetir; si ya salieron todos, se dice.
       const yaMostrados = d.continuar === true && fichaAntes.lista && fichaAntes.lista.cat === slug ? fichaAntes.lista.n : 0;
       if (d.continuar === true && yaMostrados >= cat.n) {
-        msgs = [textoConEnlace(conSaludo(conOferta(conIntro(noTenemos, fg('eranTodos', { CATEGORIA: String(cat.nombre), N: String(cat.n) })))))];
+        msgs = [textoConEnlace(conSaludo(conIntro(noTenemos, fg('eranTodos', { CATEGORIA: String(cat.nombre), N: String(cat.n) }))))];
         nuevos.lista = { cat: slug, n: cat.n };
       } else {
         // Hasta 10 productos: lista interactiva con TODOS; más de 10: páginas de 9 + la fila «Ver más» (pieza común, el toque lo resuelve el código), hasta el final.
         const pag = cat.n > 10 && yaMostrados > 0 ? Math.floor(yaMostrados / 9) : 0;
         const r = icMensajeLista(c.vendibles, montoCat, { catId: 'cat:' + slug, pag: pag });
-        msgs = r === null ? [null] : conBotonAparte(listaSola(conSaludo(conOferta(conIntro(noTenemos, ctParrafos(fg('productosDe', { CATEGORIA: String(cat.nombre) }) + (r.hayMas ? ' ' + fg('verMasSon', { N: String(cat.n) }) : ''))))), fg('botonVerOpciones'), cat.nombre, r.filas, respaldoDe(r)), r.pag);
+        msgs = r === null ? [null] : conBotonAparte(listaSola(conSaludo(conIntro(noTenemos, ctParrafos(fg('productosDe', { CATEGORIA: String(cat.nombre) }) + (r.hayMas ? ' ' + fg('verMasSon', { N: String(cat.n) }) : '')))), fg('botonVerOpciones'), cat.nombre, r.filas, respaldoDe(r)), r.pag);
         if (r !== null) nuevos.lista = { cat: slug, n: r.hayMas ? (r.pag + 1) * 9 : cat.n };
       }
     } else {
@@ -401,7 +402,7 @@ if (puerta.ruta === 'sigue') {
       const falta = b.total - b.mostrados;
       const incompletas = b.categorias.filter((x) => x.mostrados < x.total).map((x) => x.nombre);
       const cola = falta > 0 ? '\n\n' + fg(enlaceCat !== '' ? 'variasFaltanConEnlace' : 'variasFaltanSinEnlace', { TOTAL: String(b.total), MOSTRADOS: String(b.mostrados), CATEGORIAS: incompletas.join(', ') }) : '';
-      msgs = [textoConEnlace(conSaludo(conOferta(conIntro(noTenemos, b.texto + cola))))];
+      msgs = [textoConEnlace(conSaludo(conIntro(noTenemos, b.texto + cola)))];
       nuevos.lista = { cat: '', n: 0 };
     }
     if (nuevos.lista !== undefined) ev.lista = fichaAntes.lista;
@@ -537,7 +538,7 @@ if (puerta.ruta === 'sigue') {
   nuevos.sinAvance = (tipoDePlan === 'modelo' || tipoDePlan === 'cortes') && typeof d.sinAvance === 'number' ? d.sinAvance : 0;
   nuevos.fallos = tipoDePlan === 'modelo' && typeof d.fallos === 'number' ? d.fallos : 0;
   nuevos.ofrecidos = tipoDePlan === 'modelo' && Array.isArray(d.ofrecidos) ? d.ofrecidos : []; if (tipoDePlan === 'modelo' && d.ofrecidosSinEleccion === true) nuevos.ofrecidosSinEleccion = true; else delete nuevos.ofrecidosSinEleccion; if (tipoDePlan === 'modelo' && typeof d.ofrecidaNombrada === 'string' && d.ofrecidaNombrada !== '') nuevos.ofrecidaNombrada = d.ofrecidaNombrada; else delete nuevos.ofrecidaNombrada; nuevos.tema = vxCz.temaDelTurno(c.plan.textoCliente, c.vendibles, nuevos.ofrecidos, fichaAntes.ultimoMensajeMs > 0 && (Number(t.mensajeMs) || ahora) - fichaAntes.ultimoMensajeMs > VX_CADUCA_SIN_AVANCE_MS ? '' : fichaAntes.tema);   // lo ofrecido en ESTE turno (el «sí» del siguiente lo nombra) y si el modelo puede elegir entre ellas
-  const msOf = Number(t.mensajeMs) || ahora, nuevoOf = VX_OFRECE_SIN_PASE !== null && (tipoDePlan === 'modelo' || (tipoDePlan === 'catalogo' && c.plan.marcaAjena === true)) && !av.pase ? opRecuerdo(msgs.map((m) => m.texto || '').join('\n'), vdDato('palabrasNoNombre')) : null, ofrecio = nuevoOf !== null ? Object.assign(nuevoOf, { ms: msOf }) : VX_OFRECE_SIN_PASE !== null && tipoDePlan !== 'derivar' && !av.pase ? opSigue(opDeFicha(fichaAntes.ofrecePase), c.plan.textoCliente, msOf, VX_CADUCA_SIN_AVANCE_MS) : null; if (ofrecio !== null) { nuevos.ofrecePase = ofrecio; ev.ofrecePase = null; } nuevos.ultimoMensajeMs = Number(t.mensajeMs) > 0 ? Number(t.mensajeMs) : ahora;   // la hora del MENSAJE, no la de la ejecución: un reintento de n8n no reinicia el contador
+  const msOf = Number(t.mensajeMs) || ahora, nuevoOf = VX_OFRECE_SIN_PASE !== null && (tipoDePlan === 'modelo' || (tipoDePlan === 'catalogo' && (c.plan.ajenas || []).length > 0)) && !av.pase ? opRecuerdo(msgs.map((m) => m.texto || '').join('\n'), vdDato('palabrasNoNombre')) : null, ofrecio = nuevoOf !== null ? Object.assign(nuevoOf, { ms: msOf }) : VX_OFRECE_SIN_PASE !== null && tipoDePlan !== 'derivar' && !av.pase ? opSigue(opDeFicha(fichaAntes.ofrecePase), c.plan.textoCliente, msOf, VX_CADUCA_SIN_AVANCE_MS) : null; if (ofrecio !== null) { nuevos.ofrecePase = ofrecio; ev.ofrecePase = null; } nuevos.ultimoMensajeMs = Number(t.mensajeMs) > 0 ? Number(t.mensajeMs) : ahora;   // la hora del MENSAJE, no la de la ejecución: un reintento de n8n no reinicia el contador
 }
 // La ficha: se escribe siempre (también cuando no sale nada), una vez por turno, y solo la de ESTE teléfono.
 const fichas = cnMapaDeFichas(true);

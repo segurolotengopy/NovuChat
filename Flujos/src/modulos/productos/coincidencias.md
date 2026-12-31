@@ -13,7 +13,7 @@ d = { norm, frase, monto }
 norm(texto)            normaliza (minúsculas, sin tildes ni signos), p. ej. `vcNorm`;
 frase(clave, valores)  completa la frase `clave` del comercio (`vdFrase`), con marcadores `{CLAVE}`;
 monto(centavos, moneda) da el monto con su símbolo («Bs 3.450»).
-marcas()  OPCIONAL: las marcas que se preguntan y el comercio no trabaja.
+marcas()  OPCIONAL: las marcas que se preguntan y el comercio no trabaja (ver `ajenas`).
 Frases del comercio que usa (DATO del tenant, par `<clave>Tu` / `<clave>Usted` donde se indica; con `usted === undefined` vale el trato de usted):
 coincidenciasTenemosUna {PIEZAS}      coincidenciasPiezaUna {NOMBRE} {MONTO}      coincidenciasTenemosVarias {LINEAS} {CIERRE}      coincidenciasVineta {NOMBRE} {MONTO}
 coincidenciasMas{Tu|Usted}            coincidenciasUna{Tu|Usted}                  coincidenciasVarias{Tu|Usted}                     preguntaCual{Tu|Usted}
@@ -38,9 +38,10 @@ Las pulgadas que PIDE el cliente: las que escribió con su marca y, además, un 
 
 Con un tamaño pedido, una pieza cuyo nombre dice OTRO tamaño en pulgadas no coincide («55 pulgadas» nunca trae el de 32"). Una pieza sin pulgadas en el nombre (un parlante) no se descarta por esto.
 
-## `const CZ_CODIGO = /^(?=.*[a-zñ])(?=.*\d)[a-z0-9ñ]+$/;`
+## `const CZ_CONTEXTO = / (?:mis?|(?:para|cambiar|reemplazar|soy|calle|`
 
-Un código de modelo mezcla letras y cifras («QN90», «T7K»); no lo es una medida, una cantidad, un voltaje, una resolución, un formato ni una dirección («9kg», «2x1», «220v», «4k», «uv12»).
+La marca ajena es CONTEXTO, no lo pedido, si va tras «para», «mi», «cambiar», «reemplazar», «soy», «calle», «vivo en», «tengo» o «se quemó», con hasta dos palabras de por medio y sin otro artículo:
+«para mi tele sony» no frena; «para mi sala, una Sony» sí. Ante la duda no frena.
 
 ## `function puntuar(texto, vendibles, sinTope) {`
 
@@ -51,24 +52,22 @@ Las piezas del catálogo que el cliente nombra: se buscan en TODO el catálogo (
 Las piezas que el texto del cliente nombra, sin el tope de seis (para validar las líneas que propone el modelo). La coincidencia EXACTA manda sobre la tolerante.
 Si el texto casa SOLO por tolerancia con MÁS DE UNA pieza distinta, no se elige una: `ambiguas`.
 
-## `function ajenasA(texto, vendibles) {`
+## `function ajenas(texto, vendibles) {`
 
-MARCA O MODELO QUE NO SE VENDE (30/12/2026). Solo dos cosas frenan: (a) una marca de `marcas()` (dato del comercio) que no figura en el catálogo vivo, en cualquier lugar (con un error de tipeo solo
-si tiene 6 letras o más y lo escrito no es palabra de ninguna pieza); (b) un código de modelo que ninguna pieza viva tiene. Una palabra corriente nunca frena; una marca fuera de la lista, tampoco.
-
-## `function cubre(texto, vendibles, id) {`
-
-La pieza `id` se puede anotar por este texto. En un pedido mixto («un TCL de 55 y un aire Carrier»), la pieza que se nombra con su marca en la parte que no frena se conserva.
-
-## `function lineasQueNombra(texto, vendibles, lineas) {`
-
-Las líneas de las que se puede decir «ahora puedo anotar N de M»: si el texto nombra otra marca o modelo, solo las que además nombra por la suya (la primera palabra del nombre después del tipo);
-«4 Chiq de 55» no recorta la pieza que ya estaba en el pedido.
+MARCA QUE NO SE VENDE (30/12/2026; alcance recortado por decisión de Andres). Devuelve `{ marcas, resto }`: las marcas de `marcas()` (dato del comercio) que son LO PEDIDO y no figuran en el catálogo vivo, y el
+texto sin los trozos que las piden. Todo lo demás se lee sobre `resto`; sin marca ajena, `resto` es el texto del cliente, sin tocar, y nada cambia.
+- Los trozos se cortan en « y », «;», «+», el salto de línea y la coma seguida de una cantidad (hasta 40; con más, el texto entero). Un trozo que además nombra una marca del catálogo se conserva entero.
+- Un correo o un enlace no nombra una marca. El catálogo se normaliza una sola vez por llamada, y solo si el texto trae una marca de la lista.
+- La lista no lleva marcas propias, ni palabras, nombres o lugares. Una errata frecuente se escribe como un dato más («whirpool»).
+- No frena, a propósito: una marca fuera de la lista, un código de modelo ni un modelo que no hay de una marca que sí se vende.
 
 ## `function fijarPieza(textoCliente, lineasAntes, lineasNuevas, vendibles`
 
 La pieza que el cliente pidió, fijada por CÓDIGO: una línea NUEVA solo entra si el cliente la nombró. Si nombró un TIPO que varias piezas comparten, no se agrega ninguna.
-Devuelve { lineas, ambiguo, quitada?, texto }. Sin coincidencias no toca nada. `usted`: el trato de la lista de coincidencias (`false` = tú; sin dar, usted, como siempre).
+Devuelve { lineas, ambiguo, quitada?, intactas?, texto }. Sin coincidencias no toca nada. `usted`: el trato de la lista de coincidencias (`false` = tú; sin dar, usted, como siempre).
+
+`intactas` (cobros): con una marca ajena pedida, las piezas que YA estaban en el pedido y que `resto` no nombra por su marca o su modelo conservan su línea y su cantidad: «quiero 4 Chiq» no sube la pieza
+anotada, no anula su QR ni emite otro, y tampoco sale como cantidad recortada.
 
 ## `const veredicto = new Map();`
 

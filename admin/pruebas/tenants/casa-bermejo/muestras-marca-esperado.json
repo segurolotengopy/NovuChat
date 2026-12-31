@@ -1,5 +1,5 @@
 {
- "origen": "Qué líneas deja main (1710c9cdf) con cada frase normal de las dos muestras; la rama no puede perder ninguna.",
+ "origen": "Qué líneas deja main (1710c9cdf) con cada frase normal que anota y con las ajenas que esta regla no frena («Recortar», decisión de Andres del 30/12/2026).",
  "normalesEnMain": {
   "propia-normal|quiero la de 55": "tv-tcl-55:1",
   "propia-normal|me llevo la TCL": "tv-tcl-55:1",
@@ -103,12 +103,111 @@
   "revisor-normal|quiero la jbl flip 7": "jbl-flip:1",
   "revisor-normal|quiero el premier 300 dual para la carniceria": "pre-300:1",
   "revisor-normal|quiero el tcl 65 p6k qled": "tcl-65:1",
-  "revisor-normal|quiero el iffalcon 43 smart tv": "iff-43:1"
+  "revisor-normal|quiero el iffalcon 43 smart tv": "iff-43:1",
+  "segunda-normal|quiero el aire tcl 12000btu inverter": "tcl-12-inv:1",
+  "segunda-normal|quiero la lavadora lg de 9kg": "lg-lav:1",
+  "segunda-normal|quiero el refri premier de 248lts": "pre-248:1",
+  "segunda-normal|quiero la samsun de 50": "sam-50:1",
+  "segunda-normal|quiero la tele tlc de 65": "tcl-65:1",
+  "segunda-normal|quiero el boombox4 negro": "jbl-boombox:1",
+  "segunda-normal|quiero la tele samsung 32 que me cabe en el cuarto": "sam-32:1",
+  "segunda-normal|quiero el partybox 130 por el buen sonido": "jbl-130:1",
+  "segunda-normal|quiero la tele chica samsung de 32": "sam-32:1",
+  "segunda-normal|quiero el microondas samsung de 23l": "sam-mic:1",
+  "segunda-normal|quiero el tcl 55 y lo recojo a las 3pm": "tcl-55:1",
+  "segunda-normal|quiero la tele samsung 50 para mi ps5": "sam-50:1",
+  "segunda-normal|quiero el televisor iffalcon 43 4k": "iff-43:1",
+  "segunda-normal|quiero el aire ika 18000 220v": "ika-18-onoff:1",
+  "segunda-normal|quiero la refrigeradora samsung de 298lts gris": "sam-298:1",
+  "segunda-normal|quiero el tcl de 65 con hdmi2": "tcl-65:1",
+  "segunda-normal|quiero 2 tcl de 32 porfa": "tcl-32:2",
+  "segunda-normal|quiero la premier 199 de medio uso no, nueva": "pre-199:1",
+  "segunda-normal|quiero la heladera samsung 298 negrita": "sam-298:1",
+  "segunda-normal|quiero un aire tcl 12mil inverter": "tcl-12-inv:1",
+  "segunda-normal|quiero el smart tcl 55 p6k": "tcl-55:1",
+  "segunda-normal|quiero la tele samsung u8000f de 50": "sam-50:1",
+  "segunda-normal|quiero el tcl s5400 de 32": "tcl-32:1",
+  "segunda-normal|quiero el samsung h5000f": "sam-32:1",
+  "segunda-normal|quiero el partybox 130 para la media tarde": "jbl-130:1",
+  "segunda-normal|quiero el flip 7 chiquito azul": "jbl-flip:1",
+  "segunda-normal|quiero el aire iffalcon 24000 con gas r410a": "iff-24-onoff:1",
+  "segunda-normal|quiero la tele samsung de 50 en 12cuotas": "sam-50:1",
+  "segunda-normal|quiero el freezer premier 199l para el 1er piso": "pre-199:1",
+  "segunda-normal|quiero la tele iffalcon 43 2da mano no, nueva": "iff-43:1",
+  "segunda-normal|quiero el lg nanocell 55 con wifi6": "lg-55:1",
+  "segunda-normal|quiero el parlante jbl partybox 330 mp3": "jbl-330:1",
+  "segunda-normal|quiero el premier 248 y soy de la calle B12": "pre-248:1",
+  "segunda-normal|quiero la partybox 130 para mi tele sony": "jbl-130:1",
+  "segunda-normal|mi sony se quemó, quiero la tcl de 55": "tcl-55:1",
+  "segunda-normal|quiero la tcl de 55 para cambiar mi sony vieja": "tcl-55:1",
+  "segunda-normal|quiero la tele tcl de 55, tenia una chiq y se malogro": "tcl-55:1",
+  "segunda-normal|quiero la premier 248 para reemplazar mi heladera consul": "pre-248:1",
+  "segunda-normal|quiero la tcl de 55 y consulto si hacen envios": "tcl-55:1",
+  "segunda-normal|quiero la tele tcl de 55, vivo en la calle Rivera": "tcl-55:1",
+  "segunda-normal|quiero la partybox 130, soy Candy": "jbl-130:1",
+  "segunda-normal|quiero la tcl 55 con garantia de 12meses": "tcl-55:1",
+  "segunda-normal|quiero la heladera premier 248 con gas r600a": "pre-248:1",
+  "segunda-normal|quiero la partybox 130 para mi iphone15": "jbl-130:1",
+  "segunda-normal|quiero el flip 7 para mi s23": "jbl-flip:1",
+  "segunda-normal|quiero la premier 248 de 2puertas": "pre-248:1",
+  "segunda-normal|quiero el aire tcl 12000 inverter para 20m2": "tcl-12-inv:1"
  },
  "comoEnMain": {
-  "propia-ajena|la Zentek de 55": "no está en la lista de marcas",
-  "propia-ajena|quiero la qled de 55": "no es una marca",
-  "revisor-ajena|quiero el parlante JBL Xtreme azul": "modelo sin cifras de una marca que sí se vende",
-  "revisor-ajena|quiero un tcl de 55 y un aire Carrier de 18000": "pedido mixto: queda solo la pieza legítima (tcl-55)"
+  "propia-ajena|la Zentek de 55": {
+   "lineas": "tv-tcl-55:1",
+   "motivo": "no está en la lista de marcas"
+  },
+  "propia-ajena|quiero una tele Riviera de 55": {
+   "lineas": "tv-tcl-55:1",
+   "motivo": "nombre de lugar: fuera de la lista"
+  },
+  "propia-ajena|quiero la qled de 55": {
+   "lineas": "tv-tcl-55:1",
+   "motivo": "no es una marca"
+  },
+  "revisor-ajena|quiero el televisor TCL C7K de 65": {
+   "lineas": "tcl-65:1",
+   "motivo": "modelo de una marca que sí se vende"
+  },
+  "revisor-ajena|quiero un tcl de 55 y un aire Carrier de 18000": {
+   "lineas": "tcl-55:1",
+   "motivo": "pedido mixto: queda solo la pieza legítima (tcl-55)"
+  },
+  "revisor-ajena|quiero el parlante JBL Xtreme azul": {
+   "lineas": "jbl-flip:1",
+   "motivo": "modelo de una marca que sí se vende"
+  },
+  "revisor-ajena|quiero el samsung QN90 de 50": {
+   "lineas": "sam-50:1",
+   "motivo": "modelo de una marca que sí se vende"
+  },
+  "revisor-ajena|quiero un tcl t7k de 65 pulgadas": {
+   "lineas": "tcl-65:1",
+   "motivo": "modelo de una marca que sí se vende"
+  },
+  "revisor-ajena|quiero un parlante boombox marshall": {
+   "lineas": "jbl-boombox:1",
+   "motivo": "nombre de persona: fuera de la lista"
+  },
+  "revisor-ajena|quiero el lavarropas candy 9 kg": {
+   "lineas": "lg-lav:1",
+   "motivo": "nombre de persona: fuera de la lista"
+  },
+  "segunda-ajena|quiero el tcl c745 de 55": {
+   "lineas": "tcl-55:1",
+   "motivo": "modelo de una marca que sí se vende"
+  },
+  "segunda-ajena|quiero el samsung du7000 de 50": {
+   "lineas": "sam-50:1",
+   "motivo": "modelo de una marca que sí se vende"
+  },
+  "segunda-ajena|quiero el samsung qn85 de 50": {
+   "lineas": "sam-50:1",
+   "motivo": "modelo de una marca que sí se vende"
+  },
+  "segunda-ajena|quiero el tcl p755 65": {
+   "lineas": "tcl-65:1",
+   "motivo": "modelo de una marca que sí se vende"
+  }
  }
 }

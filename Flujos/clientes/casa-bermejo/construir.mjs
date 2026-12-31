@@ -77,7 +77,7 @@ const CONFIG_BASE = {
     // «Asistente virtual con IA» en todo texto que lo nombra (pieza común del core): lo usa `vxSeguro` en «Armar mensajes».
     identidad: ['../../src/core/texto/identidad.js'],
     // El catálogo por código (B2, comunes del módulo Productos y del core de texto): la lista de categorías y productos con «Ver más» (`lc*`, `ic*`) y los párrafos (`ctParrafos`). El botón «Ver catálogo» (`cw*`) va con las librerías (lo usa `vxEnlaceCatalogo` en todo nodo).
-    'lista-catalogo': ['../../src/core/texto/parrafos.js', '../../src/core/texto/saludo-repetido.js', '../../src/modulos/productos/lista-de-catalogo.js', '../../src/modulos/productos/intencion-de-catalogo.js', '../../src/modulos/productos/campana-de-area.js'],
+    'lista-catalogo': ['../../src/core/texto/parrafos.js', '../../src/modulos/productos/lista-de-catalogo.js', '../../src/modulos/productos/intencion-de-catalogo.js', '../../src/modulos/productos/campana-de-area.js'],
     'm-transcripcion': ['../../src/core/medios/preparar-transcripcion.js'],
     'm-imagen': ['../../src/core/medios/anuncio-por-titular.js', '../../src/core/medios/preparar-imagen.js'],
     'm-no-aceptado': ['../../src/core/medios/medio-no-aceptado.js'],

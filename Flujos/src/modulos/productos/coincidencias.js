@@ -27,8 +27,10 @@ function czTamanoCompatible(v, pedidas) {
   return tiene.size === 0 || [...tiene].some((x) => pedidas.has(x));
 }
 
-const CZ_CODIGO = /^(?=.*[a-zñ])(?=.*\d)[a-z0-9ñ]+$/;
-const CZ_NO_ES_CODIGO = /^(?:\d+(?:[a-z]|x|pulg|pulgadas?|plg|in|inch|btu|btuh|kgs?|kilos?|grs?|lts?|litros?|ml|cc|cm|mm|mts?|metros?|volts?|voltios?|watts?|hz|gb|tb|db|mah|hp|hs|am|pm|ra|ro|do|da|to|ta|er|ero|era|vo|va|bs|ars|usd|mil|und?|uds?|unid|unidades)|x\d+|\d+x\d+[a-z]{0,3}|[248]k|(?:720|1080|2160)[pi]|[345]g|mp[34]|co2|(?:hdmi|usb)\d+|\d+(?:hdmi|usb)|(?:km|uv|mz|mza|nro|no|dpto|depto|int|piso|tv|tele|de|d)\d+[a-z]?)$/;
+// La marca es contexto («para mi tele sony», «cambiar la sony», «calle sony»): lo que va justo antes de ella, hasta dos palabras de por medio y sin otro artículo.
+const CZ_CONTEXTO = / (?:mis?|(?:para|cambiar|reemplazar|soy|calle|vivo en|tengo|tenia|quemo|malogro|rompio)(?: (?:el|la|los|las|mis?|una?))?)(?: (?!(?:el|la|los|las|una?|quiero|busco|dame|marca) )[^ ]+){0,2} $/;
+const CZ_TROZOS = /\s+y\s+(?!que\s)|[;+\n]|,\s*(?=(?:una?|dos|tres|cuatro|cinco|\d)\s)/i;
+const CZ_GENERICA = /^(?:tv|smart|google|no|frost|led|qled|oled|uhd|full|split|inverter|dual)$/;
 
 function czCrear(d) {
   if (d === null || typeof d !== 'object' || typeof d.norm !== 'function' || typeof d.frase !== 'function' || typeof d.monto !== 'function') throw new Error('czCrear: faltan las dependencias { norm, frase, monto }');
@@ -68,48 +70,36 @@ function czCrear(d) {
     return { ids: [], ambiguas: tolerantes.length > 1, candidatas: tolerantes };
   }
 
-  function ajenasA(texto, vendibles) {
+  // El nombre desde su marca: la primera palabra con mayúscula después del tipo («Televisor TCL 55"» → tcl, 55).
+  function desdeLaMarca(v) {
+    const ws = String((v && v.nombre) || '').split(/\s+/);
+    const i = ws.findIndex((w, k) => k > 0 && /[A-ZÑ]/.test(w) && !/\d/.test(w) && !CZ_GENERICA.test(norm(w)));
+    return i < 0 ? [] : norm(ws.slice(i).join(' ')).split(' ');
+  }
+  function ajenas(texto, vendibles) {
+    const crudo = String(texto === undefined || texto === null ? '' : texto), t = ' ' + norm(crudo) + ' ';
+    const nada = { marcas: [], resto: crudo };
+    const dichas = (typeof d.marcas === 'function' ? d.marcas() || [] : []).map((m) => [m, ' ' + norm(m) + ' ']).filter((x) => x[1].trim() !== '' && t.includes(x[1]));
+    if (!dichas.length) return nada;
     const lista = (Array.isArray(vendibles) ? vendibles : []).filter(Boolean);
-    const enCatalogo = ' ' + lista.map((v) => norm([v.nombre, v.area, v.descripcion].filter((t) => typeof t === 'string').join(' '))).join(' ') + ' ';
-    const palabrasVivas = new Set(enCatalogo.split(' '));
-    const junto = lista.map((v) => norm(v.nombre || '').split(' ').join('')).join(' ');   // «flip7», «tcl55»
-    const n = ' ' + norm(texto) + ' ', palabras = n.split(' ').filter((w) => w !== '');
-    const halladas = new Set();
-    for (const marca of (typeof d.marcas === 'function' ? d.marcas() || [] : [])) {
-      const m = norm(marca);
-      if (m === '' || enCatalogo.includes(' ' + m + ' ')) continue;
-      if (n.includes(' ' + m + ' ') || (m.length >= 6 && !m.includes(' ') && palabras.some((w) => !palabrasVivas.has(w) && ptCasiIgual(w, m)))) halladas.add(m);
-    }
-    for (const w of palabras) if (CZ_CODIGO.test(w) && !CZ_NO_ES_CODIGO.test(w) && !palabrasVivas.has(w) && !junto.includes(w)) halladas.add(w);
-    return [...halladas];
-  }
-  // La marca de una pieza: la primera palabra de su nombre después del tipo («Televisor TCL 55"» → «tcl»).
-  function marcaDe(v) {
-    const area = norm((v && v.area) || '').split(' ').map((w) => w.replace(/(?:es|s)$/, ''));
-    return norm((v && v.nombre) || '').split(' ').find((w, i) => i > 0 && !area.includes(w.replace(/(?:es|s)$/, ''))) || '';
-  }
-  function cubre(texto, vendibles, id) {
-    const lista = Array.isArray(vendibles) ? vendibles : [];
-    if (!ajenasA(texto, lista).length) return true;
-    const limpio = String(texto).split(/\s+y\s+|[,;+\n](?!\d)/).filter((t) => !ajenasA(t, lista).length).join(' ');
-    const marca = marcaDe(lista.find((v) => v && v.id === id));
-    return marca !== '' && (' ' + norm(limpio) + ' ').includes(' ' + marca + ' ') && nombradas(limpio, lista).ids.includes(id);
-  }
-
-  function lineasQueNombra(texto, vendibles, lineas) {
-    const lista = Array.isArray(vendibles) ? vendibles : [], n = ' ' + norm(texto) + ' ';
-    return lineas.filter((l) => { if (cubre(texto, lista, l.id)) return true; const marca = marcaDe(lista.find((v) => v && v.id === l.id)); return marca !== '' && n.includes(' ' + marca + ' '); });
+    const catalogo = ' ' + norm(lista.map((v) => [v.nombre, v.area, v.descripcion].filter((x) => typeof x === 'string').join(' ')).join(' ')) + ' ';
+    const fuera = dichas.filter((x) => !catalogo.includes(x[1]));
+    if (!fuera.length) return nada;
+    const propias = new Set(lista.map((v) => desdeLaMarca(v)[0]));
+    const partes = crudo.split(CZ_TROZOS), pedidas = new Set();
+    const resto = (partes.length > 40 ? [crudo] : partes).filter((parte) => {
+      const n = ' ' + norm(parte.split(/\s+/).filter((w) => !/@|:\/\/|www\.|\.com\b/i.test(w)).join(' ')) + ' ';
+      const aqui = fuera.filter((x) => { for (let i = n.indexOf(x[1]); i >= 0; i = n.indexOf(x[1], i + 1)) if (!CZ_CONTEXTO.test(n.slice(Math.max(0, i - 80), i + 1))) return true; return false; });
+      for (const x of aqui) pedidas.add(x[0]);
+      return !aqui.length || n.split(' ').some((w) => propias.has(w));
+    }).join(' y ');
+    return pedidas.size ? { marcas: [...pedidas], resto: resto } : nada;
   }
 
   function fijarPieza(textoCliente, lineasAntes, lineasNuevas, vendibles, usted) {
-    const p = puntuar(textoCliente, vendibles);
-    const yaEstaba = new Set((Array.isArray(lineasAntes) ? lineasAntes : []).map((l) => l.id));
-    // Antes que nada: una línea NUEVA no entra si el mensaje nombra algo que esa pieza no es (lo de las otras líneas del turno o del pedido sí cuenta).
-    const ajena = lineasNuevas.filter((l) => !yaEstaba.has(l.id) && !cubre(textoCliente, vendibles, l.id));
-    const propias = lineasNuevas.filter((l) => !ajena.includes(l));
-    // Frenada por algo ajeno: se muestran las opciones (con una sola basta).
-    const opciones = () => textoDeCoincidencias(textoCliente, vendibles, ajena.length ? 1 : undefined, usted);
-    if (!p || !p.length) return ajena.length ? { lineas: propias, ambiguo: false, quitada: true, texto: '' } : { lineas: lineasNuevas, ambiguo: false, texto: '' };
+    const { marcas, resto } = ajenas(textoCliente, vendibles);
+    const p = puntuar(resto, vendibles) || [];
+    if (!p.length && !marcas.length) return { lineas: lineasNuevas, ambiguo: false, texto: '' };
     const comparten = (a, b) => a.m.split(' ').some((w) => b.m.split(' ').includes(w));
     const veredicto = new Map();
     for (const x of p) {
@@ -130,21 +120,27 @@ function czCrear(d) {
       const ambig = p.filter((x) => veredicto.get(x.v.id) === 'ambigua');
       if (ambig.length) { ambig.sort((a, b) => a.v.nombre.length - b.v.nombre.length); veredicto.set(ambig[0].v.id, 'si'); for (const x of ambig.slice(1)) veredicto.set(x.v.id, 'no'); }
     }
-    const lineas = propias.filter((l) => habia.has(l.id) || veredicto.get(l.id) === 'si');
-    const quitada = lineas.length < lineasNuevas.length;
+    const quedan = lineasNuevas.filter((l) => habia.has(l.id) || veredicto.get(l.id) === 'si');
+    const quitada = quedan.length < lineasNuevas.length;
+    // Con una marca ajena pedida, la línea que YA estaba y que el resto del mensaje no nombra por su marca o modelo queda como estaba (nunca otra cantidad ni otro cobro).
+    const todas = marcas.length ? puntuar(resto, vendibles, true) || [] : [];
+    const nombra = (id) => { const x = todas.find((y) => y.v.id === id), suyas = x ? desdeLaMarca(x.v).filter((w) => !/\d/.test(w) && !CZ_GENERICA.test(w)) : []; return !!x && x.m.split(' ').some((w) => suyas.some((c) => ptCasiIgual(w, c))); };
+    const intactas = marcas.length ? [...habia].filter((id) => !nombra(id)) : [];
+    const lineas = quedan.flatMap((l, i) => (!intactas.includes(l.id) ? [l] : quedan.findIndex((x) => x.id === l.id) === i ? lineasAntes.filter((x) => x.id === l.id) : []));
     const ambiguo = [...veredicto.values()].includes('ambigua');
-    return { lineas: lineas, ambiguo: ambiguo, quitada: quitada, texto: quitada ? opciones() : '' };
+    return Object.assign({ lineas: lineas, ambiguo: ambiguo, quitada: quitada, texto: quitada ? textoDeCoincidencias(textoCliente, vendibles, marcas.length ? 1 : undefined, usted) : '' }, intactas.length ? { intactas: intactas } : {});
   }
 
   function agregarPorOrden(textoCliente, vendibles) {
     const n = norm(textoCliente);
     if (!/\b(agrega|agregue|agregame|agregueme|agregar|anade|anada|anademe|suma|sume|sumale|incluye|incluya|ponga|pon)\b/.test(n)) return [];
-    const p = puntuar(textoCliente, vendibles);
+    const { resto } = ajenas(textoCliente, vendibles);
+    const p = puntuar(resto, vendibles);
     if (!p || !p.length) return [];
     const tope = p[0].p;
     const empate = p.filter((x) => x.p === tope);
-    if (empate.length !== 1 || !cubre(textoCliente, vendibles, empate[0].v.id)) return [];
-    const w = Object.keys(CZ_CANTIDADES).find((k) => new RegExp('\\b' + k + '\\b').test(n));
+    if (empate.length !== 1) return [];
+    const w = Object.keys(CZ_CANTIDADES).find((k) => new RegExp('\\b' + k + '\\b').test(norm(resto)));
     return [{ id: empate[0].v.id, cantidad: w ? CZ_CANTIDADES[w] : 1, detalle: '' }];
   }
 
@@ -247,7 +243,8 @@ function czCrear(d) {
     return d.frase('coincidenciasTenemosVarias', { LINEAS: piezas.map((v) => d.frase('coincidenciasVineta', { NOMBRE: v.nombre, MONTO: d.monto(v.precioCentavos, v.moneda === 'ARS' ? 'ARS' : 'BOB') })).join('\n'), CIERRE: frase('coincidenciasVarias', usted) });
   }
 
-  function unicaNombradaEntre(texto, vendibles, ids) {
+  function unicaNombradaEntre(dicho, vendibles, ids) {
+    const texto = ajenas(dicho, vendibles).resto;
     const lista = Array.isArray(vendibles) ? vendibles : [];
     const of = [...new Set(Array.isArray(ids) ? ids : [])].map((id) => lista.find((v) => v && v.id === id)).filter((v) => v);
     if (of.length < 2) return '';
@@ -257,16 +254,16 @@ function czCrear(d) {
     if (nombradasAqui.length !== 1) return '';
     const p = puntuar(texto, lista, true) || [];
     const suya = p.find((x) => x.v.id === nombradasAqui[0].id);
-    return suya && p.length > 0 && suya.p === p[0].p && cubre(texto, vendibles, suya.v.id) ? suya.v.id : '';
+    return suya && p.length > 0 && suya.p === p[0].p ? suya.v.id : '';
   }
 
   function unicaEnContexto(texto, vendibles, ids) {
-    const s = seleccion(texto, vendibles);
+    const s = seleccion(ajenas(texto, vendibles).resto, vendibles);
     if (s.todas.length < 2) return '';   // solo desempata: una pieza que el texto ya identifica sola sigue el camino de siempre
     const suyas = s.p.filter((x) => (Array.isArray(ids) ? ids : []).includes(x.v.id));
     if (suyas.length !== 1) return '';
     const palabras = suyas[0].m.split(' ');
-    return s.todas.every((x) => x.m.split(' ').some((w) => palabras.includes(w))) && cubre(texto, vendibles, suyas[0].v.id) ? suyas[0].v.id : '';
+    return s.todas.every((x) => x.m.split(' ').some((w) => palabras.includes(w))) ? suyas[0].v.id : '';
   }
 
   function rubroDe(v) { return norm(String((v && v.area) || '').split(' · ')[0]); }
@@ -320,5 +317,5 @@ function czCrear(d) {
     return pedidas > 0 && p[0].m.split(' ').filter((w) => w !== '').length >= pedidas ? p[0].v.nombre : '';
   }
 
-  return { puntuar, ajenasA, cubre, lineasQueNombra, fijarPieza, agregarPorOrden, nombradas, asiente, ordinalDe, preguntaCual, cantidadSinPieza, textoCualDeLas, unicaNombradaEntre, unicaEnContexto, temaDelTurno, idsDelTema, cantidadDe, soloLaPieza, rechaza, idsCoincidencias, coincidencias, seleccion, idsOfrecidos, nombradasCompletas, textoDeCoincidencias, idPorNombreExacto, agotadoNombrado };
+  return { puntuar, ajenas, fijarPieza, agregarPorOrden, nombradas, asiente, ordinalDe, preguntaCual, cantidadSinPieza, textoCualDeLas, unicaNombradaEntre, unicaEnContexto, temaDelTurno, idsDelTema, cantidadDe, soloLaPieza, rechaza, idsCoincidencias, coincidencias, seleccion, idsOfrecidos, nombradasCompletas, textoDeCoincidencias, idPorNombreExacto, agotadoNombrado };
 }

@@ -44,15 +44,6 @@ function icxPideCatalogoConOpciones(n, op) {
   return icPideCatalogoConOpciones(n, op);
 }
 
-// MARCA AJENA (30/12/2026): `marcas` es un DATO opcional del comercio con marcas que se preguntan y no trabaja; una que figure en el catálogo vivo (agotada o no) nunca cuenta como ajena. Sin el dato, [].
-// Devuelve la marca COMO ESTÁ EN EL DATO (nunca el texto del cliente), que es lo que se repite en «Sobre "X", esto es lo que ofrecemos:». `norm` normaliza como en la fábrica.
-function icxMarcasAjenas(texto, vendibles, agotados, marcas, norm) {
-  if (!Array.isArray(marcas) || !marcas.length) return [];
-  const n = ' ' + norm(texto) + ' ';
-  const catalogo = ' ' + [].concat(Array.isArray(vendibles) ? vendibles : [], Array.isArray(agotados) ? agotados : []).map((v) => norm([v && v.nombre, v && v.area, v && v.descripcion].filter((x) => typeof x === 'string').join(' '))).join(' ') + ' ';
-  return marcas.filter((m) => typeof m === 'string' && /^[\p{L}\p{N} .-]{2,30}$/u.test(m) && norm(m) !== '' && n.includes(' ' + norm(m) + ' ') && !catalogo.includes(' ' + norm(m) + ' ')).slice(0, 3);
-}
-
 function icxCrear(d) {
   if (d === null || typeof d !== 'object' || typeof d.norm !== 'function' || typeof d.frase !== 'function' || typeof d.sinonimos !== 'function' || typeof d.rolHumano !== 'function' || typeof d.puntuar !== 'function' || typeof d.agotadoNombrado !== 'function') throw new Error('icxCrear: faltan las dependencias { norm, frase, sinonimos, rolHumano, puntuar, agotadoNombrado }');
   const norm = d.norm;
