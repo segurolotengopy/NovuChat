@@ -191,7 +191,7 @@ describe('el aviso a quien atiende', () => {
     b.o.modelo = salida('Shady Curi maneja una cartera amplia.', { otraBusqueda: true, datosBusqueda: 'terreno en Mallasa, 80 mil USD' });
     const t = b.hablar('busco un terreno en Mallasa de 80 mil dólares');
     expect(t.avisos).toHaveLength(1);
-    expect(textoAviso(t)).toContain('busca un inmueble que no está en el catálogo');
+    expect(textoAviso(t)).toContain('pide algo que no está en el catálogo');
     expect(textoAviso(t)).toContain('PROP-OTRA-BUSQUEDA');
     expect(textoAviso(t)).toContain('Mallasa');
   });

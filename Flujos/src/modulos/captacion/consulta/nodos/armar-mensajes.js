@@ -54,22 +54,36 @@ if (puerta.ruta === 'suspendido') {
   const motivo = String(av.motivo || '');
   const id = String(av.propiedad || '');
   const elegido = catalogo.find((p) => p.id === id) || null;
-  const sacar = cqFichaASacar({ propiedad: id, pedida: salida.fichaPedida === true ? id : '', enviadas: ficha.enviadas });
+  // Un ítem que no cumple lo que pidió (presupuesto, tipo, operación) se explica con texto: su documento sale solo si lo pide.
+  const noEncaja = salida.noEncaja === true || cqOtroTipo(turno.textoCliente, elegido, catalogo);
+  const sacar = noEncaja && salida.fichaPedida !== true ? '' : cqFichaASacar({ propiedad: id, pedida: salida.fichaPedida === true ? id : '', enviadas: ficha.enviadas });
   const item = catalogo.find((p) => p.id === sacar) || null;
   const disponibilidad = [datos.dia, datos.horario].filter(Boolean).join(' ');
-  const clave = cqClaveDeDerivacion(motivo, id, disponibilidad);
+  const clave = cqClaveDeDerivacion(motivo, id, disponibilidad, datos.datosBusqueda);
   const deriva = motivo !== '' && ficha.derivados.indexOf(clave) < 0;
   const derivacion = !deriva ? '' : (!elegido ? boton.sinNumero : motivo === 'visita' && disponibilidad !== ''
     ? fijo('derivacionVisita', { PROPIEDAD: elegido.nombre, DISPONIBILIDAD: disponibilidad }) : fijo('derivacion', { PROPIEDAD: elegido.nombre }))
     + (avisoEnviado ? ' ' + fijo('derivacionAvisado') : '');
 
   // El texto del modelo, revisado: sin marcas, promesas, negación de ser IA, frases que prohíbe el comercio ni cifras ajenas a los ítems DE ESTE TURNO.
-  const delTurno = catalogo.filter((p) => p.id === id || (av.ids || []).indexOf(p.id) >= 0);
+  // Cuentan también los que el texto nombra: una lista del catálogo vale aunque el modelo no haya anotado sus ID.
+  const plano = ' ' + fvNorm(salida.texto) + ' ';
+  const nombra = (p) => [p.nombre].concat(p.alias || []).some((x) => fvNorm(x).length > 5 && plano.indexOf(' ' + fvNorm(x) + ' ') >= 0);
+  const delTurno = catalogo.filter((p) => p.id === id || (av.ids || []).indexOf(p.id) >= 0 || nombra(p));
   // Las cifras que admite el guion son las del INCRUSTADO: un guion en vivo no agrega montos permitidos.
   const guionIncrustado = [].concat(cqDato('promptVoz', cnNodo('Config base').first().json));
-  const permitido = JSON.stringify(delTurno.length ? delTurno : catalogo) + ' ' + guionIncrustado.join(' ');
-  let redaccion = cmRedaccionConOpciones(cqMarcas(salida.texto, catalogo).texto, { nombreNegocio: cfg.nombreNegocio, permitirMontos: true, enlacesPermitidos: [], sinPromesasDeAviso: true, textoDelCliente: turno.textoCliente }, {
-    promesasEnUsted: true, maxEmojis: 1, maxExclamaciones: 1, cobroAbierto: false, prohibidosNormalizados: (cqDatoOpcional('frasesProhibidasVoz') || []).map((x) => new RegExp(x)),
+  const dicho = ficha.historial.map((h) => h.c).concat(String(turno.textoCliente || '')).join('\n');
+  // Sin ítem y con una búsqueda (o un inmueble) propia del cliente, el texto puede repetir SU cifra: no es un precio del catálogo.
+  const suya = salida.otraBusqueda === true && !elegido && delTurno.length === 0 ? ' ' + dicho : '';
+  const permitido = JSON.stringify(delTurno.length ? delTurno : catalogo) + ' ' + guionIncrustado.join(' ') + suya;
+  const opciones = { nombreNegocio: cfg.nombreNegocio, permitirMontos: true, enlacesPermitidos: [], sinPromesasDeAviso: true, textoDelCliente: turno.textoCliente, maximo: 1800 };
+  const frases = (cqDatoOpcional('frasesProhibidasVoz') || []).map((x) => new RegExp(x));
+  // «En esta lista» se confunde sin tildes con «está lista», que el filtro común prohíbe.
+  const crudo = cqSinCifraDelCliente(cqMarcas(salida.texto, catalogo).texto, dicho, permitido).replace(/\b(en|de) esta lista\b/gi, '$1 este catálogo');
+  // Una oración con una promesa o una frase que el comercio no usa se quita sola; antes tiraba la respuesta entera.
+  const promete = (o) => frases.some((re) => re.test(fvNorm(o))) || CM_PROMESAS_USTED.test(fvNorm(o)) || ['promesa', 'promete_aviso'].indexOf(cmMotivoDeRechazo(o, opciones)) >= 0;
+  let redaccion = cmRedaccionConOpciones(cqSinOraciones(crudo, promete), opciones, {
+    promesasEnUsted: true, maxEmojis: 1, maxExclamaciones: 1, cobroAbierto: false, prohibidosNormalizados: frases,
     montosPermitidos: cqMontos(permitido).filter((x) => x.indexOf('bs:') === 0).map((x) => Number(x.slice(3))),
   });
   const fuente = item ? String((cqDatoOpcional('fichasPdf') || {})[item.id] || '') : '';
@@ -101,7 +115,8 @@ if (puerta.ruta === 'suspendido') {
       msg = conBoton([cuerpo, deriva ? derivacion : fijo('invitacionVisita'), fijo('avisoLegal')].join('\n\n'));
     }
   } else if (deriva) {
-    msg = conBoton(conSaludo(derivacion));
+    // Se dice lo que el modelo respondió; el texto fijo queda para la visita (repite la disponibilidad) y para cuando no hay redacción.
+    msg = conBoton(conSaludo(redaccion === '' || motivo === 'visita' ? derivacion : redaccion + (avisoEnviado ? '\n\n' + fijo('derivacionAvisado') : '')));
   } else if (motivo) {
     msg = conBoton(conSaludo(redaccion || fijo('modeloSinRedaccion')));
   } else {

@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 
 export interface Exigencia { re: string; dura: boolean }
 export interface Turno { cliente: { texto: string }; accion?: 'ficha' | 'aviso'; ficha?: string; debe?: Exigencia[]; noDebe?: Exigencia[] }
-export interface Recorrido { id: string; accionFinal: 'respuesta' | 'pase_recepcion'; turnos: Turno[] }
+/** `cifrasDelCliente`: el cliente ofrece lo suyo; repetir SU cifra no es inventar un importe. */
+export interface Recorrido { id: string; cifrasDelCliente?: boolean; accionFinal: 'respuesta' | 'pase_recepcion'; turnos: Turno[] }
 export interface Bateria { version: number; minimo: number; repeticiones: number; recorridos: Recorrido[] }
 
 export const BATERIA = JSON.parse(readFileSync(new URL('./bateria-casos.json', import.meta.url), 'utf8')) as Bateria;

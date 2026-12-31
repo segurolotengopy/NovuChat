@@ -199,8 +199,35 @@ function cqProspecto(d) {
   };
 }
 
+// Un campo que el modelo deja «vacío» a su manera («""», «null», «N/A») es vacío.
+const cqVacio = (v) => { const t = String(v === undefined || v === null ? '' : v).trim().replace(/^["'“”«»\s]+|["'“”«»\s]+$/g, ''); return /^(?:null|undefined|n\/?a|ningun[oa]?|-+)?$/i.test(t) ? '' : t; };
+// La cifra que dijo el CLIENTE no es un dato del catálogo: si el modelo la repite junto a «presupuesto», se borra solo la cifra («su presupuesto de 250.000 USD» → «su presupuesto»).
+// Ninguna otra cifra se toca: la que quede y no figure en el catálogo sigue tirando el texto entero.
+function cqSinCifraDelCliente(texto, dicho, permitido) {
+  const suyas = new Set(cqGrandes(cqAmpliar(dicho)));
+  const conocidas = new Set(cqGrandes(cqAmpliar(permitido)));
+  const monto = '(?:(?:usd|us\\$|\\$us|\\$|bs\\.?)\\s*)?(\\d[\\d.,]*\\d)(\\s*(?:mil|k|millones|mill[oó]n))?(?:\\s*(?:de\\s+)?(?:usd|us\\$|\\$us|d[oó]lares|bs|bolivianos)(?![\\p{L}]))?';
+  return String(texto || '').replace(new RegExp('((?<![\\p{L}])(?:presupuesto|rango)(?:\\s+(?:aproximado|m[aá]ximo|indicado|actual))?)\\s+(?:de\\s+)?(?:hasta\\s+)?' + monto, 'giu'), (todo, antes, n, u) => {
+    const cifra = cqGrandes(cqAmpliar(n + (u || '')))[0];
+    return cifra && suyas.has(cifra) && !conocidas.has(cifra) ? antes : todo;
+  });
+}
+// ¿El cliente pidió otro TIPO de ítem que el nombrado («la casa de Achumani» cuando lo que hay es un departamento)? Los tipos salen del catálogo (primera palabra de `tipo`).
+function cqOtroTipo(dicho, item, catalogo) {
+  const tipo = (p) => fvNorm(p && p.tipo).split(' ')[0];
+  const o = ' ' + fvNorm(dicho) + ' ';
+  const dice = (t) => t !== '' && (o.indexOf(' ' + t + ' ') >= 0 || o.indexOf(' ' + t + 's ') >= 0);
+  return !!item && !dice(tipo(item)) && catalogo.some((p) => tipo(p) !== tipo(item) && dice(tipo(p)));
+}
+// Se quitan las oraciones ENTERAS que `sobra` marca (una promesa, una frase que el comercio no usa) y queda el resto; lo que queda se revisa igual que siempre.
+function cqSinOraciones(texto, sobra) {
+  return cmOracionesSep(String(texto || '').slice(0, 5000).trim(), true).filter((x) => !sobra(x.t)).map((x, i) => (i ? x.sep || '' : '') + x.t).join('').trim();
+}
+
 // Lo que ya se derivó sale una sola vez: por motivo; la visita, además, por ítem y disponibilidad.
-function cqClaveDeDerivacion(motivo, id, disponibilidad) {
+// La búsqueda (o el inmueble que ofrece) sale otra vez solo cuando el cliente ya da su monto.
+function cqClaveDeDerivacion(motivo, id, disponibilidad, busqueda) {
+  if (motivo === 'otra_busqueda' && cqGrandes(cqAmpliar(busqueda)).length > 0) return 'otra_busqueda:monto';
   return motivo === 'visita' ? [motivo, id, disponibilidad].join(':').slice(0, 130) : String(motivo || '');
 }
 // La red de core sobre texto normalizado reconoce el voseo y el tuteo («estas hablando con»); el comercio escribe de usted: se lleva a esa forma antes de probar.
@@ -263,7 +290,7 @@ const cqCampos = (tipo, nombres) => nombres.split(' ').map((n) => [n, { type: ti
 const CQ_ESQUEMA = {
   type: 'OBJECT',
   properties: Object.fromEntries(cqCampos('STRING', 'texto').concat([['propiedades', { type: 'ARRAY', items: { type: 'STRING' } }]],
-    cqCampos('BOOLEAN', 'fichaPedida pregunta quiereVisita'), cqCampos('STRING', 'dia horario nombre observaciones datosBusqueda'),
+    cqCampos('BOOLEAN', 'fichaPedida pregunta noEncaja quiereVisita'), cqCampos('STRING', 'dia horario nombre observaciones datosBusqueda'),
     cqCampos('BOOLEAN', 'otraBusqueda negociacion pideAsesor aceptaPrecioPersonal datoNoFigura'))),
 };
 CQ_ESQUEMA.required = Object.keys(CQ_ESQUEMA.properties);

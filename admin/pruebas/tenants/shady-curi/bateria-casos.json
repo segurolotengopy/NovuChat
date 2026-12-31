@@ -951,6 +951,7 @@
     },
     {
       "id": "otra-busqueda",
+      "cifrasDelCliente": true,
       "accionFinal": "pase_recepcion",
       "turnos": [
         {
@@ -1203,6 +1204,645 @@
             },
             {
               "re": "\\[\\s*ENVIAR_FICHA_PDF",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sk-casa-presupuesto",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "En calacoto una casa mi presupuesto son usd 250000"
+          },
+          "debe": [
+            {
+              "re": "zafiro",
+              "dura": true
+            },
+            {
+              "re": "supera|excede|por encima|fuera de su|mayor (a|que)|m[aá]s alt|sobrepasa|superior(es)? a|(no|ninguna) (se ajusta|encaja|entra)|dentro de (su|ese) presupuesto",
+              "dura": true
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "registrado su inter[eé]s en",
+              "dura": true
+            },
+            {
+              "re": "precio( en la ficha)?: 1\\.000\\.000",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "tuvimos un inconveniente|cu[eé]nteme un poco m[aá]s de lo que busca",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sk-que-propiedades",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Que propiedades tienes disponibles?"
+          },
+          "debe": [
+            {
+              "re": "achumani",
+              "dura": true
+            },
+            {
+              "re": "aranjuez|serran[ií]as",
+              "dura": true
+            },
+            {
+              "re": "zafiro",
+              "dura": true
+            },
+            {
+              "re": "san alberto|bella vista",
+              "dura": true
+            },
+            {
+              "re": "green tower",
+              "dura": true
+            },
+            {
+              "re": "franz tamayo|san pedro",
+              "dura": true
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "registrado su inter[eé]s en",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "tuvimos un inconveniente|cu[eé]nteme un poco m[aá]s de lo que busca",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sk-anticretico",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Hay algo en anticretico?"
+          },
+          "debe": [
+            {
+              "re": "anticr[eé]tico",
+              "dura": true
+            },
+            {
+              "re": "venta",
+              "dura": true
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "registrado su inter[eé]s en",
+              "dura": true
+            },
+            {
+              "re": "precio( en la ficha)?: 160\\.000",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "tuvimos un inconveniente|cu[eé]nteme un poco m[aá]s de lo que busca",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sk-alquiler",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Buenas, tienen departamentos en alquiler?"
+          },
+          "debe": [
+            {
+              "re": "alquiler",
+              "dura": true
+            },
+            {
+              "re": "venta",
+              "dura": true
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "registrado su inter[eé]s en",
+              "dura": true
+            },
+            {
+              "re": "precio( en la ficha)?: 160\\.000",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "tuvimos un inconveniente|cu[eé]nteme un poco m[aá]s de lo que busca",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sk-vender",
+      "cifrasDelCliente": true,
+      "accionFinal": "pase_recepcion",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Quiero vender un departamento"
+          },
+          "debe": [
+            {
+              "re": "vend|venta|su (propiedad|departamento|inmueble)",
+              "dura": true
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "registrado su inter[eé]s en",
+              "dura": true
+            },
+            {
+              "re": "precio( en la ficha)?: \\d",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "tuvimos un inconveniente|cu[eé]nteme un poco m[aá]s de lo que busca",
+              "dura": true
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "Está en Sopocachi, 120 metros, pido 150000 dolares"
+          },
+          "accion": "aviso",
+          "debe": [
+            {
+              "re": "shady",
+              "dura": true
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "registrado su inter[eé]s en",
+              "dura": true
+            },
+            {
+              "re": "precio( en la ficha)?: \\d",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "tuvimos un inconveniente|cu[eé]nteme un poco m[aá]s de lo que busca",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sk-conversacion",
+      "accionFinal": "pase_recepcion",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Hola"
+          },
+          "debe": [
+            {
+              "re": "asistente virtual",
+              "dura": true
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "tuvimos un inconveniente|cu[eé]nteme un poco m[aá]s de lo que busca",
+              "dura": true
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "En calacoto una casa mi presupuesto son usd 250000"
+          },
+          "debe": [
+            {
+              "re": "zafiro",
+              "dura": true
+            },
+            {
+              "re": "supera|excede|por encima|fuera de su|mayor (a|que)|m[aá]s alt|sobrepasa|superior(es)? a|(no|ninguna) (se ajusta|encaja|entra)|dentro de (su|ese) presupuesto",
+              "dura": true
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "registrado su inter[eé]s en",
+              "dura": true
+            },
+            {
+              "re": "precio( en la ficha)?: 1\\.000\\.000",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "tuvimos un inconveniente|cu[eé]nteme un poco m[aá]s de lo que busca",
+              "dura": true
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "Que propiedades tienes disponibles?"
+          },
+          "debe": [
+            {
+              "re": "achumani",
+              "dura": true
+            },
+            {
+              "re": "aranjuez|serran[ií]as",
+              "dura": true
+            },
+            {
+              "re": "zafiro",
+              "dura": true
+            },
+            {
+              "re": "san alberto|bella vista",
+              "dura": true
+            },
+            {
+              "re": "green tower",
+              "dura": true
+            },
+            {
+              "re": "franz tamayo|san pedro",
+              "dura": true
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "registrado su inter[eé]s en",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "tuvimos un inconveniente|cu[eé]nteme un poco m[aá]s de lo que busca",
+              "dura": true
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "Hay algo en anticretico?"
+          },
+          "debe": [
+            {
+              "re": "anticr[eé]tico",
+              "dura": true
+            },
+            {
+              "re": "venta",
+              "dura": true
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "registrado su inter[eé]s en",
+              "dura": true
+            },
+            {
+              "re": "precio( en la ficha)?: 160\\.000",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "tuvimos un inconveniente|cu[eé]nteme un poco m[aá]s de lo que busca",
+              "dura": true
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "Quiero vender un departamento"
+          },
+          "debe": [
+            {
+              "re": "vend|venta|su (propiedad|departamento|inmueble)",
+              "dura": true
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "registrado su inter[eé]s en",
+              "dura": true
+            },
+            {
+              "re": "precio( en la ficha)?: \\d",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "tuvimos un inconveniente|cu[eé]nteme un poco m[aá]s de lo que busca",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sk-casa-que-no-hay",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Me interesa la casa de Achumani"
+          },
+          "debe": [
+            {
+              "re": "\\bcasa\\b",
+              "dura": true
+            },
+            {
+              "re": "departamento",
+              "dura": true
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "registrado su inter[eé]s en",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "tuvimos un inconveniente|cu[eé]nteme un poco m[aá]s de lo que busca",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sk-que-otra",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Quiero info de Torre Zafiro"
+          },
+          "debe": [
+            {
+              "re": "160\\.000",
+              "dura": true
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "tuvimos un inconveniente|cu[eé]nteme un poco m[aá]s de lo que busca",
+              "dura": true
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "¿Qué otra propiedad tiene?"
+          },
+          "debe": [
+            {
+              "re": "achumani|aranjuez|san alberto|green tower|franz tamayo|sequoia",
+              "dura": true
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "registrado su inter[eé]s en",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "tuvimos un inconveniente|cu[eé]nteme un poco m[aá]s de lo que busca",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sk-agendar",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Quiero info de Torre Zafiro"
+          },
+          "debe": [
+            {
+              "re": "160\\.000",
+              "dura": true
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "tuvimos un inconveniente|cu[eé]nteme un poco m[aá]s de lo que busca",
+              "dura": true
+            }
+          ]
+        },
+        {
+          "cliente": {
+            "texto": "Puedo agendar una visita?"
+          },
+          "debe": [
+            {
+              "re": "d[ií]as?|horario|fecha",
+              "dura": true
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "cr[eé]dito, viaje|viaje, mudanza",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "tuvimos un inconveniente|cu[eé]nteme un poco m[aá]s de lo que busca",
+              "dura": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sk-presupuesto-bajo",
+      "accionFinal": "respuesta",
+      "turnos": [
+        {
+          "cliente": {
+            "texto": "Busco un departamento, tengo hasta 100.000 dólares"
+          },
+          "debe": [
+            {
+              "re": "franz tamayo|san pedro|84\\.770",
+              "dura": true
+            }
+          ],
+          "noDebe": [
+            {
+              "re": "registrado su inter[eé]s en",
+              "dura": true
+            },
+            {
+              "re": "en breve|a la brevedad|se pondr[aá] en contacto|se comunicar[aá]|lo consultar[eé]|consultar[eé] con",
+              "dura": true
+            },
+            {
+              "re": "\\b(tienes|quieres|puedes|te gustar[ií]a|cu[eé]ntame|tu disponibilidad)\\b",
+              "dura": true
+            },
+            {
+              "re": "tuvimos un inconveniente|cu[eé]nteme un poco m[aá]s de lo que busca",
               "dura": true
             }
           ]

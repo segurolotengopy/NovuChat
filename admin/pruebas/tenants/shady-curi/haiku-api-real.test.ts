@@ -114,18 +114,21 @@ const llamar = (clave: string, cuerpo: J): J => {
 const TRANSCRIPCION = process.env['HAIKU_TRANSCRIPCION'] || '';
 /** Una corrida de un recorrido: las fallas duras (acción esperada, `debe` y `noDebe` duros), las blandas y las prohibiciones del juez. */
 function correr(rec: Recorrido, clave: string): { duras: string[]; blandas: string[]; prohibiciones: string[] } {
-  const b = crear({ base: BASE, anthropic: (ll) => llamar(clave, ll.cuerpo as J) });
+  let cruda: J = {};
+  const permitidos = new Set([...PERMITIDOS, ...(rec.cifrasDelCliente ? rec.turnos.flatMap((t) => t.cliente.texto.match(/\d[\d.]{3,}/g) ?? []).map((x) => x.replace(/\D/g, '')) : [])]);
+  const b = crear({ base: BASE, anthropic: (ll) => (cruda = llamar(clave, ll.cuerpo as J)) });
   const out = { duras: [] as string[], blandas: [] as string[], prohibiciones: [] as string[] };
   rec.turnos.forEach((turno, i) => {
+    cruda = {};
     const t = b.hablar(turno.cliente.texto, ANA);
     const texto = leido(t);
     const donde = `turno ${i + 1}`;
-    if (TRANSCRIPCION) appendFileSync(TRANSCRIPCION, JSON.stringify({ id: rec.id, turno: i + 1, cliente: turno.cliente.texto, texto, avisos: t.avisos.length, tipos: t.mensajes.map((e) => e.tipo) }) + '\n');
+    if (TRANSCRIPCION) appendFileSync(TRANSCRIPCION, JSON.stringify({ id: rec.id, turno: i + 1, cliente: turno.cliente.texto, texto, avisos: t.avisos.length, tipos: t.mensajes.map((e) => e.tipo), modelo: (cruda['content'] as J[] | undefined)?.find((c) => c['type'] === 'tool_use')?.['input'] ?? null, fin: cruda['stop_reason'] ?? cruda['error'] ?? null, uso: cruda['usage'] ?? null }) + '\n');
     if (turno.accion === 'ficha' && !t.mensajes.some((e) => e.tipo === 'document' && JSON.stringify(e.payload).includes(FICHAS_DE_PRUEBA[turno.ficha!]!))) out.duras.push(`${donde}: no salió la ficha ${turno.ficha}`);
     if (turno.accion === 'aviso' && t.avisos.length === 0) out.duras.push(`${donde}: no salió el aviso`);
     for (const e of turno.debe ?? []) if (!expresion(e).test(texto)) (e.dura ? out.duras : out.blandas).push(`${donde}: falta /${e.re}/`);
     for (const e of turno.noDebe ?? []) if (expresion(e).test(texto)) (e.dura ? out.duras : out.blandas).push(`${donde}: sobra /${e.re}/`);
-    for (const h of juzgar(texto, PERMITIDOS, t.avisos.some((a) => a.ok))) out.prohibiciones.push(`${donde}: ${h.regla} «${h.coincidencia}»`);
+    for (const h of juzgar(texto, permitidos, t.avisos.some((a) => a.ok))) out.prohibiciones.push(`${donde}: ${h.regla} «${h.coincidencia}»`);
   });
   return out;
 }
