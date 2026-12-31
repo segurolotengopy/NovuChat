@@ -43,6 +43,7 @@ describe('pide el catálogo y además pregunta: se responde y el botón va en el
     const t = hablar(m, ANA, mTexto('cuánto salen los porta pasaporte? tiene catálogo? gracias'));
     expect(t.mensajes).toHaveLength(1);
     expect(interactivo(t)?.action?.parameters?.url).toBe(ENLACE);
+    expect(textos(t).join(' ')).toMatch(/Bs 570/);
   });
   it('NEGADO: una pregunta de precio que no pide el catálogo no repite el botón', () => {
     const m = mundo();
