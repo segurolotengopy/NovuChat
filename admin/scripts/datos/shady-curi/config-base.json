@@ -256,7 +256,7 @@
     "\\bshady( curi)? (le |lo |la |se |les )*(?!(para|ahora|hora|otra)\\b)\\w+ra\\b",
     "\\b(tendra|recibira) (una |su )?respuesta\\b",
     "\\bshady( curi)? ya (vio|leyo|sabe)\\b",
-    "\\bregistr(o|amos|are|aremos|ado|ada) (su|la) (disponibilidad|interes)\\b",
+    "\\bregistr(o|amos|are|aremos) (su|la) (disponibilidad|interes)\\b",
     "\\b[67]\\d{2} \\d{2} \\d{3}\\b",
     "en breve",
     "\\b(le|lo|la) (confirma|contacta|llama|escribe|responde|atiende|avisa)\\b[^.!?]{0,30}\\b(hoy|enseguida|ahora|pronto|manana|en unos minutos|en un momento)\\b",
