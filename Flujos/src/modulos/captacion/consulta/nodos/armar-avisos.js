@@ -58,8 +58,8 @@ const sin = (motivoFallo) => [{ json: Object.assign(resultado, { sinAviso: true,
 
 const disponibilidad = datos ? [datos.dia, datos.horario].filter(Boolean).join(' ') : '';
 const cambio = resultado.propiedad !== ficha.avisos.propiedad || disponibilidad !== ficha.avisos.disponibilidad;
-// Una segunda búsqueda seguida (o la que el modelo ata al ítem ya avisado) no gasta el segundo aviso: queda para una visita u otro ítem.
-const mismaBusqueda = motivo === 'otra_busqueda' && (ficha.motivo === 'otra_busqueda' || (ids.length === 1 && ids[0] === ficha.avisos.propiedad));
+// Se mira el último aviso que SÍ salió. Una segunda búsqueda seguida (o la que el modelo ata al ítem ya avisado) no gasta el segundo aviso: queda para una visita u otro ítem.
+const mismaBusqueda = motivo === 'otra_busqueda' && (ficha.avisos.propiedad === '' || (ids.length === 1 && ids[0] === ficha.avisos.propiedad));
 const toca = (operador || motivo !== '') && (ficha.avisos.n === 0 || (motivo !== '' && !mismaBusqueda && ficha.avisos.n < 2 && cambio));
 if (!toca) return sin('');
 

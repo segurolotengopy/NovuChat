@@ -258,7 +258,7 @@
     "\\bshady( curi)? ya (vio|leyo|sabe)\\b",
     "\\bregistr(o|amos|are|aremos) (su|la) (disponibilidad|interes)\\b",
     "\\b[67]\\d{2} \\d{2} \\d{3}\\b",
-    "\\b(vamos a|le|lo) (buscar|buscamos|buscaremos)\\b", "\\byo shady\\b", "en breve",
+    "\\b(vamos a|le|lo) (buscar|buscaremos)\\b", "\\byo shady\\b", "en breve",
     "\\b(le|lo|la) (confirma|contacta|llama|escribe|responde|atiende|avisa)\\b[^.!?]{0,30}\\b(hoy|enseguida|ahora|pronto|manana|en unos minutos|en un momento)\\b",
     "\\b(se )?(contactara|confirmara|respondera|llamara)\\b",
     "a la brevedad",

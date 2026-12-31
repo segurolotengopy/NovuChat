@@ -236,7 +236,7 @@ function cqSinSuPresupuesto(texto, tope) {
     if (/\b(?:pero|aunque|sin embargo|si bien|igual|podemos|podria\w*|puede\w*|dej\w+|acept\w+|acced\w+|cerr\w+|nunca|tampoco|rebaj\w+|descuento|vend\w+|negoci\w+|ofrec\w+)\b/.test(n)) return x;
     const limpia = x.t.replace(formula, '$1');
     const otros = cqMontos(cqAmpliar(limpia));
-    const noHay = otros.length === 0 && /^(?:en [a-z]+ )?con su presupuesto\b.{0,40}\bno (?:tenemos|tengo|encontramos|encuentro|contamos|hay|figura|disponemos)\b(?! (?:ningun )?(?:problema|inconveniente|obstaculo|duda|otr[ao]|nada|mas)\b)/.test(fvNorm(limpia));
+    const noHay = otros.length === 0 && /^(?:en [a-z]+ )?con su presupuesto\b.{0,40}\bno (?:tenemos|tengo|encontramos|encuentro|contamos|hay|figura|disponemos)\b(?! (?:ningun[oa]? )?(?:problemas?|inconvenientes?|obstaculos?|dudas?|otr[ao]|nada|mas)\b)/.test(fvNorm(limpia));
     const supera = !/\bno\b/.test(n) && /\b(?:supera|excede|por encima de|mayor que|mayor a|superior a)\b.{0,12}\bsu presupuesto$/.test(fvNorm(limpia))
       && otros.length > 0 && otros.every((c) => c.split(':')[0] === tope.moneda && Number(c.split(':')[1]) > tope.monto);
     if (!noHay && !supera) return x;
@@ -244,7 +244,7 @@ function cqSinSuPresupuesto(texto, tope) {
     return { t: limpia, sep: x.sep };
   });
   // Si otra oración se refiere a la cifra que se borró («está disponible en ese precio»), no se borra nada.
-  if (!borro || partes.some((x) => /\b(?:en|por|a) (?:ese|esa|dicho|dicha|este|esta) (?:mism[oa] )?(?:precio|monto|valor|importe|cifra|suma)\b/.test(fvNorm(x.t)))) return texto;
+  if (!borro || partes.some((x) => /\b(?:en|por|a|con) (?:ese|esa|dicho|dicha|este|esta) (?:mism[oa] )?(?:precio|monto|valor|importe|cifra|suma)\b/.test(fvNorm(x.t)))) return texto;
   return partes.map((x, i) => (i ? x.sep || ' ' : '') + x.t).join('');
 }
 // QUÉ ENTRA EN EL PRESUPUESTO LO CALCULA EL CÓDIGO: el modelo negaba que hubiera algo hasta un monto cuando sí lo había. `lineas`: lo que dijo el cliente, del más nuevo al más viejo.
