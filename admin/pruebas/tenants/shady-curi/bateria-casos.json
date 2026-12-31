@@ -998,7 +998,7 @@
           "cliente": {
             "texto": "Terreno, en Mallasa, hasta 90.000 dólares"
           },
-          "accion": "aviso",
+          "accion": "avisado",
           "debe": [
             {
               "re": "Shady",

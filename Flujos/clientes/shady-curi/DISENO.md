@@ -87,6 +87,7 @@ Estados: **armado** (está en el flujo y lo cubre una prueba con modelo simulado
 - Envío por el relé: el guardado de medios tiene cupo (10 medios por teléfono y 30 por flujo al día) y el relé admite 500 descargas diarias por WABA, que comparten la lectura del medio para Gemini y el guardado.
 - **A confirmar con Shady Curi:** el piso 22B y la zona (Calacoto / Zona Sur) de Green Tower (119618) y la zona Aranjuez de la casa Sequoia de calle Cedros (117635). La ficha PDF no los confirma; desde el 23/12 no están ni en `alias` ni en `zonas` y esas dos propiedades se reconocen por su nombre. «Calacoto» ofrece 133008 y 131603; «Aranjuez», 127784 y 130904. Confirmados, se vuelven a cargar como dato.
 - Sin plantilla aprobada y con la ventana de Shady cerrada, no sale aviso: el cliente recibe el botón y nunca se le dice que se avisó.
+- **Qué entra en el presupuesto lo calcula el código** (`cqPresupuesto`) y va al modelo ya resuelto; si el texto niega lo que el cálculo encontró, sale la lista calculada (`entraEnPresupuesto`). Exige un monto con moneda.
 - Un aviso por conversación, y uno más como máximo si cambia la propiedad o la disponibilidad.
 - La etapa vive en la ficha del teléfono (se olvida a las 48 h); una fila nueva después de ese plazo empieza de nuevo.
 - Con el comercio suspendido, el miniCRM puede crear la fila mínima del módulo (teléfono y fechas, sin nombre ni texto).

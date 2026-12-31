@@ -249,6 +249,38 @@ function cqCifrasPorOracion(texto, permitido, catalogo, delTurno) {
     return de.length > 0 && cqCifrasValidas(x.t, JSON.stringify(de)) && !cqPrecioCruzado(x.t, de);
   });
 }
+// QUÉ ENTRA EN EL PRESUPUESTO LO CALCULA EL CÓDIGO: el modelo negaba que hubiera algo hasta un monto cuando sí lo había. `lineas`: lo que dijo el cliente, del más nuevo al más viejo.
+// Cuenta el último mensaje que dice un tope con su moneda; quien vende lo suyo no da un presupuesto. Se compara solo con precios en esa moneda.
+function cqTope(lineas, catalogo) {
+  const da = (l) => /\b(?:presupuesto|hasta|maximo|tope|tengo|cuento con|dispongo|no mas de|menos de)\b/.test(fvNorm(l)) && !/\b(?:vender|vendo|venta de mi|pido|alquilo|ofrezco)\b/.test(fvNorm(l));
+  const montos = lineas.filter(da).map((l) => cqMontos(cqAmpliar(l)).filter((x) => x !== '?')).find((m) => m.length > 0);
+  if (!montos) return null;
+  const [moneda, tope] = montos.map((x) => x.split(':')).reduce((a, b) => (Number(b[1]) > Number(a[1]) ? b : a));
+  const precio = (p) => Math.min(...cqMontos(p.precio).filter((x) => x.indexOf(moneda + ':') === 0).map((x) => Number(x.split(':')[1])));
+  const con = (sirve) => catalogo.filter((p) => p.precioAConsultar !== true && sirve(precio(p)));
+  return { entran: con((x) => x <= Number(tope)), superan: con((x) => x > Number(tope) && x !== Infinity) };
+}
+function cqPresupuesto(lineas, catalogo) {
+  const t = cqTope(lineas, catalogo);
+  if (!t) return '';
+  const nombres = (ps) => ps.map((p) => p.nombre + ' (' + p.precio + ')').join('; ') || 'ninguno';
+  return 'PRESUPUESTO DEL CLIENTE, ya calculado por el sistema. ENTRAN: ' + nombres(t.entran) + '. LO SUPERAN: ' + nombres(t.superan)
+    + '. Diga que algo entra o que no hay nada solo según esta lista; si entra uno del tipo y la zona que pidió, ofrézcalo; si no, dígalo y nombre como alternativa uno de los que ENTRAN.';
+}
+// Los ítems que ENTRAN y que el texto niega («no tenemos un departamento en su presupuesto» cuando hay uno). Solo si el cliente pidió un único tipo y no nombró una zona ni un ítem.
+function cqEntranYLosNiega(texto, dicho, lineas, catalogo) {
+  const t = cqTope(lineas, catalogo);
+  const o = ' ' + fvNorm(dicho) + ' ';
+  const tipo = (p) => fvNorm(p.tipo).split(' ')[0];
+  const tipos = Array.from(new Set(catalogo.map(tipo))).filter((x) => new RegExp(' ' + x + 's? ').test(o));
+  if (!t || tipos.length !== 1 || catalogo.some((p) => [p.zona].concat(p.zonas || [], p.alias || []).map(fvNorm).some((x) => x !== '' && o.indexOf(' ' + x + ' ') >= 0))) return [];
+  const niega = cmOracionesSep(String(texto || ''), true).some((x) => {
+    const n = fvNorm(x.t);
+    if (!/\b(?:presupuesto|monto|cifra|rango|precio que indica)\b/.test(n)) return new RegExp('^(?:todos )?los ' + tipos[0] + 's\\b.*\\bsuperan\\b').test(n);
+    return /\b(?:no|ningun\w*)\b.{0,60}\b(?:tenemos|tengo|encuentr\w*|encontr\w*|hay|contamos|cuento|figura\w*|disponemos|ajust\w*|entra\w*)\b/.test(n) || new RegExp('\\blos ' + tipos[0] + 's\\b.*\\bsuperan\\b').test(n);
+  });
+  return niega ? t.entran.filter((p) => tipo(p) === tipos[0]) : [];
+}
 // ¿El cliente pidió otro TIPO de ítem que el nombrado («la casa de Achumani» cuando lo que hay es un departamento)? Los tipos salen del catálogo (primera palabra de `tipo`).
 // Tiene que PEDIRLO («la casa de…», «busco una casa»), no mencionarlo («estoy en casa», «vendo mi casa»), y no haber nombrado el ítem por un nombre propio.
 function cqOtroTipo(dicho, item, catalogo) {

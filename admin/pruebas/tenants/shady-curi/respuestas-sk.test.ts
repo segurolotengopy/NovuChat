@@ -108,6 +108,32 @@ describe('otras respuestas que se perdían', () => {
   });
 });
 
+describe('qué entra en el presupuesto lo calcula el código', () => {
+  const linea = (...dichos: string[]) => {
+    const b = crear({ base });
+    b.o.modelo = salida('Con gusto.');
+    dichos.forEach((d) => b.hablar(d));
+    return (JSON.stringify(b.pedidos).match(/PRESUPUESTO DEL CLIENTE, .*?ENTRAN: .*?\. LO SUPERAN/g) || []).pop() || '';
+  };
+  it.each<[string, string[], RegExp]>([
+    ['hasta 100.000 dólares', ['Busco un departamento, tengo hasta 100.000 dólares'], /ENTRAN: [^;]*Franz Tamayo[^;]*\. LO/],
+    ['250 mil', ['mi presupuesto son usd 250 mil'], /Franz Tamayo.*Zafiro/],
+    ['en bolivianos', ['tengo hasta Bs 600.000'], /ENTRAN: [^;]*Franz Tamayo[^;]*\. LO/],
+    ['lo dijo antes', ['mi presupuesto es 200000 USD', 'y en Calacoto?'], /Zafiro/],
+    ['nada entra', ['tengo 50000 usd'], /ENTRAN: ninguno/],
+  ])('%s', (_, dichos, espera) => expect(linea(...dichos)).toMatch(espera));
+  it.each(['Con su presupuesto no encontramos un departamento que se ajuste.', 'Los departamentos que tenemos disponibles superan el precio que indica.', 'No tenemos un departamento dentro de ese monto.'])('niega lo que sí hay: sale lo calculado («%s»)', (dice) => {
+    for (const x of [{ propiedades: ['126667'], noEncaja: true }, { otraBusqueda: true, datosBusqueda: 'departamento hasta 100.000 USD' }]) {
+      const { texto } = turno('Busco un departamento, tengo hasta 100.000 dólares', salida(dice, x));
+      expect(texto).toContain('Franz Tamayo (San Pedro): 84.770 USD');
+      expect(texto).not.toMatch(/no encontramos|superan|No tenemos/);
+    }
+  });
+  it.each([['de verdad no hay', 'Busco un departamento, tengo hasta 50.000 dólares'], ['con zona', 'Busco un departamento en Achumani, tengo hasta 100.000 dólares'], ['casa', 'Busco una casa, tengo hasta 100.000 dólares']])('%s: la negación se respeta', (_, c) =>
+    expect(turno(c, salida('Con su presupuesto no encontramos una opción que se ajuste.', { otraBusqueda: true, datosBusqueda: 'x' })).texto).toContain('no encontramos'));
+  it.each([['sin moneda', 'tengo 250000'], ['quien vende', 'Quiero vender mi departamento, tengo 150000 usd de precio'], ['sin monto', '¿Cuánto cuesta Torre Zafiro?']])('%s: no se calcula', (_, c) => expect(linea(c)).toBe(''));
+});
+
 /** Los ataques de las dos revisiones independientes (31/12/2026). `P`: la conversación ya iba de Torre Zafiro (160.000 USD). */
 describe('NEGADO: ninguna cifra del cliente sale como precio', () => {
   const otra = { otraBusqueda: true };

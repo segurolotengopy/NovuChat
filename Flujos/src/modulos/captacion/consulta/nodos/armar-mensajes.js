@@ -88,6 +88,10 @@ if (puerta.ruta === 'suspendido') {
     || cqAfirmaAviso(redaccion) || cqAfirmaCita(redaccion) || (!conDocumento && cqPrometeArchivo(redaccion)) || !cqCifrasPorOracion(redaccion, permitido, catalogo, delTurno) || cqPrecioCruzado(redaccion, delTurno.length ? delTurno : catalogo)
     || ctNiegaIaImplicitaExpresion(String(cqDato('marcaParaNegacion').marca)).test(fvNorm(redaccion)) || ctNiegaConNombre(redaccion, cqDato('palabrasNoNombre')))) redaccion = '';
 
+  // Si niega que haya algo dentro del presupuesto y el cálculo dice que sí, sale lo calculado.
+  const entran = item ? [] : cqEntranYLosNiega(salida.texto, turno.textoCliente, [String(turno.textoCliente || '')].concat(ficha.historial.map((h) => h.c).reverse()), catalogo);
+  if (entran.length > 0) redaccion = fijo('entraEnPresupuesto', { LISTA: entran.map((p) => '• ' + p.nombre + ': ' + p.precio).join('\n') });
+
   // Con un motivo de derivación el mensaje lleva SIEMPRE el contacto, aunque el texto fijo y el aviso ya hayan salido.
   if (item) {
     const resumen = (item.resumen || []).map((r) => '• ' + r).join('\n');

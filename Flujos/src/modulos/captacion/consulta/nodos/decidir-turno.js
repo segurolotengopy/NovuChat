@@ -57,10 +57,11 @@ const delimitar = (x) => '<<<' + String(x).replace(/<<<|>>>/g, ' ') + '>>>';
 // Lo que dictó el cliente o trae el anuncio va delimitado también en el sistema: es dato.
 const dicho = (x) => (x ? delimitar(x) : '');
 const estado = JSON.stringify({ fecha: fvFechaLaPaz(ahora), enConversacion: ficha.propiedad, fichasEnviadas: ficha.enviadas, nombre: dicho(ficha.nombre), dia: dicho(ficha.dia), horario: dicho(ficha.horario), anuncio: dicho(anuncio) });
+const presupuesto = cqPresupuesto([texto].concat(ficha.historial.map((h) => h.c).reverse()), catalogo);
 const contents = ficha.historial.flatMap((h) => [{ role: 'user', parts: [{ text: delimitar(h.c) }] }, { role: 'model', parts: [{ text: h.a }] }]);
 contents.push({ role: 'user', parts: [{ text: delimitar(texto) }] });
 return salir({ tipo: 'modelo' }, {
-  systemInstruction: { parts: [{ text: sistema + '\n\nAHORA: ' + estado }] },
+  systemInstruction: { parts: [{ text: sistema + '\n\nAHORA: ' + estado + (presupuesto ? '\n' + presupuesto : '') }] },
   contents: contents,
   generationConfig: { responseMimeType: 'application/json', responseSchema: CQ_ESQUEMA, maxOutputTokens: 1024, temperature: Number(base.temperatura) || 0.2 },
 });

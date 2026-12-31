@@ -231,6 +231,7 @@
     "derivacion": "Muchas gracias. He registrado su interés en {PROPIEDAD}. Este punto lo atiende directamente Shady Curi; puede escribirle aquí.",
     "derivacionAvisado": "Ya le pasé sus datos a Shady Curi.",
     "sinRespuesta": "Tuvimos un inconveniente para responder su consulta. Puede escribirle a Shady Curi aquí.",
+    "entraEnPresupuesto": "Dentro de su presupuesto tenemos:\n{LISTA}\n\n¿Desea que le comparta la ficha?",
     "modeloSinRedaccion": "Cuénteme un poco más de lo que busca, por favor. ¿Qué propiedad o zona le interesa?",
     "cortes": "Recibimos su mensaje. Puede escribirnos, mandarnos una nota de voz, una foto o un PDF, como prefiera.",
     "fueraDePais": "Hola, soy Centurion, asistente virtual con IA de Shady Curi. Por este chat atendemos números de Bolivia. Gracias por escribirnos.",
