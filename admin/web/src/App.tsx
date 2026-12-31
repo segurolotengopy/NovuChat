@@ -348,10 +348,9 @@ export function App() {
           <Proteger requiere="miembroTenant"><><Cabecera /><Cobros /></></Proteger>} />
         <Route path="/negocio/:tenantId/cobro" element={
           <Proteger requiere="adminTenant"><><Cabecera /><Cobro /></></Proteger>} />
-        {/* CAPTACIÓN: hasta el 15/09 era el flujo propio de NovuChat y la ruta
-            pedía propietario, igual que la regla de su documento. Desde ese
-            día es un flujo genérico: la edita el administrador del comercio
-            que lo tiene, y el propietario sigue entrando para instalarlo. El
+        {/* CAPTACIÓN: solo la tiene NovuChat (Andres, 31/12/2026; `MODULOS_RESERVADOS`
+            del registro). La edita su administrador, y el propietario entra
+            para instalarla. El
             operador no, como en las demás pestañas de configuración de flujo.
             Si el negocio no tiene el flujo, la pantalla lo dice y la regla
             rechaza la lectura: la puerta la cierra el servidor. */}
