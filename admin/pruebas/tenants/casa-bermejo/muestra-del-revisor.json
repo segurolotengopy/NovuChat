@@ -1,0 +1,722 @@
+{
+ "origen": "Frases de la revisión independiente del PR 1521 (30/12/2026); el modelo simulado propone las líneas indicadas. Datos ficticios.",
+ "catalogo": [
+  [
+   "tcl-12-inv",
+   "Aire acondicionado TCL 12.000 BTU Inverter",
+   "Aires acondicionados",
+   3490
+  ],
+  [
+   "tcl-12-onoff",
+   "Aire acondicionado TCL 12.000 BTU On/Off",
+   "Aires acondicionados",
+   2960
+  ],
+  [
+   "tcl-18-onoff",
+   "Aire acondicionado TCL 18.000 BTU On/Off",
+   "Aires acondicionados",
+   5170
+  ],
+  [
+   "tcl-24-onoff",
+   "Aire acondicionado TCL 24.000 BTU On/Off",
+   "Aires acondicionados",
+   5790
+  ],
+  [
+   "ika-18-onoff",
+   "Aire acondicionado IKA 18.000 BTU On/Off",
+   "Aires acondicionados",
+   4380
+  ],
+  [
+   "iff-24-onoff",
+   "Aire acondicionado iFFALCON 24.000 BTU On/Off",
+   "Aires acondicionados",
+   6130
+  ],
+  [
+   "tcl-55",
+   "Televisor TCL 55\" P6K 4K UHD",
+   "Televisores",
+   4390
+  ],
+  [
+   "tcl-65",
+   "Televisor TCL 65\" P6K 4K UHD",
+   "Televisores",
+   6290
+  ],
+  [
+   "tcl-32",
+   "Televisor TCL 32\" S5400 Full HD",
+   "Televisores",
+   1490
+  ],
+  [
+   "lg-55",
+   "Televisor LG NanoCell 55\" 4K UHD",
+   "Televisores",
+   5530
+  ],
+  [
+   "sam-32",
+   "Televisor Samsung 32\" H5000F",
+   "Televisores",
+   1870
+  ],
+  [
+   "sam-50",
+   "Televisor Samsung 50\" U8000F Crystal UHD",
+   "Televisores",
+   3980
+  ],
+  [
+   "iff-43",
+   "Televisor iFFALCON 43\" 4K",
+   "Televisores",
+   2690
+  ],
+  [
+   "jbl-boombox",
+   "Parlante JBL Boombox 4 Negro",
+   "Parlantes",
+   4040
+  ],
+  [
+   "jbl-130",
+   "Parlante JBL PartyBox 130",
+   "Parlantes",
+   3710
+  ],
+  [
+   "jbl-330",
+   "Parlante JBL PartyBox 330",
+   "Parlantes",
+   6480
+  ],
+  [
+   "jbl-flip",
+   "Parlante JBL Flip 7 Azul",
+   "Parlantes",
+   1190
+  ],
+  [
+   "pre-248",
+   "Refrigerador Premier 248 L",
+   "Refrigeradores",
+   3350
+  ],
+  [
+   "sam-298",
+   "Refrigerador Samsung 298 L Inverter Gris",
+   "Refrigeradores",
+   5250
+  ],
+  [
+   "pre-199",
+   "Freezer Premier 199 L",
+   "Freezers",
+   2740
+  ],
+  [
+   "pre-300",
+   "Freezer Premier 300 L Dual",
+   "Freezers",
+   3560
+  ],
+  [
+   "lg-lav",
+   "Lavadora LG 9 kg Inverter",
+   "Lavadoras",
+   4150
+  ],
+  [
+   "sam-mic",
+   "Microondas Samsung 23 L",
+   "Microondas",
+   890
+  ]
+ ],
+ "normales": [
+  [
+   "BO",
+   "Quiero el aire TCL de 12000 inverter",
+   "tcl-12-inv:1"
+  ],
+  [
+   "BO",
+   "buenas quisiera un aire de 18 mil btu ika porfa",
+   "ika-18-onoff:1"
+  ],
+  [
+   "BO",
+   "Me interesa el tele samsumg de 50, me lo llevo",
+   "sam-50:1"
+  ],
+  [
+   "BO",
+   "dame un parlante jbl partybox 130 para mi cumple",
+   "jbl-130:1"
+  ],
+  [
+   "BO",
+   "quiero comprar la heladera premier de 248 litros",
+   "pre-248:1"
+  ],
+  [
+   "BO",
+   "necesito un freezer de 300 para mi tiendita",
+   "pre-300:1"
+  ],
+  [
+   "BO",
+   "Hola buen día, quiero 2 televisores TCL de 32 pulgadas",
+   "tcl-32:2"
+  ],
+  [
+   "BO",
+   "anotame el lg de 55 pues",
+   "lg-55:1"
+  ],
+  [
+   "BO",
+   "quiero la boombox negra",
+   "jbl-boombox:1"
+  ],
+  [
+   "BO",
+   "quiero el flip 7 azul para regalarle a mi hija",
+   "jbl-flip:1"
+  ],
+  [
+   "BO",
+   "Kiero un aire d 24000 tcl frio calor",
+   "tcl-24-onoff:1"
+  ],
+  [
+   "BO",
+   "quiero la lavadora lg de 9 kilos nomás",
+   "lg-lav:1"
+  ],
+  [
+   "BO",
+   "me das un microondas samsung por favor",
+   "sam-mic:1"
+  ],
+  [
+   "BO",
+   "quiero una tele de 65 para el living",
+   "tcl-65:1"
+  ],
+  [
+   "BO",
+   "Quiero el refri samsung gris inverter",
+   "sam-298:1"
+  ],
+  [
+   "BO",
+   "un ifalcon de 43 quiero",
+   "iff-43:1"
+  ],
+  [
+   "BO",
+   "quiero 1 aire tcl 12000 btu inverter y 1 televisor lg 55",
+   "tcl-12-inv:1,lg-55:1"
+  ],
+  [
+   "BO",
+   "Quiero el partibox 330 el grande",
+   "jbl-330:1"
+  ],
+  [
+   "BO",
+   "quiero el televisor de 55 pulgadas TCL P6K",
+   "tcl-55:1"
+  ],
+  [
+   "BO",
+   "quiero un freezer premier 199 litros para mi negocio en El Alto",
+   "pre-199:1"
+  ],
+  [
+   "BO",
+   "Disculpe quiero llevar un aire iffalcon de 24000",
+   "iff-24-onoff:1"
+  ],
+  [
+   "BO",
+   "quiero 3 aires tcl de 12 mil on off para una oficina en Equipetrol",
+   "tcl-12-onoff:3"
+  ],
+  [
+   "BO",
+   "quiero un smart tv samsung de 32 para el cuarto de mi mamá",
+   "sam-32:1"
+  ],
+  [
+   "BO",
+   "quiero la heladera más grande, la de 298",
+   "sam-298:1"
+  ],
+  [
+   "BO",
+   "quiero el parlante JBL con luces PartyBox 130 y el Flip 7",
+   "jbl-130:1,jbl-flip:1"
+  ],
+  [
+   "AR",
+   "Hola! quiero un aire TCL 18000 on/off",
+   "tcl-18-onoff:1"
+  ],
+  [
+   "AR",
+   "che, quiero llevar el smart TCL de 55",
+   "tcl-55:1"
+  ],
+  [
+   "AR",
+   "necesito una heladera chica Premier para el departamento",
+   "pre-248:1"
+  ],
+  [
+   "AR",
+   "quiero 2 aires split IKA de 18.000 frigorias",
+   "ika-18-onoff:2"
+  ],
+  [
+   "AR",
+   "dale, mandame el parlante jbl boombox 4",
+   "jbl-boombox:1"
+  ],
+  [
+   "AR",
+   "quiero el lavarropas LG de 9kg",
+   "lg-lav:1"
+  ],
+  [
+   "AR",
+   "comprar freezer premier 300 dual",
+   "pre-300:1"
+  ],
+  [
+   "AR",
+   "quiero la tele iffalcon 43 4k para la pieza de los chicos",
+   "iff-43:1"
+  ],
+  [
+   "AR",
+   "Quiero comprar un televisor samsung crystal 50 para Salta",
+   "sam-50:1"
+  ],
+  [
+   "AR",
+   "necesito 1 heladera samsung inverter, 1 microondas samsung y 1 lavarropas LG",
+   "sam-298:1,sam-mic:1,lg-lav:1"
+  ],
+  [
+   "AR",
+   "quiero el aire de 24000 tcl para el local de Orán",
+   "tcl-24-onoff:1"
+  ],
+  [
+   "AR",
+   "me quedo con el tcl de 65 pulgadas entonces",
+   "tcl-65:1"
+  ],
+  [
+   "AR",
+   "quiero el JBL azul, el flip",
+   "jbl-flip:1"
+  ],
+  [
+   "AR",
+   "quiero uno de 12000 TCL inverter blanco para la habitación",
+   "tcl-12-inv:1"
+  ],
+  [
+   "AR",
+   "Buenas noches, soy Marcelo de Tartagal, quiero un televisor LG nanocell 55",
+   "lg-55:1"
+  ],
+  [
+   "BO",
+   "quiero la partybox 130 negra",
+   "jbl-130:1"
+  ],
+  [
+   "BO",
+   "quiero la partybox 330 porfis",
+   "jbl-330:1"
+  ],
+  [
+   "BO",
+   "quiero la tele samsung de 50 blanca",
+   "sam-50:1"
+  ],
+  [
+   "BO",
+   "quiero el premier de 248 plateado",
+   "pre-248:1"
+  ],
+  [
+   "BO",
+   "Buenas tardes joven, quiero el televisor tcl de 65 pulgadas para navidad",
+   "tcl-65:1"
+  ],
+  [
+   "BO",
+   "quiero un parlante flip 7 celeste",
+   "jbl-flip:1"
+  ],
+  [
+   "BO",
+   "quiero el iffalcon de 24000 instalado",
+   "iff-24-onoff:1"
+  ],
+  [
+   "BO",
+   "quiero la lavadora LG automatica",
+   "lg-lav:1"
+  ],
+  [
+   "BO",
+   "quiero el microondas samsung chiquito",
+   "sam-mic:1"
+  ],
+  [
+   "BO",
+   "quiero la heladera samsung nueva",
+   "sam-298:1"
+  ],
+  [
+   "BO",
+   "quiero el freezer premier dual de 300 litros horizontal",
+   "pre-300:1"
+  ],
+  [
+   "BO",
+   "quiero el tele samsung 32 urgente para hoy",
+   "sam-32:1"
+  ],
+  [
+   "BO",
+   "quiero comprar el LG nanocell 55 al contado",
+   "lg-55:1"
+  ],
+  [
+   "BO",
+   "quiero el jbl boombox 4 original",
+   "jbl-boombox:1"
+  ],
+  [
+   "BO",
+   "quiero un aire IKA de 18000 btu para mi dormitorio de 20 metros",
+   "ika-18-onoff:1"
+  ],
+  [
+   "BO",
+   "quiero el refrigerador samsung 298 con garantia",
+   "sam-298:1"
+  ],
+  [
+   "BO",
+   "quiero la premier 248 para mi abuelita en Villazon",
+   "pre-248:1"
+  ],
+  [
+   "BO",
+   "casera quiero un televisor iffalcon de 43 pulgadas",
+   "iff-43:1"
+  ],
+  [
+   "BO",
+   "quiero dos flip 7 azules",
+   "jbl-flip:2"
+  ],
+  [
+   "BO",
+   "quiero el aire tcl 12000 inverter wifi",
+   "tcl-12-inv:1"
+  ],
+  [
+   "BO",
+   "quiero la lavadora lg inverter color gris",
+   "lg-lav:1"
+  ],
+  [
+   "BO",
+   "quiero ese parlante boombox 4 que vi en tiktok",
+   "jbl-boombox:1"
+  ],
+  [
+   "BO",
+   "quiero el partybox 330 bluetooth con micrófono",
+   "jbl-330:1"
+  ],
+  [
+   "BO",
+   "quiero el televisor lg nanocell con android",
+   "lg-55:1"
+  ],
+  [
+   "AR",
+   "quiero la boombox 4 negra",
+   "jbl-boombox:1"
+  ],
+  [
+   "AR",
+   "quiero el flip 7 azul marino",
+   "jbl-flip:1"
+  ],
+  [
+   "AR",
+   "hola como estas, quiero el smart samsung 50 crystal",
+   "sam-50:1"
+  ],
+  [
+   "AR",
+   "quiero la heladera samsung 298 no frost",
+   "sam-298:1"
+  ],
+  [
+   "AR",
+   "quiero el partybox 130 portatil",
+   "jbl-130:1"
+  ],
+  [
+   "AR",
+   "quiero el freezer premier 199 vertical blanco",
+   "pre-199:1"
+  ],
+  [
+   "AR",
+   "quiero el lavarropas lg inverter 9 kg carga frontal",
+   "lg-lav:1"
+  ],
+  [
+   "AR",
+   "quiero comprar la tele tcl 32 full hd para mi vieja",
+   "tcl-32:1"
+  ],
+  [
+   "AR",
+   "quiero el partybox 330 en cuotas",
+   "jbl-330:1"
+  ],
+  [
+   "AR",
+   "quiero el microondas samsung 23 litros digital",
+   "sam-mic:1"
+  ],
+  [
+   "AR",
+   "quiero un samsung 50 crystal uhd para el quincho",
+   "sam-50:1"
+  ],
+  [
+   "AR",
+   "quiero el aire tcl 12000 inverter frio solo",
+   "tcl-12-inv:1"
+  ],
+  [
+   "AR",
+   "quiero la jbl flip 7",
+   "jbl-flip:1"
+  ],
+  [
+   "AR",
+   "quiero el premier 300 dual para la carniceria",
+   "pre-300:1"
+  ],
+  [
+   "AR",
+   "quiero el tcl 65 p6k qled",
+   "tcl-65:1"
+  ],
+  [
+   "AR",
+   "quiero el iffalcon 43 smart tv",
+   "iff-43:1"
+  ]
+ ],
+ "ajenas": [
+  [
+   "BO",
+   "Quiero una tele Skyworth de 55",
+   "tcl-55:1"
+  ],
+  [
+   "BO",
+   "quiero un aire Gree de 12000 inverter",
+   "tcl-12-inv:1"
+  ],
+  [
+   "BO",
+   "quiero la heladera Consul de 250 litros",
+   "pre-248:1"
+  ],
+  [
+   "BO",
+   "dame un parlante Bose",
+   "jbl-flip:1"
+  ],
+  [
+   "BO",
+   "quiero un freezer Fricon de 300",
+   "pre-300:1"
+  ],
+  [
+   "BO",
+   "Quiero el parlante sony de fiesta",
+   "jbl-130:1"
+  ],
+  [
+   "BO",
+   "me interesa un televisor Xiaomi de 43, lo compro",
+   "iff-43:1"
+  ],
+  [
+   "BO",
+   "quiero 2 aires York 24000",
+   "tcl-24-onoff:2"
+  ],
+  [
+   "BO",
+   "quiero la lavadora Indurama de 9 kilos",
+   "lg-lav:1"
+  ],
+  [
+   "BO",
+   "quiero el parlante JBL Charge 6",
+   "jbl-flip:1"
+  ],
+  [
+   "BO",
+   "quiero el televisor TCL C7K de 65",
+   "tcl-65:1"
+  ],
+  [
+   "BO",
+   "anotame un microondas Oster",
+   "sam-mic:1"
+  ],
+  [
+   "BO",
+   "quiero un tcl de 55 y un aire Carrier de 18000",
+   "tcl-55:1,tcl-18-onoff:1"
+  ],
+  [
+   "AR",
+   "quiero una heladera Drean inverter",
+   "sam-298:1"
+  ],
+  [
+   "AR",
+   "quiero el aire Surrey 18000",
+   "tcl-18-onoff:1"
+  ],
+  [
+   "AR",
+   "quiero un smart Noblex de 32",
+   "tcl-32:1"
+  ],
+  [
+   "AR",
+   "necesito un freezer Gafa de 200",
+   "pre-199:1"
+  ],
+  [
+   "AR",
+   "quiero la tele BGH 50 pulgadas",
+   "sam-50:1"
+  ],
+  [
+   "AR",
+   "quiero comprar una tele philips 55",
+   "lg-55:1"
+  ],
+  [
+   "AR",
+   "quiero el lavarropas Whirpool de 9kg",
+   "lg-lav:1"
+  ],
+  [
+   "BO",
+   "quiero la partybox 710",
+   "jbl-330:1"
+  ],
+  [
+   "BO",
+   "quiero el parlante JBL Xtreme azul",
+   "jbl-flip:1"
+  ],
+  [
+   "BO",
+   "quiero un televisor Kiland de 43 pulgadas",
+   "iff-43:1"
+  ],
+  [
+   "BO",
+   "quiero una tele Caixun 50",
+   "sam-50:1"
+  ],
+  [
+   "BO",
+   "quiero la refrigeradora Monark de 248 litros",
+   "pre-248:1"
+  ],
+  [
+   "BO",
+   "quiero el samsung QN90 de 50",
+   "sam-50:1"
+  ],
+  [
+   "BO",
+   "quiero un aire ecox de 12000 inverter",
+   "tcl-12-inv:1"
+  ],
+  [
+   "BO",
+   "quiero un tcl t7k de 65 pulgadas",
+   "tcl-65:1"
+  ],
+  [
+   "BO",
+   "quiero un parlante boombox marshall",
+   "jbl-boombox:1"
+  ],
+  [
+   "BO",
+   "quiero un tele de 43 kolke",
+   "iff-43:1"
+  ],
+  [
+   "AR",
+   "quiero el lavarropas candy 9 kg",
+   "lg-lav:1"
+  ],
+  [
+   "AR",
+   "quiero una tele Enova 43",
+   "iff-43:1"
+  ],
+  [
+   "AR",
+   "quiero el freezer briket 300",
+   "pre-300:1"
+  ],
+  [
+   "AR",
+   "quiero el televisor Hitachi 50",
+   "sam-50:1"
+  ],
+  [
+   "AR",
+   "quiero un Philco de 65",
+   "tcl-65:1"
+  ]
+ ]
+}

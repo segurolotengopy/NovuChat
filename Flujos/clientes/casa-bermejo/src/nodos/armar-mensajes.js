@@ -349,11 +349,11 @@ if (puerta.ruta === 'sigue') {
   } else if (tipoDePlan === 'catalogo') {
     // B2: el catálogo por CÓDIGO (0 llamadas al modelo). Nunca «no encuentro eso» ni un recorte en silencio; el enlace del comercio va en el mismo mensaje. El pedido en curso no se toca.
     const cats = categoriasVivas();
-    const faltan = Array.isArray(d.faltan) ? d.faltan.map((x) => String(x).slice(0, 40)).filter((x) => x !== '') : [];
+    const ajenas = c.plan.ajenas || [], faltan = Array.isArray(d.faltan) ? (ajenas.length ? ajenas : d.faltan).map((x) => String(x).slice(0, 40)).filter((x) => x !== '') : [];
     // DECISIÓN DE ANDRES (28/11/2026): lo que el cliente nombra y no está en el catálogo lo dice la PIEZA COMÚN (`icAvisoNoFigura`, `icTextoNoFigura`: tope de elementos, sin groserías, con tildes), NUNCA «No tenemos X» ni «No encuentro eso» ni un equivalente. Bermejo no escribe esa frase. Con un pedido en curso no llega aquí: sigue el camino de siempre.
     const noFiguraCat = icTextoNoFigura(faltan);
     const noTenemos = icAvisoNoFigura(faltan);
-    const conIntro = (a, b) => (a !== '' ? a + '\n\n' : '') + b;
+    const conIntro = (a, b) => [a, b, ajenas.length && VX_OFRECE_SIN_PASE !== null ? String(vdDato('catalogoExterno').ofrecerRecepcionPorMarca || '') : ''].filter((x) => x !== '').join('\n\n');   // con una marca que no se vende se OFRECE recepción, como pregunta (dato del comercio), solo donde el «sí» avisa y manda el botón
     const hist = (txt) => recordar(typeof c.plan.textoCliente === 'string' ? c.plan.textoCliente : '', txt);
     const slugsVigentes = (Array.isArray(d.cats) ? d.cats : []).filter((x) => cats.some((ct) => ct.id === 'cat:' + x));
     const vista = d.vista === 'categoria' && slugsVigentes.length === 0 ? 'categorias' : (d.vista === 'productos_pag' && slugsVigentes.length === 0 ? 'toque_viejo' : d.vista);
@@ -538,7 +538,7 @@ if (puerta.ruta === 'sigue') {
   nuevos.sinAvance = (tipoDePlan === 'modelo' || tipoDePlan === 'cortes') && typeof d.sinAvance === 'number' ? d.sinAvance : 0;
   nuevos.fallos = tipoDePlan === 'modelo' && typeof d.fallos === 'number' ? d.fallos : 0;
   nuevos.ofrecidos = tipoDePlan === 'modelo' && Array.isArray(d.ofrecidos) ? d.ofrecidos : []; if (tipoDePlan === 'modelo' && d.ofrecidosSinEleccion === true) nuevos.ofrecidosSinEleccion = true; else delete nuevos.ofrecidosSinEleccion; if (tipoDePlan === 'modelo' && typeof d.ofrecidaNombrada === 'string' && d.ofrecidaNombrada !== '') nuevos.ofrecidaNombrada = d.ofrecidaNombrada; else delete nuevos.ofrecidaNombrada; nuevos.tema = vxCz.temaDelTurno(c.plan.textoCliente, c.vendibles, nuevos.ofrecidos, fichaAntes.ultimoMensajeMs > 0 && (Number(t.mensajeMs) || ahora) - fichaAntes.ultimoMensajeMs > VX_CADUCA_SIN_AVANCE_MS ? '' : fichaAntes.tema);   // lo ofrecido en ESTE turno (el «sí» del siguiente lo nombra) y si el modelo puede elegir entre ellas
-  const msOf = Number(t.mensajeMs) || ahora, nuevoOf = VX_OFRECE_SIN_PASE !== null && tipoDePlan === 'modelo' && !av.pase ? opRecuerdo(msgs.map((m) => m.texto || '').join('\n'), vdDato('palabrasNoNombre')) : null, ofrecio = nuevoOf !== null ? Object.assign(nuevoOf, { ms: msOf }) : VX_OFRECE_SIN_PASE !== null && tipoDePlan !== 'derivar' && !av.pase ? opSigue(opDeFicha(fichaAntes.ofrecePase), c.plan.textoCliente, msOf, VX_CADUCA_SIN_AVANCE_MS) : null; if (ofrecio !== null) { nuevos.ofrecePase = ofrecio; ev.ofrecePase = null; } nuevos.ultimoMensajeMs = Number(t.mensajeMs) > 0 ? Number(t.mensajeMs) : ahora;   // la hora del MENSAJE, no la de la ejecución: un reintento de n8n no reinicia el contador
+  const msOf = Number(t.mensajeMs) || ahora, nuevoOf = VX_OFRECE_SIN_PASE !== null && (tipoDePlan === 'modelo' || (tipoDePlan === 'catalogo' && (c.plan.ajenas || []).length > 0)) && !av.pase ? opRecuerdo(msgs.map((m) => m.texto || '').join('\n'), vdDato('palabrasNoNombre')) : null, ofrecio = nuevoOf !== null ? Object.assign(nuevoOf, { ms: msOf }) : VX_OFRECE_SIN_PASE !== null && tipoDePlan !== 'derivar' && !av.pase ? opSigue(opDeFicha(fichaAntes.ofrecePase), c.plan.textoCliente, msOf, VX_CADUCA_SIN_AVANCE_MS) : null; if (ofrecio !== null) { nuevos.ofrecePase = ofrecio; ev.ofrecePase = null; } nuevos.ultimoMensajeMs = Number(t.mensajeMs) > 0 ? Number(t.mensajeMs) : ahora;   // la hora del MENSAJE, no la de la ejecución: un reintento de n8n no reinicia el contador
 }
 // La ficha: se escribe siempre (también cuando no sale nada), una vez por turno, y solo la de ESTE teléfono.
 const fichas = cnMapaDeFichas(true);

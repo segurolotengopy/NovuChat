@@ -73,8 +73,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 30/12/2026: re-fijadas SOLO por la lista escrita de corrido, que sale con un elemento por línea (`voz-del-guion.js`), y por «anterior al pedido» en el aviso (`aviso-plantilla.js`); sin cambio de nodos ni de mensajes por conversación.
   // 30/12/2026: re-fijadas SOLO por el «$» de un precio vivo en ARS cuando el cliente pidió la otra moneda (`texto-libre-del-modelo.js`); sin cambio de nodos ni de mensajes por conversación.
   // 30/12/2026: re-fijadas SOLO por la cantidad recortada, que se dice y pasa con recepción (`pedido-de-venta.js` y su enganche); con cantidades que entran, el texto es el mismo; 0 nodos, 0 mensajes al cliente y +1 aviso solo en ese caso.
-  'casa-bermejo.json': '96f45ef5-3fe8d497-7cb6dba5-93a3cd40-eeb7024e-f75779e9-e7b61813-abc52577'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': 'bcaffaca-41133376-e9ea3b1f-bd952ca4-8b62081f-bc56e3bb-4d7439ca-e858c8da'.replace(/-/g, ''),
+  // 30/12/2026: re-fijadas SOLO por la marca que no se vende (`coincidencias.js`, `externo-modelo.js`, `externo-motor.js`, `decidir-turno.js`, `armar-mensajes.js` y sus dos datos); sin nodos ni mensajes agregados.
+  'casa-bermejo.json': 'cd7b1f27-6504d1da-bb2caa75-5fd9c0f2-587f0df4-f9645d93-c9c49125-8cb15bef'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '10c4b632-a75c5247-dfa6017b-eeaa37b9-1a5c0e5c-c4790de4-80c560f8-da598bc4'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

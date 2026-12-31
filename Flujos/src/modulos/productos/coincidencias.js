@@ -1,35 +1,17 @@
 // =============================================================================
 // MÓDULO PRODUCTOS · COINCIDENCIAS (prefijo `cz`): las piezas del catálogo que el cliente nombra
 // =============================================================================
-// E4, pieza C-1 (16/12/2026): sube desde el código propio de un comercio (sus funciones de coincidencias), SIN cambiar su lógica. Zona: módulo Productos.
-// Se pega DETRÁS de `palabra-tolerante.js` (`ptCasiIgual`, `ptNombra`), que esta pieza LLAMA y no copia. Funciones puras: sin `require`, red, reloj ni globales de Node.
-//
-// Entrada: `vendibles` = [{ id, nombre, area, precioCentavos, moneda }]. El precio sale SOLO de `precioCentavos`; nunca se inventa una pieza ni un precio.
-// Lo que lee: nada del tenant por su cuenta. TODO entra por la fábrica `czCrear(d)`:
-//   d = { norm, frase, monto }
-//   norm(texto)            normaliza (minúsculas, sin tildes ni signos), p. ej. `vcNorm`;
-//   frase(clave, valores)  completa la frase `clave` del comercio (`vdFrase`), con marcadores `{CLAVE}`;
-//   monto(centavos, moneda) da el monto con su símbolo («Bs 3.450»).
-// Frases del comercio que usa (DATO del tenant, par `<clave>Tu` / `<clave>Usted` donde se indica; con `usted === undefined` vale el trato de usted):
-//   coincidenciasTenemosUna {PIEZAS}      coincidenciasPiezaUna {NOMBRE} {MONTO}      coincidenciasTenemosVarias {LINEAS} {CIERRE}      coincidenciasVineta {NOMBRE} {MONTO}
-//   coincidenciasMas{Tu|Usted}            coincidenciasUna{Tu|Usted}                  coincidenciasVarias{Tu|Usted}                     preguntaCual{Tu|Usted}
-// Los léxicos del castellano (palabras de relleno, números, ordinales, asentimientos) se quedan aquí: son del idioma, no de un comercio.
-// Cero mensajes por conversación (solo decide texto que otro nodo ya envía). Sin ningún texto ni nombre de cliente.
+// Contrato de la fábrica `czCrear(d)` y porqué de cada regla: `coincidencias.md` (fuera del código: cada byte de aquí viaja en seis nodos).
 const CZ_FUERA = new Set(['quiero', 'tienen', 'tiene', 'tienes', 'cuanto', 'cuesta', 'precio', 'para', 'con', 'los', 'las', 'del', 'que', 'por', 'hola', 'buenas', 'buenos', 'dias', 'tardes', 'noches', 'favor', 'gracias', 'como', 'cual', 'cuales', 'hay', 'esta', 'este', 'esto', 'eso', 'ese', 'sus', 'mis', 'necesito', 'busco', 'sale', 'valor', 'costo', 'comprar', 'deseo', 'quisiera', 'puedo', 'ver', 'mas', 'muy', 'son', 'ser', 'pedir', 'venden', 'vende', 'info', 'informacion']);
 const CZ_CANT_PALABRAS = '(?:un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciseis|diecisiete|dieciocho|diecinueve|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|par|docena|media docena|\\d+)';
 const CZ_ASIENTO_COMPLETO = new RegExp('^(?:(?:que )?(?:si|sii|ok|okay|okey|dale|claro|bueno|listo|vale|perfecto)(?: |$))?(?:(?:esa|ese|eso|esas|esos|esa misma|ese mismo|la quiero|lo quiero|las quiero|los quiero|la llevo|lo llevo|me la llevo|me lo llevo|la compro|lo compro|me interesa|por favor|quiero esa|quiero ese|quiero ' + CZ_CANT_PALABRAS + '|' + CZ_CANT_PALABRAS + '|(?:deme|dame|denme|ponme|pon) ' + CZ_CANT_PALABRAS + ')(?: |$))*$');
 const CZ_CANTIDADES = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5 };
-// LAS PULGADAS (calidad del catálogo, orden de Andres del 19/12/2026 «Mientras hay las pruebas sigue mejorando la calidad de las respuestas»): «televisor de 55 pulgadas», «tv 55"», «55 pulg» piden un TAMAÑO.
-// Se leen en el texto CRUDO (la normalización borra las comillas): un número de dos o tres cifras pegado a la marca de pulgadas (", '', ”, ″, «pulgadas», «pulg», «plg», «inch»).
 const CZ_PULGADAS = /(?:^|[^\d.,])(\d{2,3})\s*(?:"|''|”|″|“|pulgadas?\b|pulg\b|plg\b|inch(?:es)?\b)/gi;
 const CZ_OTRA_UNIDAD = /^(?:btu|kg|kgs|kilos?|kilogramos?|gr|gramos?|km|kms|kilometros?|cuadras?|toneladas?|w|watts?|l|lt|lts|litros?|ml|cc|cm|mm|m|metros?|hp|v|voltios?|a|hz|gb|tb|mah|mil|000|x|por|unidades?|piezas?|meses|anos?|dias?|horas?|bs|ars|pesos?|dolares?|usd)$/;
-// UNA CIFRA CON UNIDAD DE PESO O DISTANCIA NO NOMBRA UN MODELO (auditoría de la comercial, 23/12/2026: «50 kilos» traía el televisor de 50). Los kilos se leen pegados («9 kg», «9 kilos» → «9kg», como los nombres
-// del catálogo); gramos, kilómetros, cuadras y toneladas se quitan.
 const CZ_PESO_O_DISTANCIA = /\b(\d+) (?:(kg|kgs|kilos?|kilogramos?)|gr|gramos?|km|kms|kilometros?|cuadras?|toneladas?)\b/g;
 // Si el catálogo trae una pieza de esos kilos («lavadora de 9 kg»), el texto queda como lo escribió el cliente.
 function czSinMedidas(norma, nombres) { return norma.replace(CZ_PESO_O_DISTANCIA, (m, n, kg) => (kg ? n + (new RegExp('\\b' + n + ' ?kg\\b').test(nombres) ? ' kg' : 'kg') : ' ')).replace(/\s+/g, ' ').trim(); }
 function czPulgadas(t) { const s = new Set(); for (const m of String(t === undefined || t === null ? '' : t).matchAll(CZ_PULGADAS)) s.add(Number(m[1])); return s; }
-// Las pulgadas que PIDE el cliente: las que escribió con su marca y, además, un número suelto («televisor 55») que es el tamaño en pulgadas de alguna pieza del catálogo. Sin tamaño pedido, conjunto vacío (no se filtra nada).
 function czPulgadasPedidas(texto, lista, norma) {
   const pedidas = czPulgadas(texto);
   const delCatalogo = new Set();
@@ -39,12 +21,16 @@ function czPulgadasPedidas(texto, lista, norma) {
   ws.forEach((w, i) => { if (/^\d{2,3}$/.test(w) && delCatalogo.has(Number(w)) && !CZ_OTRA_UNIDAD.test(ws[i + 1] || '')) pedidas.add(Number(w)); });
   return pedidas;
 }
-// Con un tamaño pedido, una pieza cuyo nombre dice OTRO tamaño en pulgadas no coincide («55 pulgadas» nunca trae el de 32"). Una pieza sin pulgadas en el nombre (un parlante) no se descarta por esto.
 function czTamanoCompatible(v, pedidas) {
   if (pedidas.size === 0) return true;
   const tiene = czPulgadas(v && v.nombre);
   return tiene.size === 0 || [...tiene].some((x) => pedidas.has(x));
 }
+
+// La marca es contexto («para mi tele sony», «cambiar la sony», «calle sony»): lo que va justo antes de ella, hasta dos palabras de por medio y sin otro artículo.
+const CZ_CONTEXTO = / (?:mis?|(?:para|cambiar|reemplazar|soy|calle|vivo en|tengo|tenia|quemo|malogro|rompio)(?: (?:el|la|los|las|mis?|una?))?)(?: (?!(?:el|la|los|las|una?|quiero|busco|dame|marca) )[^ ]+){0,2} $/;
+const CZ_TROZOS = /\s+y\s+(?!que\s)|[;+\n]|,\s*(?=(?:una?|dos|tres|cuatro|cinco|\d)\s)/i;
+const CZ_GENERICA = /^(?:tv|smart|google|no|frost|led|qled|oled|uhd|full|split|inverter|dual)$/;
 
 function czCrear(d) {
   if (d === null || typeof d !== 'object' || typeof d.norm !== 'function' || typeof d.frase !== 'function' || typeof d.monto !== 'function') throw new Error('czCrear: faltan las dependencias { norm, frase, monto }');
@@ -52,7 +38,6 @@ function czCrear(d) {
   // Con `usted === false` el trato es de tú; con cualquier otro valor (también `undefined`) el trato de usted, como siempre.
   const frase = (clave, usted, valores) => d.frase(clave + (usted === false ? 'Tu' : 'Usted'), valores === undefined ? {} : valores);
 
-  // Las piezas del catálogo que el cliente nombra: se buscan en TODO el catálogo (palabras del texto contra las del nombre; las cifras cuentan). Sin coincidencia devuelve null (sin palabras o sin catálogo) o [].
   function puntuar(texto, vendibles, sinTope) {
     const entera = norm(texto).replace(/\b(?:buenos|bs) aires\b/g, ' ').replace(/\s+/g, ' ').trim(), norma = czSinMedidas(entera, (Array.isArray(vendibles) ? vendibles : []).map((v) => norm(String((v && v.nombre) || ''))).join(' | '));   // «Buenos Aires» es un lugar, no un aire acondicionado
     // «9 kg» y «18 BTU» se leen también pegados («9kg», «18btu»), como están en los nombres del catálogo.
@@ -76,8 +61,6 @@ function czCrear(d) {
     }).filter((x) => x.p > 0).sort((a, b) => b.p - a.p).slice(0, sinTope === true ? 1000 : 6);
   }
 
-  // Las piezas que el texto del cliente nombra, sin el tope de seis (para validar las líneas que propone el modelo). La coincidencia EXACTA manda sobre la tolerante.
-  // Si el texto casa SOLO por tolerancia con MÁS DE UNA pieza distinta, no se elige una: `ambiguas`.
   function nombradas(texto, vendibles) {
     const lista = Array.isArray(vendibles) ? vendibles : [];
     const exactas = (puntuar(texto, lista, true) || []).filter((x) => x.p >= 1).map((x) => x.v.id);
@@ -87,13 +70,37 @@ function czCrear(d) {
     return { ids: [], ambiguas: tolerantes.length > 1, candidatas: tolerantes };
   }
 
-  // La pieza que el cliente pidió, fijada por CÓDIGO: una línea NUEVA solo entra si el cliente la nombró. Si nombró un TIPO que varias piezas comparten, no se agrega ninguna.
-  // Devuelve { lineas, ambiguo, quitada?, texto }. Sin coincidencias no toca nada. `usted`: el trato de la lista de coincidencias (`false` = tú; sin dar, usted, como siempre).
+  // El nombre desde su marca: la primera palabra con mayúscula después del tipo («Televisor TCL 55"» → tcl, 55).
+  function desdeLaMarca(v) {
+    const ws = String((v && v.nombre) || '').split(/\s+/);
+    const i = ws.findIndex((w, k) => k > 0 && /[A-ZÑ]/.test(w) && !/\d/.test(w) && !CZ_GENERICA.test(norm(w)));
+    return i < 0 ? [] : norm(ws.slice(i).join(' ')).split(' ');
+  }
+  function ajenas(texto, vendibles) {
+    const crudo = String(texto === undefined || texto === null ? '' : texto), t = ' ' + norm(crudo) + ' ';
+    const nada = { marcas: [], resto: crudo };
+    const dichas = (typeof d.marcas === 'function' ? d.marcas() || [] : []).map((m) => [m, ' ' + norm(m) + ' ']).filter((x) => x[1].trim() !== '' && t.includes(x[1]));
+    if (!dichas.length) return nada;
+    const lista = (Array.isArray(vendibles) ? vendibles : []).filter(Boolean);
+    const catalogo = ' ' + norm(lista.map((v) => [v.nombre, v.area, v.descripcion].filter((x) => typeof x === 'string').join(' ')).join(' ')) + ' ';
+    const fuera = dichas.filter((x) => !catalogo.includes(x[1]));
+    if (!fuera.length) return nada;
+    const propias = new Set(lista.map((v) => desdeLaMarca(v)[0]));
+    const partes = crudo.split(CZ_TROZOS), pedidas = new Set();
+    const resto = (partes.length > 40 ? [crudo] : partes).filter((parte) => {
+      const n = ' ' + norm(parte.split(/\s+/).filter((w) => !/@|:\/\/|www\.|\.com\b/i.test(w)).join(' ')) + ' ';
+      const aqui = fuera.filter((x) => { for (let i = n.indexOf(x[1]); i >= 0; i = n.indexOf(x[1], i + 1)) if (!CZ_CONTEXTO.test(n.slice(Math.max(0, i - 80), i + 1))) return true; return false; });
+      for (const x of aqui) pedidas.add(x[0]);
+      return !aqui.length || n.split(' ').some((w) => propias.has(w));
+    }).join(' y ');
+    return pedidas.size ? { marcas: [...pedidas], resto: resto } : nada;
+  }
+
   function fijarPieza(textoCliente, lineasAntes, lineasNuevas, vendibles, usted) {
-    const p = puntuar(textoCliente, vendibles);
-    if (!p || !p.length) return { lineas: lineasNuevas, ambiguo: false, texto: '' };
+    const { marcas, resto } = ajenas(textoCliente, vendibles);
+    const p = puntuar(resto, vendibles) || [];
+    if (!p.length && !marcas.length) return { lineas: lineasNuevas, ambiguo: false, texto: '' };
     const comparten = (a, b) => a.m.split(' ').some((w) => b.m.split(' ').includes(w));
-    // Una pieza es «la que pidió» si es la de mayor puntaje entre las que comparten palabras con ella y no empata con otra que dice lo mismo (mismas palabras): entonces es ambigua.
     const veredicto = new Map();
     for (const x of p) {
       const pares = p.filter((y) => comparten(x, y));
@@ -113,26 +120,30 @@ function czCrear(d) {
       const ambig = p.filter((x) => veredicto.get(x.v.id) === 'ambigua');
       if (ambig.length) { ambig.sort((a, b) => a.v.nombre.length - b.v.nombre.length); veredicto.set(ambig[0].v.id, 'si'); for (const x of ambig.slice(1)) veredicto.set(x.v.id, 'no'); }
     }
-    const lineas = lineasNuevas.filter((l) => habia.has(l.id) || veredicto.get(l.id) === 'si');
-    const quitada = lineas.length < lineasNuevas.length;
+    const quedan = lineasNuevas.filter((l) => habia.has(l.id) || veredicto.get(l.id) === 'si');
+    const quitada = quedan.length < lineasNuevas.length;
+    // Con una marca ajena pedida, la línea que YA estaba y que el resto del mensaje no nombra por su marca o modelo queda como estaba (nunca otra cantidad ni otro cobro).
+    const todas = marcas.length ? puntuar(resto, vendibles, true) || [] : [];
+    const nombra = (id) => { const x = todas.find((y) => y.v.id === id), suyas = x ? desdeLaMarca(x.v).filter((w) => !/\d/.test(w) && !CZ_GENERICA.test(w)) : []; return !!x && x.m.split(' ').some((w) => suyas.some((c) => ptCasiIgual(w, c))); };
+    const intactas = marcas.length ? [...habia].filter((id) => !nombra(id)) : [];
+    const lineas = quedan.flatMap((l, i) => (!intactas.includes(l.id) ? [l] : quedan.findIndex((x) => x.id === l.id) === i ? lineasAntes.filter((x) => x.id === l.id) : []));
     const ambiguo = [...veredicto.values()].includes('ambigua');
-    return { lineas: lineas, ambiguo: ambiguo, quitada: quitada, texto: quitada ? textoDeCoincidencias(textoCliente, vendibles, undefined, usted) : '' };
+    return Object.assign({ lineas: lineas, ambiguo: ambiguo, quitada: quitada, texto: quitada ? textoDeCoincidencias(textoCliente, vendibles, marcas.length ? 1 : undefined, usted) : '' }, intactas.length ? { intactas: intactas } : {});
   }
 
-  // «Agrega también una lavadora de 9 kg»: una ORDEN de agregar con una sola pieza clara (el mayor puntaje sin empate) entra al pedido por código. Solo con el verbo de agregar. Devuelve [] si no hay una pieza clara.
   function agregarPorOrden(textoCliente, vendibles) {
     const n = norm(textoCliente);
     if (!/\b(agrega|agregue|agregame|agregueme|agregar|anade|anada|anademe|suma|sume|sumale|incluye|incluya|ponga|pon)\b/.test(n)) return [];
-    const p = puntuar(textoCliente, vendibles);
+    const { resto } = ajenas(textoCliente, vendibles);
+    const p = puntuar(resto, vendibles);
     if (!p || !p.length) return [];
     const tope = p[0].p;
     const empate = p.filter((x) => x.p === tope);
     if (empate.length !== 1) return [];
-    const w = Object.keys(CZ_CANTIDADES).find((k) => new RegExp('\\b' + k + '\\b').test(n));
+    const w = Object.keys(CZ_CANTIDADES).find((k) => new RegExp('\\b' + k + '\\b').test(norm(resto)));
     return [{ id: empate[0].v.id, cantidad: w ? CZ_CANTIDADES[w] : 1, detalle: '' }];
   }
 
-  // El código arma el pedido por sí solo SOLO si el mensaje ENTERO normalizado es un asentimiento de esta gramática cerrada («sí», «ok», «dale», «la quiero», «sí, deme dos»…): nunca por fragmento.
   function asiente(textoCliente) {
     const crudo = String(textoCliente || '');
     const n = norm(crudo);
@@ -148,7 +159,6 @@ function czCrear(d) {
     return m ? (m[1] ? 0 : m[2] ? 1 : m[3] ? 2 : 3) : -1;
   }
 
-  // La pregunta fija por código cuando el código ofreció VARIAS piezas y el «sí» no dice cuál: no se elige una. `c.base.tratamiento === 'usted'` es el trato del comercio; con otro valor, de tú.
   function preguntaCual(c) {
     return d.frase(c && c.base && c.base.tratamiento === 'usted' ? 'preguntaCualUsted' : 'preguntaCualTu', {});
   }
@@ -170,10 +180,6 @@ function czCrear(d) {
     return { todas: todas, p: todas.filter((x) => x.p === (todas[0] ? todas[0].p : 0)) };
   }
 
-  // Las piezas que NOMBRA un texto que el cliente LEYÓ (el del asistente), en el orden en que aparecen, hasta cuatro: lo que ese texto ofreció. Nombra una pieza su nombre completo o,
-  // sin sus primeras palabras genéricas («Lámpara Marca X 40» → «Marca X 40»), un final de su nombre de dos palabras o más con una cifra y una palabra que no sea una unidad,
-  // siempre que ese final no sea también el de OTRA pieza («pulgadas 4K», «144 Hz», «2 puertas» no nombran a nadie). Se compara sin espacios («PartyBox» = «Party Box»), pero
-  // empezando y terminando en borde de palabra: una palabra suelta («roble») no nombra una pieza, y «120» no se lee dentro de «1200».
   const NC_UNIDADES = /^(?:pulgadas?|hz|btu|fg|uhd|fhd|hd|led|qled|oled|kg|gr|litros?|lts?|puertas?|watts?|rms|gb|tb|mah|cm|mm|mts?|metros?)$/;
   function ncPalabras(x) {
     const pal = norm(x).split(' ').filter((w) => w !== '');
@@ -209,7 +215,6 @@ function czCrear(d) {
   // Los ids de las piezas que el código OFRECE (hasta cuatro) para que el «sí» del cliente siguiente las nombre.
   function idsOfrecidos(texto, vendibles) { return seleccion(texto, vendibles).p.slice(0, 4).map((x) => x.v.id); }
 
-  // El texto de las piezas que coinciden, con su precio. Con DOS o más modelos con precio: una viñeta por línea; uno solo va en una oración. Un modelo sin precio no se lista. NUNCA una lista parcial sin decirlo.
   function textoDeCoincidencias(texto, vendibles, minimo, usted) {
     const { todas, p } = seleccion(texto, vendibles);
     if (p.length < (minimo || 2)) return '';
@@ -223,8 +228,6 @@ function czCrear(d) {
     return d.frase('coincidenciasTenemosVarias', { LINEAS: conPrecio.map((x) => d.frase('coincidenciasVineta', { NOMBRE: x.v.nombre, MONTO: d.monto(x.v.precioCentavos, moneda(x.v)) })).join('\n'), CIERRE: (remision + pregunta).trim() });
   }
 
-  // «quiero 1 unidad», «dame 2», «me llevo uno», «necesito dos piezas»: el mensaje ENTERO es una CANTIDAD (con o sin verbo de pedido) y no nombra ninguna pieza. Gramática cerrada, mensaje completo,
-  // tope de largo (sin ReDoS). Un asentimiento sin cantidad («sí», «esa») NO cuenta: sigue la regla de `asiente`. Sirve para no elegir por el cliente cuando se le ofrecieron VARIAS piezas.
   const CZ_CANTIDAD_SOLA = new RegExp('^(?:(?:si|ok|dale|bueno|listo|perfecto) )?(?:(?:yo )?(?:quiero|quisiera|queria|necesito|dame|deme|denme|mandame|enviame|anotame|ponme|pongame|llevo|compro|me llevo|me das|me da|me mandas|me envias) )?(?:(?:comprar|llevar|pedir|encargar) )?' + CZ_CANT_PALABRAS + '(?: (?:unidad|unidades|pieza|piezas|equipo|equipos))?(?: (?:por favor|porfa|nomas|nada mas|gracias))?$');
   function cantidadSinPieza(textoCliente) {
     const crudo = String(textoCliente || '');
@@ -233,8 +236,6 @@ function czCrear(d) {
     return CZ_CANTIDAD_SOLA.test(n);
   }
 
-  // Tras ofrecer VARIAS piezas, el cliente da una cantidad o asiente sin decir cuál: el código pregunta cuál, LISTANDO esas piezas con su precio (hasta cuatro, en el orden ofrecido).
-  // Mismas frases que las coincidencias (`coincidenciasTenemosVarias`, `coincidenciasVineta`) y, de cierre, `coincidenciasVarias` («¿Cuál te interesa?», concuerda con «modelos»). Con menos de dos piezas con precio devuelve '' (sale la pregunta sola).
   function textoCualDeLas(ids, vendibles, usted) {
     const lista = Array.isArray(vendibles) ? vendibles : [];
     const piezas = (Array.isArray(ids) ? ids : []).map((id) => lista.find((v) => v && v.id === id)).filter((v) => v && Number.isSafeInteger(v.precioCentavos) && v.precioCentavos > 0).slice(0, 4);
@@ -242,10 +243,8 @@ function czCrear(d) {
     return d.frase('coincidenciasTenemosVarias', { LINEAS: piezas.map((v) => d.frase('coincidenciasVineta', { NOMBRE: v.nombre, MONTO: d.monto(v.precioCentavos, v.moneda === 'ARS' ? 'ARS' : 'BOB') })).join('\n'), CIERRE: frase('coincidenciasVarias', usted) });
   }
 
-  // Entre VARIAS piezas ofrecidas (`ids`), la ÚNICA que el texto nombra por una palabra que solo ella tiene entre las ofrecidas («el 130» entre PartyBox 130 y 330), siempre que
-  // ninguna otra pieza del catálogo coincida MEJOR con el texto («el refrigerador TCL 130» no es el parlante 130). '' si no nombra ninguna, nombra dos o más, o hay menos de dos ofrecidas.
-  // Sirve para resolver la respuesta a «¿Cuál te interesa?» primero entre lo ofrecido, y para saber si el cliente había preguntado por UNA sola de las piezas que luego se le ofrecieron.
-  function unicaNombradaEntre(texto, vendibles, ids) {
+  function unicaNombradaEntre(dicho, vendibles, ids) {
+    const texto = ajenas(dicho, vendibles).resto;
     const lista = Array.isArray(vendibles) ? vendibles : [];
     const of = [...new Set(Array.isArray(ids) ? ids : [])].map((id) => lista.find((v) => v && v.id === id)).filter((v) => v);
     if (of.length < 2) return '';
@@ -258,10 +257,8 @@ function czCrear(d) {
     return suya && p.length > 0 && suya.p === p[0].p ? suya.v.id : '';
   }
 
-  // Entre las piezas que EMPATAN en lo que dice el texto, la ÚNICA de la que se venía hablando (`ids`): lo ofrecido (aunque sea una sola) o las del rubro del tema. '' si ninguna o dos o más, y si el texto
-  // además nombra otra cosa (una pieza que no comparte ninguna palabra con ella: «el 130 y la billetera» no es una sola elección).
   function unicaEnContexto(texto, vendibles, ids) {
-    const s = seleccion(texto, vendibles);
+    const s = seleccion(ajenas(texto, vendibles).resto, vendibles);
     if (s.todas.length < 2) return '';   // solo desempata: una pieza que el texto ya identifica sola sigue el camino de siempre
     const suyas = s.p.filter((x) => (Array.isArray(ids) ? ids : []).includes(x.v.id));
     if (suyas.length !== 1) return '';
@@ -269,8 +266,6 @@ function czCrear(d) {
     return s.todas.every((x) => x.m.split(' ').some((w) => palabras.includes(w))) ? suyas[0].v.id : '';
   }
 
-  // EL TEMA de la conversación (decisión de Andres, 23/12/2026: viniendo de parlantes, «quiero el 130» es el parlante aunque haya turnos en medio): el rubro (el área antes de « · ») de lo último de lo que se habló.
-  // Si el cliente nombra piezas de OTRO rubro, el tema cambia; si nombra varios sin el de antes, se suelta; si no nombra nada, vale el rubro único de lo ofrecido y, sin eso, el de antes.
   function rubroDe(v) { return norm(String((v && v.area) || '').split(' · ')[0]); }
   function temaDelTurno(texto, vendibles, ofrecidos, anterior) {
     const previo = typeof anterior === 'string' ? anterior : '';
@@ -286,18 +281,15 @@ function czCrear(d) {
   }
   function idsDelTema(vendibles, tema) { return typeof tema === 'string' && tema !== '' ? (Array.isArray(vendibles) ? vendibles : []).filter((v) => rubroDe(v) === tema).map((v) => v.id) : []; }
 
-  // ¿El mensaje ENTERO es solo la pieza, con artículos o cortesías («el 130», «sí, la PartyBox 330 por favor»)? Una respuesta así ELIGE; una pregunta o un comentario no.
   const CZ_RELLENO = new Set(['', 'el', 'la', 'los', 'las', 'lo', 'un', 'una', 'uno', 'de', 'del', 'ese', 'esa', 'este', 'esta', 'mismo', 'misma', 'modelo', 'si', 'ok', 'bueno', 'dale', 'entonces', 'por', 'favor', 'porfa', 'gracias', 'mejor']);
   function soloLaPieza(texto, nombre) {
     const delNombre = new Set(norm(nombre || '').split(' '));
     return !/[?¿]/.test(String(texto || '')) && norm(texto).split(' ').every((w) => delNombre.has(w) || CZ_RELLENO.has(w));
   }
 
-  // ¿El mensaje NIEGA o RECHAZA la pieza o la orden («no quiero el 330», «ese no», «ni el 330», «tampoco», «ya no», «mejor no», «el 330 no, el otro»)? Entonces no elige nada.
   const CZ_RECHAZO = /(?:^| )(?:no|ni|tampoco|nunca|jamas|otro|otra|otros|otras)(?: |$)/;
   function rechaza(texto) { return CZ_RECHAZO.test(norm(texto)); }
 
-  // La cantidad que el texto del cliente dice con una cifra o una palabra («2», «dos»); 0 si no dice ninguna. Las palabras del `nombre` de la pieza no cuentan («el 130» no son 130 unidades).
   function cantidadDe(texto, nombre) {
     const delNombre = new Set(norm(nombre || '').split(' '));
     const n = norm(texto).split(' ').filter((w) => !delNombre.has(w)).join(' ');
@@ -307,7 +299,6 @@ function czCrear(d) {
     return w ? CZ_CANTIDADES[w] : 0;
   }
 
-  // El id de la fila de una lista cuyo título es EXACTAMENTE el texto (sin tildes ni mayúsculas); '' si no hay. `filas` = [{ id, title }]. Un texto que solo CONTIENE el nombre nunca fija nada.
   function idPorNombreExacto(filas, texto) {
     if (!Array.isArray(filas)) throw new Error('idPorNombreExacto: las filas deben ser una lista [{ id, title }]');
     const n = norm(texto);
@@ -326,5 +317,5 @@ function czCrear(d) {
     return pedidas > 0 && p[0].m.split(' ').filter((w) => w !== '').length >= pedidas ? p[0].v.nombre : '';
   }
 
-  return { puntuar, fijarPieza, agregarPorOrden, nombradas, asiente, ordinalDe, preguntaCual, cantidadSinPieza, textoCualDeLas, unicaNombradaEntre, unicaEnContexto, temaDelTurno, idsDelTema, cantidadDe, soloLaPieza, rechaza, idsCoincidencias, coincidencias, seleccion, idsOfrecidos, nombradasCompletas, textoDeCoincidencias, idPorNombreExacto, agotadoNombrado };
+  return { puntuar, ajenas, fijarPieza, agregarPorOrden, nombradas, asiente, ordinalDe, preguntaCual, cantidadSinPieza, textoCualDeLas, unicaNombradaEntre, unicaEnContexto, temaDelTurno, idsDelTema, cantidadDe, soloLaPieza, rechaza, idsCoincidencias, coincidencias, seleccion, idsOfrecidos, nombradasCompletas, textoDeCoincidencias, idPorNombreExacto, agotadoNombrado };
 }
