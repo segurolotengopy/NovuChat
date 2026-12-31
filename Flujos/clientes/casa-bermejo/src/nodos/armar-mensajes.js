@@ -19,7 +19,7 @@ c.cancelo = cnNodo('Avisar al servidor') ? pnlCobroCerrado(cnPrimero('Avisar al 
 // La respuesta de `pedirAliasArs` (Argentina) sale del mismo nodo; si no corrió, es `{}` y el turno pasa con recepción (nunca queda sin definir).
 c.aliasPedir = cnNodo('Avisar al servidor') ? (cnPrimero('Avisar al servidor') || {}) : {};
 const d = vxResolver(c);
-const { cfg, base, t, puerta, from, ahora, ficha: fichaGuardada } = c, yaSaludaOtro = !fichaGuardada.saludado && stOtroSaluda(((cnPrimero('Consultar ráfaga') || {}).rafaga || {}).fragmentos, String(t.mensajeId || ''), ((cnPrimero('Agrupar ráfaga') || {}).rafaga || {}).ids), fichaAntes = yaSaludaOtro ? Object.assign({}, fichaGuardada, { saludado: true }) : fichaGuardada;   // dos mensajes seguidos: si otra ejecución contesta el anterior, este turno no vuelve a presentarse (`stOtroSaluda`)
+const { cfg, base, t, puerta, from, ahora, ficha: fichaAntes } = c, yaSaludaOtro = !fichaAntes.saludado && (cnPrimero('Decidir turno') || {}).otroSaluda === true;   // dos mensajes seguidos: si otra ejecución contesta el anterior, el código no antepone su saludo; lo del modelo queda como está (`stOtroSaluda`)
 const prueba = cfg.modoPrueba === true;
 const telPrueba = String(cfg.telefonoDePrueba || '');
 const negocio = vxNombreNegocio(cfg);
@@ -116,13 +116,13 @@ const lugarSaludo = !fichaAntes.saludado && presentacion !== null && ceMercadoDe
 const nombreSaludo = fichaAntes.saludado ? '' : vxNombreDeSaludo(lugarSaludo === '' || presentacion === null ? textoSaludo : textoSaludo.replace(presentacion[0], presentacion[1] + ' ' + presentacion[2]), c.vendibles);   // con un lugar de la lista, «soy Matías de Mendoza» se lee como «soy Matías» (el nombre válido es un tramo solo)
 const lugarDelSaludo = nombreSaludo !== '' ? lugarSaludo : '';
 const saludo = vdSaludo(lugarDelSaludo !== '' ? fgT('saludoLugar' + (/\b(?:live|en vivo|del vivo|transmision)\b/.test(vcNorm(textoSaludo)) ? 'Live' : ''), { NOMBRE: String(nombreSaludo), NEGOCIO: String(negocio), LUGAR: lugarDelSaludo }) : nombreSaludo !== '' ? fg('saludoConNombre', { NOMBRE: String(nombreSaludo), NEGOCIO: String(negocio) }) : fg('saludoSinNombre', { NEGOCIO: String(negocio) }), base, String(nombreSaludo), fg('saludoConNombre', { NOMBRE: String(nombreSaludo), NEGOCIO: String(negocio) }));
-const stB = stCrear(negocio, vcNorm(String(c.plan.textoCliente || ''))), sinSaludoDelModelo = stB.sinSaludoDelModelo;   // saludos y autopresentación repetidos del modelo (`core/texto/saludo-repetido.js`)
-const conSaludo = (cuerpo) => (fichaAntes.saludado ? (yaSaludaOtro ? sinSaludoDelModelo(stB.sinPresentacion(cuerpo)) : cuerpo) : saludo + '\n\n' + (lugarDelSaludo !== '' ? sinSaludoDelModelo(stB.sinPresentacion(cuerpo)) : cuerpo));
+const stB = stCrear(negocio), sinSaludoDelModelo = stB.sinSaludoDelModelo;   // saludos y autopresentación repetidos del modelo (`core/texto/saludo-repetido.js`)
+const yaPresenta = !fichaAntes.saludado && !yaSaludaOtro && /asistente/i.test(saludo), conPresentacionDeSobra = (x) => (yaPresenta ? stB.sinPresentacion(x) : x);   // la del modelo se quita solo si el código pone la suya en este mensaje
+const conSaludo = (cuerpo) => (fichaAntes.saludado || yaSaludaOtro ? cuerpo : saludo + '\n\n' + (lugarDelSaludo !== '' ? sinSaludoDelModelo(conPresentacionDeSobra(cuerpo)) : cuerpo));   // con `yaSaludaOtro` solo falta el saludo del código: lo del modelo no se toca
 // YA SALUDADO (conversación real de Silvana del 20/12/2026, 22:15 y 22:18: «Precio» → «¡Hola! Te cuento los precios…»): el texto del MODELO no abre con otro saludo a mitad de la conversación; se quitan el saludo
 // y el vocativo con `sinSaludoDelModelo` y lo demás sale entero. Si el cliente saluda en ESTE turno («Hola, ¿tienen freezers?»), el saludo del modelo se queda. Los textos fijos del comercio no pasan por aquí. 0 mensajes agregados.
 const clienteSaluda = /^(?:hola|ola|holi|holis|buen|buena|buenas|buenos|que tal|hey)\b/.test(vcNorm(String(c.plan.textoCliente || '')));
-const conPresentacionDeSobra = (x) => (yaSaludaOtro || (!fichaAntes.saludado && /asistente/i.test(saludo)) ? stB.sinPresentacion(x) : x);   // solo cuando ya hay otra presentación: la del código en este mensaje, o la del que contesta el anterior
-const sinSaludoRepetido = (x) => (typeof x !== 'string' ? x : (fichaAntes.saludado === true ? yaSaludaOtro || !clienteSaluda : lugarDelSaludo === '') ? sinSaludoDelModelo(conPresentacionDeSobra(x)) : conPresentacionDeSobra(x));   // primer turno sin lugar (botón de Andres, 21/12/2026, «Quitar el segundo ¡Hola!»): el saludo del código ya va arriba; con lugar lo quita `conSaludo`
+const sinSaludoRepetido = (x) => (typeof x !== 'string' || yaSaludaOtro ? x : (fichaAntes.saludado === true ? !clienteSaluda : lugarDelSaludo === '') ? sinSaludoDelModelo(conPresentacionDeSobra(x)) : conPresentacionDeSobra(x));   // primer turno sin lugar (botón de Andres, 21/12/2026, «Quitar el segundo ¡Hola!»): el saludo del código ya va arriba; con lugar lo quita `conSaludo`
 // Una pregunta de la tienda que vino CON otra cosa («¿dónde están ubicados? ¿eres un bot?», «… quiero pagar»): la respuesta de la tienda (del dato del comercio, por código) va ANTEPUESTA en el mismo mensaje de cualquier respuesta del turno (0 mensajes agregados).
 // `Decidir turno` solo marca la pregunta (`plan.ubicacion`, `plan.horario`) cuando hay dato; aquí se vuelve a comprobar: sin dato no se antepone nada, jamás una dirección ni un horario inventados.
 const uTienda = vxTi.ubicacion(c.base, cnPrimero('Traer catálogo'), cfg);
@@ -269,7 +269,7 @@ if (puerta.ruta === 'sigue') {
       const fijoCola = [datos, lineaCorregir].filter((x) => typeof x === 'string' && x !== '').join('\n\n') + anulado;
       // La cabeza: saludo + respuesta de la tienda (si la hay) + texto del modelo. La respuesta de la tienda se CONSERVA: primero se acorta el resumen de piezas («… y N piezas más») para dejarle lugar;
       // solo si ni con el resumen mínimo (el total) cabe, se suelta la respuesta de la tienda y, al final, el saludo.
-      const armarCabeza = (conTienda, conSaludoPrimero) => (conSaludoPrimero && !fichaAntes.saludado ? saludo + '\n\n' : '') + (conTienda && uAntes !== '' ? uAntes + '\n\n' : '');
+      const armarCabeza = (conTienda, conSaludoPrimero) => (conSaludoPrimero && !fichaAntes.saludado && !yaSaludaOtro ? saludo + '\n\n' : '') + (conTienda && uAntes !== '' ? uAntes + '\n\n' : '');
       // `extra` = lo que `vxSeguro` AGREGA al texto ya armado («asistente virtual» pasa a «asistente virtual con IA»): el espacio de la nota y de las piezas se calcula sobre el cuerpo YA armado (revisión 27/11, N-1), nunca sobre el texto antes de ese ajuste.
       const reservaTexto = dTexto.length <= 200 ? dTexto.length + 2 : 0, reservaRc = d.recepcion === true ? Math.min(dTexto.length + 2, 600) : 0;   // lo que se dice de la cantidad no se recorta: ceden las piezas del resumen
       const colaCon = (reserva, extra) => {
@@ -325,7 +325,7 @@ if (puerta.ruta === 'sigue') {
       nuevos.catalogoOfrecido = true;
       // El saludo de la primera vez (Silvana, 01/12/2026): presentación y marcas del comercio (dato), rubros del catálogo vivo SIN conteos, invitación al catálogo; después, solo los rubros y la pregunta.
       const rubros = categoriasVivas().map((ct) => ct.nombre);
-      msgs = [(fichaAntes.catalogoOfrecido === true ? texto : textoConEnlace)(antepone(ttSaludo({ saludo: base.saludoDeConsola && saludo, nombre: nombreSaludo, negocio: negocio, presentacion: base.presentacionTienda, rubros: rubros, saludado: fichaAntes.saludado === true, pregunta: dTexto })))];
+      msgs = [(fichaAntes.catalogoOfrecido === true ? texto : textoConEnlace)(antepone(ttSaludo({ saludo: base.saludoDeConsola && saludo, nombre: nombreSaludo, negocio: negocio, presentacion: base.presentacionTienda, rubros: rubros, saludado: fichaAntes.saludado === true || yaSaludaOtro, pregunta: dTexto })))];
     } else if (!slTextoLibre(d) && d.remiteCatalogo === true && categoriasVivas().length > 0 && mensajeCategorias(cuerpoModelo, 0, areaConsultada()) !== null) {
       // «Hay más modelos relacionados con su consulta» se COMPLETA con la lista del ÁREA consultada (o, si no es una sola, la de categorías) y, solo si es la primera lista de la conversación, el botón «Ver catálogo» ("Una vez", +1 como máximo).
       nuevos.catalogoOfrecido = enlaceCat !== '' ? true : fichaAntes.catalogoOfrecido;

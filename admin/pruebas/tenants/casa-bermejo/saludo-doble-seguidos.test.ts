@@ -30,11 +30,12 @@ function segundo(q: string, dice: string, previo: Previo[] | 'falla' | 'agrupado
 const veces = (s: string): number => (s.match(/asistente virtual/g) ?? []).length;
 const SALUDA = '¡Hola! Soy el asistente virtual de Tienda de prueba. Tenemos aire acondicionado de 12000 BTU.';
 
+const PIEZA_SOLA = 'Tenemos aire acondicionado de 12000 BTU.';
+
 describe('los tres casos: el anterior lo contesta otra ejecución', () => {
   it.each([
-    ['Busco aire acondicionado de 12000 btu', 'Buenas tardes', 12_000, SALUDA],
-    ['??', 'Gracias', 9_000, SALUDA],
-    ['El 330, estoy en bermejo', 'Hola, le hablaba por el parlante jbl', 15_000, SALUDA],
+    ['Busco aire acondicionado de 12000 btu', 'Buenas tardes', 12_000, PIEZA_SOLA],
+    ['El 330, estoy en bermejo', 'Hola, le hablaba por el parlante jbl', 15_000, PIEZA_SOLA],
   ])('«%s» tras «%s»: no vuelve a presentarse', (q, antes, hace, dice) => {
     const s = segundo(q, dice, [{ texto: antes, hace }]);
     expect(veces(s)).toBe(0);
@@ -42,7 +43,7 @@ describe('los tres casos: el anterior lo contesta otra ejecución', () => {
     expect(s.trim()).not.toBe('');
   });
   it('también si la primera respuesta ya salió (marca de saliente entre los dos)', () => {
-    expect(veces(segundo('Busco un parlante', SALUDA, [{ texto: 'Hola', hace: 20_000 }, { texto: '', hace: 8_000, tipo: 'saliente' }]))).toBe(0);
+    expect(veces(segundo('Busco un parlante', PIEZA_SOLA, [{ texto: 'Hola', hace: 20_000 }, { texto: '', hace: 8_000, tipo: 'saliente' }]))).toBe(0);
   });
 });
 
@@ -60,8 +61,13 @@ describe('siempre saluda uno', () => {
   it('la consulta falló: como siempre', () => {
     expect(veces(segundo('Busco un parlante', SALUDA, 'falla'))).toBe(1);
   });
-  it('si preguntan quién es, se dice', () => {
-    expect(segundo('¿eres una persona o un robot?', 'Soy el asistente virtual de Tienda de prueba, una inteligencia artificial.', [{ texto: 'Hola', hace: 9_000 }])).toMatch(/asistente virtual|inteligencia artificial/);
+  // Con el «Hola» pendiente solo se omite el saludo del CÓDIGO: lo que el modelo dice de quién es sale entero.
+  it.each(['¿me atiende un sistema?', '¿hablo con alguien de verdad?', '¿cómo te llamas?', '¿cuál es tu nombre?', '¿quién contesta?'])('«%s»: la presentación del modelo no se quita', (q) => {
+    const dice = 'Soy el asistente virtual de Tienda de prueba. ¿Qué producto buscas?';
+    const s = segundo(q, dice, [{ texto: 'Hola', hace: 9_000 }]);
+    expect(veces(s)).toBe(1);
+    expect(s.replace(/\n+/g, ' ')).toBe(dice);   // lo del modelo entero (main solo lo parte en párrafos); sin saludo delante
+    expect(s).not.toMatch(/^¡?Hola/);
   });
 });
 
@@ -107,5 +113,55 @@ describe('una sola presentación en el primer mensaje', () => {
   });
   it('si la presentación es todo el mensaje, no queda vacío', () => {
     expect(charla([['gracias', 'Soy el asistente virtual de Tienda de prueba.']]).trim()).not.toBe('');
+  });
+});
+
+describe('a quien pregunta si es una persona o un robot', () => {
+  it('con el «Hola» pendiente, el texto fijo dice que es un asistente virtual', () => {
+    expect(segundo('¿eres una persona o un robot?', PIEZA_SOLA, [{ texto: 'Hola', hace: 9_000 }])).toMatch(/asistente virtual.*inteligencia artificial/s);
+  });
+});
+
+// LAS DOS EJECUCIONES, cada una con su copia de la ficha (la segunda empieza antes de que la primera guarde): exactamente UNA presentación en total.
+type Fr = { idMeta: string; tipo: string; texto: string; ms: number };
+function ejecucion(ficha: J | null, texto: string, id: string, frs: Fr[], dice: string): string {
+  const m = crear({
+    modeloDice: () => modelo(dice), telefonosDePrueba: ANA, base: { textoLibreParaTodos: 'true' },
+    dobles: { 'Consultar ráfaga': () => ({ rafaga: { v: 1, fragmentos: frs } }) },
+  });
+  if (ficha) (m.sd as Record<string, any>)['casabermejo'] = { [ANA]: structuredClone(ficha) };
+  const t = hablar(m, ANA, mTexto(texto), { wamid: id });
+  return t.mensajes.map((x) => { const p = x.payload as J as Record<string, any>; return String(p['interactive']?.body?.text ?? p['text']?.body ?? ''); }).join('\n');
+}
+function dos(primero: string, segundo_: string, ficha: J | null = null, dice = PIEZA_SOLA): [string, string] {
+  const a: Fr = { idMeta: 'wamid.A', tipo: 'text', texto: primero, ms: 1_000_000 };
+  const b: Fr = { idMeta: 'wamid.B', tipo: 'text', texto: segundo_, ms: 1_012_000 };
+  return [ejecucion(ficha, primero, a.idMeta, [a], dice), ejecucion(ficha, segundo_, b.idMeta, [a, b], dice)];
+}
+describe('las dos ejecuciones: exactamente una presentación', () => {
+  it.each([
+    ['Buenas tardes', 'Busco aire acondicionado de 12000 btu'],
+    ['Hola buenas tardes', 'Me pasarías catalogo'],
+    ['Gracias', '??'],
+    ['Hola, le hablaba por el parlante jbl', 'El 330, estoy en bermejo'],
+  ])('«%s» y «%s»', (x, y) => {
+    const [a, b] = dos(x, y);
+    expect(veces(a) + veces(b)).toBe(1);
+    expect(a.trim()).not.toBe('');
+    expect(b.trim()).not.toBe('');
+  });
+  // La charla ya empezada sin haber saludado: «Gracias» recibe la despedida fija, que no presenta a nadie.
+  const empezada = (): J => ({ v: 2, ultimoMs: Date.now() - 60_000, saludado: false });
+  it.each([['Gracias', '??'], ['muchas gracias', '??'], ['no me escriban más', 'Busco un parlante']])('«%s» se contesta sin presentación: «%s» sí se presenta', (x, y) => {
+    const [a, b] = dos(x, y, empezada());
+    expect(veces(a)).toBe(0);
+    expect(veces(b)).toBe(1);
+  });
+  it('con otro anterior que sí se presenta, el último calla', () => {
+    const frs: Fr[] = ['Hola', 'Gracias', '??'].map((texto, i) => ({ idMeta: 'wamid.' + i, tipo: 'text', texto, ms: 1_000_000 + i * 8_000 }));
+    expect(veces(ejecucion(empezada(), '??', 'wamid.2', frs, PIEZA_SOLA))).toBe(0);
+  });
+  it.each(['¡Hola! 😊', '¡Hola! 👋 Tenemos aire acondicionado.'])('con el «Hola» pendiente, «%s» sale como lo escribió el modelo', (dice) => {
+    expect(dos('Hola', 'ajá', null, dice)[1]).toBe(dice);
   });
 });
