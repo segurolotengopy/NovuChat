@@ -309,7 +309,7 @@ if (puerta.ruta === 'sigue' && t.esMedioVisual === true && msgs.length > 0 && ((
 }
 
 // EL CATÁLOGO SE OFRECE (MD, puntos 16, 22 y 54-60; orden de Andres del 23/11/2026): el botón «Ver catálogo» va en el MISMO mensaje de texto del saludo, de la respuesta a un anuncio y de la primera pregunta por una pieza,
-// UNA vez por conversación (`catalogoOfrecido`), sin pedido en curso y solo si la consola mandó el enlace (`catalogoWeb.enlace` activo). 0 mensajes extra: el mensaje de texto se vuelve el mismo mensaje con botón.
+// UNA vez por conversación (`catalogoOfrecido`; y siempre que el cliente lo pida en ese mensaje), sin pedido en curso y solo si la consola mandó el enlace (`catalogoWeb.enlace` activo). 0 mensajes extra: el mensaje de texto se vuelve el mismo mensaje con botón.
 {
   const enlaceCat = cwEnlaceCatalogo(c.panel);
   const enCurso = (Array.isArray(fichaAntes.carrito) && fichaAntes.carrito.length > 0) || fichaAntes.qrHastaMs > ahora;
@@ -317,7 +317,7 @@ if (puerta.ruta === 'sigue' && t.esMedioVisual === true && msgs.length > 0 && ((
   // Foto exacta, o dato `imagenesDeProducto.catalogoSiempre`: con una imagen de producto el botón sale aunque el catálogo ya se haya ofrecido (sigue sin salir con un pedido en curso ni con más de un mensaje).
   const baseImg = typeof base.imagenesDeProducto === 'string' && base.imagenesDeProducto !== '' ? vdDato('imagenesDeProducto') : {};
   const catalogoSiempre = (d.exacta === true || baseImg.catalogoSiempre === true) && tipoDePlan === 'imagen_piezas';
-  if (enlaceCat !== '' && !enCurso && (fichaAntes.catalogoOfrecido !== true || catalogoSiempre) && ocasion && msgs.length === 1 && cwConBotonCatalogoConOpciones(msgs[0], enlaceCat, vdOpciones('botonDelCatalogo'))) nuevos.catalogoOfrecido = true;
+  if (enlaceCat !== '' && !enCurso && (fichaAntes.catalogoOfrecido !== true || catalogoSiempre || c.plan.pideCatalogo === true) && (ocasion || c.plan.pideCatalogo === true) && msgs.length === 1 && cwConBotonCatalogoConOpciones(msgs[0], enlaceCat, vdOpciones('botonDelCatalogo'))) nuevos.catalogoOfrecido = true;
 }
 
 // La ficha: se escribe siempre (también cuando no sale nada), una vez por turno, y solo la de ESTE teléfono.
