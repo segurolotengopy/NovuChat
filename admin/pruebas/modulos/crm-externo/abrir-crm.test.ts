@@ -115,13 +115,30 @@ describe('contrato con el CRM', () => {
   });
 });
 
+// Reclamo de Andres del 30/12/2026: su cuenta es propietaria y administradora, entra con contraseña y el botón la rechazaba.
+describe('cuenta propietaria que además es administradora', () => {
+  const ambas = (rol = 'admin') => cuenta({ customClaims: { nc: { p: true, t: { [T]: rol } } } });
+  it('con contraseña abre el CRM como administradora, y nada le dice al CRM que es propietaria', async () => {
+    const { direccion } = await abrir(pedido('admin', { propietario: true }), { cuenta: ambas() });
+    const [portal, ticket] = direccion.slice(direccion.indexOf('/p/') + 3).split('#ticket=') as [string, string];
+    const canje = canjear(elCrm(), portal, ticket, AHORA);
+    expect(canje).toMatchObject({ ok: true, claims: { role: 'admin', uid: UID, email: CORREO, tenantId: T } });
+    const claims = JSON.parse(Buffer.from(ticket.split('.')[1]!, 'base64url').toString('utf8')) as object;
+    expect(Object.keys(claims).sort()).toEqual(['aud', 'email', 'exp', 'iat', 'iss', 'jti', 'role', 'tenantId', 'uid']);
+  });
+  it('NIEGA si le retiraron el rol después del token: ser propietaria no lo reemplaza', () =>
+    niega('permission-denied', abrir(pedido('admin', { propietario: true }), { cuenta: ambas('oper') })));
+});
+
 describe('NIEGA por persona', () => {
   it('sin sesión', () => niega('unauthenticated', abrir(pedido(null))));
   it.each([
     ['operador', pedido('oper')],
     ['administrador de otro comercio', pedido('admin', { en: OTRO })],
     ['propietario o soporte de NovuChat', pedido('', { propietario: true, proveedor: 'google.com' })],
-    ['propietario de NovuChat que además es administrador, con contraseña', pedido('admin', { propietario: true })],
+    ['propietario de NovuChat que además es administrador, con sesión de Google', pedido('admin', { propietario: true, proveedor: 'google.com' })],
+    ['propietario de NovuChat con contraseña, administrador solo de otro comercio', pedido('admin', { propietario: true, en: OTRO })],
+    ['propietario de NovuChat con contraseña, solo operador', pedido('oper', { propietario: true })],
     ['administrador con sesión de Google', pedido('admin', { proveedor: 'google.com' })],
     ['correo sin verificar en el token', pedido('admin', { verificado: false })],
     ['rol inventado', pedido('owner')],
