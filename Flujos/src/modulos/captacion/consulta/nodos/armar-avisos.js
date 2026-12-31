@@ -26,7 +26,7 @@ if (valida) {
   const visitaDelTurno = pide || diaTurno !== '' || horaTurno !== '';
   // Con varios ítems nombrados en el turno de la visita, la visita es del ítem en conversación.
   // Quien busca algo que no hay (u ofrece lo suyo) no habla de un ítem: sin documento ni «su interés en…», aunque el modelo nombre uno.
-  const ajena = salida.otraBusqueda === true && !visitaDelTurno && salida.fichaPedida !== true;
+  const ajena = salida.otraBusqueda === true && !visitaDelTurno && salida.fichaPedida !== true && !(ids.length === 1 && cqNombro((cnPrimero('Decidir turno') || {}).textoCliente, catalogo.find((p) => p.id === ids[0])));
   const id = ajena ? '' : ids.length === 1 ? ids[0] : ids.length === 0 ? (salida.otraBusqueda !== true ? cqMarcas(salida.texto, catalogo).id || ficha.propiedad : '') : visitaDelTurno ? ficha.propiedad : '';
   propiedad = catalogo.find((p) => p.id === id) || null;
   const prohibidos = cqDatoOpcional('frasesProhibidasVoz') || [];
@@ -58,7 +58,7 @@ const sin = (motivoFallo) => [{ json: Object.assign(resultado, { sinAviso: true,
 
 const disponibilidad = datos ? [datos.dia, datos.horario].filter(Boolean).join(' ') : '';
 const cambio = resultado.propiedad !== ficha.avisos.propiedad || disponibilidad !== ficha.avisos.disponibilidad;
-const toca = (operador || motivo !== '') && (ficha.avisos.n === 0 || (motivo !== '' && ficha.avisos.n < 2 && cambio));
+const toca = (operador || motivo !== '') && (ficha.avisos.n === 0 || (motivo !== '' && motivo !== 'otra_busqueda' && ficha.avisos.n < 2 && cambio));
 if (!toca) return sin('');
 
 const prueba = cfg.modoPrueba === true;

@@ -202,52 +202,50 @@ function cqProspecto(d) {
 
 // Un campo que el modelo deja «vacío» a su manera («""», «null», «N/A») es vacío.
 const cqVacio = (v) => { const t = String(v === undefined || v === null ? '' : v).trim().replace(/^["'“”«»\s]+|["'“”«»\s]+$/g, ''); return /^(?:null|undefined|n\/?a|ningun[oa]?|-+)?$/i.test(t) ? '' : t; };
-// UNA CIFRA QUE DIJO EL CLIENTE NUNCA SALE COMO PRECIO. Por oración: si no trae ninguna, queda igual. Si la trae junto a «presupuesto» y la oración dice algo cierto, se borra solo la
-// cifra («supera su presupuesto de 250.000 USD» → «supera su presupuesto»). En todo otro caso se quita la oración entera ('').
-function cqOracionSinCifraDelCliente(oracion, dicho, permitido) {
-  const conocidas = new Set(cqGrandes(cqAmpliar(permitido)));
-  const tasas = new Set(cqPorcentajes(permitido));
-  const suyas = cqGrandes(cqAmpliar(dicho)).filter((x) => !conocidas.has(x));
-  const deEl = (t) => cqGrandes(cqAmpliar(t)).filter((x) => suyas.indexOf(x) >= 0);
-  const suTasa = cqPorcentajes(dicho).filter((x) => !tasas.has(x));
-  if (cqPorcentajes(oracion).some((x) => suTasa.indexOf(x) >= 0)) return '';
-  const mias = deEl(oracion);
-  if (mias.length === 0) {
-    // «Dentro de su presupuesto está…» con un precio que lo pasa: es falso, no sale.
-    const dice = /\b(?:dentro de (?:su|ese|el)|(?:si )?(?:entra|encaja) en (?:su|ese|el)|se ajusta a(?:l| su| ese)) (?:presupuesto|monto|rango)\b/.test(fvNorm(oracion)) && !/\b(?:no|ningun\w*) (?:\w+ ){0,3}(?:dentro|entra|encaja|se ajusta)\b/.test(fvNorm(oracion));
-    const pasan = cqGrandes(cqAmpliar(cqMontosDe(oracion))).filter((x) => suyas.length > 0 && Number(x) > Math.max(...suyas.map(Number)));
-    return dice && pasan.length > 0 ? '' : oracion;
-  }
-  const monto = '(?:(?:usd|us\\$|\\$us|\\$|bs\\.?)\\s*)?\\d[\\d.,]*(?:\\s*(?:mil|k|millones|mill[oó]n)(?![\\p{L}]))?(?:\\s*(?:de\\s+)?(?:usd|us\\$|\\$us|d[oó]lares|bs|bolivianos)(?![\\p{L}]))?';
-  const limpia = oracion.replace(new RegExp('((?<![\\p{L}])presupuesto(?:\\s+(?:aproximado|m[aá]ximo|indicado|actual))?)\\s+(?:es\\s+)?(?:de\\s+)?(?:hasta\\s+)?' + monto + '(?!\\s*(?:a|y|-|–)\\s*(?:usd\\s*)?\\d)', 'giu'), '$1');
-  if (deEl(limpia).length > 0) return '';
-  const n = fvNorm(limpia);
-  // Una concesión («se lo dejamos en su presupuesto») o una negación («no supera») no se conserva.
-  if (/\b(?:dejamos|dejan|dejaria\w*|deja|queda|quedaria|aceptan?|rebaj\w*|descuento|no (?:lo |la )?(?:supera|excede|sobrepasa))\b/.test(n)) return '';
-  if (/\b(?:supera\w*|excede\w*|sobrepasa\w*|por encima|mayor(?:es)? (?:a|que)|superior(?:es)? a|fuera de|mas alt\w+|no (?:se ajusta|entra|encaja)|ningun\w* (?:se ajusta|entra|encaja))\b/.test(n)) return limpia;
-  // Dice que algo entra: solo con un precio del catálogo que de verdad entra; o es una entrada sin afirmación («Con su presupuesto, la opción es:»).
-  const precios = cqGrandes(cqAmpliar(cqMontosDe(limpia)));
-  if (precios.length > 0) return precios.every((x) => Number(x) <= Math.max(...mias.map(Number))) ? limpia : '';
-  return /^(?:con|para|segun) /.test(n) && !/\b(?:entra|ajusta|encaja|cuesta|vale|dentro)\b/.test(n) ? limpia : '';
-}
-// Los tramos del texto que son un importe con moneda.
-const cqMontosDe = (texto) => (String(texto).match(/(?:usd|us\$|\$us|bs\.?)\s*\d[\d.,]*|\d[\d.,]*\s*(?:usd|us\$|\$us|d[oó]lares|bs|bolivianos)/giu) || []).join(' ');
-// Los ítems que una oración nombra por su NOMBRE PROPIO: las palabras con mayúscula de `nombre` que no son la zona ni aparecen en minúscula en el catálogo («Zafiro», «Cedros»; no «esquina» ni «Edificio»).
-function cqNombradosPropios(oracion, catalogo) {
+// Las cifras de cada oración son del turno (regla de siempre) o del ítem que ESA oración nombra justo antes: así llega la alternativa que se ofrece. Un ítem se reconoce por una palabra con
+// mayúscula de su `nombre` que ningún otro lleva, que no es una zona ni aparece en minúscula en el catálogo («Zafiro», «Cedros»; no «Sequoia», que comparten dos, ni «Urbanización»).
+// Una oración que compara («a diferencia de», «este», «más»), o que suma una palabra compartida de otro ítem, no entra por aquí.
+function cqCifrasPorOracion(texto, permitido, catalogo) {
   const comunes = new Set((JSON.stringify(catalogo.map((p) => [p.nombre, p.detalle, p.resumen])).match(/(?<![\p{L}])\p{Ll}{3,}/gu) || []).map(fvNorm));
   const zonas = ' ' + catalogo.map((p) => [p.zona].concat(p.zonas || []).map(fvNorm).join(' ')).join(' ') + ' ';
-  const o = ' ' + fvNorm(oracion) + ' ';
-  return catalogo.filter((p) => (String(p.nombre).slice(1).match(/(?<![\p{L}])\p{Lu}\p{Ll}{3,}/gu) || []).map(fvNorm).some((w) => !comunes.has(w) && zonas.indexOf(' ' + w + ' ') < 0 && o.indexOf(' ' + w + ' ') >= 0));
-}
-// Las cifras de cada oración: del ítem del turno, o del que ESA oración nombra (la alternativa, o cada línea de una lista). Una oración sin nombre no toma prestado el precio de otra.
-function cqCifrasPorOracion(texto, permitido, catalogo, delTurno) {
+  const palabras = catalogo.map((p) => (String(p.nombre).slice(1).match(/(?<![\p{L}])\p{Lu}\p{Ll}{3,}/gu) || []).map(fvNorm).filter((w) => !comunes.has(w) && zonas.indexOf(' ' + w + ' ') < 0));
+  const veces = (w) => palabras.filter((ws) => ws.indexOf(w) >= 0).length;
   return cmOracionesSep(String(texto || ''), true).every((x) => {
-    const de = cqNombradosPropios(x.t, catalogo);
-    // Si nombra solo ítems ajenos al turno, valen las cifras de esos: tampoco toma prestado el precio del ítem en conversación.
-    const soloOtros = de.length > 0 && delTurno.length > 0 && !de.some((p) => delTurno.indexOf(p) >= 0);
-    if (!soloOtros && cqCifrasValidas(x.t, permitido)) return true;
-    return de.length > 0 && cqCifrasValidas(x.t, JSON.stringify(de)) && !cqPrecioCruzado(x.t, de);
+    if (cqCifrasValidas(x.t, permitido)) return true;
+    const o = ' ' + fvNorm(x.t) + ' ';
+    if (/ (?:est[aeo]s?|es[aeo]s?|diferencia|frente a|comparad[oa]|comparacion|respecto|mas|menos|igual|mismo|misma) /.test(o)) return false;
+    // En el texto tal cual, para partirlo en el lugar donde se nombra cada ítem.
+    const donde = Array.from(x.t.matchAll(/(?<![\p{L}])\p{L}{4,}/gu), (m) => ({ en: m.index, w: fvNorm(m[0]) }));
+    const nombrados = palabras.map((ws, k) => ({ k: k, en: Math.min(...donde.filter((d) => ws.indexOf(d.w) >= 0 && veces(d.w) === 1).map((d) => d.en)) })).filter((n) => n.en !== Infinity).sort((a, b) => a.en - b.en);
+    if (nombrados.length === 0 || (nombrados.length > 1 && / (?:cuestan?|vale|valen|es de|son de|respectivamente) /.test(o))) return false;
+    if (donde.some((d) => veces(d.w) > 1 && !nombrados.some((n) => palabras[n.k].indexOf(d.w) >= 0))) return false;
+    return nombrados.every((n, i) => cqCifrasValidas(x.t.slice(i ? n.en : 0, i + 1 < nombrados.length ? nombrados[i + 1].en : undefined), JSON.stringify(catalogo[n.k])));
   });
+}
+// LA CIFRA QUE DIJO EL CLIENTE NUNCA SALE, y su frase cae con todo el texto. Única excepción, porque el modelo la escribe siempre: «su presupuesto de X» en una oración que solo dice que no
+// hay («Con su presupuesto de X no tenemos una casa») o que un precio del catálogo lo supera. Ahí se borra la cifra. Con una cláusula de más («pero», «podemos», «acepta») no se toca, y cae.
+function cqSinSuPresupuesto(texto, tope) {
+  if (!tope) return texto;
+  const cifra = '(?:(?:usd|us\\$|\\$us|bs\\.?)\\s*)?\\d[\\d.,]*\\d(?:\\s*mil(?![\\p{L}]))?(?:\\s*(?:usd|us\\$|\\$us|d[oó]lares|bs|bolivianos)(?![\\p{L}]))?';
+  const formula = new RegExp('(su presupuesto) (?:es )?(?:de )?(?:hasta )?(' + cifra + ')', 'giu');
+  let borro = false;
+  const partes = cmOracionesSep(String(texto || '').slice(0, 5000), true).map((x) => {
+    const m = Array.from(x.t.matchAll(formula));
+    const n = fvNorm(x.t);
+    if (m.length !== 1 || cqMontos(cqAmpliar(m[0][2])).join() !== tope.moneda + ':' + tope.monto) return x;
+    if (/\b(?:pero|aunque|sin embargo|si bien|igual|podemos|podria\w*|puede\w*|dej\w+|acept\w+|acced\w+|cerr\w+|nunca|tampoco|rebaj\w+|descuento|vend\w+|negoci\w+|ofrec\w+)\b/.test(n)) return x;
+    const limpia = x.t.replace(formula, '$1');
+    const otros = cqMontos(cqAmpliar(limpia));
+    const noHay = otros.length === 0 && /^(?:en [a-z]+ )?con su presupuesto\b.{0,40}\bno (?:tenemos|tengo|encontramos|encuentro|contamos|hay|figura|disponemos)\b/.test(fvNorm(limpia));
+    const supera = !/\bno\b/.test(n) && /\b(?:supera|excede|por encima de|mayor que|mayor a|superior a)\b.{0,12}\bsu presupuesto\b/.test(fvNorm(limpia))
+      && otros.length > 0 && otros.every((c) => c.split(':')[0] === tope.moneda && Number(c.split(':')[1]) > tope.monto);
+    if (!noHay && !supera) return x;
+    borro = true;
+    return { t: limpia, sep: x.sep };
+  });
+  // Si otra oración se refiere a la cifra que se borró («está disponible en ese precio»), no se borra nada.
+  if (!borro || partes.some((x) => /\b(?:en|por) (?:ese|dicho|este) (?:mismo )?(?:precio|monto|valor|importe)\b/.test(fvNorm(x.t)))) return texto;
+  return partes.map((x, i) => (i ? x.sep || ' ' : '') + x.t).join('');
 }
 // QUÉ ENTRA EN EL PRESUPUESTO LO CALCULA EL CÓDIGO: el modelo negaba que hubiera algo hasta un monto cuando sí lo había. `lineas`: lo que dijo el cliente, del más nuevo al más viejo.
 // Cuenta el último mensaje que dice un tope con su moneda; quien vende lo suyo no da un presupuesto. Se compara solo con precios en esa moneda.
@@ -258,37 +256,28 @@ function cqTope(lineas, catalogo) {
   const [moneda, tope] = montos.map((x) => x.split(':')).reduce((a, b) => (Number(b[1]) > Number(a[1]) ? b : a));
   const precio = (p) => Math.min(...cqMontos(p.precio).filter((x) => x.indexOf(moneda + ':') === 0).map((x) => Number(x.split(':')[1])));
   const con = (sirve) => catalogo.filter((p) => p.precioAConsultar !== true && sirve(precio(p)));
-  return { entran: con((x) => x <= Number(tope)), superan: con((x) => x > Number(tope) && x !== Infinity) };
+  return { entran: con((x) => x <= Number(tope)), superan: con((x) => x > Number(tope) && x !== Infinity), moneda: moneda, monto: Number(tope) };
 }
 function cqPresupuesto(lineas, catalogo) {
   const t = cqTope(lineas, catalogo);
   if (!t) return '';
   const nombres = (ps) => ps.map((p) => p.nombre + ' (' + p.precio + ')').join('; ') || 'ninguno';
-  return 'PRESUPUESTO DEL CLIENTE, ya calculado por el sistema. ENTRAN: ' + nombres(t.entran) + '. LO SUPERAN: ' + nombres(t.superan)
-    + '. Diga que algo entra o que no hay nada solo según esta lista; si entra uno del tipo y la zona que pidió, ofrézcalo; si no, dígalo y nombre como alternativa uno de los que ENTRAN.';
-}
-// Los ítems que ENTRAN y que el texto niega («no tenemos un departamento en su presupuesto» cuando hay uno). Solo si el cliente pidió un único tipo y no nombró una zona ni un ítem.
-function cqEntranYLosNiega(texto, dicho, lineas, catalogo) {
-  const t = cqTope(lineas, catalogo);
-  const o = ' ' + fvNorm(dicho) + ' ';
-  const tipo = (p) => fvNorm(p.tipo).split(' ')[0];
-  const tipos = Array.from(new Set(catalogo.map(tipo))).filter((x) => new RegExp(' ' + x + 's? ').test(o));
-  if (!t || tipos.length !== 1 || catalogo.some((p) => [p.zona].concat(p.zonas || [], p.alias || []).map(fvNorm).some((x) => x !== '' && o.indexOf(' ' + x + ' ') >= 0))) return [];
-  const niega = cmOracionesSep(String(texto || ''), true).some((x) => {
-    const n = fvNorm(x.t);
-    if (!/\b(?:presupuesto|monto|cifra|rango|precio que indica)\b/.test(n)) return new RegExp('^(?:todos )?los ' + tipos[0] + 's\\b.*\\bsuperan\\b').test(n);
-    return /\b(?:no|ningun\w*)\b.{0,60}\b(?:tenemos|tengo|encuentr\w*|encontr\w*|hay|contamos|cuento|figura\w*|disponemos|ajust\w*|entra\w*)\b/.test(n) || new RegExp('\\blos ' + tipos[0] + 's\\b.*\\bsuperan\\b').test(n);
-  });
-  return niega ? t.entran.filter((p) => tipo(p) === tipos[0]) : [];
+  return 'PRESUPUESTO DEL CLIENTE, ya calculado por el sistema (no escriba el monto: diga «su presupuesto»). ENTRAN: ' + nombres(t.entran) + '. LO SUPERAN: ' + nombres(t.superan)
+    + '. Diga que algo entra o que no hay nada solo según esta lista; si entra uno que cumple TODO lo que pidió (tipo, zona, dormitorios, mascotas, operación), ofrézcalo; si no, diga qué condición no se cumple y nombre como alternativa uno de los que ENTRAN.';
 }
 // ¿El cliente pidió otro TIPO de ítem que el nombrado («la casa de Achumani» cuando lo que hay es un departamento)? Los tipos salen del catálogo (primera palabra de `tipo`).
 // Tiene que PEDIRLO («la casa de…», «busco una casa»), no mencionarlo («estoy en casa», «vendo mi casa»), y no haber nombrado el ítem por un nombre propio.
+// ¿Nombró el ítem por su nombre, su ID o un alias propio (no por la zona)?
+function cqNombro(dicho, item) {
+  const o = ' ' + fvNorm(dicho) + ' ';
+  const zonas = [item.zona].concat(item.zonas || []).map(fvNorm);
+  return [item.id, item.nombre].concat(item.alias || []).map(fvNorm).some((x) => x !== '' && zonas.indexOf(x) < 0 && o.indexOf(' ' + x + ' ') >= 0);
+}
 function cqOtroTipo(dicho, item, catalogo) {
   if (!item) return false;
   const tipo = (p) => fvNorm(p && p.tipo).split(' ')[0];
-  const o = ' ' + fvNorm(dicho) + ' ';
-  const zonas = [item.zona].concat(item.zonas || []).map(fvNorm);
-  if ([item.id, item.nombre].concat(item.alias || []).map(fvNorm).some((x) => x !== '' && zonas.indexOf(x) < 0 && o.indexOf(' ' + x + ' ') >= 0)) return false;
+  const o = ' ' + fvNorm(dicho).replace(/\b(?:depto|dpto|depa|apartamento)(s?)\b/g, 'departamento$1') + ' ';
+  if (cqNombro(dicho, item)) return false;
   const nombra = (t) => t !== '' && new RegExp(' ' + t + 's? ').test(o);
   const pide = (t) => t !== '' && new RegExp(' (?:la|las|esa|busco|buscando|quiero|necesito|interesa|info de|informacion de)(?: una| la| alguna)? ' + t + 's? (?:de|en|que|del|para|con) ').test(o);
   return !nombra(tipo(item)) && catalogo.some((p) => tipo(p) !== tipo(item) && pide(tipo(p)));

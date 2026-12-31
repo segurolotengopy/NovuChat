@@ -231,7 +231,6 @@
     "derivacion": "Muchas gracias. He registrado su interés en {PROPIEDAD}. Este punto lo atiende directamente Shady Curi; puede escribirle aquí.",
     "derivacionAvisado": "Ya le pasé sus datos a Shady Curi.",
     "sinRespuesta": "Tuvimos un inconveniente para responder su consulta. Puede escribirle a Shady Curi aquí.",
-    "entraEnPresupuesto": "Dentro de su presupuesto tenemos:\n{LISTA}\n\n¿Desea que le comparta la ficha?",
     "modeloSinRedaccion": "Cuénteme un poco más de lo que busca, por favor. ¿Qué propiedad o zona le interesa?",
     "cortes": "Recibimos su mensaje. Puede escribirnos, mandarnos una nota de voz, una foto o un PDF, como prefiera.",
     "fueraDePais": "Hola, soy Centurion, asistente virtual con IA de Shady Curi. Por este chat atendemos números de Bolivia. Gracias por escribirnos.",
@@ -254,6 +253,10 @@
     "\\b(solicitud|consulta|propuesta|mensaje|datos) (ya )?(fue|fueron|ha sido|han sido) (enviad|transmitid|registrad|recibid)\\w*",
     "\\bshady( curi)? (le|lo) (visitara|espera)\\b",
     "\\bya esta publicad[oa]\\b",
+    "\\bshady( curi)? (le |lo |la |se |les )*(?!(para|ahora|hora|otra)\\b)\\w+ra\\b",
+    "\\b(tendra|recibira) (una |su )?respuesta\\b",
+    "\\bshady( curi)? ya (vio|leyo|sabe)\\b",
+    "\\b[67]\\d{2} \\d{2} \\d{3}\\b",
     "en breve",
     "\\b(le|lo|la) (confirma|contacta|llama|escribe|responde|atiende|avisa)\\b[^.!?]{0,30}\\b(hoy|enseguida|ahora|pronto|manana|en unos minutos|en un momento)\\b",
     "\\b(se )?(contactara|confirmara|respondera|llamara)\\b",
@@ -285,7 +288,7 @@
     "negociacion": "pregunta por negociación, forma de pago, tipo de cambio, documentación o crédito",
     "pide_asesor": "pidió hablar con Shady Curi",
     "dato_no_figura": "preguntó un dato que no figura en la ficha",
-    "otra_busqueda": "pide algo que no está en el catálogo o quiere ofrecer su propiedad",
+    "otra_busqueda": "busca algo fuera del catálogo u ofrece su propiedad",
     "uso_extendido": "su conversación pasó el uso previsto del asistente"
   },
   "palabrasNoNombre": [

@@ -69,7 +69,6 @@ if (puerta.ruta === 'suspendido') {
   const delTurno = catalogo.filter((p) => p.id === id || (av.ids || []).indexOf(p.id) >= 0);
   // Las cifras que admite el guion son las del INCRUSTADO: un guion en vivo no agrega montos permitidos.
   const guionIncrustado = [].concat(cqDato('promptVoz', cnNodo('Config base').first().json));
-  const dicho = ficha.historial.map((h) => h.c).concat(String(turno.textoCliente || '')).join('\n');
   const permitido = JSON.stringify(delTurno.length ? delTurno : catalogo) + ' ' + guionIncrustado.join(' ');
   const opciones = { nombreNegocio: cfg.nombreNegocio, permitirMontos: true, enlacesPermitidos: [], sinPromesasDeAviso: true, textoDelCliente: turno.textoCliente, maximo: 1800 };
   const frases = (cqDatoOpcional('frasesProhibidasVoz') || []).map((x) => new RegExp(x));
@@ -77,20 +76,16 @@ if (puerta.ruta === 'suspendido') {
   const conDocumento = !!item && !!cqDocumento(item, fuente, '');
   // «En esta lista» se confunde sin tildes con «está lista», que el filtro común prohíbe.
   const crudo = cqMarcas(salida.texto, catalogo).texto.replace(/\b(en|de) esta lista\b/gi, '$1 este catálogo');
-  // Se quita sola la oración que promete, que usa una frase vetada, que anuncia un archivo que no sale o que repite una cifra del cliente; antes caía la respuesta entera.
+  // Se quita sola la oración que promete, que usa una frase vetada o que anuncia un archivo que no sale; antes caía la respuesta entera. Una cifra ajena (también la que dijo el cliente) sigue tirando todo.
   const promete = (o) => frases.some((re) => re.test(fvNorm(o))) || CM_PROMESAS_USTED.test(fvNorm(o)) || ['promesa', 'promete_aviso'].indexOf(cmMotivoDeRechazo(o, opciones)) >= 0;
-  const revisado = cqPorOraciones(crudo, (o) => (promete(o) || (!conDocumento && cqPrometeArchivo(o)) ? '' : cqOracionSinCifraDelCliente(o, dicho, permitido)));
+  const revisado = cqPorOraciones(cqSinSuPresupuesto(crudo, cqTope([String(turno.textoCliente || '')].concat(ficha.historial.map((h) => h.c).reverse()), catalogo)), (o) => (promete(o) || (!conDocumento && cqPrometeArchivo(o)) ? '' : o));
   let redaccion = cmRedaccionConOpciones(revisado.texto, opciones, {
     promesasEnUsted: true, maxEmojis: 1, maxExclamaciones: 1, cobroAbierto: false, prohibidosNormalizados: frases,
     montosPermitidos: cqMontos(JSON.stringify(catalogo) + ' ' + permitido).filter((x) => x.indexOf('bs:') === 0).map((x) => Number(x.slice(3))),
   });
   if (redaccion !== '' && (NIEGA_IA_NORMALIZADO.test(cqNormDeUsted(fvNorm(redaccion))) || CM_AFIRMA.test(cqNormDeUsted(cmNorm(redaccion))) || cqSuplanta(cqNormDeUsted(fvNorm(redaccion)), boton.nombre)
-    || cqAfirmaAviso(redaccion) || cqAfirmaCita(redaccion) || (!conDocumento && cqPrometeArchivo(redaccion)) || !cqCifrasPorOracion(redaccion, permitido, catalogo, delTurno) || cqPrecioCruzado(redaccion, delTurno.length ? delTurno : catalogo)
+    || cqAfirmaAviso(redaccion) || cqAfirmaCita(redaccion) || (!conDocumento && cqPrometeArchivo(redaccion)) || !cqCifrasPorOracion(redaccion, permitido, catalogo) || cqPrecioCruzado(redaccion, delTurno.length ? delTurno : catalogo)
     || ctNiegaIaImplicitaExpresion(String(cqDato('marcaParaNegacion').marca)).test(fvNorm(redaccion)) || ctNiegaConNombre(redaccion, cqDato('palabrasNoNombre')))) redaccion = '';
-
-  // Si niega que haya algo dentro del presupuesto y el cálculo dice que sí, sale lo calculado.
-  const entran = item ? [] : cqEntranYLosNiega(salida.texto, turno.textoCliente, [String(turno.textoCliente || '')].concat(ficha.historial.map((h) => h.c).reverse()), catalogo);
-  if (entran.length > 0) redaccion = fijo('entraEnPresupuesto', { LISTA: entran.map((p) => '• ' + p.nombre + ': ' + p.precio).join('\n') });
 
   // Con un motivo de derivación el mensaje lleva SIEMPRE el contacto, aunque el texto fijo y el aviso ya hayan salido.
   if (item) {
