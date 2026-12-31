@@ -49,7 +49,7 @@ function vdFueraDeCatalogo(n, productoBuscado, vendibles) {
 
 // Las piezas del catálogo vivo que el cliente nombró (hasta 3, las que más palabras del nombre comparten con su texto) y la expresión `temas` (sobre texto normalizado) para `ctNegativaSinRespaldo`:
 // las palabras de esas piezas más «pieza|modelo|producto|artículo». Sin piezas nombradas, { piezas: [], temas: null }. Solo la usa `vdNegativaSinRespaldo` con el dato `redaccion.piezaNegada`.
-function vdPiezasNombradas(textoCliente, vendibles, maximo) {
+function vdPiezasNombradas(textoCliente, vendibles) {
   const txt = ptPalabras(textoCliente);
   const halladas = [];
   (Array.isArray(vendibles) ? vendibles : []).forEach((v) => {
@@ -61,7 +61,7 @@ function vdPiezasNombradas(textoCliente, vendibles, maximo) {
   });
   if (halladas.length === 0) return { piezas: [], temas: null };
   const mejor = Math.max.apply(null, halladas.map((h) => h.hits.length));
-  const elegidas = halladas.filter((h) => h.hits.length === mejor).slice(0, maximo || 3);
+  const elegidas = halladas.filter((h) => h.hits.length === mejor).slice(0, 3);
   const palabras = [];
   elegidas.forEach((h) => h.hits.forEach((w) => { if (/^[a-z0-9ñ]+$/.test(w) && palabras.indexOf(w) < 0) palabras.push(w); }));
   if (palabras.length === 0) return { piezas: [], temas: null };

@@ -51,8 +51,8 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 30/12/2026: re-fijadas SOLO por la lista escrita de corrido, que sale con un elemento por línea (`voz-del-guion.js`), y por «anterior al pedido» en el aviso (`aviso-plantilla.js`); sin cambio de nodos ni de mensajes por conversación.
   // 30/12/2026: re-fijadas SOLO por la cantidad recortada, que se dice y pasa con recepción (`pedido-de-venta.js` y su enganche); con cantidades que entran, el texto es el mismo; 0 nodos, 0 mensajes al cliente y +1 aviso solo en ese caso.
   // 31/12/2026: re-fijadas porque el texto fijo del catálogo lleva antes los precios de las piezas nombradas (dato `preciosAntesDelCatalogo`); 0 nodos, 0 mensajes agregados.
-  'walisuma.json': '5b62ee49-be9ed7ee-560d16d9-787c9b17-c1141190-5ff9480f-b3973791-8b6ce4c1'.replace(/-/g, ''),
-  'walisuma.prueba.json': '1ccb38c5-2ba73838-b39bf4cb-5c345fdd-667a7bfd-8303cfeb-408f295b-9f065997'.replace(/-/g, ''),
+  'walisuma.json': 'd57ac7f1-597843e0-b35b2b88-03112e62-64eaed69-c72bab7f-5d310f9b-1d925165'.replace(/-/g, ''),
+  'walisuma.prueba.json': '0c511f26-138fe4ea-1e061014-2c9c1224-c53ef428-fa79f631-081cb451-92d46ea4'.replace(/-/g, ''),
 };
 
 describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
