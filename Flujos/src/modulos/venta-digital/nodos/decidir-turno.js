@@ -171,14 +171,7 @@ if (ctPideIdentidad(texto, fvNorm)) return salir({ tipo: 'identidad' });
 // 4-catálogo. «Quiero tu catálogo», «quisiera ver fotos»: el botón con el catálogo web (fotos, colores y precios) sale POR CÓDIGO, sin modelo ni demora; sin enlace de la consola sigue al modelo como hoy.
 const enlaceCatalogo = cwEnlaceCatalogo(panel);
 const conPedidoEnCurso = (Array.isArray(ficha.carrito) && ficha.carrito.length > 0) || cobro.pendiente === true || ficha.qrHastaMs > ahora;
-const pideCatalogo = enlaceCatalogo !== '' && !conPedidoEnCurso && icPideCatalogoConOpciones(n, vdOpciones('intencionDeCatalogo'));
-// Si además pregunta un precio o nombra una pieza o una categoría, el texto fijo no responde eso: sigue el camino normal y «Armar mensajes» le pone el mismo botón (`pideCatalogo` en el plan). «Catálogo de precios» o «con precios» no es una pregunta de precio.
-const sinNombreDelCatalogo = n.replace(/\b(?:catalogos?|listas?|listado|fotos?|fotografias?)(?: de(?: sus| los)? (?:productos|piezas))?(?: (?:de(?: los)?|con(?: los| sus)?|y(?: los| sus)?))? precios?\b/g, ' ');
-const preguntaPrecio = /\b(precios?|cuanto|cuesta|cuestan|vale|valen|salen|costos?)\b/.test(sinNombreDelCatalogo);
-const palabrasDelArea = [].concat.apply([], vendibles.map((v) => ptPalabras(v.area || ''))).filter((w) => w.length >= 5 && !/^(catalogo|productos?|piezas?|articulos?)$/.test(w));
-// Quien pide solo las FOTOS de algo las recibe en el botón, como hasta ahora: la pieza nombrada cuenta cuando se habla del catálogo.
-const nombraAlgo = /\bcatalogos?\b/.test(n) && (vdPiezasNombradas(n, vendibles).piezas.length > 0 || ptPalabras(n).some((x) => palabrasDelArea.some((w) => ptCasiIgual(x, w))));
-if (pideCatalogo && !preguntaPrecio && !nombraAlgo) return salir({ tipo: 'catalogo_web', enlace: enlaceCatalogo });
+if (enlaceCatalogo !== '' && !conPedidoEnCurso && icPideCatalogoConOpciones(n, vdOpciones('intencionDeCatalogo'))) return salir({ tipo: 'catalogo_web', enlace: enlaceCatalogo });
 // 4-pago. «¿Puedo pagar con tarjeta?»: el texto fijo de cómo se paga, por código (cobro real por QR; nunca se promete otra forma).
 const qrAbierto = cobro.pendiente === true || ficha.qrHastaMs > ahora;
 if (!qrAbierto && ipPreguntaPago(n)) return salir({ tipo: 'pago_info' });
@@ -238,4 +231,4 @@ if (Array.isArray(destacadasDato) && destacadasDato.length > 0 && !t.seleccionId
 
 // 5. La conversación libre: una sola llamada al modelo.
 const contexto = { cfg: cfg, base: base, plan: { textoCliente: texto }, ficha: ficha, vendibles: vendibles, cobro: cobro, modos: peModos(base), ahora: ahora };
-return salir(Object.assign({ tipo: 'modelo', notaFactura: notaFactura }, pideCatalogo ? { pideCatalogo: true } : {}), { llamarModelo: true, cuerpoModelo: faConBloque(vdCuerpoModelo(contexto), base.fichaDelAnuncio, t, cnPrimero('Ficha del anuncio')) });
+return salir({ tipo: 'modelo', notaFactura: notaFactura }, { llamarModelo: true, cuerpoModelo: faConBloque(vdCuerpoModelo(contexto), base.fichaDelAnuncio, t, cnPrimero('Ficha del anuncio')) });

@@ -18,6 +18,26 @@ function stOtroSaluda(fragmentos, idPropio, idsDelTurno, seContestaSinSaludo) {
   const ids = Array.isArray(idsDelTurno) ? idsDelTurno : [];
   return !!idPropio && !!mio && lista.some((f) => typeof f.idMeta === 'string' && f.idMeta !== '' && f.idMeta !== idPropio && !ids.includes(f.idMeta) && f.ms < mio.ms && /^(?:text|audio|image|interactive|button|order|document|video|location)$/.test(f.tipo) && !(seContestaSinSaludo && seContestaSinSaludo(f)));
 }
+// Un saludo pegado («Buendia») no es el nombre del cliente.
+const ST_PEGADO = /^(?:(?:hola|buen|buenas?)\W+)*(buend[ií]as?|buenosd[ií]as|buenastardes|buenasnoches|wenas?|ola|holis?)\W*$/iu;
+function stSinSaludoComoNombre(t, cliente) {
+  const g = ST_PEGADO.exec(String(cliente || '').trim());
+  if (!g) return t;
+  const n = '(?<!\\p{L})(?:' + g[1].replace(/[ií]/giu, '[ií]') + ')(?!\\p{L})', re = (p) => new RegExp(p.replace('N', () => n), 'iu');
+  const voc = re('(?:,|(?<=hola|gusto)) *N(?= *(?:[,.!?…]|$))'), ini = re('^(\\s*[¡¿]?)N *, *'), sobra = re('(?:tu|su) nombre.*N|^\\s*[¡¿]?N[ ,.!]*$');
+  let x = '', corte = false;
+  for (const s of String(t).split(/(?<=[.!?…])(?=\s)|(?=\n|¿)/)) {
+    let y = s.includes('?') && /nombre/i.test(s) ? s : sobra.test(s) ? '' : s.replace(voc, '').replace(ini, '$1');
+    if (y !== '') {
+      if (corte && /^\s*¿\p{Lu}/u.test(y)) x = x.replace(/,(\s*)$/, '.$1');
+      if ((corte || y !== s && ini.test(s)) && /(^|[.!?…]\s*)$/.test(x)) y = y.replace(/^(\s*[¡¿]?)(\p{Ll})(?=\p{Ll}*(?![\p{L}:/.@]))/u, (m, a, l) => a + l.toUpperCase());
+      x += y;
+    }
+    corte = y !== s;
+  }
+  x = x.trim();
+  return /\p{L}/u.test(x) && x !== String(t).trim() ? x : t;
+}
 function stCrear(negocio) {
   const enRe = String(negocio).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const emoji = '\\p{Extended_Pictographic}[\\u{1F3FB}-\\u{1F3FF}\\uFE0F]*';
