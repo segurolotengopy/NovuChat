@@ -181,7 +181,8 @@ const FRASES = DATOS['frases'] as Record<string, string>;
 // `consultaSinDato` (negativa sin respaldo, 08/12/2026) también es NUEVA: su prueba es `reclamo-envio-exterior.test.ts`.
 // `fotoExactaUnaPieza`, `fotoExactaVarias` y `fotoExactaSugerencia` (foto exacta, 07/12/2026) también son NUEVAS: su prueba es `foto-exacta.test.ts`.
 // `imagenSinCoincidencia` cambió a propósito el 19/12/2026 (en positivo, sin «no la encontramos»): su texto de ANTES sí está en el código congelado (el `trozosFueraDeLugar` de abajo lo comprueba con ese texto, `FRASES_DE_ANTES`); su prueba de hoy es `leer-imagen.test.ts`.
-const FRASES_NUEVAS = ['fueraDeCatalogo', 'fotoExactaUnaPieza', 'fotoExactaVarias', 'fotoExactaSugerencia', 'consultaSinDato',
+// `preciosAntesDelCatalogo` (31/12/2026) es NUEVA: su prueba es `precio-y-catalogo.test.ts`.
+const FRASES_NUEVAS = ['preciosAntesDelCatalogo', 'fueraDeCatalogo', 'fotoExactaUnaPieza', 'fotoExactaVarias', 'fotoExactaSugerencia', 'consultaSinDato',
   // 30/12/2026 (Andres, «Decirlo y pasar»): la cantidad recortada se dice; su prueba es `cantidad-recortada.test.ts`.
   'cantidadAnotada', 'cantidadMas', 'cantidadPorConfirmar', 'cantidadEnAviso', 'cantidadTopeEnAviso', 'cantidadMasEnAviso'];
 const IMAGEN_SIN_COINCIDENCIA_DE_ANTES = 'Recibimos su imagen (parece ser: {DESCRIPCION}), pero no la encontramos entre las piezas que tenemos disponibles.';
