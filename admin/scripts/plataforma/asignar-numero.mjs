@@ -45,7 +45,7 @@ import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 // EL FLUJO VÁLIDO Y SU DOCUMENTO DE CONFIGURACIÓN SALEN DEL REGISTRO (H2b-4e), no de
 // una lista propia: `registro.ts` no tiene `import`, así que no necesita el gancho de abajo.
-import { documentoDeFlujo, esFlujo, FLUJOS_DE_RUTA } from '../../functions/src/registro.ts';
+import { documentoDeFlujo, esFlujo, FLUJOS_DE_RUTA, MODULOS_RESERVADOS } from '../../functions/src/registro.ts';
 
 const args = process.argv.slice(2);
 const opcion = (n) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : null; };
@@ -150,6 +150,8 @@ const refRuta = db.doc(`rutasWhatsApp/${NUMERO}`);
 const refVieja = REEMPLAZA ? db.doc(`rutasWhatsApp/${REEMPLAZA}`) : null;
 const refTenant = db.doc(`tenants/${TENANT}`);
 const documento = documentoDeFlujo(FLUJO);
+// Los reservados (Captación) no llegan a un comercio por darle un número: ver `MODULOS_RESERVADOS`.
+const modulosDelFlujo = FLUJOS_DE_RUTA[FLUJO].modulos.filter((m) => !MODULOS_RESERVADOS.includes(m));
 const refConfig = documento ? db.doc(`tenants/${TENANT}/config/${documento}`) : null;
 const secreto = RESERVA.find((r) => r.alias === ALIAS)?.secreto;
 
@@ -238,7 +240,7 @@ try {
     tx.update(refTenant, {
       waPhoneNumberId: NUMERO, waWabaId: WABA,
       vertical: tenant.get('vertical') ?? FLUJO,
-      ...(sumaModulos ? { modulos: FieldValue.arrayUnion(...FLUJOS_DE_RUTA[FLUJO].modulos) } : {}),
+      ...(sumaModulos ? { modulos: FieldValue.arrayUnion(...modulosDelFlujo) } : {}),
     });
     if (resumen.configNueva) {
       tx.set(refConfig, { actualizadoPor: OPERADOR, actualizadoEn: Timestamp.now() });
@@ -263,7 +265,7 @@ if (plan.error) {
 console.log(`  Ruta      : ${plan.rutaNueva ? 'se crea' : 'ya existía, se actualiza'}`);
 if (REEMPLAZA) console.log(`  Ruta vieja: ${cola(REEMPLAZA)} se borra`);
 console.log(`  Ficha     : flujos ${JSON.stringify(plan.flujosAntes)} + ${FLUJO} · estado ${plan.estado}`);
-console.log(`  Módulos   : ${plan.modulosAntes === null ? 'la ficha no tiene modulos (no se crea)' : (plan.flujoYaEstaba ? 'el flujo ya estaba, no se suman módulos' : `antes ${JSON.stringify(plan.modulosAntes)} + los de ${FLUJO}`)}`);
+console.log(`  Módulos   : ${plan.modulosAntes === null ? 'la ficha no tiene modulos (no se crea)' : (plan.flujoYaEstaba ? 'el flujo ya estaba, no se suman módulos' : `antes ${JSON.stringify(plan.modulosAntes)} + los de ${FLUJO} (${modulosDelFlujo.join(', ')})`)}`);
 console.log(`  Config    : ${documento ? (plan.configNueva ? `se crea config/${documento}` : `config/${documento} ya existe`) : 'sin documento propio'}`);
 
 if (!APLICAR) {
@@ -279,7 +281,7 @@ const ok = !viejaQueda && ruta.get('tenantId') === TENANT && ruta.get('aliasSecr
   && ruta.get('flujo') === FLUJO
   // H2b-cierre: `flujos` ya no se escribe; si había que sumar módulos, tienen que estar todos en `modulos`.
   && (!(plan.tieneModulos && !plan.flujoYaEstaba)
-    || FLUJOS_DE_RUTA[FLUJO].modulos.every((m) => (ficha.get('modulos') ?? []).includes(m)))
+    || modulosDelFlujo.every((m) => (ficha.get('modulos') ?? []).includes(m)))
   && ficha.get('waPhoneNumberId') === NUMERO && ruta.get('titularidad') === titularidad;
 console.log(`\n  ${ok ? '✓' : '✗'} Verificación: ruta → ${ruta.get('tenantId')} · alias ${ruta.get('aliasSecreto')}`
   + ` · titularidad ${ruta.get('titularidad')} · flujos ${JSON.stringify(ficha.get('flujos'))}\n`);

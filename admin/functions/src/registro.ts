@@ -602,7 +602,7 @@ export function manifiestoDe(m: IdModulo): Manifiesto {
  * `tenants.flujos`. Queda porque `rutasWhatsApp/{numero}.flujo` sigue
  * existiendo: dice qué guion corre ese número, y de ahí salen el documento
  * `/config/<flujo>`, los módulos que ese número ejecuta (`ganchosDelTurno`) y
- * los módulos que se SIEMBRAN en el alta de un comercio (`modulosDeFlujos`).
+ * los módulos que se SIEMBRAN en el alta de un comercio (`modulosDeAlta`).
  *
  * Los tres flujos de hoy, expresados como módulos. La prueba comprueba que las
  * pestañas de cada flujo son la unión de las de sus módulos, que cada
@@ -694,6 +694,18 @@ export function modulosDeFlujos(flujos: readonly IdFlujo[]): IdModulo[] {
   for (const f of flujos) for (const m of FLUJOS_DE_RUTA[f].modulos) activos.add(m);
   return IDS_MODULOS.filter((m) => activos.has(m));
 }
+
+/**
+ * Módulos que NO llegan solos a un comercio, ni al darlo de alta ni al asignarle un número: su pantalla está
+ * hecha para quien opera la plataforma (rubros y planes que ella vende), no para sus clientes (Andres, 31/12/2026).
+ * Se encienden a mano con `aplicar-modulos-tenant.mjs --modulos`, que los niega a cualquier otro comercio
+ * (`--revertir` sí restaura lo que un comercio ya tenía: la marcha atrás es fiel al respaldo).
+ */
+export const MODULOS_RESERVADOS: readonly IdModulo[] = ['captacion'];
+
+/** Los módulos con que NACE un comercio, o que se le suman al darle un flujo: los del flujo sin los reservados. */
+export const modulosDeAlta = (flujos: readonly IdFlujo[]): IdModulo[] =>
+  modulosDeFlujos(flujos).filter((m) => !MODULOS_RESERVADOS.includes(m));
 
 /**
  * LOS MÓDULOS DE UNA FICHA (H2b-cierre): solo manda la lista `modulos`,
