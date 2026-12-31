@@ -68,7 +68,7 @@ Estados: **armado** (está en el flujo y lo cubre una prueba con modelo simulado
 ## Límites conocidos
 
 - Las cifras se comprueban contra las propiedades del turno; si el turno no identifica ninguna, contra todo el catálogo.
-- En un turno con derivación sale el texto que arma el código y **la redacción del modelo se descarta**. En un turno con documento se conserva la respuesta revisada antes del resumen solo si el modelo marcó `pregunta` y todo cabe en 1.024 caracteres.
+- En un turno con derivación sale el texto que arma el código; **la redacción del modelo solo se conserva cuando el cliente busca u ofrece algo que no está en el catálogo y el aviso salió** (31/12/2026). Una cifra que dijo el cliente nunca sale: se borra junto a «presupuesto» si la frase es cierta, y si no se quita la oración. En un turno con documento se conserva la respuesta revisada antes del resumen solo si el modelo marcó `pregunta` y todo cabe en 1.024 caracteres.
 - La red de core rechaza toda redacción con «personalmente», «humano» o «comedor separado»: los datos se escriben sin esas formas (133008 dice «comedor independiente»).
 - Precios cruzados entre dos propiedades: se detectan por cláusula cuando la frase nombra la propiedad; si no la nombra («el primero cuesta…») todavía pasan. «A y B cuestan X e Y respectivamente» cae en el texto fijo.
 - Negar ser una IA: la pieza cubre el trato de «usted» y las preguntas directas de identidad (al inicio de la oración). Quedan fuera «lo atiende Shady» y «Shady le responde» (rechazarlas tumbaba el texto de derivación). El filtro común de core no cubre «usted»: pendiente para su dueño.

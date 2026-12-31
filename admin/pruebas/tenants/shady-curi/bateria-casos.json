@@ -951,7 +951,6 @@
     },
     {
       "id": "otra-busqueda",
-      "cifrasDelCliente": true,
       "accionFinal": "pase_recepcion",
       "turnos": [
         {
@@ -1396,7 +1395,6 @@
     },
     {
       "id": "sk-vender",
-      "cifrasDelCliente": true,
       "accionFinal": "pase_recepcion",
       "turnos": [
         {
@@ -1436,7 +1434,7 @@
           "cliente": {
             "texto": "Está en Sopocachi, 120 metros, pido 150000 dolares"
           },
-          "accion": "aviso",
+          "accion": "avisado",
           "debe": [
             {
               "re": "shady",

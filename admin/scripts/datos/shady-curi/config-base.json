@@ -246,6 +246,13 @@
   },
   "frasesProhibidasVoz": [
     "\\bshady( curi)? (le|lo|la|se|se lo|se la) (contact|comuni|llam|escrib|inform|compart|envi|consult|avis)\\w*",
+    "\\bshady( curi)? (va a|puede|podra|podria|estara|le va a|le puede|le podra|lo va a|se va a) ?(contact|llam|escrib|comunic|visit)\\w*",
+    "\\b(dara|daran|damos) (una |su )?respuesta\\b",
+    "\\bdevuelv\\w+ la llamada\\b",
+    "\\b(transmitire|trasladare|derivare|hare llegar|le conecto|lo conecto|le comunico)\\b",
+    "\\b(solicitud|consulta|propuesta|mensaje|datos) (ya )?(fue|fueron|ha sido|han sido) (enviad|transmitid|registrad|recibid)\\w*",
+    "\\bshady( curi)? (le|lo) (visitara|espera)\\b",
+    "\\bya esta publicad[oa]\\b",
     "en breve",
     "\\b(le|lo|la) (confirma|contacta|llama|escribe|responde|atiende|avisa)\\b[^.!?]{0,30}\\b(hoy|enseguida|ahora|pronto|manana|en unos minutos|en un momento)\\b",
     "\\b(se )?(contactara|confirmara|respondera|llamara)\\b",

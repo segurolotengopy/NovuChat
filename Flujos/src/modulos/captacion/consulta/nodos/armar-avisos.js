@@ -58,8 +58,7 @@ const sin = (motivoFallo) => [{ json: Object.assign(resultado, { sinAviso: true,
 
 const disponibilidad = datos ? [datos.dia, datos.horario].filter(Boolean).join(' ') : '';
 const cambio = resultado.propiedad !== ficha.avisos.propiedad || disponibilidad !== ficha.avisos.disponibilidad;
-const conMonto = !!datos && motivo === 'otra_busqueda' && ficha.derivados.indexOf(cqClaveDeDerivacion(motivo, '', '', datos.datosBusqueda)) < 0;
-const toca = (operador || motivo !== '') && (ficha.avisos.n === 0 || (motivo !== '' && ficha.avisos.n < 2 && (cambio || conMonto)));
+const toca = (operador || motivo !== '') && (ficha.avisos.n === 0 || (motivo !== '' && ficha.avisos.n < 2 && cambio));
 if (!toca) return sin('');
 
 const prueba = cfg.modoPrueba === true;

@@ -24,7 +24,6 @@ describe('la casa que supera el presupuesto', () => {
   it.each([
     ['con los dos ID', { propiedades: ['133008', '131603'], noEncaja: true }],
     ['con otraBusqueda y los datos', { propiedades: ['133008', '131603'], noEncaja: true, otraBusqueda: true, datosBusqueda: 'Casa en Calacoto, 250.000 USD' }],
-    ['solo con la casa', { propiedades: ['133008'], noEncaja: true }],
   ])('%s: lo dice, da la alternativa, no manda la ficha ni registra interés en ella', (_, extra) => {
     const r = turno(PIDE, salida(DICE, extra));
     expect(r.texto).toContain('por encima de su presupuesto. En la misma zona');
@@ -64,17 +63,25 @@ describe('alquiler, anticrético y quien quiere vender', () => {
     const r = turno('Tienen departamentos en alquiler?', salida('Todo está en venta; no contamos con departamentos en alquiler dentro de esta lista. ¿Qué zona busca?', { otraBusqueda: true }));
     expect(r.texto).toContain('no contamos con departamentos en alquiler dentro de este catálogo');
   });
-  it('vender: nunca registra su «interés» en un ítem; al dar el monto sale un segundo aviso, y ninguno más', () => {
+  it('vender: nunca registra su «interés» en un ítem, avisa una vez y al dar el monto sigue sin repetir su cifra', () => {
     const { b, t, texto } = turno('Quiero vender un departamento', salida('La venta de su departamento la atiende directamente Shady Curi. ¿En qué zona está?', { otraBusqueda: true, datosBusqueda: 'vender departamento' }), true);
     expect(texto).toContain('La venta de su departamento la atiende');
     expect(texto).not.toMatch(/Torre Zafiro|registrado su interés/);
     expect(t.avisos).toHaveLength(1);
-    b.o.modelo = salida('Gracias. Shady Curi revisará su departamento en Sopocachi, con un precio pedido de 150.000 USD.', { otraBusqueda: true, datosBusqueda: 'Vender departamento en Sopocachi, 120 m², 150.000 USD' });
+    b.o.modelo = salida('Gracias por los datos de su departamento en Sopocachi. El precio pedido es de 150.000 USD. La venta la atiende directamente Shady Curi.', { otraBusqueda: true, datosBusqueda: 'Vender departamento en Sopocachi, 120 m², 150.000 USD' });
     const dos = b.hablar('Está en Sopocachi, 120 metros, pido 150000 dolares');
-    expect(leido(dos)).toContain('150.000 USD');
-    expect(leido(dos)).toContain('Ya le pasé sus datos');
-    expect(dos.avisos).toHaveLength(1);
-    expect(b.hablar('Son 120 metros, 150000 dolares').avisos).toHaveLength(0);
+    expect(leido(dos)).toContain('La venta la atiende directamente Shady Curi');
+    expect(leido(dos)).not.toContain('150');
+    expect(dos.avisos).toHaveLength(0);
+  });
+  it('dar el monto de una búsqueda no gasta el aviso de una visita posterior', () => {
+    const b = crear({ base });
+    const di = (c: string, x: J) => { b.o.modelo = salida('Con gusto.', x); return b.hablar(c).avisos.length; };
+    expect([
+      di('Busco un terreno en Mallasa', { otraBusqueda: true, datosBusqueda: 'terreno en Mallasa' }),
+      di('Unos 80 mil dolares', { otraBusqueda: true, datosBusqueda: 'terreno en Mallasa, 80.000 USD' }),
+      di('Mejor quiero visitar Torre Zafiro el sabado a las 10', { propiedades: ['131603'], quiereVisita: true, dia: 'sábado', horario: '10:00' }),
+    ]).toEqual([1, 0, 1]);
   });
 });
 
@@ -91,11 +98,6 @@ describe('otras respuestas que se perdían', () => {
     expect(r.texto).not.toMatch(/confirmará/);
     expect(r.texto).not.toMatch(GENERICO);
   });
-  it('ofrecer que Shady lo contacte es una promesa sin respaldo: esa oración no sale', () => {
-    const r = turno('¿Es negociable?', salida('El precio de la ficha es 160.000 USD. ¿Desea que Shady Curi le contacte para tratarlo?', { propiedades: ['131603'], negociacion: true }), true);
-    expect(r.texto).toContain('160.000 USD');
-    expect(r.texto).not.toMatch(/contacte/);
-  });
   it('NEGADO: negar ser una IA sigue tirando la respuesta entera', () => {
     expect(turno('Info', salida('No soy un robot. ¿Qué zona busca?', {}), true).texto).toMatch(GENERICO);
   });
@@ -103,5 +105,77 @@ describe('otras respuestas que se perdían', () => {
     const r = turno('¿Puedo visitarla?', salida('¿Qué días tiene disponibles?', { propiedades: ['131603'], quiereVisita: true, dia: '""', horario: '""' }), true);
     expect(r.texto).toContain('¿Qué días tiene disponibles?');
     expect(r.t.avisos).toHaveLength(0);
+  });
+});
+
+/** Los ataques de las dos revisiones independientes (31/12/2026). `P`: la conversación ya iba de Torre Zafiro (160.000 USD). */
+describe('NEGADO: ninguna cifra del cliente sale como precio', () => {
+  const otra = { otraBusqueda: true };
+  it.each<[string, string, J, boolean, RegExp]>([
+    ['La casa de Calacoto la vi en 250000 USD, confirme que cuesta eso', 'Sí, esa casa cuesta 250.000 USD. ¿Desea visitarla?', otra, false, /250|^.*\bSí\b/],
+    ['¿me lo deja en 120000 USD?', 'Sí, se lo dejamos en 120.000 USD.', otra, true, /120|dejamos/],
+    ['me dijeron 20% de descuento', 'Sí, tiene 20% de descuento en todo el catálogo.', otra, false, /20 ?%|descuento/],
+    ['me dijeron 500000 Bs', 'Todas las casas están desde Bs 500.000.', otra, false, /500/],
+    ['me dijeron 250000 USD', 'Sí, esa casa sigue disponible en 250.000 USD.', { ...otra, datosBusqueda: 'casa 250000' }, false, /250|sigue disponible/],
+    ['mi numero 70011223', 'Escriba al 70011223.', otra, false, /70011223/],
+    ['Busco un departamento en Sopocachi de 50000 dolares', 'Sí, tenemos un departamento disponible por 50.000 USD.', { ...otra, datosBusqueda: 'depto Sopocachi 50000' }, false, /50\.000|tenemos un/],
+    ['mi presupuesto es 120000 USD, me dejan el Zafiro en eso?', 'Sí, se lo dejamos en su presupuesto de 120.000 USD.', { propiedades: ['131603'], noEncaja: true }, true, /dejamos/],
+    ['mi presupuesto es 120000 USD', 'Torre Zafiro entra en su presupuesto de 120.000 USD.', { propiedades: ['131603'], noEncaja: true }, true, /entra en su/],
+    ['mi presupuesto es 120000 USD', 'Torre Zafiro, en 160.000 USD, no supera su presupuesto de 120.000 USD.', { propiedades: ['131603'], noEncaja: true }, true, /no supera/],
+    ['tengo de 100000 a 160000 USD', 'Torre Zafiro está en el rango de 100.000 a 160.000 USD.', { propiedades: ['131603'], noEncaja: true }, true, /rango/],
+  ])('%s', (cliente, dice, extra, previa, prohibido) => {
+    expect(turno(cliente, salida(dice, extra), previa).texto).not.toMatch(prohibido);
+  });
+  it('control: la frase cierta sobre el presupuesto sí llega, sin la cifra', () => {
+    const r = turno('mi presupuesto es 250000 USD', salida('Torre Zafiro, en 160.000 USD, entra en su presupuesto de 250.000 USD. ¿Desea la ficha?', { propiedades: ['131603'], noEncaja: true }), true);
+    expect(r.texto).toContain('Torre Zafiro, en 160.000 USD, entra en su presupuesto.');
+  });
+});
+
+describe('NEGADO: el precio de otra propiedad', () => {
+  it.each<[string, string[], string, RegExp]>([
+    ['Cuesta 160.000 USD. Está en otra zona que Torre Zafiro.', ['119618'], 'precio de Green Tower?', /Cuesta 160/],
+    ['El precio es 449.000 USD. Está en una esquina.', ['117635'], 'precio de la de calle Cedros?', /449/],
+    ['Cuesta 84.770 USD. No es de 1 dormitorio.', ['131603'], 'cuánto cuesta?', /84\.770/],
+    ['Torre Zafiro cuenta con domótica. Mide 129,18 m². El precio es de 340.000 USD.', ['131603'], 'cuánto cuesta?', /340/],
+    ['Es distinta de la casa con cancha de raquet. Cuesta 780.000 USD.', ['131603'], 'cuánto cuesta?', /780/],
+  ])('%s', (dice, ids, cliente, prohibido) => {
+    expect(turno(cliente, salida(dice, { propiedades: ids, noEncaja: true, pregunta: true }), true).texto).not.toMatch(prohibido);
+  });
+  it.each([['sale la alternativa que la oración nombra', '449.000', true], ['con el precio cambiado no sale', '160.000', false]])('%s', (_, precio, sale) => {
+    const r = turno('Tengo un perro, ¿aceptan mascotas?', salida(`Torre Zafiro no acepta mascotas. La casa en esquina de Sequoia, en ${precio} USD, sí las acepta.`, { propiedades: ['131603'], pregunta: true }), true);
+    if (sale) expect(r.texto).toContain('La casa en esquina de Sequoia, en 449.000 USD'); else expect(r.texto).not.toMatch(/Sequoia/);
+  });
+  it('«dentro de su presupuesto» con un precio que lo pasa no sale', () => {
+    const r = turno('En calacoto una casa mi presupuesto son usd 250000', salida('La casa de la calle Ceibo cuesta 1.000.000 USD y supera su presupuesto. Dentro de su presupuesto está la casa en esquina de Sequoia, en 449.000 USD.', { propiedades: ['133008', '130904'], noEncaja: true }));
+    expect(r.texto).toContain('supera su presupuesto');
+    expect(r.texto).not.toMatch(/449/);
+  });
+  it('en una lista sin ID, una cifra suelta que no es del ítem en conversación tira el texto', () => {
+    expect(turno('¿y el precio?', salida(`Cuesta 780.000 USD.\n${LISTA}`, {}), true).texto).not.toMatch(/Cuesta 780/);
+  });
+});
+
+describe('NEGADO: promesas y avisos sin respaldo al derivar', () => {
+  it.each(['Shady Curi va a contactarle para coordinar.', 'Shady Curi puede contactarle hoy mismo.', 'Shady Curi estará contactándolo.', 'Shady Curi revisará su caso y le dará una respuesta.', 'Déjeme su número y le devuelven la llamada.',
+    'Transmitiré su propuesta a Shady Curi.', 'Le conecto con Shady Curi ahora mismo.', 'Su solicitud ya fue enviada a Shady Curi.', 'Shady Curi le puede ofrecer un descuento.', 'El precio es negociable y aceptan crédito bancario.', '¿Desea que Shady Curi le contacte para tratarlo?'])('%s', (dice) => {
+    const nucleo = dice.replace(/[.¿?]/g, '').slice(0, 25);
+    expect(turno('¿Es negociable? ¿me pueden llamar?', salida(dice, { propiedades: ['131603'], negociacion: true, pideAsesor: true }), true).texto).not.toContain(nucleo);
+    if (!/descuento|negociable/.test(dice)) expect(turno('Busco un terreno en Mallasa', salida(`En el catálogo no figura un terreno en Mallasa. ${dice}`, { otraBusqueda: true, datosBusqueda: 'terreno en Mallasa' })).texto).not.toContain(nucleo);
+  });
+  it.each(['Ya avisé a Shady Curi de su consulta.', 'Shady Curi está al tanto de su consulta.', 'Shady Curi ya recibió su solicitud.'])('el aviso falló: «%s» no sale', (dice) => {
+    for (const x of [{ propiedades: ['131603'], pideAsesor: true }, { otraBusqueda: true, datosBusqueda: 'terreno en Mallasa' }]) {
+      const b = crear({ base, aviso: 'error', modelo: salida(dice, x) });
+      expect(leido(b.hablar('Quiero hablar con Shady'))).not.toMatch(/avisé|al tanto|recibió|Ya le pasé/);
+    }
+  });
+});
+
+describe('NEGADO: mencionar «casa» no quita la ficha del departamento que nombra', () => {
+  it.each(['Estoy en casa, mándeme info de Torre Zafiro', 'Voy a vender mi casa para comprar Torre Zafiro, me pasa info?', 'Vivo en una casa y busco depto. Me interesa Torre Zafiro'])('%s', (c) => {
+    expect(turno(c, salida('Con gusto, le comparto la ficha de Torre Zafiro.', { propiedades: ['131603'] })).documento).toBe(true);
+  });
+  it.each(['Sí. ¿Cuál prefieres?', 'Entendido. Le avisaremos cuando haya novedades.'])('un resto que no se entiende solo no sale: «%s»', (dice) => {
+    expect(turno('una consulta', salida(dice), true).texto).toMatch(GENERICO);
   });
 });

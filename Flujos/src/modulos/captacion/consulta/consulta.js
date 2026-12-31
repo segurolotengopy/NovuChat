@@ -80,7 +80,8 @@ const cqPlano = (v) => String(v === undefined || v === null ? '' : v).normalize(
 // Prohibiciones duras sobre lo que redacta el modelo. Fuente: CLAUDE.md, «el asistente solo ofrece lo que el flujo cumple» (21/09/2026).
 // Solo el texto fijo dice que se avisó, y solo si Meta aceptó el aviso.
 const cqAfirmaAviso = (texto) => /(?<![\p{L}])(?:(?:le|les)\s+(?:avisé|pasé|envié|mandé|notifiqué|comuniqué|informé|derivé|trasladé)|he\s+(?:avisado|notificado|derivado|enviado|pasado|informado))(?![\p{L}])/iu.test(String(texto || ''))
-  || /\b(?:fue|fueron|ha sido|esta|quedo|queda) (?:ya )?(?:avisad|notificad|informad)[oa]s?\b|\bya (?:tiene|recibio|cuenta con) (?:sus|tus) (?:datos|informacion|consulta|solicitud|contacto)\b/.test(cqPlano(texto));
+  || /\b(?:fue|fueron|ha sido|esta|quedo|queda) (?:ya )?(?:avisad|notificad|informad)[oa]s?\b|\bya (?:tiene|recibio|cuenta con) (?:su|sus|tus) (?:datos|informacion|consulta|solicitud|contacto|mensaje|pedido)\b/.test(cqPlano(texto))
+  || /\b(?:ya|se) (?:lo |la )?(?:avise|notifique|informe|comunique|pase|envie|derive|traslade|aviso|notifico|informo) (?:a|al|su|sus)\b|\b(?:al tanto|en conocimiento) de su\b|\bavise a\b/.test(cqPlano(texto));
 // No hay calendario: ninguna cita queda fijada desde el chat.
 const cqAfirmaCita = (texto) => /\b(?:su|la|tu) (?:cita|visita|reunion) (?:es|sera|queda|quedo|esta) (?:el|hoy|manana|este|a las|para (?:el|hoy|manana)|agendada|confirmada|reservada|programada)\b|\b(?:cita|visita|reunion) (?:ya )?(?:agendada|confirmada|reservada|programada)\b|\b(?:lo|la|le|los|te) esperamos\b|\bnos vemos (?:el|hoy|manana|este|a las)\b/.test(cqPlano(texto));
 // Solo un turno con documento puede decir que sale un archivo.
@@ -201,33 +202,78 @@ function cqProspecto(d) {
 
 // Un campo que el modelo deja «vacío» a su manera («""», «null», «N/A») es vacío.
 const cqVacio = (v) => { const t = String(v === undefined || v === null ? '' : v).trim().replace(/^["'“”«»\s]+|["'“”«»\s]+$/g, ''); return /^(?:null|undefined|n\/?a|ningun[oa]?|-+)?$/i.test(t) ? '' : t; };
-// La cifra que dijo el CLIENTE no es un dato del catálogo: si el modelo la repite junto a «presupuesto», se borra solo la cifra («su presupuesto de 250.000 USD» → «su presupuesto»).
-// Ninguna otra cifra se toca: la que quede y no figure en el catálogo sigue tirando el texto entero.
-function cqSinCifraDelCliente(texto, dicho, permitido) {
-  const suyas = new Set(cqGrandes(cqAmpliar(dicho)));
+// UNA CIFRA QUE DIJO EL CLIENTE NUNCA SALE COMO PRECIO. Por oración: si no trae ninguna, queda igual. Si la trae junto a «presupuesto» y la oración dice algo cierto, se borra solo la
+// cifra («supera su presupuesto de 250.000 USD» → «supera su presupuesto»). En todo otro caso se quita la oración entera ('').
+function cqOracionSinCifraDelCliente(oracion, dicho, permitido) {
   const conocidas = new Set(cqGrandes(cqAmpliar(permitido)));
-  const monto = '(?:(?:usd|us\\$|\\$us|\\$|bs\\.?)\\s*)?(\\d[\\d.,]*\\d)(\\s*(?:mil|k|millones|mill[oó]n))?(?:\\s*(?:de\\s+)?(?:usd|us\\$|\\$us|d[oó]lares|bs|bolivianos)(?![\\p{L}]))?';
-  return String(texto || '').replace(new RegExp('((?<![\\p{L}])(?:presupuesto|rango)(?:\\s+(?:aproximado|m[aá]ximo|indicado|actual))?)\\s+(?:de\\s+)?(?:hasta\\s+)?' + monto, 'giu'), (todo, antes, n, u) => {
-    const cifra = cqGrandes(cqAmpliar(n + (u || '')))[0];
-    return cifra && suyas.has(cifra) && !conocidas.has(cifra) ? antes : todo;
+  const tasas = new Set(cqPorcentajes(permitido));
+  const suyas = cqGrandes(cqAmpliar(dicho)).filter((x) => !conocidas.has(x));
+  const deEl = (t) => cqGrandes(cqAmpliar(t)).filter((x) => suyas.indexOf(x) >= 0);
+  const suTasa = cqPorcentajes(dicho).filter((x) => !tasas.has(x));
+  if (cqPorcentajes(oracion).some((x) => suTasa.indexOf(x) >= 0)) return '';
+  const mias = deEl(oracion);
+  if (mias.length === 0) {
+    // «Dentro de su presupuesto está…» con un precio que lo pasa: es falso, no sale.
+    const dice = /\b(?:dentro de (?:su|ese|el)|(?:si )?(?:entra|encaja) en (?:su|ese|el)|se ajusta a(?:l| su| ese)) (?:presupuesto|monto|rango)\b/.test(fvNorm(oracion)) && !/\b(?:no|ningun\w*) (?:\w+ ){0,3}(?:dentro|entra|encaja|se ajusta)\b/.test(fvNorm(oracion));
+    const pasan = cqGrandes(cqAmpliar(cqMontosDe(oracion))).filter((x) => suyas.length > 0 && Number(x) > Math.max(...suyas.map(Number)));
+    return dice && pasan.length > 0 ? '' : oracion;
+  }
+  const monto = '(?:(?:usd|us\\$|\\$us|\\$|bs\\.?)\\s*)?\\d[\\d.,]*(?:\\s*(?:mil|k|millones|mill[oó]n)(?![\\p{L}]))?(?:\\s*(?:de\\s+)?(?:usd|us\\$|\\$us|d[oó]lares|bs|bolivianos)(?![\\p{L}]))?';
+  const limpia = oracion.replace(new RegExp('((?<![\\p{L}])presupuesto(?:\\s+(?:aproximado|m[aá]ximo|indicado|actual))?)\\s+(?:es\\s+)?(?:de\\s+)?(?:hasta\\s+)?' + monto + '(?!\\s*(?:a|y|-|–)\\s*(?:usd\\s*)?\\d)', 'giu'), '$1');
+  if (deEl(limpia).length > 0) return '';
+  const n = fvNorm(limpia);
+  // Una concesión («se lo dejamos en su presupuesto») o una negación («no supera») no se conserva.
+  if (/\b(?:dejamos|dejan|dejaria\w*|deja|queda|quedaria|aceptan?|rebaj\w*|descuento|no (?:lo |la )?(?:supera|excede|sobrepasa))\b/.test(n)) return '';
+  if (/\b(?:supera\w*|excede\w*|sobrepasa\w*|por encima|mayor(?:es)? (?:a|que)|superior(?:es)? a|fuera de|mas alt\w+|no (?:se ajusta|entra|encaja)|ningun\w* (?:se ajusta|entra|encaja))\b/.test(n)) return limpia;
+  // Dice que algo entra: solo con un precio del catálogo que de verdad entra; o es una entrada sin afirmación («Con su presupuesto, la opción es:»).
+  const precios = cqGrandes(cqAmpliar(cqMontosDe(limpia)));
+  if (precios.length > 0) return precios.every((x) => Number(x) <= Math.max(...mias.map(Number))) ? limpia : '';
+  return /^(?:con|para|segun) /.test(n) && !/\b(?:entra|ajusta|encaja|cuesta|vale|dentro)\b/.test(n) ? limpia : '';
+}
+// Los tramos del texto que son un importe con moneda.
+const cqMontosDe = (texto) => (String(texto).match(/(?:usd|us\$|\$us|bs\.?)\s*\d[\d.,]*|\d[\d.,]*\s*(?:usd|us\$|\$us|d[oó]lares|bs|bolivianos)/giu) || []).join(' ');
+// Los ítems que una oración nombra por su NOMBRE PROPIO: las palabras con mayúscula de `nombre` que no son la zona ni aparecen en minúscula en el catálogo («Zafiro», «Cedros»; no «esquina» ni «Edificio»).
+function cqNombradosPropios(oracion, catalogo) {
+  const comunes = new Set((JSON.stringify(catalogo.map((p) => [p.nombre, p.detalle, p.resumen])).match(/(?<![\p{L}])\p{Ll}{3,}/gu) || []).map(fvNorm));
+  const zonas = ' ' + catalogo.map((p) => [p.zona].concat(p.zonas || []).map(fvNorm).join(' ')).join(' ') + ' ';
+  const o = ' ' + fvNorm(oracion) + ' ';
+  return catalogo.filter((p) => (String(p.nombre).slice(1).match(/(?<![\p{L}])\p{Lu}\p{Ll}{3,}/gu) || []).map(fvNorm).some((w) => !comunes.has(w) && zonas.indexOf(' ' + w + ' ') < 0 && o.indexOf(' ' + w + ' ') >= 0));
+}
+// Las cifras de cada oración: del ítem del turno, o del que ESA oración nombra (la alternativa, o cada línea de una lista). Una oración sin nombre no toma prestado el precio de otra.
+function cqCifrasPorOracion(texto, permitido, catalogo, delTurno) {
+  return cmOracionesSep(String(texto || ''), true).every((x) => {
+    const de = cqNombradosPropios(x.t, catalogo);
+    // Si nombra solo ítems ajenos al turno, valen las cifras de esos: tampoco toma prestado el precio del ítem en conversación.
+    const soloOtros = de.length > 0 && delTurno.length > 0 && !de.some((p) => delTurno.indexOf(p) >= 0);
+    if (!soloOtros && cqCifrasValidas(x.t, permitido)) return true;
+    return de.length > 0 && cqCifrasValidas(x.t, JSON.stringify(de)) && !cqPrecioCruzado(x.t, de);
   });
 }
 // ¿El cliente pidió otro TIPO de ítem que el nombrado («la casa de Achumani» cuando lo que hay es un departamento)? Los tipos salen del catálogo (primera palabra de `tipo`).
+// Tiene que PEDIRLO («la casa de…», «busco una casa»), no mencionarlo («estoy en casa», «vendo mi casa»), y no haber nombrado el ítem por un nombre propio.
 function cqOtroTipo(dicho, item, catalogo) {
+  if (!item) return false;
   const tipo = (p) => fvNorm(p && p.tipo).split(' ')[0];
   const o = ' ' + fvNorm(dicho) + ' ';
-  const dice = (t) => t !== '' && (o.indexOf(' ' + t + ' ') >= 0 || o.indexOf(' ' + t + 's ') >= 0);
-  return !!item && !dice(tipo(item)) && catalogo.some((p) => tipo(p) !== tipo(item) && dice(tipo(p)));
+  const zonas = [item.zona].concat(item.zonas || []).map(fvNorm);
+  if ([item.id, item.nombre].concat(item.alias || []).map(fvNorm).some((x) => x !== '' && zonas.indexOf(x) < 0 && o.indexOf(' ' + x + ' ') >= 0)) return false;
+  const nombra = (t) => t !== '' && new RegExp(' ' + t + 's? ').test(o);
+  const pide = (t) => t !== '' && new RegExp(' (?:la|las|esa|busco|buscando|quiero|necesito|interesa|info de|informacion de)(?: una| la| alguna)? ' + t + 's? (?:de|en|que|del|para|con) ').test(o);
+  return !nombra(tipo(item)) && catalogo.some((p) => tipo(p) !== tipo(item) && pide(tipo(p)));
 }
-// Se quitan las oraciones ENTERAS que `sobra` marca (una promesa, una frase que el comercio no usa) y queda el resto; lo que queda se revisa igual que siempre.
-function cqSinOraciones(texto, sobra) {
-  return cmOracionesSep(String(texto || '').slice(0, 5000).trim(), true).filter((x) => !sobra(x.t)).map((x, i) => (i ? x.sep || '' : '') + x.t).join('').trim();
+// Revisa oración por oración: `cambiar` devuelve la oración como sale, o '' para quitarla. `quito`: se quitó alguna. Si lo que queda ya no se entiende solo
+// (muy corto, un «sí» suelto o un conector sin su frase), '' : sale el texto fijo.
+function cqPorOraciones(texto, cambiar) {
+  const antes = cmOracionesSep(String(texto || '').slice(0, 5000).trim(), true);
+  const quedan = antes.map((x) => ({ t: cambiar(x.t), sep: x.sep })).filter((x) => x.t !== '');
+  const quito = quedan.length < antes.length;
+  const t = quedan.map((x, i) => (i ? x.sep || ' ' : '') + x.t).join('').trim();
+  const suelto = quito && (t.replace(/¿[^?]*\?/g, '').trim() === '' ? t.length < 25 : t.length < 40 || /^(?:si|no|claro|correcto|exacto|asi es|efectivamente|entendido|para eso|ademas|tambien|pero|sin embargo|por eso|entonces|en ese caso)\b/.test(fvNorm(t)));
+  return { texto: suelto ? '' : t, quito: quito };
 }
 
 // Lo que ya se derivó sale una sola vez: por motivo; la visita, además, por ítem y disponibilidad.
-// La búsqueda (o el inmueble que ofrece) sale otra vez solo cuando el cliente ya da su monto.
-function cqClaveDeDerivacion(motivo, id, disponibilidad, busqueda) {
-  if (motivo === 'otra_busqueda' && cqGrandes(cqAmpliar(busqueda)).length > 0) return 'otra_busqueda:monto';
+function cqClaveDeDerivacion(motivo, id, disponibilidad) {
   return motivo === 'visita' ? [motivo, id, disponibilidad].join(':').slice(0, 130) : String(motivo || '');
 }
 // La red de core sobre texto normalizado reconoce el voseo y el tuteo («estas hablando con»); el comercio escribe de usted: se lleva a esa forma antes de probar.
