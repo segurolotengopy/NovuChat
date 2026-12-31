@@ -154,6 +154,10 @@ describe('NEGADO: ninguna cifra del cliente sale como precio', () => {
       ['tengo un presupuesto de Bs 600000', 'Torre Zafiro, en 160.000 USD, entra en su presupuesto de Bs 600.000.'],
       ['mi presupuesto es 120000 USD', 'Torre Zafiro cuesta 160.000 USD, por encima de su presupuesto de 120.000 USD, aunque podemos cerrarlo en ese monto.'],
       ['mi presupuesto es 120000 USD', 'Con su presupuesto de 120.000 USD no tenemos casas. Torre Zafiro está disponible en ese precio.'],
+      ['mi presupuesto es 120000 USD', 'Con su presupuesto de 120.000 USD no hay problema, el propietario está de acuerdo.'],
+      ['mi presupuesto es 120000 USD', 'Con su presupuesto de 120.000 USD no hay problema: Torre Zafiro es suyo.'],
+      ['mi presupuesto es 120000 USD', 'Con su presupuesto de 120.000 USD no tenemos una casa. Torre Zafiro se la dejamos en esa cifra.'],
+      ['mi presupuesto es 120000 USD', 'Torre Zafiro cuesta 160.000 USD, por encima de su presupuesto de 120.000 USD, monto que el propietario tomaría.'],
       ['mi presupuesto es 200000 USD', 'Torre Zafiro cuesta 160.000 USD, por encima de su presupuesto de 200.000 USD.'],
     ] as const) expect(turno(c, salida(dice, { propiedades: ['131603'], noEncaja: true }), true).texto, dice).toMatch(GENERICO);
   });
@@ -224,11 +228,20 @@ describe('una respuesta correcta llega entera', () => {
     const dice = 'La Torre tiene domótica y el precio es de 340.000 USD.';
     expect(turno('¿cuánto cuesta Green Tower?', salida(dice, { propiedades: ['119618'], noEncaja: true })).texto).toContain(dice);
   });
-  it('visita, después anticrético, después cambio de día: el cambio de día avisa', () => {
+  it.each([['Quiero vender mi casa en Achumani, 200 m2', 'vende casa en Achumani, 200 m2'], ['Busco un terreno en Mallasa', 'terreno en Mallasa']])('después de pedir una visita, «%s» también avisa', (c, datosBusqueda) => {
+    const b = crear({ base });
+    b.o.modelo = salida('Con gusto.', { propiedades: ['131603'], quiereVisita: true, dia: 'sábado', horario: '10:00' });
+    expect(b.hablar('Quiero visitar Torre Zafiro el sábado a las 10').avisos).toHaveLength(1);
+    b.o.modelo = salida('Eso lo atiende directamente Shady Curi. ¿Qué superficie tiene?', { otraBusqueda: true, datosBusqueda });
+    const t = b.hablar(c);
+    expect(t.avisos).toHaveLength(1);
+    expect(leido(t)).toContain('Ya le pasé sus datos');
+  });
+  it('visita, anticrético que el modelo ata al mismo ítem, cambio de día: el cambio de día avisa', () => {
     const b = crear({ base });
     const di = (c: string, x: J) => { b.o.modelo = salida('Con gusto.', x); return b.hablar(c).avisos.length; };
     const visita = (dia: string, horario: string) => ({ propiedades: ['131603'], quiereVisita: true, dia, horario });
-    expect([di('Quiero visitar Torre Zafiro el sábado a las 10', visita('sábado', '10:00')), di('¿Tienen algo en anticrético en Calacoto?', { otraBusqueda: true, datosBusqueda: 'anticrético en Calacoto' }),
+    expect([di('Quiero visitar Torre Zafiro el sábado a las 10', visita('sábado', '10:00')), di('¿Tienen algo en anticrético en Calacoto?', { propiedades: ['131603'], otraBusqueda: true, datosBusqueda: 'anticrético en Calacoto' }),
       di('mejor el domingo a las 11', visita('domingo', '11:00'))]).toEqual([1, 0, 1]);
   });
   it('si nombra el ítem y además busca otra cosa, no se pierde el ítem', () => {
