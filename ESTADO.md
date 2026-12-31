@@ -42,7 +42,7 @@ staging y Meta son informados. Detalle en `bitacora/2026-12.md`.
 - **#1521** (marca ajena en Casa Bermejo): de lado por decisión de Andres (30/12), sin publicar; se retoma solo si
   aparece con clientes reales.
 - **Recibo con NovuTienda:** cuatro pruebas conformes en staging, en los dos sistemas; bandera apagada.
-  Falta: ver la pantalla de la consola, conexión de producción, versión de servidor y encender.
+  Su código de servidor va en `v0.50.0`. Falta: ver la pantalla de la consola, conexión de producción y encender.
 - **Avisos a recepción:** dos plantillas nuevas (consulta y confirmación) en revisión de Meta; las
   anteriores siguen en uso.
 
