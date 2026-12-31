@@ -90,6 +90,10 @@ describe('una sola presentación en el primer mensaje', () => {
     ['se presenta otra vez', '¡Hola! Soy el asistente virtual de Tienda de prueba. '],
     ['se presenta sin saludo', 'Soy el asistente virtual de Tienda de prueba. '],
     ['saluda con emoji y sin signo', 'Hola 😊 '],
+    ['saluda con emoji y se presenta (visto por WhatsApp, 31/12/2026)', '¡Hola! 👋 Soy el asistente virtual de Tienda de prueba. '],
+    ['saluda con emoji sin signo y se presenta', 'Hola 👋 soy el asistente virtual de Tienda de prueba. '],
+    ['saluda con la hora y un emoji y se presenta', '¡Buenas noches! 😊 Soy el asistente virtual de Tienda de prueba. '],
+    ['saluda con la hora y una coma y se presenta', 'Buenas noches, soy el asistente virtual de Tienda de prueba. '],
     ['da la bienvenida otra vez', '¡Bienvenido a Tienda de prueba! '],
     ['saluda de nuevo', '¡Hola de nuevo! '],
   ])('el modelo %s', (_n, cabeza) => {
