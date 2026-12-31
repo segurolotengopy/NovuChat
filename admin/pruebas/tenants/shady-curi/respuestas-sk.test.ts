@@ -213,6 +213,13 @@ describe('una respuesta correcta llega entera', () => {
     ['¿es más barato que Green Tower?', 'Sí. Frente a Green Tower, el precio de este departamento es menor: 160.000 USD.', { propiedades: ['131603'], pregunta: true, noEncaja: true }, true],
     ['Tengo un perro, ¿aceptan mascotas?', 'Torre Zafiro no acepta mascotas. La casa en la calle Cedros N° 3, en Sequoia, a 650.000 USD, sí las acepta.', { propiedades: ['131603'], pregunta: true }, true],
   ])('%s', (cliente, dice, extra, previa) => expect(turno(cliente, salida(dice, extra), previa).texto).toContain(dice));
+  it.each(['Este departamento no acepta mascotas. Con gusto registramos su interés en conocerlo. Por favor, ¿qué días y horarios le convienen?',
+    'El departamento de Torre Zafiro no acepta mascotas. Con gusto registramos su disponibilidad para una visita. ¿Podría indicarme su nombre y qué días y horarios le convienen? Shady Curi confirmará la hora.',
+    'No acepta mascotas, según la ficha. ¿Qué días y horarios le convienen? Shady Curi confirmará la hora.'])('mascota y visita en el mismo mensaje: «%s»', (dice) => {
+    const r = turno('¿aceptan mascotas? ¿Y se puede ver esta semana?', salida(dice, { propiedades: ['131603'], pregunta: true, quiereVisita: true }), true);
+    expect(r.texto).toMatch(/no acepta mascotas.*¿/is);
+    expect(r.texto).not.toMatch(/registramos|confirmará/);
+  });
   it('en Green Tower, «la Torre» no se confunde con Torre Zafiro', () => {
     const dice = 'La Torre tiene domótica y el precio es de 340.000 USD.';
     expect(turno('¿cuánto cuesta Green Tower?', salida(dice, { propiedades: ['119618'], noEncaja: true })).texto).toContain(dice);

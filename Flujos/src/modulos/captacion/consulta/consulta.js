@@ -289,7 +289,7 @@ function cqPorOraciones(texto, cambiar) {
   const quedan = antes.map((x) => ({ t: cambiar(x.t), sep: x.sep })).filter((x) => x.t !== '');
   const quito = quedan.length < antes.length;
   const t = quedan.map((x, i) => (i ? x.sep || ' ' : '') + x.t).join('').trim();
-  const suelto = quito && (t.replace(/¿[^?]*\?/g, '').trim() === '' ? t.length < 25 : t.length < 40 || /^(?:si|no|claro|correcto|exacto|asi es|efectivamente|entendido|para eso|ademas|tambien|pero|sin embargo|por eso|entonces|en ese caso)\b/.test(fvNorm(t)));
+  const suelto = quito && (t.replace(/¿[^?]*\?/g, '').trim() === '' ? t.length < 25 : t.length < 40 || /^(?:si|no|claro|correcto|exacto|asi es|efectivamente|entendido)$/.test(fvNorm(quedan[0].t)) || /^(?:para eso|ademas|tambien|pero|sin embargo|por eso|entonces|en ese caso)\b/.test(fvNorm(t)));
   return { texto: suelto ? '' : t, quito: quito };
 }
 
