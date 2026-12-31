@@ -36,6 +36,7 @@
 const ND_NO_NOMBRE = new Set(['gracias', 'perfecto', 'listo', 'lista', 'ok', 'okay', 'bueno', 'buena', 'claro', 'si', 'no', 'hola', 'buenas', 'buenos', 'dias', 'tardes', 'noches', 'bien', 'genial', 'excelente', 'entendido', 'entiendo', 'correcto', 'dale', 'nada', 'muchas', 'mil', 'favor', 'porfa', 'adios', 'chau', 'saludos', 'ya', 'aqui', 'aca', 'ahi', 'ninguno', 'ninguna']);
 // Lo que antecede a un nombre en una frase («me llamo Ana», «a nombre de Ana», un saludo) y lo que lo sigue («por favor»).
 const ND_NOMBRE_ENTRADAS = ['mi nombre es', 'el nombre es', 'a nombre de', 'me llamo', 'buenos dias', 'buenas tardes', 'buenas noches', 'buen dia', 'soy', 'nombre', 'hola', 'buenas'];
+const ND_SALUDO_PEGADO = /^(?:buend[ií]as?|buenosd[ií]as|buenastardes|buenasnoches|wenas?|ola|holi)$/;   // solo, no es un nombre
 const ND_NOMBRE_COLAS = ['por favor', 'porfa', 'gracias'];
 const ND_NOMBRE_PARTICULAS = new Set(['de', 'del', 'la', 'las', 'los', 'el', 'y', 'e', 'da', 'di', 'van', 'von', 'san', 'santa', 'en', 'a', 'con', 'para', 'por']);
 // Palabras que, EN CUALQUIER LUGAR del texto, lo vuelven «no es un nombre» (intención, consulta o cortesía de despedida). Los rótulos del documento de cada país se suman por `d.rotulos`.
@@ -133,7 +134,7 @@ function ndCrear(d) {
     const t = crudas.join(' ');
     if (t === '' || crudas.length < min || crudas.length > 5 || (crudas.length === 1 && crudas[0].length < 3)) return '';
     const normales = norm(t).split(' ').filter((w) => w !== '');
-    if (normales.length === 0) return '';
+    if (normales.every((w) => ND_SALUDO_PEGADO.test(w))) return '';
     // Regla por PRIMERA palabra (no lista de frases): un deíctico, un verbo de entrega o un imperativo no empieza un nombre; se compara la palabra completa («Esteban», «Clara» valen).
     if (ND_NOMBRE_PARTICULAS.has(normales[0]) || ND_NOMBRE_PARTICULAS.has(normales[normales.length - 1]) || ND_NO_NOMBRE_INICIO.has(normales[0])) return '';
     // Una palabra TODA en mayúsculas junto a otras con mayúscula inicial y minúsculas («Ana Pérez ABCDEF») es una clave o un documento con letras, no parte del nombre.

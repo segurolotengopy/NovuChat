@@ -18,7 +18,7 @@ c.modeloResp = cnPrimero('Conversar con el modelo');
 c.cancelo = cnNodo('Avisar al servidor') ? pnlCobroCerrado(cnPrimero('Avisar al servidor')) : undefined;
 // La respuesta de `pedirAliasArs` (Argentina) sale del mismo nodo; si no corrió, es `{}` y el turno pasa con recepción (nunca queda sin definir).
 c.aliasPedir = cnNodo('Avisar al servidor') ? (cnPrimero('Avisar al servidor') || {}) : {};
-const d = vxResolver(c);
+const d = vxResolver(c); for (const k of ['texto', 'textoUtil']) if (typeof d[k] === 'string') d[k] = stSinSaludoComoNombre(d[k], c.plan.textoCliente);
 const { cfg, base, t, puerta, from, ahora, ficha: fichaAntes } = c, yaSaludaOtro = !fichaAntes.saludado && (cnPrimero('Decidir turno') || {}).otroSaluda === true;   // dos mensajes seguidos: si otra ejecución contesta el anterior, el código no antepone su saludo; lo del modelo queda como está (`stOtroSaluda`)
 const prueba = cfg.modoPrueba === true;
 const telPrueba = String(cfg.telefonoDePrueba || '');
