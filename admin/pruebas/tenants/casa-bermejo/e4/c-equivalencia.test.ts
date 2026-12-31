@@ -129,17 +129,6 @@ if (GRABAR) {
 const golden = (GRABAR ? { filas: null, salidas: {} } : JSON.parse(readFileSync(GOLDEN, 'utf8'))) as { filas: unknown; salidas: Record<string, unknown> };
 /** El texto del caso (la clave es `clase|catálogo|texto`) pide un tamaño en pulgadas: diferencia DECLARADA frente al golden (ver la prueba «DECLARADA» de abajo). */
 const PULGADAS_DECLARADA = (clave: string): boolean => /^(?:puntuar|puntuarSinTope|nombradas)\|/.test(clave) && /(?:^|[^\d.,])\d{2,3}\s*(?:"|''|pulgadas?\b|pulg\b|plg\b)/i.test(clave.split('|').slice(2).join('|'));
-/** Diferencia DECLARADA (30/12/2026, «nunca anotar una marca o un modelo que la pieza no es»): el texto nombra una heladera, un aire o un microondas y la pieza propuesta no lo es; no se anota. SOLO estos casos, con lo que queda. */
-const NO_ES_ESO = ['quiero una heladera', 'aire de 18 btu', 'el aire normal 18 btu', 'quiero un aire en Buenos Aires', 'microondas 700'];
-const DECLARADAS: Record<string, string[]> = Object.fromEntries([
-  ...['V8', 'V1CAT', 'V2CAT', 'SIN_AREA'].flatMap((c) => NO_ES_ESO.map((t) => [`fijar|${c}|${t}`, []] as [string, string[]])),
-  ...NO_ES_ESO.map((t) => [`fijarConAntes|V8|${t}`, ['p0']] as [string, string[]]),
-  ...NO_ES_ESO.map((t) => [`fijarConAntes|V2CAT|${t}`, ['a1']] as [string, string[]]),
-  // «dos lavadoras»: la pieza propuesta es «ARTICULO DOS» (coincide solo por el número).
-  ['fijar|V8|agrega dos lavadoras', []], ['fijarConAntes|V8|agrega dos lavadoras', ['p0']], ['agregar|V8|agrega dos lavadoras', []],
-]);
-const ids = (x: unknown): string[] => (Array.isArray(x) ? x : ((x as { lineas?: unknown[] } | null)?.lineas ?? [])).map((l) => (l as { id: string }).id);
-const esLaDeclarada = (clave: string, ahora: unknown): boolean => Object.hasOwn(DECLARADAS, clave) && JSON.stringify(ids(ahora)) === JSON.stringify(DECLARADAS[clave]);
 describe.skipIf(GRABAR)('C. equivalencia con las `bm*` originales (golden grabado con GRABAR_E4=1)', () => {
   const nuevo = GRABAR ? {} : calcular(LADO_COMUN, golden.filas);
   it('control: el golden es grande y trae resultados de todas las clases (si no, la igualdad pasaría en vacío)', () => {
@@ -152,14 +141,10 @@ describe.skipIf(GRABAR)('C. equivalencia con las `bm*` originales (golden grabad
     expect(claves.filter((c) => c.startsWith('texto|')).some((c) => /Tenemos estos modelos/.test(String(golden.salidas[c])))).toBe(true);
     expect(claves.filter((c) => c.startsWith('idNombre|')).some((c) => golden.salidas[c] !== '')).toBe(true);
   });
-  it('las diferencias declaradas existen tal cual: ni una de más, ni una que ya no pase', () => {
-    const vigentes = Object.keys(DECLARADAS).filter((c) => JSON.stringify(nuevo[c]) !== JSON.stringify(golden.salidas[c]) && esLaDeclarada(c, nuevo[c]));
-    expect(vigentes.sort()).toEqual(Object.keys(DECLARADAS).sort());
-  });
   it('mismas claves', () => expect(Object.keys(nuevo).sort()).toEqual(Object.keys(golden.salidas).sort()));
   for (const clase of ['puntuar|', 'puntuarSinTope|', 'fijar|', 'fijarConAntes|', 'agregar|', 'nombradas|', 'ids|', 'coinc|', 'selec|', 'ofrecidos|', 'texto|', 'textoCat|', 'asiente|', 'ordinal|', 'rol|', 'cual|', 'fija|', 'idNombre|', 'agotado|', 'pideCat|', 'faltan|', 'intencion|', 'intencionSinAgotados|']) {
     it(`${clase} idéntico al original en todos sus casos (salvo la diferencia DECLARADA de las pulgadas)`, () => {
-      const distintos = Object.keys(golden.salidas).filter((c) => c.startsWith(clase) && JSON.stringify(nuevo[c]) !== JSON.stringify(golden.salidas[c]) && !PULGADAS_DECLARADA(c) && !esLaDeclarada(c, nuevo[c]));
+      const distintos = Object.keys(golden.salidas).filter((c) => c.startsWith(clase) && JSON.stringify(nuevo[c]) !== JSON.stringify(golden.salidas[c]) && !PULGADAS_DECLARADA(c));
       expect(distintos.slice(0, 5).map((c) => [c, nuevo[c], golden.salidas[c]])).toEqual([]);
     });
   }

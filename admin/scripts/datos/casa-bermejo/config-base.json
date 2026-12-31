@@ -814,7 +814,7 @@
       "aires": "aire",
       "split": "aire"
     },
-    "marcasAjenas": ["chiq", "hisense", "philips", "sony", "panasonic", "daewoo", "electrolux", "whirlpool", "mabe", "midea", "haier"],
+    "marcasAjenas": ["chiq", "hisense", "philips", "sony", "panasonic", "daewoo", "electrolux", "whirlpool", "mabe", "midea", "haier", "gree", "carrier", "bgh", "hitachi", "philco", "whirpool", "indurama", "fricon", "briket", "candy", "marshall", "kolke", "monark", "xiaomi", "enova", "caixun", "noblex", "surrey", "drean", "gafa", "sharp", "toshiba", "aiwa", "kiland", "ecox", "consul", "skyworth", "bose", "york", "oster", "lg", "samsung", "tcl", "jbl", "aoc", "rca", "jvc", "bravia", "hyundai", "kalley", "challenger", "riviera", "punktal", "xion", "pioneer", "harman", "anker", "klipsch", "sansui", "telefunken", "sanyo", "kenwood", "motorola", "bosch", "ariston", "coventry", "mademsa", "sansei"],
     "ofrecerRecepcionPorMarca": "Si buscas esa marca, ¿quieres que te pase con recepción?",
     "enlacesAjenos": [
       "wegic"

@@ -6,7 +6,7 @@
 // nunca se toca la respuesta a quien pregunta con quién habla: el asistente NUNCA niega ser una IA ni se le quita que lo diga.
 // `negocio` es el nombre del comercio (dato); `clienteNorm`, el texto del cliente normalizado (sin acentos, en minúsculas).
 // =============================================================================
-const ST_SALUDO = /^\s*¡?(?:[Hh]ola|[Bb]uen(?:os)? [Dd][ií]as?|[Bb]uenas(?: [Tt]ardes| [Nn]oches)?|[Bb]ienvenid[oa]s?)(?:[\s,]+(?:[Hh]ola|[Bb]uen(?:os)? [Dd][ií]as?|[Bb]uenas(?: [Tt]ardes| [Nn]oches)?|[Bb]ienvenid[oa]s?|\p{Lu}\p{Ll}+|(?:desde|de|a) (?:(?:el|la|los|las) )?(?:\p{Lu}\p{Ll}+|live)))*\s*[!.]+(?:\s*\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}️]*)*\s*(?=\S)/u;
+const ST_SALUDO = /^\s*¡?(?:[Hh]ola|[Bb]uen(?:os)? [Dd][ií]as?|[Bb]uenas(?: [Tt]ardes| [Nn]oches)?|[Bb]ienvenid[oa]s?)(?:[\s,]+(?:[Hh]ola|[Bb]uen(?:os)? [Dd][ií]as?|[Bb]uenas(?: [Tt]ardes| [Nn]oches)?|[Bb]ienvenid[oa]s?|\p{Lu}\p{Ll}+|(?:desde|de|a) (?:(?:el|la|los|las) )?(?:\p{Lu}\p{Ll}+|live)))*\s*[!.]+(?:\s*\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}\uFE0F]*)*\s*(?=\S)/u;
 const ST_CABEZA = /^\s*(¡?)(?:[Hh]ola|[Bb]uen(?:os)? [Dd][ií]as?|[Bb]uenas(?: [Tt]ardes| [Nn]oches)?|[Bb]ienvenid[oa]s?)(?:[\s,]+\p{Lu}\p{Ll}+)*\s*,\s*([¿¡]?)(\p{L})/u;
 function stCrear(negocio, clienteNorm) {
   const enRe = String(negocio).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

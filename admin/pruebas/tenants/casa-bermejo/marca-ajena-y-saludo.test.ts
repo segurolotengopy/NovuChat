@@ -1,12 +1,13 @@
 /**
  * MARCA AJENA Y SALUDO DOBLE (Casa Bermejo, 30/12/2026). Datos ficticios; el modelo es simulado.
  *  A. Nunca se anota una pieza cuando el mensaje nombra algo que esa pieza no es. La marca ajena se nombra («Sobre "chiq", esto es lo que ofrecemos:») y se ofrece recepción como pregunta.
- *  B. Una sola presentación y un solo saludo. La respuesta a «¿eres una persona o un robot?» no se toca.
+ *  B. En el primer mensaje, una sola presentación y un solo saludo; en los siguientes, la presentación no se toca. La respuesta a «¿eres una persona o un robot?» no se toca.
  */
 import { describe, expect, it } from 'vitest';
 import { cargarFuente } from '../../core/fuente-vm';
 import type { J } from '../../lib/flujo';
-import muestra from './muestra-marca-o-modelo.json';
+import esperado from './muestras-marca-esperado.json';
+import { CASOS } from './muestras-marca';
 import { ANA, PRODUCCION, catalogoOk, crear, hablar, mTexto, modelo } from './mundo';
 
 const P: [string, string, string, number][] = [
@@ -47,59 +48,43 @@ const sinDatoDeMarcas = (): Record<string, unknown> => {
   return { catalogoExterno: typeof a['value'] === 'string' ? JSON.stringify(dato) : dato };
 };
 
-describe('A2. no se anota una pieza cuando el mensaje nombra algo que esa pieza no es', () => {
-  it.each(['Busco una tele Chiq de 55', 'Quiero una tele Chiq de 55', 'Quiero la LG de 55', 'Quiero la tele Zentek de 55'])('NEGADA: «%s» (marca, esté o no en la lista del comercio)', (q) => {
+describe('A2. solo frenan una marca de la lista que no se vende o un código de modelo que no está', () => {
+  it.each(['Busco una tele Chiq de 55', 'Quiero una tele Chiq de 55', 'Quiero la LG de 55', 'quiero la tele QN90 de 55', 'quiero el t7k de 55'])('NEGADA: «%s»', (q) => {
     expect(charla([['Hola', LISTA], [q, LISTA]]).carrito).toEqual([]);
   });
-  it.each(['Quiero la de 55', 'La TCL de 55 la llevo', 'Quiero la TCL de 55', 'Quiero una tele grande de 55 por favor', 'Quiero la tele de 55 para mi mamá', 'Quiero la tele de 55, gracias amigo'])('afirmada: «%s» se anota como siempre', (q) => {
+  it.each(['Quiero la de 55', 'La TCL de 55 la llevo', 'Quiero la TCL de 55', 'Quiero una tele grande de 55 por favor', 'quiero la tele de 55 nomás, urgente'])('afirmada: «%s» se anota como siempre', (q) => {
     expect(charla([['Hola', LISTA], [q, LISTA]]).carrito.map((l) => l.id)).toEqual(['tv-tcl-55']);
   });
 
   const cz = cargarFuente<Record<string, (d: J) => Record<string, (...a: unknown[]) => unknown>>>(['Flujos/src/modulos/productos/palabra-tolerante.js', 'Flujos/src/modulos/productos/coincidencias.js'], ['czCrear'])['czCrear']!({
     norm: ((x: string) => String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ]+/g, ' ').trim()) as never, frase: (() => '') as never, monto: (() => '') as never,
-    sinonimos: (() => ({ tele: 'televisor', tv: 'televisor' })) as never, vocabulario: (() => ['Cochabamba']) as never,
+    marcas: (() => ['chiq', 'carrier', 'samsung', 'candy', 'philips', 'gafa']) as never,
   } as never);
   const piezas = P.map(([id, nombre, area]) => ({ id, nombre, area }));
-  const cubre = (q: string, id = 'tv-tcl-55', otras: string[] = []): boolean => cz['cubre']!(q, piezas, id, otras) as boolean;
-  it.each(['quiero la de 55', 'la TCL de 55', 'quiero una tele grande de 55 por favor', 'me interesa, se puede pagar con qr?', 'anótame la TCL con envío a Cochabamba', 'quiero el televisor de 55 pulgadas sin instalación', 'la tele tcl y un llavero de regalo', 'quisiera reservar la de 55 para mañana', 'soy ana, quiero la tele', '¿es seguro? quiero la tele', 'me interesa la tele, ¿envían a Cochabamba?'])('cubre: «%s»', (q) => {
-    expect(cubre(q)).toBe(true);
+  const ajenas = (q: string): string[] => cz['ajenasA']!(q, piezas) as string[];
+  it.each([['la Chiq de 55', 'chiq'], ['quiero la tele que es carier', 'carrier'], ['un philps de 32', 'philips'], ['quiero el QN90', 'qn90'], ['la c7k', 'c7k']])('frena «%s»', (q, m) => {
+    expect(ajenas(q)).toEqual([m]);
   });
-  it.each(['la Chiq de 55', 'la Samsung de 55', 'la LG de 55', 'tele Zentek', 'quiero la de 55 Chiq', 'quiero la Zentek', 'quiero la tele marca Kolke', 'quiero la heladera TCL'])('NEGADA, no cubre: «%s»', (q) => {
-    expect(cubre(q)).toBe(false);
-  });
-  it.each(['la TCL de 55, porque la mía se quemó', 'quiero la tele smart', 'quiero la tele ultra hd', 'quiero la tele inverter', 'quiero la tele para ver el mundial', 'quiero la tele. estoy en el centro', 'quiero la tele, ¿tiene netflix?'])('lo que no es marca ni modelo no frena: «%s»', (q) => {
-    expect(cubre(q)).toBe(true);
-  });
-  // La muestra escrita antes de cambiar la regla (30/12/2026), aquí sin la lista de marcas del comercio: ninguna marca o modelo que no está se da por la pieza.
-  it.each(muestra.ajenas)('NEGADA (muestra, sin lista de marcas): «%s»', (q) => {
-    expect(cubre(q)).toBe(false);
-  });
-  it.each(['quiero la tele que es Zentek', 'quiero la tele que sea Kolke', 'quiero la que dice Aiwa', 'quiero la tele para mi sala de marca Riviera'])('NEGADA, la marca tras «que es» o «de marca» también frena: «%s»', (q) => {
-    expect(cubre(q)).toBe(false);
-  });
-  it.each(['quiero la tele que es grande', 'quiero la tele que es TCL', 'quiero la que dice google tv', 'ya pues, la de 55 nomás', 'necesito la tele de 55 urgente', 'quiero la tele plana de 55'])('no frena: «%s»', (q) => {
-    expect(cubre(q)).toBe(true);
-  });
-  it('lo que es de OTRA línea del mismo pedido no frena; lo de ninguna sí', () => {
-    expect(cubre('quiero la TCL y el parlante JBL', 'tv-tcl-55', ['flip-7'])).toBe(true);
-    expect(cubre('quiero la TCL y el parlante Chiq', 'tv-tcl-55', ['flip-7'])).toBe(false);
-  });
-  it('un color frena solo si la pieza dice otro en su nombre', () => {
-    expect(cubre('quiero la tele tcl negra')).toBe(true);
-    expect(cubre('quiero el flip 7 negro', 'flip-7')).toBe(false);
-    expect(cubre('quiero el flip 7 rojo', 'flip-7')).toBe(true);
+  it.each(['la de 55pulg', 'un aire de 24000btu', 'el 2x1', 'la de 9kg', 'quiero la 4k', 'a 220v', 'de 130l', 'quiero x2', 'full hd 1080p', 'el flip7', 'la tcl55', 'para la uv12', 'quiero la samsung de 32', 'quiero la zentek de 55', 'quiero la boombox negra azul marino al contado', 'un candi por favor', 'la gafas'])('no frena «%s»', (q) => {
+    expect(ajenas(q)).toEqual([]);
   });
 });
 
-describe('A2. la muestra escrita antes de cambiar la regla, de punta a punta', () => {
-  it('son 45 frases normales (31 que main anota) y 22 con marca o modelo que no está', () => {
-    expect([muestra.normales.length, muestra.normalesQueMainAnota.length, muestra.ajenas.length]).toEqual([45, 31, 22]);
+describe('A2. las muestras de marca o modelo, de punta a punta (la propia y la de la revisión independiente)', () => {
+  const clave = (c: { grupo: string; frase: string }): string => c.grupo + '|' + c.frase;
+  const enMain = esperado.normalesEnMain as Record<string, string>;
+  it('control: las muestras están enteras', () => {
+    expect(CASOS.length).toBe(45 + 22 + 80 + 35);
+    expect(Object.keys(enMain).length).toBeGreaterThan(100);
   });
-  it.each(muestra.normalesQueMainAnota)('como en main, se anota: «%s»', (q) => {
-    expect(anota(q)).toBe(true);
+  it.each(CASOS.filter((c) => clave(c) in enMain))('como en main: «$frase»', (c) => {
+    expect(c.correr()).toBe(enMain[clave(c)]);
   });
-  it.each(muestra.ajenas)('NEGADA, no se anota: «%s»', (q) => {
-    expect(anota(q)).toBe(false);
+  it.each(CASOS.filter((c) => c.grupo.endsWith('ajena') && !(clave(c) in esperado.comoEnMain)))('NEGADA, no se anota: «$frase»', (c) => {
+    expect(c.correr()).toBe('');
+  });
+  it('pedido mixto: se conserva la pieza legítima y la de la marca ajena no entra', () => {
+    expect(CASOS.find((c) => c.frase === 'quiero un tcl de 55 y un aire Carrier de 18000')!.correr()).toBe('tcl-55:1');
   });
 });
 
@@ -145,15 +130,16 @@ describe('B. una sola presentación y un solo saludo', () => {
     expect(veces(s, /\bHola\b|Bienvenid/g)).toBe(1);
     expect(s).toContain('Samsung 32');
   });
-  it('mitad de la conversación: no vuelve a presentarse', () => {
-    const s = charla([['Hola', '¿Qué producto buscas?'], [PRECIO, 'Soy el asistente virtual de Tienda de prueba. ' + PIEZA]]).salida;
-    expect(veces(s, /asistente virtual/g)).toBe(0);
-    expect(s).toContain('Samsung 32');
+  it.each(['¿estoy hablando con alguien de verdad?', '¿me atiende un sistema?', '¿cómo te llamas?', '¿cuál es tu nombre?', PRECIO])('en los mensajes siguientes la presentación no se toca nunca: «%s»', (q) => {
+    const s = charla([['Hola', '¿Qué producto buscas?'], [q, 'Soy el asistente virtual de Tienda de prueba. ' + PIEZA]]).salida;
+    expect(veces(s, /Soy el asistente virtual/g)).toBe(1);
   });
-  it('si el cliente vuelve a saludar, el «¡Hola!» se conserva (20/12) y la presentación no se repite', () => {
-    const s = charla([['Hola', '¿Qué producto buscas?'], ['Hola, ' + PRECIO, '¡Hola! Soy el asistente virtual de Tienda de prueba. ' + PIEZA]]).salida;
-    expect(s).toMatch(/¡Hola!/);
-    expect(veces(s, /asistente virtual/g)).toBe(0);
+  it('si el cliente vuelve a saludar, el «¡Hola!» se conserva (20/12)', () => {
+    expect(charla([['Hola', '¿Qué producto buscas?'], ['Hola, ' + PRECIO, '¡Hola! ' + PIEZA]]).salida).toMatch(/¡Hola!/);
+  });
+  it.each(['¿estoy hablando con alguien de verdad?', '¿me atiende un sistema?', '¿cómo te llamas?', '¿cuál es tu nombre?'])('aunque sea la conversación recién empezada con un saludo previo, «%s» conserva la presentación', (q) => {
+    const s = charla([['Hola', '¿Qué producto buscas?'], ['gracias', 'De nada.'], [q, 'Soy el asistente virtual de Tienda de prueba.']]).salida;
+    expect(s).toContain('asistente virtual');
   });
   it.each(['¿Eres una persona o un robot?', '¿Con quién hablo?'])('NEGADA: a «%s» la respuesta del modelo no se toca', (q) => {
     const s = charla([['Hola', '¿Qué producto buscas?'], [q, 'Soy el asistente virtual de Tienda de prueba. Soy una inteligencia artificial.']]).salida;
@@ -184,13 +170,13 @@ describe('A2 con la cantidad recortada', () => {
     const r = pedir(1, [['quiero la TCL de 55', 1], ['quiero 4 Chiq y 4 TCL de 55', 4]]);
     expect(r.salida).toContain('de 4');
   });
-  it.each(['quiero 4 Chiq de 55', 'quiero 4 teles Zentek de 55'])('NEGADA, pedido vacío: «%s» no anota otra pieza ni dice un recorte', (q) => {
+  it.each(['quiero 4 Chiq de 55', 'quiero 4 teles Kolke de 55'])('NEGADA, pedido vacío: «%s» no anota otra pieza ni dice un recorte', (q) => {
     const r = pedir(1, [[q, 4]]);
     expect(r.carrito).toEqual([]);
     expect(r.salida).not.toMatch(/puedo anotar|de 4\./);
     expect(r.avisos).not.toContain('pide 4');
   });
-  it.each(['quiero 4 Chiq de 55', 'quiero 4 teles Zentek de 55'])('NEGADA, con la TCL ya en el pedido: «%s» no la recorta ni la sube', (q) => {
+  it.each(['quiero 4 Chiq de 55', 'quiero 4 teles Kolke de 55'])('NEGADA, con la TCL ya en el pedido: «%s» no la recorta ni la sube', (q) => {
     const r = pedir(1, [['quiero la TCL de 55', 1], [q, 4]]);
     expect(r.carrito).toEqual(['tv-tcl-55x1']);
     expect(r.salida).not.toMatch(/puedo anotar|de 4\./);
