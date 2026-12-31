@@ -48,6 +48,7 @@ export const OPCIONES_DE_LA_RAFAGA = {
   consumidor: 'Decidir turno',
   puerta: "$('Puerta del turno').first().json.ruta === 'sigue'",
   posicion: [1640, 760],
+  topeSeg: 8,   // botón de Andres, 31/12/2026: la espera de este comercio llega a 8 s (dato `esperaRafagaSeg`)
 };
 /** El control de respaldo de lo que dice el modelo (se enciende con `controlDeRespaldo: "true"` en los datos del comercio; apagado o ausente, el flujo no cambia). */
 // `reservados`: las líneas del contexto del turno con datos del CLIENTE, que no viajan a la revisión (los rótulos `b.promptEntrega`, `b.promptNotas` y `b.promptNotaCarrito`; una prueba los compara) y la nota del pase anterior (`b.promptPaseAtendido`), que no es un dato del comercio.
