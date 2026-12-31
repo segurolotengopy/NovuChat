@@ -334,6 +334,7 @@
     "faltaDireccion": "dirección exacta (calle o avenida, número y zona o referencia)",
     "faltaCiudadDelEnvio": "ciudad del envío",
     "unaPiezaConPrecio": "Sí, tenemos {NOMBRE}: {PRECIO}.\n\n¿Cuántas unidades desea?",
+    "preciosAntesDelCatalogo": "Estos son los precios:\n{PIEZAS}",
     "piezasConPrecio": "{INTRO}\n{PIEZAS}\n\n¿Cuál le interesa?",
     "fotoExactaUnaPieza": "Sí, es nuestro {NOMBRE}. {DESCRIPCION}\n\nPrecio: {PRECIO}.\n\n¿Cuántas unidades desea?",
     "fotoExactaVarias": "Sí, esa pieza es nuestra y la tenemos así:\n{PIEZAS}\n\nCuéntenos el color o modelo que prefiere y le ayudamos con su pedido.",

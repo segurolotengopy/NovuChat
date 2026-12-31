@@ -86,7 +86,14 @@ if (puerta.ruta === 'sigue') {
     msgs = [texto(bjTextoBaja(vdTextoFijo('baja')), d.porVoz === true ? { evento: 'no_contactar' } : undefined)];
   } else if (tipoDePlan === 'catalogo_web') {
     // El catálogo web de la conversación (fotos, colores y precios) como BOTÓN; el enlace lo dio la consola y `cmEnlace` solo deja pasar https. El texto fijo no promete nada que el botón no cumpla.
-    const cuerpoCat = vdSeguro(conSaludo(vdTextoFijo(typeof d.textoFijo === 'string' ? d.textoFijo : 'catalogoWeb')));
+    const fijo = vdTextoFijo(typeof d.textoFijo === 'string' ? d.textoFijo : 'catalogoWeb');
+    // Si el pedido del catálogo nombra piezas, sus precios van ANTES del texto fijo, en el MISMO mensaje y POR CÓDIGO (dato `frases.preciosAntesDelCatalogo`; sin él, o sin piezas con precio, sale como siempre).
+    // Palabras sin repetir y a lo más 40: un texto largo no encarece el turno. Si no entra en el cuerpo del botón (1024), salen menos líneas.
+    const nombradas = typeof d.textoFijo !== 'string' && typeof vdDato('frases').preciosAntesDelCatalogo === 'string'
+      ? vdPiezasNombradas(Array.from(new Set(ptPalabras(c.plan.textoCliente))).filter((w) => w.length >= 3).slice(0, 40).join(' '), c.vendibles, 5).piezas : [];
+    const conPrecios = () => (nombradas.length ? vdFrase('preciosAntesDelCatalogo', { PIEZAS: nombradas.map((v) => '• ' + v.nombre + ': ' + vcMonto(v.precioCentavos)).join('\n') }) + '\n\n' + fijo : fijo);
+    while (nombradas.length && conSaludo(conPrecios()).length > 1024) nombradas.pop();
+    const cuerpoCat = vdSeguro(conSaludo(conPrecios()));
     msgs = [cmMensaje('cliente', cmEnlace(cuerpoCat, 'Ver catálogo', String(d.enlace || '')), cuerpoCat, cuerpoCat + '\n\n' + String(d.enlace || ''), { tipoReporte: 'interactive', conBoton: true })];
   } else if (tipoDePlan === 'despedida') {
     msgs = [texto(base.despedidaDeConsola)];
