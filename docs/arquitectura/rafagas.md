@@ -33,7 +33,7 @@ flujo la adopta en su propio PR. La rama `rafaga` de `configuracionFlujo` (servi
 | Nodo | Tipo | Qué hace |
 |---|---|---|
 | `¿Esperar ráfaga?` | IF 2.2 | Interruptor encendido, entrante de tipo `text`, con `mensajeId` y teléfono, «Reportar mensaje (entrante)» ya corrido y la `puerta` del flujo. |
-| `Esperar ráfaga` | Wait 1.1 | `esperaRafagaSeg` de «Config base» (defecto 2, acotado a 1-5 s). Menos de 65 s: n8n la mantiene en memoria. |
+| `Esperar ráfaga` | Wait 1.1 | `esperaRafagaSeg` de «Config base» (defecto 2, de 1 a 5 s; hasta 8 s si el armado lo declara con `topeSeg`). Menos de 65 s: n8n la mantiene en memoria. |
 | `Consultar ráfaga` | HTTP 4.2 | `POST` a `configuracionFlujo` con `{telefono, rafaga:{v:1, idMeta}}`. URL y credencial son las de «Traer configuración». **Continue on Fail solo aquí**, 3000 ms y **un reintento** (2 intentos, 300 ms entre ellos; peor caso ~6,3 s, y el Wait de la ráfaga queda muy por debajo de los 65 s de n8n). |
 | `Agrupar ráfaga` | Code 2 | Devuelve `[]` (silencio) o el item del turno con `rafaga:{accion, ids}` y, si agrupó, `textoDelTurno`. |
 
@@ -106,6 +106,7 @@ se inclina hacia duplicar. Lo que queda:
   dentro del margen no pasa nada.)
 - **Pérdida: la consulta de la ejecución que debía responder el grupo falla** (después del reintento). Responde sola y los textos que las
   otras callaron por ella no se contestan. Es el costo de fallar abierto.
+- **Límite con 8 s de espera (31/12/2026):** seis o más textos repartidos en más de 30 s pueden perder el primero (el servidor devuelve como vecinos solo los de los últimos 30 s y 5 anteriores). En los datos reales del 15 al 31/12/2026 (56 ráfagas, la mayor de 5 textos) no habría pasado ninguna vez. Además, quien escribe cada 7 s no recibe respuesta hasta que hace una pausa.
 - **Pérdida: 7 o más textos seguidos a menos de 1,5 s.** El responsable ve a lo sumo 5 predecesores; los más viejos del grupo ya callaron
   esperándolo y no se contestan. (Seis textos seguidos caben y se contestan juntos.)
 - **Pérdida: un desvío del vecino siguiente** (ver «Requisitos de cada flujo»).
@@ -241,7 +242,7 @@ fallida: responde solo.
   ahora copian `rafagaApagada`, solo con `true` exacto y respuesta 200 (`admin/pruebas/core/rafaga-apagada-qtaco-chat.test.ts`, con mutación). **Q'Taco todavía no lleva la pieza de ráfagas** (ningún nodo de ráfaga en sus JSON): la clave queda lista para cuando la adopte; adoptarla
   (+4 nodos) es otro PR con su autorización. **El chat de NovuChat** tiene su propio «Esperar ráfaga» (coalescencia de clics, no es la pieza común) y, por decisión de Andres del 27/11/2026, OBEDECE `rafagaApagada`: `Registrar evento` deja `esperarSeg` en el mínimo de 0,1 s
   (el evento se registra igual y la última ejecución sigue respondiendo con todos los eventos; lo que se apaga es la espera). **Declarado y decidido por Andres (27/11/2026, «Sí, así está bien»):** con la clave apagada el chat solo quita la espera; los mensajes que llegan mientras el asistente todavía procesa el anterior siguen saliendo en UNA sola respuesta, como siempre funcionó el chat. Ningún evento queda sin respuesta (la prueba lo fija). El servidor lo entrega solo con `true` exacto, y la pieza NO verifica al armar que «Config del negocio» emita `rafagaApagada` (límite conocido).
-- **Por flujo, exige republicar:** `rafagaActiva` (verdadero si falta; `false` apaga) y `esperaRafagaSeg` (defecto 2, de 1 a 5) viven en «Config base»,
+- **Por flujo, exige republicar:** `rafagaActiva` (verdadero si falta; `false` apaga) y `esperaRafagaSeg` (defecto 2, de 1 a 5 por omisión, hasta 8 si el armado lo declara con `topeSeg`) viven en «Config base»,
   un nodo del JSON del flujo. Cambiarlos es cambiar el flujo y publicarlo (`publicar-flujo.sh`). Es a propósito: la espera es una propiedad del flujo
   (cuánto tolera su conversación), no del comercio, y un valor en el JSON se revisa y se prueba con el flujo.
 

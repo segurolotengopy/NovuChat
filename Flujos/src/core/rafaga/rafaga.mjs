@@ -79,7 +79,7 @@ export const TIMEOUT_RAFAGA_MS = 3000;
 export const REINTENTOS_MAXIMOS = 2;
 export const ESPERA_ENTRE_INTENTOS_MS = 300;
 export const ESPERA_POR_DEFECTO_SEG = 2;
-/** El tope de `esperaRafagaSeg`: 5 s; un flujo puede pedir hasta 8 con la opción `topeSeg` (Casa Bermejo, botón de Andres, 31/12/2026). Sin la opción, el nodo sale byte a byte como antes. */
+/** El tope de `esperaRafagaSeg`: 5 s; un flujo puede pedir hasta 8 con la opción `topeSeg` (el comercio que lo declare; botón de Andres, 31/12/2026). Sin la opción, el nodo sale byte a byte como antes. */
 export const TOPE_ESPERA_SEG = 5;
 export const TOPE_ESPERA_MAXIMO_SEG = 8;
 const topeDe = (v) => {
