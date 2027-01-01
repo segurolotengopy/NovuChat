@@ -167,23 +167,57 @@ Un «ok» exige además que el `id` de la respuesta sea el del número consultad
 
 Chequeo de Healthchecks: período 12 horas y gracia 12 horas (silencio de un día = aviso).
 
-## Sonda del modelo (Gemini) (18/12/2026)
+## Sondas del modelo: Claude y Gemini (18/12/2026; Claude y lista cerrada, 01/01/2027)
 
-Flujo `Flujos/sonda-modelo-gemini.json` (decisión de Andres por botón, 18/12/2026, opción B de FinOps). Origen: ese día la
-credencial prepaga de Gemini se quedó sin saldo y los asistentes fallaron horas sin que nada avisara.
+Flujos `Flujos/sonda-modelo-anthropic.json` y `Flujos/sonda-modelo-gemini.json`. Origen: el 18/12/2026 la credencial prepaga de
+Gemini se quedó sin saldo y los asistentes fallaron horas sin aviso técnico (decisión de Andres por botón ese día: opción B de
+FinOps, una sonda con aviso a Healthchecks). Son dos flujos para que la falla de un proveedor no tape la del otro.
 
-Cada 30 minutos llama a `generateContent` del modelo de «Config base» (`gemini-3.5-flash-lite`) con la credencial `googlePalmApi` de
-producción, con el cuerpo mínimo «ok» y `maxOutputTokens: 8` (unas 1.440 llamadas al mes, centavos). Si no hay HTTP 200 con
-candidato, espera 60 s y reintenta **una sola vez** (el grafo no tiene ciclos; `sonda-modelo-gemini.test.ts` lo prueba). Solo si fallan
-las dos se avisa a su propio chequeo de Healthchecks: ping normal con cuerpo `ok`, o `/fail` con cuerpo `http=<código> status=<PALABRA>`
-(por ejemplo `http=429 status=RESOURCE_EXHAUSTED`). El cuerpo es una lista cerrada: nunca la clave, cabeceras, el mensaje de Google ni la URL.
+**Estado al 01/01/2027**
+- **Claude: sin publicar.** Hoy nada vigila la clave de Anthropic.
+- **Gemini: publicada y activa** (10 nodos, comprobado en n8n en solo lectura). Lo vivo es la versión del 18/12/2026: avisa la palabra tal
+  cual la manda Google y todavía no lleva `SALDO_AGOTADO`. El estado de su chequeo externo no se miró ese día y **su alerta de falla
+  nunca se probó**.
 
-- Marcador de la URL: `REEMPLAZAR_ID_PING_SONDA_GEMINI`, fila de la tabla local de marcadores (UUID en minúsculas, el mismo
-  control de `marcador-local.sh` y `preparar-import.sh` que el del latido). Es un chequeo DISTINTO del latido y de los demás.
-- Chequeo de Healthchecks: período 30 minutos y gracia 30 minutos (el silencio también avisa: flujo apagado o n8n caído).
-- Sin credencial en el JSON (`id` y `name` vacíos): `publicar-flujo.sh` la toma de la referencia por TIPO, igual que Bellido.
-- 0 mensajes de WhatsApp; no guarda las ejecuciones que salen bien, sí las fallidas. Reversión: desactivar el flujo.
-- Queda a mano, sin manifiesto, como el latido: un monitor no depende de lo que vigila.
+Cada 30 minutos llaman al modelo con la credencial de producción y un «ok». Si no contesta, esperan 60 s y reintentan **una sola
+vez**. Solo si fallan las dos avisan a `/fail` de su propio chequeo. El cuerpo es `ok` o `http=<número> status=<PALABRA>`, de una
+lista cerrada, y el correo de Healthchecks lo muestra («Last Ping Body»):
+
+| Qué pasó | Claude | Gemini | Qué hacer |
+|---|---|---|---|
+| Saldo, facturación o tope de gasto | `SALDO_AGOTADO` | `SALDO_AGOTADO` | Revisar saldo y límite de gasto del proveedor |
+| Clave vencida, revocada o sin permiso | `AUTHENTICATION_ERROR`, `PERMISSION_ERROR` | `UNAUTHENTICATED`, `PERMISSION_DENIED` | Revisar la clave y la credencial de n8n |
+| Límite de uso | `RATE_LIMIT_ERROR` | `RESOURCE_EXHAUSTED` | En Gemini, mirar PRIMERO el saldo: Google usa esa palabra también con la cuota agotada |
+| Sobrecarga o caída | `OVERLOADED_ERROR`, `API_ERROR`, `TIMEOUT_ERROR` | `UNAVAILABLE`, `INTERNAL`, `DEADLINE_EXCEEDED` | Página de estado del proveedor |
+| Modelo retirado | `NOT_FOUND_ERROR` | `NOT_FOUND` | Revisar el modelo de «Config base» y el de los asistentes |
+| Sin respuesta | `SIN_RESPUESTA` | `SIN_RESPUESTA` | Red, tiempo agotado o credencial sin asignar en n8n |
+| Otra cosa | `SIN_MENSAJE`, `OTRO_ERROR`, las demás | igual | Probar un asistente con un mensaje real |
+
+- El mensaje del proveedor se compara y nunca se copia; tampoco salen la clave, las cabeceras ni la URL del ping.
+- **Cuándo llega un correo:** uno al caer y uno al volver. Healthchecks avisa solo cuando el chequeo cambia de estado (`Check.ping()` de
+  su código, leído el 01/01/2027), así que 48 fallas seguidas son un correo. Demora: hasta unos 32 minutos desde que empieza la falla.
+- Chequeos: uno por sonda, distintos del latido, período 30 minutos y gracia 30 (el silencio también avisa). Marcadores
+  `REEMPLAZAR_ID_PING_SONDA_ANTHROPIC` y `REEMPLAZAR_ID_PING_SONDA_GEMINI`, UUID en minúsculas, en la tabla local.
+- Credenciales: Claude por nombre, «Anthropic NovuChat»; Gemini por TIPO desde el flujo de referencia.
+- Ninguna ejecución se guarda, tampoco las que terminan en error: sus datos llevan la URL del ping. Si el aviso no puede salir, el
+  chequeo avisa por silencio y el latido deja la ejecución fallida que sirve para el diagnóstico. (La de Gemini viva aún guarda las fallidas.)
+- 0 mensajes de WhatsApp. Reversión: desactivar el flujo. Quedan a mano, sin manifiesto, como el latido.
+
+**Costo** (1.461 rondas al mes, una llamada cada una; los tokens de entrada son supuestos). Claude, 20 de entrada y hasta 16 de
+salida: 1.461 × (20 × 0,10 + 16 × 0,50) / 1.000.000 = **0,015 USD al mes**. Gemini, 5 de entrada y hasta 8 de salida, a 0,30 y 2,50 USD por
+millón (página de precios de Google, 01/01/2027): **0,03 USD al mes**.
+
+**Por qué no se leen los fallos reales de los flujos.** Sería gratis en tokens, pero hoy no basta: los flujos toman el error y siguen (no llega al
+`errorWorkflow`), no guardan ejecuciones (`saveDataErrorExecution: none`) y solo dejan «el modelo no contestó», sin el código. Habría que
+cambiar y republicar cada asistente, y sin tráfico (de noche) no avisaría. Es un complemento posible.
+
+**Lo que NO detectan**
+- **La clave de Gemini de las Functions (consola, catálogo): sigue sin vigilancia.** Es otra clave.
+- Un saldo por agotarse: avisan cuando ya se agotó. Eso va con las alertas de saldo y la recarga automática de cada proveedor.
+- Cortes de menos de 30 minutos entre dos rondas, ni fallas intermitentes que pasan en el reintento.
+- Un cambio de causa sin recuperación en medio (sobrecarga que termina en saldo agotado): no sale otro correo; la última palabra se ve en el chequeo.
+- Respuestas lentas, malas, cortadas o rechazadas por el contenido, ni el límite de tokens por minuto que solo alcanza un pedido largo.
+- La falla de un solo asistente (nodo, prompt, otro modelo u otra credencial), ni la caída de Healthchecks o de su correo.
 
 ## Pendientes de una persona (04/12/2026)
 
@@ -278,4 +312,4 @@ con `estado=no_resuelve` y llegar el correo de GitHub.
 
 - La entrada de un mensaje de punta a punta (Meta → receptor de clientes → n8n):
   la vigila el dueño del receptor, no este monitor.
-- Las Functions de Firebase y el saldo del modelo: otro frente.
+- Las Functions de Firebase, y el saldo del modelo antes de agotarse: otro frente.

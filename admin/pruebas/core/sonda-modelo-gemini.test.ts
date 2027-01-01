@@ -106,10 +106,10 @@ describe('flujo «Sonda del modelo (Gemini)»: forma', () => {
     for (const n of f.nodes) if (n.credentials) expect(Object.keys(n.credentials)).toEqual(['googlePalmApi']);
   });
 
-  it('settings como el latido, con un tope de tiempo que cabe en dos llamadas y la espera', () => {
+  it('settings: sin guardar ejecuciones (los datos llevan la URL del ping) y con un tope de tiempo que cabe en dos llamadas y la espera', () => {
     expect(f.settings).toEqual({
       executionOrder: 'v1', timezone: 'America/La_Paz', executionTimeout: 180,
-      saveDataSuccessExecution: 'none', saveDataErrorExecution: 'all', saveManualExecutions: false,
+      saveDataSuccessExecution: 'none', saveDataErrorExecution: 'none', saveManualExecutions: false,
     });
     expect(f.settings.executionTimeout).toBeGreaterThan(20 + 60 + 20 + 2 * 10 + 5);
     expect(f.settings.errorWorkflow).toBeUndefined();
@@ -119,12 +119,12 @@ describe('flujo «Sonda del modelo (Gemini)»: forma', () => {
 describe('veredicto y aviso', () => {
   it('200 con candidato = ok; 200 sin candidato, 429, 402 y respuesta ausente = fallo con código y estado', () => {
     expect(evaluar(BIEN)).toEqual({ ok: true, http: 200, status: '' });
-    expect(evaluar({ statusCode: 200, body: { candidates: [] } })).toEqual({ ok: false, http: 200, status: 'SIN_CANDIDATO' });
-    expect(evaluar({ statusCode: 200, body: {} })).toEqual({ ok: false, http: 200, status: 'SIN_CANDIDATO' });
+    expect(evaluar({ statusCode: 200, body: { candidates: [] } })).toEqual({ ok: false, http: 200, status: 'SIN_MENSAJE' });
+    expect(evaluar({ statusCode: 200, body: {} })).toEqual({ ok: false, http: 200, status: 'SIN_MENSAJE' });
     expect(evaluar(gError(429, 'RESOURCE_EXHAUSTED'))).toEqual({ ok: false, http: 429, status: 'RESOURCE_EXHAUSTED' });
-    expect(evaluar(gError(402, 'FAILED_PRECONDITION'))).toEqual({ ok: false, http: 402, status: 'FAILED_PRECONDITION' });
+    expect(evaluar(gError(402, 'FAILED_PRECONDITION'))).toEqual({ ok: false, http: 402, status: 'SALDO_AGOTADO' });
     expect(evaluar({ error: { message: 'ETIMEDOUT' } })).toEqual({ ok: false, http: 0, status: 'SIN_RESPUESTA' });
-    expect(evaluar({ statusCode: 500, body: 'texto' })).toEqual({ ok: false, http: 500, status: 'SIN_ESTADO' });
+    expect(evaluar({ statusCode: 500, body: 'texto' })).toEqual({ ok: false, http: 500, status: 'OTRO_ERROR' });
   });
 
   it('el aviso: éxito = «ok» al ping; fallo = «http=… status=…» a /fail', () => {
@@ -153,9 +153,11 @@ describe('veredicto y aviso', () => {
       for (const prohibido of ['CLAVE-SECRETA', 'x-goog', 'generativelanguage', 'https', 'key=', 'detalle']) expect(aviso.cuerpo).not.toContain(prohibido);
     }
     // Aunque el nodo anterior entregara un estado malicioso, «Armar aviso» lo filtra otra vez.
-    expect(armar({ ok: false, http: 400, status: 'a=b https://x?key=1' }).cuerpo).toBe('http=400 status=SIN_ESTADO');
-    // Y el código no lee cabeceras, mensajes ni variables de entorno.
-    for (const js of [EVAL, ARMAR]) expect(js).not.toMatch(/headers|\.message|\$env|credentials|\$vars/);
+    expect(armar({ ok: false, http: 400, status: 'a=b https://x?key=1' }).cuerpo).toBe('http=400 status=OTRO_ERROR');
+    // El código no lee cabeceras ni variables de entorno; el mensaje del proveedor solo se compara (`dicho`) y nunca llega a la salida.
+    for (const js of [EVAL, ARMAR]) expect(js).not.toMatch(/headers|\$env|credentials|\$vars/);
+    expect(ARMAR).not.toMatch(/\.message|dicho/);
+    expect(EVAL.slice(EVAL.lastIndexOf('return ['))).not.toMatch(/dicho|message/);
   });
 });
 

@@ -19,7 +19,8 @@ estado `mudado`. Una mudanza **nunca publica**: mueve la carpeta con `git mv` y 
 | salida-de-persona.json | . | barrido | ensamblador | M1 M7 | por asignar (Principal) | pendiente | 9ea5248b-efae0df2-8537d34e-dc426f7f-d340d827-27a065b1-67aa4ff7-d3a215a7 |
 | shady-curi.json | clientes/shady-curi | demo | construir.mjs | ninguno (publicado el 24/12/2026) | por asignar (Principal) | mudado | 4a077e4a-95c6262b-af5a2c74-c7b40347-680edeb6-5f898af3-f6411583-da6a9beb |
 | latido-n8n.json | . | barrido | ninguno | M1 | por asignar (Principal) | pendiente | 2f4160a4-4f1447ee-bf929d0f-1006e97d-8cc2e711-cb09925a-7ba38cb0-4e84282f |
-| sonda-modelo-gemini.json | . | barrido | ninguno | M1 | por asignar (Principal) | pendiente | 3fcf45bb-6bef9da6-8cb4fbdf-2d72ff40-853fce6b-22c2ead3-726d05ac-546d9453 |
+| sonda-modelo-anthropic.json | . | barrido | ninguno | M1 | por asignar (Principal) | pendiente | 3f084c0f-02e017d0-4e187540-44b8b240-3fd3dca6-c7e027fb-1c62e626-9c973f85 |
+| sonda-modelo-gemini.json | . | barrido | ninguno | M1 | por asignar (Principal) | pendiente | e37b77c6-d7144e8b-264f760d-3febb39a-82380cba-2ca32e8c-3b0f85e8-1ca40fe4 |
 | subir-medios-rele.json | . | barrido | ensamblador | M1 | por asignar (Principal) | pendiente | 57be9a3d-3d7b58d2-505f14d1-a505a6c3-b9d9ee8f-2f5eb055-60cb5839-d80d2135 |
 | vigilancia-numero-demos.json | . | barrido | ensamblador | M1 | por asignar (Principal) | pendiente | 73dd579f-0f16d3a5-56da66f7-4cf6a9bd-07bec9a3-79eeb8dd-ab4d6d0f-46248023 |
 | qtaco-redireccion.qtaco.json | clientes/qtaco-redireccion | vivo | construir.mjs | M4 (excepción declarada) | Rearquitectura | mudado | fc15d011-187bf6ca-061f3cf1-bff34e5e-bc264f32-1386e9c9-a727f0d8-71cae22d |
