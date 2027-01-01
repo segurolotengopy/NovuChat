@@ -16,7 +16,7 @@ staging y Meta son informados. Detalle en `bitacora/2026-12.md` y `bitacora/2027
 
 - **Servidor y consola:** `v0.50.2` (`a68815d9e`), con «Abrir CRM» (#1525) y Captación reservada a NovuChat (#1530);
   «Abrir CRM», encendido en seis comercios: NovuChat, Centurion, Bellido, Casa Bermejo, Q'Taco y Walisuma. Ingreso
-  probado en todos menos en Bellido. La copia hacia el CRM propio, encendida en seis comercios desde el 28/12. El
+  probado en todos menos en Bellido; cuatro administradores no entran hasta confirmar su correo. La copia hacia el CRM propio, encendida en seis comercios desde el 28/12. El
   retiro de contactos, apagado.
 - **Web del CRM:** en vivo con cuatro defectos de la última versión (desplazar, ancho del Embudo, elegir contacto y
   paginar Contactos); corrección pedida el 01/01.
@@ -45,7 +45,7 @@ staging y Meta son informados. Detalle en `bitacora/2026-12.md` y `bitacora/2027
 ## Obra
 
 - **#1504** (protección de la conversación, apagada): abierto, revisiones APTO.
-- **#1513** (nodos de Casa Bermejo sin los comentarios de sus fuentes): abierto.
+- **#1513** (nodos de Casa Bermejo sin los comentarios de sus fuentes): fusionado el 31/12; publicación sin verificar.
 - **#1521** (marca ajena en Casa Bermejo): de lado por decisión de Andres (30/12), sin publicar; se retoma solo si
   aparece con clientes reales.
 - **Recibo con NovuTienda:** encendido en producción para Casa Bermejo (leído en seco el 31/12). Falta
@@ -57,7 +57,7 @@ staging y Meta son informados. Detalle en `bitacora/2026-12.md` y `bitacora/2027
 
 1. Casa Bermejo: comprobar una compra completa y el catálogo general con el guion vigente; ampliar la ventana
    de vecinos del servidor a 40-45 s.
-2. Cerrar #1504 y #1513.
+2. Cerrar #1504 y comprobar la publicación de #1513.
 3. Q'Taco: decidir horario y días de «Q'Taco Mañanas» y el pedido anticipado para después de las 12:00.
 4. Reporte de anuncios, después de lo pendiente con Casa Bermejo (venta = la que confirma una persona).
 5. Arrastre, sin revalidar: entrada del receptor y línea para el Demo A; llave de

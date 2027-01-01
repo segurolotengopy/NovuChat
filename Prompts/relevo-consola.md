@@ -17,8 +17,9 @@ Lee primero: `CLAUDE.md`, `ESTADO.md`, `bitacora/2027-01.md` y los asientos del
 
 ## 1. Estado, con evidencia
 
-- **Consola y servidor:** `v0.50.2` en producción; incluye #1419, #1420 y #1423,
-  que el relevo anterior daba por pendientes.
+- **Consola y servidor:** `v0.50.2` en producción. #1419, #1420 y #1423 están
+  publicados desde `v0.44.0`, pero **sin constancia de haberse verificado en
+  producción** (ver 2, punto 2).
 - **«Abrir CRM»:** encendido en NovuChat, Centurion, Bellido, Casa Bermejo,
   Q'Taco y Walisuma. Ingreso probado en todos menos en Bellido, que necesita a
   un administrador suyo. Sin el módulo: demos, ensayos y CEAMI (no se toca).
@@ -32,15 +33,22 @@ Lee primero: `CLAUDE.md`, `ESTADO.md`, `bitacora/2027-01.md` y los asientos del
 Con dueño «sesión Consola». Los que dicen «botón» no se tocan antes.
 
 1. Revisar la corrección de la web del CRM y pedir el botón para publicarla.
-2. Comprobar el ingreso en Bellido cuando entre un administrador suyo.
-3. Probar contra producción un permiso vencido, reutilizado y de otro comercio.
-4. Retiro de contactos (botón por paso): rehacer la lista de excluidos, en
+2. Verificar en producción, solo mirando y en Ensayo, #1419, #1420 y #1423: los
+   textos nuevos, y que la Agenda redirija o abra según el módulo. No invitarse
+   ni quitarse con una cuenta real.
+3. Comprobar el ingreso en Bellido cuando entre un administrador suyo, y que
+   confirmen su correo los administradores que todavía no lo hicieron (cuatro
+   al 01/01): hasta entonces no pueden abrir el CRM.
+4. Completar las comprobaciones del permiso de ingreso al CRM.
+5. Retiro de contactos (botón por paso): rehacer la lista de excluidos, en
    seco, y un lote de una sola persona.
-5. Con botón: la regla de 30 días, `contact.withdrawn`, los eventos heredados
+6. Con botón: la regla de 30 días, `contact.withdrawn`, los eventos heredados
    (primero en seco) y las versiones intermedias de `CRM_SALIDA_CLAVES`.
-6. Con botón: borrar los worktrees de agentes del 23/12 y los datos de prueba
+7. Con botón: borrar los worktrees de agentes del 23/12 y los datos de prueba
    de staging.
-7. Menores, sin fecha: en `Catalogo.tsx`, `elegirFotoNueva` apaga «preparando»
+8. Sin verificar: la página pública del catálogo de Walisuma (grupos unidos y
+   foto). Solo se abre desde un chat real de WhatsApp con el comercio.
+9. Menores, sin fecha: los 10 errores que quedan en `lint:a11y`; en `Catalogo.tsx`, `elegirFotoNueva` apaga «preparando»
    aunque la tanda ya no sea la vigente; decir en la Ayuda que un área usada por
    varios ítems no cambia de mayúsculas editando una fila.
 
@@ -76,7 +84,8 @@ quitar un usuario no es inmediato; `numeroRecepcion` vacío no se puede guardar.
 4. 18/12: antes de pedirle un paso se comprueba que su cuenta y su pantalla
    existen, y se le da cuenta, dirección y botón exactos.
 5. 18/12: «Como te vas a quedar en stg sin pasar a producción? Eso no sirve de
-   nada nunca.» El botón de publicar se pide en cuanto staging está en verde.
+   nada nunca.» El botón de publicar se pide en cuanto staging está en verde, y
+   el estado por entorno va en la primera línea.
 6. 20/12, por botón: el servidor solo impide que un administrador se quite a sí
    mismo; «por aquí» en la página pública del catálogo, sin tocar su tuteo.
 7. 30/12: la consola da acceso de administrador de un comercio solo con
