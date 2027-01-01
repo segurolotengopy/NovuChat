@@ -27,6 +27,7 @@ import { PRODUCCION, PRUEBA, sinElControl } from './mundo';
 import { NODOS_DEL_CONTROL } from '../../../../Flujos/src/core/modelo/control-de-respaldo.mjs';
 import { RUTAS_RELATIVAS_E3 } from './librerias-comunes-e3';
 import { analizar, soloLoAlcanzable } from '../../../../Flujos/src/core/sin-agente/codigo-alcanzable.mjs';
+import { sinComentarios } from '../../../../Flujos/src/core/sin-agente/sin-comentarios.mjs';
 /** Los 2 nodos de la cadena de Claude Haiku 5.5 (opción `modelo`, 18/12/2026). */
 const NODOS_DE_CLAUDE = ['Preparar pedido (Conversar con el modelo)', 'Conversar con el modelo (Anthropic)'];
 
@@ -239,9 +240,10 @@ describe('lo incluido es byte a byte igual a su fuente', () => {
   const codigo = (f: Flujo, n: string): string => String((nodo(f, n)['parameters'] as J)['jsCode']);
   const fuente = (r: string): string => leer(join(FLUJOS, r)).trimEnd();
   // Desde el 25/12/2026 cada nodo lleva SOLO lo que alcanza (`codigo-alcanzable.mjs`): el esperado es esa poda de las fuentes, y además cada sentencia del nodo tiene que estar, letra por letra, en una de ellas.
-  const armado = (delante: string[], propio: string): string => soloLoAlcanzable([...delante.map((c) => ({ codigo: c, raiz: false, entero: c === fuente('../src/core/conversacion/baja.js') })), { codigo: propio, raiz: true }]).join('\n\n') + '\n';
+  const armado = (delante: string[], propio: string): string => sinComentarios(soloLoAlcanzable([...delante.map((c) => ({ codigo: c, raiz: false, entero: c === fuente('../src/core/conversacion/baja.js') })), { codigo: propio, raiz: true }]).join('\n\n') + '\n'); // y sin comentarios (29/12/2026)
   const sinEdicion = (js: string, fuentes: string[], n: string): void => {
-    for (const s of analizar(js).body) expect(fuentes.some((f) => f.includes(js.slice(s.start, s.end))), `${n}: ${js.slice(s.start, s.start + 80)}`).toBe(true);
+    const limpias = fuentes.map((f) => sinComentarios(f));
+    for (const s of analizar(js).body) expect(limpias.some((f) => f.includes(js.slice(s.start, s.end))), `${n}: ${js.slice(s.start, s.start + 80)}`).toBe(true);
   };
   // Los cuatro nodos neutros viven en core (la copia de experimental se borró en la Etapa 1a); `resumen-del-turno` es del módulo.
   const CARPETA_NEUTRO: Record<string, string> = { 'carga-de-entrada': '../src/core/sin-agente/turno/', 'puerta-del-turno': '../src/core/sin-agente/turno/', 'config-del-negocio': '../src/core/sin-agente/venta-digital/', 'normalizar-entrada': '../src/core/sin-agente/venta-digital/' };

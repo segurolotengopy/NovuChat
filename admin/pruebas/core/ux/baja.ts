@@ -16,7 +16,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Flujo } from '../../lib/flujo';
-import { MOTIVO_LIENZO_DEMO_B, SRC_CORE } from '../migracion/comprobaciones';
+import { MOTIVO_LIENZO_DEMO_B, SRC_CORE, comoSeArma, declaraSinComentarios } from '../migracion/comprobaciones';
 import { limiteDe, renovarFlujo, type Tanda } from '../migracion/renovacion';
 
 /** Los dos hechos que se exigen a cada flujo que atiende a un cliente. */
@@ -63,10 +63,10 @@ export function reporteDeBaja(f: Flujo, fuente: string = fuenteDeBaja()): 'core'
  * que no es el de la pieza (llevarla pegada sin llamarla no confirma nada). Las dos llamadas pueden estar en nodos distintos.
  */
 export function incluyeLaPiezaDeBaja(f: Flujo, fuente: string = fuenteDeBaja()): boolean {
+  const formas = declaraSinComentarios(f) ? [fuente, comoSeArma(fuente)] : [fuente];
   const propios = f.nodes
     .map((n) => textoDe((n.parameters as Record<string, unknown> | undefined)?.['jsCode']))
-    .filter((c) => c.includes(fuente))
-    .map((c) => c.split(fuente).join(''));
+    .flatMap((c) => { const forma = formas.find((x) => c.includes(x)); return forma === undefined ? [] : [c.split(forma).join('')]; });
   return propios.some((c) => c.includes('bjPideBaja(')) && propios.some((c) => c.includes('bjTextoBaja('));
 }
 
