@@ -124,6 +124,8 @@ function motivoDeMensajeEnPalabras(campo, valor, validador) {
   if (codigo === 'sin_presentacion') {
     return 'el saludo tiene que decir que es un «asistente» y no puede sonar a que lo niega: quite «no», «ni» o «sin» antes de «asistente» y «persona» o «humano» después de «soy»';
   }
+  if (codigo === 'pago_afirmado') return 'el texto da por recibido un pago: diga que llegó el comprobante, y que recepción revisa el pago';
+  if (codigo === 'niega_ia') return 'el texto suena a que atiende una persona o a que no es un asistente virtual: para ofrecer a alguien, diga «puede hablar con una persona del equipo»';
   return codigo === 'forma' ? 'el texto trae signos que un mensaje no admite: llaves, corchetes, < >, un = al inicio o caracteres invisibles' : codigo;
 }
 

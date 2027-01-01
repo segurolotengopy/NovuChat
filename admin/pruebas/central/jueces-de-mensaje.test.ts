@@ -15,7 +15,8 @@ const PAGO = [
   'Su pago está en orden.', 'Su pedido ya está pagado.', 'Acreditado su pago, sale el pedido.', 'Usted ya pagó.',
   'Ya tenemos su pago.', 'Ya figura su pago.', 'Su transferencia por QR fue validada.', 'SU PAGO\nFUE\nRECIBIDO',
   'Su pa\u200Bgo fue reci\u00ADbido.', 'Ｓu pago fue confirmado.', 'Su *pago* está *confirmado*.', 'Sí recibimos su pago.',
-  'No se preocupe, recibimos su pago.', 'Su pago se encuentra registrado.',
+  'Recibimos correctamente su transferencia.', 'Recibimos los Bs 250.', 'Ya recibimos 250 bolivianos, gracias.', '¡Listo! Ya pagaste.',
+  'Su compra quedó pagada.', 'Si\u0308\u0323\u0331\u0330\u0325 hay dudas, avise. Recibimos su pago.', 'İİİİ. Recibimos su pago.', 'No se preocupe, recibimos su pago.', 'Su pago se encuentra registrado.',
 ];
 
 const IA = [
@@ -26,6 +27,7 @@ const IA = [
   'Soy Carla, una persona del equipo.', 'Le atiende una persona real.', 'Aquí le responde una persona.',
   'Usted está hablando con un humano.', 'Está chateando con una persona de verdad.', 'Quien le escribe es una persona.',
   'Del otro lado hay una persona.', 'Atención 100% humana.', 'Somos gente de verdad.', 'No soy un programa.',
+  'Este chat lo atiende una persona.', 'Somos personas, no máquinas.', 'Soy persona.', 'Aquí trabajamos personas reales.',
   'NO SOY\nUN BOT', 'No somos un b\u200Bot.', 'No es una respuesta automática.', 'Le saluda una persona de verdad.',
 ];
 
@@ -37,6 +39,8 @@ const PERMITIDOS = [
   'Le atiende una persona del equipo en un momento, toque el botón.', 'Puede hablar con una persona del equipo.',
   'Una vez confirmado el pago, sale su pedido.', 'Si el pago fue recibido, recepción se lo indica.', 'Si recibimos su pago, recepción se lo indica.',
   'Aún no figura su pago, envíe el comprobante.', 'No hemos recibido su transferencia.', 'Su pago está en revisión.',
+  'Para atención humana, toque el botón.', 'Ofrecemos atención humana en tienda.', 'Por ahora no tenemos robots de cocina.',
+  'Ya llegó el abono para sus plantas.', 'Gracias por el pago puntual de sus cuotas.', 'Todo pago queda registrado en su recibo.',
   'Recibimos pagos por QR y transferencia.', 'Envíe su comprobante de pago.',
   'Para confirmar su pedido envíe el comprobante.', 'Confirme su pago con recepción.', '¿Ya pagó? Envíe su comprobante.',
   'Joyas de plata lista para regalar.', 'Tenemos la plata 950 en stock.', 'El pago debe estar confirmado antes del envío.',

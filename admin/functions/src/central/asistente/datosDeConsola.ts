@@ -95,16 +95,17 @@ const LO_NIEGA = /(?<!\p{L})(?:(?:no|ni|nunca|tampoco|sin)(?!\p{L})[^.!?\n]{0,40
  * Es un filtro contra descuidos: se suma a la aprobación de cada texto, no la reemplaza.
  * Todas las repeticiones tienen tope: el costo crece en línea con el texto (300 caracteres como máximo).
  */
-const sinTildes = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '');
+/** Letra por letra: la vista sin tildes mide lo mismo que la otra y comparten posiciones. */
+const sinTildes = (s: string): string => s.replace(/\p{Script=Latin}/gu, (c) => c.normalize('NFD').charAt(0));
 
 /** Como se lee: ancho completo plegado, sin invisibles ni adornos de formato, en una línea y en minúsculas. */
 const plegado = (s: string): string => s.normalize('NFKC')
-  .replace(/[\p{Default_Ignorable_Code_Point}\p{Cf}*_~`]/gu, '').replace(/\s+/g, ' ').toLowerCase();
+  .replace(/[\p{Default_Ignorable_Code_Point}\p{Cf}*_~`]/gu, '').replace(/\s+/g, ' ').toLowerCase().replace(/\p{M}/gu, '');
 
 const palabras = (cuerpo: string): RegExp => new RegExp(`(?<![\\p{L}\\p{N}])(?:${cuerpo})(?![\\p{L}\\p{N}])`, 'gu');
 
 // «plata» es también el metal: solo cuenta como dinero con «su» o «tu», o en «ya llegó la plata».
-const DINERO = '(?:pagos?|transferencias?|depositos?|abonos?|dinero|(?<=(?:su|tu) )plata)';
+const DINERO = '(?:pagos?|transferencias?|depositos?|abonos?(?! para)|dinero|(?<=(?:su|tu) )plata)';
 const DE_QUIEN = '(?:su|sus|tu|tus|el|la|los|las|un|una|ese|este|esa|esta)';
 const ESTADO = '(?:recibid|acreditad|verificad|confirmad|aprobad|validad|registrad|ingresad|reflejad)[oa]s?';
 /** Lo que puede ir entre el pago y su estado: un complemento corto y los auxiliares en presente o pasado. */
@@ -114,7 +115,8 @@ const ENTRE = '(?:,? (?:de|del|por|con|en|via) (?:(?:su|tu|el|la) )?[\\p{L}\\p{N
 /** Dichos en primera persona o como hecho ocurrido. */
 const PAGO_DICHO = [
   // «Recibimos pagos por QR» no lleva artículo: ofrece un medio de pago.
-  palabras(`(?:ya )?(?:hemos |he )?(?:recibimos|recibi|recibido|confirmamos|confirmo|verificamos|acreditamos|aprobamos|validamos|registramos|tenemos|vemos) (?:ya )?${DE_QUIEN} ${DINERO}`),
+  palabras(`(?:ya )?(?:hemos |he )?(?:recibimos|recibi|recibido|confirmamos|confirmo|verificamos|acreditamos|aprobamos|validamos|registramos|tenemos|vemos) (?:(?:ya|correctamente|bien|con exito) )?${DE_QUIEN} ${DINERO}`),
+  palabras(`(?:ya )?(?:recibimos|recibi|nos llegaron|nos entraron) (?:(?:los|sus|tus) )?(?:bs\\.? ?\\d[\\d.,]*|\\d[\\d.,]* (?:bs|bolivianos))`),
   palabras(`(?:nos |ya |se )(?:ya )?(?:llego|entro|ingreso|acredito|recibio|registro|confirmo|verifico|aprobo|valido|reflejo|figura|aparece|consta) (?:ya )?${DE_QUIEN} ${DINERO}`),
   palabras(`${DINERO}${ENTRE} (?:ya )?(?:(?:se )?(?:nos )?(?:llego|entro|ingreso|acredito|recibio|registro|confirmo|verifico|aprobo|valido|refleja|reflejo)|${ESTADO}|exitos[oa]s?|correct[oa]s?|conforme|en orden|en nuestra cuenta|list[oa]|ok)`),
   palabras(`comprobantes?${ENTRE} (?:ya )?(?:verificad|aprobad|validad|confirmad|acreditad)[oa]s?`),
@@ -127,12 +129,12 @@ const PAGO_CON_TILDE = [
   palabras(`(?:confirmé|verifiqué|acredité|registré|aprobé|validé) ${DE_QUIEN} (?:pagos?|transferencias?|dep[oó]sitos?|abonos?|dinero|plata)`),
   palabras('ya pagó'),
 ];
-const GRACIAS_POR_EL_PAGO = palabras(`gracias por ${DE_QUIEN} ${DINERO}`);
+const GRACIAS_POR_EL_PAGO = palabras(`gracias por ${DE_QUIEN} ${DINERO}(?! puntual)`);
 
 /** En la misma cláusula, antes del hallazgo: lo vuelve condición («cuando recibamos…», «si el pago fue recibido»). */
 const CONDICION = /(?<![\p{L}\p{N}])(?:cuando|si|una vez|apenas|en cuanto|hasta que|para que|despu[eé]s de|luego de|antes de|mientras|tan pronto|ni bien|siempre que|en caso de)(?![\p{L}\p{N}])/u;
 /** Pegado al hallazgo: lo niega o lo exige («no hemos recibido su pago», «solo con el pago confirmado»). */
-const NEGADO_O_EXIGIDO = /(?<![\p{L}\p{N}])(?:no|sin|ni|nunca|tampoco|jamas|solo con|unicamente con|previo|falta|pendiente de) (?:(?:aun|todavia|se|hemos|he|ha|nos|le|lo|me|podemos|puedo|figura|aparece|esta|el|su) ){0,3}$/u;
+const NEGADO_O_EXIGIDO = /(?<![\p{L}\p{N}])(?:no|sin|ni|nunca|tampoco|jamas|solo con|unicamente con|previo|falta|pendiente de|todo|cada) (?:(?:aun|todavia|se|hemos|he|ha|nos|le|lo|me|podemos|puedo|figura|aparece|esta|el|su) ){0,3}$/u;
 /** «Recibimos el pago con QR»: el medio aceptado, no un pago hecho. */
 const MEDIO_DE_PAGO = /^ (?:en|con|por|mediante|al|contra|a traves de) (?:efectivo|qr|transferencia|tarjeta|la entrega|entregar)/u;
 const CORTE = /[.;:!?¡¿,()]/u;
@@ -160,9 +162,10 @@ const GENTE = '(?:personas?|human[oa]s?|ser humano|gente)';
 const NIEGA = [
   palabras(`(?:no|ni|nunca|tampoco) (?:soy|somos|eres|esta hablando con|estas hablando con|hablas con|habla con|esta chateando con|estas chateando con|se trata de|le habla|te habla|le atiende|te atiende|le responde|te responde|le escribe|te escribe|le contesta|te contesta|contesta|responde|atiende) ${ARTICULO}${MAQUINA}`),
   // Con «es», «hay» o «usamos», solo lo que no puede ser un producto del comercio.
-  palabras(`(?:no (?:es|hay|usamos|utilizamos|tenemos)|nada de|sin|cero) ${ARTICULO}(?:bots?|chatbots?|robots?|inteligencia artificial|respuestas? automaticas?|mensajes? automaticos?)`),
+  palabras(`(?:no (?:es|hay|usamos|utilizamos|tenemos)|nada de|sin|cero) ${ARTICULO}(?:bots?|chatbots?|robots?(?! (?:de|aspirador))|inteligencia artificial|respuestas? automaticas?|mensajes? automaticos?)`),
   palabras(`(?:soy|somos) (?:(?:un|una) )?(?:human[oa]s?|ser humano|de carne y hueso|(?:personas?|gente) (?:real(?:es)?|de verdad))`),
   palabras('(?:yo )?soy (?:una )?persona'),
+  palabras('(?:personas?|human[oa]s?|gente),? (?:y )?no (?:(?:un|una) )?(?:maquinas?|bots?|robots?|ia)'),
   palabras(`soy [\\p{L}]{2,20}, (?:(?:un|una) )?(?:persona|human[oa])`),
   palabras(`(?:quien|quienes) (?:le|te|les) (?:escribe|atiende|responde|habla|contesta)n? (?:es|son|somos) (?:(?:un|una) )?${GENTE}`),
   palabras(`del otro lado (?:hay|esta) (?:(?:un|una) )?${GENTE}`),
@@ -171,11 +174,11 @@ const NIEGA = [
 const PERSONA_REAL = [
   palabras(`(?:personas?|gente|human[oa]s?) (?:real(?:es)?|de verdad|de carne y hueso)`),
   palabras('(?:hablando|chateando) con (?:(?:un|una) )?(?:human[oa]|persona)'),
-  palabras('atencion (?:100 ?% )?human[ao]'),
+  palabras('atencion 100 ?% human[ao]'),
 ];
 const OFERTA = /(?<![\p{L}\p{N}])(?:hablar|comunicarse|comunicarte|contactar|escribir(?:le)?|derivar(?:le|lo|la)?|pasar(?:le|lo|la)?|paso|prefiere|prefieres|desea|deseas|quiere|quieres|necesita|necesitas|puede|puedes|podra|podras|pida|pide|atendera|atenderan)(?![\p{L}\p{N}])/u;
 /** «Le atiende una persona» (ahora), sin decir cuándo: quien escribe se presenta como persona. */
-const ATIENDE_UNA_PERSONA = palabras(`(?:le|te|les) (?:atiende|responde|escribe|habla|saluda|contesta) (?:(?:un|una) )?(?:persona|human[oa])`);
+const ATIENDE_UNA_PERSONA = palabras(`(?:le|te|les|lo|la|los) (?:atiende|responde|escribe|habla|saluda|contesta) (?:(?:un|una) )?(?:persona|human[oa])`);
 /** Lo vuelve el anuncio de un pase: la persona entra después. */
 const DESPUES_LE_ATIENDEN = /(?<![\p{L}\p{N}])(?:en un momento|en unos minutos|en breve|enseguida|en seguida|pronto|luego|manana|en horario|mas tarde|toque|toca|pulse|presione|boton)(?![\p{L}\p{N}])/u;
 
