@@ -1099,7 +1099,7 @@ export const ingesta = onRequest(
       // Módulo `anuncios`: aquí solo se DECIDE, con lo leído en la transacción; el clic se guarda después de confirmada.
       clicDeAnuncio = clicDelTurno({
         tenantId, ficha, direccion: mensaje.direccion, bloqueado: bloqueadoPorContacto, conversacionId: idConversacion,
-        protegida: mensaje.riesgo === true || (conversacion.get('riesgoEn') ?? false) !== false,
+        protegida: conversacionProtegida(mensaje.riesgo, conversacion.get('riesgoEn')),
         idMeta: mensaje.idMeta, adId: mensaje.adId, campanaId: mensaje.campanaId, ahoraMs,
       });
       // RESPUESTA A LA CAMPAÑA SALIENTE: lee la baja y escribe baja + `campanaRespuesta` en ESTA transacción. Va aquí porque
