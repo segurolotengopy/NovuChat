@@ -126,8 +126,14 @@ describe('con el módulo encendido', () => {
     expect((await entrante(CON)).codigo).toBe(200);
     expect(await clics(CON)).toEqual([]);
   });
-  it('NIEGA: un comercio suspendido no guarda', async () => {
-    await sembrarFicha(CON, 'suspendido');
+  it('NIEGA: el mismo mensaje que enciende la protección no guarda, y los siguientes tampoco', async () => {
+    expect((await entrante(CON, { evento: 'no_contactar', riesgo: true })).codigo).toBe(200);
+    expect((await db.doc(`tenants/${CON.id}/conversaciones/wa_${TEL}`).get()).get('riesgoEn')).toBeInstanceOf(Timestamp);
+    expect((await entrante(CON, { idMeta: 'wamid.ANUN-02' })).codigo).toBe(200);
+    expect(await clics(CON)).toEqual([]);
+  });
+  it.each(['suspendido', 'baja'])('NIEGA: un comercio en estado «%s» no guarda', async (estado) => {
+    await sembrarFicha(CON, estado);
     expect((await entrante(CON)).codigo).toBe(409);
     expect(await clics(CON)).toEqual([]);
   });

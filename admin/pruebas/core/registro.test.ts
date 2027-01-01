@@ -639,6 +639,21 @@ describe('4. colecciones y almacenamiento: el registro contra las reglas', () =>
     }
   });
 
+  it('NIEGA (mutación en memoria): en un módulo sin flujo, todo permiso abierto exige el módulo; quitarlo o cambiarlo por `||` se nota', () => {
+    /** Los `allow` que abren algo sin pedir el módulo como término de `&&`. */
+    const sinPedirlo = (bloque: string, m: string) => [...bloque.matchAll(/allow\s+[\w,\s]+:\s*if\s+([^;]+);/g)]
+      .map((x) => (x[1] as string).trim())
+      .filter((c) => c !== 'false' && (c.includes('||') || !c.split('&&').map((t) => t.trim()).includes(`tieneModulo(tenantId, '${m}')`)));
+    for (const m of MODULOS_SIN_FLUJO_EN_REGLAS) {
+      for (const c of manifiestoDe(m).colecciones) expect(sinPedirlo(bloqueDeColeccion(c) as string, m), `${m}: ${c}`).toEqual([]);
+    }
+    const diarios = bloqueDeColeccion('anunciosDiarios') as string;
+    const pide = /&&(\s*tieneModulo\(tenantId,\s*'anuncios'\))/;
+    expect(diarios).toMatch(pide);
+    expect(sinPedirlo(diarios.replace(pide, ''), 'anuncios')).toHaveLength(1);
+    expect(sinPedirlo(diarios.replace(pide, '||$1'), 'anuncios')).toHaveLength(1);
+  });
+
   it('H2b-6: tieneModulo solo recibe módulos propios de un flujo y tieneModuloComun solo comunes (siempre con literal)', () => {
     const propios = new Set(FLUJOS_HOY.flatMap(propiosDe));
     // Sin las definiciones: ni sus firmas ni el cuerpo de `tieneModuloComun`, que delega en `tieneModulo(tenantId, m)`.

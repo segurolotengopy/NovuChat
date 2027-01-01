@@ -1,7 +1,7 @@
 /** Módulo anuncios, captura del clic: lo que se guarda y lo que no (pura; sin emulador ni red). */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { clicDelTurno, prepararClicDeAnuncio, VIGENCIA_CLIC_MS, type TurnoConClic } from '../../../functions/src/modulos/anuncios/alTurno.ts';
+import { clicDelTurno, guardarClicDeAnuncio, VIGENCIA_CLIC_MS, type TurnoConClic } from '../../../functions/src/modulos/anuncios/alTurno.ts';
 import { manifiestoDe } from '../../../functions/src/registro.ts';
 
 const AHORA = Date.UTC(2026, 11, 30, 12);
@@ -9,9 +9,6 @@ const turno: TurnoConClic = {
   tenantId: 'anun-puro', ficha: { modulos: ['anuncios'] }, direccion: 'entrante', bloqueado: false,
   conversacionId: 'wa_59100000081', protegida: false, idMeta: 'wamid.ANUN-01', adId: '120000000000001', ahoraMs: AHORA,
 };
-
-/** Una transacción que lanza si alguien la toca. */
-const intocable = new Proxy({}, { get: () => { throw new Error('tocó Firestore'); } }) as never;
 
 const APAGADOS: [string, Partial<TurnoConClic>][] = [
   ['sin el módulo', { ficha: { modulos: ['crm-externo'] } }],
@@ -28,11 +25,24 @@ const APAGADOS: [string, Partial<TurnoConClic>][] = [
   ['adId larguísimo', { adId: '1'.repeat(33) }],
 ];
 
-describe('NIEGA: no guarda, y no toca Firestore (ni lectura ni escritura)', () => {
-  it.each(APAGADOS)('%s', async (_n, cambio) => {
+describe('NIEGA: no deja clic que guardar (la función es pura: no recibe Firestore)', () => {
+  it.each(APAGADOS)('%s', (_n, cambio) => {
     expect(clicDelTurno({ ...turno, ...cambio })).toBeNull();
-    const escribir = await prepararClicDeAnuncio(intocable, intocable, { ...turno, ...cambio });
-    expect(() => escribir()).not.toThrow();
+  });
+});
+
+describe('guardarClicDeAnuncio nunca lanza', () => {
+  const clic = clicDelTurno(turno)!;
+  const conCreate = (create: () => unknown) => ({ doc: () => ({ create }) }) as never;
+  const FALLAS: [string, never][] = [
+    ['el documento ya existe', conCreate(() => Promise.reject(Object.assign(new Error('existe'), { code: 6 })))],
+    ['Firestore no responde', conCreate(() => Promise.reject(Object.assign(new Error('caído'), { code: 14 })))],
+    ['un rechazo sin error', conCreate(() => Promise.reject(undefined))],
+    ['create lanza en el acto', conCreate(() => { throw new Error('falla sembrada'); })],
+    ['doc lanza en el acto', { doc: () => { throw new Error('falla sembrada'); } } as never],
+  ];
+  it.each(FALLAS)('%s', async (_n, db) => {
+    await expect(guardarClicDeAnuncio(db, 'anun-puro', clic)).resolves.toBeUndefined();
   });
 });
 
@@ -54,6 +64,7 @@ describe('el documento del clic', () => {
   });
   it('el mismo idMeta cae en el mismo documento (sha256), otro idMeta en otro', () => {
     expect(clicDelTurno(turno)!.id).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(clicDelTurno(turno)), 'el idMeta no queda en claro').not.toContain('wamid');
     expect(clicDelTurno({ ...turno, ahoraMs: AHORA + 60_000 })!.id).toBe(clicDelTurno(turno)!.id);
     expect(clicDelTurno({ ...turno, idMeta: 'wamid.ANUN-02' })!.id).not.toBe(clicDelTurno(turno)!.id);
   });
