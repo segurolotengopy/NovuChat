@@ -91,6 +91,7 @@ function vdFraseConfirmado() {
 //   cierre (dijo que quiere pagar), pedidos (contador para el id del pedido), qrHastaMs (guarda del QR abierto: lo dice el servidor; esto evita abrir dos seguidos), qrCarrito (el carrito CON precios del QR emitido,
 //   para saber si cambió), comprobanteMs, mostrados (ids de los productos de los que se habló), hist (memoria de la charla, sin números largos) avisoConsultaMs (a lo más una consulta al comercio cada 30 minutos) e imagenFrenoHastaMs (hasta cuándo se frena la ráfaga de imágenes sin coincidencia; ausente = sin freno).
 // -----------------------------------------------------------------------------
+const VD_PEDIDO_SIN_COBRO_MS = 24 * 60 * 60 * 1000; // cuánto vale la marca `pedidoSinCobroMs` (solo la hora en que se cerró un pedido sin QR; ausente = ninguno)
 const VD_RECUERDOS = 15;          // mensajes de la charla que el modelo recuerda
 const VD_LARGO_RECUERDO = 200;    // caracteres por mensaje recordado
 function vdUltimoPedido(v) {
@@ -158,6 +159,7 @@ function vdFichaVigente(e, ahoraMs) {
     // El pedido en curso viene del catálogo web: mientras sea así, completar la entrega NO emite el QR por sí solo (el paso final es `pedCarritoListoParaConfirmar`).
     desdeCatalogo: e.desdeCatalogo === true,
     ...pedMarcasDeCantidad(e), // lo ya dicho de una cantidad recortada y sus avisos
+    ...(fvNumero(e.pedidoSinCobroMs) > 0 && ahoraMs - e.pedidoSinCobroMs < VD_PEDIDO_SIN_COBRO_MS ? { pedidoSinCobroMs: fvNumero(e.pedidoSinCobroMs) } : {}), // el carrito ya se vació: la marca dice que ese pedido sigue con recepción
     // Freno a la ráfaga de imágenes (dato `imagenesDeProducto.frenoMinutos`): hasta cuándo otra imagen sin coincidencia no se responde.
     ...(fvNumero(e.imagenFrenoHastaMs) > 0 ? { imagenFrenoHastaMs: fvNumero(e.imagenFrenoHastaMs) } : {}), // solo si hay ventana: sin el dato, la ficha es idéntica a la de siempre
   };

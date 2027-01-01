@@ -303,6 +303,7 @@ if (puerta.ruta === 'sigue') {
     const fraseSc = VD_ENVIO.fraseEnvio(d.envio, d.umbralBs, d.envio === 'recojo' ? VD_TIENDAS.direccionTienda(base, d.entrega.ciudad) : '', true, pvHorarioTiendas(base), d.envio === 'recojo' ? VD_TIENDAS.enlaceTienda(base, d.entrega.ciudad) : '');
     msgs = [conRecepcion(conSaludo(vdFrase('anotamosSuPedido') + '\n\n' + vcResumen(lineas) + (fraseSc ? '\n\n' + fraseSc : '') + '\n\n' + vdTextoDerivacion('pedido_sin_cobro', salio)))];
     Object.assign(nuevos, d.patch); for (const k of Object.keys(d.patch)) ev[k] = fichaAntes[k];
+    nuevos.pedidoSinCobroMs = ahora; ev.pedidoSinCobroMs = fichaAntes.pedidoSinCobroMs;
   } else if (tipoDePlan === 'comprobante') {
     // «Pedido confirmado» (frase fija del código, excepción acotada en `vdSeguro`), el aviso, «fuera de horario» y, en el MISMO mensaje, el pedido de los datos de factura.
     msgs = [conRecepcion(VD_COMPROBANTE.textoComprobante(d.resultado, d.diferencia, d.totalTexto, salio, { codigo: d.codigo, fueraDeHorario: d.fueraDeHorario === true }), VD_PERMISO_CONFIRMADO)];

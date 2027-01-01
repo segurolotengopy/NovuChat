@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { J } from '../../lib/flujo';
-import { AHORA, ANA, CARPETA, crear, ENTREGA, hablar, mAudio, modelo, mTexto, panelConQr, panelOk, textos, type Opciones } from './mundo';
+import { AHORA, ANA, CARPETA, crear, ENTREGA, hablar, mAudio, modelo, mTexto, panelConQr, panelOk, panelSinCobro, textos, type Opciones } from './mundo';
 
 const TEXTOS = (JSON.parse(readFileSync(join(CARPETA, '../../../admin/scripts/datos/walisuma/config-base.json'), 'utf8')) as { textos: Record<string, string> }).textos;
 const SALUDO = TEXTOS['saludo']!.replace('{NEGOCIO}', 'Tienda de prueba');
@@ -62,14 +62,46 @@ describe('AFIRMADA: un saludo solo recibe la bienvenida, sin pase ni aviso', () 
 describe('NEGADA: lo demás pasa con la encargada (aviso y botón)', () => {
   for (const s of ['Hola, ¿tienen mantas?', 'Hola quiero comprar', 'Buenas, necesito ayuda', 'ok', 'Hola Hola no me llegó']) it(`«${s}»`, () => pase(hablar(caido(), ANA, mTexto(s))));
   const linea = { id: 'billetera-cuero', cantidad: 1, detalle: '' };
+  const conCobro = (x: J) => { const p = panelOk(); return { ...p, body: { ...p.body, cobro: { ...(p.body['cobro'] as J), ...x } } }; };
   const EN_CURSO: [string, J, Opciones?][] = [
     ['carrito', { carrito: [linea] }],
     ['entrega empezada', { entrega: { ...ENTREGA } }],
     ['QR abierto según la ficha', { qrHastaMs: AHORA + 600_000, qrCarrito: [{ ...linea, precioCentavos: 45000 }] }],
     ['QR abierto según el servidor', {}, { panel: panelConQr(450) }],
+    ['cobro en revisión', {}, { panel: conCobro({ enRevision: true }) }],
+    ['cobro recién vencido', {}, { panel: conCobro({ vencidoHaceMin: 20 }) }],
     ['comprobante reciente', { comprobanteMs: AHORA - 3_600_000 }],
     ['factura pedida', { ultimoPedido: { codigo: 'WAL-261005-001', ref: 'r1', ms: AHORA - 3_600_000, factura: 'pedida' } }],
   ];
   for (const [nombre, ficha, o] of EN_CURSO) it(`«Hola» con ${nombre}`, () => pase(hablar(caido(ficha, o), ANA, mTexto('Hola'))));
   it('contraprueba: la misma ficha sin nada en curso (un comprobante de hace dos días) recibe la bienvenida', () => bienvenida(hablar(caido({ comprobanteMs: AHORA - 47 * 3_600_000 }), ANA, mTexto('Hola')), false));
+  it('ráfaga «Hola» + pedido: el saludo agrupado con otra cosa no es un saludo solo', () => {
+    const fragmentos = [{ idMeta: 'wamid.S1', tipo: 'text', texto: 'Hola', ms: 1_000_000 }, { idMeta: 'wamid.S2', tipo: 'text', texto: 'quiero una billetera', ms: 1_002_000 }];
+    const m = caido(undefined, { dobles: { 'Consultar ráfaga': () => ({ rafaga: { v: 1, fragmentos } }) } });
+    const ts = [hablar(m, ANA, mTexto('Hola'), { wamid: 'wamid.S1' }), hablar(m, ANA, mTexto('quiero una billetera'), { wamid: 'wamid.S2' })];
+    const responden = ts.filter((t) => t.mensajes.length > 0);
+    expect(responden).toHaveLength(1);
+    pase(responden[0]!);
+  });
+  it('tras un pase reciente, «¿Hola?» sigue derivando, sin un segundo aviso; pasados los 30 minutos, la bienvenida', () => {
+    const m = caido();
+    pase(hablar(m, ANA, mTexto('¿Tienen mantas grandes?')));
+    const t = hablar(m, ANA, mTexto('¿Hola?'));
+    expect(t.mensajes).toHaveLength(1);
+    expect(textos(t)[0]).toMatch(/Tuvimos un inconveniente/);
+    expect(JSON.stringify(t.mensajes[0]!.payload)).toMatch(/wa\.me/);
+    expect(t.avisos).toHaveLength(0);
+    bienvenida(hablar(caido({ avisoConsultaMs: AHORA - 31 * 60_000 }), ANA, mTexto('¿Hola?')), false);
+  });
+  it('tras un pedido cerrado sin QR, «Hola» pasa con la encargada; la marca es solo la hora y vence a las 24 h', () => {
+    let falla = false;
+    const m = crear({ panel: panelSinCobro(), modeloDice: () => (falla ? '' : modelo('Con gusto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }], entrega: ENTREGA })) });
+    hablar(m, ANA, mTexto('quiero pagar la billetera, recojo en tienda'));
+    const ficha = (m.sd['walisuma'] as J)[ANA] as J;
+    expect(ficha['carrito']).toEqual([]);
+    expect(ficha['pedidoSinCobroMs']).toBe(AHORA);
+    falla = true;
+    pase(hablar(m, ANA, mTexto('Hola')));
+    bienvenida(hablar(caido({ pedidoSinCobroMs: AHORA - 25 * 3_600_000 }), ANA, mTexto('Hola')), false);
+  });
 });
