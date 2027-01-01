@@ -185,11 +185,19 @@ function vxPideOtraMoneda(textoCliente, mercado) {
   if (mercado === 'AR') return /\b(?:bs|bob|boliviano|bolivianos)\b/.test(n.replace(/\bbs\.?\s*as\b/g, ' '));
   return /\b(?:pesos|ars|argentino|argentinos)\b|\b(?:en|a) peso\b/.test(n);
 }
+// El texto como se LEE, solo para JUZGAR importes (el que sale no cambia): sin caracteres invisibles, selectores de variación ni teclas; cada emoji o bandera vale un espacio. Entre una cifra y una moneda
+// que trae su propia cifra detrás («720 🔊 Bs 450») queda una barra: el emoji no une dos cifras ajenas. La puntuación y los saltos de línea no se tocan.
+function vxComoSeLee(texto) {
+  const emo = String.raw`[\p{Extended_Pictographic}\p{Regional_Indicator}\u{1F3FB}-\u{1F3FF}]`, hueco = String.raw`[\s*_~\x60]*`;
+  const visible = String(texto === undefined || texto === null ? '' : texto).replace(/[\p{Cf}\uFE00-\uFE0F\u20E3\u034F]/gu, '').replace(/\u{1F51F}/gu, '10').replace(/\u{1F4B2}/gu, '$');
+  const barra = new RegExp(String.raw`(\d)(?:${hueco}${emo})+${hueco}(?=(?:bs|bob|ars|usd|us\s?\$|u\$[sd]|\$)\.?(?:${hueco}${emo})*${hueco}\d)`, 'giu');
+  return visible.replace(barra, '$1 | ').replace(new RegExp(emo, 'gu'), ' ').replace(/[^\S\n]+/g, ' ');
+}
 // REGLA 6 del método (orden de Andres del 19/12/2026: NUNCA en USD): un importe en dólares (USD, US$, U$S, «dólares» con cifra, o «$» con cifra en una oración que habla de dólares) no sale. El «$» solo es el peso argentino (ARS): no cuenta.
 function vxMencionaDolares(texto) {
   // Las marcas de formato de WhatsApp («*50* dólares», «*Precio*USD 50») valen un espacio, y con los espacios juntos (así ninguna expresión de abajo se demora con un texto lleno de espacios).
   const juntar = (x) => x.replace(/[^\S\n]+/g, ' ').replace(/ ?\n[ \n]*/g, '\n');
-  const crudo = juntar(String(texto === undefined || texto === null ? '' : texto).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')), t = juntar(crudo.replace(/[*_~`]/g, ' '));
+  const crudo = juntar(vxComoSeLee(texto).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')), t = juntar(crudo.replace(/[*_~`]/g, ' '));
   const mon = String.raw`(?:usd|us\s?\$|u\$s|u\$d|dolar(?:es)?)`;
   if (new RegExp(String.raw`\d(?:\s*| en )` + mon + String.raw`(?![a-z])|(?<![a-z])` + mon + String.raw`\s*[:=-]?\s*\$?\s*\d`).test(t)) return true;
   // También en PALABRAS (26/12/2026): «cincuenta dólares», «2 mil dólares», «50 (cincuenta) dólares», «USD cincuenta».
@@ -224,7 +232,8 @@ function vxRedaccionLibre(texto, textoCliente, c) {
   const precios = vxPreciosPorMoneda(c);
   const corregido = rxCorregirPrecios(crudo, vxPiezasConPrecios(c), (cent, mon) => vcMonto(cent, mon), precios);
   // Todo importe del texto (también los extremos de un rango, «de Bs N a M.», y de una lista, «N / M / K ARS») es el precio de una pieza en esa moneda; si no, el texto no sale.
-  for (const x of rxImportesDelTexto(corregido)) if ((x.c === null || precios[x.moneda].indexOf(x.c) < 0) && !vxNumeroDeModelo(corregido, x, c.vendibles)) return '';
+  // Se juzga el texto como está y como se lee (`vxComoSeLee`): un emoji entre la moneda y la cifra no esconde un importe.
+  for (const t of [corregido, vxComoSeLee(corregido)]) for (const x of rxImportesDelTexto(t)) if ((x.c === null || precios[x.moneda].indexOf(x.c) < 0) && !vxNumeroDeModelo(t, x, c.vendibles)) return '';
   // Un rango con un extremo de OTRA familia («Televisores Alfa … con control remoto Alfa (Bs X a Bs Y según tamaño)», 20/12/2026: X es el precio del control): se quita ese paréntesis o esa oración y lo demás sale (`rxSinRangosDeOtraFamilia`).
   const sinRangos = rxSinRangosDeOtraFamilia(corregido, [].concat(Array.isArray(c.vendibles) ? c.vendibles : [], Array.isArray(c.vendiblesOtroMercado) ? c.vendiblesOtroMercado : []), vcNorm);
   if (sinRangos === '') return '';
@@ -236,7 +245,10 @@ function vxRedaccionLibre(texto, textoCliente, c) {
   const formateado = rxFormatearImportes(sinRangos, paraElPeso, (cent, mon) => vcMonto(cent, mon), esAR || porPedido);   // formato del sistema sin tocar la puntuación ni el resto del texto
   // Con «$ A a B» y «$ A / B», al rotular A también B se lee en pesos: si B no es un precio vivo en esa moneda, el texto no sale (como antes del cambio).
   if (porPedido && rxImportesDelTexto(formateado).some((x) => (x.c === null || precios[x.moneda].indexOf(x.c) < 0) && !vxNumeroDeModelo(formateado, x, c.vendibles))) return '';
-  return rxHayDolarSuelto(formateado) ? '' : rxListaPorPrecio(vdListaEnLineas(formateado));   // el orden de precios lo pone el código
+  // La bandera argentina junto al «$» sigue diciendo que es peso: con ella, la lectura sin emojis no toma por suelto el «$» de un precio vivo en ARS.
+  const banderaAR = /\u{1F1E6}\u{1F1F7}/u.test(sinRangos);
+  const leido = rxFormatearImportes(vxComoSeLee(sinRangos), paraElPeso, (cent, mon) => vcMonto(cent, mon), esAR || porPedido || banderaAR);
+  return rxHayDolarSuelto(formateado) || rxHayDolarSuelto(leido) ? '' : rxListaPorPrecio(vdListaEnLineas(formateado));   // el orden de precios lo pone el código
 }
 // Negación IMPLÍCITA de ser una IA (prohibición 4): la expresión de la marca y la firma con nombre propio, con los datos del comercio. Sin esos datos, falla en voz alta (no pasa nada sin revisar).
 let VX_NIEGA_IA_IMPLICITA = null;
