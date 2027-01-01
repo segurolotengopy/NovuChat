@@ -62,6 +62,7 @@ export const SUITES_PURAS = [
   'pruebas/central/quitar-usuario-pantalla.test.ts',
   'pruebas/central/trato-de-usted.test.ts',
   'pruebas/modulos/textos-por-variante.test.ts',
+  'pruebas/modulos/anuncios/clic.test.ts',
   'pruebas/central/botones-un-tamano.test.ts',
   'pruebas/central/edicion-crm-pantalla.test.ts',
   'pruebas/central/abrir-crm-pantalla.test.ts',

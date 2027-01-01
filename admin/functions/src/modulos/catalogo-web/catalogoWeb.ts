@@ -53,6 +53,7 @@ import { logger } from 'firebase-functions';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { defineString } from 'firebase-functions/params';
 import { REGION } from '../../core/region.js';
+import { exigirPropietario } from '../../core/seguridad/autorizacion.js';
 import { tieneModulo, type FichaConCapacidades } from '../../registro.js';
 import { descontarPedido, fichaDescuentaStock, hayParaVender } from '../inventario/inventario.js';
 import { sePuedeComprar, idDeItemValido, lineaLimpia } from '../pedidos/comprable.js';
@@ -1603,9 +1604,8 @@ function destinoValido(url: string): boolean {
  * reasignar un número borrara el webhook en silencio.
  */
 export const fijarWebhookCarrito = onCall({ region: REGION }, async (peticion: CallableRequest) => {
-  const nc = (peticion.auth?.token?.['nc'] ?? {}) as { p?: boolean };
-  if (!peticion.auth?.uid) throw new HttpsError('unauthenticated', 'Inicie sesión.');
-  if (nc.p !== true) throw new HttpsError('permission-denied', 'Solo NovuChat.');
+  // Con sesión de Google, como toda acción del propietario: el permiso por sí solo no alcanza.
+  exigirPropietario(peticion);
 
   const datos = (peticion.data ?? {}) as Record<string, unknown>;
   const phoneNumberId = texto(datos['phoneNumberId'], 25);
