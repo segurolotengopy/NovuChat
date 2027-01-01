@@ -1,12 +1,14 @@
 // =============================================================================
 // MÓDULO VENTA DIGITAL · ATAJOS DEL TURNO (prefijo `at`) · batería de 60 casos de Silvana, carril CÓDIGO (19/12/2026)
 // =============================================================================
-// Qué es: cinco decisiones que el CÓDIGO toma sin modelo sobre un mensaje corto del cliente, con los textos como DATO del comercio (nunca un texto, un lugar ni un nombre de cliente aquí):
+// Qué es: seis decisiones que el CÓDIGO toma sin modelo sobre un mensaje corto del cliente, con los textos como DATO del comercio (nunca un texto, un lugar ni un nombre de cliente aquí):
 //   1. despedida       «gracias» solo, con la conversación ya empezada y sin carrito (haya o no un QR abierto): se despide; no reabre el menú.
 //   2. retomar         «hola, tengo una consulta» con un pedido pendiente de HACE HORAS: saluda, pregunta en qué ayudar y ofrece retomar el pedido (no repite el paso de datos).
 //   3. costo           «¿cuánto cuesta el pedido?» con el pedido en curso: el monto vigente, que el envío se suma aparte y si sigue con sus datos.
 //   4. pasero          cualquier mención de «pasero» (solo en el mercado `AR`): NO se cambia el pedido ni se busca como producto; pasa con recepción (aviso + botón). Corrección de Silvana del 19/12/2026.
 //   5. envio_provincia «soy de <provincia>» (solo `AR`): fija el ENVÍO y la provincia; se pide lo que falta.
+//   6. saludo          SOLO un saludo («Hola, buenas noches»), escrito o en una nota de voz, tras más de una hora sin escribir y sin nada pendiente: saluda y ofrece seguir con lo anterior u otra cosa. Sin esto iba al modelo con las últimas 24 h
+//                      de la charla delante, y el modelo volvía a mandar los precios de horas antes (conversación real del 31/12/2026). La memoria no se toca: la pregunta siguiente la ve entera.
 // Zona: MÓDULO (venta-digital). Funciones PURAS y autosuficientes: sin `require`, red, reloj ni globales de Node. Se pega DESPUÉS de `solo-gracias.js` (`AT_RE_GRACIAS`), `entrega-deducida.js` y `consultas-del-cliente.js` (usa `edModoDeTexto` y `qdConsulta`, que se leen
 // como globales al CORRER) y de `carrito.js` (`vcLineas`, `vcMonto`, `vcTotalCentavos`, `vcResumen`, `vcLimpiar`).
 // Mensajes por conversación: 0 agregados, 0 quitados (cada atajo responde con el mismo mensaje único que daba la ruta de antes).
@@ -14,24 +16,30 @@
 //   `atLugarDeEnvio(texto, porMercado, destino, mercado, norm)` (el lugar listo para el texto de envíos, «Buenos Aires y a »; con dos destinos de países distintos, ninguno) y `atLugarDicho(texto, lugares, norm)` (la exacta de siempre).
 //
 //   atAtajo(d)            -> null o el plan { tipo, ... } que «Decidir turno» devuelve. `d`: { n (texto normalizado), texto, esAudio, seleccion, pideTienda, esAr, carrito (líneas), qrAbierto, modo, esRetiro(modo), lugares (los del mercado AR),
-//                            catalogoOfrecido, pedidos, qrCarrito (cantidad), ultimoMs, ahora, nombraPieza }
-//   atTexto(plan, d)      -> el texto de la despedida, del retomar o del costo. `d`: { frase(clave, valores), monto(centavos), nombres [string], total (centavos) }
+//                            catalogoOfrecido, pedidos, qrCarrito (cantidad), ultimoMs, ahora, nombraPieza,
+//                            saludado (ya recibió la presentación), pendiente (viene de un anuncio, o hay un cobro, un pedido anotado o un dato pedido que espera) }
+//   atTexto(plan, d)      -> el texto de la despedida, del retomar, del saludo o del costo. `d`: { frase(clave, valores), monto(centavos), nombres [string], total (centavos) }
 //   atResolverEntrega(c, d) -> el resultado del turno para `pasero` y `envio_provincia` (mismo contrato que el de «Corregir datos»). `c`: el contexto del resolvedor; `d`: { qrAbierto(c), modoDeBoton(id, modos), idRetiro, idEnvio, topes(),
 //                            entregaBase(), pide(entrega, mercado), toqueViejo(c), nombres(lineas, vendibles), frase(clave, valores) }
 const AT_RE_CONSULTA_SOLA = /^(?:(?:hola|buenas|buenos dias|buenas tardes|buenas noches) )*(?:tengo|quiero hacer|queria hacer|quisiera hacer) (?:una|otra) (?:consulta|pregunta|duda)$/;
+// Abre con un saludo y no trae nada más que otro saludo, «qué tal», «cómo estás» o un trato. «Tardes» o «noches» sueltas pueden ser una respuesta: no cuentan.
+const AT_RE_SALUDO_SOLO = /^(?:hola+|ola|holis?|hey|buen dia|buenos dias|buendias?|buenas(?: tardes| noches)?|saludos)(?: (?:hola+|buen dia|buenos dias|buenas(?: tardes| noches)?|saludos|que tal|como (?:estas?|estan|le va|te va)|todo bien|amig[oa]s?|senor(?:a|ita|es)?|joven))*$/;
 const AT_RE_COSTO = /\bcuanto\b[^?]{0,40}\b(?:costo|cuesta|cuestan|sale|salen|total|pagar)\b[^?]{0,40}\b(?:pedido|compra|todo)\b/;
 const AT_RE_PASERO = /\b(?:pasero|paseros|paseo)\b/;
 const AT_RE_PLAZO = /\b(?:cuando|cuanto (?:tarda|demora|tardan|demoran)|en cuanto tiempo)\b.*\b(?:envio|despacho|llega|llegan|entrega)/;
 const AT_RE_DATO_ROTULADO = /\b(?:dni|doc(?:umento)?|cedula|ci|cel(?:ular)?|tel(?:efono)?)\b[\s:.]*\+?\d/;
 const AT_HORA_MS = 3600000;
 function atAtajo(d) {
-  if (d === null || typeof d !== 'object' || d.esAudio === true || d.seleccion === true) return null;
+  if (d === null || typeof d !== 'object' || d.seleccion === true) return null;
   const n = String(d.n === undefined || d.n === null ? '' : d.n);
   const hayPedido = Array.isArray(d.carrito) && d.carrito.length > 0;
+  const trasPausa = d.ultimoMs > 0 && d.ahora - d.ultimoMs > AT_HORA_MS;
+  if (trasPausa && d.saludado === true && d.pendiente !== true && !hayPedido && d.qrAbierto !== true && !(d.qrCarrito > 0) && AT_RE_SALUDO_SOLO.test(n)) return { tipo: 'texto_codigo', texto_codigo: 'saludo' };
+  if (d.esAudio === true) return null;
   if (AT_RE_GRACIAS.test(n) && d.ultimoMs !== 0 && !hayPedido) return { tipo: 'despedida' };   // 6c (23/12/2026): con la charla ya empezada y sin carrito (con o sin QR abierto), «gracias» se despide; con carrito, el paso pendiente o el recordatorio del QR
   if (d.esAr === true && AT_RE_PASERO.test(n) && d.qrAbierto !== true) return { tipo: 'derivar', motivo: 'quiere_hablar', sinVentana: true };
   if (d.pideTienda === true || !hayPedido || d.qrAbierto === true) return null;
-  if (AT_RE_CONSULTA_SOLA.test(n) && d.ultimoMs > 0 && d.ahora - d.ultimoMs > AT_HORA_MS) return { tipo: 'texto_codigo', texto_codigo: 'retomar' };
+  if (AT_RE_CONSULTA_SOLA.test(n) && trasPausa) return { tipo: 'texto_codigo', texto_codigo: 'retomar' };
   if (AT_RE_COSTO.test(n) && d.nombraPieza !== true) return { tipo: 'texto_codigo', texto_codigo: 'costo' };
   if (d.esAr !== true) return null;
   const modo = String(d.modo || '');
@@ -48,6 +56,7 @@ function atTexto(plan, d) {
   if (plan.tipo === 'despedida') return d.frase('despedida', {});
   if (plan.texto_codigo === 'pagoQr') return d.frase('pagoQrEnviado', {});   // «¿cómo pago?» con el QR abierto: el que ya se envió, sin pedir confirmar otra vez
   if (plan.texto_codigo === 'costo') return d.frase('costoPedido', { MONTO: d.monto(d.total) });
+  if (plan.texto_codigo === 'saludo') return d.frase('saludoTrasPausa', {});
   return d.frase('retomar', { PEDIDO: d.nombres.join(', ') });
 }
 // El pedido pasa a RETIRO (`pasero`) o a ENVÍO con la provincia nombrada (`envio_provincia`); el carrito no se toca. Sin pedido, con QR abierto o sin el modo declarado: toque viejo (no hace nada).

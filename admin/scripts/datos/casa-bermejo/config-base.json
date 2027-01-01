@@ -612,6 +612,8 @@
     "g.pagoArUsted": "¡Sí! Para Argentina el pago es en pesos argentinos (ARS), el total antes del despacho, y lo coordina recepción: al confirmar el pedido le doy el botón para escribirle.",
     "g.retomarTu": "¡Hola! Claro, cuéntame en qué te puedo ayudar hoy (si quieres consultar otro producto o retomar tu pedido pendiente del {PEDIDO}, dime).",
     "g.retomarUsted": "¡Hola! Claro, cuénteme en qué le puedo ayudar hoy (si quiere consultar otro producto o retomar su pedido pendiente de {PEDIDO}, dígame).",
+    "g.saludoTrasPausaTu": "¡Hola! Qué gusto que nos escribas otra vez 😊 Cuéntame en qué te puedo ayudar hoy: seguimos con lo que estabas viendo o buscamos otro producto.",
+    "g.saludoTrasPausaUsted": "¡Hola! Qué gusto que nos escriba otra vez 😊 Cuénteme en qué le puedo ayudar hoy: seguimos con lo que estaba viendo o buscamos otro producto.",
     "g.pagoQrEnviadoTu": "Tu pedido ya tiene un QR abierto: es el que te envié por este chat. Cuando pagues, envíame la foto del comprobante.",
     "g.pagoQrEnviadoUsted": "Su pedido ya tiene un QR abierto: es el que le envié por este chat. Cuando pague, envíeme la foto del comprobante.",
     "g.costoPedidoTu": "Tu pedido actual es de {MONTO} por el equipo (el envío se suma aparte según ciudad y flota). ¿Quieres que sigamos con tus datos o tienes otra consulta?",
