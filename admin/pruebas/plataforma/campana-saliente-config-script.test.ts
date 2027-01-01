@@ -15,7 +15,8 @@ const sinComentarios = (f: string) => f.replace(/\/\*[\s\S]*?\*\//g, '').replace
 
 // El script valida con la MISMA función que lee el servidor y la importa de `functions/lib` (compilado). El job de pruebas de CI no compila las functions:
 // se la damos desde el FUENTE, que es el mismo código (sin compilar), para que la prueba no dependa de un artefacto de construcción ausente.
-vi.mock('../../functions/lib/core/conversacion/salidaCampana.js', async () => await import('../../functions/src/core/conversacion/salidaCampana.ts'));
+// La ruta va desde la raíz del proyecto (`admin/`): con `functions/lib` sin compilar, Vitest 5 no empareja un `vi.mock` relativo hacia un archivo que no existe.
+vi.mock('/functions/lib/core/conversacion/salidaCampana.js', async () => await import('../../functions/src/core/conversacion/salidaCampana.ts'));
 
 type Cfg = Record<string, unknown>;
 const mod = await import('../../scripts/plataforma/campana-saliente-config.mjs') as unknown as {
