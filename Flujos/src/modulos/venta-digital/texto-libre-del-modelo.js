@@ -185,19 +185,27 @@ function vxPideOtraMoneda(textoCliente, mercado) {
   if (mercado === 'AR') return /\b(?:bs|bob|boliviano|bolivianos)\b/.test(n.replace(/\bbs\.?\s*as\b/g, ' '));
   return /\b(?:pesos|ars|argentino|argentinos)\b|\b(?:en|a) peso\b/.test(n);
 }
-// El texto como se LEE, solo para JUZGAR importes (el que sale no cambia): sin caracteres invisibles, selectores de variación ni teclas; cada emoji o bandera vale un espacio. Entre una cifra y una moneda
-// que trae su propia cifra detrás («720 🔊 Bs 450») queda una barra: el emoji no une dos cifras ajenas. La puntuación y los saltos de línea no se tocan.
+// El texto como se LEE, solo para JUZGAR importes, además de como está escrito (el que sale no cambia): sin caracteres invisibles, y con un espacio en lugar de los emojis, banderas y marcas de formato que hay
+// ENTRE una moneda y su cifra, en la misma línea. Los demás emojis quedan en su lugar: siguen separando. Una cifra seguida de una moneda que ya trae la suya («720 🔊 Bs 450») no se junta. Una tecla («1️⃣») se lee
+// como su cifra; fuera de un importe va entre barras, porque es la viñeta de una lista.
 function vxComoSeLee(texto) {
-  const emo = String.raw`[\p{Extended_Pictographic}\p{Regional_Indicator}\u{1F3FB}-\u{1F3FF}]`, hueco = String.raw`[\s*_~\x60]*`;
-  const visible = String(texto === undefined || texto === null ? '' : texto).replace(/[\p{Cf}\uFE00-\uFE0F\u20E3\u034F]/gu, '').replace(/\u{1F51F}/gu, '10').replace(/\u{1F4B2}/gu, '$');
-  const barra = new RegExp(String.raw`(\d)(?:${hueco}${emo})+${hueco}(?=(?:bs|bob|ars|usd|us\s?\$|u\$[sd]|\$)\.?(?:${hueco}${emo})*${hueco}\d)`, 'giu');
-  return visible.replace(barra, '$1 | ').replace(new RegExp(emo, 'gu'), ' ').replace(/[^\S\n]+/g, ' ');
+  const G = String.raw`[ \t\u00A0\u2000-\u200A\u202F\u3000*_~\x60\p{Extended_Pictographic}\p{Regional_Indicator}\u{1F3FB}-\u{1F3FF}]`;
+  const signo = String.raw`(?:us ?\$|u\$[sd]|\$|(?<!\p{L})(?:bs|bob|ars|usd|d[oó]lar(?:es)?)(?!\p{L}))`, palabra = String.raw`(?<!\p{L})(?:bolivianos?|pesos?)(?!\p{L})`;
+  const sola = String.raw`(?:${signo}|${palabra})(?!\.?[:=]?${G}*\d)`;   // una moneda sin cifra propia detrás
+  return String(texto === undefined || texto === null ? '' : texto).normalize('NFC').replace(/\u{1F51F}/gu, '1\u20E30\u20E3').replace(/\u{1F4B2}(?=\d)/gu, '$')
+    .replace(/[\p{Cf}\uFE00-\uFE0F\u034F\u115F\u1160\u2800\u3164\u{E0100}-\u{E01EF}]/gu, '')
+    .replace(new RegExp(String.raw`(${signo}\.?${G}*)?((?:\d\u20E3)+)(?=(${G}*${sola})?)`, 'giu'), (_, antes, teclas, despues) => (antes || ' | ') + teclas.replace(/\u20E3/g, '') + (despues ? '' : ' | '))
+    .replace(new RegExp(String.raw`(${signo}\.?)${G}+(?=\d)`, 'giu'), '$1 ')
+    .replace(new RegExp(String.raw`(\d)${G}+(?=${sola})`, 'giu'), '$1 ')
+    .replace(new RegExp(String.raw`(\p{L})${G}+(?=(?:usd|us ?\$|u\$[sd]|d[oó]lar(?:es)?)(?!\p{L}))`, 'giu'), '$1 ')
+    .replace(new RegExp(String.raw`((?<!\p{L})usd|us ?\$|u\$[sd])${G}+(?=\p{L})`, 'giu'), '$1 ');
 }
 // REGLA 6 del método (orden de Andres del 19/12/2026: NUNCA en USD): un importe en dólares (USD, US$, U$S, «dólares» con cifra, o «$» con cifra en una oración que habla de dólares) no sale. El «$» solo es el peso argentino (ARS): no cuenta.
-function vxMencionaDolares(texto) {
+function vxMencionaDolares(texto) { return vxDiceDolares(texto) || vxDiceDolares(vxComoSeLee(texto)); }
+function vxDiceDolares(texto) {
   // Las marcas de formato de WhatsApp («*50* dólares», «*Precio*USD 50») valen un espacio, y con los espacios juntos (así ninguna expresión de abajo se demora con un texto lleno de espacios).
   const juntar = (x) => x.replace(/[^\S\n]+/g, ' ').replace(/ ?\n[ \n]*/g, '\n');
-  const crudo = juntar(vxComoSeLee(texto).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')), t = juntar(crudo.replace(/[*_~`]/g, ' '));
+  const crudo = juntar(String(texto === undefined || texto === null ? '' : texto).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')), t = juntar(crudo.replace(/[*_~`]/g, ' '));
   const mon = String.raw`(?:usd|us\s?\$|u\$s|u\$d|dolar(?:es)?)`;
   if (new RegExp(String.raw`\d(?:\s*| en )` + mon + String.raw`(?![a-z])|(?<![a-z])` + mon + String.raw`\s*[:=-]?\s*\$?\s*\d`).test(t)) return true;
   // También en PALABRAS (26/12/2026): «cincuenta dólares», «2 mil dólares», «50 (cincuenta) dólares», «USD cincuenta».
