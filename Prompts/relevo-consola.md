@@ -18,8 +18,9 @@ Lee primero: `CLAUDE.md`, `ESTADO.md`, `bitacora/2027-01.md` y los asientos del
 ## 1. Estado, con evidencia
 
 - **Consola y servidor:** `v0.50.2` en producción. #1419, #1420 y #1423 están
-  publicados desde `v0.44.0`, pero **sin constancia de haberse verificado en
-  producción** (ver 2, punto 2).
+  publicados desde `v0.44.0`. Mirado en producción el 01/01, en el comercio de
+  NovuChat: están los textos nuevos, y la dirección de la Agenda sin el módulo
+  vuelve al inicio. Lo demás, sin verificar (ver 2, punto 2).
 - **«Abrir CRM»:** encendido en NovuChat, Centurion, Bellido, Casa Bermejo,
   Q'Taco y Walisuma. Ingreso probado en todos menos en Bellido, que necesita a
   un administrador suyo. Sin el módulo: demos, ensayos y CEAMI (no se toca).
@@ -33,9 +34,8 @@ Lee primero: `CLAUDE.md`, `ESTADO.md`, `bitacora/2027-01.md` y los asientos del
 Con dueño «sesión Consola». Los que dicen «botón» no se tocan antes.
 
 1. Revisar la corrección de la web del CRM y pedir el botón para publicarla.
-2. Verificar en producción, solo mirando y en Ensayo, #1419, #1420 y #1423: los
-   textos nuevos, y que la Agenda redirija o abra según el módulo. No invitarse
-   ni quitarse con una cuenta real.
+2. Verificar en producción, solo mirando, que la Agenda abra en un comercio que
+   sí tiene el módulo. El rechazo de #1419 no se ejercita con una cuenta real.
 3. Comprobar el ingreso en Bellido cuando entre un administrador suyo, y que
    confirmen su correo los administradores que todavía no lo hicieron (cuatro
    al 01/01): hasta entonces no pueden abrir el CRM.
@@ -48,9 +48,7 @@ Con dueño «sesión Consola». Los que dicen «botón» no se tocan antes.
    de staging.
 8. Sin verificar: la página pública del catálogo de Walisuma (grupos unidos y
    foto). Solo se abre desde un chat real de WhatsApp con el comercio.
-9. Menores, sin fecha: los 10 errores que quedan en `lint:a11y`; en `Catalogo.tsx`, `elegirFotoNueva` apaga «preparando»
-   aunque la tanda ya no sea la vigente; decir en la Ayuda que un área usada por
-   varios ítems no cambia de mayúsculas editando una fila.
+9. Menor, sin fecha: los 10 errores que quedan en `lint:a11y`.
 
 **Observaciones sin decidir** (cada una pide botón antes de tocarse): las
 Indicaciones de Demo A y agenda mínima reemplazan el texto base; el prompt del
