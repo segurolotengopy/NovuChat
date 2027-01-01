@@ -70,6 +70,8 @@ const TURNO_APAGADO: readonly (readonly [string, string])[] = enLasDosFormas([
   ['tprDecision(CN_TENANT, cnPrimero, c.ficha, c.ahora) || ', ''],
   ['  Object.assign(item, tprItem(d));   // el reporte se lo dice al servidor en esta vuelta (`reporte-protegido.mjs`)\n', ''],
   ['Object.assign(item, tprItem(d)); ', ''],
+  ['    // Turno protegido (`turno-protegido.js`): su mensaje fijo; la marca queda aunque el envío falle.\n', ''],
+  ["tipoDePlan === 'proteger' ? conRecepcion(tprMensaje(d, usted, salio === true, ahora, nuevos)) : ", ''],
   ["tipoDePlan !== 'proteger' && enlaceCat", 'enlaceCat'],
   ["'bloqueado', 'proteger']", "'bloqueado']"],
 ]);
@@ -89,8 +91,7 @@ function sinPiezaDelTurno(js: string): string {
   return [...l.slice(0, i), ...l.slice(j)].join('\n');
 }
 const sinTurnoProtegido = (js: string): string => TURNO_APAGADO.reduce((t, [hoy, antes]) => t.split(hoy).join(antes), sinPiezaDelTurno(js))
-  .replace(PROTEGER, '').replace(SALIR, 'const salir = (plan, extra) => $1;')
-  .replace("  } else if (tipoDePlan !== 'nada') { // Un plan desconocido", "  } else if (tipoDePlan !== 'nada') {\n    // Un plan desconocido");
+  .replace(PROTEGER, '').replace(SALIR, 'const salir = (plan, extra) => $1;');
 /** Las tres expresiones de la cadena de envío, sin lo que les suma `reporte-protegido.mjs`. */
 function sinReporteProtegido(c: Flujo): void {
   for (const nombre of ['¿Reportar? (saliente)', '¿Meta aceptó?']) {

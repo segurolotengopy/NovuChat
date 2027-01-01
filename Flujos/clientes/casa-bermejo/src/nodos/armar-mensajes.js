@@ -508,9 +508,10 @@ if (puerta.ruta === 'sigue') {
     if (d.motivo === 'no_cancelo' && Array.isArray(d.lineas)) { nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle })); nuevos.nota = notaFicha(d); ev.nota = fichaAntes.nota; nuevos.entrega = d.entrega; ev.carrito = fichaAntes.carrito; ev.entrega = fichaAntes.entrega; }
     if (d.motivo === 'comprobante_sin_cotejo' && d.patch) { /* sin cotejo: el comprobante llegó; recepción lo ve */ }
     if (d.patch && typeof d.patch === 'object') { Object.assign(nuevos, d.patch); for (const k of Object.keys(d.patch)) ev[k] = fichaAntes[k]; }
-  } else if (tipoDePlan === 'proteger') { msgs = [conRecepcion(tprTexto(usted, salio === true))]; Object.assign(nuevos, tprCampos(d, ahora, salio === true));   // turno protegido (`turno-protegido.js`): la marca queda aunque el envío falle
-  } else if (tipoDePlan !== 'nada') { // Un plan desconocido jamás deja al cliente sin respuesta: la presentación mínima.
-    msgs = [texto(ctConIA(vdTextoFijo('saludoMinimo')))];   // el mínimo declara siempre la IA, aunque `saludoConIA` sea false
+  } else if (tipoDePlan !== 'nada') {
+    // Un plan desconocido jamás deja al cliente sin respuesta: la presentación mínima.
+    // Turno protegido (`turno-protegido.js`): su mensaje fijo; la marca queda aunque el envío falle.
+    msgs = [tipoDePlan === 'proteger' ? conRecepcion(tprMensaje(d, usted, salio === true, ahora, nuevos)) : texto(ctConIA(vdTextoFijo('saludoMinimo')))];   // el mínimo declara siempre la IA, aunque `saludoConIA` sea false
   }
 }
 

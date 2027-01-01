@@ -103,5 +103,10 @@ function tprDecision(tenant, leer, ficha, ahora) {
 function tprCampos(d, ahora, avisado) {
   return Object.assign({}, d.nueva ? { protegidaMs: ahora } : {}, avisado === true ? { protegidaAvisoMs: ahora } : {});
 }
+// El texto del turno protegido; de paso anota en `nuevos` lo que se guarda en la ficha.
+function tprMensaje(d, usted, avisado, ahora, nuevos) {
+  Object.assign(nuevos, tprCampos(d, ahora, avisado));
+  return tprTexto(usted, avisado);
+}
 // Lo que lleva el ítem del mensaje para el reporte al servidor (`reporte-protegido.mjs`): 'nueva' marca la conversación; 'sigue' solo mantiene el pase a una persona.
 function tprItem(d) { return d && d.tipo === 'proteger' ? { protegido: d.nueva ? 'nueva' : 'sigue' } : {}; }

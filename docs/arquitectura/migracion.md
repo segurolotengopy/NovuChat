@@ -17,7 +17,7 @@ estado `mudado`. Una mudanza **nunca publica**: mueve la carpeta con `git mv` y 
 | error-envio-incierto.json | . | barrido | ensamblador | M1 | por asignar (Principal) | pendiente | d5fb10f1-04b4d91d-26b88d12-be04b872-4f6c668c-40e5fdfe-941b8298-acdb720a |
 | novuchat-onboarding.json | . | congelado | ensamblador | M1 M6 M7 | por asignar (Principal) | pendiente | 1b446d46-a1fa5ed6-0d9f2cb6-75320c3f-12429fe5-718ac9c8-e7004ff1-8e6563f4 |
 | salida-de-persona.json | . | barrido | ensamblador | M1 M7 | por asignar (Principal) | pendiente | 9ea5248b-efae0df2-8537d34e-dc426f7f-d340d827-27a065b1-67aa4ff7-d3a215a7 |
-| shady-curi.json | clientes/shady-curi | demo | construir.mjs | ninguno (publicado el 24/12/2026) | por asignar (Principal) | mudado | 91cf04ec-403dca2a-8ed986da-06851ac4-b03ef16f-ed85245b-49318204-d9bb8ebc |
+| shady-curi.json | clientes/shady-curi | demo | construir.mjs | ninguno (publicado el 24/12/2026) | por asignar (Principal) | mudado | 46440824-5907f580-4458f969-7b222f62-4f3d23b9-790589a1-0802b815-b340b4e7 |
 | latido-n8n.json | . | barrido | ninguno | M1 | por asignar (Principal) | pendiente | 2f4160a4-4f1447ee-bf929d0f-1006e97d-8cc2e711-cb09925a-7ba38cb0-4e84282f |
 | sonda-modelo-gemini.json | . | barrido | ninguno | M1 | por asignar (Principal) | pendiente | 3fcf45bb-6bef9da6-8cb4fbdf-2d72ff40-853fce6b-22c2ead3-726d05ac-546d9453 |
 | subir-medios-rele.json | . | barrido | ensamblador | M1 | por asignar (Principal) | pendiente | 57be9a3d-3d7b58d2-505f14d1-a505a6c3-b9d9ee8f-2f5eb055-60cb5839-d80d2135 |
@@ -26,12 +26,12 @@ estado `mudado`. Una mudanza **nunca publica**: mueve la carpeta con `git mv` y 
 | qtaco-redireccion.qtaco-ruta-nueva.json | clientes/qtaco-redireccion | sin publicar | construir.mjs | M4 (excepción declarada) | Rearquitectura | mudado | f3765615-bf165adb-f4a40bf9-dd4a6f3b-e95d6594-45ddfb9d-7aad41ae-9699709a |
 | agenda-minima.v0.json | clientes/agenda-minima | vivo | construir.mjs | ninguno (M4 por variantes declaradas de esqueleto, B4) | Rearquitectura | mudado | 8bdfad1a-07f40e56-6bb56e0c-fb8a6b75-e0e12402-722075d9-912bbb95-b4c1d08e |
 | captacion-minima.novuchat.json | experimental/captacion-minima | congelado | construir.mjs | M1 M4 M5 M6 | por asignar (Principal) | pendiente | 943146c5-3f26ee81-c42da43d-36a7b608-481957b7-f738d0ab-f5395aa3-fad98b38 |
-| casa-bermejo.json | clientes/casa-bermejo | sin publicar | construir.mjs | M4 M5 (excepción declarada) | por asignar (Principal) | mudado | c081d1d9-de25159a-dcf66135-79148e1d-9bfd242b-088658c2-558c49b0-49d62125 |
+| casa-bermejo.json | clientes/casa-bermejo | sin publicar | construir.mjs | M4 M5 (excepción declarada) | por asignar (Principal) | mudado | ae7e4d6f-e0e3a44a-02d4a8da-c7437b79-2b923fbd-8689ba43-31a30d87-8d47004f |
 | chat-novuchat.novuchat.json | clientes/novuchat | vivo | construir.mjs | M6 (excepción declarada: medios); M4 por variantes declaradas de esqueleto (B4) | Rearquitectura | mudado | 279a34ab-9955be73-1fdddf79-f2997e06-ba6f740c-6197b607-9554faf2-5cbd707d |
 | recordatorio-bellido.v1.json | experimental/recordatorio-bellido | demo | ninguno | M1 M2 M7 | por asignar (Principal) | pendiente | 64289535-4c20a3b1-19b0ab05-b8f97460-a209e62a-b87b132a-ae0d06ff-3c9bb15a |
 | venta-minima.qtaco-3727.json | clientes/venta-minima | sin publicar | construir.mjs | M6 (excepción declarada: medios); M4 por variantes declaradas de esqueleto (B4) | Rearquitectura | mudado | 9f0041e9-f4efa853-22a478dc-aa2c95e5-7b970aaf-4214cc8f-81eb214f-7605a984 |
 | venta-minima.qtaco.json | clientes/venta-minima | vivo | construir.mjs | M6 (excepción declarada: medios); M4 por variantes declaradas de esqueleto (B4) | Rearquitectura | mudado | f16349f3-739a5dfe-8920b3d1-5e769a12-17165bdb-28b7896f-93fd0149-d1d233d5 |
-| walisuma.json | clientes/walisuma | vivo | construir.mjs | M4 M5 (excepción declarada) | Rearquitectura | mudado | 799f67d9-7de65711-5526c31a-c72f9397-7c710215-ba3ea74d-1e4eaba1-d3cabcf3 |
+| walisuma.json | clientes/walisuma | vivo | construir.mjs | M4 M5 (excepción declarada) | Rearquitectura | mudado | f2a7a025-d53e63d5-2a5a16f2-5f48f777-0bbd67ab-7ee22e28-c84516a6-9cab3db0 |
 
 ## Cómo se lee
 
