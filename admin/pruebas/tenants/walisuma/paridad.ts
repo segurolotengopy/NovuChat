@@ -147,6 +147,12 @@ const FRENO_DE_IMAGENES = (guion: string): DiferenciaDeclarada[] => [{
   porque: 'tanda 2, P5: el freno a la ráfaga de imágenes (`imagenesDeProducto.frenoMinutos`) deja en el estado del teléfono la marca `imagenFrenoHastaMs`; ningún mensaje, aviso ni llamada cambia',
   autorizadoPor: 'Andres, botones del 19/12/2026, tanda 2 de Walisuma (P5)',
 }];
+/** PEDIDO CERRADO SIN QR (01/01/2027, revisión del PR 1540): el estado del teléfono guarda la hora (`pedidoSinCobroMs`, vence a las 24 h). Ninguna salida cambia en los guiones; `saludo-con-modelo-caido.test.ts` prueba la conducta. */
+const PEDIDO_SIN_COBRO: DiferenciaDeclarada[] = ([['derivacion-por-motivo', ['20']], ['textos-del-pedido', ['86', '87', '88', '95']]] as [string, string[]][]).flatMap(([guion, tels]) => tels.map((n) => ({
+  guion, turno: 'final' as const, campo: `estado.sd.walisuma.591000000${n}.pedidoSinCobroMs`,
+  porque: 'un pedido cerrado sin QR deja la hora en el estado del teléfono, para que un saludo con el modelo caído siga pasando con recepción; ningún mensaje, aviso ni llamada cambia',
+  autorizadoPor: 'revisión de código del PR 1540 (01/01/2027); se confirma con el botón de fusión del PR',
+})));
 /**
  * EL RESCATE SIGUE EL PEDIDO (21/12/2026; PR #1395, ronda 2): cuando el texto del modelo se rechaza en un turno en que el pedido CAMBIÓ («quiero 1 …») o el cliente dio datos de la entrega (sin un QR abierto), el texto fijo ya no es el genérico «Cuéntenos un poco más de lo que busca…»
  * sino lo que falta del pedido («Para completar su pedido necesitamos: …», `frases.paraCompletar`) o, con la entrega completa, «Este es el resumen de su pedido:» (`frases.resumenDeSuPedido`), con el mismo resumen que el código ya agregaba. Un mensaje, igual que antes
@@ -308,6 +314,7 @@ export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [...DIFERENCIAS_DOS
   ...IMAGEN_SIN_COINCIDENCIA('derivacion-por-motivo', 16),
   ...QR_SOLO_PIEZAS_DECLARADAS,
   ...FRENO_DE_IMAGENES('derivacion-por-motivo'),
+  ...PEDIDO_SIN_COBRO,
   ...TEXTO_DE_RECHAZO('medios', 9),
   ...GUIONES_CON_MODELO.flatMap((g) => PRODUCTO_BUSCADO(g, 5)), ...PRODUCTO_BUSCADO('medios', 7),
   ...GUIONES_CON_MODELO.flatMap((g) => PROMPT_EN_POSITIVO(g, 5)), ...PROMPT_EN_POSITIVO('medios', 7),

@@ -54,7 +54,8 @@ describe('Walisuma: Claude falla y el cliente igual recibe el respaldo con el bo
   it('el nodo HTTP de Anthropic es el único doble del modelo: el Code «Conversar con el modelo» no está sustituido', () => {
     const m = crear({ modeloAnthropic: () => ({ error: { message: 'x', httpCode: '500' } }) });
     expect(NODO_ANTHROPIC).toBe('Conversar con el modelo (Anthropic)');
-    const t = hablar(m, ANA, mTexto('hola'));
+    // Hasta el 31/12/2026 esta prueba usaba «hola» y daba por bueno el pase: un saludo solo ya no pasa con la encargada (`saludo-con-modelo-caido.test.ts`), así que aquí va una consulta.
+    const t = hablar(m, ANA, mTexto('hola, ¿tienen mantas?'));
     expect(textos(t).join(' ')).toMatch(/Pasamos su consulta a nuestra encargada/);
   });
 

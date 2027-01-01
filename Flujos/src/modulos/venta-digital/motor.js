@@ -183,11 +183,21 @@ function vdDerivar(c, motivo) {
 }
 // Pidió más unidades de las que se pueden anotar (`pedRecortes`, 30/12/2026): el turno se resuelve otra vez SIN el texto del modelo (podría afirmar la cantidad pedida) y sin cerrar el pedido; `vdResolver` suma la frase, el botón y el aviso.
 const VD_RECORTES = { maximo: 100, anotada: (v) => vdFrase('cantidadAnotada', { NOMBRE: v.NOMBRE, CANTIDAD: v.CANTIDAD, PEDIDAS: v.PEDIDAS }), mas: (v) => vdFrase('cantidadMas', { N: v.N }), resto: () => vdFrase('cantidadPorConfirmar'), aviso: (v) => vdFrase('cantidadEnAviso', { NOMBRE: v.NOMBRE, PEDIDAS: v.PEDIDAS, CANTIDAD: v.CANTIDAD, FIGURAN: v.FIGURAN }), avisoTope: (v) => vdFrase('cantidadTopeEnAviso', { NOMBRE: v.NOMBRE, PEDIDAS: v.PEDIDAS, CANTIDAD: v.CANTIDAD }), masAviso: (v) => vdFrase('cantidadMasEnAviso', { N: v.N }) };
+// EL MODELO NO CONTESTÓ. Un mensaje que es SOLO un saludo, sin nada en curso, recibe por código la bienvenida del comercio (el saludo lo antepone «Armar mensajes» si aún no salió), sin pase ni aviso y en el mismo mensaje único.
+// En curso: carrito o entrega empezados, un cobro abierto, en revisión o recién vencido, un comprobante, una factura o un pedido cerrado sin QR de las últimas 24 h, o un pase con recepción dentro de la guarda de las consultas. Todo eso, y cualquier otro texto, pasa con recepción.
+function vdModeloCaido(c) {
+  const f = c.ficha, b = c.cobro, e = vdEntregaDeFicha(f.entrega);
+  const reciente = (ms, ventana) => ms > 0 && c.ahora - ms < (ventana || VD_PEDIDO_SIN_COBRO_MS);
+  const enCurso = f.carrito.length > 0 || f.qrCarrito.length > 0 || f.cierre || f.qrHastaMs > c.ahora || b.pendiente || b.enRevision || b.vencidoHaceMin !== null
+    || Object.keys(e).some((k) => !!e[k]) || reciente(f.comprobanteMs) || reciente(f.pedidoSinCobroMs) || reciente(f.avisoConsultaMs, VD_VENTANA_CONSULTA_MS) || (f.ultimoPedido !== null && reciente(f.ultimoPedido.ms));
+  if (enCurso || !VX_RE_SOLO_SALUDO.test(fvNorm(c.plan.textoCliente))) return vdDerivar(c, 'modelo_caido');
+  return { tipo: 'modelo', texto: vdTextoFijo('modeloSinRedaccion'), sinRedaccion: true, lineas: [], entrega: e, cierre: false, cambio: false, aviso: null, cancelarCobro: false, resumen: '' };
+}
 function vdResolverModelo(c) {
   const f = c.ficha;
   const p = c.plan;
   const j = cnJsonDeGemini(c.modeloResp);
-  if (!j || typeof j.texto !== 'string' || j.texto.trim() === '') return vdDerivar(c, 'modelo_caido');
+  if (!j || typeof j.texto !== 'string' || j.texto.trim() === '') return vdModeloCaido(c);
   j.texto = cmDecodificarEntidades(j.texto);
   const antes = vcLineas(f.carrito, c.vendibles, PED_TOPES).lineas;
   const lineas = Array.isArray(j.lineas) ? vcLineas(j.lineas, c.vendibles, PED_TOPES).lineas : antes;
