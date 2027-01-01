@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 
 export interface Exigencia { re: string; dura: boolean }
-export interface Turno { cliente: { texto: string }; accion?: 'ficha' | 'aviso'; ficha?: string; debe?: Exigencia[]; noDebe?: Exigencia[] }
+export interface Turno { cliente: { texto: string }; accion?: 'ficha' | 'aviso' | 'avisado'; ficha?: string; debe?: Exigencia[]; noDebe?: Exigencia[] }
 export interface Recorrido { id: string; accionFinal: 'respuesta' | 'pase_recepcion'; turnos: Turno[] }
 export interface Bateria { version: number; minimo: number; repeticiones: number; recorridos: Recorrido[] }
 
