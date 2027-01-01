@@ -262,8 +262,8 @@ function cqPresupuesto(lineas, catalogo) {
   const t = cqTope(lineas, catalogo);
   if (!t) return '';
   const nombres = (ps) => ps.map((p) => p.nombre + ' (' + p.precio + ')').join('; ') || 'ninguno';
-  return 'PRESUPUESTO DEL CLIENTE, ya calculado por el sistema (no escriba el monto: diga «su presupuesto»). ENTRAN: ' + nombres(t.entran) + '. LO SUPERAN: ' + nombres(t.superan)
-    + '. Diga que algo entra o que no hay nada solo según esta lista; si entra uno que cumple TODO lo que pidió (tipo, zona, dormitorios, mascotas, operación), ofrézcalo; si no, diga qué condición no se cumple y nombre como alternativa uno de los que ENTRAN.';
+  return 'PRESUPUESTO DEL CLIENTE, ya calculado por el sistema (en `texto`, en lugar del monto, escriba solo «su presupuesto»). ENTRAN: ' + nombres(t.entran) + '. LO SUPERAN: ' + nombres(t.superan)
+    + '. Guíese solo por esta lista para decir si algo entra o si falta. Si entra uno que cumple TODO lo que pidió (tipo, zona, dormitorios, mascotas, operación), ofrézcalo; de lo contrario diga qué condición falta y nombre como alternativa uno de los que ENTRAN.';
 }
 // ¿El cliente pidió otro TIPO de ítem que el nombrado («la casa de Achumani» cuando lo que hay es un departamento)? Los tipos salen del catálogo (primera palabra de `tipo`).
 // Tiene que PEDIRLO («la casa de…», «busco una casa»), no mencionarlo («estoy en casa», «vendo mi casa»), y no haber nombrado el ítem por un nombre propio.
