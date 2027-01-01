@@ -8,13 +8,14 @@
 > bitácora del mes. **Nunca contiene secretos**: solo estado, decisiones y
 > próximos pasos. (`Analisis/41` §5.5 y §9.4.)
 
-**Última actualización:** 2026-12-31, tarde. Armado desde git, GitHub, la bitácora y lo informado por la
+**Última actualización:** 2026-12-31, noche. Armado desde git, GitHub, la bitácora y lo informado por la
 Sesión Principal; `./scripts/estado-generado.sh` **no se corrió**. Publicaciones, pruebas por WhatsApp,
 staging y Meta son informados. Detalle en `bitacora/2026-12.md`.
 
 ## En producción
 
-- **Servidor y consola:** `v0.50.0` (`da1d9045c`). «Abrir CRM» y el retiro de contactos, apagados. La copia
+- **Servidor y consola:** `v0.50.2` (`a68815d9e`), con «Abrir CRM» (#1525) y Captación reservada a NovuChat (#1530);
+  el encendido de «Abrir CRM» lo lleva la sesión Consola. El retiro de contactos, apagado. La copia
   hacia el CRM propio, encendida en seis comercios desde el 28/12.
 - **Casa Bermejo:** vivo = `5d47ac69b`, 90 nodos (31/12 13:07). Guion vigente: versión 5 (desde el 30/12 12:30;
   anterior 4). Su nombre y su guion se leen de la base: publicar el flujo no los cambia. Probado el 31/12: una
@@ -28,6 +29,9 @@ staging y Meta son informados. Detalle en `bitacora/2026-12.md`.
   mensaje (15:17). Menores: «estuches para laptop» puede listar otras piezas; «portapasaportes» junto sale sin
   precios. Despedida por consola encendida para todos. Sin verificar en esta versión: pedido completo con QR, QR
   vencido y anuncio.
+- **Centurion (`shady-curi`):** vivo = `63cd3d41c`, 70 nodos (31/12 21:21); llega al cliente lo que redacta el
+  modelo. Probado en real 21:22 a 21:24 con siete frases. Menores: alguna frase redundante; sin verificar que
+  Shady haya leído el aviso de prueba.
 - **Consola (29/12 21:10):** sábado de Walisuma 10:00–17:00 y trato de Casa Bermejo «tú»; los asistentes
   todavía no leen esos dos datos.
 - **Alertas de fallas de n8n:** encendidas, también en Walisuma.
