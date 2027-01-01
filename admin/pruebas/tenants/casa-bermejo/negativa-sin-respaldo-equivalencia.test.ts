@@ -81,8 +81,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 31/12/2026: re-fijadas SOLO por la espera de la ráfaga de 8 s (botón de Andres): el tope de «Esperar ráfaga» y «Agrupar ráfaga» y el dato `esperaRafagaSeg`; sin cambio de nodos ni de mensajes.
   // 31/12/2026: re-fijadas porque los nodos Code salen SIN los comentarios de sus fuentes (mismo árbol sintáctico: `tenants/casa-bermejo/sin-comentarios.test.ts`); sin cambio de nodos ni de mensajes.
   // 01/01/2027: re-fijadas SOLO por el control de moneda, que lee el texto sin emojis (`texto-libre-del-modelo.js`: «Armar mensajes» y «Armar avisos»); sin cambio de nodos ni de mensajes.
-  'casa-bermejo.json': 'cb25eba3-4c35ced3-274dfddf-76831385-2b977f3b-a9a38ec4-070e1207-4b720f50'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': 'cfa1071c-dd4851b5-b448d290-3c915c63-b4dd5eae-67edfffe-6523e96d-100908e6'.replace(/-/g, ''),
+  // 01/01/2027: re-fijadas SOLO por el saludo suelto tras una pausa larga, que contesta el código (`atajos-de-turno.js`, una línea de «Decidir turno», dos de «Armar mensajes» y dos frases de «Config base»); sin cambio de nodos ni de mensajes.
+  'casa-bermejo.json': '5b7c1167-bb2c819c-0388e659-fe031442-f13823e9-b622944a-68ad44a9-88633445'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '9eba1886-e85667e8-fa16f09c-a501a9e1-41e81788-15efdbbd-75dc2744-4a41f0cc'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

@@ -91,8 +91,10 @@ describe('E2 · los datos del comercio de Casa Bermejo', () => {
     const del2412 = [...trozosDe(['pendiente', 'dudaCancelar', 'd.envioAparte', 'a.causa.http', 'a.causa.max_tokens', 'a.causa.refusal', 'a.causa.vacio', 'd.pendiente', 'd.dudaCancelar', 'd.dudaCancelarAr', 'd.anularSi', 'd.anularNo', 'd.domicilioAr'].map((k) => (DATOS['textos'] as J)[k])), ...trozosDe(['domicilio', 'pago_confirmado', 'anular_anotado'].flatMap((k) => [(DATOS['derivacionIntros'] as J)[k], (DATOS['motivosAviso'] as J)[k]])), ...trozosDe(['g.pagoQrEnviadoTu', 'g.pagoQrEnviadoUsted'].map((k) => frasesSalida[k]), true)];
     // 30/12/2026 (Andres, «Decirlo y pasar»): la cantidad recortada; textos NUEVOS, posteriores al código congelado.
     const deCantidad = [...trozosDe(['g.cantidadMas', 'g.cantidadPorConfirmar', 'g.cantidadEnAviso', 'g.cantidadTopeEnAviso', 'g.cantidadMasEnAviso', 'g.botonRecepcion'].map((k) => frasesSalida[k]), true), ...trozosDe([frasesE4['d.cantidadAnotada']], true), ...trozosDe([(DATOS['motivosAviso'] as J)['cantidad']])];
+    // 01/01/2027: el saludo suelto tras una pausa larga; textos NUEVOS, posteriores al código congelado.
+    const delSaludo = trozosDe(['g.saludoTrasPausaTu', 'g.saludoTrasPausaUsted'].map((k) => frasesSalida[k]), true);
     const hallados = TROZOS.filter((t) => enElCodigo(CODIGO_CONGELADO, t));
-    expect(TROZOS.filter((t) => !hallados.includes(t) && !nuevos.includes(t) && !deE4.includes(t) && !deC.includes(t) && !delPrompt.includes(t) && !deSilvana.includes(t) && !deSilvanaSalida.includes(t) && !del2312.includes(t) && !del2412.includes(t) && !deCantidad.includes(t))).toEqual([]);
+    expect(TROZOS.filter((t) => !hallados.includes(t) && !nuevos.includes(t) && !deE4.includes(t) && !deC.includes(t) && !delPrompt.includes(t) && !deSilvana.includes(t) && !deSilvanaSalida.includes(t) && !del2312.includes(t) && !del2412.includes(t) && !deCantidad.includes(t) && !delSaludo.includes(t))).toEqual([]);
   });
   it('NEGADO: ningún texto movido queda en el código propio de `src/`', () => {
     expect(TROZOS.filter((t) => enElCodigo(SRC, t))).toEqual([]);
