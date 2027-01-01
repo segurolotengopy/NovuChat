@@ -113,8 +113,18 @@ function fvCrearTenant(datos, fichaVigente, esRiesgo) {
       return k;
     },
     get aceptaUbicacion() { return leer('aceptaUbicacion') === true; },
+    // Protección de la conversación (28/12/2026): apagada salvo `true` exacto en los datos del comercio.
+    get protegeConversacion() { return leer('protegeConversacion') === true; },
     ventanaFueraDePaisMs: FV_VENTANA_FUERA_DE_PAIS_MS,
-    fichaVigente: fichaVigente,
+    // `protegidaMs` y `protegidaAvisoMs` (`core/conversacion/turno-protegido.js`) existen solo si se escribieron: sin ellos la ficha es la de siempre.
+    fichaVigente: (e, ahoraMs) => {
+      const f = fichaVigente(e, ahoraMs);
+      for (const k of ['protegidaMs', 'protegidaAvisoMs']) {
+        const ms = Number(e && e[k]) || 0;
+        if (ms > 0 && ahoraMs - ms <= FV_OLVIDO_MS) f[k] = ms;
+      }
+      return f;
+    },
     yaVisto: fvYaVisto,
     lineaCliente: fvLineaCliente,
     norm: fvNorm,

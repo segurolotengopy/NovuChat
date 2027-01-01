@@ -9,7 +9,8 @@ const from = String(turno.from || t.from || '');
 const ahora = Number(t.ahoraMs) || Date.now();
 const ficha = CN_TENANT.fichaVigente(cnFichaDe(cnMapaDeFichas(false).mapa, from), ahora);
 
-const salida = (turno.plan || {}).tipo === 'modelo' ? cnJsonDeGemini(cnPrimero('Conversar con el modelo')) : null;
+const protegido = tprDecision(CN_TENANT, cnPrimero, ficha, ahora);
+const salida = !protegido && (turno.plan || {}).tipo === 'modelo' ? cnJsonDeGemini(cnPrimero('Conversar con el modelo')) : null;
 const valida = !!salida && typeof salida.texto === 'string';
 if (valida) ['dia', 'horario', 'nombre', 'observaciones', 'datosBusqueda'].forEach((k) => { salida[k] = cqVacio(salida[k]); });
 let propiedad = null;
@@ -60,7 +61,7 @@ const disponibilidad = datos ? [datos.dia, datos.horario].filter(Boolean).join('
 const cambio = resultado.propiedad !== ficha.avisos.propiedad || disponibilidad !== ficha.avisos.disponibilidad;
 // Se mira el último aviso que SÍ salió. Una segunda búsqueda seguida (o la que el modelo ata al ítem ya avisado) no gasta el segundo aviso: queda para una visita u otro ítem.
 const mismaBusqueda = motivo === 'otra_busqueda' && (ficha.avisos.propiedad === '' || (ids.length === 1 && ids[0] === ficha.avisos.propiedad));
-const toca = (operador || motivo !== '') && (ficha.avisos.n === 0 || (motivo !== '' && !mismaBusqueda && ficha.avisos.n < 2 && cambio));
+const toca = protegido ? protegido.aviso.repetido !== true : (operador || motivo !== '') && (ficha.avisos.n === 0 || (motivo !== '' && !mismaBusqueda && ficha.avisos.n < 2 && cambio));
 if (!toca) return sin('');
 
 const prueba = cfg.modoPrueba === true;
@@ -71,7 +72,7 @@ if (!prueba && destino === from) return sin('mismo_numero');
 const clave = operador ? 'uso_extendido' : motivo;
 const etiquetas = cqDato('etiquetasEspeciales');
 const nombre = (datos && datos.nombre) || cqCampoSeguro(t.nombrePerfil, 80);
-const aviso = cqAviso(Object.assign({}, datos, {
+const aviso = protegido ? { texto: [TPR_AVISO, [nombre, '+' + from].filter(Boolean).join(' ')].join(': '), resumen: TPR_AVISO } : cqAviso(Object.assign({}, datos, {
   textos: cqDato('textos'), nombre: nombre, telefono: from, propiedad: propiedad,
   sinPropiedad: datos && datos.otraBusqueda ? etiquetas.otraBusqueda : etiquetas.sinDefinir,
   etapa: (etiquetas.etapas[4] || {}).nombre, motivoTexto: cqDato('motivosAviso')[clave] || clave,

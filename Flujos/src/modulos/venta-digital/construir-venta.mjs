@@ -53,6 +53,8 @@ import { soloLoAlcanzable } from '../../core/sin-agente/codigo-alcanzable.mjs';
 import { sinComentarios as quitarComentarios } from '../../core/sin-agente/sin-comentarios.mjs';
 import { armarVariante, leerProyecto, pegar } from '../../core/sin-agente/construir.mjs';
 import { injertar } from '../../core/sin-agente/envio.mjs';
+import { injertarReporteProtegido } from '../../core/sin-agente/reporte-protegido.mjs';
+import { hallazgosDeLaRevision, injertarRevisionDeTexto, NODOS_DE_LA_REVISION, protegeEnFicha, sinRevisionDeTexto } from '../../core/sin-agente/revision-de-texto.mjs';
 import { hallazgosCrm, injertarCrm, ramaCrm, rutasPaqueteCrmSenales, urlEncabezados, validarMapaCrm } from '../crm/construir-crm.mjs';
 import { hallazgosDelGuardado, injertarGuardado, NODOS_DE_INGESTA_DEL_GUARDADO, URL_DESCARGA_GUARDADO } from '../../core/sin-agente/guardado.mjs';
 import { hallazgosDelIndicador, injertarIndicador } from '../../core/indicador/indicador-escritura.mjs';
@@ -63,7 +65,7 @@ import { problemasDeReferencias } from '../../core/sin-agente/referencias.mjs';
 import { aplicarDatosDelManifiesto, declararDatosEnVivo } from '../../core/datos/datos-del-tenant.mjs';
 import { cargaConCarrito, hallazgosDelCarrito, injertarCarrito, marcadorDeRuta, WEBHOOK_DEL_CARRITO } from '../catalogo-web/carrito-del-catalogo.mjs';
 import { hallazgosDelControl, injertarControlDeRespaldo, NODOS_DEL_CONTROL, sinControlDeRespaldo } from '../../core/modelo/control-de-respaldo.mjs';
-import { NODOS_HTTP_DEL_CONTROL, hallazgosDelModelo, ID_DE_MODELO_CLAUDE, injertarModeloClaude, LLAMADA_DE_VENTA, nombreAnthropic, nombrePreparar, TIPO_CREDENCIAL_ANTHROPIC, URL_ANTHROPIC } from '../../core/modelo/modelo.mjs';
+import { NODO_REVISAR_TEXTO, NODOS_HTTP_DEL_CONTROL, hallazgosDelModelo, ID_DE_MODELO_CLAUDE, injertarModeloClaude, LLAMADA_DE_VENTA, nombreAnthropic, nombrePreparar, TIPO_CREDENCIAL_ANTHROPIC, URL_ANTHROPIC } from '../../core/modelo/modelo.mjs';
 import { hallazgosDeLaFicha, injertarFichaDelAnuncio, MARCADOR_URL, NODO_FICHA, NODO_PREGUNTA, NODOS_DE_LA_FICHA, PREFIJO_CREDENCIAL, RUTA } from '../campanas/ficha-del-anuncio.mjs';
 
 const AQUI_ARMADOR = dirname(fileURLToPath(import.meta.url));
@@ -499,7 +501,7 @@ export function crearArmadorDeVenta(manifiesto) {
     // Opción `verificadorInterno`: SOLO en su nodo y SOLO la constante exacta (el marcador ya pasó arriba).
     if (VERIFICADOR && nombreDelNodo === 'Verificar firma con el receptor') return url === VERIFICADOR;
     // Opción `modelo`: Anthropic SOLO en su nodo y SOLO con la URL exacta. Sin la opción, el anfitrión no está en la lista y se rechaza abajo.
-    if (MODELO && (nombreDelNodo === NODO_ANTHROPIC || (CONTROL && NODOS_HTTP_DEL_CONTROL.includes(nombreDelNodo)))) return url === URL_ANTHROPIC;
+    if (MODELO && (nombreDelNodo === NODO_ANTHROPIC || nombreDelNodo === NODO_REVISAR_TEXTO || (CONTROL && NODOS_HTTP_DEL_CONTROL.includes(nombreDelNodo)))) return url === URL_ANTHROPIC;
     // Opción `destinosDelAlias`: la expresión exacta de las dos llamadas con destino fijo.
     if (ALIAS && nombreDelNodo === 'Cotejar en el servidor' && url === URL_COTEJAR_EXPR) return true;
     if (ALIAS && nombreDelNodo === 'Avisar al servidor' && url === URL_AVISAR_EXPR) return true;
@@ -517,7 +519,9 @@ export function crearArmadorDeVenta(manifiesto) {
     const p = (n) => (n && n.parameters) || {};
     const conControl = CONTROL !== null && nodos.some((n) => NODOS_DEL_CONTROL.includes(n.name));
     const tope = opciones.tope ?? TOPE_DE_NODOS + (conControl ? NODOS_DEL_CONTROL.length : 0);
-    if (nodos.length > tope) h.push(`tiene ${nodos.length} nodos y el tope es ${tope}: si pasa, se rehace (el tope ya incluye los 9 del guardado de medios, excepción declarada por Andres el 29/10/2026 para el guardado de medios, +9 nodos: docs/versiones-por-cliente.md)`);
+    // La revisión de texto (`core/sin-agente/revision-de-texto.mjs`) solo existe con la protección encendida: sus 2 nodos se declaran aparte, como los del control.
+    const enTope = nodos.filter((n) => !NODOS_DE_LA_REVISION.includes(n.name)).length;
+    if (enTope > tope) h.push(`tiene ${enTope} nodos y el tope es ${tope}: si pasa, se rehace (el tope ya incluye los 9 del guardado de medios, excepción declarada por Andres el 29/10/2026 para el guardado de medios, +9 nodos: docs/versiones-por-cliente.md)`);
     // EL miniCRM (módulo `crm`): la rama completa, la credencial del tenant y las barreras del módulo (rangos que no llegan a la letra del diagnóstico del equipo, retención de ejecuciones en `none`).
     if (CRM) {
       for (const n of NODOS_DE_CRM) if (!nombres.has(n)) h.push(`miniCRM: falta el nodo «${n}»`);
@@ -666,11 +670,13 @@ export function crearArmadorDeVenta(manifiesto) {
     // Opción `fichaDelAnuncio` (solo producción): la salida «no es un medio» pasa por «¿Pedir la ficha del anuncio?», y este por «no» sigue a «Decidir turno».
     const conFicha = FICHA !== null && variante === 'produccion';
     const trasBajarMedio = conFicha ? NODO_PREGUNTA : 'Decidir turno';
+    // Con la protección encendida, entre «¿Conversar con el modelo?» y «Armar avisos» va la revisión de texto (la exige `hallazgosDeLaRevision`).
+    const directas = sinRevisionDeTexto({ nodes: nodos, connections: conex }).connections;
     for (const [de, aOriginal] of EMPALMES_DEL_PR3) {
       // Opción `modelo`: lo que entraba a la llamada a Gemini ahora entra al Code que prepara el pedido a Anthropic (la cadena hasta «Conversar con el modelo» la exige `hallazgosDelModelo`).
       let a = MODELO && aOriginal === LLAMADA_DE_VENTA.nodo ? nombrePreparar(LLAMADA_DE_VENTA.nodo) : aOriginal;
       if (de === '¿Bajar medio?' && aOriginal === 'Decidir turno') a = trasBajarMedio;
-      if (nombres.has(de) && nombres.has(a) && !(((conex[de] || {}).main) || []).some((o) => (o || []).some((x) => x.node === a))) h.push(`«${de}» no está conectado a «${a}»`);
+      if (nombres.has(de) && nombres.has(a) && !(((directas[de] || {}).main) || []).some((o) => (o || []).some((x) => x.node === a))) h.push(`«${de}» no está conectado a «${a}»`);
     }
     const hay = (n) => nombres.has(n);
     if (hay('Armar mensajes') && hay('Decidir turno') && !destinosDe('¿Bajar medio?', 1).includes(trasBajarMedio)) h.push(`«¿Bajar medio?» (salida «no es un medio») tiene que ir a «${trasBajarMedio}»`);
@@ -702,11 +708,12 @@ export function crearArmadorDeVenta(manifiesto) {
     if (MODELO) {
       // Opción `modelo`: la cadena común de Claude, completa y sin editar, con la credencial PEDIDA (por nombre, id vacío); ninguna otra credencial anthropicApi en el flujo.
       if (modelo && modelo.type === 'n8n-nodes-base.httpRequest') h.push('la opción «modelo» pide Claude y «Conversar con el modelo» sigue llamando a Gemini');
-      if (modelo) h.push(...hallazgosDelModelo(conControl ? sinControlDeRespaldo(flujo) : flujo, opcionesDelModeloClaude(MODELO, variante)));
+      if (modelo) h.push(...hallazgosDelModelo(sinRevisionDeTexto(conControl ? sinControlDeRespaldo(flujo) : flujo), opcionesDelModeloClaude(MODELO, variante)));
       if (conControl) h.push(...hallazgosDelControl(flujo, opcionesDelControl(variante)));
+      if (modelo) h.push(...hallazgosDeLaRevision(flujo, opcionesDelModeloClaude(MODELO, variante)));
       const llamada = por(NODO_ANTHROPIC);
       if (modelo && (!llamada || llamada.type !== 'n8n-nodes-base.httpRequest' || p(llamada).url !== URL_ANTHROPIC || String(p(llamada).method || '').toUpperCase() !== 'POST')) h.push(`«${NODO_ANTHROPIC}» tiene que ser un POST a ${URL_ANTHROPIC}`);
-      for (const n of nodos) if (n.name !== NODO_ANTHROPIC && !(conControl && NODOS_HTTP_DEL_CONTROL.includes(n.name)) && (Object.keys(n.credentials || {}).includes(TIPO_CREDENCIAL_ANTHROPIC) || p(n).nodeCredentialType === TIPO_CREDENCIAL_ANTHROPIC)) h.push(`«${n.name}» usa una credencial ${TIPO_CREDENCIAL_ANTHROPIC}: solo la lleva «${NODO_ANTHROPIC}»`);
+      for (const n of nodos) if (n.name !== NODO_ANTHROPIC && n.name !== NODO_REVISAR_TEXTO && !(conControl && NODOS_HTTP_DEL_CONTROL.includes(n.name)) && (Object.keys(n.credentials || {}).includes(TIPO_CREDENCIAL_ANTHROPIC) || p(n).nodeCredentialType === TIPO_CREDENCIAL_ANTHROPIC)) h.push(`«${n.name}» usa una credencial ${TIPO_CREDENCIAL_ANTHROPIC}: solo la lleva «${NODO_ANTHROPIC}»`);
     } else {
       if (modelo && !/^=?https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\//.test(String(p(modelo).url || ''))) h.push('«Conversar con el modelo» no llama a Gemini');
       // Sin la opción `modelo`, una credencial de Anthropic no tiene qué hacer en el flujo (nadie la pidió).
@@ -901,6 +908,7 @@ export function crearArmadorDeVenta(manifiesto) {
     const rep = plantilla.nodes.find((n) => n.name === 'Reportar mensaje (saliente)');
     if (!rep || typeof rep.parameters.jsonBody !== 'string' || !rep.parameters.jsonBody.includes('evento: m.evento')) throw new Error(`${donde}: la cadena común cambió: «Reportar mensaje (saliente)» ya no arma el cuerpo esperado`);
     rep.parameters.jsonBody = manifiesto.reporteSaliente;
+    injertarReporteProtegido(plantilla);
     // El GUARDADO de medios (módulo común, nunca copiado): cuelga de «Reportar mensaje (entrante)», debajo de todo; credenciales tomadas por nombre del flujo ya armado.
     injertarGuardado(plantilla, { guardarUrl: `https://${ANFITRION_CONSOLA}/guardarMedio` });
     // El GUARDADO de la imagen que el asistente ENVÍA (QR por media id): módulo común, cuelga de «Reportar mensaje (saliente)» y va debajo de todo (plan del 16/11/2026, bloque 2a).
@@ -938,6 +946,8 @@ export function crearArmadorDeVenta(manifiesto) {
     aplicarModeloDeVenta(flujo, MODELO, prueba ? 'prueba' : 'produccion');
     // Opción `controlDeRespaldo` (25/12/2026): solo con el dato del comercio en "true". Ausente o con otro valor, el flujo queda igual (+0 nodos).
     if (CONTROL && datos.configBase.controlDeRespaldo === 'true') injertarControlDeRespaldo(flujo, opcionesDelControl(prueba ? 'prueba' : 'produccion'));
+    // La protección de la conversación, encendida en los datos del comercio, revisa también lo que contesta el código. Apagada (lo de hoy), el flujo queda igual (+0 nodos).
+    if (MODELO && protegeEnFicha(((flujo.nodes.find((n) => n.name === 'Config base') || {}).parameters.assignments.assignments.find((x) => x.name === 'ficha') || {}).value)) injertarRevisionDeTexto(flujo, opcionesDelModeloClaude(MODELO, prueba ? 'prueba' : 'produccion'));
     if (!sinMarcas(flujo, false)) throw new Error(`${donde}: quedó una marca @@ sin reemplazar`);
     return JSON.stringify(flujo, null, 2) + '\n';
   }

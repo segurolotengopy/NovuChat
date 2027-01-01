@@ -32,7 +32,7 @@ const ficha = CN_TENANT.fichaVigente(cnFichaDe(cnMapaDeFichas(false).mapa, from)
 const esAr = ceMercadoDePrefijo(from) === 'AR';
 // Dos mensajes seguidos (30/12/2026): ¿otra ejecución contesta un entrante anterior presentándose? Lo que aquí recibe un texto fijo sin saludo (despedida, texto de código, baja: las MISMAS funciones que lo deciden abajo) no cuenta.
 const sinPresentarse = (f) => { const x = f.tipo === 'text' ? vxNs.sinNotaDelSitio(String(f.texto || '')) : '', a = atAtajo({ n: vcNorm(x), texto: x, ultimoMs: ficha.ultimoMs, carrito: ficha.carrito }); return x !== '' && (bjPideBaja(x) || (a !== null && (a.tipo === 'despedida' || a.tipo === 'texto_codigo'))); }; const otroSaluda = () => stOtroSaluda(((cnPrimero('Consultar ráfaga') || {}).rafaga || {}).fragmentos, String(t.mensajeId || ''), ((cnPrimero('Agrupar ráfaga') || {}).rafaga || {}).ids, sinPresentarse);
-const salir = (plan, extra) => [{ json: Object.assign({ plan: plan, from: from, textoCliente: textoDelTurno, llamarModelo: false, cuerpoModelo: null, modelo: vxModelo(base) }, ficha.saludado || !otroSaluda() ? {} : { otroSaluda: true }, extra || {}) }];
+const salir = (plan, extra) => tprSalida([{ json: Object.assign({ plan: plan, from: from, textoCliente: textoDelTurno, llamarModelo: false, cuerpoModelo: null, modelo: vxModelo(base) }, ficha.saludado || !otroSaluda() ? {} : { otroSaluda: true }, extra || {}) }], { tenant: CN_TENANT, ficha: ficha, ahora: ahora, escrito: t.riesgoEscrito, texto: textoDelTurno });
 
 // 0. La puerta cerrada: nada de modelo, de medios ni de cobro. Quien responde (suspendido, operador) lo arma «Armar mensajes» desde la puerta.
 if (puerta.ruta !== 'sigue') return salir({ tipo: 'nada' });

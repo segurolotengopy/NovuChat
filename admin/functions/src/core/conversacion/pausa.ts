@@ -137,3 +137,28 @@ export function conPausa<T extends { estado: string }>(atencion: T, pausada: boo
   if (!pausada) return atencion;
   return { ...atencion, estado: 'bloqueado', ...('mensajeFijo' in atencion ? { mensajeFijo: null } : {}) };
 }
+
+/**
+ * Cuándo una PERSONA devolvió al asistente una conversación protegida, o `null`. Solo la devolución manual y posterior a la marca (`riesgoEn`):
+ * la que vence por inactividad o por la ventana no dice que alguien la haya atendido. Una marca nueva es posterior y vuelve a proteger.
+ */
+export function proteccionLevantadaEn(turnoCrudo: unknown, riesgoEn: unknown): number | null {
+  const marca = milisegundosDeMomento(riesgoEn);
+  const lectura = leerTurno(turnoCrudo);
+  if (marca === null || lectura.estado !== 'ok') return null;
+  const { responde, motivoDevolucion, devueltoEn } = lectura.turno;
+  return responde === 'asistente' && motivoDevolucion === 'manual' && devueltoEn !== undefined && devueltoEn > marca ? devueltoEn : null;
+}
+
+/** Hasta cuándo interesa una marca: lo que puede durar una ráfaga (`rafaga.ts`, `VENTANA_PROPIA_MS`). */
+const MARCA_RECIENTE_MS = 60_000;
+
+/**
+ * Cuándo se puso una marca (`riesgoEn`) reciente que nadie levantó, o `null`. Es la hora exacta (`ts`) del entrante que la trajo: con ella el flujo
+ * sabe si vino en uno de los mensajes de la ráfaga que está contestando. Solo viaja en la respuesta al flujo; no va a registros.
+ */
+export function proteccionMarcadaEn(turnoCrudo: unknown, riesgoEn: unknown, ahoraMs: number): number | null {
+  const marca = milisegundosDeMomento(riesgoEn);
+  if (marca === null || ahoraMs - marca > MARCA_RECIENTE_MS) return null;
+  return proteccionLevantadaEn(turnoCrudo, riesgoEn) === null ? marca : null;
+}

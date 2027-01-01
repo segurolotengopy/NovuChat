@@ -49,7 +49,7 @@ describe('el dato REAL de Casa Bermejo (`saludoConIA: false`): el saludo dice «
     const flujo = JSON.parse(JSON.stringify(PRODUCCION)) as Flujo;
     const n = (flujo.nodes as unknown as J[]).find((x) => x['name'] === 'Armar mensajes') as J;
     const p = n['parameters'] as J;
-    const ORIGINAL = 'const d = vxResolver(c);';
+    const ORIGINAL = 'const d = tprDecision(CN_TENANT, cnPrimero, c.ficha, c.ahora) || vxResolver(c);';
     expect(String(p['jsCode'])).toContain(ORIGINAL);
     p['jsCode'] = String(p['jsCode']).replace(ORIGINAL, "const d = Object.assign({}, vxResolver(c), { tipo: 'plan_que_no_existe' });");
     for (const saludoConIA of [false, true]) {

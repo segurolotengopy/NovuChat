@@ -15,7 +15,9 @@ if (from !== '' && from === cnDigitos(cfg.numeroRecepcion)) {
 }
 
 let texto = '';
-const salir = (plan, cuerpoModelo) => [{ json: { plan: plan, from: from, textoCliente: texto, llamarModelo: !!cuerpoModelo, cuerpoModelo: cuerpoModelo || null, modelo: cfg.modelo } }];
+const fichaDelTurno = CN_TENANT.fichaVigente(cnFichaDe(cnMapaDeFichas(false).mapa, from), ahora);
+const salir = (plan, cuerpoModelo) => tprSalida([{ json: { plan: plan, from: from, textoCliente: texto, llamarModelo: !!cuerpoModelo, cuerpoModelo: cuerpoModelo || null, modelo: cfg.modelo } }],
+  { tenant: CN_TENANT, ficha: fichaDelTurno, ahora: ahora, escrito: t.riesgoEscrito, texto: texto });
 const fijo = (clave) => salir({ tipo: 'fijo', clave: clave });
 if (puerta.ruta !== 'sigue') return salir({ tipo: 'nada' });
 if (t.fueraDePais === true) return salir({ tipo: 'fuera_pais' });
@@ -39,7 +41,7 @@ if (esVisual && texto === '') return fijo(t.esDocumento === true ? 'documento' :
 if (texto === '' || (!esAudio && !esVisual && t.categoria !== 'conversacion')) return fijo('cortes');
 if (ctPideIdentidad(texto, fvNorm) || cqPideIdentidad(texto, cqDato('botonDerivacion').nombre)) return salir({ tipo: 'identidad' });
 
-const ficha = CN_TENANT.fichaVigente(cnFichaDe(cnMapaDeFichas(false).mapa, from), ahora);
+const ficha = fichaDelTurno;
 const anuncio = fvLinea([t.anuncioTitular, t.anuncioCuerpo].filter(Boolean).join(' '), 300);
 const catalogo = cqDato('catalogo').map((p) => {
   const { archivo, etiqueta, resumen, ...resto } = p;

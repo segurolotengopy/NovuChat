@@ -4,7 +4,7 @@ import { REGION } from './core/region.js';
 import {
   alTurnoCampanas, crmParaElFlujo, alTurnoCaptacion, alTurnoCobroDeVenta, alTurnoSena, alTurnoInventario,
   despuesDelTurnoPedidos, solicitudDelTurno, montoUtilizable, enlaceDeLaCartaDelTurno, catalogoParaElModelo,
-  sigueVigente, vigentesParaElPrompt, anotarEventosCrmDelTurno, separarNoContactar, type ContextoDeCobro,
+  sigueVigente, vigentesParaElPrompt, anotarEventosCrmDelTurno, camposSinPedido, separarNoContactar, type ContextoDeCobro,
 } from './ganchos.js';
 // F3b-1a y F3b-1b (05/10/2026): la solicitud, el tiempo y los predicados de cobro se
 // mudaron a `modulos/agenda/`, `core/turno/tiempo.ts` y `modulos/cobros/alCierre.ts`
@@ -28,7 +28,7 @@ import { validarRafaga, leerRafaga, tomarCupoDeRafaga } from './core/conversacio
 // campos en los MISMOS create/set de la transacción: cero lecturas ni escrituras
 // nuevas y cero mensajes. Los escribe el Core para todos los comercios, inertes.
 import { inactividadMsDeFicha, turnoEfectivo } from './core/conversacion/turno.js';
-import { decidirPausa, persistirVencimientoDeIngesta, conPausa, estaBloqueada, camposDeRenovacion } from './core/conversacion/pausa.js';
+import { decidirPausa, persistirVencimientoDeIngesta, conPausa, estaBloqueada, camposDeRenovacion, proteccionLevantadaEn, proteccionMarcadaEn } from './core/conversacion/pausa.js';
 import { BLOQUEO_DE_CARRERA_MS } from './core/conversacion/salidaPersona.js';
 import { camposDeConversacionPorMensaje, camposDeMensajeIndexado } from './core/conversacion/derivados.js';
 import {
@@ -63,7 +63,7 @@ import {
   aplicarRespuestaDeCampana, campanaIdValido, contextoIdValido, hechosDeCampana, normalizarRespuestaDeCampana, respuestaPorValida,
 } from './core/conversacion/bajas.js';
 import {
-  aplicarTransferencia, limpiezaDePase, marcaDePase, marcaVigente, motivoDelPase, motivoDeTransferencia,
+  aplicarTransferencia, limpiezaDePase, marcaDePase, marcaVigente, motivoDelPase, motivoDeTransferencia, paseSinLinea, tocaMarcar,
 } from './core/turno/transferencia.js';
 import { aplicarEventoDeFactura, codigoDePedidoValido, ultimoPedidoParaElFlujo } from './core/turno/facturaPedido.js';
 
@@ -210,12 +210,14 @@ interface Entrante {
    */
   reglaCobro?: 2;
   /**
-   * SEÑAL DE CRISIS (05/11/2026), solo con `no_contactar`: el flujo detectó una posible crisis
+   * SEÑAL DE CRISIS (05/11/2026), con `no_contactar` o en cualquier saliente: el flujo detectó una posible crisis
    * emocional de la persona. La ingesta escribe `riesgoEn` en la conversación (solo el servidor la
    * escribe; la consola no la apaga) y `reclamarRescates` nunca le escribe a ese contacto. Cualquier otro
-   * valor, o un `riesgo` sin `no_contactar`, se ignora sin error.
+   * valor, o un `riesgo` en un entrante con otro evento, se ignora sin error.
    */
   riesgo?: true;
+  /** El flujo lleva la protección de la conversación: la respuesta a este entrante puede traer `proteccionMarcadaEn` y `proteccionLevantadaEn`. Sin esto, es la de siempre. */
+  proteccion?: true;
   referencia?: string;
   calendario?: string;
   /**
@@ -346,7 +348,9 @@ function normalizar(cuerpo: unknown): Entrante | null {
   const motivo = evento === 'transferido' ? motivoDeTransferencia(c['motivo']) : undefined;
   // El pase de un saliente: en un entrante se ignora y con otra forma también (el mensaje se cuenta igual).
   const pase = direccion === 'saliente' ? motivoDelPase(c['pase']) : undefined;
-  const riesgo = evento === 'no_contactar' && c['riesgo'] === true ? true as const : undefined;
+  // En un saliente vale con cualquier evento, o sin ninguno: el del turno (un pago) queda como está.
+  const riesgo = (evento === 'no_contactar' || direccion === 'saliente') && c['riesgo'] === true ? true as const : undefined;
+  const proteccion = direccion === 'entrante' && c['proteccion'] === true ? true as const : undefined;
   // Solo el código: cualquier otro campo del cuerpo (razón social, NIT) se ignora y no se guarda.
   const codigoPedido = evento === 'factura_dada' || evento === 'factura_sin'
     ? codigoDePedidoValido(c['codigoPedido']) ?? undefined : undefined;
@@ -398,6 +402,7 @@ function normalizar(cuerpo: unknown): Entrante | null {
            ...(evento ? { evento } : {}),
            ...(reglaCobro ? { reglaCobro } : {}),
            ...(riesgo ? { riesgo } : {}),
+           ...(proteccion ? { proteccion } : {}),
            ...(codigoPedido ? { codigoPedido } : {}),
            ...(motivo ? { motivo } : {}),
            ...(pase ? { pase } : {}),
@@ -935,9 +940,10 @@ export const ingesta = onRequest(
     // La línea de Bitácora de una marca la escribe la misma transacción. Solo vale en un saliente.
     if (mensaje.evento === 'transferido') {
       const r = mensaje.direccion === 'saliente'
-        ? await aplicarTransferencia(db, refConversacion, mensaje.motivo, Date.now(), inactividadMsDeFicha(ficha))
+        ? await aplicarTransferencia(db, refConversacion, mensaje.motivo, Date.now(), inactividadMsDeFicha(ficha),
+          mensaje.riesgo ? (conv) => ({ noContactar: true, riesgoEn: Timestamp.now(), ...camposSinPedido(ficha, conv) }) : undefined)
         : { resultado: 'rechazada', motivo: 'no_saliente' } as const;
-      if (r.resultado === 'rechazada') {
+      if (r.resultado === 'rechazada' && !paseSinLinea(mensaje.motivo)) {
         await registrar(tenantId, {
           tipo: 'entrada_descartada', resultado: 'rechazado', canal: 'sistema',
           telefono: mensaje.telefono, codigo: `transf_${r.motivo}`,
@@ -1112,7 +1118,7 @@ export const ingesta = onRequest(
       // «NO CONTACTAR», PARA EL CRM (28/12/2026): ¿lo pidió el cliente o el turno pasó a una persona? Lee antes de escribir, y solo
       // con un saliente que trae la marca. No cambia qué mensajes automáticos se frenan.
       const { pedido: pidioNoContactar, campos: camposDelPedido } = await separarNoContactar(tx, refConversacion, {
-        tenantId, ficha, conversacion: conversacion.data(), evento: mensaje.evento, direccion: mensaje.direccion,
+        tenantId, ficha, conversacion: conversacion.data(), evento: mensaje.riesgo ? 'no_contactar' : mensaje.evento, direccion: mensaje.direccion,
         tipo: mensaje.tipo, texto: mensaje.texto, riesgo: mensaje.riesgo, ahoraMs,
       });
       const previasDelMes = Number(metricasDoc?.get('conversaciones'));
@@ -1227,6 +1233,10 @@ export const ingesta = onRequest(
         ? decidirPausa(conversacion.get('turno'), conversacion.get('ultimoEntranteEn'), ahoraMs, inactividadMsDeFicha(ficha)) : null;
       if (pausa) persistirVencimientoDeIngesta(tx, db, tenantId, refConversacion, idConversacion, pausa, ahoraMs);
       const pausadaPorPersona = pausa?.pausada === true;
+      // Una persona atendió y devolvió una conversación protegida: el asistente vuelve a atender. `riesgoEn` y `noContactar` quedan como estaban.
+      const levantadaEn = mensaje.proteccion && !pausadaPorPersona ? proteccionLevantadaEn(conversacion.get('turno'), conversacion.get('riesgoEn')) : null;
+      // Una marca reciente, de un mensaje anterior a este: el flujo decide si es de la misma ráfaga.
+      const marcadaEn = mensaje.proteccion && !pausadaPorPersona ? proteccionMarcadaEn(conversacion.get('turno'), conversacion.get('riesgoEn'), ahoraMs) : null;
       // D-R1 (`pausa.ts`): el primer entrante tras Retomar renueva `turno.actividadPersonaEn`. Se suma a la
       // escritura de la conversación de la rama de corte y de la normal (la del contacto bloqueado no decide pausa).
       const renovacionDeRetomada = camposDeRenovacion(pausa, ahoraMs);
@@ -1235,11 +1245,16 @@ export const ingesta = onRequest(
       // un contacto bloqueado no se le marca (igual que con el evento `transferido`), ni a una conversación que
       // ya tiene una persona (turno vigente). Sin lecturas nuevas.
       const marcaDelPaseVigente = marcaVigente(conversacion.get('necesitaHumano'), conversacion.get('necesitaHumanoEn'), ahoraMs);
-      const paseNuevo = mensaje.pase !== undefined && !estaBloqueada(conversacion.get('bloqueada')) && !marcaDelPaseVigente
+      const paseNuevo = mensaje.pase !== undefined && !estaBloqueada(conversacion.get('bloqueada')) && tocaMarcar(conversacion, mensaje.pase, ahoraMs)
         && turnoEfectivo(conversacion.get('turno'), { ultimoEntranteEn: conversacion.get('ultimoEntranteEn') },
           ahoraMs, inactividadMsDeFicha(ficha)).veredicto.motivo !== 'tomado'
         ? mensaje.pase : null;
-      const camposDelPase = paseNuevo !== null ? marcaDePase(ahoraMs) : {};
+      const camposDelPase = paseNuevo !== null ? marcaDePase(ahoraMs, paseNuevo, conversacion) : {};
+
+      // `riesgoEn` se escribe en las tres ramas (contacto bloqueado, corte y normal): solo excluye a la conversación de lo automático.
+      // Lleva la misma hora que el mensaje: así se sabe cuál la trajo (`proteccionMarcadaEn`).
+      const tsDelMensaje = Timestamp.now();
+      const camposDeRiesgo = mensaje.riesgo ? { riesgoEn: tsDelMensaje } : {};
 
       // EL MENSAJE SE GUARDA SIEMPRE, también cortado: el comercio tiene que
       // ver QUIÉN le escribió mientras el asistente no atendía.
@@ -1306,7 +1321,7 @@ export const ingesta = onRequest(
         direccion: mensaje.direccion,
         tipo: mensaje.tipo,
         texto: mensaje.texto,
-        ts: Timestamp.now(),
+        ts: tsDelMensaje,
         ...(mensaje.idMeta ? { idMeta: mensaje.idMeta } : {}),
         // `tenantId` es el MISMO que arma la ruta `tenants/${tenantId}/...` de
         // `refConversacion` (sale de la ruta autenticada, nunca del cuerpo): la
@@ -1332,6 +1347,7 @@ export const ingesta = onRequest(
           ...derivadosDeConversacion(),
           // Aquí no se enciende `noContactar`: solo se acepta quitar `noContactarSinPedido` ante un pedido.
           ...(pidioNoContactar ? camposDelPedido : {}),
+          ...camposDeRiesgo,
         }, { merge: true });
         escribirMensaje();
         const sinConteo = {
@@ -1368,6 +1384,7 @@ export const ingesta = onRequest(
           ...renovacionDeRetomada,
           ...camposDelPase,
           ...(pidioNoContactar ? camposDelPedido : {}), // como en la rama de contacto bloqueado
+          ...camposDeRiesgo,
         }, { merge: true });
         escribirMensaje();
         // CRM externo: el aviso a la bandeja de salida, en esta misma transacción (solo escribe; con el módulo apagado no hace nada).
@@ -1488,11 +1505,11 @@ export const ingesta = onRequest(
         // NO CONTACTAR (bloque 4): el paciente pidió que no le escriban, o el
         // turno pasó a una persona. Solo se ENCIENDE desde acá; apagarlo es un
         // acto de una persona del negocio, desde la consola.
-        ...(mensaje.evento === 'no_contactar' ? { noContactar: true } : {}),
+        ...(mensaje.evento === 'no_contactar' || mensaje.riesgo ? { noContactar: true } : {}),
         // Al lado, `noContactarSinPedido` si consta que el cliente no lo pidió: solo la lee la réplica al CRM.
         ...camposDelPedido,
         // Con la señal de crisis, además, `riesgoEn`: solo se ENCIENDE o se renueva desde acá.
-        ...(mensaje.evento === 'no_contactar' && mensaje.riesgo ? { riesgoEn: Timestamp.fromMillis(ahoraMs) } : {}),
+        ...camposDeRiesgo,
         // Derivados de Conversaciones (H1): trozos del teléfono y palabras del
         // nombre siempre; ultimoEntranteEn, ventanaVenceEn, noLeidos y sinLeer
         // SOLO con un entrante. Van al final y no pisan ningún campo de arriba
@@ -1621,7 +1638,7 @@ export const ingesta = onRequest(
         evento: mensaje.evento, pidioNoContactar, aviso,
         respuestaCampana: mensaje.respuestaCampana, campanaEnvioId: mensaje.campanaEnvioId, resultadoDeCampana,
       });
-      return { atencion, aviso, avisoConsumo, conteo, servicio, corte, cortado: false, conModalidad, pausadaPorPersona, bloqueadoPorContacto: false, pedidos,
+      return { atencion, aviso, avisoConsumo, conteo, servicio, corte, cortado: false, conModalidad, pausadaPorPersona, levantadaEn, marcadaEn, bloqueadoPorContacto: false, pedidos,
         paseNuevo, conversacion: conversacionDelTurno };
     });
 
@@ -1701,8 +1718,8 @@ export const ingesta = onRequest(
       // encender el corte.
       // Contacto bloqueado: no se leyó nada del servicio, así que ni el log ni la respuesta lo afirman.
       ...(veredicto.bloqueadoPorContacto ? {} : { servicio: servicio.estado, servicioMotivo: servicio.motivo }),
-      // El TAMAÑO del texto, nunca el texto.
-      tamanoTexto: mensaje.texto.length,
+      // El TAMAÑO del texto, nunca el texto, y solo el del cliente: el de un saliente es contenido que no se reporta.
+      ...(mensaje.direccion === 'entrante' ? { tamanoTexto: mensaje.texto.length } : {}),
     });
 
     await registrar(tenantId, {
@@ -1713,13 +1730,13 @@ export const ingesta = onRequest(
       ...(veredicto.cortado ? { codigo: 'cortado' } : veredicto.bloqueadoPorContacto ? { codigo: 'bloqueado' } : {}),
       telefono: mensaje.telefono,
       conversacionId: idConversacion,
-      // El TAMAÑO del texto, nunca el texto.
-      tamanoTexto: mensaje.texto.length,
+      // El TAMAÑO del texto, nunca el texto, y solo el del cliente: igual en TODOS los salientes, sin excepciones.
+      ...(mensaje.direccion === 'entrante' ? { tamanoTexto: mensaje.texto.length } : {}),
       ...(typeof peticion.body === 'object' && peticion.body !== null
           && typeof (peticion.body as Record<string, unknown>)['latenciaMs'] === 'number'
         ? { latenciaMs: (peticion.body as Record<string, number>)['latenciaMs'] } : {}),
     });
-    if ('paseNuevo' in veredicto && veredicto.paseNuevo) {
+    if ('paseNuevo' in veredicto && veredicto.paseNuevo && !paseSinLinea(veredicto.paseNuevo)) {
       // Una línea por pase: solo la transacción que puso la marca llega aquí.
       await registrar(tenantId, {
         tipo: 'transferencia_humano', resultado: 'ok', canal: 'whatsapp',
@@ -1789,6 +1806,9 @@ export const ingesta = onRequest(
       // sin pausa, las claves son las de siempre.
       avisarRecepcion: veredicto.pausadaPorPersona || veredicto.bloqueadoPorContacto ? '' : veredicto.aviso,
       ...(veredicto.pausadaPorPersona ? { pausadoPorPersona: true } : {}),
+      // Solo si una persona devolvió la conversación después de la marca (28/12/2026); lo lee `core/conversacion/revision-de-texto.js`.
+      ...(veredicto.levantadaEn ? { proteccionLevantadaEn: new Date(veredicto.levantadaEn).toISOString() } : {}),
+      ...(veredicto.marcadaEn ? { proteccionMarcadaEn: new Date(veredicto.marcadaEn).toISOString() } : {}),
       // Contacto bloqueado (31/10/2026): silencio total. Solo la clave se agrega, y solo con bloqueo.
       ...(veredicto.bloqueadoPorContacto ? { bloqueadoPorContacto: true } : {}),
       // PR-B (E1): lo que la ingesta decidió de la respuesta a la campaña. Solo con `campana_respuesta` entrante; sin él, la respuesta

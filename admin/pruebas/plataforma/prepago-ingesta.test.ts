@@ -60,8 +60,8 @@ const MES_UTC = (ms: number) => new Date(ms).toISOString().slice(0, 7);
 
 interface Respuesta { codigo: number; cuerpo: Record<string, unknown> }
 
-async function mensaje(telefono: string, direccion: 'entrante' | 'saliente', texto = 'hola, quiero reservar'): Promise<Respuesta> {
-  const cuerpo = { telefono, direccion, tipo: 'text', texto };
+async function mensaje(telefono: string, direccion: 'entrante' | 'saliente', texto = 'hola, quiero reservar', extra: Record<string, unknown> = {}): Promise<Respuesta> {
+  const cuerpo = { telefono, direccion, tipo: 'text', texto, ...extra };
   const cabeceras: Record<string, string> = {
     'x-novuchat-numero': NUMERO, authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json',
   };
@@ -253,6 +253,21 @@ describe('Corte aplicado: la bandera del tenant encendida', () => {
     modalidad: 'prepago', plan: 'crecimiento', limites: limitesDe('crecimiento'), periodoPagado: HACE_DOS_MESES,
     corteActivo: true,
   };
+
+  it('protección de la conversación con el servicio cortado: queda fuera de lo automático y nada más cambia', async () => {
+    await plataforma(true);
+    await fijarCuenta({ modalidad: 'prepago', plan: 'crecimiento', limites: limitesDe('crecimiento'), periodoPagado: HACE_DOS_MESES });
+    const [t, o] = ['591000000391', '591000000392'];
+    const [rt, ro] = [await mensaje(t, 'entrante', undefined, { evento: 'no_contactar', riesgo: true }), await mensaje(o, 'entrante')];
+    expect(rt.cuerpo['servicio']).toMatchObject({ estado: 'cortado' });
+    expect(rt).toEqual(ro);
+    const [c, comun] = [await conversacion(t), await conversacion(o)];
+    expect(c['riesgoEn']).toBeDefined();
+    expect(Object.keys(c).filter((k) => k !== 'riesgoEn').sort()).toEqual(Object.keys(comun).sort());
+    const lineas = (await db.collection(`tenants/${T}/bitacora`).get()).docs.map((d) => d.data());
+    const de = (x: string) => lineas.filter((l) => l['conversacionId'] === `wa_${x}`).map((l) => [l['tipo'], l['resultado'], l['codigo']]);
+    expect(de(t)).toEqual(de(o));
+  });
 
   it('200 con `cortado`, el mensaje se guarda, ningún contador se mueve, pérdidas una vez por teléfono, `corte_servicio` una vez', async () => {
     await plataforma(false);

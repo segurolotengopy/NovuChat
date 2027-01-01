@@ -32,6 +32,19 @@ const ETQ = 'interno: etiqueta de estado del CRM (no llega al cliente)';
 
 // EXCEPCIONES_AQUI
 export const EXCEPCIONES_POSITIVO: ExcepcionPositivo[] = [
+  // Expresiones (se reconocen por su `(?`): la pieza no tiene ningún texto para el cliente.
+  { archivo: "Flujos/src/core/conversacion/proteccion-de-conversacion.js", fragmento: "(?! (?:", porque: DET },
+  { archivo: "Flujos/src/core/conversacion/proteccion-de-conversacion.js", fragmento: "e )?(?:", porque: DET },
+  { archivo: "Flujos/src/core/conversacion/proteccion-de-conversacion.js", fragmento: "|\\\\b(?:", porque: DET },
+  { archivo: "Flujos/src/core/conversacion/proteccion-de-conversacion.js", fragmento: "(?: (?:", porque: DET },
+  { archivo: "Flujos/src/core/conversacion/proteccion-de-conversacion.js", fragmento: "(?<!\\\\b", porque: DET },
+  { archivo: "Flujos/src/core/conversacion/proteccion-de-conversacion.js", fragmento: "(?:si n", porque: DET },
+  { archivo: "Flujos/src/core/conversacion/proteccion-de-conversacion.js", fragmento: "(?:me|nos)", porque: DET },
+  { archivo: "Flujos/src/core/conversacion/proteccion-de-conversacion.js", fragmento: "(?:me quiero|", porque: DET },
+  { archivo: "Flujos/src/core/conversacion/proteccion-de-conversacion.js", fragmento: "(?:ya )?no (?:", porque: DET },
+  { archivo: "Flujos/src/core/conversacion/turno-protegido.js", fragmento: "`peligro`: golpes, amenazas", porque: MOD },
+  { archivo: "Flujos/src/core/conversacion/turno-protegido.js", fragmento: "Las palabras solas (golpear", porque: MOD },
+  { archivo: "Flujos/src/core/conversacion/turno-protegido.js", fragmento: "Lo cotidiano tiene su propio valor", porque: MOD },
   { archivo: "Flujos/src/modulos/venta-digital/ofrecimiento-de-pase.js", fragmento: "no nop nada todavia", porque: "lista de palabras de un rechazo que escribe el cliente, nunca se envía" },
   { archivo: "Flujos/src/modulos/venta-digital/ofrecimiento-de-pase.js", fragmento: "en cuanto tiempo |todavia no |aun no |no )?", porque: "detector (expresión regular): lee lo que escribe el cliente que espera a una persona, nunca se envía" },
   { archivo: "Flujos/src/modulos/venta-digital/ofrecimiento-de-pase.js", fragmento: "(?:nadie|no) (?:(?:me|nos) )?", porque: "detector (expresión regular): lee lo que escribe el cliente que espera a una persona, nunca se envía" },

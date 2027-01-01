@@ -9,6 +9,8 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { armarVariante, leerProyecto } from '../../../core/sin-agente/construir.mjs';
 import { MARCADOR_URL_DEL_RELE, PREFIJO_CREDENCIAL_RELE, hallazgosDelEnvioRele, injertar, parametrosDeMensajeRele } from '../../../core/sin-agente/envio.mjs';
+import { injertarReporteProtegido } from '../../../core/sin-agente/reporte-protegido.mjs';
+import { hallazgosDeLaRevision, injertarRevisionDeTexto, NODOS_DE_LA_REVISION, protegeEnFicha, sinRevisionDeTexto } from '../../../core/sin-agente/revision-de-texto.mjs';
 import { injertarReceptor, leerReceptorDeOrigen, NODOS_DEL_RECEPTOR } from '../../../core/receptor/receptor.mjs';
 import { REINTENTO_GET_RELE, hallazgosDelGuardado, injertarGuardado, numeroDelAncla, urlDescargaRele } from '../../../core/sin-agente/guardado.mjs';
 import { hallazgosDelIndicador, injertarIndicador } from '../../../core/indicador/indicador-escritura.mjs';
@@ -31,17 +33,18 @@ const LIBRERIAS = src('core/texto/identidad.js', 'core/texto/niega-ia-implicita.
 const MENSAJES = 'core/sin-agente/mensajes.js';
 const AVISO = 'core/conversacion/aviso-recepcion.js';
 const BAJA = 'core/conversacion/baja.js';
+const PROTEGIDO = 'core/conversacion/turno-protegido.js';
 const NODOS_DEL_MODULO = {
   // El filtro trae el lector de importes con que se calcula qué entra en el presupuesto.
-  'decidir-turno': src(BAJA, AVISO, 'core/texto/filtro-redaccion-opciones.js'),
-  'armar-avisos': src(MENSAJES, AVISO),
-  'armar-mensajes': src('core/texto/niega-ia-normalizado.js', MENSAJES, 'core/texto/filtro-redaccion.js', 'core/texto/filtro-redaccion-opciones.js', BAJA),
+  'decidir-turno': src(BAJA, AVISO, 'core/texto/filtro-redaccion-opciones.js', 'core/conversacion/proteccion-de-conversacion.js', PROTEGIDO),
+  'armar-avisos': src(MENSAJES, AVISO, PROTEGIDO),
+  'armar-mensajes': src('core/texto/niega-ia-normalizado.js', MENSAJES, 'core/texto/filtro-redaccion.js', 'core/texto/filtro-redaccion-opciones.js', BAJA, PROTEGIDO),
   'registrar-turno': [],
 };
 const NODOS_COMUNES = {
   'carga-de-entrada': 'core/sin-agente/turno/carga-de-entrada.js',
   'config-del-negocio': ['core/datos/datos-en-vivo.js', 'core/sin-agente/venta-digital/config-del-negocio.js'],
-  'normalizar-entrada': 'core/sin-agente/venta-digital/normalizar-entrada.js',
+  'normalizar-entrada': ['core/conversacion/proteccion-de-conversacion.js', 'core/sin-agente/venta-digital/normalizar-entrada.js'],
   'puerta-del-turno': 'core/sin-agente/turno/puerta-del-turno.js',
 };
 const MEDIOS = {
@@ -274,6 +277,7 @@ export function crearArmadorDeConsulta(manifiesto) {
       entrada: 'Normalizar entrada', desde: [armado.position[0] + 240, armado.position[1]],
     });
     ponerPuertaDeEntrega(flujo, archivo, rele);
+    injertarReporteProtegido(flujo);
     injertarGuardado(flujo, { ...canal, guardarUrl: `${CONSOLA}/guardarMedio` });
     injertarIndicador(flujo, { ...canal, ancla: { nodo: '¿Conversar con el modelo?' } });
     const listo = JSON.parse(armarVariante({ ...proyecto, plantilla: flujo }, { archivo, nombre: prueba ? datos.nombreFlujoPrueba : datos.nombreFlujo, quitar: [] }));
@@ -286,6 +290,8 @@ export function crearArmadorDeConsulta(manifiesto) {
     if (m.rafaga) injertarRafaga(listo, m.rafaga);
     if (m.crm) piezaCrm.injertarCrm(listo, datos.crm);
     injertarModeloClaude(listo, opcionesModelo);
+    // La protección de la conversación, encendida en los datos del comercio, revisa también lo que contesta el código. Apagada, el flujo queda igual (+0 nodos).
+    if (protegeEnFicha(asignaciones(listo).ficha)) injertarRevisionDeTexto(listo, opcionesModelo);
     return JSON.stringify(listo, null, 2) + '\n';
   }
 
@@ -297,7 +303,8 @@ export function crearArmadorDeConsulta(manifiesto) {
   /** Lo que no puede faltar ni sobrar en lo armado. Devuelve la lista de hallazgos (vacía si cumple). */
   function guardias(flujo, datos, { prueba = false, origenReceptor, tope = m.topeDeNodos } = {}) {
     const h = [];
-    if (flujo.nodes.length > tope) h.push(`${flujo.nodes.length} nodos: pasa el tope de ${tope}`);
+    const enTope = flujo.nodes.filter((n) => !NODOS_DE_LA_REVISION.includes(n.name)).length;   // los 2 de la revisión de texto existen solo con la protección encendida y se declaran aparte
+    if (enTope > tope) h.push(`${enTope} nodos: pasa el tope de ${tope}`);
     const s = flujo.settings || {};
     if (s.executionOrder !== 'v1') h.push('settings.executionOrder tiene que ser v1');
     if (s.saveDataSuccessExecution !== 'none' || s.saveDataErrorExecution !== 'none' || s.saveExecutionProgress !== false || s.saveManualExecutions !== false) h.push('las ejecuciones no se guardan (none, none, false, false)');
@@ -323,7 +330,7 @@ export function crearArmadorDeConsulta(manifiesto) {
     // La ficha se cuenta enviada después de enviar: «Registrar turno» cuelga de «Armar mensajes», debajo de la cadena de envío.
     if (!orden('Armar mensajes', 'Registrar turno')) h.push('«Registrar turno» tiene que colgar de «Armar mensajes» y estar más abajo que él');
     h.push(...hallazgosDelIndicador(flujo, { exigir: true }), ...hallazgosDelGuardado(flujo), ...hallazgosDeExpresionesN8n(flujo), ...problemasDeReferencias(flujo).map(String),
-      ...hallazgosDelModelo(flujo, opcionesModelo));
+      ...hallazgosDelModelo(sinRevisionDeTexto(flujo), opcionesModelo), ...hallazgosDeLaRevision(flujo, opcionesModelo));
     if (m.rafaga) h.push(...hallazgosDeLaRafaga(flujo, { exigir: true, campos: m.rafaga.campos, fuente: m.rafaga.fuente, consumidor: m.rafaga.consumidor }));
     if (m.crm) h.push(...piezaCrm.hallazgosCrm(flujo, datos.crm));
     if (esRele(datos)) h.push(...hallazgosDelCanalRele(flujo));

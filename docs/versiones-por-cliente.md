@@ -792,3 +792,22 @@ de antes (con la comparación rechazaba una respuesta correcta). Lo cierra publi
 nombre y aborta si el flujo «NovuChat — Error de envío incierto» no está en ese n8n. Lo cierra publicar los tres, con botón de Andres.
 
 **CERRADO el 29/12/2026 para `casa-bermejo.json` y `walisuma.json` (publicados desde `main` `1513702a7`). `shady-curi.json`: publicado el 31/12/2026 desde `main` `63cd3d41c`.**
+
+**28/12/2026, sin publicar:** los tres suman, en «Normalizar entrada», la pieza común de protección de la conversación
+(`Flujos/src/core/conversacion/proteccion-de-conversacion.js`), **apagada**: se enciende por comercio con el dato
+`ficha.protegeConversacion: true`, rearmar y publicar. Apagada, la salida del nodo es la misma. 0 nodos y 0 mensajes por conversación.
+
+**28/12/2026, sin publicar:** los tres suman, con el mismo interruptor y también **apagado**, el turno protegido
+(`Flujos/src/core/conversacion/turno-protegido.js` y `Flujos/src/core/sin-agente/reporte-protegido.mjs`): un mensaje fijo con el botón para
+escribirle a una persona y el aviso al comercio, en lugar de la respuesta normal, y el reporte de esa vuelta. El texto es el que eligió Andres
+el 28/12/2026, de usted o de tú según el comercio. Encendido, el armador agrega además la revisión de texto
+(`Flujos/src/core/sin-agente/revision-de-texto.mjs`): **+2 nodos** (fuera del tope, como los del control de respaldo) y **una consulta mínima al
+modelo por cada texto del cliente que hoy contesta el código**, de un solo intento y 4 segundos como máximo; nunca por botones, listas, fotos sin
+texto, comprobantes (salvo una duda en su pie) ni saludos. 0 mensajes al cliente agregados (uno reemplaza al otro) y un aviso al comercio por conversación protegida. Apagado:
+0 nodos, 0 llamadas.
+Encender pide rearmar y publicar el flujo, con el servidor publicado antes: su respuesta dice cuándo una persona devolvió la
+conversación (`proteccionLevantadaEn`) y el asistente vuelve a atender. Lo que la lista fija deja en duda lo confirma el modelo antes de actuar: en su
+respuesta normal si ya lee el mensaje (0 llamadas de más) o en esa misma consulta; sin un «no» claro, se protege igual. En el servidor, ningún saliente
+anota ya el tamaño de su texto (`tamanoTexto`, dato que nadie leía): eso rige para todos los comercios desde que se publique el servidor.
+**29/12/2026:** los textos largos se revisan enteros y un pago conserva su reporte de siempre. 0 nodos, 0 mensajes y 0 llamadas de más.
+**01/01/2027, sin publicar:** unida a `main`: los tres JSON se rearmaron con su `construir.mjs`; en `casa-bermejo.json` la pieza sale sin comentarios, como el resto de su código. Sigue apagada en los tres: 0 nodos y 0 mensajes.
