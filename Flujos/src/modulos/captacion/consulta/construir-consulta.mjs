@@ -35,7 +35,8 @@ const AVISO = 'core/conversacion/aviso-recepcion.js';
 const BAJA = 'core/conversacion/baja.js';
 const PROTEGIDO = 'core/conversacion/turno-protegido.js';
 const NODOS_DEL_MODULO = {
-  'decidir-turno': src(BAJA, AVISO, 'core/conversacion/proteccion-de-conversacion.js', PROTEGIDO),
+  // El filtro trae el lector de importes con que se calcula qué entra en el presupuesto.
+  'decidir-turno': src(BAJA, AVISO, 'core/texto/filtro-redaccion-opciones.js', 'core/conversacion/proteccion-de-conversacion.js', PROTEGIDO),
   'armar-avisos': src(MENSAJES, AVISO, PROTEGIDO),
   'armar-mensajes': src('core/texto/niega-ia-normalizado.js', MENSAJES, 'core/texto/filtro-redaccion.js', 'core/texto/filtro-redaccion-opciones.js', BAJA, PROTEGIDO),
   'registrar-turno': [],

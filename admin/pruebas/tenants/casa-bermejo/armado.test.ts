@@ -27,6 +27,7 @@ import { PRODUCCION, PRUEBA, sinElControl } from './mundo';
 import { NODOS_DEL_CONTROL } from '../../../../Flujos/src/core/modelo/control-de-respaldo.mjs';
 import { RUTAS_RELATIVAS_E3 } from './librerias-comunes-e3';
 import { analizar, soloLoAlcanzable } from '../../../../Flujos/src/core/sin-agente/codigo-alcanzable.mjs';
+import { sinComentarios } from '../../../../Flujos/src/core/sin-agente/sin-comentarios.mjs';
 /** Los 2 nodos de la cadena de Claude Haiku 5.5 (opción `modelo`, 18/12/2026). */
 const NODOS_DE_CLAUDE = ['Preparar pedido (Conversar con el modelo)', 'Conversar con el modelo (Anthropic)'];
 
@@ -239,9 +240,10 @@ describe('lo incluido es byte a byte igual a su fuente', () => {
   const codigo = (f: Flujo, n: string): string => String((nodo(f, n)['parameters'] as J)['jsCode']);
   const fuente = (r: string): string => leer(join(FLUJOS, r)).trimEnd();
   // Desde el 25/12/2026 cada nodo lleva SOLO lo que alcanza (`codigo-alcanzable.mjs`): el esperado es esa poda de las fuentes, y además cada sentencia del nodo tiene que estar, letra por letra, en una de ellas.
-  const armado = (delante: string[], propio: string): string => soloLoAlcanzable([...delante.map((c) => ({ codigo: c, raiz: false, entero: c === fuente('../src/core/conversacion/baja.js') })), { codigo: propio, raiz: true }]).join('\n\n') + '\n';
+  const armado = (delante: string[], propio: string): string => sinComentarios(soloLoAlcanzable([...delante.map((c) => ({ codigo: c, raiz: false, entero: c === fuente('../src/core/conversacion/baja.js') })), { codigo: propio, raiz: true }]).join('\n\n') + '\n'); // y sin comentarios (29/12/2026)
   const sinEdicion = (js: string, fuentes: string[], n: string): void => {
-    for (const s of analizar(js).body) expect(fuentes.some((f) => f.includes(js.slice(s.start, s.end))), `${n}: ${js.slice(s.start, s.start + 80)}`).toBe(true);
+    const limpias = fuentes.map((f) => sinComentarios(f));
+    for (const s of analizar(js).body) expect(limpias.some((f) => f.includes(js.slice(s.start, s.end))), `${n}: ${js.slice(s.start, s.start + 80)}`).toBe(true);
   };
   // Los cuatro nodos neutros viven en core (la copia de experimental se borró en la Etapa 1a); `resumen-del-turno` es del módulo.
   const CARPETA_NEUTRO: Record<string, string> = { 'carga-de-entrada': '../src/core/sin-agente/turno/', 'puerta-del-turno': '../src/core/sin-agente/turno/', 'config-del-negocio': '../src/core/sin-agente/venta-digital/', 'normalizar-entrada': '../src/core/sin-agente/venta-digital/' };
@@ -271,7 +273,7 @@ describe('lo incluido es byte a byte igual a su fuente', () => {
     }
   });
   // El catálogo por código (B2): los párrafos del core y las piezas comunes del módulo Productos (lista y intención), incluidos y nunca copiados.
-  const LISTA_CATALOGO = ['../src/core/texto/parrafos.js', '../src/modulos/productos/lista-de-catalogo.js', '../src/modulos/productos/intencion-de-catalogo.js', '../src/modulos/productos/campana-de-area.js'].map(fuente);
+  const LISTA_CATALOGO = ['../src/core/texto/parrafos.js', '../src/core/texto/saludo-repetido.js', '../src/modulos/productos/lista-de-catalogo.js', '../src/modulos/productos/intencion-de-catalogo.js', '../src/modulos/productos/campana-de-area.js'].map(fuente);
   it('«Armar mensajes»: librerías + _comun + los constructores de mensajes comunes + su código', () => {
     const libs = LIBS.map(fuente);
     const mensajes = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/sin-agente/mensajes.js'), fuente('../src/modulos/venta-digital/salida-limpia.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/core/texto/negativa-sin-respaldo.js'), fuente('../src/core/texto/promesa-diferida.js'), fuente('../src/core/texto/filtro-redaccion-opciones.js'), fuente('../src/modulos/venta-digital/texto-del-modelo.js'), fuente('../src/modulos/pedidos/qr-del-pedido.js'), fuente('../src/modulos/pedidos/contacto-del-pedido.js'), fuente('../src/core/conversacion/baja.js'), fuente('../src/core/texto/identidad.js'), ...LISTA_CATALOGO, fuente('../src/modulos/crm/prospecto-de-venta.js'), fuente('../src/modulos/crm/planilla-de-venta.js'), fuente('../src/core/conversacion/turno-protegido.js'), fuente('../clientes/casa-bermejo/src/nodos/armar-mensajes.js')];

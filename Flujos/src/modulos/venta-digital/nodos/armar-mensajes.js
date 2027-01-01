@@ -31,6 +31,40 @@ const avisoPlaneado = av.planeado === true;
 const avisoEnviado = avisoPlaneado && (cnTodos('Enviar aviso').some(entregado) || (prueba && cfg.enviarDeVerdad !== true));
 const salio = avisoEnviado ? true : (av.repetido === true ? 'repetido' : false);
 
+// LOS PRECIOS DE LO QUE SE NOMBRA junto a un pedido de catálogo. EN LA DUDA, NINGUNO (con el catálogo real, la tolerancia a erratas daba precios de otra pieza: «ponchos» → pinchos).
+// El TIPO de una pieza es la primera palabra de su nombre (con «porta», las dos primeras) y tiene que estar tal cual, en singular o plural. Toda otra palabra que no sea de cortesía tiene que ser del nombre de una pieza de esos tipos.
+// De cada tipo quedan las que más palabras comparten; si una de ellas no tiene precio, ninguno. A lo más 5 líneas, repartidas entre los tipos.
+const VD_PALABRAS_VACIAS = new Set(('catalogo catalogos lista listado precio precios foto fotos fotografia fotografias cuanto cuanta cuantos cual cuales sale salen cuesta cuestan vale valen costo tiene tienen hay algun alguna su sus '
+  + 'el la los las un una unos unas de del con y e o que me mi por favor porfa ver veo quiero quisiera necesito puedo podria manda mandame mande envia enviame envie pasa pasame pase muestra muestreme hola buenos buenas dia dias tardes noches gracias tambien ok').split(' '));
+const vdMismaPalabra = (a, b) => a === b || a === b + 's' || a === b + 'es' || b === a + 's' || b === a + 'es';
+function vdPreciosDelPedido(textoCliente, panel, vendibles) {
+  const dichas = Array.from(new Set(ptPalabras(textoCliente))).filter((w) => !VD_PALABRAS_VACIAS.has(w));
+  if (dichas.length === 0 || dichas.length > 8) return [];
+  const dice = (w) => dichas.some((x) => vdMismaPalabra(x, w));
+  const cat = panel && panel.ok && Array.isArray(panel.cuerpo.catalogo) ? panel.cuerpo.catalogo : [];
+  const tipos = new Map();
+  for (const p of cat) {
+    if (!p || p.activo !== true || typeof p.nombre !== 'string') continue;
+    const nombre = ptPalabras(p.nombre);
+    const tipo = nombre.slice(0, nombre[0] === 'porta' ? 2 : 1);
+    if (tipo.length === 0 || !tipo.every(dice)) continue;
+    const clave = tipo.join(' ');
+    tipos.set(clave, (tipos.get(clave) || []).concat([{ id: p.id, nombre: nombre }]));
+  }
+  const grupos = Array.from(tipos.values());
+  if (grupos.length === 0 || grupos.length > 5 || !dichas.every((x) => grupos.some((g) => g.some((p) => p.nombre.some((w) => vdMismaPalabra(x, w)))))) return [];
+  const mejores = [];
+  for (const g of grupos) {
+    const puntos = g.map((p) => p.nombre.filter(dice).length);
+    const elegidas = g.filter((p, i) => puntos[i] === Math.max.apply(null, puntos)).map((p) => vendibles.find((v) => v.id === p.id));
+    if (elegidas.some((v) => !v)) return [];
+    mejores.push(elegidas);
+  }
+  const lineas = [];
+  for (let i = 0; i < 5; i++) for (const g of mejores) if (g[i] && lineas.length < 5) lineas.push(g[i]);
+  return lineas;
+}
+
 const texto = (cuerpo, extra) => { const x = vdSeguro(cuerpo); return cmMensaje('cliente', cmTexto(x), x, x, Object.assign({ tipoReporte: 'text' }, extra || {})); };
 // El botón de nuestra encargada (decisión 6 y MD): «Atención al Cliente» (19 caracteres; `cta_url` admite 20), al contacto designado del comercio (o al número de recepción de la consola),
 // con el saludo precargado del MD (dato `saludoBotonDerivacion`). `permiso` (solo `VD_PERMISO_CONFIRMADO`) deja pasar la frase fija «Pedido confirmado» del código.
@@ -86,7 +120,12 @@ if (puerta.ruta === 'sigue') {
     msgs = [texto(bjTextoBaja(vdTextoFijo('baja')), d.porVoz === true ? { evento: 'no_contactar' } : undefined)];
   } else if (tipoDePlan === 'catalogo_web') {
     // El catálogo web de la conversación (fotos, colores y precios) como BOTÓN; el enlace lo dio la consola y `cmEnlace` solo deja pasar https. El texto fijo no promete nada que el botón no cumpla.
-    const cuerpoCat = vdSeguro(conSaludo(vdTextoFijo(typeof d.textoFijo === 'string' ? d.textoFijo : 'catalogoWeb')));
+    const fijo = vdTextoFijo(typeof d.textoFijo === 'string' ? d.textoFijo : 'catalogoWeb');
+    // Si el pedido del catálogo nombra un tipo de pieza sin dejar dudas (`vdPreciosDelPedido`), sus precios van ANTES del texto fijo, en el MISMO mensaje y por código (dato `frases.preciosAntesDelCatalogo`).
+    // En la duda, o si el control de redacción cambiaría algo o no entra en el cuerpo del botón (1024), sale el mensaje de siempre.
+    const lineas = typeof d.textoFijo !== 'string' && typeof vdDato('frases').preciosAntesDelCatalogo === 'string' ? vdPreciosDelPedido(c.plan.textoCliente, c.panel, c.vendibles) : [];
+    const conPrecios = lineas.length ? conSaludo(vdFrase('preciosAntesDelCatalogo', { PIEZAS: lineas.map((v) => '• ' + v.nombre + ': ' + vcMonto(v.precioCentavos)).join('\n') }) + '\n\n' + fijo) : '';
+    const cuerpoCat = conPrecios !== '' && conPrecios.length <= 1024 && vdSeguro(conPrecios) === conPrecios ? conPrecios : vdSeguro(conSaludo(fijo));
     msgs = [cmMensaje('cliente', cmEnlace(cuerpoCat, 'Ver catálogo', String(d.enlace || '')), cuerpoCat, cuerpoCat + '\n\n' + String(d.enlace || ''), { tipoReporte: 'interactive', conBoton: true })];
   } else if (tipoDePlan === 'despedida') {
     msgs = [texto(base.despedidaDeConsola)];
@@ -171,7 +210,7 @@ if (puerta.ruta === 'sigue') {
     const lineas = pedConNombres(d.lineas, c.vendibles);
     const anulado = d.qrAnulado === true ? '\n\n' + vdFrase('qrAnulado') : '';
     const dir = d.entrega.modo !== '' && VD_ENTREGA.esEnvio(d.entrega.modo) && d.entrega.direccion !== '' ? '\n' + vdFrase('direccionDelPedido', { DIRECCION: d.entrega.direccion }) : '';
-    const sinEntrar = d.noEntraron.length ? '\n\n' + vdFrase('noIncluimos', { PIEZAS: d.noEntraron.join(', ') }) : (d.descartadosServidor > 0 ? '\n\n' + vdFrase('piezasNoIncluidas') : '');
+    const sinEntrar = (d.textoCantidad ? '\n\n' + d.textoCantidad : '') + (d.noEntraron.length ? '\n\n' + vdFrase('noIncluimos', { PIEZAS: d.noEntraron.join(', ') }) : (d.descartadosServidor > 0 ? '\n\n' + vdFrase('piezasNoIncluidas') : ''));
     const pide = tipoDePlan === 'carrito_listo' ? '' : '\n\n' + vdFrase('paraCompletar', { FALTAN: d.faltan.join(', ') });
     const armar = (nota) => conSaludo((tipoDePlan === 'carrito_listo' ? vdFrase('esteEsSuPedido') : vdFrase('recibimosSuPedidoWeb')) + '\n\n' + d.resumen + '\n\n' + vdFrase('entregaDelPedido', { ENTREGA: VD_ENTREGA.entregaTexto(d.entrega) }) + dir + (nota ? '\n' + vdFrase('notaDelCliente', { NOTA: nota }) : '') + sinEntrar + anulado + pide);
     // La nota es texto del cliente: si con ella el texto cae en la red de palabras prohibidas, sale sin la nota (nunca se pierde el mensaje por ella).
@@ -187,6 +226,7 @@ if (puerta.ruta === 'sigue') {
       const cuerpoCf = vdSeguro(cfCuerpo(cabeza + cola, true));
       msgs = [cmMensaje('cliente', cmBotones(cuerpoCf, [cfBoton(pedLineasParaHuella(d.lineas, c.vendibles), vdEntregaDeFicha(d.entrega), fichaAntes.pedidos)]), cuerpoCf, cuerpoCf, { tipoReporte: 'interactive', conBoton: true })];
     } else msgs = [texto(cuerpoCarrito)];
+    if (d.recepcion === true) msgs = [pedMensajeConRecepcion(msgs[0], conRecepcion, tipoDePlan === 'carrito_listo', vdCampo('botonDerivacion', 'texto'))];
     llamadasModelo = c.plan.tipo === 'modelo' ? 1 : 0;
     nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle }));
     nuevos.entrega = d.entrega;
@@ -291,6 +331,7 @@ if (puerta.ruta === 'sigue') {
   }
 }
 
+pedAnotarCantidad(d, salio, ahora, fichaAntes, nuevos, ev);   // la cantidad recortada: un aviso por pedido y producto
 // LA RESPUESTA DEL CÓDIGO A UNA PIEZA ENTRA A LA MEMORIA DEL MODELO: cuando la foto, el anuncio o las piezas destacadas se responden por código («Sí, tenemos X: Bs N. ¿Cuántas unidades desea?»), el cliente contesta a ESA pregunta
 // («quiero 1 unidad») y el modelo, que no la veía, preguntaba «¿qué pieza?» (reclamo del 21/12/2026). Se agrega el par (lo del cliente, lo que dijo el código) a `hist`, igual que un turno del modelo; 0 mensajes.
 if (puerta.ruta === 'sigue' && msgs.length === 1 && ['imagen_piezas', 'anuncio', 'anuncio_meta', 'piezas_destacadas'].indexOf(tipoDePlan) >= 0 && Array.isArray(nuevos.mostrados) && typeof msgs[0].texto === 'string' && msgs[0].texto !== '') {

@@ -136,7 +136,7 @@ function vxFichaVigente(e, ahoraMs) {
     // Cuándo se pasó al cliente con recepción por última vez (R58: tras derivar, el asistente no ofrece sumar piezas).
     derivadoMs: utNumero(e.derivadoMs),
     // F1: el armado es un pedido NUEVO sobre uno ya confirmado (su QR sigue en `qrCarrito`): el QR abierto no es de este armado. Se apaga al emitir el QR del pedido nuevo, o al cotejar el comprobante del anterior.
-    aparte: e.aparte === true,
+    aparte: e.aparte === true, ...pedMarcasDeCantidad(e),   // lo ya dicho de una cantidad recortada y sus avisos
     pasoPedido: e.pasoPedido === true,   // M3.4: «¿Hacemos el pedido?» salió una vez en esta conversación
     pide: (Array.isArray(e.pide) ? e.pide : []).filter((x, i, a) => VX_DATOS_PEDIBLES.includes(x) && a.indexOf(x) === i),
     // La última lista de productos de UNA categoría que se mostró en texto (B2): cuántos salieron, para que «los demás» siga donde quedó y no repita.

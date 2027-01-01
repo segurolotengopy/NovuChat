@@ -142,6 +142,7 @@
     "no_cancelo": "Su pedido cambió, pero desde aquí no podemos cerrar el cobro anterior: no pague con ese QR."
   },
   "motivosAviso": {
+    "cantidad": "más unidades",
     "modelo_caido": "el asistente tuvo un inconveniente técnico con la consulta del cliente",
     "sin_configuracion": "el asistente no pudo leer el catálogo o la configuración",
     "quiere_hablar": "pidió hablar con una persona o hizo una consulta que el asistente no resuelve",
@@ -333,6 +334,7 @@
     "faltaDireccion": "dirección exacta (calle o avenida, número y zona o referencia)",
     "faltaCiudadDelEnvio": "ciudad del envío",
     "unaPiezaConPrecio": "Sí, tenemos {NOMBRE}: {PRECIO}.\n\n¿Cuántas unidades desea?",
+    "preciosAntesDelCatalogo": "Estos son algunos de nuestros precios:\n{PIEZAS}",
     "piezasConPrecio": "{INTRO}\n{PIEZAS}\n\n¿Cuál le interesa?",
     "fotoExactaUnaPieza": "Sí, es nuestro {NOMBRE}. {DESCRIPCION}\n\nPrecio: {PRECIO}.\n\n¿Cuántas unidades desea?",
     "fotoExactaVarias": "Sí, esa pieza es nuestra y la tenemos así:\n{PIEZAS}\n\nCuéntenos el color o modelo que prefiere y le ayudamos con su pedido.",
@@ -340,6 +342,12 @@
     "qrAnulado": "Su pedido cambió, así que el QR anterior quedó anulado: no pague con él.",
     "qrAnuladoYNuevo": "Su pedido cambió, así que el QR anterior quedó anulado: no pague con él. Cuando confirme su pedido le enviamos uno nuevo.",
     "direccionDelPedido": "Dirección: {DIRECCION}",
+    "cantidadAnotada": "{NOMBRE}: ahora podemos anotar {CANTIDAD} de {PEDIDAS}.",
+    "cantidadMas": "Y {N} piezas más con menos unidades: el resumen dice cuántas anotamos.",
+    "cantidadPorConfirmar": "Las demás se las confirma nuestra encargada: escríbale con el botón de abajo.",
+    "cantidadEnAviso": "pide {PEDIDAS}, anotadas {CANTIDAD}, figuran {FIGURAN}: {NOMBRE}",
+    "cantidadTopeEnAviso": "pide {PEDIDAS}, anotadas {CANTIDAD}: {NOMBRE}",
+    "cantidadMasEnAviso": "y {N} piezas más",
     "noIncluimos": "No incluimos en el pedido: {PIEZAS} (no está disponible para pedir por aquí).",
     "piezasNoIncluidas": "Hay piezas de su selección que no pudimos incluir en el pedido.",
     "paraCompletar": "Para completar su pedido necesitamos: {FALTAN}. Envíenoslo por este chat.",

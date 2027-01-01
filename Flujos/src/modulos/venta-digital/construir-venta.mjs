@@ -50,6 +50,7 @@ import { randomBytes } from 'node:crypto';
 import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { soloLoAlcanzable } from '../../core/sin-agente/codigo-alcanzable.mjs';
+import { sinComentarios as quitarComentarios } from '../../core/sin-agente/sin-comentarios.mjs';
 import { armarVariante, leerProyecto, pegar } from '../../core/sin-agente/construir.mjs';
 import { injertar } from '../../core/sin-agente/envio.mjs';
 import { injertarReporteProtegido } from '../../core/sin-agente/reporte-protegido.mjs';
@@ -839,7 +840,7 @@ export function crearArmadorDeVenta(manifiesto) {
     }
     // Opción `soloLoQueUsa`: cada nodo lleva solo las declaraciones de las librerías y paquetes que su propio código alcanza (`pegar`, del core). Sin ella, las lleva todas.
     // La baja por texto va ENTERA donde se use: es del núcleo obligatorio y su barrera la busca byte a byte.
-    const conPoda = { ...proyecto, podar: manifiesto.soloLoQueUsa === true ? soloLoAlcanzable : null, enteras: proyecto.paquetes.baja ?? [] };
+    const conPoda = { ...proyecto, podar: manifiesto.soloLoQueUsa === true ? soloLoAlcanzable : null, enteras: proyecto.paquetes.baja ?? [], limpiar: manifiesto.sinComentarios === true ? quitarComentarios : null };
     for (const n of plantilla.nodes) {
       if (ENMASCARADO && n.name === ENMASCARADO.nodo && typeof n.parameters.jsonBody === 'string') {
         if (!n.parameters.jsonBody.includes(ENMASCARADO.marca)) throw new Error(`${donde}: «${ENMASCARADO.nodo}» perdió la marca del enmascarado`);

@@ -48,10 +48,11 @@ export const OPCIONES_DE_LA_RAFAGA = {
   consumidor: 'Decidir turno',
   puerta: "$('Puerta del turno').first().json.ruta === 'sigue'",
   posicion: [1640, 760],
+  topeSeg: 8,   // botón de Andres, 31/12/2026: la espera de este comercio llega a 8 s (dato `esperaRafagaSeg`)
 };
 /** El control de respaldo de lo que dice el modelo (se enciende con `controlDeRespaldo: "true"` en los datos del comercio; apagado o ausente, el flujo no cambia). */
-// `reservados`: las líneas del contexto del turno con datos del CLIENTE, que no viajan a la revisión (los rótulos `b.promptEntrega`, `b.promptNotas` y `b.promptNotaCarrito`; una prueba los compara).
-export const OPCIONES_DEL_CONTROL = { reservados: ['DATOS DE ENTREGA ya conocidos', 'NOTAS del cliente', 'NOTA DEL CARRITO DEL SITIO'], comprobacionPrevia: true, introsDelPase: true };
+// `reservados`: las líneas del contexto del turno con datos del CLIENTE, que no viajan a la revisión (los rótulos `b.promptEntrega`, `b.promptNotas` y `b.promptNotaCarrito`; una prueba los compara) y la nota del pase anterior (`b.promptPaseAtendido`), que no es un dato del comercio.
+export const OPCIONES_DEL_CONTROL = { reservados: ['DATOS DE ENTREGA ya conocidos', 'NOTAS del cliente', 'NOTA DEL CARRITO DEL SITIO', 'PASE ANTERIOR: lo que el cliente pidió antes'], comprobacionPrevia: true, introsDelPase: true };
 export const FLUJO_PRODUCCION = 'casa-bermejo.json';
 export const FLUJO_PRUEBA = 'casa-bermejo.prueba.json';
 export const FLUJO_PRODUCCION_LOCAL = nombreLocal(FLUJO_PRODUCCION);
@@ -77,7 +78,7 @@ const CONFIG_BASE = {
     // «Asistente virtual con IA» en todo texto que lo nombra (pieza común del core): lo usa `vxSeguro` en «Armar mensajes».
     identidad: ['../../src/core/texto/identidad.js'],
     // El catálogo por código (B2, comunes del módulo Productos y del core de texto): la lista de categorías y productos con «Ver más» (`lc*`, `ic*`) y los párrafos (`ctParrafos`). El botón «Ver catálogo» (`cw*`) va con las librerías (lo usa `vxEnlaceCatalogo` en todo nodo).
-    'lista-catalogo': ['../../src/core/texto/parrafos.js', '../../src/modulos/productos/lista-de-catalogo.js', '../../src/modulos/productos/intencion-de-catalogo.js', '../../src/modulos/productos/campana-de-area.js'],
+    'lista-catalogo': ['../../src/core/texto/parrafos.js', '../../src/core/texto/saludo-repetido.js', '../../src/modulos/productos/lista-de-catalogo.js', '../../src/modulos/productos/intencion-de-catalogo.js', '../../src/modulos/productos/campana-de-area.js'],
     'm-transcripcion': ['../../src/core/medios/preparar-transcripcion.js'],
     'm-imagen': ['../../src/core/medios/anuncio-por-titular.js', '../../src/core/medios/preparar-imagen.js'],
     'm-no-aceptado': ['../../src/core/medios/medio-no-aceptado.js'],
@@ -195,7 +196,7 @@ const FORMAS_LOCALES = {
   'configBase.nombreNegocio': (v) => v.length >= 2 && v.length <= 80,
 };
 
-const armador = crearArmadorDeVenta({
+export const MANIFIESTO = {
   tenant: TENANT,
   nombreComercio: 'Casa Bermejo',
   carpeta: AQUI,
@@ -204,6 +205,8 @@ const armador = crearArmadorDeVenta({
   topeDeNodos: TOPE_DE_NODOS,
   // Cada nodo lleva solo el código que usa (25/12/2026): el JSON repetía todas las librerías en nueve nodos. 0 mensajes por conversación.
   soloLoQueUsa: true,
+  // Y sale sin los comentarios de sus fuentes (29/12/2026): pesaban en el tope por nodo. El código es el mismo. 0 mensajes por conversación.
+  sinComentarios: true,
   // Claude Haiku 5.5 (orden de Andres, 18/12/2026). La credencial va por NOMBRE (la misma del chat de NovuChat y de CEAMI); el modelo de Gemini de «Config base» sigue para la lectura de imágenes y audio.
   modelo: { proveedor: 'anthropic', id: 'claude-haiku-5-5', credencial: 'Anthropic NovuChat' },
   controlDeRespaldo: OPCIONES_DEL_CONTROL,
@@ -244,7 +247,8 @@ const armador = crearArmadorDeVenta({
   // El buscador TOLERANTE común (`palabra-tolerante.js`: erratas, plural, fonética) es OBLIGATORIO en todo nodo que use `bm-venta.js`: un respaldo silencioso dejaría al flujo sin tolerancia sin que nadie lo vea.
   exigirEnCodigo: [{ cuando: 'function czCrear', exige: ['function ptNombra(', 'function ptCasiIgual('], texto: 'usa la pieza común coincidencias.js (czCrear) pero no trae la pieza común palabra-tolerante.js (ptNombra, ptCasiIgual): es obligatoria' }],
   local: { clavesLocales: ['nombreFlujo', 'nombreFlujoPrueba', 'credenciales', 'receptor', 'catalogoUrl', 'pruebaRuta', 'configBase'], formas: FORMAS_LOCALES },
-});
+};
+const armador = crearArmadorDeVenta(MANIFIESTO);
 
 export { CREDENCIAL_CRM, EMPALMES_DEL_PR3, NODOS_CONTRATO_MEDIOS, NODOS_DE_CRM, NODOS_DEL_PR3, NODOS_DEL_RECEPTOR, ORIGEN_DEL_RECEPTOR, SUFIJO_LOCAL, URL_AVISAR_EXPR, URL_COTEJAR_EXPR };
 export const { CONFIG, cargarDatos, cargarDatosLocal, marcadoresDeLoArmado, reemplazarTextos, leerReceptorDeOrigen, hallazgosDelReceptor, anfitrionPermitido, guardias, guardiaDePublicacion, armar: armarCasaBermejo, construir, construirLocal } = armador;

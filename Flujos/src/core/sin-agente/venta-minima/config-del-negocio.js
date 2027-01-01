@@ -114,6 +114,8 @@ const deBaseDeReglas = {
   campanaReservaNombre: vmLinea(marcador(base.campanaReservaNombre), 60),
   campanaImagenDescripcion: vmLinea(marcador(base.campanaImagenDescripcion), 2500),
   areasSinDelivery: vmLista(base.areasSinDelivery),
+  // Las horas en que el pedido sale SOLO por delivery («HH:MM-HH:MM», con coma si son varias), solo de «Config base». La aplica `frjConfig` (módulo Pedidos).
+  franjasSoloDelivery: vmLinea(marcador(base.franjasSoloDelivery), 100),
   zonasReserva: vmLista(base.zonasReserva),
   horario: horarioBase,
   // El horario PROPIO de las reservas (07/11/2026; opcional, solo de «Config base»): un rango «HH:MM-HH:MM» o un horario por día. Ausente o marcador = el de

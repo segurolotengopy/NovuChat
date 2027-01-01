@@ -300,7 +300,8 @@ Las filas de la tabla local se agregan con `./scripts/marcador-local.sh`; quien 
   y lo lee **una persona**: `gcloud secrets versions access latest --secret=INGESTA_CLIENTENN --project <proyecto>`.
   Si ese valor se expone, se da de baja el cliente o se reasigna el alias, se rota:
   `docs/produccion/rotar-secreto-ingesta.md` (una versión nueva no rige hasta redesplegar).
-- **Si el comercio tiene el flujo de captación (`onboarding`)**, su contenido
+- **La pestaña «Captación» es solo de NovuChat** (Andres, 31/12/2026): no se pone a ningún otro comercio,
+  aunque su flujo sea `onboarding`; el alta ya no la enciende. Para NovuChat, su contenido
   —nombre del asistente, rubros, planes en dólares, cargos únicos y
   aclaraciones— se carga desde la pestaña «Captación» o de una vez desde un JSON
   versionado, también primero en seco:
@@ -310,8 +311,8 @@ Las filas de la tabla local se agregan con `./scripts/marcador-local.sh`; quien 
   ```
 
   El script rechaza lo que no cumple el contrato (más de 8 rubros, un precio
-  negativo, más de 5 planes sin `archivoPlanes`) y un comercio sin `onboarding`
-  en `flujos`. El de NovuChat es `admin/scripts/datos/captacion-novuchat.json`.
+  negativo, más de 5 planes sin `archivoPlanes`) y un comercio sin el
+  módulo `captacion`. El de NovuChat es `admin/scripts/datos/captacion-novuchat.json`.
 - **La configuración del comercio —negocio, horario, catálogo y agendas— se
   carga de una vez desde un JSON versionado**, después de `alta-comercio.mjs` y
   antes de entrar a la consola (la consola no tiene pantalla para el horario, y

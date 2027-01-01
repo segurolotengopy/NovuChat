@@ -7,10 +7,11 @@
  * Los nombres de cliente no aparecen aquí: los flujos entran por su ruta, como dato.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Flujo } from '../../lib/flujo';
+import { sinComentarios as armadoSinComentarios } from '../../../../Flujos/src/core/sin-agente/sin-comentarios.mjs';
 import { CARPETA_FLUJOS_DEL_REPO } from '../../lib/flujos-de-cliente';
 import { reglaDeIdentidadDelCore } from '../../../../Flujos/clientes/agenda-minima/regla-identidad.mjs';
 
@@ -88,12 +89,30 @@ export function variantesDeNodo(nodo: string, srcCore: string = SRC_CORE): strin
     .map((r) => join(srcCore, r)).filter((r) => existsSync(r)).map((r) => readFileSync(r, 'utf8'));
 }
 
+/** La pieza tal como la lleva un flujo con `sinComentarios` en su manifiesto: el mismo programa sin sus comentarios, que también se exige byte a byte. */
+export const comoSeArma = (fuente: string): string => armadoSinComentarios(fuente).replace(/^\n+|\n+$/g, '');
+
+/** Los nombres (`name`) de los flujos cuya carpeta de cliente declara `sinComentarios: true` en su manifiesto (`construir.mjs`). Se lee del disco: el core no importa al cliente. */
+function nombresSinComentarios(carpetaFlujos: string = CARPETA_FLUJOS_DEL_REPO): Set<string> {
+  const clientes = join(carpetaFlujos, 'clientes');
+  const declara = (c: string): boolean => existsSync(join(clientes, c, 'construir.mjs')) && /^\s*sinComentarios\s*:\s*true\b/m.test(readFileSync(join(clientes, c, 'construir.mjs'), 'utf8'));
+  return new Set(readdirSync(clientes).filter(declara).flatMap((c) => readdirSync(join(clientes, c)).filter((a) => a.endsWith('.json'))
+    .map((a) => (JSON.parse(readFileSync(join(clientes, c, a), 'utf8')) as { name?: unknown }).name).filter((n): n is string => typeof n === 'string')));
+}
+let sinComentariosEnDisco: Set<string> | null = null;
+/** ¿Este flujo se arma sin comentarios? Solo entonces las barreras aceptan una pieza sin los suyos. */
+export const declaraSinComentarios = (f: Flujo): boolean => {
+  const nombre = (f as { name?: unknown }).name;
+  return typeof nombre === 'string' && (sinComentariosEnDisco ??= nombresSinComentarios()).has(nombre);
+};
+
 /**
  * El `jsCode` incluye una variante: es igual a ella (con o sin el `\n` final) o TERMINA en ella (los constructores anteponen librerías
  * y `_comun.js`). Un byte alterado en el sufijo no cuenta.
  */
-export function incluyeVariante(jsCode: string, variantes: string[]): boolean {
-  return variantes.some((v) => {
+export function incluyeVariante(jsCode: string, variantes: string[], sinComentariosDeclarado = false): boolean {
+  // Solo para un flujo que declara `sinComentarios` se acepta además la variante sin sus comentarios: es el mismo programa, y también se exige byte a byte.
+  return variantes.flatMap((v) => (sinComentariosDeclarado ? [v, armadoSinComentarios(v)] : [v])).some((v) => {
     const sin = v.replace(/\n$/, '');
     if (sin.length === 0) return false;
     if (jsCode === v || jsCode === sin) return true;
@@ -129,7 +148,7 @@ export function hallazgosM4(f: Flujo, srcCore: string = SRC_CORE): string[] {
     const n = f.nodes.find((x) => x.name === nombre);
     if (!n) continue;
     if (esSetDeDatos(n)) continue;
-    if (!incluyeVariante(String(n.parameters?.['jsCode'] ?? ''), variantesDeNodo(nombre, srcCore))) salida.push(nombre);
+    if (!incluyeVariante(String(n.parameters?.['jsCode'] ?? ''), variantesDeNodo(nombre, srcCore), declaraSinComentarios(f))) salida.push(nombre);
   }
   return salida;
 }
@@ -348,10 +367,13 @@ export const CAMPOS_PERMITIDOS_DEL_ESQUEMA: readonly string[] = [
  * 17/12/2026 (miniCRM): huella nueva de `venta-minima.qtaco-3727.json` SOLO por el nuevo orden de lecturas de la rama del CRM («Buscar teléfono» al final, una vez, con el teléfono por nombre); comprobado que el JSON de origin/main daba la huella anterior. Sin camino nuevo del modelo a un envío. Pendiente de revisión de `seguridad`.
  * 19/12/2026 (plegado de homoglifos, prohibición 3): huellas nuevas de los dos SOLO porque cambian la tabla de confusables y las formas canónicas `vmCanon`, `cbCanon` y `avCanon`
  * (`core/texto/plegado.js`); comprobado que en el JSON solo cambia `jsCode` y que nodos y conexiones son los de origin/main. Sin camino nuevo del modelo a un envío. Revisado por `seguridad` (dos rondas; la segunda suma ɛ, ɾ y ʋ a la tabla).
+ * 29/12/2026 (franja de solo delivery y cancelación de una reserva ya enviada, PR 1511): huellas nuevas de los dos. Frente a la base cambian ocho nodos: «Config base», «Config del negocio»
+ * (dato `franjasSoloDelivery`), «Interpretar entrada», «Interpretar lectura», «Decidir turno», «Plan del turno», «Armar avisos» y «Armar mensajes»; todos los textos nuevos son fijos.
+ * Sin nodos ni caminos nuevos del modelo a un envío. `seguridad` dio APTO sobre 1c7c51102.
  */
 export const HUELLAS_SIN_SALIDA_AL_CLIENTE: Readonly<Record<string, string>> = {
-  'venta-minima.qtaco.json': '71f5fb92-3c3b75dc-eda292df-1cbfc790-14ffe5ee-dd44e952-4d49f55d-986b286a',
-  'venta-minima.qtaco-3727.json': '3b40707c-d75ce613-e676cde6-3e3ce5d2-b458c222-48a387ab-56d4f591-5e921408',
+  'venta-minima.qtaco.json': 'f262ebd8-f9af718f-639d8790-d867ec83-60748e7f-74f2e3b0-d6ce3c03-14d4b588',
+  'venta-minima.qtaco-3727.json': 'c59b17ab-38752c07-37e041ad-456852c2-b0fe0e7c-32e90d4e-5af92440-931e3237',
 };
 
 export const huellaDeFlujo = (f: Flujo): string => createHash('sha256').update(JSON.stringify(f)).digest('hex');

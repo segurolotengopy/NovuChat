@@ -167,8 +167,8 @@ describe('1. la copia congelada es la que se dice', () => {
     const nuevas = asignaciones(ahoraF).map((x) => String(x['name'])).filter((n) => !antesNombres.has(n)).sort();
     // 26/12/2026: además, el comercio propio que declara la vía de datos en vivo.
     // y el dato que enciende el control de respaldo.
-    // 28/12/2026 (orden de Andres): las dos plantillas de los dos avisos al comercio, en PENDING.
-    const DE_LOS_AVISOS: Record<string, string> = { avisoConsultaPlantilla: 'aviso_consulta_equipo', avisoConsultaEstado: 'PENDING', avisoConfirmacionPlantilla: 'aviso_confirmacion_equipo', avisoConfirmacionEstado: 'PENDING' };
+    // 28/12/2026 (orden de Andres): las dos plantillas de los dos avisos al comercio, en PENDING; el 30/12/2026 Meta las aprobó (APPROVED).
+    const DE_LOS_AVISOS: Record<string, string> = { avisoConsultaPlantilla: 'aviso_consulta_equipo', avisoConsultaEstado: 'APPROVED', avisoConfirmacionPlantilla: 'aviso_confirmacion_equipo', avisoConfirmacionEstado: 'APPROVED' };
     expect(nuevas).toEqual([...DATOS_DEL_TENANT, 'tenantId', 'controlDeRespaldo', ...Object.keys(DE_LOS_AVISOS)].sort());
     for (const [nombre, valor] of Object.entries(DE_LOS_AVISOS)) expect(ahoraPorNombre.get(nombre)?.['value'], nombre).toBe(valor);
     expect(ahoraPorNombre.get('controlDeRespaldo')?.['value']).toBe('true');

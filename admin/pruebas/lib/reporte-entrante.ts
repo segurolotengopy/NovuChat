@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
+import { sinComentarios } from '../../../Flujos/src/core/sin-agente/sin-comentarios.mjs';
 import { leerFlujo, nodo, type Flujo, type J } from './flujo';
 
 /** Los flujos cuyo reporte lleva la protección de la conversación (producción y prueba). */
@@ -24,12 +25,21 @@ export function cuerpoDelEntrante(archivo: string, normalizada: J): J {
 
 const CAMPO = ', riesgo: t.riesgoEscrito === true ? true : undefined }); })() }}';
 const PIEZA = readFileSync(join(import.meta.dirname, '../../../Flujos/src/core/conversacion/proteccion-de-conversacion.js'), 'utf8').trimEnd();
+/** Un flujo puede armarse sin los comentarios de sus fuentes (`sin-comentarios.mjs`): el mismo cambio se deshace en las dos formas. De un tramo suelto, que no es un programa, se quitan sus líneas de comentario y el del final. */
+const tramoSinComentarios = (t: string): string => t.split('\n').filter((l) => !/^\s*\/\//.test(l)).map((l) => l.replace(/\s+\/\/ .*$/, '')).join('\n');
+const enLasDosFormas = (pares: readonly (readonly [string, string])[]): (readonly [string, string])[] => pares.flatMap(([hoy, antes]) => {
+  const limpio = tramoSinComentarios(hoy);
+  return limpio === hoy ? [[hoy, antes] as const] : [[hoy, antes] as const, [limpio, tramoSinComentarios(antes)] as const];
+});
 /** Lo que suma la pieza a los nodos, texto exacto → lo que había. Un texto que no esté tal cual no se deshace, y la huella lo delata. */
+const PIEZA_SIN_COMENTARIOS = sinComentarios(PIEZA).trimEnd();
 const PIEZA_APAGADA: readonly (readonly [string, string])[] = [
   [PIEZA + '\n\n', ''],
+  [PIEZA_SIN_COMENTARIOS + '\n\n', ''],
   // «Decidir turno» de un armador que deja en el nodo solo lo que usa: la misma pieza, sin su última parte (la lectura de un texto entero).
   [PIEZA.slice(0, PIEZA.indexOf('/** El texto o el pie, entero')).trimEnd() + '\n\n', ''],
-  [[
+  [sinComentarios(PIEZA.slice(0, PIEZA.indexOf('/** El texto o el pie, entero'))).trimEnd() + '\n\n', ''],
+  ...enLasDosFormas([[[
     '    // Protección de la conversación (28/12/2026): apagada salvo `true` exacto en los datos del comercio.',
     '    get protegeConversacion() { return leer(\'protegeConversacion\') === true; },',
     '',
@@ -41,11 +51,11 @@ const PIEZA_APAGADA: readonly (readonly [string, string])[] = [
   ].join('\n'), [
     '  // Violencia o miedo en el texto o en el pie de foto: el reporte del entrante lleva `no_contactar` (así no hace falta un reporte aparte que cree un mensaje de más).',
     '  riesgoEscrito: CN_TENANT.esRiesgo(CN_TENANT.norm([texto, pie].join(\' \'))),',
-  ].join('\n')],
+  ].join('\n')]]),
 ];
 
 /** Las líneas de los nodos que cambió el turno protegido (`turno-protegido.js`): lo de hoy → lo que había. */
-const TURNO_APAGADO: readonly (readonly [string, string])[] = [
+const TURNO_APAGADO: readonly (readonly [string, string])[] = enLasDosFormas([
   [[
     '    // `protegidaMs` y `protegidaAvisoMs` (`core/conversacion/turno-protegido.js`) existen solo si se escribieron: sin ellos la ficha es la de siempre.',
     '    fichaVigente: (e, ahoraMs) => {',
@@ -62,16 +72,18 @@ const TURNO_APAGADO: readonly (readonly [string, string])[] = [
   ['Object.assign(item, tprItem(d)); ', ''],
   ["tipoDePlan !== 'proteger' && enlaceCat", 'enlaceCat'],
   ["'bloqueado', 'proteger']", "'bloqueado']"],
-];
+]);
 const PROTEGER = /  \} else if \(tipoDePlan === 'proteger'\) \{[^\n]*\n(?:    [^\n]*\n)*(?=  \} else if \(tipoDePlan !== 'nada'\))/;
 const SALIR = /const salir = \(plan, extra\) => tprSalida\((\[\{ json: [^\n]*?\}\])(?:,\n  | , |, )\{ tenant: CN_TENANT[^\n]*\);/;
-const FUENTE_DEL_TURNO = readFileSync(join(import.meta.dirname, '../../../Flujos/src/core/conversacion/turno-protegido.js'), 'utf8').split('\n');
+const TURNO = readFileSync(join(import.meta.dirname, '../../../Flujos/src/core/conversacion/turno-protegido.js'), 'utf8');
+const FUENTES_DEL_TURNO = [TURNO, sinComentarios(TURNO)].map((t) => t.split('\n'));
 /** Quita la pieza `tpr` (entera o ya podada): desde su encabezado, mientras cada línea sea de la fuente. */
 function sinPiezaDelTurno(js: string): string {
   const l = js.split('\n');
-  const i = l.indexOf(FUENTE_DEL_TURNO[0]!);
-  if (i < 0) return js;
-  const deLaFuente = new Set(FUENTE_DEL_TURNO);
+  const fuente = FUENTES_DEL_TURNO.find((f) => l.includes(f[0]!));
+  if (!fuente) return js;
+  const i = l.indexOf(fuente[0]!);
+  const deLaFuente = new Set(fuente);
   let j = i;
   while (j < l.length && deLaFuente.has(l[j]!)) j += 1;
   return [...l.slice(0, i), ...l.slice(j)].join('\n');

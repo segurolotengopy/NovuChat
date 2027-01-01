@@ -28,8 +28,8 @@ const TRANSITORIOS: Record<string, Opciones['catalogo']> = {
   '429': { statusCode: 429, body: { error: 'limite' } },
   timeout: { error: 'timeout' } as never,
 };
-/** Tramo 3b (18/12/2026): la ráfaga espera 5 s por cada texto (`esperaRafagaSeg: 5` en los datos de Casa Bermejo; Silvana pidió 5 a 8, la pieza acota de 1 a 5) y el reloj de mentira avanza esa espera DESPUÉS de escribir la marca. */
-const ESPERA_DE_LA_RAFAGA = 5000;
+/** Tramo 3b (18/12/2026): la ráfaga espera por cada texto (`esperaRafagaSeg: 8` en los datos de Casa Bermejo desde el 31/12/2026) y el reloj de mentira avanza esa espera DESPUÉS de escribir la marca. */
+const ESPERA_DE_LA_RAFAGA = 8000;
 const CAIDO = 'quiero una billetera';
 const VARS = (a: { payload: J }): string[] => ((a.payload['template'] as J)['components'] as J[])[0]!['parameters'].map((p: { text: string }) => p.text); // eslint-disable-line @typescript-eslint/no-explicit-any
 // 28/12/2026: la consulta va por la plantilla de respaldo, con el rótulo «CONSULTA, no es un pedido» y el mensaje del cliente detrás del motivo. Acá se mira el motivo, y el rótulo se exige.

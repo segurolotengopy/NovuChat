@@ -96,7 +96,7 @@ function crear(flujo: Flujo, enlace: string | undefined, qr: boolean): { mundo: 
   };
   const mundo = crearMundo({
     flujo, dobles, alResponder: sesion.alResponder, ahoraMs: AHORA,
-    configBase: { phoneNumberIdEsperado: PHONE_ID, destinatariosAviso: `completo:${AV1},cocina:${AV2}`, respaldoNumeroRecepcion: REC, horario: HORARIO_TODOS, plantillasPedidoLineas: '' },
+    configBase: { phoneNumberIdEsperado: PHONE_ID, destinatariosAviso: `completo:${AV1},cocina:${AV2}`, respaldoNumeroRecepcion: REC, horario: HORARIO_TODOS, plantillasPedidoLineas: '', franjasSoloDelivery: '' },
   });
   return { mundo, extraccion: ext };
 }

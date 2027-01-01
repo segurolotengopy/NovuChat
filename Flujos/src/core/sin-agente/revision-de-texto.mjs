@@ -9,6 +9,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { LLAMADA_DE_VENTA, NODO_REVISAR_TEXTO, nodosDeLaLlamada } from '../modelo/modelo.mjs';
+import { ROTULOS } from './sin-comentarios.mjs';
 
 const FUENTE = readFileSync(new URL('../conversacion/revision-de-texto.js', import.meta.url), 'utf8').trimEnd();
 // La lectura de un texto entero, de la pieza común. Un armador que deja en el nodo solo lo que usa (`podar`) la quita, porque quien la usa es el código que se pega aquí.
@@ -19,7 +20,8 @@ const ANTES = '¿Conversar con el modelo?';
 const DESPUES = 'Armar avisos';
 const TIEMPO = 4000;
 export const NODOS_DE_LA_REVISION = [PREGUNTA, NODO_REVISAR_TEXTO];
-const INICIO = /^(?:const cqDocumentoConEnlace = |const cqTurno = |\/\/ (?:DECIDIR TURNO|ARMAR AVISOS|ARMAR MENSAJES)\b)/m;
+// Los rótulos son los que `sin-comentarios.mjs` conserva: una sola lista.
+const INICIO = new RegExp(`^(?:const cqDocumentoConEnlace = |const cqTurno = |// (?:${ROTULOS.join('|')})\\b)`, 'm');
 /** Cómo se envuelve el código de cada nodo: qué recibe y quién lo llama. */
 const ENVOLTURAS = {
   'Decidir turno': ['()', 'rvtDecidir(rvtNodo, cnPrimero, cnMapaDeFichas)'],
