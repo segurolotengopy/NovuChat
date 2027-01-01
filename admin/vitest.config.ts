@@ -380,6 +380,7 @@ export const SUITES_PURAS = [
   'pruebas/tenants/shady-curi/datos.test.ts',
   'pruebas/tenants/shady-curi/armado.test.ts',
   'pruebas/tenants/shady-curi/recorrido.test.ts',
+  'pruebas/tenants/shady-curi/respuestas-sk.test.ts',
   'pruebas/tenants/shady-curi/crm.test.ts',
   'pruebas/tenants/shady-curi/haiku-api-real.test.ts',
   'pruebas/modulos/captacion/consulta.test.ts',
