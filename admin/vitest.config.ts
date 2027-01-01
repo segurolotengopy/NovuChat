@@ -322,6 +322,8 @@ export const SUITES_PURAS = [
   'pruebas/plataforma/campana-saliente-config-script.test.ts',
   'pruebas/modulos/campanas/salientes.test.ts',
   'pruebas/modulos/campanas/minicrm-n8n.test.ts',
+  // Lector de conversaciones llegadas desde un anuncio: lógica pura y base falsa en memoria.
+  'pruebas/modulos/campanas/conversaciones-de-anuncio.test.ts',
   'pruebas/core/niega-ia.test.ts',
   'pruebas/core/texto-niega-ia-implicita-amplia.test.ts',   // la variante opt-in de la identidad (18/12/2026), pura
   'pruebas/core/texto-pregunta-pendiente.test.ts',
