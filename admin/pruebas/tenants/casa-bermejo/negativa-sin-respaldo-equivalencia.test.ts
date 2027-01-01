@@ -80,9 +80,10 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 31/12/2026: re-fijadas SOLO porque un saludo pegado («Buendia») no es un nombre (`saludo-repetido.js`, una línea de «Armar mensajes»); sin cambio de nodos ni de mensajes.
   // 31/12/2026: re-fijadas SOLO por la espera de la ráfaga de 8 s (botón de Andres): el tope de «Esperar ráfaga» y «Agrupar ráfaga» y el dato `esperaRafagaSeg`; sin cambio de nodos ni de mensajes.
   // 31/12/2026: re-fijadas porque los nodos Code salen SIN los comentarios de sus fuentes (mismo árbol sintáctico: `tenants/casa-bermejo/sin-comentarios.test.ts`); sin cambio de nodos ni de mensajes.
-  // 01/01/2027: re-fijadas SOLO por el anuncio dentro de una ráfaga (`campanas/anuncio-de-la-rafaga.js` en «Decidir turno» y, en producción, la expresión de la ficha del anuncio); sin cambio de nodos ni de mensajes por conversación.
-  'casa-bermejo.json': '9ec7065f-2d5173d8-53889daf-bc9a241a-b35537d7-05445107-f8972364-079fb103'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '27eacaa6-46a3b026-98930c60-71ef29ac-20764f02-bc40ca6b-04a353a4-2dc40b28'.replace(/-/g, ''),
+  // 01/01/2027: re-fijadas SOLO por el control de moneda, que lee el texto sin emojis (`texto-libre-del-modelo.js`: «Armar mensajes» y «Armar avisos»); sin cambio de nodos ni de mensajes.
+  // 01/01/2027: re-fijadas SOLO por el anuncio dentro de una ráfaga (`campanas/anuncio-de-la-rafaga.js` en «Decidir turno» y, en producción, la expresión de la ficha del anuncio); sin cambio de nodos ni de mensajes por conversación. Re-fijadas otra vez al unir el control de moneda.
+  'casa-bermejo.json': 'cf854ec4-5bd03057-ca6bece0-9b1ca103-5e40f492-5edb3720-1c1c8884-ae28c074'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '6e1ec3c2-ba457e0a-193fc115-e090bb20-4b1ad44c-f3545f44-3fd439dc-b6a071cd'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
