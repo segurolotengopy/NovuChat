@@ -491,7 +491,6 @@ function vxConDatosDichos(c) {
 }
 // EL MODELO NO CONTESTÓ (23/12/2026: «Hola» → «Tuve un inconveniente…»). Un mensaje que es SOLO un saludo, sin pedido en curso, no necesita al modelo: sale la bienvenida por código (el saludo del comercio, la pregunta fija y
 // «Ver catálogo», que pone «Armar mensajes»), sin pase ni aviso. Todo lo demás pasa con recepción como siempre.
-const VX_RE_SOLO_SALUDO = /^(?:(?:hola|ola|holi|holis|hey|buenas|buenos|buen|dia|dias|tardes|noches|que tal|saludos) ?)+$/;
 function vxSinRespuestaDelModelo(c) {
   const f = c.ficha;
   if (!VX_RE_SOLO_SALUDO.test(vcNorm(c.plan.textoCliente)) || f.carrito.length > 0 || f.qrCarrito.length > 0 || f.aliasEstado === 'pedido' || f.aliasEstado === 'abierto') return vxDerivar(c, 'modelo_caido');
