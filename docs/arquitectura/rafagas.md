@@ -232,6 +232,12 @@ adicionales). En los flujos con la ficha del anuncio y ráfaga, «¿Pedir la fic
 toman el del último fragmento del grupo; el `referral` propio siempre gana. Solo se pide la ficha: el `adId` del grupo no activa anuncios ni campañas por código.
 0 mensajes, 0 lecturas y 0 escrituras adicionales. Un servidor sin este cambio no devuelve `adId` y el flujo se comporta como antes.
 
+Límites aceptados:
+
+- **Una consulta de más al relé cuando el primer mensaje vino de una publicación** (`source_type: post`): el fragmento no lleva el tipo, así que se pide la ficha;
+  sin ficha, el turno sigue sin bloque. No agrega mensajes.
+- **La protección no es retroactiva:** un `adId` guardado antes de la señal de crisis permanece en su mensaje. Queda como seguimiento aparte.
+
 ### Tope de llamadas
 
 20 consultas por minuto por comercio + teléfono, con un contador **en memoria de la instancia** (no lee ni escribe Firestore). Con `maxInstances: 10` el tope

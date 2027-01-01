@@ -173,29 +173,30 @@ describe('lo que decide el código sigue igual', () => {
   });
 });
 
-describe('el anuncio dentro de una ráfaga: el primer texto trae el `referral` y el segundo responde por los dos', () => {
-  const SEGUNDO = '¿Tienen algo en cuero?';
-  /** Los dos textos seguidos, cada uno en su ejecución; `servidor` arma lo que devuelve la consulta de ráfaga (`null` = la consulta cae). */
-  function rafaga(op: { salto?: number; adId?: boolean; cae?: boolean; base?: Record<string, unknown> } = {}) {
-    const cuerpos: J[] = [];
-    const urls: string[] = [];
-    const hilo = [
-      { idMeta: 'wamid.AD1', tipo: 'text', texto: TEXTO, ms: 1_000_000, ...(op.adId === false ? {} : { adId: ID }) },
-      { idMeta: 'wamid.AD2', tipo: 'text', texto: SEGUNDO, ms: 1_000_000 + (op.salto ?? 500) },
-    ];
-    const m = crear({
-      ...(op.base ? { base: op.base } : {}),
-      modeloDice: (ll) => { cuerpos.push(ll.cuerpo as J); return modelo('Con gusto.'); },
-      dobles: {
-        'Consultar ráfaga': () => { if (op.cae) throw new Error('timeout'); return { rafaga: { v: 1, fragmentos: hilo } }; },
-        [NODO]: (ll) => { urls.push(String((ll as unknown as { url: string }).url)); return ficha({ titulo: 'Televisores de temporada' })(); },
-      },
-    });
-    const primero = hablar(m, ANA, { ...mTexto(TEXTO), referral: referral() }, { wamid: 'wamid.AD1' });
-    const segundo = hablar(m, ANA, mTexto(SEGUNDO), { wamid: 'wamid.AD2' });
-    return { primero, segundo, cuerpos, urls };
-  }
+const SEGUNDO = '¿Tienen algo en cuero?';
+/** Los dos textos seguidos, cada uno en su ejecución; el doble de «Consultar ráfaga» devuelve los dos fragmentos, o cae con `cae`. */
+function rafaga(op: { salto?: number; adId?: boolean; cae?: boolean; base?: Record<string, unknown>; ref?: J; relevo?: () => J; mundo?: Opciones } = {}) {
+  const cuerpos: J[] = [];
+  const urls: string[] = [];
+  const hilo = [
+    { idMeta: 'wamid.AD1', tipo: 'text', texto: TEXTO, ms: 1_000_000, ...(op.adId === false ? {} : { adId: ID }) },
+    { idMeta: 'wamid.AD2', tipo: 'text', texto: SEGUNDO, ms: 1_000_000 + (op.salto ?? 500) },
+  ];
+  const m = crear({
+    ...(op.mundo ?? {}),
+    ...(op.base ? { base: op.base } : {}),
+    modeloDice: (ll) => { cuerpos.push(ll.cuerpo as J); return modelo('Con gusto.'); },
+    dobles: {
+      'Consultar ráfaga': () => { if (op.cae) throw new Error('timeout'); return { rafaga: { v: 1, fragmentos: hilo } }; },
+      [NODO]: (ll) => { urls.push(String((ll as unknown as { url: string }).url)); return (op.relevo ?? ficha({ titulo: 'Televisores de temporada' }))(); },
+    },
+  });
+  const primero = hablar(m, ANA, { ...mTexto(TEXTO), referral: op.ref ?? referral() }, { wamid: 'wamid.AD1' });
+  const segundo = hablar(m, ANA, mTexto(SEGUNDO), { wamid: 'wamid.AD2' });
+  return { primero, segundo, cuerpos, urls };
+}
 
+describe('el anuncio dentro de una ráfaga: el primer texto trae el `referral` y el segundo responde por los dos', () => {
   it('anuncio y segundo texto: una consulta al relé, un bloque y un envío', () => {
     const { primero, segundo, cuerpos, urls } = rafaga();
     expect(primero.mensajes).toHaveLength(0);
@@ -223,5 +224,32 @@ describe('el anuncio dentro de una ráfaga: el primer texto trae el `referral` y
     expect(segundo.ejecutados.has(NODO)).toBe(false);
     expect(segundo.mensajes).toHaveLength(1);
     expect(bloque(cuerpos.at(-1)!)).toBe('');
+  });
+});
+
+describe('el anuncio dentro de una ráfaga: una publicación (`post`) como primer mensaje', () => {
+  it('conducta aceptada: el grupo no lleva el tipo, así que se consulta al relé; sin ficha (404) el turno sigue sin bloque y sale UN mensaje', () => {
+    const { primero, segundo, cuerpos, urls } = rafaga({ ref: referral({ source_type: 'post' }), relevo: () => ({ statusCode: 404, body: {} }) });
+    expect(primero.mensajes).toHaveLength(0);
+    expect(urls).toHaveLength(1);
+    expect(segundo.mensajes).toHaveLength(1);
+    expect(bloque(cuerpos[0]!)).toBe('');
+  });
+});
+
+describe('el anuncio dentro de una ráfaga: el `adId` del grupo solo pide la ficha', () => {
+  it('NIEGA: no activa la campaña de aires por Ad ID: responde el modelo, con la ficha', () => {
+    const aire = { id: 'tcl-12', nombre: 'AIRE TCL 12 BTU', descripcion: 'Aire.', area: 'Aires acondicionados · Split', precio: 3451, precioCentavos: 345100, moneda: 'BOB', stock: 10, disponible: true, activo: true };
+    const { segundo, cuerpos, urls } = rafaga({
+      mundo: {
+        conPasoDePedido: true, catalogo: catalogoOk({}, [aire] as never),
+        panel: panelOk({ campanas: [{ id: 'c-aires', texto: 'Me interesan los aires', adIds: [ID], inicio: new Date(AHORA - 86_400_000).toISOString(), fin: new Date(AHORA + 86_400_000).toISOString() }] }),
+      },
+      base: { campanaTexto: 'Me interesan los aires', campanaArea: 'Aires acondicionados', campanaMarca: 'TCL', campanaGuia: 'Guía de prueba.', campanaEntrega: 'Retiro en tienda o envío.' },
+    });
+    expect(urls).toHaveLength(1);
+    expect(cuerpos).toHaveLength(1);
+    expect(bloque(cuerpos[0]!)).toContain('Televisores de temporada');
+    expect(salida(segundo)).not.toContain('AIRE TCL 12 BTU — Bs 3.451');
   });
 });
