@@ -80,8 +80,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 31/12/2026: re-fijadas SOLO porque un saludo pegado («Buendia») no es un nombre (`saludo-repetido.js`, una línea de «Armar mensajes»); sin cambio de nodos ni de mensajes.
   // 31/12/2026: re-fijadas SOLO por la espera de la ráfaga de 8 s (botón de Andres): el tope de «Esperar ráfaga» y «Agrupar ráfaga» y el dato `esperaRafagaSeg`; sin cambio de nodos ni de mensajes.
   // 31/12/2026: re-fijadas porque los nodos Code salen SIN los comentarios de sus fuentes (mismo árbol sintáctico: `tenants/casa-bermejo/sin-comentarios.test.ts`); sin cambio de nodos ni de mensajes.
-  'casa-bermejo.json': '7ff65286-b6be7073-2bdb7b25-6d9976c9-7986d534-9aaf4d33-cc47ca01-7fc28c1e'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '68c97ae9-8f6bebc2-6303b83e-cb0ccc42-50662538-a557dab0-e13ec205-6404044b'.replace(/-/g, ''),
+  // 01/01/2027: re-fijadas SOLO porque la constante que reconoce un saludo solo se mudó a `solo-gracias.js` (las mismas líneas en otro orden); misma conducta, 0 nodos y 0 mensajes.
+  'casa-bermejo.json': 'a7217c5d-0afe5e29-f56a99a3-983b256c-effd835b-80367196-c1251098-5996fada'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '8fa632cf-1414a2d0-3913921d-59bf04b5-6854f341-a5ee9a51-e98ef86d-49bacb98'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
