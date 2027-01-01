@@ -45,10 +45,10 @@ staging y Meta son informados. Detalle en `bitacora/2026-12.md`.
 - **#1513** (nodos de Casa Bermejo sin los comentarios de sus fuentes): abierto.
 - **#1521** (marca ajena en Casa Bermejo): de lado por decisión de Andres (30/12), sin publicar; se retoma solo si
   aparece con clientes reales.
-- **Recibo con NovuTienda:** cuatro pruebas conformes en staging, en los dos sistemas; bandera apagada.
-  Su código de servidor va en `v0.50.0`. Falta: ver la pantalla de la consola, conexión de producción y encender.
-- **Avisos a recepción:** dos plantillas nuevas (consulta y confirmación) en revisión de Meta; las
-  anteriores siguen en uso.
+- **Recibo con NovuTienda:** encendido en producción para Casa Bermejo (leído en seco el 31/12). Falta
+  ver el primer pedido real con su recibo.
+- **Avisos a recepción:** las dos plantillas nuevas (consulta y confirmación), aprobadas y en uso
+  desde el 30/12 en Casa Bermejo y Walisuma. Sin verificar: la entrega fuera de la ventana de 24 h.
 
 ## Lo próximo
 
