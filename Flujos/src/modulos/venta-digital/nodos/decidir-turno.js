@@ -184,7 +184,8 @@ const pedidoNuevo = pendiente && VD_FACTURA.traePedidoNuevo(n);
 if (pendiente && !pedidoNuevo) {
   const datos = VD_FACTURA.datosFactura(texto);
   if (datos) return salir({ tipo: 'factura_datos', razonSocial: datos.razonSocial, nit: datos.nit });
-  if (pfSinFactura(n)) return salir({ tipo: 'factura_sin' });
+  // «No» o «a mi nombre» justo después de «¿A nombre de …?» responden a ESA pregunta, no a la factura.
+  if (pfSinFactura(n) && !vdRespondeAlNombre(ficha, texto)) return salir({ tipo: 'factura_sin' });
   if (pfPideFactura(n)) return salir({ tipo: 'factura_pedir' });
 }
 // 4a-despedida. Un «gracias» suelto con la charla ya empezada y sin nada pendiente (ni pedido, ni cobro abierto, en revisión o recién vencido, ni factura): el texto que el comercio escribió en Configuración (`despedidaDeConsola`, sin modelo). Sin ese dato, sigue como siempre.

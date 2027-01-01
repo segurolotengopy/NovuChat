@@ -330,6 +330,8 @@
     "faltaTienda": "tienda (La Paz o Santa Cruz)",
     "faltaCiudad": "ciudad",
     "faltaNombre": "nombre completo de quien recibe (nombre y apellido)",
+    "faltaConfirmarNombre": "confirmar el nombre de quien recibe (¿a nombre de {NOMBRE}?)",
+    "confirmaNombre": "¿A nombre de {NOMBRE}?",
     "faltaTelefono": "teléfono de contacto",
     "faltaDireccion": "dirección exacta (calle o avenida, número y zona o referencia)",
     "faltaCiudadDelEnvio": "ciudad del envío",

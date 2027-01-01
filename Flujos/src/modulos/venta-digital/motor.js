@@ -88,7 +88,8 @@ function vdPromptTurno(c) {
   const descripciones = ids.map((id) => { const v = porId.get(id); return id + ': ' + v.nombre + (v.descripcion ? ' — ' + cbLinea(v.descripcion, 160) : ''); });
   const carrito = vcLineas(f.carrito, c.vendibles, PED_TOPES).lineas;
   const e = f.entrega;
-  const faltan = VD_ENTREGA.faltaEntrega(e);
+  // El nombre del pedido anterior lo pregunta el CÓDIGO (`vdConfirmaElNombre`): al modelo no se le pide ni se le da por sabido.
+  const faltan = VD_ENTREGA.faltaEntrega(e.nombrePropuesto ? Object.assign({}, e, { nombre: e.nombrePropuesto }) : e);
   // Al modelo el teléfono NUNCA se le muestra: solo que está anotado.
   const conocidos = [e.modo, e.ciudad, e.direccion, e.nombre, e.telefono ? 'teléfono de contacto anotado' : ''].filter((x) => x !== '');
   const tiendas = vdCiudadesDeTienda().map((ciudad) => (VD_TIENDAS.direccionTienda(c.base, ciudad) ? ciudad + ': ' + VD_TIENDAS.direccionTienda(c.base, ciudad) : '')).filter((x) => x !== '');
@@ -189,9 +190,50 @@ function vdModeloCaido(c) {
   const f = c.ficha, b = c.cobro, e = vdEntregaDeFicha(f.entrega);
   const reciente = (ms) => ms > 0 && c.ahora - ms < 86400000;
   const enCurso = f.carrito.length > 0 || f.qrCarrito.length > 0 || f.cierre || f.qrHastaMs > c.ahora || b.pendiente || b.enRevision || b.vencidoHaceMin !== null
-    || Object.keys(e).some((k) => !!e[k]) || reciente(f.comprobanteMs) || (f.ultimoPedido !== null && reciente(f.ultimoPedido.ms));
+    || Object.keys(e).some((k) => k !== 'nombrePropuesto' && k !== 'nombrePreguntado' && !!e[k]) || reciente(f.comprobanteMs) || (f.ultimoPedido !== null && reciente(f.ultimoPedido.ms));
   if (enCurso || !VX_RE_SOLO_SALUDO.test(fvNorm(c.plan.textoCliente))) return vdDerivar(c, 'modelo_caido');
   return { tipo: 'modelo', texto: vdTextoFijo('modeloSinRedaccion'), sinRedaccion: true, lineas: [], entrega: e, cierre: false, cambio: false, aviso: null, cancelarCobro: false, resumen: '' };
+}
+// EL NOMBRE NO SE PIDE DOS VECES (01/01/2027). Lo que se necesita saber del turno para leer el nombre: lo que escribió el cliente y si el asistente ACABA de pedirlo (su último mensaje de la charla) o de preguntar «¿A nombre de …?» (el turno anterior).
+const VD_RE_NOMBRE = /\b(nombre completo|nombre y (?:su )?apellido|nombres y apellidos|su (?:nombre|apellido)|a nombre de quien|nombre de quien (?:recibe|recoge|recibira|recogera)|nombre del destinatario|como se llama)\b/;
+function vdTurnoDelNombre(c) {
+  const f = c.ficha; const e = vdEntregaDeFicha(f.entrega); const h = f.hist;
+  return { texto: c.plan.textoCliente, pidioNombre: h.length > 0 && h[h.length - 1].r === 'm' && VD_RE_NOMBRE.test(fvNorm(h[h.length - 1].t)), preguntado: e.nombrePreguntado > 0 && e.nombrePreguntado === f.turnos };
+}
+function vdRespondeAlNombre(f, texto) {
+  const e = vdEntregaDeFicha(f.entrega);
+  return e.nombrePreguntado > 0 && e.nombrePreguntado === f.turnos && peRespuestaAlNombre(texto, e.nombrePropuesto, fvNorm) !== '';
+}
+// El texto del modelo SIN las oraciones que vuelven a pedir un nombre que ya está completo (o que el código está por confirmar). { texto, quito }.
+function vdSinPedirNombre(texto, entrega) {
+  const t = String(texto || '');
+  if (!peNombreCompleto(entrega.nombre) && !entrega.nombrePropuesto) return { texto: t, quito: false };
+  const pide = (o) => { const n = fvNorm(o); return VD_RE_NOMBRE.test(n) && (/[¿?]/.test(o) || /\b(indi(?:que|quenos|car|carnos|carme|queme)|necesit\w*|envi(?:e|enos|eme|ar)|compart\w*|brind\w*|proporcion\w*|falta\w*|requer\w*|dig(?:a|anos|ame)|confirm(?:e|enos|eme|ar))\b/.test(n)); };
+  const trozos = t.match(/[^.!?\n]*[.!?]+\s*|[^.!?\n]+\s*|\s+/g) || [];
+  const quedan = trozos.filter((o) => !pide(o));
+  return quedan.length === trozos.length ? { texto: t, quito: false } : { texto: quedan.join('').trim(), quito: true };
+}
+// SEGUNDO PEDIDO (Andres, 01/01/2027: «Confirmarlo»): con piezas en el pedido y el nombre del pedido anterior por confirmar, el MISMO mensaje del turno lo pregunta una vez («¿A nombre de …?»), y de nuevo solo si es lo único que falta. 0 mensajes agregados.
+// Si el texto que sale lo pregunta, queda anotado el turno: un «sí» vale solo como respuesta al mensaje siguiente. Sin confirmar, el pedido no está completo y el QR no sale (`faltaEntrega`).
+function vdConfirmaElNombre(c, r) {
+  const e = r.entrega;
+  if (!e || !e.nombrePropuesto || (r.tipo !== 'modelo' && r.tipo !== 'carrito_pide')) return r;
+  // Solo cuenta una PREGUNTA que lleva el nombre: que el modelo lo mencione no es haberlo preguntado.
+  const loPregunta = (t) => (String(t || '').match(/[^.!?\n]*\?/g) || []).some((o) => (' ' + fvNorm(o) + ' ').includes(' ' + fvNorm(e.nombrePropuesto) + ' '));
+  if (r.tipo === 'modelo' && r.recepcion !== true && r.lineas.length > 0 && !loPregunta(r.texto) && (!e.nombrePreguntado || VD_ENTREGA.faltaEntrega(e).length === 1)) {
+    const pregunta = '\n\n' + vdFrase('confirmaNombre', { NOMBRE: e.nombrePropuesto });
+    r.texto = r.texto + pregunta;
+    if (typeof r.textoMemoria === 'string') r.textoMemoria = r.textoMemoria + pregunta;
+  }
+  if (r.tipo === 'carrito_pide' || loPregunta(r.texto)) e.nombrePreguntado = c.ficha.turnos + 1;
+  return r;
+}
+// El nombre que el cliente dio en un mensaje que termina en pase no se pierde: se guarda SOLO el nombre. Si con él la entrega quedara completa, queda por confirmar (un pedido completo en la ficha ya no emitiría el QR al completarse).
+function vdNombreDelPase(f, entrega) {
+  const e = vdEntregaDeFicha(f.entrega);
+  if (entrega.nombre === '' || entrega.nombre === e.nombre) return {};
+  const con = vdEntregaDeFicha(Object.assign({}, e, { nombre: entrega.nombre }));
+  return { patch: { entrega: VD_ENTREGA.entregaCompleta(con) ? vdEntregaDeFicha(Object.assign({}, e, { nombre: '', nombrePropuesto: entrega.nombre })) : con } };
 }
 function vdResolverModelo(c) {
   const f = c.ficha;
@@ -203,19 +245,20 @@ function vdResolverModelo(c) {
   const lineas = Array.isArray(j.lineas) ? vcLineas(j.lineas, c.vendibles, PED_TOPES).lineas : antes;
   const recortes = c.recorte === true || !Array.isArray(j.lineas) ? [] : pedRecortes({ crudas: j.lineas, ficha: f.carrito, texto: p.textoCliente, lineas: lineas, vendibles: c.vendibles, maxCantidad: PED_TOPES.maxCantidad, norm: fvNorm, previa: f });
   if (recortes.length) return Object.assign(vdResolverModelo(Object.assign({}, c, { recorte: true, modeloResp: { candidates: [{ content: { parts: [{ text: JSON.stringify({ texto: '-', lineas: j.lineas, entrega: j.entrega || {} }) }] } }] } })), { recortes: recortes });
-  const entrega = VD_ENTREGA.mezclarEntrega(f.entrega, j.entrega, c.modos, c.from);
+  const entrega = VD_ENTREGA.mezclarEntrega(f.entrega, j.entrega, c.modos, c.from, vdTurnoDelNombre(c));
   // `quiereHablar` del modelo deriva, salvo que el cliente siga con su pedido y hable de un envío dentro del país: entonces se descarta el texto del modelo («lo verá nuestra encargada»), se guarda la ciudad que dijo
   // y sigue el pedido pidiendo lo que falta. El envío al exterior y el pedido explícito de una persona siguen derivando.
   let sigueEnPais = false;
   if (j.quiereHablar === true) {
     const dentro = vdEnvioDentroDelPais(c, antes, lineas, entrega);
-    if (!dentro.sigue) return vdDerivar(c, 'quiere_hablar');
+    if (!dentro.sigue) return Object.assign(vdDerivar(c, 'quiere_hablar'), vdNombreDelPase(f, entrega));
     sigueEnPais = true;
     if (dentro.ciudad !== '' && entrega.ciudad === '' && !VD_ENTREGA.esRecojo(entrega.modo)) entrega.ciudad = dentro.ciudad;
   }
   // Una promesa de acción futura de la encargada o del equipo (dato `redaccion.promesaAPase`) se quita del texto y, más abajo, se convierte en un pase real; el pedido del turno se conserva.
   const prom = vdPromesaDelModelo(sigueEnPais || c.recorte === true ? '' : j.texto);
-  const textoModelo = prom.resto;
+  const sinNombre = vdSinPedirNombre(prom.resto, entrega);
+  const textoModelo = sinNombre.texto;
   const cambio = !vcMismoCarrito(antes, lineas);
   // EL QR SALE SOLO (Andres, 23/11/2026: «Enviar el QR solo»): cuando el pedido y la entrega quedan COMPLETOS en este turno (el carrito cambió o la entrega se completó ahora) y el cobro es REAL, el QR sale en este mismo turno
   // sin esperar «pagar»; el QR reemplaza la confirmación (0 mensajes nuevos). Quien dice «no quiero pagar aún» no lo recibe; con un QR ya abierto no se repite (lo cubre `abierto` y `VD_PEDIDO.cerrar`).
@@ -257,6 +300,8 @@ function vdResolverModelo(c) {
   // El pedido «sigue» en este turno si cambió o si el cliente dio datos de la entrega sin un QR abierto (aunque el texto del modelo, p. ej. un «Con gusto.» suelto, no pase el filtro).
   const sigue = cambio || (!abierto && JSON.stringify(entrega) !== JSON.stringify(vdEntregaDeFicha(f.entrega)));
   if (sinRedaccion) texto = vdTextoSinRedaccion(lineas, entrega, sigue, !abierto);
+  // El modelo volvió a pedir un nombre ya dado: esa oración salió y en su lugar va, por código, lo que de verdad falta (si lo que queda del texto no pregunta ya otra cosa).
+  else if (sinNombre.quito && lineas.length > 0 && !/[¿?]/.test(texto) && VD_ENTREGA.faltaEntrega(entrega).length > 0) texto = texto + '\n\n' + vdFrase('paraCompletar', { FALTAN: VD_ENTREGA.faltaEntrega(entrega).join(', ') });
   // CON EL QR ABIERTO y la entrega cambiada en este turno (pidió envío, dio nombre o teléfono…) o el texto del modelo rechazado, el CÓDIGO antepone una frase fija del comercio, en el MISMO mensaje (0 mensajes agregados): el modelo nunca nombra el QR
   // (el filtro de datos de pago NO se afloja para esa palabra). La frase va aunque el texto del modelo no haya pasado el filtro: así el cliente sabe que su cobro sigue abierto y el turno no queda en el respaldo solo.
   // La memoria de la charla guarda el texto SIN la frase (`textoMemoria`): el modelo no debe verla en su historial ni imitarla.
@@ -309,7 +354,7 @@ function vdResolverModelo(c) {
 // La decisión del turno. `c` viene de `vdContexto()` (+ `modeloResp` y `cancelo`, que completa cada nodo). Devuelve { tipo, ... } con `aviso` (o null) y, cuando cambia la ficha, `patch`.
 function vdResolver(c) {
   const r = vdDecidir(c);
-  return Array.isArray(r.recortes) && r.recortes.length ? pedConRecortes(c, r, r.recortes, vdAvisoConsulta(c, 'cantidad'), VD_RECORTES) : r;
+  return vdConfirmaElNombre(c, Array.isArray(r.recortes) && r.recortes.length ? pedConRecortes(c, r, r.recortes, vdAvisoConsulta(c, 'cantidad'), VD_RECORTES) : r);
 }
 function vdDecidir(c) {
   const p = c.plan;

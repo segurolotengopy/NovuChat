@@ -248,7 +248,7 @@ function pedCrear(d) {
     if (c.cobro.modo !== 'real' || (c.cobro.qrVencido === true && !(abierto && !cambioConQr))) {
       const umbralSc = pvUmbralBs(c.base);
       // Sin QR de cobro real: el pedido queda anotado y lo coordina la encargada (aviso + botón). El aviso lo manda «Armar avisos» con «sin comprobante aún».
-      return Object.assign(base, { tipo: 'pedido_sin_cobro', total: total, envio: d.envio.envioDe(entrega, total, umbralSc), umbralBs: umbralSc, resumen: vcResumen(lineas), cierre: false, aviso: { tipo: 'pedido', clave: 'pedido', lineas: lineas, total: total, entrega: entrega, cotejo: 'sin comprobante aún', repetido: false }, cancelarCobro: cambioConQr, patch: { carrito: [], entrega: peEntregaBase(), cierre: false, qrCarrito: [], mostrados: [], desdeCatalogo: false } });
+      return Object.assign(base, { tipo: 'pedido_sin_cobro', total: total, envio: d.envio.envioDe(entrega, total, umbralSc), umbralBs: umbralSc, resumen: vcResumen(lineas), cierre: false, aviso: { tipo: 'pedido', clave: 'pedido', lineas: lineas, total: total, entrega: entrega, cotejo: 'sin comprobante aún', repetido: false }, cancelarCobro: cambioConQr, patch: { carrito: [], entrega: peEntregaTrasPedido(entrega), cierre: false, qrCarrito: [], mostrados: [], desdeCatalogo: false } });
     }
     if (abierto && !cambioConQr) return Object.assign(base, { tipo: 'qr_pendiente', total: total });
     // Un ENVÍO sin la ubicación del pin (GPS obligatorio, también en el interior): NO se emite el QR; se pide la ubicación con el botón (+1 mensaje por pedido).

@@ -124,7 +124,10 @@ function vdEntregaDeFicha(v) {
   const campo = (x, max) => (typeof x === 'string' ? cbLinea(x, max) : '');
   // El teléfono de contacto: solo dígitos, de 8 a 15; cualquier otra cosa es ''.
   const tel = typeof e.telefono === 'string' ? e.telefono : '';
-  return { modo: campo(e.modo, 40), ciudad: campo(e.ciudad, 40), direccion: campo(e.direccion, 120), nombre: campo(e.nombre, 60), telefono: /^\d{8,15}$/.test(tel) ? tel : '', ubicacion: /* _pqrUbicacion: interna; pasa a pública en la próxima regeneración */ _pqrUbicacion(e.ubicacion), ...(e.dirCat === true ? { dirCat: true } : {}) };
+  // El nombre del pedido anterior, por confirmar (`peEntregaTrasPedido`), y el turno en que se preguntó: solo mientras no hay un nombre de este pedido.
+  const propuesto = campo(e.nombre, 60) === '' ? campo(e.nombrePropuesto, 60) : '';
+  const porConfirmar = !peNombreCompleto(propuesto) ? {} : Object.assign({ nombrePropuesto: propuesto }, Number.isInteger(e.nombrePreguntado) && e.nombrePreguntado > 0 ? { nombrePreguntado: e.nombrePreguntado } : {});
+  return { modo: campo(e.modo, 40), ciudad: campo(e.ciudad, 40), direccion: campo(e.direccion, 120), nombre: campo(e.nombre, 60), telefono: /^\d{8,15}$/.test(tel) ? tel : '', ubicacion: /* _pqrUbicacion: interna; pasa a pública en la próxima regeneración */ _pqrUbicacion(e.ubicacion), ...(e.dirCat === true ? { dirCat: true } : {}), ...porConfirmar };
 }
 // La ficha vigente de un teléfono: si pasó el olvido, es una ficha nueva.
 function vdFichaVigente(e, ahoraMs) {

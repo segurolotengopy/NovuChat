@@ -10,7 +10,7 @@ type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-expli
 type Fn = (...a: any[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const M = cargarFuente<Record<string, Fn>>([
   'Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/venta-digital/carrito.js', 'Flujos/src/modulos/pedidos/tiendas.js', 'Flujos/src/modulos/pedidos/entrega.js', 'Flujos/src/modulos/pedidos/envio.js',
-], ['tdCrearTiendas', 'tdPreguntaUbicacion', 'peCrearEntrega', 'peEntregaBase', 'peModos', 'peTelefono', 'pvCrearEnvio', 'pvUmbralBs', 'pvFueraDeHorario', 'pvHorarioTiendas', 'pvPreguntaEnvio']);
+], ['tdCrearTiendas', 'tdPreguntaUbicacion', 'peCrearEntrega', 'peEntregaBase', 'peEntregaTrasPedido', 'peNombreCompleto', 'peRespuestaAlNombre', 'peModos', 'peTelefono', 'pvCrearEnvio', 'pvUmbralBs', 'pvFueraDeHorario', 'pvHorarioTiendas', 'pvPreguntaEnvio']);
 
 const norm = (t: unknown): string => String(t ?? '').normalize('NFKC').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const frase = (k: string, v?: J): string => (v ? `${k}${JSON.stringify(v)}` : k);
@@ -112,6 +112,40 @@ describe('entrega: lo que falta para cerrar el pedido', () => {
     expect(M['peTelefono']('+591 7123-4567', '')).toBe('5917' + '1234567');
     expect(M['peEntregaBase']()).toEqual({ modo: '', ciudad: '', direccion: '', nombre: '', telefono: '', ubicacion: null });
     expect(M['peModos']({ modosDeEntrega: 'REEMPLAZAR_MODOS' })).toEqual([]);
+  });
+});
+
+describe('entrega: el nombre de quien recibe (01/01/2027)', () => {
+  const E = entregaDe();
+  const mezclar = (antes: J, nombre: string, turno?: J): J => E['mezclarEntrega']({ ...antes }, { nombre }, [], '59100000011', turno);
+  const turno = (texto: string, mas: J = {}): J => ({ texto, pidioNombre: false, preguntado: false, ...mas });
+  it('completo = dos palabras sin cifras', () => {
+    for (const v of ['Ana Pérez', 'maría josé núñez', "Ana D'Ávila"]) expect(M['peNombreCompleto']!(v), v).toBe(true);
+    for (const v of ['', 'Ana', 'Ana [nº]', 'Ana 2', 'Ana .', null]) expect(M['peNombreCompleto']!(v), String(v)).toBe(false);
+  });
+  it('sin los datos del turno (catálogo web) conserva lo de siempre: el nombre nuevo reemplaza, el vacío conserva', () => {
+    expect(mezclar({ nombre: 'Ana Pérez' }, 'Ana')['nombre']).toBe('Ana');
+    expect(mezclar({ nombre: 'Ana Pérez' }, '')['nombre']).toBe('Ana Pérez');
+    expect(mezclar({ nombrePropuesto: 'Ana Pérez' }, '')).toMatchObject({ nombre: '', nombrePropuesto: 'Ana Pérez' });
+  });
+  it('une solo si se acaba de pedir; nunca pisa el completo con una parte; la corrección explícita reemplaza', () => {
+    expect(mezclar({ nombre: 'Ana' }, 'Pérez', turno('Pérez', { pidioNombre: true }))['nombre']).toBe('Ana Pérez');
+    expect(mezclar({ nombre: 'Ana' }, 'Pérez', turno('mi apellido es Pérez, perdón', { pidioNombre: true }))['nombre']).toBe('Ana Pérez');
+    expect(mezclar({ nombre: 'Ana' }, 'Luis', turno('Luis'))['nombre']).toBe('Luis');
+    expect(mezclar({ nombre: 'Ana' }, 'Luis', turno('perdón, es Luis', { pidioNombre: true }))['nombre']).toBe('Luis');
+    expect(mezclar({ nombre: 'Ana María Pérez' }, 'Ana Pérez', turno('soy Ana Pérez, sigo aquí'))['nombre']).toBe('Ana Pérez');
+    expect(mezclar({ nombre: 'Ana María Pérez' }, 'Ana Pérez', turno('Ana Pérez'))['nombre']).toBe('Ana María Pérez');
+  });
+  it('lo que queda tras un pedido: solo el nombre completo, por confirmar', () => {
+    expect(M['peEntregaTrasPedido']!({ modo: 'Recojo', ciudad: 'X', direccion: 'Calle 1', nombre: 'Ana Pérez', telefono: '71234567' })).toEqual({ modo: '', ciudad: '', direccion: '', nombre: '', telefono: '', ubicacion: null, nombrePropuesto: 'Ana Pérez' });
+    expect(M['peEntregaTrasPedido']!({ nombre: 'Ana' })).not.toHaveProperty('nombrePropuesto');
+    expect(M['peEntregaTrasPedido']!(null)).not.toHaveProperty('nombrePropuesto');
+  });
+  it('la respuesta a «¿A nombre de …?»: listas cerradas, y ante la duda no confirma', () => {
+    const r = (t: string): string => M['peRespuestaAlNombre']!(t, 'Ana Pérez', norm);
+    for (const t of ['sí', 'Si', 'sí, por favor', 'ok', 'correcto', 'a mi nombre', 'sí, a nombre de Ana Pérez', 'Sí recojo en Beta Sur', 'sí, ese nombre']) expect(r(t), t).toBe('si');
+    for (const t of ['no', 'No, es para otra persona', 'a nombre de otra persona', 'sí, pero es para otra persona']) expect(r(t), t).toBe('no');
+    for (const t of ['', 'si tienen en azul', '¿sí?', 'sí, pero cambie la ciudad', 'sí, a nombre de Luis Rojas', 'sí, es para mi hermana', 'quiero pagar', 'ok, quiero la bufanda']) expect(r(t), t).toBe('');
   });
 });
 

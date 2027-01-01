@@ -184,7 +184,9 @@ const FRASES = DATOS['frases'] as Record<string, string>;
 // `preciosAntesDelCatalogo` (31/12/2026) es NUEVA: su prueba es `precio-y-catalogo.test.ts`.
 const FRASES_NUEVAS = ['preciosAntesDelCatalogo', 'fueraDeCatalogo', 'fotoExactaUnaPieza', 'fotoExactaVarias', 'fotoExactaSugerencia', 'consultaSinDato',
   // 30/12/2026 (Andres, «Decirlo y pasar»): la cantidad recortada se dice; su prueba es `cantidad-recortada.test.ts`.
-  'cantidadAnotada', 'cantidadMas', 'cantidadPorConfirmar', 'cantidadEnAviso', 'cantidadTopeEnAviso', 'cantidadMasEnAviso'];
+  'cantidadAnotada', 'cantidadMas', 'cantidadPorConfirmar', 'cantidadEnAviso', 'cantidadTopeEnAviso', 'cantidadMasEnAviso',
+  // 01/01/2027 (Andres, «Confirmarlo»): el nombre del pedido anterior se confirma; su prueba es `nombre-sin-repetir.test.ts`.
+  'faltaConfirmarNombre', 'confirmaNombre'];
 const IMAGEN_SIN_COINCIDENCIA_DE_ANTES = 'Recibimos su imagen (parece ser: {DESCRIPCION}), pero no la encontramos entre las piezas que tenemos disponibles.';
 // `qrSoloPiezas` cambió a propósito el 22/12/2026 (orden de Andres del 22/12/2026 de terminar Walisuma (frase del costo de envío repetida); diferencias a confirmar con el botón de fusión del PR): en el resumen con envío a cotizar la frase del costo del envío salía dos veces seguidas (la de `qrSoloPiezas` y la intro de derivación `envio_a_cotizar`); queda «El QR es solo por las piezas.». Su texto de ANTES sí está en el código congelado; su prueba de hoy es `entrega.test.ts`.
 const QR_SOLO_PIEZAS_DE_ANTES = 'El QR es solo por las piezas; el costo del envío se lo indicará y cobrará nuestra encargada.';

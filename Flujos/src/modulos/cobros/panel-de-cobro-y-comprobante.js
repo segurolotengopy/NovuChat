@@ -143,7 +143,7 @@ function pnlCrearComprobante(d) {
     }
     else { dif.tipo = 'derivar'; dif.motivo = 'comprobante_sin_cotejo'; dif.aviso = pedido('llegó; no se pudo cotejar, revisar', 'sin_cotejo'); dif.aviso.factura = '—'; dif.aviso.repetido = reciente; }
     const sinCambio = dif.tipo === 'comprobante_pedir' || r.resultado === 'ya_cotejado';
-    dif.patch = sinCambio ? {} : { comprobanteMs: c.ahora, qrHastaMs: 0, carrito: [], entrega: peEntregaBase(), cierre: false, qrCarrito: [], mostrados: [] };
+    dif.patch = sinCambio ? {} : { comprobanteMs: c.ahora, qrHastaMs: 0, carrito: [], entrega: peEntregaTrasPedido(c.ficha.entrega), cierre: false, qrCarrito: [], mostrados: [] };
     // El pedido confirmado queda en la ficha para el segundo aviso con los datos de factura (solo el código, la referencia y el estado: nunca el NIT).
     if (dif.tipo === 'comprobante') dif.patch.ultimoPedido = { codigo: codigo, ref: ref, ms: c.ahora, factura: 'pedida' };
     return dif;

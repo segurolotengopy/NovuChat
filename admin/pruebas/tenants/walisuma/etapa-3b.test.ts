@@ -257,6 +257,8 @@ describe('cada frase se alcanza en algún guion de la red de paridad (si no, la 
   const FRASES = JSON.parse(DATOS()['frases'] as string) as Record<string, string>;
   /** Frases que NINGÚN guion alcanza, y por qué (no se inventa un guion imposible). Cada una debe seguir sin alcanzarse: si un guion la alcanza, sobra. */
   const SIN_GUION: Record<string, string> = {
+    faltaConfirmarNombre: 'Frase nueva del 01/01/2027 (el nombre se confirma en el segundo pedido): la prueba `nombre-sin-repetir.test.ts`.',
+    confirmaNombre: 'Frase nueva del 01/01/2027 (el nombre se confirma en el segundo pedido): la prueba `nombre-sin-repetir.test.ts`.',
     cantidadAnotada: 'Frase nueva del 30/12/2026 (cantidad recortada), posterior al flujo de antes: la prueba `cantidad-recortada.test.ts`.',
     cantidadMas: 'Frase nueva del 30/12/2026 (cantidad recortada), posterior al flujo de antes: la prueba `cantidad-recortada.test.ts`.',
     cantidadPorConfirmar: 'Frase nueva del 30/12/2026 (cantidad recortada), posterior al flujo de antes: la prueba `cantidad-recortada.test.ts`.',
