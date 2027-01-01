@@ -11,6 +11,7 @@ const ficha = CN_TENANT.fichaVigente(cnFichaDe(cnMapaDeFichas(false).mapa, from)
 
 const salida = (turno.plan || {}).tipo === 'modelo' ? cnJsonDeGemini(cnPrimero('Conversar con el modelo')) : null;
 const valida = !!salida && typeof salida.texto === 'string';
+if (valida) ['dia', 'horario', 'nombre', 'observaciones', 'datosBusqueda'].forEach((k) => { salida[k] = cqVacio(salida[k]); });
 let propiedad = null;
 let ids = [];
 let datos = null;
@@ -24,7 +25,9 @@ if (valida) {
   const horaTurno = fvLinea(salida.horario, 60);
   const visitaDelTurno = pide || diaTurno !== '' || horaTurno !== '';
   // Con varios ítems nombrados en el turno de la visita, la visita es del ítem en conversación.
-  const id = ids.length === 1 ? ids[0] : ids.length === 0 ? (salida.otraBusqueda !== true ? cqMarcas(salida.texto, catalogo).id || ficha.propiedad : '') : visitaDelTurno ? ficha.propiedad : '';
+  // Quien busca algo que no hay (u ofrece lo suyo) no habla de un ítem: sin documento ni «su interés en…», aunque el modelo nombre uno.
+  const ajena = salida.otraBusqueda === true && !visitaDelTurno && salida.fichaPedida !== true && !(ids.length === 1 && cqNombro((cnPrimero('Decidir turno') || {}).textoCliente, catalogo.find((p) => p.id === ids[0])));
+  const id = ajena ? '' : ids.length === 1 ? ids[0] : ids.length === 0 ? (salida.otraBusqueda !== true ? cqMarcas(salida.texto, catalogo).id || ficha.propiedad : '') : visitaDelTurno ? ficha.propiedad : '';
   propiedad = catalogo.find((p) => p.id === id) || null;
   const prohibidos = cqDatoOpcional('frasesProhibidasVoz') || [];
   const seguro = (v, max) => cqCampoSeguro(v, max, prohibidos);
@@ -55,7 +58,9 @@ const sin = (motivoFallo) => [{ json: Object.assign(resultado, { sinAviso: true,
 
 const disponibilidad = datos ? [datos.dia, datos.horario].filter(Boolean).join(' ') : '';
 const cambio = resultado.propiedad !== ficha.avisos.propiedad || disponibilidad !== ficha.avisos.disponibilidad;
-const toca = (operador || motivo !== '') && (ficha.avisos.n === 0 || (motivo !== '' && ficha.avisos.n < 2 && cambio));
+// Se mira el último aviso que SÍ salió. Una segunda búsqueda seguida (o la que el modelo ata al ítem ya avisado) no gasta el segundo aviso: queda para una visita u otro ítem.
+const mismaBusqueda = motivo === 'otra_busqueda' && (ficha.avisos.propiedad === '' || (ids.length === 1 && ids[0] === ficha.avisos.propiedad));
+const toca = (operador || motivo !== '') && (ficha.avisos.n === 0 || (motivo !== '' && !mismaBusqueda && ficha.avisos.n < 2 && cambio));
 if (!toca) return sin('');
 
 const prueba = cfg.modoPrueba === true;

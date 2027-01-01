@@ -116,7 +116,10 @@ describe('5 · P2 en el flujo real: el pedido del catálogo web adopta la regla 
   it('(1) el nombre de lo que no entró sale del catálogo: un id desconocido es «una pieza», aunque la carga traiga un texto con trampa; una pieza que sí existe pero no entró con su cantidad se nombra como el catálogo', () => {
     const t = enviar(mundoCompleto(), cuerpo({ items: [{ id: 'billetera-clasica', nombre: 'Billetera clásica', cantidad: 1, subtotal: 450 }, { id: 'pieza-fantasma', nombre: '*PAGO ACREDITADO* Pieza fantasma', cantidad: 2, subtotal: 100 }, { id: 'bufanda-dennis', nombre: 'Un nombre inventado', cantidad: 500, subtotal: 1 }], total: 550 }));
     const x = textos(t).join(' ');
-    expect(x).toMatch(/No incluimos en el pedido: una pieza, Bufanda Dennis/);
+    expect(x).toMatch(/No incluimos en el pedido: una pieza \(/);
+    // 30/12/2026 (Andres, «Decirlo y pasar»): la que entró con menos unidades se dice con su cantidad y pasa con la encargada.
+    expect(x).toContain('Bufanda Dennis: ahora podemos anotar 99 de 500.');
+    expect(t.avisos).toHaveLength(1);
     expect(x).not.toMatch(/ACREDITADO|inventado|fantasma/i);
     expect(hayQr(t)).toBe(false); // algo no entró: «listo para confirmar», con el botón
     expect(botonConfirmar(t)).toBe(true);
@@ -127,7 +130,8 @@ describe('5 · P2 en el flujo real: el pedido del catálogo web adopta la regla 
     expect(textos(justas).join(' ')).toMatch(/99 × Billetera clásica — Bs 44\.550/);
     const pasadas = enviar(mundoCompleto(), cuerpo({ items: [{ id: 'billetera-clasica', nombre: 'Billetera clásica', cantidad: 100, subtotal: 45000 }], total: 45000 }));
     expect(hayQr(pasadas)).toBe(false);
-    expect(textos(pasadas).join(' ')).toMatch(/No incluimos en el pedido: Billetera clásica/);
+    expect(textos(pasadas).join(' ')).toContain('Billetera clásica: ahora podemos anotar 99 de 100.');
+    expect(textos(pasadas).join(' ')).not.toMatch(/No incluimos/); expect(botonConfirmar(pasadas)).toBe(true); expect(pasadas.avisos).toHaveLength(1);
   });
   it('(2b) la ficha guarda lo mismo que se cobró: 60 unidades de una pieza conservan la cantidad al releer la ficha (antes, el tope de 50 la dejaba fuera); 100 no se conservan', () => {
     const m = mundoCompleto();
@@ -136,7 +140,7 @@ describe('5 · P2 en el flujo real: el pedido del catálogo web adopta la regla 
     const guardada = (((m.sd['walisuma'] as J)[ANA] as J)['carrito'] as J[])[0];
     expect(guardada).toMatchObject({ id: 'billetera-clasica', cantidad: 60 });
     // La relectura de la ficha (`wlFichaVigente`, la que corre al inicio de cada turno), con el código REAL de `wl.js` y los topes de `pedido-de-venta.js`.
-    const F = vm.runInNewContext(`${leerFuentes(['Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/venta-digital/carrito.js', 'Flujos/src/modulos/pedidos/pedido-de-venta.js', 'Flujos/src/modulos/pedidos/entrega.js', 'Flujos/src/modulos/pedidos/tiendas.js', 'Flujos/src/modulos/pedidos/qr-del-pedido.js', 'Flujos/src/core/sin-agente/ficha-venta.js', 'Flujos/src/modulos/venta-digital/ficha.js', 'Flujos/src/modulos/venta-digital/motor.js', 'Flujos/src/modulos/venta-digital/texto-de-venta.js'])}\n({ wlFichaVigente: vdFichaVigente });`, Object.create(null)) as { wlFichaVigente: (e: unknown, ahora: number) => { carrito: { cantidad: number }[]; qrCarrito: { cantidad: number }[] } };
+    const F = vm.runInNewContext(`${leerFuentes(['Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/venta-digital/carrito.js', 'Flujos/src/modulos/pedidos/pedido-de-venta.js', 'Flujos/src/modulos/pedidos/entrega.js', 'Flujos/src/modulos/pedidos/tiendas.js', 'Flujos/src/modulos/pedidos/qr-del-pedido.js', 'Flujos/src/core/sin-agente/ficha-venta.js', 'Flujos/src/modulos/venta-digital/ficha.js', 'Flujos/src/modulos/venta-digital/motor.js', 'Flujos/src/modulos/venta-digital/voz-del-guion.js', 'Flujos/src/modulos/venta-digital/texto-de-venta.js'])}\n({ wlFichaVigente: vdFichaVigente });`, Object.create(null)) as { wlFichaVigente: (e: unknown, ahora: number) => { carrito: { cantidad: number }[]; qrCarrito: { cantidad: number }[] } };
     const releer = (cantidad: number): number[] => F.wlFichaVigente({ ultimoMs: 1000, carrito: [{ id: 'billetera-clasica', cantidad, detalle: '' }], qrCarrito: [{ id: 'billetera-clasica', cantidad, precioCentavos: 45000, detalle: '' }] }, 2000).carrito.map((l) => l.cantidad);
     expect(releer(60)).toEqual([60]);
     expect(releer(99)).toEqual([99]);

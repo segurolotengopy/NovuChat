@@ -23,6 +23,13 @@
 
 **Observación:** hoy es un vertical (`onboarding`); con módulo, **NovuChat es un tenant con Captación encendida**. El corpus de 807 KB sale del nodo a un recurso que sirve la Function (bloque B-3). `captacion.ts:371` pasa a `tieneModulo('captacion')`. El chat de captación existe para la ficha: contacto, empresa y rubro, capturados por código
 
+**Solo para NovuChat (Andres, 31/12/2026).** La pantalla está hecha para lo que vende NovuChat; en otros
+comercios no se pone. Desde entonces ni el alta ni la asignación de un número con flujo `onboarding` encienden
+el módulo (`MODULOS_RESERVADOS` y `modulosDeAlta`, en `registro.ts`), y `aplicar-modulos-tenant.mjs` lo rechaza
+en cualquier otro comercio. El flujo de n8n de un comercio puede usar las piezas de
+`Flujos/src/modulos/captacion/` sin tener el módulo encendido. Esto reemplaza la idea del 15/09/2026, más
+abajo, de que cualquier comercio la configurara.
+
 Carpetas destino (F2): `admin/functions/src/modulos/<m>/`,
 `admin/web/src/modulos/<m>/`, `Flujos/src/modulos/<m>/`,
 `admin/pruebas/modulos/<m>/`, y una línea en el registro.

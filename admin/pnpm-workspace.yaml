@@ -130,7 +130,13 @@ overrides:
   # ws — GHSA-37g9-w4hg-h9qr (HIGH), corregido en 8.23.0. Solo firebase-tools
   # (devDependency: CLI y emuladores), que declara ^8.21.1: salto MENOR dentro
   # de su rango.
-  ws: ~8.23.0
+  # 30/12/2026: cuatro avisos HIGH nuevos (CVE-2026-162252 y CVE-2026-162253,
+  # corregidos en 8.23.2; GHSA-8862-65x6-997w y GHSA-25qv-j4h4-x525, en 8.23.4,
+  # publicada el 18/12). Salto de PARCHE.
+  ws: ~8.23.4
+  # js-yaml — CVE-2026-162278 (HIGH, 30/12/2026), corregido en 4.3.3 (publicada
+  # el 06/12). Solo herramientas de desarrollo. Salto de PARCHE.
+  js-yaml: ~4.3.3
   # tar — CVE-2026-140252 (HIGH, Trivy) y dieciséis avisos altos más de
   # `pnpm audit` del 02/12/2026, corregidos entre 8.0.0 y 8.0.2 (la rama 7 solo
   # cierra uno, en 7.5.24). Es un salto MAYOR forzado, y se acepta porque nada

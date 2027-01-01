@@ -131,6 +131,8 @@ describe('las variables, los textos y el estado del pago', () => {
     expect(M.apEstadoDelPago({ comprobante: true, resultado: 'cuadra' })).toBe('llegó; falta confirmarlo en el banco');
     expect(M.apEstadoDelPago({ comprobante: true, resultado: 'no_cuadra', diferencias: ['el monto no coincide con tu pedido', 'la cuenta de destino no es la del QR'] }))
       .toBe('llegó; falta confirmarlo en el banco. Revisar: el monto no coincide con el pedido, la cuenta de destino no es la del QR');
+    for (const suyo of ['tu', 'su']) expect(M.apEstadoDelPago({ comprobante: true, resultado: 'no_cuadra', diferencias: [`la fecha del comprobante es anterior a ${suyo} pedido`] }))
+      .toBe('llegó; falta confirmarlo en el banco. Revisar: la fecha del comprobante es anterior al pedido');
     for (const resultado of ['cuadra', 'aproximado', 'no_cuadra', 'sin_cotejo', 'en_revision'])
       expect(M.apEstadoDelPago({ comprobante: true, resultado })).not.toMatch(/acreditad|verificad|recibimos|pagad/i);
   });
@@ -342,9 +344,35 @@ describe('los dos flujos usan el módulo común', () => {
       expect(flujo(c)).toMatch(/apPlantillaAviso\(c\.base, \{ familia: /);
       expect(flujo(c)).toContain('apParametrosDe(pl, ');
     });
-    it(`${c}: los datos declaran las dos familias, en PENDING`, () => {
+    it(`${c}: los datos declaran las dos familias, APPROVED desde el 30/12/2026`, () => {
       const d = (JSON.parse(readFileSync(join(RAIZ, `admin/scripts/datos/${c}/${c}.json`), 'utf8')) as { configBase: Json }).configBase;
-      expect(d).toMatchObject({ avisoConsultaPlantilla: 'aviso_consulta_equipo', avisoConsultaEstado: 'PENDING', avisoConfirmacionPlantilla: 'aviso_confirmacion_equipo', avisoConfirmacionEstado: 'PENDING' });
+      expect(d).toMatchObject({ avisoConsultaPlantilla: 'aviso_consulta_equipo', avisoConsultaEstado: 'APPROVED', avisoConfirmacionPlantilla: 'aviso_confirmacion_equipo', avisoConfirmacionEstado: 'APPROVED' });
+    });
+    // Con los estados que lleva el flujo versionado, no con una combinación de prueba.
+    it(`${c}: con los datos versionados, cada aviso sale con su plantilla, dentro de la ventana nada cambia y 0 mensajes agregados`, () => {
+      const f = JSON.parse(readFileSync(join(RAIZ, `Flujos/clientes/${c}/${c}.json`), 'utf8')) as { nodes: { name: string; parameters: { assignments?: { assignments: { name: string; value: string }[] } } }[] };
+      const propios = f.nodes.find((x) => x.name === 'Config base')!.parameters.assignments!.assignments.filter((x) => /^aviso.*(Plantilla|Estado|Idioma)$/.test(x.name) && !x.value.startsWith('REEMPLAZAR_'));
+      const hoy: Json = Object.fromEntries(propios.map((x) => [x.name, x.value]));
+      const antes: Json = { ...hoy, avisoConsultaEstado: 'PENDING', avisoConfirmacionEstado: 'PENDING' };
+      const k = CASOS.find((x) => x.flujo === c)!;
+      const enviados = (t: ResultadoTurno): number[] => [t.mensajes.length, t.avisos.length];
+      const turnos: [string, (b: Json, v: boolean) => ResultadoTurno, string, number][] = [
+        ['consulta', (b, v) => k.consulta(b, v), 'aviso_consulta_equipo', 5], ['sin comprobante', k.sinComprobante, 'aviso_confirmacion_equipo', 7], ['con comprobante', (b, v) => k.conComprobante(b, v), 'aviso_confirmacion_equipo', 7],
+      ];
+      for (const [caso, turno, plantilla, cuantas] of turnos) {
+        const fuera = turno(hoy, false);
+        const { nombre, vars } = plantillaDe(fuera);
+        expect(nombre, caso).toBe(plantilla);
+        expect(vars, caso).toHaveLength(cuantas);
+        sanas(vars);
+        if (caso === 'consulta') expect(JSON.stringify(fuera.avisos)).not.toMatch(/comprobante/i);
+        expect(fuera.avisos, caso).toHaveLength(1);
+        expect(enviados(fuera), caso).toEqual(enviados(turno(antes, false)));
+        const dentro = turno(hoy, true), dentroAntes = turno(antes, true);
+        expect(dentro.avisos.map((x) => x.payload), caso).toEqual(dentroAntes.avisos.map((x) => x.payload));
+        expect(dentro.mensajes, caso).toEqual(dentroAntes.mensajes);
+        expect(libreDe(dentro), caso).toContain('\n');
+      }
     });
   }
 });

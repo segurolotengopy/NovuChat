@@ -125,6 +125,14 @@ describe('A. validación de argumentos y evaluación (puras)', () => {
     expect(r.lista).toEqual([...IDS_MODULOS].reverse());
   });
 
+  it('Captación es solo del comercio de la plataforma: en cualquier otro se rechaza (Andres, 31/12/2026)', () => {
+    const con = (t: string) => ['--proyecto', PROYECTO, '--tenant', t, '--modulos', 'productos,campanas,captacion'];
+    const motivo = (t: string) => analizar(con(t)).problemas?.filter((p: string) => p.includes('solo sirve al comercio de la plataforma')) ?? [];
+    expect(motivo('shady-curi')).toHaveLength(1);
+    expect(motivo('comercio-x')).toHaveLength(1);
+    expect(motivo('novuchat')).toHaveLength(0);
+  });
+
   it('--tenant: UN solo comercio por corrida; sin comas, mayúsculas ni formas raras', () => {
     const con = (t: string) => problemasDe(['--proyecto', PROYECTO, '--tenant', t, '--modulos', LISTA_QTACO]);
     expect(con('qtaco,otro')).toContain('UN solo comercio');

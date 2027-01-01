@@ -79,6 +79,14 @@ export const TIMEOUT_RAFAGA_MS = 3000;
 export const REINTENTOS_MAXIMOS = 2;
 export const ESPERA_ENTRE_INTENTOS_MS = 300;
 export const ESPERA_POR_DEFECTO_SEG = 2;
+/** El tope de `esperaRafagaSeg`: 5 s; un flujo puede pedir hasta 8 con la opción `topeSeg` (el comercio que lo declare; botón de Andres, 31/12/2026). Sin la opción, el nodo sale byte a byte como antes. */
+export const TOPE_ESPERA_SEG = 5;
+export const TOPE_ESPERA_MAXIMO_SEG = 8;
+const topeDe = (v) => {
+  const t = v === undefined || v === null ? TOPE_ESPERA_SEG : v;
+  if (!Number.isInteger(t) || t < TOPE_ESPERA_SEG || t > TOPE_ESPERA_MAXIMO_SEG) throw new Error(`rafaga: \`topeSeg\` es un entero de ${TOPE_ESPERA_SEG} a ${TOPE_ESPERA_MAXIMO_SEG}`);
+  return t;
+};
 export const NORMALIZADORES = ['Interpretar entrada', 'Normalizar entrada'];
 
 /** Los cuatro campos con nombre canónico (los del normalizador común). El del TEXTO no tiene valor por defecto: cada flujo lo declara (`campos.texto`) y se verifica contra el código del productor. */
@@ -120,7 +128,7 @@ const destinos = (flujo, de, salida) => listaDe(flujo, de, salida).map((x) => x.
 const normalizadorDe = (flujo) => NORMALIZADORES.find((n) => por(flujo, n)) || null;
 
 /** El cuerpo del nodo Code: el archivo canónico, con el nombre de «Config base» del flujo. */
-export const codigoDeLaRafaga = (configBase = 'Config base', campos = {}, fuente = '') => {
+export const codigoDeLaRafaga = (configBase = 'Config base', campos = {}, fuente = '', topeSeg = undefined) => {
   if (/['\\\n]/.test(String(fuente))) throw new Error('rafaga: el nombre de la fuente no puede llevar comillas, barras ni saltos de línea');
   const c = { ...CAMPOS_CANONICOS, texto: 'userInput', ...campos };
   const sustituido = CODIGO.split(NOMBRE_CONFIG_BASE_EN_CODIGO).join(`$('${configBase}')`)
@@ -129,6 +137,7 @@ export const codigoDeLaRafaga = (configBase = 'Config base', campos = {}, fuente
     .replace("const FUENTE = '';", `const FUENTE = '${fuente}';`)
     // El task runner de n8n precarga solo los nodos nombrados con literal `$('X')`; un `$(FUENTE)` dinámico junto a los literales de este Code no precarga la fuente y el nodo
     // fallaría en n8n real (y `problemasDeReferencias` lo rechaza). Se escribe el nombre como literal.
+    .replace('Math.min(5, Math.max(1, segundos))', `Math.min(${topeDe(topeSeg)}, Math.max(1, segundos))`)
     .replace('const mensaje = entrada;', () => (fuente ? `const mensaje = $('${fuente}').first().json;` : 'const mensaje = entrada;'));
   return sustituido;
 };
@@ -161,6 +170,7 @@ export function nodosDeLaRafaga(opciones) {
   const puertaMala = problemasDeLaPuerta(puerta);
   if (puertaMala) throw new Error(`rafaga: ${puertaMala}`);
   const [x, y] = o.posicion || [0, 0];
+  const tope = topeDe(o.topeSeg);
   const fuente = o.fuente === undefined || o.fuente === null ? '' : String(o.fuente);
   if (/['\\\n]/.test(fuente)) throw new Error('rafaga: el nombre de la fuente no puede llevar comillas, barras ni saltos de línea');
   // Con `fuente`, el id, el teléfono, el número y el texto se leen SIEMPRE de ese nodo (que corre una vez por mensaje); sin ella, del item del ancla.
@@ -178,8 +188,8 @@ export function nodosDeLaRafaga(opciones) {
     },
     {
       id: 'rafaga-esperar', name: NODO_RAFAGA_ESPERAR, type: 'n8n-nodes-base.wait', typeVersion: 1.1, position: [x + 240, y],
-      parameters: { resume: 'timeInterval', amount: `={{ (() => { let s = NaN; try { s = Number(${B}.esperaRafagaSeg); } catch (e) { s = NaN; } return Number.isFinite(s) && s > 0 ? Math.min(5, Math.max(1, s)) : ${ESPERA_POR_DEFECTO_SEG}; })() }}`, unit: 'seconds' },
-      notes: 'Espera `esperaRafagaSeg` (defecto 2, de 1 a 5) a que lleguen los demas textos de la rafaga. Menos de 65 s: n8n la mantiene en memoria.',
+      parameters: { resume: 'timeInterval', amount: `={{ (() => { let s = NaN; try { s = Number(${B}.esperaRafagaSeg); } catch (e) { s = NaN; } return Number.isFinite(s) && s > 0 ? Math.min(${tope}, Math.max(1, s)) : ${ESPERA_POR_DEFECTO_SEG}; })() }}`, unit: 'seconds' },
+      notes: `Espera \`esperaRafagaSeg\` (defecto 2, de 1 a ${tope}) a que lleguen los demas textos de la rafaga. Menos de 65 s: n8n la mantiene en memoria.`,
     },
     {
       id: 'rafaga-consultar', name: NODO_RAFAGA_CONSULTAR, type: 'n8n-nodes-base.httpRequest', typeVersion: 4.2, position: [x + 480, y],
@@ -197,7 +207,7 @@ export function nodosDeLaRafaga(opciones) {
     },
     {
       id: 'rafaga-agrupar', name: NODO_RAFAGA_AGRUPAR, type: 'n8n-nodes-base.code', typeVersion: 2, position: [x + 720, y],
-      parameters: { jsCode: codigoDeLaRafaga(configBase, k, fuente) },
+      parameters: { jsCode: codigoDeLaRafaga(configBase, k, fuente, tope) },
       notes: 'Decide: silencio (devuelve nada), solo (igual que hoy) o agrupado (textoDelTurno con los textos unidos). Falla abierto. Modulo comun Flujos/src/core/rafaga/agrupar-rafaga.js.',
     },
   ];
@@ -752,9 +762,11 @@ export function hallazgosDeLaRafaga(flujo, opciones = {}) {
   const codigoDelAgrupar = String((agrupar.parameters || {}).jsCode || '');
   const delCodigo = { mensajeId: (/const CAMPO_ID = '([^']+)'/.exec(codigoDelAgrupar) || [])[1], texto: (/const CAMPO_TEXTO = '([^']+)'/.exec(codigoDelAgrupar) || [])[1] };
   const campos = { ...CAMPOS_CANONICOS, ...Object.fromEntries(Object.entries(delCodigo).filter(([, v]) => v)), ...(opciones.campos || {}) };
+  // Sin la opción, el tope se lee del propio «Esperar ráfaga» (como la fuente y los campos); `topeDe` rechaza uno fuera de rango.
+  const topeDelNodo = Number((/Math\.min\((\d+), Math\.max\(1, s\)\)/.exec(String(((esperar.parameters) || {}).amount || '')) || [])[1]) || undefined;
   let canonicos;
   try {
-    canonicos = nodosDeLaRafaga({ traer, fuente, config: opciones.config, configBase: opciones.configBase, campos, puerta: puerta === undefined ? 'true' : puerta, posicion: si.position });
+    canonicos = nodosDeLaRafaga({ traer, fuente, config: opciones.config, configBase: opciones.configBase, campos, puerta: puerta === undefined ? 'true' : puerta, posicion: si.position, topeSeg: opciones.topeSeg ?? topeDelNodo });
   } catch (e) { h.push(String(e.message)); return h; }
   for (const real of [si, esperar, consultar, agrupar]) {
     const canonico = canonicos.find((c) => c.name === real.name);

@@ -104,6 +104,28 @@ describe('asignar-numero.mjs', () => {
     expect(auditoria.docs[0]?.data()).toMatchObject({ uid: 'operador@ejemplo.com', origen: 'script', script: 'asignar-numero' });
   });
 
+  it('un número con flujo `onboarding` no le pone Captación a un comercio, y no se la quita a quien la tiene', async () => {
+    const casos: [string, string, string[], string[]][] = [
+      ['asig-sin-captacion', '1000000091', ['productos', 'campanas'], ['productos', 'campanas']],
+      ['asig-con-captacion', '1000000092', ['productos', 'campanas', 'captacion'], ['productos', 'campanas', 'captacion']],
+    ];
+    for (const [t, numero, antes, despues] of casos) {
+      await db.doc(`rutasWhatsApp/${numero}`).delete();
+      await db.doc(`tenants/${t}`).set({ nombre: t, estado: 'activo', vertical: 'onboarding', modulos: antes });
+      const alias = numero.endsWith('1') ? 'cliente03' : 'cliente04';
+      try {
+        const r = asignar(alias, ['--aplicar'], numero, t);
+        expect(r.codigo, r.salida).toBe(0);
+        expect(r.salida).toMatch(/✓ Verificación/);
+        expect((await db.doc(`tenants/${t}`).get()).get('modulos')).toEqual(despues);
+      } finally {
+        // El alias vuelve a quedar libre para las pruebas que siguen.
+        await db.doc(`rutasWhatsApp/${numero}`).delete();
+        await db.recursiveDelete(db.doc(`tenants/${t}`));
+      }
+    }
+  });
+
   it('sin --operador, o con uno que no es un correo, no conecta (LOW-3)', () => {
     for (const operador of [null, 'asignar-numero', 'andres']) {
       const args = [SCRIPT, '--proyecto', PROYECTO, '--tenant', T, '--numero', NUM, '--waba', WABA, '--flujo', 'onboarding', '--alias', 'cliente02',

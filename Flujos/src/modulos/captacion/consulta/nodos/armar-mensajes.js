@@ -54,7 +54,9 @@ if (puerta.ruta === 'suspendido') {
   const motivo = String(av.motivo || '');
   const id = String(av.propiedad || '');
   const elegido = catalogo.find((p) => p.id === id) || null;
-  const sacar = cqFichaASacar({ propiedad: id, pedida: salida.fichaPedida === true ? id : '', enviadas: ficha.enviadas });
+  // Un ítem que no cumple lo que pidió (presupuesto, tipo, operación) se explica con texto: su documento sale solo si lo pide.
+  const noEncaja = salida.noEncaja === true || cqOtroTipo(turno.textoCliente, elegido, catalogo);
+  const sacar = noEncaja && salida.fichaPedida !== true ? '' : cqFichaASacar({ propiedad: id, pedida: salida.fichaPedida === true ? id : '', enviadas: ficha.enviadas });
   const item = catalogo.find((p) => p.id === sacar) || null;
   const disponibilidad = [datos.dia, datos.horario].filter(Boolean).join(' ');
   const clave = cqClaveDeDerivacion(motivo, id, disponibilidad);
@@ -68,14 +70,21 @@ if (puerta.ruta === 'suspendido') {
   // Las cifras que admite el guion son las del INCRUSTADO: un guion en vivo no agrega montos permitidos.
   const guionIncrustado = [].concat(cqDato('promptVoz', cnNodo('Config base').first().json));
   const permitido = JSON.stringify(delTurno.length ? delTurno : catalogo) + ' ' + guionIncrustado.join(' ');
-  let redaccion = cmRedaccionConOpciones(cqMarcas(salida.texto, catalogo).texto, { nombreNegocio: cfg.nombreNegocio, permitirMontos: true, enlacesPermitidos: [], sinPromesasDeAviso: true, textoDelCliente: turno.textoCliente }, {
-    promesasEnUsted: true, maxEmojis: 1, maxExclamaciones: 1, cobroAbierto: false, prohibidosNormalizados: (cqDatoOpcional('frasesProhibidasVoz') || []).map((x) => new RegExp(x)),
-    montosPermitidos: cqMontos(permitido).filter((x) => x.indexOf('bs:') === 0).map((x) => Number(x.slice(3))),
-  });
+  const opciones = { nombreNegocio: cfg.nombreNegocio, permitirMontos: true, enlacesPermitidos: [], sinPromesasDeAviso: true, textoDelCliente: turno.textoCliente, maximo: 1800 };
+  const frases = (cqDatoOpcional('frasesProhibidasVoz') || []).map((x) => new RegExp(x));
   const fuente = item ? String((cqDatoOpcional('fichasPdf') || {})[item.id] || '') : '';
   const conDocumento = !!item && !!cqDocumento(item, fuente, '');
+  // «En esta lista» se confunde sin tildes con «está lista», que el filtro común prohíbe.
+  const crudo = cqMarcas(salida.texto, catalogo).texto.replace(/\b(en|de) esta lista\b/gi, '$1 este catálogo');
+  // Se quita sola la oración que promete, que usa una frase vetada o que anuncia un archivo que no sale; antes caía la respuesta entera. Una cifra ajena (también la que dijo el cliente) sigue tirando todo.
+  const promete = (o) => frases.some((re) => re.test(fvNorm(o))) || CM_PROMESAS_USTED.test(fvNorm(o)) || ['promesa', 'promete_aviso'].indexOf(cmMotivoDeRechazo(o, opciones)) >= 0;
+  const revisado = cqPorOraciones(cqSinSuPresupuesto(crudo, cqTope([String(turno.textoCliente || '')].concat(ficha.historial.map((h) => h.c).reverse()), catalogo)), (o) => (promete(o) || (!conDocumento && cqPrometeArchivo(o)) ? '' : o));
+  let redaccion = cmRedaccionConOpciones(revisado.texto, opciones, {
+    promesasEnUsted: true, maxEmojis: 1, maxExclamaciones: 1, cobroAbierto: false, prohibidosNormalizados: frases,
+    montosPermitidos: cqMontos(JSON.stringify(catalogo) + ' ' + permitido).filter((x) => x.indexOf('bs:') === 0).map((x) => Number(x.slice(3))),
+  });
   if (redaccion !== '' && (NIEGA_IA_NORMALIZADO.test(cqNormDeUsted(fvNorm(redaccion))) || CM_AFIRMA.test(cqNormDeUsted(cmNorm(redaccion))) || cqSuplanta(cqNormDeUsted(fvNorm(redaccion)), boton.nombre)
-    || cqAfirmaAviso(redaccion) || cqAfirmaCita(redaccion) || (!conDocumento && cqPrometeArchivo(redaccion)) || !cqCifrasValidas(redaccion, permitido) || cqPrecioCruzado(redaccion, delTurno.length ? delTurno : catalogo)
+    || cqAfirmaAviso(redaccion) || cqAfirmaCita(redaccion) || (!conDocumento && cqPrometeArchivo(redaccion)) || !cqCifrasPorOracion(redaccion, permitido, catalogo) || cqPrecioCruzado(redaccion, delTurno.length ? delTurno : catalogo)
     || ctNiegaIaImplicitaExpresion(String(cqDato('marcaParaNegacion').marca)).test(fvNorm(redaccion)) || ctNiegaConNombre(redaccion, cqDato('palabrasNoNombre')))) redaccion = '';
 
   // Con un motivo de derivación el mensaje lleva SIEMPRE el contacto, aunque el texto fijo y el aviso ya hayan salido.
@@ -101,11 +110,18 @@ if (puerta.ruta === 'suspendido') {
       msg = conBoton([cuerpo, deriva ? derivacion : fijo('invitacionVisita'), fijo('avisoLegal')].join('\n\n'));
     }
   } else if (deriva) {
-    msg = conBoton(conSaludo(derivacion));
+    // Solo cuando busca u ofrece algo que no está en el catálogo sale lo que redactó el modelo, y solo si el aviso salió. En los demás motivos (visita, precio,
+    // negociación, asesor, dato que no figura) manda el texto fijo: ahí una frase de más es una promesa.
+    const libre = motivo === 'otra_busqueda' && avisoEnviado && redaccion !== '';
+    // Si al quitar una oración se perdió a quién pasa, lo dice el texto fijo.
+    const cola = '\n\n' + (fvNorm(redaccion).indexOf(fvNorm(boton.nombre)) >= 0 ? fijo('derivacionAvisado') : derivacion);
+    msg = conBoton(libre ? cqRecortarPie(conSaludo(redaccion), '', 1000 - cola.length) + cola : conSaludo(derivacion));
   } else if (motivo) {
-    msg = conBoton(conSaludo(redaccion || fijo('modeloSinRedaccion')));
+    // Quien busca u ofrece algo que no está, en los turnos siguientes: si lo que quedó no dice quién lo atiende, se agrega.
+    const cuerpo = motivo !== 'otra_busqueda' ? redaccion || fijo('modeloSinRedaccion') : fvNorm(redaccion).indexOf(fvNorm(boton.nombre)) >= 0 ? redaccion : [redaccion, boton.sinNumero].filter(Boolean).join('\n\n');
+    msg = conBoton(cqRecortarPie(conSaludo(cuerpo), '', 1000));
   } else {
-    msg = redaccion === '' ? conBoton(ficha.saludado ? fijo('modeloSinRedaccion') : fijo('saludo')) : esTexto(conSaludo(redaccion));
+    msg = redaccion === '' ? conBoton(ficha.saludado ? fijo('modeloSinRedaccion') : fijo('saludo')) : revisado.quito ? conBoton(cqRecortarPie(conSaludo(redaccion), '', 1000)) : esTexto(conSaludo(redaccion));
   }
 
   const nuevas = (av.ids || []).concat(id ? [id] : []).filter((x, i, a) => ficha.consultadas.indexOf(x) < 0 && a.indexOf(x) === i);

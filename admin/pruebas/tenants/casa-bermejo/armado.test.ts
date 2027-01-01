@@ -271,7 +271,7 @@ describe('lo incluido es byte a byte igual a su fuente', () => {
     }
   });
   // El catálogo por código (B2): los párrafos del core y las piezas comunes del módulo Productos (lista y intención), incluidos y nunca copiados.
-  const LISTA_CATALOGO = ['../src/core/texto/parrafos.js', '../src/modulos/productos/lista-de-catalogo.js', '../src/modulos/productos/intencion-de-catalogo.js', '../src/modulos/productos/campana-de-area.js'].map(fuente);
+  const LISTA_CATALOGO = ['../src/core/texto/parrafos.js', '../src/core/texto/saludo-repetido.js', '../src/modulos/productos/lista-de-catalogo.js', '../src/modulos/productos/intencion-de-catalogo.js', '../src/modulos/productos/campana-de-area.js'].map(fuente);
   it('«Armar mensajes»: librerías + _comun + los constructores de mensajes comunes + su código', () => {
     const libs = LIBS.map(fuente);
     const mensajes = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/sin-agente/mensajes.js'), fuente('../src/modulos/venta-digital/salida-limpia.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/core/texto/negativa-sin-respaldo.js'), fuente('../src/core/texto/promesa-diferida.js'), fuente('../src/core/texto/filtro-redaccion-opciones.js'), fuente('../src/modulos/venta-digital/texto-del-modelo.js'), fuente('../src/modulos/pedidos/qr-del-pedido.js'), fuente('../src/modulos/pedidos/contacto-del-pedido.js'), fuente('../src/core/conversacion/baja.js'), fuente('../src/core/texto/identidad.js'), ...LISTA_CATALOGO, fuente('../src/modulos/crm/prospecto-de-venta.js'), fuente('../src/modulos/crm/planilla-de-venta.js'), fuente('../clientes/casa-bermejo/src/nodos/armar-mensajes.js')];

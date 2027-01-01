@@ -48,6 +48,7 @@ export const OPCIONES_DE_LA_RAFAGA = {
   consumidor: 'Decidir turno',
   puerta: "$('Puerta del turno').first().json.ruta === 'sigue'",
   posicion: [1640, 760],
+  topeSeg: 8,   // botón de Andres, 31/12/2026: la espera de este comercio llega a 8 s (dato `esperaRafagaSeg`)
 };
 /** El control de respaldo de lo que dice el modelo (se enciende con `controlDeRespaldo: "true"` en los datos del comercio; apagado o ausente, el flujo no cambia). */
 // `reservados`: las líneas del contexto del turno con datos del CLIENTE, que no viajan a la revisión (los rótulos `b.promptEntrega`, `b.promptNotas` y `b.promptNotaCarrito`; una prueba los compara) y la nota del pase anterior (`b.promptPaseAtendido`), que no es un dato del comercio.
@@ -77,7 +78,7 @@ const CONFIG_BASE = {
     // «Asistente virtual con IA» en todo texto que lo nombra (pieza común del core): lo usa `vxSeguro` en «Armar mensajes».
     identidad: ['../../src/core/texto/identidad.js'],
     // El catálogo por código (B2, comunes del módulo Productos y del core de texto): la lista de categorías y productos con «Ver más» (`lc*`, `ic*`) y los párrafos (`ctParrafos`). El botón «Ver catálogo» (`cw*`) va con las librerías (lo usa `vxEnlaceCatalogo` en todo nodo).
-    'lista-catalogo': ['../../src/core/texto/parrafos.js', '../../src/modulos/productos/lista-de-catalogo.js', '../../src/modulos/productos/intencion-de-catalogo.js', '../../src/modulos/productos/campana-de-area.js'],
+    'lista-catalogo': ['../../src/core/texto/parrafos.js', '../../src/core/texto/saludo-repetido.js', '../../src/modulos/productos/lista-de-catalogo.js', '../../src/modulos/productos/intencion-de-catalogo.js', '../../src/modulos/productos/campana-de-area.js'],
     'm-transcripcion': ['../../src/core/medios/preparar-transcripcion.js'],
     'm-imagen': ['../../src/core/medios/anuncio-por-titular.js', '../../src/core/medios/preparar-imagen.js'],
     'm-no-aceptado': ['../../src/core/medios/medio-no-aceptado.js'],

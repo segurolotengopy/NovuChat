@@ -257,9 +257,16 @@ describe('cada frase se alcanza en algún guion de la red de paridad (si no, la 
   const FRASES = JSON.parse(DATOS()['frases'] as string) as Record<string, string>;
   /** Frases que NINGÚN guion alcanza, y por qué (no se inventa un guion imposible). Cada una debe seguir sin alcanzarse: si un guion la alcanza, sobra. */
   const SIN_GUION: Record<string, string> = {
+    cantidadAnotada: 'Frase nueva del 30/12/2026 (cantidad recortada), posterior al flujo de antes: la prueba `cantidad-recortada.test.ts`.',
+    cantidadMas: 'Frase nueva del 30/12/2026 (cantidad recortada), posterior al flujo de antes: la prueba `cantidad-recortada.test.ts`.',
+    cantidadPorConfirmar: 'Frase nueva del 30/12/2026 (cantidad recortada), posterior al flujo de antes: la prueba `cantidad-recortada.test.ts`.',
+    cantidadEnAviso: 'Frase nueva del 30/12/2026 (cantidad recortada), posterior al flujo de antes: la prueba `cantidad-recortada.test.ts`.',
+    cantidadTopeEnAviso: 'Frase nueva del 30/12/2026 (cantidad recortada), posterior al flujo de antes: la prueba `cantidad-recortada.test.ts`.',
+    cantidadMasEnAviso: 'Frase nueva del 30/12/2026 (cantidad recortada), posterior al flujo de antes: la prueba `cantidad-recortada.test.ts`.',
     avisoTiendaAConfirmar: 'el aviso del recojo exige la ciudad de la tienda para completar la entrega: la rama «sin dirección de tienda ni ciudad» no se alcanza',
     imagenSinCoincidencia: 'texto CAMBIADO a propósito el 19/12/2026 (en positivo): el flujo de ANTES dice el de antes; su equivalencia con los datos de ANTES la prueba `igual` de arriba y el bloque «diferencias declaradas»; su conducta, leer-imagen.test.ts',
     qrSoloPiezas: 'texto CAMBIADO a propósito el 22/12/2026 (orden de Andres del 22/12/2026 de terminar Walisuma (frase del costo de envío repetida); diferencias a confirmar con el botón de fusión del PR): el flujo de ANTES dice el de antes; su equivalencia con los datos de ANTES la prueba `igual` de arriba y el bloque «diferencias declaradas»; su conducta, entrega.test.ts',
+    preciosAntesDelCatalogo: 'frase NUEVA (31/12/2026, precios en el mensaje del catálogo): el flujo de ANTES no la dice; la prueba es precio-y-catalogo.test.ts',
     fueraDeCatalogo: 'frase NUEVA del reclamo de Silvana (04/12/2026): el flujo de ANTES no la dice; la prueba es reclamo-silvana.test.ts',
     consultaSinDato: 'frase NUEVA de la negativa sin respaldo (08/12/2026): el flujo de ANTES no la dice; la prueba es reclamo-envio-exterior.test.ts',
     fotoExactaUnaPieza: 'frase NUEVA de la foto exacta (07/12/2026): el flujo de ANTES no la dice; la prueba es foto-exacta.test.ts',

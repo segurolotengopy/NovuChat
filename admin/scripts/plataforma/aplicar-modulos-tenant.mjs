@@ -82,7 +82,10 @@
 import { closeSync, constants, existsSync, fchmodSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, statSync, writeSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { IDS_MODULOS, MODULOS_COMUNES_HOY, modulosDeFicha, modulosDeFlujos, flujosDeFicha } from '../../functions/src/registro.ts';
+import { IDS_MODULOS, MODULOS_COMUNES_HOY, MODULOS_RESERVADOS, modulosDeFicha, modulosDeFlujos, flujosDeFicha } from '../../functions/src/registro.ts';
+
+/** El único comercio que puede tener los `MODULOS_RESERVADOS` (su pantalla de Captación es la de quien opera). */
+const COMERCIO_DE_LA_PLATAFORMA = 'novuchat';
 
 /**
  * H2b-cierre: `modulosDeFicha` ya no cae a `flujos`. Esta herramienta compara contra lo que la ficha daba ANTES
@@ -359,6 +362,8 @@ export function analizarArgumentos(argv, env = process.env, opciones = {}) {
     else {
       const r = validarListaDeModulos(valores['modulos'], '--modulos', { exigirComunes: true });
       if (r.ok) modulos = r.lista; else problemas.push(...r.problemas);
+      const reservados = r.ok && tenant !== COMERCIO_DE_LA_PLATAFORMA ? r.lista.filter((m) => MODULOS_RESERVADOS.includes(m)) : [];
+      if (reservados.length) problemas.push(`${reservados.join(', ')}: solo sirve al comercio de la plataforma; no se pone a otros clientes`);
     }
     if ('acepto-diferencias' in valores) {
       const r = validarListaDeModulos(valores['acepto-diferencias'], '--acepto-diferencias', { exigirComunes: false });
