@@ -7,7 +7,7 @@
 //   3. costo           «¿cuánto cuesta el pedido?» con el pedido en curso: el monto vigente, que el envío se suma aparte y si sigue con sus datos.
 //   4. pasero          cualquier mención de «pasero» (solo en el mercado `AR`): NO se cambia el pedido ni se busca como producto; pasa con recepción (aviso + botón). Corrección de Silvana del 19/12/2026.
 //   5. envio_provincia «soy de <provincia>» (solo `AR`): fija el ENVÍO y la provincia; se pide lo que falta.
-//   6. saludo          SOLO un saludo («Hola, buenas noches»), escrito o en una nota de voz, tras más de una hora sin escribir y sin nada pendiente: saluda y ofrece seguir con lo anterior u otra cosa. Sin esto iba al modelo con las últimas 24 h
+//   6. saludo          SOLO un saludo («Hola, buenas noches»), escrito o en una nota de voz, tras más de una hora sin escribir, con charla de las últimas 24 h y sin nada pendiente: saluda y ofrece seguir con lo anterior u otra cosa. Sin esto iba al modelo con las últimas 24 h
 //                      de la charla delante, y el modelo volvía a mandar los precios de horas antes (conversación real del 31/12/2026). La memoria no se toca: la pregunta siguiente la ve entera.
 // Zona: MÓDULO (venta-digital). Funciones PURAS y autosuficientes: sin `require`, red, reloj ni globales de Node. Se pega DESPUÉS de `solo-gracias.js` (`AT_RE_GRACIAS`), `entrega-deducida.js` y `consultas-del-cliente.js` (usa `edModoDeTexto` y `qdConsulta`, que se leen
 // como globales al CORRER) y de `carrito.js` (`vcLineas`, `vcMonto`, `vcTotalCentavos`, `vcResumen`, `vcLimpiar`).
@@ -17,7 +17,7 @@
 //
 //   atAtajo(d)            -> null o el plan { tipo, ... } que «Decidir turno» devuelve. `d`: { n (texto normalizado), texto, esAudio, seleccion, pideTienda, esAr, carrito (líneas), qrAbierto, modo, esRetiro(modo), lugares (los del mercado AR),
 //                            catalogoOfrecido, pedidos, qrCarrito (cantidad), ultimoMs, ahora, nombraPieza,
-//                            saludado (ya recibió la presentación), pendiente (viene de un anuncio, o hay un cobro, un pedido anotado o un dato pedido que espera) }
+//                            saludado (ya recibió la presentación), conCharla (el modelo vería charla anterior: sin ella no hay nada que repetir), pendiente (viene de un anuncio, o hay un cobro, un pedido anotado o un dato pedido que espera) }
 //   atTexto(plan, d)      -> el texto de la despedida, del retomar, del saludo o del costo. `d`: { frase(clave, valores), monto(centavos), nombres [string], total (centavos) }
 //   atResolverEntrega(c, d) -> el resultado del turno para `pasero` y `envio_provincia` (mismo contrato que el de «Corregir datos»). `c`: el contexto del resolvedor; `d`: { qrAbierto(c), modoDeBoton(id, modos), idRetiro, idEnvio, topes(),
 //                            entregaBase(), pide(entrega, mercado), toqueViejo(c), nombres(lineas, vendibles), frase(clave, valores) }
@@ -34,7 +34,7 @@ function atAtajo(d) {
   const n = String(d.n === undefined || d.n === null ? '' : d.n);
   const hayPedido = Array.isArray(d.carrito) && d.carrito.length > 0;
   const trasPausa = d.ultimoMs > 0 && d.ahora - d.ultimoMs > AT_HORA_MS;
-  if (trasPausa && d.saludado === true && d.pendiente !== true && !hayPedido && d.qrAbierto !== true && !(d.qrCarrito > 0) && AT_RE_SALUDO_SOLO.test(n)) return { tipo: 'texto_codigo', texto_codigo: 'saludo' };
+  if (trasPausa && d.saludado === true && d.conCharla === true && d.pendiente !== true && !hayPedido && d.qrAbierto !== true && !(d.qrCarrito > 0) && AT_RE_SALUDO_SOLO.test(n)) return { tipo: 'texto_codigo', texto_codigo: 'saludo' };
   if (d.esAudio === true) return null;
   if (AT_RE_GRACIAS.test(n) && d.ultimoMs !== 0 && !hayPedido) return { tipo: 'despedida' };   // 6c (23/12/2026): con la charla ya empezada y sin carrito (con o sin QR abierto), «gracias» se despide; con carrito, el paso pendiente o el recordatorio del QR
   if (d.esAr === true && AT_RE_PASERO.test(n) && d.qrAbierto !== true) return { tipo: 'derivar', motivo: 'quiere_hablar', sinVentana: true };

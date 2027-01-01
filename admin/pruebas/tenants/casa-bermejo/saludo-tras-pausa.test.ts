@@ -46,8 +46,8 @@ describe('un saludo suelto tras una pausa larga: saluda y ofrece ayuda, sin repe
     const b = hablar(m, ANA, mTexto('¿Qué precio tiene el de 12.000?'));
     expect(pedidos).toHaveLength(1);
     const antes = JSON.stringify((pedidos[0]!['contents'] as unknown[]).slice(0, -1));
-    expect(antes).toContain('aires de 12.000 BTU');
-    expect(antes).toContain(PRECIOS);
+    expect(antes).toContain('aires de [nº] BTU');   // la memoria cambia las cifras largas por «[nº]»
+    expect(antes).toContain('está a Bs 3.900.');
     expect(antes).toContain('Hola, buenas noches');
     expect((dicho(a) + dicho(b)).match(/3\.900/g)).toHaveLength(1);
     expect(ficha()['mostrados']).toContain('aire-12');
@@ -90,6 +90,7 @@ describe('NEGADO: todo lo demás sigue como estaba', () => {
   });
   it('la primera vez que escribe recibe la bienvenida de siempre', () => { expect(alModelo(null, 'Hola')).toMatch(/asistente virtual/); });
   it('una ficha que nunca recibió la presentación la recibe', () => { expect(alModelo(charla(10, { saludado: false }), 'Hola')).toMatch(/asistente virtual/); });
+  it('sin charla en las últimas 24 h no hay nada que repetir', () => { alModelo(charla(10, { hist: [] }), 'Hola'); alModelo(charla(30), 'Hola'); });
   it('con piezas en el pedido', () => { alModelo(charla(10, { carrito: [{ id: 'aire-12', cantidad: 1, detalle: '' }] }), 'Hola'); });
   it('con un QR abierto', () => { alModelo(charla(10, { carrito: [{ id: 'aire-12', cantidad: 1, detalle: '' }] }), 'Hola', { panel: panelConQr(3900) }); });
   it('con un QR ya emitido en la ficha', () => { alModelo(charla(10, { qrCarrito: [{ id: 'aire-12', cantidad: 1, detalle: '', precioCentavos: 390000 }] }), 'Hola'); });
