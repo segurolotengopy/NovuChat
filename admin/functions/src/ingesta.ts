@@ -22,7 +22,8 @@ import { registrar } from './core/turno/bitacora.js';
 import { numeroPublicoDesdeMeta } from './core/conversacion/numeroPublico.js';
 import { atenderSesion } from './core/turno/sesionFirestore.js';
 import { validarSesion } from './core/turno/sesion.js';
-import { validarRafaga, leerRafaga, tomarCupoDeRafaga } from './core/conversacion/rafaga.js';
+import { validarRafaga, leerRafaga, tomarCupoDeRafaga, FORMA_AD_ID } from './core/conversacion/rafaga.js';
+import { conversacionProtegida } from './core/conversacion/conversacionProtegida.js';
 // H1-6: los campos derivados de Conversaciones (búsqueda y no leídos). Son más
 // campos en los MISMOS create/set de la transacción: cero lecturas ni escrituras
 // nuevas y cero mensajes. Los escribe el Core para todos los comercios, inertes.
@@ -319,7 +320,7 @@ function normalizar(cuerpo: unknown): Entrante | null {
   const origen = typeof c['origen'] === 'string' && ORIGENES.has(c['origen'])
     ? c['origen'] : 'directo';
   // Campaña de la ventana: valor con otra forma se ignora (el mensaje se cuenta igual).
-  const adId = typeof c['adId'] === 'string' && /^[0-9]{8,32}$/.test(c['adId']) ? c['adId'] : undefined;
+  const adId = typeof c['adId'] === 'string' && FORMA_AD_ID.test(c['adId']) ? c['adId'] : undefined;
   const campanaId = typeof c['campanaId'] === 'string' && /^[A-Za-z0-9_-]{1,60}$/.test(c['campanaId'])
     ? c['campanaId'] : undefined;
   const campanaPor = c['campanaPor'] === 'adId' || c['campanaPor'] === 'texto' ? c['campanaPor'] : undefined;
@@ -1298,6 +1299,8 @@ export const ingesta = onRequest(
         texto: mensaje.texto,
         ts: Timestamp.now(),
         ...(mensaje.idMeta ? { idMeta: mensaje.idMeta } : {}),
+        // Solo el entrante (la ráfaga lo devuelve para pedir la ficha cuando el anuncio quedó en un mensaje anterior) y nunca en una conversación protegida.
+        ...(mensaje.direccion === 'entrante' && mensaje.adId && !conversacionProtegida(mensaje.riesgo, conversacion.get('riesgoEn')) ? { adId: mensaje.adId } : {}),
         // `tenantId` es el MISMO que arma la ruta `tenants/${tenantId}/...` de
         // `refConversacion` (sale de la ruta autenticada, nunca del cuerpo): la
         // búsqueda entre comercios se acota por este campo y por el prefijo del

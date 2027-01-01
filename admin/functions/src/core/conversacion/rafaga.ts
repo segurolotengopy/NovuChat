@@ -50,6 +50,8 @@ export const TOPE_POR_COMERCIO_POR_MINUTO = 120;
 export const MAX_TEXTO = 1500;
 export const MAX_ID_META = 120;
 const MINUTO_MS = 60_000;
+/** La forma del Ad ID de un anuncio: la MISMA para la ingesta (lo valida y lo guarda) y para los fragmentos de ráfaga. */
+export const FORMA_AD_ID = /^[0-9]{8,32}$/;
 const MAX_CLAVES = 5_000;
 
 type Ventana = { desde: number; n: number };
@@ -94,6 +96,8 @@ export interface FragmentoDeRafaga {
   texto: string;
   /** Hora del servidor, en milisegundos desde 1970. */
   ms: number;
+  /** Solo en un entrante que llegó desde un anuncio (forma `FORMA_AD_ID`). */
+  adId?: string;
 }
 
 /** Lo mínimo de un mensaje guardado que esta pieza necesita. */
@@ -103,6 +107,7 @@ export interface MensajeCrudo {
   texto?: unknown;
   idMeta?: unknown;
   ts?: unknown;
+  adId?: unknown;
 }
 
 export type ValidacionRafaga =
@@ -157,6 +162,7 @@ export function fragmentosDeRafaga(docsNuevoAViejo: readonly MensajeCrudo[]): Fr
         tipo: typeof d.tipo === 'string' ? d.tipo : '',
         texto: typeof d.texto === 'string' ? d.texto.slice(0, MAX_TEXTO) : '',
         ms,
+        ...(typeof d.adId === 'string' && FORMA_AD_ID.test(d.adId) ? { adId: d.adId } : {}),
       });
     }
   }

@@ -223,6 +223,15 @@ entrantes con `idMeta` repetido se deduplican; se descartan los **vecinos de má
 pedido, devuelve `fragmentos: []` (el nodo responde solo). La respuesta de `configuracionFlujo` agrega `rafagaApagada: true` **solo** si el
 comercio la apagó (campo de `tenants/{id}`, solo Admin SDK).
 
+### El `adId` del fragmento (ficha del anuncio dentro de una ráfaga, 01/01/2027)
+
+Quien llega desde un anuncio y manda dos textos seguidos pierde el `referral` en el turno que responde: lo traía el primero, que calla. Por eso un fragmento
+entrante lleva además `adId` (forma `FORMA_AD_ID`, la misma de la ingesta) cuando el mensaje guardado lo tiene. La ingesta lo guarda solo en entrantes y
+**nunca en una conversación protegida** (`core/conversacion/conversacionProtegida.ts`: `riesgo` del mensaje o `riesgoEn` de la conversación, sin lecturas
+adicionales). En los flujos con la ficha del anuncio y ráfaga, «¿Pedir la ficha del anuncio?» y `faEntradaDelGrupo` (`modulos/campanas/anuncio-de-la-rafaga.js`)
+toman el del último fragmento del grupo; el `referral` propio siempre gana. Solo se pide la ficha: el `adId` del grupo no activa anuncios ni campañas por código.
+0 mensajes, 0 lecturas y 0 escrituras adicionales. Un servidor sin este cambio no devuelve `adId` y el flujo se comporta como antes.
+
 ### Tope de llamadas
 
 20 consultas por minuto por comercio + teléfono, con un contador **en memoria de la instancia** (no lee ni escribe Firestore). Con `maxInstances: 10` el tope

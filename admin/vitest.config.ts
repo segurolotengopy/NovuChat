@@ -388,6 +388,7 @@ export const SUITES_PURAS = [
   'pruebas/modulos/captacion/construir-consulta.test.ts',
   // Campañas en línea: pieza pura y el injerto de la ficha del anuncio (sin Firestore).
   'pruebas/modulos/campanas/ficha-del-anuncio.test.ts',
+  'pruebas/modulos/campanas/anuncio-de-la-rafaga.test.ts',
   // Datos del asistente en vivo (vía sin PR): el validador del servidor y los datos versionados; sin emulador.
   'pruebas/central/datos-asistente.test.ts',
   // Datos de Configuración en cada turno: la función del servidor y la acción `consola` del script, con una base en memoria.

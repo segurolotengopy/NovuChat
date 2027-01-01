@@ -18,6 +18,7 @@ if (!getApps().some((a) => a.name === '[DEFAULT]')) initializeApp({ projectId: P
 const { getFirestore } = await import('firebase-admin/firestore');
 const db = getFirestore();
 const { ingesta } = await import('../functions/src/ingesta.ts');
+const { leerRafaga } = await import('../functions/src/core/conversacion/rafaga.ts');
 
 const T = 'riesgo-ingesta';
 const NUMERO = '1000000089';
@@ -100,5 +101,42 @@ describe.each(FLUJOS_CON_PROTECCION)('protección de la conversación con el cue
       expect(c['noContactar'], texto).toBe(noContactar);
       expect(c['riesgoEn'], texto).toBeUndefined();
     }
+  });
+});
+
+describe('el `adId` del mensaje entrante (ficha del anuncio en una ráfaga)', () => {
+  const AD = '12345678';
+  const guardado = async (t: string, idMeta: string) =>
+    (await db.collection(`tenants/${T}/conversaciones/wa_${t}/mensajes`).where('idMeta', '==', idMeta).get()).docs[0]?.data();
+  const fragmentos = async (t: string, idMeta: string) => (await leerRafaga(db, T, t, idMeta)).fragmentos;
+
+  it('un entrante con `adId` válido lo guarda y el fragmento de la ráfaga lo lleva', async () => {
+    const t = tel();
+    await entrante(t, { idMeta: `wamid.OK${t}`, adId: AD });
+    expect(await guardado(t, `wamid.OK${t}`)).toMatchObject({ adId: AD });
+    expect((await fragmentos(t, `wamid.OK${t}`))[0]).toMatchObject({ adId: AD });
+  });
+  it('NIEGA: un saliente y una forma inválida no se guardan', async () => {
+    const t = tel();
+    await entrante(t, { idMeta: `wamid.MAL${t}`, adId: '1234abc8' });
+    await llamar({ direccion: 'saliente', tipo: 'text', texto: 'respuesta', telefono: t, idMeta: `wamid.SAL${t}`, adId: AD });
+    expect(await guardado(t, `wamid.MAL${t}`)).not.toHaveProperty('adId');
+    expect(await guardado(t, `wamid.SAL${t}`)).not.toHaveProperty('adId');
+  });
+  it('NIEGA: el mensaje que trae la señal de crisis no guarda el `adId`', async () => {
+    const t = tel();
+    await entrante(t, { idMeta: `wamid.R${t}`, evento: 'no_contactar', riesgo: true, adId: AD });
+    expect((await conv(t))['riesgoEn']).toBeDefined();
+    expect(await guardado(t, `wamid.R${t}`)).not.toHaveProperty('adId');
+    for (const f of await fragmentos(t, `wamid.R${t}`)) expect(f).not.toHaveProperty('adId');
+  });
+  it('NIEGA: en una conversación ya protegida el entrante con `adId` válido no lo guarda ni lo devuelve', async () => {
+    const t = tel();
+    await entrante(t, { evento: 'no_contactar', riesgo: true });
+    await entrante(t, { idMeta: `wamid.P${t}`, adId: AD });
+    expect(await guardado(t, `wamid.P${t}`)).not.toHaveProperty('adId');
+    const f = await fragmentos(t, `wamid.P${t}`);
+    expect(f.some((x) => x.idMeta === `wamid.P${t}`)).toBe(true);
+    for (const x of f) expect(x).not.toHaveProperty('adId');
   });
 });
