@@ -288,6 +288,16 @@ export function verificarIdentidad(datosDelTenant, flujo, donde = 'el armado') {
 const escaparRegex = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // ----------------------------------------------------------------- la fábrica
+/**
+ * El id de anuncio que pide «¿Pedir la ficha del anuncio?», o ''. Con `referral` propio, solo si es de tipo anuncio. Sin él y con la ráfaga declarada, el del último fragmento del grupo que
+ * respondió (la misma búsqueda que `faEntradaDelGrupo`, en `campanas/anuncio-de-la-rafaga.js`). La expresión no puede llevar dos llaves de cierre seguidas: el injerto la rechaza.
+ */
+function expresionDelAnuncio(conRafaga) {
+  const inicio = "={{ (() => { const m = ($('Carga de entrada').first().json.messages || [])[0] || {}; const r = m.referral || {}; const sigue = $('Puerta del turno').first().json.ruta === 'sigue'; ";
+  if (!conRafaga) return inicio + "return sigue && $('Config base').first().json.fichaDelAnuncio === true && r.source_type === 'ad' ? $('Normalizar entrada').first().json.anuncioId : ''; })() }}";
+  return inicio + "if (!(sigue && $('Config base').first().json.fichaDelAnuncio === true)) return ''; const n = $('Normalizar entrada').first().json; if (n.anuncio === true) return r.source_type === 'ad' ? n.anuncioId : ''; if (!($('Consultar ráfaga').isExecuted && $('Agrupar ráfaga').isExecuted)) return ''; const ids = ($('Agrupar ráfaga').first().json.rafaga || {}).ids; const f = ($('Consultar ráfaga').first().json.rafaga || {}).fragmentos; const x = Array.isArray(ids) && Array.isArray(f) ? f.filter((g) => g && typeof g.adId === 'string' && /^[0-9]{8,20}$/.test(g.adId) && g.idMeta && ids.includes(g.idMeta)).pop() : undefined; return x ? x.adId : ''; })() }}";
+}
+
 /** Devuelve el armador de UN negocio. Lanza `manifiesto incompleto` si falta algo. */
 export function crearArmadorDeVenta(manifiesto) {
   validarManifiesto(manifiesto);
@@ -927,7 +937,7 @@ export function crearArmadorDeVenta(manifiesto) {
         antes: '¿Bajar medio?',
         salida: 1,
         despues: 'Decidir turno',
-        expresionId: "={{ (() => { const m = ($('Carga de entrada').first().json.messages || [])[0] || {}; const r = m.referral || {}; const sigue = $('Puerta del turno').first().json.ruta === 'sigue'; return sigue && $('Config base').first().json.fichaDelAnuncio === true && r.source_type === 'ad' ? $('Normalizar entrada').first().json.anuncioId : ''; })() }}",
+        expresionId: expresionDelAnuncio(!!RAFAGA),
         credencial: FICHA.credencial,
         posicion: FICHA.posicion,
       });

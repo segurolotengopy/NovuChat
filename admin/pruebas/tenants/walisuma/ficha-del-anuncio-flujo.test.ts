@@ -119,3 +119,85 @@ describe('lo que decide el código sigue igual', () => {
     expect(textos(t).join(' ')).toMatch(/Cartera Lou: Bs 780/);
   });
 });
+
+const SEGUNDO = '¿Tienen algo en cuero?';
+/** Los dos textos seguidos, cada uno en su ejecución; el doble de «Consultar ráfaga» devuelve los dos fragmentos, o cae con `cae`. */
+function rafaga(op: { salto?: number; adId?: boolean; cae?: boolean; base?: Record<string, unknown>; ref?: J; relevo?: () => J; mundo?: Opciones } = {}) {
+  const cuerpos: J[] = [];
+  const urls: string[] = [];
+  const hilo = [
+    { idMeta: 'wamid.AD1', tipo: 'text', texto: TEXTO, ms: 1_000_000, ...(op.adId === false ? {} : { adId: ID }) },
+    { idMeta: 'wamid.AD2', tipo: 'text', texto: SEGUNDO, ms: 1_000_000 + (op.salto ?? 500) },
+  ];
+  const m = crear({
+    ...(op.mundo ?? {}),
+    ...(op.base ? { base: op.base } : {}),
+    modeloDice: (ll) => { cuerpos.push(ll.cuerpo as J); return modelo('Con gusto.'); },
+    dobles: {
+      'Consultar ráfaga': () => { if (op.cae) throw new Error('timeout'); return { rafaga: { v: 1, fragmentos: hilo } }; },
+      [NODO]: (ll) => { urls.push(String((ll as unknown as { url: string }).url)); return (op.relevo ?? ficha({ titulo: 'Televisores de temporada' }))(); },
+    },
+  });
+  const primero = hablar(m, ANA, { ...mTexto(TEXTO), referral: op.ref ?? referral() }, { wamid: 'wamid.AD1' });
+  const segundo = hablar(m, ANA, mTexto(SEGUNDO), { wamid: 'wamid.AD2' });
+  return { primero, segundo, cuerpos, urls };
+}
+
+describe('el anuncio dentro de una ráfaga: el primer texto trae el `referral` y el segundo responde por los dos', () => {
+  it('anuncio y segundo texto: una consulta al relé, un bloque y un envío', () => {
+    const { primero, segundo, cuerpos, urls } = rafaga();
+    expect(primero.mensajes).toHaveLength(0);
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toContain(`/v1/envio/anuncios/${ID}`);
+    expect(cuerpos).toHaveLength(1);
+    expect(bloque(cuerpos[0]!)).toContain('Televisores de temporada');
+    expect(ultima(cuerpos[0]!).parts.filter((p) => p.text.includes(ABRE))).toHaveLength(1);
+    expect(primero.mensajes.length + segundo.mensajes.length).toBe(1);
+  });
+  it('NIEGA: el anuncio fuera del grupo (salto de 20_000 ms): sin consulta ni bloque', () => {
+    const { primero, segundo, cuerpos, urls } = rafaga({ salto: 20_000 });
+    // El primero responde solo, con su propio `referral`: la única consulta es la suya.
+    expect(primero.mensajes).toHaveLength(1);
+    expect(urls).toHaveLength(1);
+    expect(segundo.ejecutados.has(NODO)).toBe(false);
+    expect(bloque(cuerpos.at(-1)!)).toBe('');
+  });
+  it.each([
+    ['el servidor no devuelve `adId`', { adId: false }],
+    ['la consulta de ráfaga cae', { cae: true }],
+    ['el interruptor apagado', { base: { fichaDelAnuncio: false } }],
+  ])('NIEGA: %s: el segundo texto no consulta la ficha ni lleva bloque', (_nombre, op) => {
+    const { segundo, cuerpos } = rafaga(op);
+    expect(segundo.ejecutados.has(NODO)).toBe(false);
+    expect(segundo.mensajes).toHaveLength(1);
+    expect(bloque(cuerpos.at(-1)!)).toBe('');
+  });
+});
+
+describe('el anuncio dentro de una ráfaga: una publicación (`post`) como primer mensaje', () => {
+  it('conducta aceptada: el grupo no lleva el tipo, así que se consulta al relé; sin ficha (404) el turno sigue sin bloque y sale UN mensaje', () => {
+    const { primero, segundo, cuerpos, urls } = rafaga({ ref: referral({ source_type: 'post' }), relevo: () => ({ statusCode: 404, body: {} }) });
+    expect(primero.mensajes).toHaveLength(0);
+    expect(urls).toHaveLength(1);
+    expect(segundo.mensajes).toHaveLength(1);
+    expect(bloque(cuerpos[0]!)).toBe('');
+  });
+});
+
+describe('el anuncio dentro de una ráfaga: el `adId` del grupo solo pide la ficha', () => {
+  const TITULAR = 'Bufandas de vicuña para este invierno';
+  const ANUNCIO = { id: 'inv', titulares: [TITULAR], angulo: 'Abrigo con historia', producto: { id: 'bufanda-vicuna', nombre: 'Bufanda de vicuña', precio: 7795, agotado: false } };
+  const casos: [string, Opciones, J | undefined, Record<string, unknown> | undefined][] = [
+    ['`anunciosMeta`', {}, undefined, { anunciosMeta: `${ID}:general` }],
+    ['el titular de una campaña', { panel: panelOk({ anuncios: [ANUNCIO] }) }, referral({ headline: TITULAR }), undefined],
+  ];
+  it.each(casos)('%s: con el `referral` propio responde el código (control); en el grupo responde el modelo, con la ficha', (_nombre, mundo, ref, base) => {
+    const solo = turno({ ...mundo, ...(ref ? { ref } : {}), ...(base ? { base } : {}) });
+    expect(solo.cuerpos).toHaveLength(0);
+    const { cuerpos, urls } = rafaga({ mundo, ...(ref ? { ref } : {}), ...(base ? { base } : {}) });
+    // El primero calla; el segundo llega al modelo.
+    expect(urls).toHaveLength(1);
+    expect(cuerpos).toHaveLength(1);
+    expect(bloque(cuerpos[0]!)).toContain('Televisores de temporada');
+  });
+});

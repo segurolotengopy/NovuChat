@@ -95,7 +95,7 @@ const CONFIG_BASE = {
     // El miniCRM (módulo `crm`, comunes): lo que usa «Armar mensajes» para decidir y armar el prospecto (`crmPlanillaDeVenta`, `crmProspectoDeVenta`) y el código de los nodos de la rama (`crm.js`, el adaptador de señales y los nodos de prospecto y de decidir fila).
     'crm-venta': ['../../src/modulos/crm/prospecto-de-venta.js', '../../src/modulos/crm/planilla-de-venta.js'],
     // La ficha vigente del anuncio (pieza pura del módulo `campanas`, `fa*`): lo usa «Decidir turno» para entregarla al modelo como dato.
-    'ficha-anuncio': ['../../src/modulos/campanas/ficha-del-anuncio.js'],
+    'ficha-anuncio': ['../../src/modulos/campanas/ficha-del-anuncio.js', '../../src/modulos/campanas/anuncio-de-la-rafaga.js'],
   },
   variantes: [
     { archivo: FLUJO_PRODUCCION, quitar: 'Entrada de prueba', nombre: 'se toma de los datos' },

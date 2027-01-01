@@ -73,7 +73,7 @@ const CONFIG_BASE = {
     // Leer la imagen de una pieza o de un anuncio y cruzarla con el catálogo POR CÓDIGO (módulo común de Pedidos; `li*`): lo usa «Decidir turno».
     'leer-imagen': ['../../src/modulos/pedidos/leer-imagen.js'],
     // La ficha vigente del anuncio (pieza pura del módulo `campanas`, `fa*`): lo usa «Decidir turno» para entregarla al modelo como dato.
-    'ficha-anuncio': ['../../src/modulos/campanas/ficha-del-anuncio.js'],
+    'ficha-anuncio': ['../../src/modulos/campanas/ficha-del-anuncio.js', '../../src/modulos/campanas/anuncio-de-la-rafaga.js'],
     // La plantilla del aviso fuera de la ventana («código para las dos», común con Casa Bermejo): `apPlantillaAviso`.
     'aviso-plantilla': ['../../src/modulos/pedidos/aviso-plantilla.js'],
     // Los nodos comunes neutros (zona venta-digital): se piden con `@@vd:<nodo>`.

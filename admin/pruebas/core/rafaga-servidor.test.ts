@@ -14,6 +14,7 @@ import {
   fragmentosDeRafaga, leerRafaga, validarRafaga, MAX_LECTURAS, MAX_LECTURAS_DE_LA_RAMA, LECTURAS_DE_LA_RUTA, VENTANA_PROPIA_MS, VENTANA_VECINOS_MS,
   TOPE_POR_MINUTO, TOPE_POR_COMERCIO_POR_MINUTO, tomarCupoDeRafaga, reiniciarCuposDeRafaga, type MensajeCrudo,
 } from '../../functions/src/core/conversacion/rafaga.ts';
+import { conversacionProtegida } from '../../functions/src/core/conversacion/conversacionProtegida.ts';
 
 const TEL = '59100000031';
 const T0 = Date.UTC(2026, 10, 25, 15, 0, 0);
@@ -84,6 +85,17 @@ describe('fragmentosDeRafaga (pura)', () => {
   });
   it('ignora lo que no tiene hora y no se rompe con basura', () => {
     expect(fragmentosDeRafaga([{ direccion: 'entrante', texto: 5, ts: 'ayer', idMeta: 7 }])).toEqual([]);
+  });
+  it('un entrante que llegó desde un anuncio lleva su `adId`', () => {
+    const f = fragmentosDeRafaga([ent('a', 'x', T0, { adId: '12345678' }), ent('b', 'y', T0 + 1)]);
+    expect(f[0]).toEqual({ idMeta: 'a', tipo: 'text', texto: 'x', ms: T0, adId: '12345678' });
+    expect(f[1]).not.toHaveProperty('adId');
+  });
+  it('NIEGA: un saliente no lleva `adId`, ni un valor con otra forma', () => {
+    expect(fragmentosDeRafaga([{ direccion: 'saliente', tipo: 'text', texto: 'r', ts: T0, adId: '12345678' }])[0]).not.toHaveProperty('adId');
+    for (const adId of ['1234567', '1'.repeat(33), '1234567a', ' 12345678', 12345678, null, {}, ['12345678']]) {
+      expect(fragmentosDeRafaga([ent('a', 'x', T0, { adId })])[0], JSON.stringify(adId)).not.toHaveProperty('adId');
+    }
   });
   it('acepta Timestamp de Firestore', () => {
     const f = fragmentosDeRafaga([ent('a', 'x', 0, { ts: Timestamp.fromMillis(T0) })]);
@@ -258,5 +270,17 @@ describe('tomarCupoDeRafaga: tope por comercio (rotar teléfonos no lo esquiva)'
     expect(tomarCupoDeRafaga('ta', TEL, T0 + 60_000)).toBe(true);
     for (let i = 0; i < TOPE_POR_MINUTO - 1; i++) expect(tomarCupoDeRafaga('ta', TEL, T0 + 60_000)).toBe(true);
     expect(tomarCupoDeRafaga('ta', TEL, T0 + 60_000)).toBe(false);
+  });
+});
+
+describe('conversacionProtegida (pura)', () => {
+  it('protege con `riesgo` del mensaje o con `riesgoEn` ya guardado', () => {
+    expect(conversacionProtegida(true, undefined)).toBe(true);
+    expect(conversacionProtegida(undefined, Timestamp.fromMillis(T0))).toBe(true);
+    expect(conversacionProtegida(undefined, 'marca-de-otra-forma')).toBe(true);
+  });
+  it('NIEGA: sin ninguna de las dos no protege', () => {
+    for (const riesgoEn of [undefined, null, false]) expect(conversacionProtegida(undefined, riesgoEn), String(riesgoEn)).toBe(false);
+    expect(conversacionProtegida('true', undefined)).toBe(false);
   });
 });
