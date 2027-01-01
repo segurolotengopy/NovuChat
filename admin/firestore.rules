@@ -2907,6 +2907,16 @@ service cloud.firestore {
       match /retirosCrm/{contacto} {
         allow read, write: if false;
       }
+
+      // Módulo anuncios. El clic (conversación y anuncio, TTL 15 días) no lo lee nadie desde un cliente. El agregado
+      // diario lo lee solo el administrador del comercio; los dos los escribe solo el servidor.
+      match /clicsDeAnuncio/{clicId} {
+        allow read, write: if false;
+      }
+      match /anunciosDiarios/{fecha} {
+        allow get, list: if esAdmin(tenantId) && tenantLegible(tenantId) && tieneModulo(tenantId, 'anuncios');
+        allow create, update, delete: if false;
+      }
     }
 
     // =========================================================================
