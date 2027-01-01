@@ -4,6 +4,8 @@
  * QUIÉN: solo el administrador de ESE comercio, con contraseña y correo verificado, y con la cuenta vigente en Auth en este
  * momento (un token vive hasta una hora después de quitar el rol). El operador, el administrador de otro comercio y el
  * propietario o soporte de NovuChat, no. El correo del ticket es el de la cuenta, no el del token.
+ * Una cuenta que es propietaria Y administradora entra como administradora si inició sesión con contraseña: el claim `p` solo
+ * vale con Google (`esPropietario`, igual que en `firestore.rules` y en la consola), y con Google `esAdminDe` la rechaza.
  *
  * CUÁNDO: comercio `activo` y `tenants/{t}/enlaces/crm-externo.accesoConsola === true` (solo lo escribe el servidor; ausente es
  * apagado). La dirección sale de `plataforma/crmExterno.urlWeb` y la clave y el portal, de `CRM_SALIDA_CLAVES`. Si algo falta,
@@ -20,7 +22,7 @@ import { logger } from 'firebase-functions';
 import { HttpsError, onCall, type CallableOptions, type CallableRequest } from 'firebase-functions/v2/https';
 import { REGION } from '../../core/region.js';
 import { codigoDe } from '../../core/conversacion/turnoServidor.js';
-import { claimsDe, esAdminDe, exigirAutenticado } from '../../core/seguridad/autorizacion.js';
+import { esAdminDe, exigirAutenticado } from '../../core/seguridad/autorizacion.js';
 import { cuentaVigenteDe, type CuentaLeida } from '../../core/seguridad/vigencia.js';
 import { ID_TENANT } from '../../central/comunes.js';
 import { accesoDelMapa, direccionDeAcceso, firmarTicket } from './acceso.js';
@@ -65,8 +67,7 @@ export async function atenderAbrirCrm(p: CallableRequest, d: DepsAbrirCrm): Prom
   const tenantId = (p.data as { tenantId?: unknown } | null)?.tenantId;
   if (typeof tenantId !== 'string' || !ID_TENANT.test(tenantId)) throw new HttpsError('invalid-argument', MENSAJES.solicitud);
   const quien = { tenantId, uid };
-  // El propietario de NovuChat no entra, aunque su cuenta tenga además el rol de administrador.
-  if (claimsDe(p).p || !esAdminDe(p, tenantId)) throw rechazo('permission-denied', MENSAJES.permiso, 'rol', quien);
+  if (!esAdminDe(p, tenantId)) throw rechazo('permission-denied', MENSAJES.permiso, 'rol', quien);
 
   let email: string | undefined;
   const vigente = await cuentaVigenteDe(uid, Number(p.auth?.token?.['auth_time']), 'admin', tenantId, async (u) => {

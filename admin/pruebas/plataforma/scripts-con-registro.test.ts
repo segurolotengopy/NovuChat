@@ -30,7 +30,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   IDS_FLUJOS, FLUJOS_DE_RUTA, documentoDeCobro, documentoDeFlujo, esFlujo, flujosDeFicha, modulosDeFicha,
-  tieneModulo, modulosDeFlujos,
+  tieneModulo, modulosDeAlta, modulosDeFlujos,
   type FichaConCapacidades, type IdFlujo,
 } from '../../functions/src/registro.ts';
 import { entornoDelEmulador } from '../core/entorno-del-hijo.ts';
@@ -271,12 +271,20 @@ describe('3. alta-comercio.mjs y asignar-numero.mjs validan el flujo con el regi
 describe('4. H2b-7: los scripts escriben `modulos` junto a `flujos` (lectura de código, sin Firebase)', () => {
   const texto = (r: string) => sinComentarios(leer(r));
 
+  it('ningún alta enciende Captación: ni el flujo `onboarding` la trae a un comercio nuevo (Andres, 31/12/2026)', () => {
+    for (const f of Object.keys(FLUJOS_DE_RUTA) as IdFlujo[]) expect(modulosDeAlta([f]), f).not.toContain('captacion');
+    expect(modulosDeAlta(['onboarding'])).toEqual(['productos', 'campanas']);
+    // El turno de NovuChat sigue usando el módulo: el puente del flujo no cambia, solo el alta.
+    expect(FLUJOS_DE_RUTA.onboarding.modulos).toContain('captacion');
+    expect(modulosDeAlta(['venta'])).toEqual(modulosDeFlujos(['venta']));
+    expect(modulosDeAlta(['agendamiento'])).toEqual(modulosDeFlujos(['agendamiento']));
+  });
   it('alta-comercio.mjs escribe `modulos` derivada del registro', () => {
-    expect(texto('plataforma/alta-comercio.mjs')).toMatch(/modulos:\s*modulosDeFlujos\(FLUJOS\)/);
+    expect(texto('plataforma/alta-comercio.mjs')).toMatch(/modulos:\s*modulosDeAlta\(FLUJOS\)/);
   });
   it('asignar-numero.mjs suma con arrayUnion solo si la ficha ya tiene `modulos`, y lo guarda en el respaldo', () => {
     const t = texto('plataforma/asignar-numero.mjs');
-    expect(t).toMatch(/modulos:\s*FieldValue\.arrayUnion\(\.\.\.FLUJOS_DE_RUTA\[FLUJO\]\.modulos\)/);
+    expect(t).toMatch(/modulos:\s*FieldValue\.arrayUnion\(\.\.\.modulosDelFlujo\)/);
     expect(t).toMatch(/sumaModulos\s*\?/);
     expect(t).toMatch(/modulosAntes/);
   });
@@ -306,7 +314,7 @@ describe('4. H2b-7: los scripts escriben `modulos` junto a `flujos` (lectura de 
   });
   it('altaTenant escribe `modulos` y agregar un flujo suma con arrayUnion (tenants.ts)', () => {
     const t = sinComentarios(readFileSync(join(ADMIN, 'functions', 'src', 'plataforma', 'tenants.ts'), 'utf8'));
-    expect(t).toMatch(/modulos:\s*modulosDeFlujos\(/);
+    expect(t).toMatch(/modulos:\s*modulosDeAlta\(/);
     expect(t).toMatch(/modulos:\s*FieldValue\.arrayUnion\(\.\.\.modulosPorSumar\)/);
     expect(t).toMatch(/failed-precondition/);
   });

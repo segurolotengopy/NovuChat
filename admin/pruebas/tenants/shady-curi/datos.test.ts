@@ -156,7 +156,7 @@ describe('shady-curi · datos del tenant', () => {
     };
     const ids = bateria.recorridos.map((r) => r.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toHaveLength(20);
+    expect(ids).toHaveLength(30);
     for (const id of Object.keys(FICHAS)) expect(ids).toContain(`propiedad-${id}`);
     for (const r of bateria.recorridos) for (const t of r.turnos) for (const e of [...(t.debe ?? []), ...(t.noDebe ?? [])]) expect(() => new RegExp(e.re, 'iu'), `${r.id} ${e.re}`).not.toThrow();
   });

@@ -51,17 +51,17 @@ describe('alta con un flujo desconocido', () => {
   it('el alta por la consola (tenants.ts) deriva VERTICALES del registro y escribe `modulos` derivada (H2b-7)', () => {
     const t = readFileSync(join(aqui, '..', '..', 'functions', 'src', 'plataforma', 'tenants.ts'), 'utf8');
     expect(t).toMatch(/const VERTICALES = new Set<string>\(IDS_FLUJOS\);/);
-    expect(t).toMatch(/import \{ IDS_FLUJOS, FLUJOS_DE_RUTA, esFlujo, modulosDeFlujos, type IdFlujo \} from '\.\.\/registro\.js';/);
+    expect(t).toMatch(/import \{ IDS_FLUJOS, FLUJOS_DE_RUTA, MODULOS_RESERVADOS, esFlujo, modulosDeAlta, type IdFlujo \} from '\.\.\/registro\.js';/);
     expect(t).not.toMatch(/new Set\(\[\s*'agendamiento'/);
     // El alta sigue escribiendo `vertical` pero (H2b-cierre) ya NO `flujos`…
     expect(sinComentarios(t)).toMatch(/vertical = flujos\[0\]/);
     expect(sinComentarios(t)).not.toMatch(/vertical, flujos,/);
     // …y, desde H2b-7, `modulos` derivada de los flujos (el detalle se prueba en doble-escritura-modulos.test.ts).
-    expect(sinComentarios(t)).toMatch(/modulos: modulosDeFlujos\(/);
+    expect(sinComentarios(t)).toMatch(/modulos: modulosDeAlta\(/);
   });
 
   it('los scripts de alta escriben `modulos` derivada del registro; completar-flujos no la escribe nunca', () => {
-    expect(sinComentarios(readFileSync(join(SCRIPTS, 'alta-comercio.mjs'), 'utf8'))).toMatch(/modulos: modulosDeFlujos\(FLUJOS\)/);
+    expect(sinComentarios(readFileSync(join(SCRIPTS, 'alta-comercio.mjs'), 'utf8'))).toMatch(/modulos: modulosDeAlta\(FLUJOS\)/);
     expect(sinComentarios(readFileSync(join(SCRIPTS, 'asignar-numero.mjs'), 'utf8'))).toMatch(/modulos: FieldValue\.arrayUnion/);
     expect(sinComentarios(readFileSync(join(SCRIPTS, 'completar-flujos.mjs'), 'utf8'))).not.toMatch(/[{,]\s*modulos\s*:/);
   });

@@ -51,7 +51,7 @@ import {
 // LOS FLUJOS Y SU DOCUMENTO DE CONFIGURACIÓN SALEN DEL REGISTRO (H2b-4e), no de una
 // lista propia: `registro.ts` no tiene `import`, así que Node lo carga quitando los tipos.
 import { JUEGO_DE_FICHA } from '../../functions/src/core/conversacion/juego.ts';
-import { documentoDeFlujo, esFlujo, modulosDeFlujos } from '../../functions/src/registro.ts';
+import { documentoDeFlujo, esFlujo, modulosDeAlta } from '../../functions/src/registro.ts';
 
 
 /**
@@ -63,13 +63,13 @@ import { documentoDeFlujo, esFlujo, modulosDeFlujos } from '../../functions/src/
  * Las banderas que certifican infraestructura (`JUEGO_CON_INFRA`) NO nacen con el alta: las escribe
  * `encender-conversacion.mjs`, después de verificar la salida de persona (flujo antes que bandera).
  */
-// El parámetro se llama FLUJOS (como la lista del script): `scripts-con-registro.test.ts` exige que `modulos` salga de `modulosDeFlujos(FLUJOS)`.
+// El parámetro se llama FLUJOS (como la lista del script): `scripts-con-registro.test.ts` exige que `modulos` salga de `modulosDeAlta(FLUJOS)`.
 export function fichaInicial({ nombre, plan, FLUJOS, sello }) {
   return {
     nombre, estado: 'activo', plan,
     vertical: FLUJOS[0],
     // H2b-cierre: `modulos` es la única fuente; el alta ya no escribe `flujos`.
-    modulos: modulosDeFlujos(FLUJOS),
+    modulos: modulosDeAlta(FLUJOS),
     waPhoneNumberId: null, waWabaId: null, ...sello,
     // El juego de funciones de conversación, de core: el mismo para todos, sin excepción.
     ...JUEGO_DE_FICHA,

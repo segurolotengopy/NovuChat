@@ -23,7 +23,7 @@ let acornCargado = null;
 const acornDe = () => (acornCargado ??= requerir('acorn'));
 
 const OPCIONES = { ecmaVersion: 'latest', sourceType: 'script', allowReturnOutsideFunction: true, allowAwaitOutsideFunction: true };
-export const analizar = (codigo) => acornDe().parse(codigo, OPCIONES);
+export const analizar = (codigo, extra = {}) => acornDe().parse(codigo, { ...OPCIONES, ...extra });
 
 function recorrer(nodo, visitar, padre = null, clave = '') {
   if (Array.isArray(nodo)) { for (const x of nodo) recorrer(x, visitar, padre, clave); return; }

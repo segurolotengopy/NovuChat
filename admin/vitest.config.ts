@@ -109,6 +109,7 @@ export const SUITES_PURAS = [
   'pruebas/modulos/catalogo-web/nota-del-sitio.test.ts',
   'pruebas/core/nombre-y-documento.test.ts',
   'pruebas/core/codigo-alcanzable.test.ts',
+  'pruebas/core/sin-comentarios.test.ts',
   'pruebas/modulos/pedidos/entrega-por-pasos.test.ts',
   'pruebas/modulos/venta-digital/detectores-de-venta.test.ts',
   'pruebas/modulos/venta-digital/decision-del-turno.test.ts',   // E5/E6 (agente F, 18/12/2026): la decisión del turno, pura
@@ -381,6 +382,7 @@ export const SUITES_PURAS = [
   'pruebas/tenants/shady-curi/datos.test.ts',
   'pruebas/tenants/shady-curi/armado.test.ts',
   'pruebas/tenants/shady-curi/recorrido.test.ts',
+  'pruebas/tenants/shady-curi/respuestas-sk.test.ts',
   'pruebas/tenants/shady-curi/crm.test.ts',
   'pruebas/tenants/shady-curi/haiku-api-real.test.ts',
   'pruebas/modulos/captacion/consulta.test.ts',

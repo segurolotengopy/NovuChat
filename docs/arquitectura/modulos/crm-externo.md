@@ -254,7 +254,7 @@ un solo uso que dura 60 s, `/p/<portal>#ticket=<keyId>.<claims>.<firma>`. El con
 
 | Qué exige | De dónde sale |
 |---|---|
-| Administrador de ESE comercio, con contraseña y correo verificado. Operador, otro comercio, propietario y soporte: no | token, y otra vez la cuenta en Auth (rol, habilitada, sesiones vigentes, correo) |
+| Administrador de ESE comercio, con contraseña y correo verificado. Operador, otro comercio, propietario y soporte: no. Una cuenta propietaria que además es administradora de ese comercio entra si inició sesión con contraseña; con Google, no | token, y otra vez la cuenta en Auth (rol, habilitada, sesiones vigentes, correo) |
 | Comercio `activo` y no excluido | `tenants/{t}` |
 | `accesoConsola === true` | `tenants/{t}/enlaces/crm-externo`: lo lee solo su administrador, no lo escribe ningún cliente |
 | Dirección web, solo https | `plataforma/crmExterno.urlWeb` (no es `urlBase`, la de los avisos) |

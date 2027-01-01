@@ -28,11 +28,13 @@ export interface OpcionesDeLaRafaga {
   consumidor?: string | string[] | null;
   puerta?: string;
   posicion?: [number, number];
+  /** Tope de `esperaRafagaSeg` de este flujo, de 5 (por omisión) a 8. */
+  topeSeg?: number;
 }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type FlujoN8n = any;
 
-export function codigoDeLaRafaga(configBase?: string, campos?: Partial<CamposDeLaRafaga>, fuente?: string): string;
+export function codigoDeLaRafaga(configBase?: string, campos?: Partial<CamposDeLaRafaga>, fuente?: string, topeSeg?: number): string;
 export function nodosDeLaRafaga(opciones: OpcionesDeLaRafaga & { traer: FlujoN8n }): FlujoN8n[];
 export function injertarRafaga<T>(flujo: T, opciones: OpcionesDeLaRafaga): T;
 export function quitarRafaga<T>(flujo: T): T;

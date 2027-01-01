@@ -305,8 +305,7 @@ export function Captacion() {
       <section>
         <h2>Captación de clientes</h2>
         <p className="vacio">
-          Este negocio no tiene el flujo de captación. Se habilita al contratarlo;
-          mientras tanto no hay nada que configurar aquí.
+          Esta página no corresponde a este negocio: no hay nada que configurar aquí.
         </p>
       </section>
     );

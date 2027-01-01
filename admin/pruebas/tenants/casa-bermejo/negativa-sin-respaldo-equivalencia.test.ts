@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { sinComentarios } from '../../../../Flujos/src/core/sin-agente/sin-comentarios.mjs';
 import { RAIZ_REPO } from '../../core/fuente-vm';
 import { sinProteccionNiAlerta } from '../../lib/reporte-entrante';
 import { sinElControl } from './mundo';
@@ -15,8 +16,9 @@ import { sinElControl } from './mundo';
 const leer = (r: string): string => readFileSync(join(RAIZ_REPO, r), 'utf8');
 const sha = (t: string): string => createHash('sha256').update(t).digest('hex');
 const esc = (t: string): string => JSON.stringify(t).slice(1, -1); // el texto como va dentro de una cadena del JSON
-const NUEVA = leer('Flujos/src/core/texto/negativa-sin-respaldo.js').trimEnd();
-const VIEJA = leer('admin/pruebas/fixtures/negativa-sin-respaldo.main-2026-12-10.js').trimEnd();
+// El JSON sale sin comentarios (29/12/2026): las dos versiones de la pieza se comparan igual, sin los suyos.
+const NUEVA = sinComentarios(leer('Flujos/src/core/texto/negativa-sin-respaldo.js')).trim();
+const VIEJA = sinComentarios(leer('admin/pruebas/fixtures/negativa-sin-respaldo.main-2026-12-10.js')).trim();
 // Huellas en grupos de 8 con guiones (como migracion.md): el saneo del repositorio público rechaza 10 o más dígitos seguidos.
 const HUELLAS_DE_MAIN: Record<string, string> = {
   // 11/12/2026: actualizadas por el PR de B3 bloque 1 (siete textos de core en positivo), que fusiona segundo.
@@ -70,8 +72,16 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 28/12/2026: re-fijadas por el orden de precios en código y «equipo» como aparato (`redaccion-ampliada.js`, `texto-libre-del-modelo.js`); sin cambio de nodos ni de mensajes agregados.
   // 28/12/2026: re-fijadas por los dos avisos al comercio (consulta y confirmación): «Armar avisos» y «Config base»; sin cambio de nodos ni de mensajes por conversación.
   // 29/12/2026: re-fijadas por «pasar solo si acepta» y la red de cobros del método libre (`ofrecimiento-de-pase.js`, `texto-libre-del-modelo.js`), sobre los dos avisos; sin cambio de nodos ni de mensajes agregados.
-  'casa-bermejo.json': '31e4ce56-cfbb4089-a4885f26-a94b9cc0-191dc93d-23059370-19476ae9-00ecfc12'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '41e2569f-9ccc78cf-52e6d8ba-ef8aed85-592e13be-091cd5eb-b0481459-a27bad7d'.replace(/-/g, ''),
+  // 30/12/2026: re-fijadas SOLO por la lista escrita de corrido, que sale con un elemento por línea (`voz-del-guion.js`), y por «anterior al pedido» en el aviso (`aviso-plantilla.js`); sin cambio de nodos ni de mensajes por conversación.
+  // 30/12/2026: re-fijadas SOLO por el «$» de un precio vivo en ARS cuando el cliente pidió la otra moneda (`texto-libre-del-modelo.js`); sin cambio de nodos ni de mensajes por conversación.
+  // 30/12/2026: re-fijadas SOLO por la cantidad recortada, que se dice y pasa con recepción (`pedido-de-venta.js` y su enganche); con cantidades que entran, el texto es el mismo; 0 nodos, 0 mensajes al cliente y +1 aviso solo en ese caso.
+  // 30/12/2026: re-fijadas SOLO por el saludo de dos mensajes seguidos y la presentación repetida en el primer mensaje (`core/texto/saludo-repetido.js`, «Armar mensajes»); sin cambio de nodos; 0 mensajes agregados.
+  // 31/12/2026: re-fijadas SOLO por la presentación que el modelo repite tras un saludo con emoji (`sinRepetir` en «Armar mensajes»); sin cambio de nodos; 0 mensajes agregados.
+  // 31/12/2026: re-fijadas SOLO porque un saludo pegado («Buendia») no es un nombre (`saludo-repetido.js`, una línea de «Armar mensajes»); sin cambio de nodos ni de mensajes.
+  // 31/12/2026: re-fijadas SOLO por la espera de la ráfaga de 8 s (botón de Andres): el tope de «Esperar ráfaga» y «Agrupar ráfaga» y el dato `esperaRafagaSeg`; sin cambio de nodos ni de mensajes.
+  // 31/12/2026: re-fijadas porque los nodos Code salen SIN los comentarios de sus fuentes (mismo árbol sintáctico: `tenants/casa-bermejo/sin-comentarios.test.ts`); sin cambio de nodos ni de mensajes.
+  'casa-bermejo.json': '7ff65286-b6be7073-2bdb7b25-6d9976c9-7986d534-9aaf4d33-cc47ca01-7fc28c1e'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '68c97ae9-8f6bebc2-6303b83e-cb0ccc42-50662538-a557dab0-e13ec205-6404044b'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
