@@ -13,7 +13,7 @@ const L = await import('../../../scripts/modulos/campanas/conversaciones-de-anun
   enmascararTelefono: (v: unknown) => string;
   instanteDesde: (t: string) => number | null;
   esDeAnuncio: (d: Datos, desdeMs?: number | null) => boolean;
-  sanearTexto: (t: string, o?: { telefono?: string; proyecto?: string }) => string;
+  sanearTexto: (t: string, o?: { proyecto?: string }) => string;
 };
 const S = await import('../../../scripts/modulos/campanas/leer-conversaciones-de-anuncio.mjs') as unknown as {
   AYUDA: string;
@@ -32,15 +32,15 @@ const anuncio = (n: number, o: Datos = {}) => ({
 
 /** Base falsa: anota cada consulta hecha; no tiene ningún método de escritura. */
 function baseFalsa(conversaciones: Array<{ id: string; datos: Datos }>, mensajes: Datos[] = []) {
-  const consultas: Array<{ ruta: string; limite: number }> = [];
-  const consulta = (ruta: string, desde = 0, limite = 0): Record<string, unknown> => ({
-    orderBy: () => consulta(ruta, desde, limite),
-    where: () => consulta(ruta, desde, limite),
-    select: () => consulta(ruta, desde, limite),
-    startAfter: (d: { indice: number }) => consulta(ruta, d.indice + 1, limite),
-    limit: (n: number) => consulta(ruta, desde, n),
+  const consultas: Array<{ ruta: string; limite: number; pasos: unknown[][] }> = [];
+  const consulta = (ruta: string, desde = 0, limite = 0, pasos: unknown[][] = []): Record<string, unknown> => ({
+    orderBy: (...a: unknown[]) => consulta(ruta, desde, limite, [...pasos, ['orderBy', ...a]]),
+    where: (...a: unknown[]) => consulta(ruta, desde, limite, [...pasos, ['where', ...a]]),
+    select: (...a: unknown[]) => consulta(ruta, desde, limite, [...pasos, ['select', ...a]]),
+    startAfter: (d: { indice: number }) => consulta(ruta, d.indice + 1, limite, pasos),
+    limit: (n: number) => consulta(ruta, desde, n, [...pasos, ['limit', n]]),
     get: async () => {
-      consultas.push({ ruta, limite });
+      consultas.push({ ruta, limite, pasos });
       const docs = ruta.endsWith('/mensajes')
         ? mensajes.slice(0, limite).map((m) => ({ data: () => m }))
         : conversaciones.slice(desde, desde + limite).map((c, i) => ({ id: c.id, indice: desde + i, data: () => c.datos }));
@@ -72,6 +72,27 @@ describe('enmascarado', () => {
     const { salida } = await correr({}, base);
     expect(salida).toContain('****1234');
     expect(salida).not.toContain(TELEFONO);
+  });
+  it('enmascara dentro de un texto el número escrito de cualquier forma', () => {
+    const local = '7000' + '1234';
+    for (const forma of [local, `+591 7000 1234`, `+591 ${local}`, '(591) 7000-1234', '7.000.12.34', '700\u200b01234', '7000\t1234', '7000\u202e1234']) {
+      const t = L.sanearTexto(`llámeme al ${forma} por favor`);
+      expect(t).toBe('llámeme al ****1234 por favor');
+    }
+    expect(L.sanearTexto('código 98765' + '43210')).toBe('código ****3210');
+  });
+  it('NEGATIVA: menos de 7 dígitos no se tocan, y el adId de la cabecera sale completo', async () => {
+    expect(L.sanearTexto('Bs 150.000, mesa 12, 123456')).toBe('Bs 150.000, mesa 12, 123456');
+    const adId = '12021' + '00000' + '99999';
+    const { salida } = await correr({}, baseFalsa([anuncio(1, { adId })]));
+    expect(salida).toContain(`· adId ${adId}`);
+    expect(salida).toContain(`adId ${adId}: 1 conversación`);
+  });
+  it('NEGATIVA: no salen los caracteres de formato ni los controles bidireccionales', async () => {
+    expect(L.sanearTexto('a\u202eb\u2066c\u200fd\ufeffe')).toBe('abcde');
+    const { salida } = await correr({}, baseFalsa([anuncio(1, { campanaId: 'cam\u202epana', campanaPor: 'adId' })]));
+    expect(salida).toContain('campana (por adId)');
+    expect(salida).not.toMatch(/\p{Cf}/u);
   });
   it('NEGATIVA: no salen la consulta de un enlace, el id del proyecto ni los caracteres de control', () => {
     const t = L.sanearTexto(`ver https://ejemplo.test/c?k=abc123 en proyecto-principal\u001b[31m\nya`, { proyecto: 'proyecto-principal' });
@@ -105,6 +126,47 @@ describe('filtro', () => {
   });
 });
 
+describe('consulta', () => {
+  it('ordena por ultimoEn descendente, acota por la fecha y pide los topes', async () => {
+    const desdeMs = L.instanteDesde('2026-12-20') as number;
+    const base = baseFalsa([anuncio(1)]);
+    await correr({ desdeMs, mensajes: 7 }, base);
+    const [conversaciones, mensajes] = base.consultas;
+    expect(conversaciones?.ruta).toBe('tenants/comercio-ficticio/conversaciones');
+    expect(conversaciones?.pasos).toEqual([
+      ['orderBy', 'ultimoEn', 'desc'],
+      ['where', 'ultimoEn', '>=', new Date(desdeMs)],
+      ['select', 'telefono', 'adId', 'campanaId', 'campanaPor', 'origen', 'ultimoEn', 'atencionDesde'],
+      ['limit', 100],
+    ]);
+    expect(mensajes?.pasos).toEqual([['orderBy', 'ts', 'desc'], ['select', 'direccion', 'tipo', 'texto', 'ts'], ['limit', 7]]);
+  });
+  it('NEGATIVA: sin --desde no hay rango por fecha', async () => {
+    const base = baseFalsa([anuncio(1)]);
+    await correr({}, base);
+    expect(base.consultas[0]?.pasos.map((p) => p[0])).toEqual(['orderBy', 'select', 'limit']);
+  });
+});
+
+describe('producción', () => {
+  const PROD = ['--entorno', 'produccion', '--tenant', 'comercio-ficticio'];
+  it('con la confirmación del mismo tenant, se admite', () => {
+    expect(S.analizarArgumentos([...PROD, '--confirmo-produccion', 'comercio-ficticio'], ENV).cfg?.entorno).toBe('produccion');
+  });
+  it('NEGATIVA: sin confirmación, con otro id o entrando por --proyecto, se rechaza y nombra el botón', () => {
+    const casos = [PROD, [...PROD, '--confirmo-produccion', 'otro-comercio'], ['--proyecto', ENV.GCP_PROJECT_ID_PROD, '--tenant', 'comercio-ficticio']];
+    for (const argv of casos) {
+      const r = S.analizarArgumentos(argv, ENV);
+      expect(r.ok).toBe(false);
+      expect(r.problemas?.join(' ')).toContain('pide el botón de Andres');
+    }
+  });
+  it('admite el chat, los demos y el ensayo, a propósito; NEGATIVA: un id mal formado no', () => {
+    for (const t of ['novuchat', 'demo-a', 'ensayo']) expect(S.analizarArgumentos(['--entorno', 'staging', '--tenant', t], ENV).ok).toBe(true);
+    expect(S.analizarArgumentos(['--entorno', 'staging', '--tenant', 'Demo/../x'], ENV).ok).toBe(false);
+  });
+});
+
 describe('--solo-resumen', () => {
   const mensajes = [{ direccion: 'saliente', tipo: 'text', texto: 'TEXTO-RESERVADO', ts: ts('2026-12-20T12:00:00Z') }];
   it('cuenta por adId sin leer mensajes', async () => {
@@ -115,6 +177,14 @@ describe('--solo-resumen', () => {
     expect(salida).toContain('adId anuncio-2: 1 conversación');
     expect(salida).not.toMatch(/TEXTO-RESERVADO|\*\*\*\*/);
     expect(base.consultas.filter((c) => c.ruta.endsWith('/mensajes'))).toEqual([]);
+  });
+  it('NEGATIVA: no aplica --max; cuenta todo el recorrido y para en 500 lecturas', async () => {
+    const base = baseFalsa(Array.from({ length: 700 }, () => anuncio(1)));
+    const { salida } = await correr({ soloResumen: true, max: 2 }, base);
+    expect(salida).toContain('adId anuncio-1: 500 conversaciones');
+    expect(salida).not.toContain('--max');
+    expect(salida).toContain('las más antiguas no se miraron');
+    expect(base.consultas.reduce((s, c) => s + c.limite, 0)).toBe(L.TOPES.lectura);
   });
   it('sin la bandera, el texto sí se muestra', async () => {
     const { salida } = await correr({}, baseFalsa([anuncio(1)], mensajes));

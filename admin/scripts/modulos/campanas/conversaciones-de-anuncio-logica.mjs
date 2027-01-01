@@ -9,8 +9,17 @@ export const TOPES = Object.freeze({ max: 10, maxTope: 50, mensajes: 30, mensaje
 /** La Paz es UTC-4 fijo, sin horario de verano. */
 const DESFASE_LA_PAZ_MS = 4 * 3_600_000;
 
-/** Lo que se imprime: los caracteres de control (una secuencia ANSI no se ejecuta en la terminal) y U+2028/2029 salen como «?». */
-const limpiar = (v) => String(v).replace(/[\p{Cc}\u2028\u2029]/gu, '?');
+/**
+ * Lo que se imprime: los caracteres de formato (los controles bidireccionales como U+202E, los de ancho cero) se quitan; los de control
+ * (una secuencia ANSI no se ejecuta en la terminal) y U+2028/2029 salen como «?».
+ */
+const limpiar = (v) => String(v).replace(/\p{Cf}/gu, '').replace(/[\p{Cc}\u2028\u2029]/gu, '?');
+
+/** 7 o más dígitos, con separadores opcionales (espacio, guion, punto, paréntesis) y un «+» o «(» inicial. */
+const NUMERO_LARGO = /[+(]{0,2}\d(?:[\s.()+\p{Pd}]{0,3}\d){6,}\)?/gu;
+
+/** Todo número largo de un texto, dejando solo sus últimos 4 dígitos. */
+export const enmascararNumeros = (texto) => texto.replace(NUMERO_LARGO, (n) => `****${n.replace(/\D+/g, '').slice(-4)}`);
 
 /** Solo los últimos 4 dígitos. Lo que no tenga al menos 8 dígitos no muestra ninguno. */
 export function enmascararTelefono(valor) {
@@ -47,16 +56,15 @@ export function esDeAnuncio(datos, desdeMs = null) {
 }
 
 /**
- * El texto de un mensaje tal como se muestra: en una línea, sin el teléfono del propio cliente, sin la consulta ni el fragmento de los
- * enlaces (ahí suelen ir llaves) y sin el id del proyecto.
+ * El texto de un mensaje tal como se muestra: en una línea, sin caracteres de control ni de formato, sin la consulta ni el fragmento de
+ * los enlaces (ahí suelen ir llaves), sin el id del proyecto y con todo número de 7 o más dígitos enmascarado (el teléfono escrito de
+ * cualquier forma; también montos o códigos largos). Los caracteres invisibles se quitan ANTES de enmascarar: no parten un número.
  */
-export function sanearTexto(texto, { telefono = '', proyecto = '' } = {}) {
-  let t = String(texto ?? '').replace(/\r?\n/g, ' / ');
-  const digitos = String(telefono).replace(/\D+/g, '');
-  if (digitos.length >= 8) t = t.replaceAll(digitos, enmascararTelefono(digitos));
+export function sanearTexto(texto, { proyecto = '' } = {}) {
+  let t = limpiar(String(texto ?? '').replace(/\r?\n/g, ' / ').replace(/\t/g, ' '));
   t = t.replace(/(https?:\/\/[^\s?#]+)[?#]\S*/g, '$1?(recortado)');
   if (proyecto !== '') t = t.replaceAll(proyecto, '(proyecto)');
-  return limpiar(t);
+  return enmascararNumeros(t);
 }
 
 /** Cuántas conversaciones hay por `adId`, de mayor a menor. */
@@ -80,7 +88,7 @@ export function lineasDeConversacion({ id, datos }, mensajes, { proyecto = '' } 
     `     ventana desde: ${fechaLaPaz(datos.atencionDesde)} · última actividad: ${fechaLaPaz(datos.ultimoEn)}`,
     ...(mensajes.length === 0 ? ['     (sin mensajes guardados)'] : mensajes.map((m) => {
       const quien = m.direccion === 'saliente' ? 'SALIENTE' : 'cliente ';
-      return `     ${fechaLaPaz(m.ts)} ${quien} [${limpiar(m.tipo ?? '?')}] ${sanearTexto(m.texto, { telefono, proyecto })}`;
+      return `     ${fechaLaPaz(m.ts)} ${quien} [${limpiar(m.tipo ?? '?')}] ${sanearTexto(m.texto, { proyecto })}`;
     })),
   ];
 }
