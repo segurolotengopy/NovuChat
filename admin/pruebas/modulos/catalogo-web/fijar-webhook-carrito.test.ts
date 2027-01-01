@@ -16,7 +16,7 @@ const { getFirestore } = await import('firebase-admin/firestore');
 const db = getFirestore();
 
 const T = 'webhook-carrito';
-const NUMERO = '999000111222';
+const NUMERO = '100000801';
 const RUTA = db.doc(`rutasWhatsApp/${NUMERO}`);
 const ANTES = 'https://n8n.example.com/webhook/anterior';
 const NUEVA = 'https://n8n.example.com/webhook/nueva';
@@ -62,7 +62,7 @@ describe('fijarWebhookCarrito: quién puede', () => {
     for (const url of ['http://n8n.example.com/webhook/x', 'https://localhost/webhook/x', 'https://10.0.0.5/webhook/x']) {
       await expect(llamar({ phoneNumberId: NUMERO, url }), url).rejects.toMatchObject({ code: 'invalid-argument' });
     }
-    await expect(llamar({ phoneNumberId: '999000111333', url: NUEVA })).rejects.toMatchObject({ code: 'not-found' });
+    await expect(llamar({ phoneNumberId: '100000802', url: NUEVA })).rejects.toMatchObject({ code: 'not-found' });
     expect(await ruta()).toEqual({ tenantId: T, webhookCarrito: ANTES });
   });
 });
