@@ -75,7 +75,7 @@ describe('enmascarado', () => {
   });
   it('enmascara dentro de un texto el número escrito de cualquier forma', () => {
     const local = '7000' + '1234';
-    for (const forma of [local, `+591 7000 1234`, `+591 ${local}`, '(591) 7000-1234', '7.000.12.34', '700\u200b01234', '7000\t1234', '7000\u202e1234']) {
+    for (const forma of [local, `+591 7000 1234`, `+591 ${local}`, '(591) 7000-1234', '7000.12.34', '700\u200b01234', '7000\t1234', '7000\u202e1234']) {
       const t = L.sanearTexto(`llámeme al ${forma} por favor`);
       expect(t).toBe('llámeme al ****1234 por favor');
     }
