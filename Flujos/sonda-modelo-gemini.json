@@ -362,6 +362,7 @@
     "executionTimeout": 180,
     "saveDataSuccessExecution": "none",
     "saveDataErrorExecution": "none",
+    "saveExecutionProgress": false,
     "saveManualExecutions": false
   },
   "pinData": {}

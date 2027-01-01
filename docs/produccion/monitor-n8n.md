@@ -195,13 +195,35 @@ lista cerrada, y el correo de Healthchecks lo muestra («Last Ping Body»):
 
 - El mensaje del proveedor se compara y nunca se copia; tampoco salen la clave, las cabeceras ni la URL del ping.
 - **Cuándo llega un correo:** uno al caer y uno al volver. Healthchecks avisa solo cuando el chequeo cambia de estado (`Check.ping()` de
-  su código, leído el 01/01/2027), así que 48 fallas seguidas son un correo. Demora: hasta unos 32 minutos desde que empieza la falla.
+  su código, leído el 01/01/2027), así que 48 fallas seguidas son un correo.
+- **Demora:** hasta unos 32 minutos desde que empieza la falla, si el aviso a `/fail` llega. Si no llega (n8n caído, flujo apagado, sin salida a
+  internet), el correo sale por silencio, cerca de una hora después del último ping.
 - Chequeos: uno por sonda, distintos del latido, período 30 minutos y gracia 30 (el silencio también avisa). Marcadores
   `REEMPLAZAR_ID_PING_SONDA_ANTHROPIC` y `REEMPLAZAR_ID_PING_SONDA_GEMINI`, UUID en minúsculas, en la tabla local.
 - Credenciales: Claude por nombre, «Anthropic NovuChat»; Gemini por TIPO desde el flujo de referencia.
-- Ninguna ejecución se guarda, tampoco las que terminan en error: sus datos llevan la URL del ping. Si el aviso no puede salir, el
-  chequeo avisa por silencio y el latido deja la ejecución fallida que sirve para el diagnóstico. (La de Gemini viva aún guarda las fallidas.)
-- 0 mensajes de WhatsApp. Reversión: desactivar el flujo. Quedan a mano, sin manifiesto, como el latido.
+- Ninguna ejecución se guarda, ni su avance, tampoco las que terminan en error: sus datos llevan la URL del ping. Si n8n no tiene salida a
+  internet, el latido deja la ejecución fallida que sirve para el diagnóstico. **No dejan rastro en n8n** una URL de ping equivocada ni un
+  Code roto de la sonda: solo se ve el silencio del chequeo, y se busca corriendo la sonda a mano. (La de Gemini viva aún guarda las fallidas.)
+- 0 mensajes de WhatsApp. Quedan a mano, sin manifiesto, como el latido.
+
+**Al publicar: confirmar el primer verde.** Un chequeo que nunca recibió una señal queda como nuevo y podría no avisar nunca, ni por
+silencio. La publicación termina cuando el chequeo de esa sonda muestra su primer ping correcto, no cuando n8n dice «activo».
+
+**Ensayo de falla** (cada paso que escribe en n8n va con el botón de Andres)
+1. Una sonda a la vez, con su chequeo en verde. La segunda no empieza sin la primera otra vez en verde.
+2. Se cambia **el nombre del modelo** de «Config base» por uno inexistente, en una copia `.local.json` de la sonda preparada, y se
+   publica con `publicar-flujo.sh`. **Nunca se toca la credencial.**
+3. Tiene que llegar el correo de falla con `http=404` y `status=NOT_FOUND` en Gemini, o `status=NOT_FOUND_ERROR` en Claude.
+4. Se restaura publicando la sonda con su modelo correcto y se espera el correo de recuperación.
+5. Dura **60 minutos como máximo**: se restaura en la misma sesión aunque el correo no llegue. Se anotan las horas de publicación, del
+   `/fail` y de los dos correos. Durante el ensayo esa clave queda sin vigilancia.
+
+**Cómo volver atrás**
+- Claude (flujo nuevo): desactivar el flujo y pausar su chequeo, que si no avisa por silencio.
+- Gemini: **no se apaga**, porque quedaría sin vigilancia. Se vuelve a la versión anterior con el respaldo que `publicar-flujo.sh` guarda en la
+  carpeta principal antes de escribir (`Flujos/respaldo-<id>-<fecha>.local.json`): `publicar-flujo.sh --env .env.sonda-modelo-gemini
+  --flujo <respaldo>`, primero en seco y después con `--aplicar`. Termina con el chequeo en verde en la ronda siguiente. El respaldo lleva la
+  URL del ping: no se copia ni se muestra.
 
 **Costo** (1.461 rondas al mes, una llamada cada una; los tokens de entrada son supuestos). Claude, 20 de entrada y hasta 16 de
 salida: 1.461 × (20 × 0,10 + 16 × 0,50) / 1.000.000 = **0,015 USD al mes**. Gemini, 5 de entrada y hasta 8 de salida, a 0,30 y 2,50 USD por

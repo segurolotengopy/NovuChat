@@ -73,6 +73,7 @@ const SEMBRADAS: [Cual, string, J, string][] = [
   ['claude', '400 común', claude(400, 'invalid_request_error'), 'http=400 status=INVALID_REQUEST_ERROR'],
   ['claude', 'sin respuesta', SIN_RED, 'http=0 status=SIN_RESPUESTA'],
   ['claude', '200 que no es JSON', { statusCode: 200, body: `<html>${SECRETO}</html>` }, 'http=200 status=SIN_MENSAJE'],
+  ['claude', '200 con type: error', claude(200, 'overloaded_error'), 'http=200 status=SIN_MENSAJE'],
   ['gemini', '402 prepago', gemini(402, 'FAILED_PRECONDITION', 'Your prepayment credits are depleted'), 'http=402 status=SALDO_AGOTADO'],
   ['gemini', '429 que nombra el prepago', gemini(429, 'RESOURCE_EXHAUSTED', 'Your prepayment credits are depleted'), 'http=429 status=SALDO_AGOTADO'],
   ['gemini', '403 por facturación', gemini(403, 'PERMISSION_DENIED', 'billing is disabled'), 'http=403 status=SALDO_AGOTADO'],
@@ -128,7 +129,7 @@ describe('forma de la sonda de Claude', () => {
     expect(igualar(f.nodes.map((n) => [n.name, n.type]))).toEqual(g.nodes.map((n) => [n.name, n.type]));
     expect(igualar(f.connections)).toEqual(g.connections);
     expect(f.settings).toEqual(g.settings);
-    expect(f.settings).toMatchObject({ saveDataSuccessExecution: 'none', saveDataErrorExecution: 'none', saveManualExecutions: false });
+    expect(f.settings).toMatchObject({ saveDataSuccessExecution: 'none', saveDataErrorExecution: 'none', saveExecutionProgress: false, saveManualExecutions: false });
     for (const n of ['Cada 30 minutos', '¿Respondió?', 'Esperar 60 s', 'Avisar al monitor externo']) expect(nodo(f, n).parameters, n).toEqual(nodo(g, n).parameters);
     for (const x of [f, g]) expect(codigoDe(x, 'Evaluar reintento')).toBe(codigoDe(x, 'Evaluar respuesta'));
     expect(entradas(f, LLAMADAS.claude[1])).toEqual(['Esperar 60 s']);

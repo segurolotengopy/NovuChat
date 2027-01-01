@@ -109,7 +109,7 @@ describe('flujo «Sonda del modelo (Gemini)»: forma', () => {
   it('settings: sin guardar ejecuciones (los datos llevan la URL del ping) y con un tope de tiempo que cabe en dos llamadas y la espera', () => {
     expect(f.settings).toEqual({
       executionOrder: 'v1', timezone: 'America/La_Paz', executionTimeout: 180,
-      saveDataSuccessExecution: 'none', saveDataErrorExecution: 'none', saveManualExecutions: false,
+      saveDataSuccessExecution: 'none', saveDataErrorExecution: 'none', saveExecutionProgress: false, saveManualExecutions: false,
     });
     expect(f.settings.executionTimeout).toBeGreaterThan(20 + 60 + 20 + 2 * 10 + 5);
     expect(f.settings.errorWorkflow).toBeUndefined();
