@@ -8,15 +8,18 @@
 > bitácora del mes. **Nunca contiene secretos**: solo estado, decisiones y
 > próximos pasos. (`Analisis/41` §5.5 y §9.4.)
 
-**Última actualización:** 2026-12-31, noche. Armado desde git, GitHub, la bitácora y lo informado por la
+**Última actualización:** 2026-12-31, noche; lo del CRM, 2027-01-01. Armado desde git, GitHub, la bitácora y lo informado por la
 Sesión Principal; `./scripts/estado-generado.sh` **no se corrió**. Publicaciones, pruebas por WhatsApp,
-staging y Meta son informados. Detalle en `bitacora/2026-12.md`.
+staging y Meta son informados. Detalle en `bitacora/2026-12.md` y `bitacora/2027-01.md`.
 
 ## En producción
 
 - **Servidor y consola:** `v0.50.2` (`a68815d9e`), con «Abrir CRM» (#1525) y Captación reservada a NovuChat (#1530);
-  el encendido de «Abrir CRM» lo lleva la sesión Consola. El retiro de contactos, apagado. La copia
-  hacia el CRM propio, encendida en seis comercios desde el 28/12.
+  «Abrir CRM», encendido en seis comercios: NovuChat, Centurion, Bellido, Casa Bermejo, Q'Taco y Walisuma. Ingreso
+  probado en todos menos en Bellido. La copia hacia el CRM propio, encendida en seis comercios desde el 28/12. El
+  retiro de contactos, apagado.
+- **Web del CRM:** en vivo con cuatro defectos de la última versión (desplazar, ancho del Embudo, elegir contacto y
+  paginar Contactos); corrección pedida el 01/01.
 - **Casa Bermejo:** vivo = `5d47ac69b`, 90 nodos (31/12 13:07). Guion vigente: versión 5 (desde el 30/12 12:30;
   anterior 4). Su nombre y su guion se leen de la base: publicar el flujo no los cambia. Probado el 31/12: una
   sola presentación y dos textos separados por 6,8 s con una sola respuesta. Límite: seis o más textos en más de
@@ -79,7 +82,7 @@ El frente CRM es de la sesión Consola de NovuChat.
 | El dinero de cada decisión técnica | `docs/base-comercial.md`; límites: `docs/arquitectura/limites.md` |
 | Arquitectura por zona y módulo, con el índice de `admin/DISENO.md` | `docs/arquitectura/indice.md` |
 | Estado derivable (etiqueta, Functions, flujos, tenants) | `./scripts/estado-generado.sh` |
-| Decisiones y hallazgos | `bitacora/2026-12.md`, `bitacora/2026-11.md`, `bitacora/2026-10.md`, `bitacora/2026-09.md`, `bitacora/2026-08.md` |
+| Decisiones y hallazgos | `bitacora/2027-01.md`, `bitacora/2026-12.md`, `bitacora/2026-11.md`, `bitacora/2026-10.md`, `bitacora/2026-09.md`, `bitacora/2026-08.md` |
 | Versión publicada por cliente | `docs/versiones-por-cliente.md` |
 | El plano de la rearquitectura y el tablero | `Analisis/41-arquitectura-por-capas.md`; `Prompts/COORDINACION.md` |
 | Ciclo de vida del cliente | `docs/clientes/CICLO-DE-VIDA.md`; runbooks en `docs/alta-cliente/` y `docs/pase-a-produccion/` |
