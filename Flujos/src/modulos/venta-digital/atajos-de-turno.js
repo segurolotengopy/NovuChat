@@ -17,7 +17,7 @@
 //
 //   atAtajo(d)            -> null o el plan { tipo, ... } que «Decidir turno» devuelve. `d`: { n (texto normalizado), texto, esAudio, seleccion, pideTienda, esAr, carrito (líneas), qrAbierto, modo, esRetiro(modo), lugares (los del mercado AR),
 //                            catalogoOfrecido, pedidos, qrCarrito (cantidad), ultimoMs, ahora, nombraPieza,
-//                            saludado (ya recibió la presentación), conCharla (el modelo vería charla anterior: sin ella no hay nada que repetir), pendiente (viene de un anuncio, o hay un cobro, un pedido anotado o un dato pedido que espera) }
+//                            saludado (ya recibió la presentación), conCharla (el modelo vería charla anterior: sin ella no hay nada que repetir), pendiente (viene de un anuncio, recién pasó con recepción, o hay un cobro, un comprobante en revisión, un pedido anotado o un dato pedido que espera) }
 //   atTexto(plan, d)      -> el texto de la despedida, del retomar, del saludo o del costo. `d`: { frase(clave, valores), monto(centavos), nombres [string], total (centavos) }
 //   atResolverEntrega(c, d) -> el resultado del turno para `pasero` y `envio_provincia` (mismo contrato que el de «Corregir datos»). `c`: el contexto del resolvedor; `d`: { qrAbierto(c), modoDeBoton(id, modos), idRetiro, idEnvio, topes(),
 //                            entregaBase(), pide(entrega, mercado), toqueViejo(c), nombres(lineas, vendibles), frase(clave, valores) }

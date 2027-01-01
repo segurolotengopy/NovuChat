@@ -61,7 +61,11 @@ describe('un saludo suelto tras una pausa larga: saluda y ofrece ayuda, sin repe
     const v = mundo(charla(10), { medio: { transcripcion: 'Hola, buenas noches.' } });
     expect(dicho(hablar(v.m, ANA, mAudio()))).toMatch(SALUDO);
     const ar = mundo(charla(10), { catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [{ ...AIRE, moneda: 'ARS' }] as never) }, ARGENTINO);
-    expect(dicho(hablar(ar.m, ARGENTINO, mTexto('Hola, buenas noches')))).toMatch(SALUDO);
+    const t = hablar(ar.m, ARGENTINO, mTexto('Hola, buenas noches'));
+    expect(dicho(t)).toMatch(SALUDO);
+    expect(dicho(t)).not.toMatch(/\bBs\b|3\.900/);
+    expect(JSON.stringify(t.mensajes[0]!.payload)).toContain('https://tienda.ejemplo.com/?pais=ar');
+    expect(ar.pedidos).toHaveLength(0);
   });
   it('con trato de usted, el texto trata de usted', () => {
     const { m } = mundo(charla(10), { base: { tratamiento: 'usted' } });
@@ -96,6 +100,22 @@ describe('NEGADO: todo lo demás sigue como estaba', () => {
   it('con un QR ya emitido en la ficha', () => { alModelo(charla(10, { qrCarrito: [{ id: 'aire-12', cantidad: 1, detalle: '', precioCentavos: 390000 }] }), 'Hola'); });
   it('con el pedido de Argentina anotado', () => { alModelo(charla(10, { aliasEstado: 'pedido', aliasPedidoId: 'wa_BM1' }), 'Hola'); });
   it('con un dato que el asistente pidió y espera', () => { alModelo(charla(10, { pide: ['ciudad'] }), 'Hola'); });
+  // «Hola» a secas con el comprobante en revisión ya pasa con recepción antes (`crVuelveAEscribir`); «hola qué tal» no entra ahí.
+  it('con un comprobante en revisión', () => { alModelo(charla(2, { comprobanteMs: AHORA - 2 * HORA }), 'hola qué tal'); });
+  it('con un comprobante que no coincidió y sigue con recepción', () => { alModelo(charla(2, { avisoNoCuadraMs: AHORA - 2 * HORA }), 'hola qué tal'); });
+  it('a la hora y media de pasar con recepción; vencida la ventana de 2 h, el saludo vuelve a contestarlo el código', () => {
+    alModelo(charla(1.5, { derivadoMs: AHORA - 1.5 * HORA }), 'Hola, buenas noches');
+    const { m, pedidos } = mundo(charla(2.5, { derivadoMs: AHORA - 2.5 * HORA }));
+    expect(dicho(hablar(m, ANA, mTexto('Hola, buenas noches')))).toMatch(SALUDO);
+    expect(pedidos).toHaveLength(0);
+  });
+  it('con una persona a cargo (Tomar) el asistente calla', () => {
+    const { m, pedidos } = mundo(charla(10), { ingesta: { atencion: { estado: 'bloqueado', avisarRecepcion: '' } } });
+    const t = hablar(m, ANA, mTexto('Hola, buenas noches'));
+    expect(t.mensajes).toHaveLength(0);
+    expect(t.avisos).toHaveLength(0);
+    expect(pedidos).toHaveLength(0);
+  });
   it('con un saludo que llega desde un anuncio', () => {
     const { m, pedidos } = mundo(charla(10));
     const t = hablar(m, ANA, { ...mTexto('Hola'), referral: { source_id: '120000000000001', headline: 'Aires', body: 'Aires split' } } as never);
